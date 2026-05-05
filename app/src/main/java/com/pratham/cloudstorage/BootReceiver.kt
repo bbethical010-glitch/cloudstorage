@@ -25,6 +25,12 @@ class BootReceiver : BroadcastReceiver() {
         val savedUri = prefs.getString("selected_uri", null)
         val shareCode = prefs.getString("share_code", null)
         val relayBaseUrl = prefs.getString("relay_base_url", null)
+        val authPrefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+
+        if (!NodeSecurity.hasAccount(authPrefs)) {
+            Log.w(TAG, "Auth is not configured — skipping auto-start")
+            return
+        }
 
         if (!wasRunning || savedUri.isNullOrBlank() || shareCode.isNullOrBlank()) {
             Log.d(TAG, "Node was not running or missing config — skipping auto-start")

@@ -84,6 +84,28 @@ private sealed class ManifestResult {
     ) : ManifestResult()
 }
 
+private object ArchiveSafety {
+    const val MAX_EXTRACTED_FILES = 10_000
+    const val MAX_EXTRACTED_BYTES = 5L * 1024L * 1024L * 1024L // 5 GiB
+    private const val MAX_PATH_LENGTH = 512
+    private const val MAX_DEPTH = 32
+    private val invalidChars = Regex("[\\u0000-\\u001F]")
+
+    fun safeSegments(path: String): List<String> {
+        val normalized = path.replace('\\', '/')
+        require(normalized.length <= MAX_PATH_LENGTH) { "Archive path is too long" }
+        require(!normalized.startsWith("/")) { "Absolute archive paths are not allowed" }
+        require(!normalized.contains(Regex("(^|/)\\.\\.(/|$)"))) { "Archive path traversal is not allowed" }
+        val segments = normalized.split('/').filter { it.isNotBlank() && it != "." }
+        require(segments.size <= MAX_DEPTH) { "Archive path is too deep" }
+        segments.forEach { segment ->
+            require(segment != "..") { "Archive path traversal is not allowed" }
+            require(!invalidChars.containsMatchIn(segment)) { "Archive path contains invalid control characters" }
+        }
+        return segments
+    }
+}
+
 /**
  * Event emitted when a background extraction task completes.
  */
@@ -276,9 +298,8 @@ class ServerService : Service() {
                     }
 
                     fun io.ktor.server.application.ApplicationCall.hasValidAuth(): Boolean {
-                        val prefs = getSharedPreferences("NodeAuthSettings", android.content.Context.MODE_PRIVATE)
-                        val accountExists = prefs.contains("password_hash")
-                        val activeToken = prefs.getString("active_token", null)
+                        val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                        val accountExists = NodeSecurity.hasAccount(prefs)
 
                         val headerToken = request.headers["Authorization"]?.removePrefix("Bearer ")?.trim()
                         val queryToken = request.queryParameters["pwd"]
@@ -288,11 +309,10 @@ class ServerService : Service() {
                             ?: queryToken?.takeIf { it.isNotBlank() }
 
                         if (accountExists) {
-                            if (activeToken.isNullOrBlank()) return false
-                            return providedToken == activeToken
+                            return NodeSecurity.isValidSessionToken(prefs, providedToken)
                         } else {
-                            if (consolePassword.isNullOrBlank()) return true
-                            return providedToken == consolePassword
+                            // Fail closed until the mandatory node account exists.
+                            return !consolePassword.isNullOrBlank() && providedToken == consolePassword
                         }
                     }
 
@@ -301,15 +321,14 @@ class ServerService : Service() {
 
                     fun io.ktor.server.application.ApplicationCall.getCallerRole(): String {
                         // Check if caller is admin (Android WebView or matching active_token)
-                        val prefs = getSharedPreferences("NodeAuthSettings", android.content.Context.MODE_PRIVATE)
-                        val activeToken = prefs.getString("active_token", null)
+                        val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
                         val headerToken = request.headers["Authorization"]?.removePrefix("Bearer ")?.trim()
                         val providedToken = headerToken?.takeIf { it.isNotBlank() }
                             ?: request.queryParameters["pwd"]?.takeIf { it.isNotBlank() }
                             ?: request.queryParameters["token"]?.takeIf { it.isNotBlank() }
 
                         // Admin: matches the active session token or is the console password owner
-                        if (!activeToken.isNullOrBlank() && providedToken == activeToken) {
+                        if (NodeSecurity.hasAccount(prefs) && NodeSecurity.isValidSessionToken(prefs, providedToken)) {
                             return PeerRole.ADMIN
                         }
                         if (consolePassword != null && providedToken == consolePassword) {
@@ -367,14 +386,14 @@ class ServerService : Service() {
                     route("/api") {
                         route("/auth") {
                             get("/status") {
-                                val prefs = getSharedPreferences("NodeAuthSettings", android.content.Context.MODE_PRIVATE)
-                                val hasAccount = prefs.contains("password_hash")
+                                val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                                val hasAccount = NodeSecurity.hasAccount(prefs)
                                 call.respondText("{\"hasAccount\": $hasAccount}", ContentType.Application.Json)
                             }
 
                             post("/signup") {
-                                val prefs = getSharedPreferences("NodeAuthSettings", android.content.Context.MODE_PRIVATE)
-                                if (prefs.contains("password_hash")) {
+                                val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                                if (NodeSecurity.hasAccount(prefs)) {
                                     return@post call.respond(HttpStatusCode.Forbidden, "{\"error\": \"Account exists\"}")
                                 }
 
@@ -389,25 +408,15 @@ class ServerService : Service() {
                                     return@post call.respond(HttpStatusCode.BadRequest, "{\"error\": \"Missing username or password\"}")
                                 }
 
-                                val md = java.security.MessageDigest.getInstance("SHA-256")
-                                val hash = java.util.Base64.getEncoder().encodeToString(md.digest(password.toByteArray()))
-
-                                val token = java.util.UUID.randomUUID().toString()
-                                prefs.edit()
-                                    .putString("username", username)
-                                    .putString("password_hash", hash)
-                                    .putString("active_token", token)
-                                    .apply()
+                                val token = NodeSecurity.storePassword(prefs, username, password)
 
                                 call.respondText("{\"token\":\"$token\"}", ContentType.Application.Json)
                             }
 
                             post("/login") {
-                                val prefs = getSharedPreferences("NodeAuthSettings", android.content.Context.MODE_PRIVATE)
-                                val existingHash = prefs.getString("password_hash", null)
-                                val existingUsername = prefs.getString("username", null)
+                                val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
 
-                                if (existingHash == null || existingUsername == null) {
+                                if (!NodeSecurity.hasAccount(prefs) || prefs.getString("username", null) == null) {
                                     return@post call.respond(HttpStatusCode.NotFound, "{\"error\": \"No account\"}")
                                 }
 
@@ -418,12 +427,8 @@ class ServerService : Service() {
                                 val username = obj.optString("username", "").trim().lowercase()
                                 val password = obj.optString("password", "")
 
-                                val md = java.security.MessageDigest.getInstance("SHA-256")
-                                val hash = java.util.Base64.getEncoder().encodeToString(md.digest(password.toByteArray()))
-
-                                if (hash == existingHash && username == existingUsername.lowercase()) {
-                                    val token = java.util.UUID.randomUUID().toString()
-                                    prefs.edit().putString("active_token", token).apply()
+                                if (NodeSecurity.verifyPasswordAndUpgradeIfNeeded(prefs, username, password)) {
+                                    val token = NodeSecurity.issueSessionToken(prefs)
                                     call.respondText("{\"token\":\"$token\"}", ContentType.Application.Json)
                                 } else {
                                     call.respond(HttpStatusCode.Unauthorized, "{\"error\": \"Invalid credentials\"}")
@@ -431,8 +436,8 @@ class ServerService : Service() {
                             }
 
                             post("/logout") {
-                                val prefs = getSharedPreferences("NodeAuthSettings", android.content.Context.MODE_PRIVATE)
-                                prefs.edit().remove("active_token").apply()
+                                val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                                NodeSecurity.clearSession(prefs)
                                 call.respond(HttpStatusCode.OK)
                             }
                         }
@@ -514,7 +519,7 @@ class ServerService : Service() {
                         // ── Guest Access Route ───────────────────────────────
                         route("/guest") {
                             get("/files") {
-                                val guestPrefs = getSharedPreferences("NodeAuthSettings", android.content.Context.MODE_PRIVATE)
+                                val guestPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
                                 if (!guestPrefs.getBoolean("guest_access_enabled", false)) {
                                     return@get call.respond(HttpStatusCode.Forbidden, mapOf("error" to "guest_access_disabled"))
                                 }
@@ -1980,6 +1985,7 @@ class ServerService : Service() {
     }
 
     private fun stopServer() {
+        NodeSecurity.clearSession(getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE))
         UploadNotificationManager.updateNodeStatus(NodeStatus.STOPPED)
         relayTunnelClient?.stop()
         relayTunnelClient = null
@@ -2471,12 +2477,14 @@ class ServerService : Service() {
                 while (entry != null) {
                     if (tais.canReadEntryData(entry)) {
                         val name = entry.name
+                        ArchiveSafety.safeSegments(name)
                         if (entry.isDirectory) {
                             resolveOrCreatePath(targetDir, name)
                             dirsCount++
                         } else {
                             val parentPath = name.substringBeforeLast("/", "")
                             val fileName = name.substringAfterLast("/")
+                            require(fileName.isNotBlank()) { "Archive entry has no file name" }
                             
                             val destDir = if (parentPath.isEmpty()) targetDir 
                                          else resolveOrCreatePath(targetDir, parentPath)
@@ -2494,10 +2502,16 @@ class ServerService : Service() {
                                         while (tais.read(buffer).also { bytesRead = it } != -1) {
                                             out.write(buffer, 0, bytesRead)
                                             totalBytes += bytesRead
+                                            require(totalBytes <= ArchiveSafety.MAX_EXTRACTED_BYTES) {
+                                                "Archive extraction exceeded maximum allowed size"
+                                            }
                                         }
                                         out.flush()
                                     }
                                     filesCount++
+                                    require(filesCount <= ArchiveSafety.MAX_EXTRACTED_FILES) {
+                                        "Archive extraction exceeded maximum file count"
+                                    }
                                 }
                             }
                         }
@@ -2511,7 +2525,7 @@ class ServerService : Service() {
 
     private fun resolveOrCreatePath(root: DocumentFile, path: String): DocumentFile? {
         var current = root
-        val segments = path.split("/").filter { it.isNotBlank() }
+        val segments = ArchiveSafety.safeSegments(path)
         for (segment in segments) {
             current = current.findFile(segment) ?: current.createDirectory(segment) ?: return null
         }

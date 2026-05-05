@@ -1,6 +1,10 @@
 package com.pratham.cloudstorage
 
 import android.app.Activity
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.MobileAds
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -273,6 +277,9 @@ class MainActivity : ComponentActivity() {
 
 
 
+        // Initialize AdMob
+        MobileAds.initialize(this) { }
+
         setContent {
             CloudStorageTheme {
                 MainScreen()
@@ -391,7 +398,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setupWebView() {
-        WebView.setWebContentsDebuggingEnabled(true)
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         webView = WebView(this).apply {
             layoutParams = android.view.ViewGroup.LayoutParams(
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
@@ -402,14 +409,14 @@ class MainActivity : ComponentActivity() {
             settings.allowFileAccess = true
             settings.allowContentAccess = true
             settings.databaseEnabled = true
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             settings.userAgentString = settings.userAgentString + " EasyStorageAndroid/1.0"
             settings.allowFileAccess = true
             settings.allowContentAccess = true
-            settings.allowFileAccessFromFileURLs = true
-            settings.allowUniversalAccessFromFileURLs = true
+            settings.allowFileAccessFromFileURLs = false
+            settings.allowUniversalAccessFromFileURLs = false
             settings.databaseEnabled = true
             settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
             
@@ -545,8 +552,8 @@ class MainActivity : ComponentActivity() {
         // Trigger password setup only when node starts for the first time
         LaunchedEffect(nodeStatus) {
             if (nodeStatus == NodeStatus.ACTIVE) {
-                val authPrefs = getSharedPreferences("NodeAuthSettings", android.content.Context.MODE_PRIVATE)
-                if (!authPrefs.contains("password_hash")) {
+                val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                if (!NodeSecurity.hasAccount(authPrefs)) {
                     showPasswordSetup = true
                 }
             }
@@ -587,21 +594,15 @@ class MainActivity : ComponentActivity() {
                     .padding(16.dp)
                     .padding(bottom = 8.dp)
             )
+            AdBanner(modifier = Modifier.fillMaxWidth())
         }
 
         // Password Setup Dialog — blocks UI until password is set
         if (showPasswordSetup) {
             NodePasswordSetupDialog(
                 onCredentialsSet = { username, password ->
-                    val md = java.security.MessageDigest.getInstance("SHA-256")
-                    val hash = java.util.Base64.getEncoder().encodeToString(md.digest(password.toByteArray()))
-                    val token = java.util.UUID.randomUUID().toString()
-                    val authPrefs = getSharedPreferences("NodeAuthSettings", Context.MODE_PRIVATE)
-                    authPrefs.edit()
-                        .putString("username", username.trim().lowercase())
-                        .putString("password_hash", hash)
-                        .putString("active_token", token)
-                        .apply()
+                    val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+                    NodeSecurity.storePassword(authPrefs, username, password)
                     showPasswordSetup = false
                     Toast.makeText(this@MainActivity, "Node identity set successfully", Toast.LENGTH_SHORT).show()
                 }
@@ -798,7 +799,7 @@ class MainActivity : ComponentActivity() {
                     }
                     put("connectedPeers", peersArray)
                     // Guest access
-                    val authPrefs = getSharedPreferences("NodeAuthSettings", android.content.Context.MODE_PRIVATE)
+                    val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
                     put("guestAccessEnabled", authPrefs.getBoolean("guest_access_enabled", false))
                 })
                 put("storage", JSONObject().apply {
@@ -863,7 +864,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun resetNodePassword() {
             runOnUiThread {
-                val prefs = getSharedPreferences("NodeAuthSettings", android.content.Context.MODE_PRIVATE)
+                val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
                 prefs.edit().clear().apply()
                 android.widget.Toast.makeText(this@MainActivity, "Node Password has been reset", android.widget.Toast.LENGTH_SHORT).show()
                 updateWebState() // Broadcast new state if needed
@@ -873,7 +874,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun toggleGuestAccess(enabled: Boolean) {
             runOnUiThread {
-                val prefs = getSharedPreferences("NodeAuthSettings", android.content.Context.MODE_PRIVATE)
+                val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
                 prefs.edit().putBoolean("guest_access_enabled", enabled).apply()
                 android.widget.Toast.makeText(
                     this@MainActivity,
@@ -949,7 +950,7 @@ class MainActivity : ComponentActivity() {
                 }
                 put("connectedPeers", peersArray)
                 // Guest access
-                val authPrefs = getSharedPreferences("NodeAuthSettings", android.content.Context.MODE_PRIVATE)
+                val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
                 put("guestAccessEnabled", authPrefs.getBoolean("guest_access_enabled", false))
             })
                 put("storage", JSONObject().apply {
@@ -1241,5 +1242,19 @@ class MainActivity : ComponentActivity() {
                 )
             )
         }
+    }
+
+    @Composable
+    private fun AdBanner(modifier: Modifier = Modifier) {
+        AndroidView(
+            modifier = modifier,
+            factory = { context ->
+                AdView(context).apply {
+                    setAdSize(AdSize.BANNER)
+                    adUnitId = context.getString(R.string.ad_unit_id)
+                    loadAd(AdRequest.Builder().build())
+                }
+            }
+        )
     }
 }
