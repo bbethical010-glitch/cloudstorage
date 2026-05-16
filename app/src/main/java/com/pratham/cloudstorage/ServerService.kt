@@ -65,6 +65,7 @@ import java.util.concurrent.ConcurrentHashMap
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import io.ktor.server.application.ApplicationCall
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * Typed result from the folder manifest handler.
@@ -309,6 +310,7 @@ class ServerService : Service() {
                             ?: queryToken?.takeIf { it.isNotBlank() }
 
                         if (accountExists) {
+                            if (!consolePassword.isNullOrBlank() && providedToken == consolePassword) return true
                             return NodeSecurity.isValidSessionToken(prefs, providedToken)
                         } else {
                             // Fail closed until the mandatory node account exists.
@@ -2027,23 +2029,31 @@ class ServerService : Service() {
         ).also { client ->
             client.start()
 
-            // Observe peer lifecycle from the PeerManager when it becomes available
+            // Observe peer lifecycle — re-attach whenever the relay (re)connects
             scope.launch {
-                // Wait briefly for relay to connect and create the PeerManager
-                kotlinx.coroutines.delay(2000)
-                val manager = client.getPeerManager()
-                if (manager != null) {
-                    // Forward connected peers state to the static flow
-                    launch {
-                        manager.connectedPeers.collect { peers ->
-                            connectedPeersFlow.value = peers
+                tunnelStatusFlow.collectLatest { status ->
+                    if (status == TunnelStatus.Connected) {
+                        // Brief delay for relay to create PeerManager after connection
+                        kotlinx.coroutines.delay(500)
+                        val manager = client.getPeerManager()
+                        if (manager != null) {
+                            kotlinx.coroutines.coroutineScope {
+                                // Forward connected peers state to the static flow
+                                launch {
+                                    manager.connectedPeers.collect { peers ->
+                                        connectedPeersFlow.value = peers
+                                    }
+                                }
+                                // Forward peer events to the static shared flow
+                                launch {
+                                    manager.peerEvents.collect { event ->
+                                        peerEventsFlow.tryEmit(event)
+                                    }
+                                }
+                            }
                         }
-                    }
-                    // Forward peer events to the static shared flow
-                    launch {
-                        manager.peerEvents.collect { event ->
-                            peerEventsFlow.tryEmit(event)
-                        }
+                    } else {
+                        connectedPeersFlow.value = emptyList()
                     }
                 }
             }
