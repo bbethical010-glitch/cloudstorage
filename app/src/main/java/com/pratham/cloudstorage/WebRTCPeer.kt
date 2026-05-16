@@ -419,8 +419,8 @@ class WebRTCPeer(
 
                     // Stream the body in 64KB chunks
                     val channel = statement.bodyAsChannel()
-                    val idBytes = reqId.padEnd(36, ' ').toByteArray(Charsets.UTF_8).sliceArray(0 until 36)
-                    val readBuffer = java.nio.ByteBuffer.allocate(CHUNK_SIZE)
+                    val requestId = try { java.util.UUID.fromString(reqId) } catch (e: Exception) { null }
+                    val readBuffer = ByteArray(CHUNK_SIZE)
                     
                     var fileName = "Downloading file..."
                     responseHeaders["Content-Disposition"]?.let { disp ->
@@ -433,25 +433,49 @@ class WebRTCPeer(
                     
                     TransferManager.startTransfer(reqId, fileName, contentLength, isDownload = true)
                     var totalSent = 0L
+                    var seqNum = 0
 
                     while (!channel.isClosedForRead) {
-                        readBuffer.clear()
-                        val bytesRead = channel.readAvailable(readBuffer)
+                        val bytesRead = channel.readAvailable(readBuffer, 0, CHUNK_SIZE)
                         if (bytesRead > 0) {
-                            readBuffer.flip()
-                            val packet = ByteBuffer.allocate(36 + bytesRead)
-                            packet.put(idBytes)
-                            packet.put(readBuffer)
-                            packet.flip()
-                            sendBinary(dc, packet)
+                            if (requestId != null) {
+                                val packet = ByteBuffer.allocate(21 + bytesRead)
+                                packet.putLong(requestId.mostSignificantBits)
+                                packet.putLong(requestId.leastSignificantBits)
+                                packet.put(0.toByte()) // MSG_TYPE_DATA
+                                packet.putInt(seqNum++)
+                                packet.put(readBuffer, 0, bytesRead)
+                                packet.flip()
+                                sendBinary(dc, packet)
+                            } else {
+                                // Fallback (should not happen with UUID-based reqId)
+                                val legacyIdBytes = reqId.padEnd(36, ' ').toByteArray(Charsets.UTF_8).sliceArray(0 until 36)
+                                val packet = ByteBuffer.allocate(36 + bytesRead)
+                                packet.put(legacyIdBytes)
+                                packet.put(readBuffer, 0, bytesRead)
+                                packet.flip()
+                                sendBinary(dc, packet)
+                            }
                             
                             totalSent += bytesRead
                             TransferManager.updateProgress(reqId, totalSent)
+                        } else if (bytesRead == -1) {
+                            break
                         }
                     }
 
                     // Signal end of stream
-                    sendText(dc, gson.toJson(mapOf("type" to "res-end", "id" to reqId)))
+                    if (requestId != null) {
+                        val endPacket = ByteBuffer.allocate(21)
+                        endPacket.putLong(requestId.mostSignificantBits)
+                        endPacket.putLong(requestId.leastSignificantBits)
+                        endPacket.put(2.toByte()) // MSG_TYPE_END
+                        endPacket.putInt(seqNum++)
+                        endPacket.flip()
+                        sendBinary(dc, endPacket)
+                    } else {
+                        sendText(dc, gson.toJson(mapOf("type" to "res-end", "id" to reqId)))
+                    }
                 } else {
                     // ── Small response — send as single JSON message ────────
                     val bodyChannel = statement.bodyAsChannel()

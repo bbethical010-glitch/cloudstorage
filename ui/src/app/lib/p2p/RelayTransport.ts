@@ -1,11 +1,31 @@
-import type { P2PResponse } from '../../hooks/p2pTransport';
+import { uuidToBytes, bytesToUuid } from './uuidUtils';
 
-/**
- * RelayTransport — Fast binary transport over WebSocket relay.
- * 
- * Used as a fallback when WebRTC P2P is unavailable. Replaces legacy JSON+Base64
- * logic with a high-performance binary frame protocol: [16 bytes UUID][1 byte TYPE][4 byte Seq][binary data].
- */
+export interface P2PResponse {
+  ok: boolean;
+  status: number;
+  headers: Record<string, string>;
+  arrayBuffer(): Promise<ArrayBuffer>;
+  json(): Promise<any>;
+  text(): Promise<string>;
+  blob(): Promise<Blob>;
+}
+
+interface FetchOptions {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: any;
+  timeout?: number;
+  onData?: (data: Uint8Array) => void;
+}
+
+interface PendingRequest {
+  resolve: (res: any) => void;
+  reject: (err: any) => void;
+  onData?: (data: Uint8Array) => void;
+  chunks?: Uint8Array[];
+  status?: number;
+  headers?: Record<string, string>;
+}
 
 const MSG_TYPE_DATA = 0;
 const MSG_TYPE_START = 1;
@@ -15,141 +35,91 @@ const MSG_TYPE_ERROR = 4;
 
 export class RelayTransport {
   private ws: WebSocket | null = null;
-  private pending = new Map<string, {
-    resolve: (value: P2PResponse) => void;
-    reject: (reason: any) => void;
-    chunks?: Uint8Array[];
-    headers?: Record<string, string>;
-    status?: number;
-  }>();
+  private pending = new Map<string, PendingRequest>();
+  private _ready = false;
+  private browserId: string;
 
-  constructor(ws?: WebSocket) {
-    if (ws) this.attach(ws);
+  constructor(browserId: string) {
+    this.browserId = browserId;
   }
 
-  attach(ws: WebSocket) {
-    this.ws = ws;
-    ws.binaryType = 'arraybuffer';
-  }
+  get ready() { return this._ready && this.ws?.readyState === WebSocket.OPEN; }
 
-  get ready(): boolean {
-    return this.ws !== null && this.ws.readyState === WebSocket.OPEN;
-  }
+  connect(url: string) {
+    console.log('[Relay] Connecting to', url);
+    this.ws = new WebSocket(url);
+    this.ws.binaryType = 'arraybuffer';
 
-  /**
-   * Primary entry point for making requests over the relay.
-   */
-  async fetch(url: string, options: RequestInit & { timeout?: number } = {}): Promise<P2PResponse> {
-    if (!this.ready) throw new Error('Relay WebSocket is not connected');
-
-    const id = crypto.randomUUID();
-    const [path, query] = url.split('?');
-    
-    // Convert body if present
-    let bodyBase64: string | null = null;
-    if (options.body) {
-      if (typeof options.body === 'string') {
-        bodyBase64 = btoa(options.body);
-      } else if (options.body instanceof Uint8Array) {
-        bodyBase64 = btoa(Array.from(options.body).map(b => String.fromCharCode(b)).join(''));
-      }
-    }
-
-    // Optimization: Use streaming-request for file contents to bypass Base64 buffering on Android
-    const isFileFetch = path.includes('/api/file-content');
-
-    const envelope = {
-      type: isFileFetch ? 'streaming-request' : 'request',
-      requestId: id,
-      method: options.method || 'GET',
-      path: path,
-      query: query || '',
-      headers: (options.headers as any) || {},
-      bodyBase64
+    this.ws.onopen = () => {
+      this._ready = true;
+      console.log('[Relay] WebSocket connected');
     };
 
-    return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
-      this.ws!.send(JSON.stringify(envelope));
+    this.ws.onmessage = (e) => this.handleMessage(e.data);
 
-      // Default 60s timeout for regular requests, can be overridden
-      const timeoutMs = options.timeout || 60000;
-      setTimeout(() => {
+    this.ws.onclose = () => {
+      this._ready = false;
+      console.log('[Relay] WebSocket closed');
+      this.pending.forEach(r => r.reject(new Error('Relay closed')));
+      this.pending.clear();
+    };
+  }
+
+  async fetch(url: string, options: FetchOptions = {}): Promise<P2PResponse> {
+    if (!this.ready) throw new Error('Relay not ready');
+
+    const id = crypto.randomUUID();
+    const isFileFetch = url.includes('/api/file-content') || url.includes('/api/download-folder');
+    const timeoutMs = options.timeout || 120000; // 120s default
+
+    return new Promise((resolve, reject) => {
+      const timeoutId = setTimeout(() => {
         if (this.pending.has(id)) {
           this.pending.delete(id);
           reject(new Error(`Relay request timed out after ${timeoutMs}ms`));
         }
       }, timeoutMs);
+
+      this.pending.set(id, {
+        resolve: (res) => { clearTimeout(timeoutId); resolve(res); },
+        reject: (err) => { clearTimeout(timeoutId); reject(err); },
+        onData: options.onData
+      });
+
+      const envelope = {
+        type: isFileFetch ? 'streaming-request' : 'request',
+        requestId: id,
+        method: options.method || 'GET',
+        path: url.split('?')[0],
+        query: url.split('?')[1] || '',
+        headers: options.headers || {}
+      };
+
+      this.ws!.send(JSON.stringify(envelope));
     });
   }
 
-  /**
-   * Fix 5 — Chunked Relay Upload
-   * Splits a large TAR stream into 5MB HTTP chunks to bypass relay timeouts.
-   */
   async uploadArchiveViaRelay(
     archiveName: string,
-    batchId: string,
-    totalSize: number,
+    uploadId: string,
+    totalBytes: number,
     streamFactory: () => ReadableStream<Uint8Array>,
-    targetPath: string,
+    currentPath: string,
     onProgress: (sent: number) => void
   ): Promise<any> {
-    const CHUNK_SIZE = 5 * 1024 * 1024; // 5MB
-    let sentTotal = 0;
-    const reader = streamFactory().getReader();
-    let chunkIndex = 0;
-    const totalChunksCount = totalSize > 0 ? Math.ceil(totalSize / CHUNK_SIZE) : -1;
-    
-    // We'll read from the stream and accumulate into chunks
-    let currentChunk = new Uint8Array(0);
-    
-    const uploadChunk = async (data: Uint8Array, isFinal: boolean) => {
-      const url = `/api/upload/archive/chunk?batchId=${batchId}&chunkIndex=${chunkIndex}&totalChunks=${totalChunksCount}&targetPath=${encodeURIComponent(targetPath)}&isFinal=${isFinal}`;
-      const response = await this.fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream' },
-        body: data as any,
-        timeout: 300000 // 5-minute timeout for archive chunks (includes extraction delay)
-      });
-      if (!response.ok) throw new Error(`Chunk ${chunkIndex} failed`);
-      chunkIndex++;
-    };
-
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) {
-          if (currentChunk.length > 0 || chunkIndex === 0) {
-            await uploadChunk(currentChunk, true);
-          }
-          break;
-        }
-        
-        // Append to current chunk
-        const newChunk = new Uint8Array(currentChunk.length + value.length);
-        newChunk.set(currentChunk);
-        newChunk.set(value, currentChunk.length);
-        currentChunk = newChunk;
-        
-        sentTotal += value.length;
-        onProgress(sentTotal);
-
-        if (currentChunk.length >= CHUNK_SIZE) {
-          await uploadChunk(currentChunk, false);
-          currentChunk = new Uint8Array(0);
-        }
-      }
-    } finally {
-      reader.releaseLock();
-    }
-    
-    return { success: true, batchId };
+    // Prefer uploadStream (binary WebSocket) for archive uploads
+    return this.uploadStream('/api/upload/archive', `path=${encodeURIComponent(currentPath)}`, streamFactory(), {
+      headers: {
+        'X-Archive-Name': archiveName,
+        'X-Upload-Id': uploadId,
+        'Content-Type': 'application/x-tar'
+      },
+      size: totalBytes,
+      fileName: archiveName,
+      onProgress
+    });
   }
 
-  /**
-   * streaming upload over relay using binary frames.
-   */
   async uploadStream(
     path: string,
     query: string,
@@ -163,11 +133,22 @@ export class RelayTransport {
   ): Promise<P2PResponse> {
     if (!this.ready) throw new Error('Relay WebSocket is not connected');
 
-    const requestId = crypto.getRandomValues(new Uint8Array(16));
-    const idKey = Array.from(requestId).map(b => b.toString(16).padStart(2, '0')).join('');
+    const id = crypto.randomUUID();
+    const idBytes = uuidToBytes(id);
+    const timeoutMs = 600000; // 10-minute timeout for large uploads + extraction
 
     return new Promise((resolve, reject) => {
-      this.pending.set(idKey, { resolve, reject });
+      const timeoutId = setTimeout(() => {
+        if (this.pending.has(id)) {
+          this.pending.delete(id);
+          reject(new Error(`Relay upload timed out after 10 minutes`));
+        }
+      }, timeoutMs);
+
+      this.pending.set(id, { 
+        resolve: (res) => { clearTimeout(timeoutId); resolve(res); },
+        reject: (err) => { clearTimeout(timeoutId); reject(err); }
+      });
 
       // 1. Signaling start (Type 1)
       const startPayload = JSON.stringify({
@@ -180,7 +161,7 @@ export class RelayTransport {
       });
       const startPayloadBytes = new TextEncoder().encode(startPayload);
       const startPacket = new Uint8Array(16 + 1 + 4 + startPayloadBytes.length);
-      startPacket.set(requestId, 0);
+      startPacket.set(idBytes, 0);
       startPacket.set([MSG_TYPE_START], 16);
       new DataView(startPacket.buffer).setUint32(17, 0, false);
       startPacket.set(startPayloadBytes, 21);
@@ -193,7 +174,6 @@ export class RelayTransport {
       let seq = 1;
 
       const pump = async () => {
-        // Backpressure check (WebSocket bufferedAmount)
         if (this.ws!.bufferedAmount > 256 * 1024) {
           await new Promise(r => setTimeout(r, 50));
           return pump();
@@ -202,7 +182,7 @@ export class RelayTransport {
         const { done, value } = await reader.read();
         if (done) {
           const endPacket = new Uint8Array(16 + 1 + 4);
-          endPacket.set(requestId, 0);
+          endPacket.set(idBytes, 0);
           endPacket.set([MSG_TYPE_END], 16);
           new DataView(endPacket.buffer).setUint32(17, seq++, false);
           this.ws!.send(endPacket);
@@ -211,7 +191,7 @@ export class RelayTransport {
 
         const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
         const packet = new Uint8Array(16 + 1 + 4 + chunk.length);
-        packet.set(requestId, 0);
+        packet.set(idBytes, 0);
         packet.set([MSG_TYPE_DATA], 16);
         new DataView(packet.buffer).setUint32(17, seq++, false);
         packet.set(chunk, 21);
@@ -225,15 +205,12 @@ export class RelayTransport {
 
       pump().catch(err => {
         reader.cancel().catch(() => {});
-        this.pending.delete(idKey);
+        this.pending.delete(id);
         reject(err);
       });
     });
   }
 
-  /**
-   * Inbound message handler
-   */
   handleMessage(data: string | ArrayBuffer) {
     if (typeof data === 'string') {
       try {
@@ -246,59 +223,53 @@ export class RelayTransport {
           const body = msg.bodyBase64 ? Uint8Array.from(atob(msg.bodyBase64), c => c.charCodeAt(0)) : new Uint8Array(0);
           req.resolve(this.createResponse(msg.status || 200, msg.headers || {}, body));
         } else if (msg.type === 'stream-response-start') {
-          // Initialize chunk accumulation for streaming response
           req.chunks = [];
-          req.status = msg.status || 200;
-          req.headers = msg.headers || {};
+          req.status = msg.status;
+          req.headers = msg.headers;
         } else if (msg.type === 'stream-response-end') {
           this.pending.delete(msg.requestId);
-          const totalLength = req.chunks?.reduce((acc, c) => acc + c.length, 0) || 0;
-          const assembled = new Uint8Array(totalLength);
-          let offset = 0;
-          req.chunks?.forEach(chunk => {
-            assembled.set(chunk, offset);
-            offset += chunk.length;
-          });
-          req.chunks = []; // Clear references
-          req.resolve(this.createResponse(req.status || 200, req.headers || {}, assembled));
+          req.resolve(this.createResponse(req.status || 200, req.headers || {}, this.flattenChunks(req.chunks || [])));
         } else if (msg.type === 'stream-response-error') {
           this.pending.delete(msg.requestId);
-          req.reject(new Error(msg.error || 'Relay streaming failed'));
+          req.reject(new Error(msg.error || 'Streaming error'));
         }
       } catch (e) {
-        console.warn('[Relay] Failed to handle text message', e);
+        console.error('[Relay] Failed to parse message', e);
       }
     } else {
-      const buffer = data as ArrayBuffer;
-      if (buffer.byteLength < 21) return;
+      const view = new DataView(data);
+      if (view.byteLength < 16) return;
 
-      const idBytes = new Uint8Array(buffer, 0, 16);
-      const requestId = Array.from(idBytes).map(b => b.toString(16).padStart(2, '0')).join('');
-      const type = new Uint8Array(buffer, 16, 1)[0];
-      const payload = new Uint8Array(buffer, 21);
+      const idBytes = new Uint8Array(data, 0, 16);
+      const requestId = bytesToUuid(idBytes);
+      const type = view.getUint8(16);
+      const payload = new Uint8Array(data, 21);
 
       const req = this.pending.get(requestId);
-      if (!req) return;
+      if (!req) {
+          console.warn(`[Relay] No pending request for binary frame: ${requestId}`);
+          return;
+      }
 
       if (type === MSG_TYPE_DATA) {
-        if (req.chunks) {
-          req.chunks.push(payload);
+        if (req.onData) {
+          req.onData(payload);
         } else {
-          console.warn('[Relay] Received DATA chunk before stream-response-start');
+          if (!req.chunks) req.chunks = [];
+          req.chunks.push(payload);
         }
-      } else if (type === MSG_TYPE_ACK) {
+      } else if (type === MSG_TYPE_END || type === MSG_TYPE_ACK) {
         this.pending.delete(requestId);
-        const body = payload.length > 0 ? JSON.parse(new TextDecoder().decode(payload)) : { success: true };
-        req.resolve(this.createResponse(200, { 'Content-Type': 'application/json' }, new TextEncoder().encode(JSON.stringify(body))));
+        const finalBody = payload.length > 0 ? payload : this.flattenChunks(req.chunks || []);
+        req.resolve(this.createResponse(req.status || 200, req.headers || {}, finalBody));
       } else if (type === MSG_TYPE_ERROR) {
         this.pending.delete(requestId);
-        const errorText = new TextDecoder().decode(payload);
-        req.reject(new Error(errorText || 'Relay streaming failed'));
+        req.reject(new Error(new TextDecoder().decode(payload) || 'Relay binary error'));
       }
     }
   }
 
-  private createResponse(status: number, headers: Record<string, string>, body: Uint8Array): P2PResponse {
+  private createResponse(status: number, headers: any, body: Uint8Array): P2PResponse {
     return {
       ok: status >= 200 && status < 300,
       status,
@@ -306,7 +277,21 @@ export class RelayTransport {
       async arrayBuffer() { return body.buffer as ArrayBuffer; },
       async json() { return JSON.parse(new TextDecoder().decode(body)); },
       async text() { return new TextDecoder().decode(body); },
-      async blob() { return new Blob([body]); }
+      async blob() {
+        const ct = headers?.['Content-Type'] || headers?.['content-type'] || 'application/octet-stream';
+        return new Blob([body], { type: ct });
+      }
     };
+  }
+
+  private flattenChunks(chunks: Uint8Array[]): Uint8Array {
+    const totalSize = chunks.reduce((acc, c) => acc + c.length, 0);
+    const result = new Uint8Array(totalSize);
+    let offset = 0;
+    for (const c of chunks) {
+      result.set(c, offset);
+      offset += c.length;
+    }
+    return result;
   }
 }
