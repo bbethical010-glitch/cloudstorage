@@ -25,6 +25,8 @@ interface PendingRequest {
   chunks?: Uint8Array[];
   status?: number;
   headers?: Record<string, string>;
+  timeoutId?: ReturnType<typeof setTimeout>;
+  connectionFailedHandler?: () => void;
 }
 
 const MSG_TYPE_DATA = 0;
@@ -44,6 +46,24 @@ export class RelayTransport {
   }
 
   get ready() { return this._ready && this.ws?.readyState === WebSocket.OPEN; }
+
+  attach(ws: WebSocket) {
+    this.ws = ws;
+    this.ws.binaryType = 'arraybuffer';
+    this._ready = ws.readyState === WebSocket.OPEN;
+
+    ws.addEventListener('open', () => {
+      this._ready = true;
+      console.log('[Relay] WebSocket attached');
+    });
+
+    ws.addEventListener('close', () => {
+      this._ready = false;
+      console.log('[Relay] Attached WebSocket closed');
+      this.pending.forEach(r => r.reject(new Error('Relay closed')));
+      this.pending.clear();
+    });
+  }
 
   connect(url: string) {
     console.log('[Relay] Connecting to', url);
@@ -135,19 +155,30 @@ export class RelayTransport {
 
     const id = crypto.randomUUID();
     const idBytes = uuidToBytes(id);
-    const timeoutMs = 600000; // 10-minute timeout for large uploads + extraction
+    const timeoutMs = 120000;
 
     return new Promise((resolve, reject) => {
-      const timeoutId = setTimeout(() => {
-        if (this.pending.has(id)) {
-          this.pending.delete(id);
-          reject(new Error(`Relay upload timed out after 10 minutes`));
+      const cleanupAckWait = () => {
+        const req = this.pending.get(id);
+        if (req?.timeoutId) clearTimeout(req.timeoutId);
+        if (req?.connectionFailedHandler) {
+          window.removeEventListener('connection-failed', req.connectionFailedHandler);
         }
-      }, timeoutMs);
+      };
+
+      const connectionFailedHandler = () => {
+        if (this.pending.has(id)) {
+          cleanupAckWait();
+          this.pending.delete(id);
+          reject(new Error('Connection lost while waiting for upload confirmation'));
+        }
+      };
+      window.addEventListener('connection-failed', connectionFailedHandler, { once: true });
 
       this.pending.set(id, { 
-        resolve: (res) => { clearTimeout(timeoutId); resolve(res); },
-        reject: (err) => { clearTimeout(timeoutId); reject(err); }
+        resolve: (res) => { cleanupAckWait(); resolve(res); },
+        reject: (err) => { cleanupAckWait(); reject(err); },
+        connectionFailedHandler,
       });
 
       // 1. Signaling start (Type 1)
@@ -186,6 +217,16 @@ export class RelayTransport {
           endPacket.set([MSG_TYPE_END], 16);
           new DataView(endPacket.buffer).setUint32(17, seq++, false);
           this.ws!.send(endPacket);
+          const req = this.pending.get(id);
+          if (req) {
+            req.timeoutId = setTimeout(() => {
+              if (this.pending.has(id)) {
+                cleanupAckWait();
+                this.pending.delete(id);
+                reject(new Error('Upload sent but confirmation not received. Check your Drive to see if the file arrived.'));
+              }
+            }, timeoutMs);
+          }
           return;
         }
 
@@ -260,10 +301,14 @@ export class RelayTransport {
         }
       } else if (type === MSG_TYPE_END || type === MSG_TYPE_ACK) {
         this.pending.delete(requestId);
+        if (req.timeoutId) clearTimeout(req.timeoutId);
+        if (req.connectionFailedHandler) window.removeEventListener('connection-failed', req.connectionFailedHandler);
         const finalBody = payload.length > 0 ? payload : this.flattenChunks(req.chunks || []);
         req.resolve(this.createResponse(req.status || 200, req.headers || {}, finalBody));
       } else if (type === MSG_TYPE_ERROR) {
         this.pending.delete(requestId);
+        if (req.timeoutId) clearTimeout(req.timeoutId);
+        if (req.connectionFailedHandler) window.removeEventListener('connection-failed', req.connectionFailedHandler);
         req.reject(new Error(new TextDecoder().decode(payload) || 'Relay binary error'));
       }
     }
@@ -302,7 +347,11 @@ export class RelayTransport {
       this.ws = null;
     }
     const error = new Error('Transport destroyed');
-    this.pending.forEach((req) => req.reject(error));
+    this.pending.forEach((req) => {
+      if (req.timeoutId) clearTimeout(req.timeoutId);
+      if (req.connectionFailedHandler) window.removeEventListener('connection-failed', req.connectionFailedHandler);
+      req.reject(error);
+    });
     this.pending.clear();
   }
 }

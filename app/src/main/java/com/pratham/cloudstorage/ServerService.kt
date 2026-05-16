@@ -437,6 +437,28 @@ class ServerService : Service() {
                                 }
                             }
 
+                            post("/verify") {
+                                val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+
+                                if (!NodeSecurity.hasAccount(prefs) || prefs.getString("username", null) == null) {
+                                    return@post call.respond(HttpStatusCode.NotFound, "{\"error\": \"No account\"}")
+                                }
+
+                                val jsonStr = call.receiveText()
+                                if (jsonStr.isBlank()) return@post call.respond(HttpStatusCode.BadRequest)
+
+                                val obj = org.json.JSONObject(jsonStr)
+                                val username = obj.optString("username", "").trim().lowercase()
+                                val password = obj.optString("password", "")
+
+                                if (NodeSecurity.verifyPasswordAndUpgradeIfNeeded(prefs, username, password)) {
+                                    val token = NodeSecurity.issueSessionToken(prefs)
+                                    call.respondText("{\"token\":\"$token\"}", ContentType.Application.Json)
+                                } else {
+                                    call.respond(HttpStatusCode.Unauthorized, "{\"error\": \"Invalid credentials\"}")
+                                }
+                            }
+
                             post("/logout") {
                                 val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
                                 NodeSecurity.clearSession(prefs)

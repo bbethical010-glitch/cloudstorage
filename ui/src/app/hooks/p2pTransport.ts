@@ -31,6 +31,7 @@ interface PendingRequest {
   headers?: Record<string, string>;
   status?: number;
   ackTimeout?: any;
+  connectionFailedHandler?: () => void;
 }
 
 interface UploadStreamOptions {
@@ -210,15 +211,33 @@ export class P2PTransport {
             new DataView(endPacket.buffer).setUint32(17, seqNum++, false);
             await this.sendWithBackpressure(endPacket);
 
+            const req = this.pending.get(id);
+            const cleanupAckWait = () => {
+              if (req?.ackTimeout) clearTimeout(req.ackTimeout);
+              if (req?.connectionFailedHandler) {
+                window.removeEventListener('connection-failed', req.connectionFailedHandler);
+              }
+            };
+
             const ackTimeout = setTimeout(() => {
               if (this.pending.has(id)) {
+                cleanupAckWait();
                 this.pending.delete(id);
-                reject(new Error('Extraction timed out.'));
+                reject(new Error('Upload sent but confirmation not received. Check your Drive to see if the file arrived.'));
               }
-            }, 300000); // 5 min for extraction
+            }, 120000);
 
-            const req = this.pending.get(id);
-            if (req) req.ackTimeout = ackTimeout;
+            if (req) {
+              req.ackTimeout = ackTimeout;
+              req.connectionFailedHandler = () => {
+                if (this.pending.has(id)) {
+                  cleanupAckWait();
+                  this.pending.delete(id);
+                  reject(new Error('Connection lost while waiting for upload confirmation'));
+                }
+              };
+              window.addEventListener('connection-failed', req.connectionFailedHandler, { once: true });
+            }
 
           } finally {
             reader.releaseLock();
@@ -288,11 +307,13 @@ export class P2PTransport {
       if (req.chunks) req.chunks.push(payload);
     } else if (type === MSG_TYPE_ACK || type === MSG_TYPE_END) {
       if (req.ackTimeout) clearTimeout(req.ackTimeout);
+      if (req.connectionFailedHandler) window.removeEventListener('connection-failed', req.connectionFailedHandler);
       this.pending.delete(idKey);
       const assembled = payload.length > 0 ? payload : this.flattenChunks(req.chunks || []);
       req.resolve(createP2PResponse(200, req.headers || {}, assembled));
     } else if (type === MSG_TYPE_ERROR) {
       if (req.ackTimeout) clearTimeout(req.ackTimeout);
+      if (req.connectionFailedHandler) window.removeEventListener('connection-failed', req.connectionFailedHandler);
       this.pending.delete(idKey);
       req.reject(new Error(new TextDecoder().decode(payload) || 'P2P error'));
     }
@@ -318,6 +339,7 @@ export class P2PTransport {
     const error = new Error('Transport destroyed');
     this.pending.forEach((req) => {
       if (req.ackTimeout) clearTimeout(req.ackTimeout);
+      if (req.connectionFailedHandler) window.removeEventListener('connection-failed', req.connectionFailedHandler);
       req.reject(error);
     });
     this.pending.clear();

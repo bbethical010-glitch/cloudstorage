@@ -96,6 +96,11 @@ class WebRTCPeer(
             val signalType = signalMap["type"] as? String ?: return
 
             when (signalType) {
+                "SESSION_RESET" -> {
+                    Log.i(TAG, "[SIGNAL_DEBUG] SESSION_RESET from $browserId")
+                    cleanup(browserId)
+                    onPeerDisconnected(browserId)
+                }
                 "offer" -> handleOffer(browserId, signalMap)
                 "ice" -> handleIceCandidate(browserId, signalMap)
                 else -> Log.w(TAG, "[SIGNAL_DEBUG] Unknown signal type: $signalType")
@@ -108,6 +113,7 @@ class WebRTCPeer(
     private fun handleOffer(browserId: String, signalMap: Map<*, *>) {
         val sdp = signalMap["sdp"] as? String ?: return
         Log.i(TAG, "[SIGNAL_DEBUG] OFFER_RECEIVED from $browserId")
+        cleanup(browserId)
 
         // Create a new PeerConnection for this browser
         val rtcConfig = PeerConnection.RTCConfiguration(iceServers).apply {

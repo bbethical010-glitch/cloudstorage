@@ -8,7 +8,7 @@ export interface UploadBatch {
   archiveLabel: string;
 }
 
-export type ProgressCallback = (sent: number, total: number, status: UploadStatus) => void;
+export type ProgressCallback = (sent: number, total: number, status: UploadStatus, errorMessage?: string) => void;
 
 class UploadManager {
   private queue: UploadBatch[] = [];
@@ -90,13 +90,17 @@ class UploadManager {
         }
       } catch (error) {
         lastError = error instanceof Error ? error : new Error(String(error));
+        if (lastError.message.includes('Upload sent but confirmation not received')) {
+          onProgress(totalSize, totalSize, 'partial', lastError.message);
+          throw lastError;
+        }
         if (attempt === 0) {
           await new Promise((resolve) => setTimeout(resolve, 1200));
         }
       }
     }
 
-    onProgress(0, 0, 'error');
+    onProgress(0, 0, 'error', lastError?.message);
     throw lastError || new Error('Upload failed after retries');
   }
 }

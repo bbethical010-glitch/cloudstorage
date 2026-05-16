@@ -53,6 +53,8 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const dcRef = useRef<RTCDataChannel | null>(null);
+  const cancelledRef = useRef(false);
+  const connectionAttemptRef = useRef(0);
   const reconnectRef = useRef<number>(0);
   const connectionStateRef = useRef<P2PConnectionState>(connectionState);
   
@@ -82,6 +84,8 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
   }, [clearAllTimeouts]);
 
   const cleanup = useCallback(() => {
+    cancelledRef.current = true;
+    window.dispatchEvent(new CustomEvent('connection-failed'));
     clearAllTimeouts();
 
     if (dcRef.current) {
@@ -122,11 +126,16 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
       if (!enabled || !relayUrl || !shareCode) return;
 
       cleanup();
+      cancelledRef.current = false;
+      const attemptId = connectionAttemptRef.current + 1;
+      connectionAttemptRef.current = attemptId;
+      const isCancelled = () => cancelledRef.current || connectionAttemptRef.current !== attemptId;
       setConnectionState('connecting');
 
       // Hard fail-safe: if we don't reach 'connected' or at least 'ice-gathering' quickly
       if (initTimeoutRef.current) clearTimeout(initTimeoutRef.current);
       initTimeoutRef.current = setTimeout(() => {
+        if (isCancelled()) return;
         if (wsRef.current?.readyState !== WebSocket.OPEN) {
           console.error("WEBRTC_INIT_ERROR: WebSocket never opened.");
           failAndFallback('HARD_INIT_WS_TIMEOUT');
@@ -144,35 +153,38 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
       wsRef.current = ws;
 
       ws.onopen = () => {
+        if (isCancelled()) return;
         setConnectionState('signaling');
-        relayTransportRef.current.attach(ws);
-        initiatePeerConnection(ws);
+        void startNewSession(ws, attemptId);
       };
 
       ws.onmessage = (event) => {
+        if (isCancelled()) return;
         if (typeof event.data === 'string') {
           try {
             const msg = JSON.parse(event.data);
             if (msg.type === 'response' || msg.type === 'stream-response') {
-              relayTransportRef.current.handleMessage(event.data);
+              relayTransportRef.current?.handleMessage(event.data);
             } else {
-              handleSignalingMessage(msg);
+              handleSignalingMessage(msg, attemptId);
             }
           } catch (e) {
             console.error('[SIGNAL_DEBUG] Parse error:', e);
           }
         } else if (event.data instanceof ArrayBuffer) {
            // Direct binary frame from relay (rare, usually wrapped in JSON for now)
-           relayTransportRef.current.handleMessage(event.data);
+           relayTransportRef.current?.handleMessage(event.data);
         }
       };
 
       ws.onerror = (err) => {
+        if (isCancelled()) return;
         console.error('[SIGNAL_DEBUG] WS_ERROR:', err);
         failAndFallback('SIGNAL_WS_ERROR');
       };
 
       ws.onclose = () => {
+        if (isCancelled()) return;
         if (wsRef.current === ws) {
           if (connectionStateRef.current !== 'connected' && connectionStateRef.current !== 'fallback') {
             setConnectionState('disconnected');
@@ -185,8 +197,34 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     }
   }, [cleanup, relayUrl, shareCode, enabled, failAndFallback]);
 
-  function initiatePeerConnection(ws: WebSocket) {
+  async function startNewSession(ws: WebSocket, attemptId: number) {
+    if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({
+        type: 'signal',
+        signal: { type: 'SESSION_RESET', nodeId: shareCode.toUpperCase() },
+      }));
+      console.log('[SIGNAL_DEBUG] SENT_SESSION_RESET');
+    }
+    await new Promise(r => setTimeout(r, 100));
+    if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
+    await initiatePeerConnection(ws, attemptId);
+  }
+
+  async function initiatePeerConnection(ws: WebSocket, attemptId: number) {
+    if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
     console.log('[PC_DEBUG] INITIALIZING');
+    if (pcRef.current) {
+      pcRef.current.onicecandidate = null;
+      pcRef.current.ondatachannel = null;
+      pcRef.current.onconnectionstatechange = null;
+      pcRef.current.oniceconnectionstatechange = null;
+      pcRef.current.close();
+      pcRef.current = null;
+    }
+    await new Promise(r => setTimeout(r, 200));
+    if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
+
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     pcRef.current = pc;
     iceCandidateQueueRef.current = [];
@@ -195,9 +233,10 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     console.log('[DC_DEBUG] CREATING "files"');
     const dc = pc.createDataChannel('files', { ordered: true });
     dcRef.current = dc;
-    transportRef.current.attach(dc);
+    transportRef.current?.attach(dc);
 
     dc.onopen = () => {
+      if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
       console.log('[DC_DEBUG] DATA_CHANNEL_OPEN — P2P Live');
       clearAllTimeouts();
       setConnectionState('connected');
@@ -206,12 +245,14 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     };
 
     dc.onclose = () => {
+      if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
       console.log('[DC_DEBUG] DATA_CHANNEL_CLOSE');
       setIsReady(false);
       setIsDataChannelReady(false);
     };
 
     pc.onicecandidate = (event) => {
+      if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
       if (event.candidate && wsRef.current?.readyState === WebSocket.OPEN) {
         const signal = {
           type: 'signal',
@@ -228,6 +269,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     };
 
     pc.onconnectionstatechange = () => {
+      if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
       console.log('[PC_DEBUG] STATE:', pc.connectionState);
       if (pc.connectionState === 'failed') {
         failAndFallback('PC_STATE_FAILED');
@@ -235,6 +277,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     };
 
     pc.oniceconnectionstatechange = () => {
+      if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
       console.log('[ICE_DEBUG] STATE:', pc.iceConnectionState);
       if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
         console.log('[ICE_DEBUG] SUCCESS: Signaling transition to DC_OPENING');
@@ -243,6 +286,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
         
         // Timeout 3: DataChannel must open within 6s of ICE success
         dcTimeoutRef.current = setTimeout(() => {
+          if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
           if (dc.readyState !== 'open') failAndFallback('FAIL_DC_TIMEOUT');
         }, 6000);
       }
@@ -250,7 +294,9 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
 
     // Stage 2: Create Offer
     pc.createOffer().then((offer) => {
+      if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
       return pc.setLocalDescription(offer).then(() => {
+        if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
         const signal = {
           type: 'signal',
           signal: { type: 'offer', sdp: offer.sdp },
@@ -261,17 +307,20 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
           
           // Timeout 1: SDP Answer must arrive within 3s
           offerTimeoutRef.current = setTimeout(() => {
+            if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
             if (pc.signalingState === 'have-local-offer') failAndFallback('FAIL_SIGNAL_TIMEOUT');
           }, 3000);
         }
       });
     }).catch((err) => {
+      if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
       console.error('[PC_DEBUG] CREATE_OFFER_ERROR:', err);
       failAndFallback('PC_INIT_ERROR');
     });
   }
 
-  function handleSignalingMessage(msg: any) {
+  function handleSignalingMessage(msg: any, attemptId: number) {
+    if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
     const pc = pcRef.current;
     if (!pc) return;
 
@@ -290,16 +339,19 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
 
         // Timeout 2: ICE must connect within 5s of receiving answer
         iceTimeoutRef.current = setTimeout(() => {
+          if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
           if (pc.iceConnectionState !== 'connected' && pc.iceConnectionState !== 'completed') {
             failAndFallback('FAIL_ICE_TIMEOUT');
           }
         }, 5000);
 
         pc.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: signal.sdp })).then(() => {
+          if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
           console.log('[PC_DEBUG] REMOTE_SDP_SET');
           iceCandidateQueueRef.current.forEach(c => pc.addIceCandidate(new RTCIceCandidate(c)));
           iceCandidateQueueRef.current = [];
         }).catch((err) => {
+          if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
           console.error('[PC_DEBUG] SET_REMOTE_ERROR:', err);
           failAndFallback('SDP_SET_ERROR');
         });
@@ -318,6 +370,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
         }
 
         pc.addIceCandidate(new RTCIceCandidate(candidateInit)).catch((err) => {
+          if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
           console.warn('[ICE_DEBUG] CANDIDATE_ADD_ERROR:', err);
         });
       }

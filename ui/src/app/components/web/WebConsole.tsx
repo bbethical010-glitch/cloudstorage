@@ -377,11 +377,13 @@ export function WebConsole() {
   const [authError, setAuthError] = useState('');
   const [isFirstHandshake, setIsFirstHandshake] = useState(true);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const relayAuthPromiseRef = useRef<Promise<string> | null>(null);
+  const relayAuthNodeRef = useRef<string | null>(null);
   const [theme, setTheme] = useState<"dark" | "light">(() => {
     return (localStorage.getItem("cloud_storage_theme") as "dark" | "light") || "dark";
   });
   const getHeaders = useCallback(() => {
-    const token = localStorage.getItem('cloud_storage_token') || localStorage.getItem('cloud_storage_android_token') || '';
+    const token = sessionStorage.getItem('node_session_token') || localStorage.getItem('cloud_storage_token') || localStorage.getItem('cloud_storage_android_token') || '';
     const params = new URLSearchParams(window.location.hash.split('?')[1]);
     const pwd = params.get('pwd') || token;
     return {
@@ -392,12 +394,56 @@ export function WebConsole() {
   const buildApiUrl = useCallback((endpoint: string) => {
     const url = new URL(`${getBaseUrl()}${endpoint}`, window.location.origin);
     if (shareCode && url.pathname.startsWith('/api/')) {
-      url.searchParams.delete('nodeId');
-      const separator = url.search ? '&' : '?';
-      return `${url.pathname}${url.search}${separator}nodeId=${encodeURIComponent(shareCode)}${url.hash}`;
+      const token = sessionStorage.getItem('node_session_token') || localStorage.getItem('cloud_storage_token') || localStorage.getItem('cloud_storage_android_token') || '';
+      url.searchParams.set('nodeId', shareCode);
+      if (token) url.searchParams.set('token', token);
+    } else if (url.pathname.startsWith('/api/')) {
+      throw new Error('nodeId is required for relay requests');
     }
     return `${url.pathname}${url.search}${url.hash}`;
   }, [shareCode]);
+
+  const authenticateForRelay = useCallback(async (nodeId: string): Promise<string> => {
+    if (!nodeId) {
+      console.error('[Relay] Cannot fallback — nodeId is null');
+      setIsNodeOffline(true);
+      throw new Error('nodeId is required for relay authentication');
+    }
+
+    const existingToken = sessionStorage.getItem('node_session_token');
+    if (existingToken && relayAuthNodeRef.current === nodeId) return existingToken;
+    if (relayAuthPromiseRef.current && relayAuthNodeRef.current === nodeId) return relayAuthPromiseRef.current;
+
+    const username = sessionStorage.getItem('node_username') || authUsername.trim().toLowerCase();
+    const password = sessionStorage.getItem('node_password_temp') || authPassword;
+    if (!username || !password) {
+      window.dispatchEvent(new CustomEvent('session-expired'));
+      throw new Error('No credentials for relay authentication');
+    }
+
+    relayAuthNodeRef.current = nodeId;
+    relayAuthPromiseRef.current = (async () => {
+      const response = await fetch(`/api/auth/verify?nodeId=${encodeURIComponent(nodeId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Node-Id': nodeId },
+        body: JSON.stringify({ username, password })
+      });
+
+      if (!response.ok) throw new Error('Relay authentication failed');
+
+      const data = await response.json();
+      if (!data.token) throw new Error('Relay authentication returned no token');
+      sessionStorage.setItem('node_username', username);
+      sessionStorage.setItem('node_password_temp', password);
+      sessionStorage.setItem('node_session_token', data.token);
+      localStorage.setItem('cloud_storage_token', data.token);
+      return data.token;
+    })().finally(() => {
+      relayAuthPromiseRef.current = null;
+    });
+
+    return relayAuthPromiseRef.current;
+  }, [authPassword, authUsername]);
 
   const getAuthenticatedUrl = useCallback((path: string): string => {
     const url = buildApiUrl(path);
@@ -464,6 +510,8 @@ export function WebConsole() {
         if (pwd) {
           const verify = await fetch(buildApiUrl('/api/storage'), { headers: getHeaders() });
           if (verify.ok) {
+            sessionStorage.setItem('node_session_token', pwd);
+            relayAuthNodeRef.current = shareCode;
             setIsAuthenticated(true);
             setAuthMode('none');
             return;
@@ -621,6 +669,15 @@ export function WebConsole() {
    * This is the primary replacement for all fetch(getBaseUrl() + endpoint) calls.
    */
   const apiFetch = useCallback(async (endpoint: string, options: RequestInit = {}): Promise<Response | P2PResponse> => {
+    if (p2pState === 'fallback') {
+      if (!shareCode) {
+        console.error('[Relay] Cannot fallback — nodeId is null');
+        setIsNodeOffline(true);
+        throw new Error('nodeId is required for relay requests');
+      }
+      await authenticateForRelay(shareCode);
+    }
+
     const authHeaders = getHeaders();
     const mergedHeaders = {
       ...(authHeaders as Record<string, string>),
@@ -683,7 +740,7 @@ export function WebConsole() {
         }
         throw error;
     }
-  }, [buildApiUrl, getHeaders, isDataChannelReady, p2pReady, p2pTransport, relayTransport, shareCode]);
+  }, [authenticateForRelay, buildApiUrl, getHeaders, isDataChannelReady, p2pReady, p2pState, p2pTransport, relayTransport, shareCode]);
 
 
   const loadStorageStats = useCallback(async (retryCount = 0) => {
@@ -1231,7 +1288,7 @@ export function WebConsole() {
 
       await uploadManager.enqueue(
         files,
-        (sent, total, status) => {
+        (sent, total, status, errorMessage) => {
           setUploadStatus(status as any);
           if (status === 'uploading' || status === 'extracting') {
             setIsUploading(true);
@@ -1245,6 +1302,12 @@ export function WebConsole() {
           } else if (status === 'error') {
             setIsUploading(false);
             setFolderProgress({ success: 0, uploading: 0, failed: 1, total: 1 });
+            if (errorMessage) toast.error(errorMessage);
+          } else if (status === 'partial') {
+            setIsUploading(false);
+            setUploadProgress(100);
+            setFolderProgress({ success: 0, uploading: 0, failed: 1, total: 1 });
+            toast.warning("Upload sent but confirmation not received. Check your Drive to see if the file arrived.", { duration: 8000 });
           }
         },
         uploadArchiveViaBestPath
@@ -1254,7 +1317,12 @@ export function WebConsole() {
       // Reset UI state on early failure
       setIsUploading(false);
       setUploadStatus('error');
-      toast.error("Upload failed to start");
+      const message = err instanceof Error ? err.message : "Upload failed to start";
+      if (message.includes('Upload sent but confirmation not received')) {
+        toast.warning("Upload sent but confirmation not received. Check your Drive to see if the file arrived.", { duration: 8000 });
+      } else {
+        toast.error(message || "Upload failed to start");
+      }
     }
   };
 
@@ -1416,7 +1484,12 @@ export function WebConsole() {
 
       const data = await res.json();
       if (res.ok && data.token) {
+        const normalizedUsername = authUsername.trim().toLowerCase();
         localStorage.setItem('cloud_storage_token', data.token);
+        sessionStorage.setItem('node_session_token', data.token);
+        sessionStorage.setItem('node_username', normalizedUsername);
+        sessionStorage.setItem('node_password_temp', authPassword);
+        relayAuthNodeRef.current = shareCode || relayAuthNodeRef.current;
         setIsAuthenticated(true);
         setAuthMode('none');
         loadFiles("");
@@ -1436,6 +1509,11 @@ export function WebConsole() {
     } catch (e) { }
     localStorage.removeItem('cloud_storage_token');
     localStorage.removeItem('cloud_storage_android_token');
+    sessionStorage.removeItem('node_session_token');
+    sessionStorage.removeItem('node_username');
+    sessionStorage.removeItem('node_password_temp');
+    relayAuthNodeRef.current = null;
+    relayAuthPromiseRef.current = null;
     setIsAuthenticated(false);
     setAuthMode('login');
     setFiles([]);
