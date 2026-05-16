@@ -308,6 +308,20 @@ export class P2PTransport {
     }
     return result;
   }
+
+  destroy() {
+    this._ready = false;
+    if (this.dc) {
+      this.dc.close();
+      this.dc = null;
+    }
+    const error = new Error('Transport destroyed');
+    this.pending.forEach((req) => {
+      if (req.ackTimeout) clearTimeout(req.ackTimeout);
+      req.reject(error);
+    });
+    this.pending.clear();
+  }
 }
 
 function createP2PResponse(status: number, headers: any, body: Uint8Array): P2PResponse {

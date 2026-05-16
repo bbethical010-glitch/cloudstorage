@@ -39,8 +39,8 @@ export class RelayTransport {
   private _ready = false;
   private browserId: string;
 
-  constructor(browserId: string) {
-    this.browserId = browserId;
+  constructor(browserId?: string) {
+    this.browserId = browserId || 'unknown';
   }
 
   get ready() { return this._ready && this.ws?.readyState === WebSocket.OPEN; }
@@ -293,5 +293,16 @@ export class RelayTransport {
       offset += c.length;
     }
     return result;
+  }
+
+  destroy() {
+    this._ready = false;
+    if (this.ws) {
+      this.ws.close();
+      this.ws = null;
+    }
+    const error = new Error('Transport destroyed');
+    this.pending.forEach((req) => req.reject(error));
+    this.pending.clear();
   }
 }

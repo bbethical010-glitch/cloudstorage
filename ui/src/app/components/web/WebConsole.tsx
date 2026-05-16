@@ -204,6 +204,21 @@ const SquareLoader = ({ size = "md", color = "var(--accent)" }: { size?: "sm" | 
   );
 };
 
+// Detect if the browser supports streaming uploads (fetch body as ReadableStream)
+const supportsStreamingUpload = (() => {
+  try {
+    const request = new Request('', {
+      body: new ReadableStream(),
+      method: 'POST',
+      // @ts-ignore
+      duplex: 'half'
+    });
+    return !!request;
+  } catch (e) {
+    return false;
+  }
+})();
+
 function buildEncodedUploadChunkQuery(params: {
   filename: string;
   chunkIndex: number;
@@ -646,11 +661,19 @@ export function WebConsole() {
     const timeoutId = setTimeout(() => controller.abort(), 60000); // 60s timeout for HTTP fallback
 
     try {
+        let body = options.body;
+        if (body instanceof ReadableStream && !supportsStreamingUpload) {
+            console.warn('[apiFetch] Streaming upload not supported, falling back to Blob');
+            body = await new Response(body).blob();
+        }
+
         const response = await fetch(buildApiUrl(endpoint), {
             ...options,
+            body,
             headers: mergedHeaders,
             signal: options.signal || controller.signal,
-        });
+            ...(body instanceof ReadableStream ? { duplex: 'half' } : {})
+        } as any);
         clearTimeout(timeoutId);
         return response;
     } catch (error: any) {
@@ -1123,6 +1146,7 @@ export function WebConsole() {
       );
     }
 
+    // Fallback: route through the relay server using fetch
     let sentBytes = 0;
     const sourceReader = streamFactory().getReader();
     const progressStream = new ReadableStream<Uint8Array>({
@@ -1148,14 +1172,20 @@ export function WebConsole() {
     const timeoutId = setTimeout(() => controller.abort(), 300000);
 
     try {
+      let body: BodyInit = progressStream;
+      if (!supportsStreamingUpload) {
+        console.warn('[WebConsole] Streaming upload not supported, falling back to Blob (in-memory buffering)');
+        // Convert stream to blob for browsers that don't support streaming uploads (e.g. Safari)
+        body = await new Response(progressStream).blob();
+      }
+
       const response = await fetch(buildApiUrl(endpoint), {
         method: 'POST',
         headers: archiveHeaders,
-        body: progressStream,
+        body: body,
         signal: controller.signal,
-        // Chromium requires duplex when the request body is a ReadableStream.
-        duplex: 'half',
-      } as RequestInit & { duplex: 'half' });
+        ...(supportsStreamingUpload ? { duplex: 'half' } : {}),
+      } as any);
 
       clearTimeout(timeoutId);
 

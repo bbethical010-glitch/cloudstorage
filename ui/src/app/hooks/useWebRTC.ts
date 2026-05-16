@@ -108,7 +108,8 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
       wsRef.current = null;
     }
 
-    transportRef.current.destroy();
+    if (transportRef.current?.destroy) transportRef.current.destroy();
+    if (relayTransportRef.current?.destroy) relayTransportRef.current.destroy();
     transportRef.current = new P2PTransport();
     relayTransportRef.current = new RelayTransport();
     iceCandidateQueueRef.current = [];
