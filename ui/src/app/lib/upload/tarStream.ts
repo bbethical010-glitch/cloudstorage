@@ -120,7 +120,33 @@ function splitTarPath(path: string): TarPathParts {
     }
   }
 
-  throw new Error(`Path is too long for streamed TAR upload: ${path}`);
+  let prefix = '';
+  let name = path;
+  const lastSlashIndex = path.lastIndexOf('/');
+  if (lastSlashIndex > 0) {
+    prefix = path.slice(0, lastSlashIndex);
+    name = path.slice(lastSlashIndex + 1);
+  }
+
+  let prefixBytes = textEncoder.encode(prefix);
+  if (prefixBytes.length > 155) {
+     prefix = new TextDecoder('utf-8', {fatal: false}).decode(prefixBytes.slice(0, 155)).replace(/\uFFFD/g, '');
+  }
+
+  let nameBytes = textEncoder.encode(name);
+  if (nameBytes.length > 100) {
+    const extIndex = name.lastIndexOf('.');
+    const ext = extIndex > 0 ? name.slice(extIndex) : '';
+    const extBytes = textEncoder.encode(ext);
+    
+    const maxBaseLen = Math.max(0, 100 - extBytes.length);
+    const baseBytes = textEncoder.encode(name.slice(0, extIndex > 0 ? extIndex : name.length));
+    
+    const truncatedBase = new TextDecoder('utf-8', {fatal: false}).decode(baseBytes.slice(0, maxBaseLen)).replace(/\uFFFD/g, '');
+    name = truncatedBase + ext;
+  }
+
+  return { name, prefix };
 }
 
 async function* generateTar(

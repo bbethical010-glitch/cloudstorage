@@ -45,8 +45,29 @@ fun NodeStatusSection(
     transferState: TransferCardState,
     modifier: Modifier = Modifier
 ) {
+    // Track whether the boot sequence has been completed this session
+    var bootComplete by remember { mutableStateOf(false) }
+
+    // If the node goes back to STARTING, reset boot
+    LaunchedEffect(nodeStatus) {
+        if (nodeStatus == NodeStatus.STARTING) {
+            bootComplete = false
+        }
+        // If we skip to ACTIVE without seeing STARTING (app reopened with node already running)
+        if (nodeStatus == NodeStatus.ACTIVE && !bootComplete) {
+            bootComplete = true
+        }
+    }
+
+    val showSection = when {
+        nodeStatus == NodeStatus.STARTING && !bootComplete -> true
+        nodeStatus == NodeStatus.ERROR -> true
+        transferState !is TransferCardState.Idle -> true
+        else -> false
+    }
+
     AnimatedVisibility(
-        visible = nodeStatus != NodeStatus.STOPPED,
+        visible = showSection,
         enter = fadeIn(tween(400)) + expandVertically(
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -55,20 +76,6 @@ fun NodeStatusSection(
         ),
         exit = fadeOut(tween(300)) + shrinkVertically(tween(300))
     ) {
-        // Track whether the boot sequence has been completed this session
-        var bootComplete by remember { mutableStateOf(false) }
-
-        // If the node goes back to STARTING, reset boot
-        LaunchedEffect(nodeStatus) {
-            if (nodeStatus == NodeStatus.STARTING) {
-                bootComplete = false
-            }
-            // If we skip to ACTIVE without seeing STARTING (app reopened with node already running)
-            if (nodeStatus == NodeStatus.ACTIVE && !bootComplete) {
-                bootComplete = true
-            }
-        }
-
         Crossfade(
             targetState = when {
                 nodeStatus == NodeStatus.STARTING && !bootComplete -> "booting"

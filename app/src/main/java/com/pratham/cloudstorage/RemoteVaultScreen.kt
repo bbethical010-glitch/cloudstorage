@@ -37,18 +37,9 @@ fun RemoteVaultScreen(
     val error by viewModel.error.collectAsState()
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color(0xFF0A0C14))
+        modifier = modifier.fillMaxSize()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // --- Top Bar ---
-            RemoteVaultTopBar(
-                status = status,
-                shareCode = shareCode,
-                onDisconnect = { viewModel.disconnect() }
-            )
-
             // --- Content ---
             Box(modifier = Modifier.weight(1f)) {
                 when (status) {
@@ -76,7 +67,8 @@ fun RemoteVaultScreen(
                             onBackClick = {
                                 val parent = currentPath.substringBeforeLast("/", "")
                                 viewModel.navigateTo(parent)
-                            }
+                            },
+                            onDisconnect = { viewModel.disconnect() }
                         )
                     }
                     RemoteConnectionStatus.DISCONNECTED -> {
@@ -88,59 +80,7 @@ fun RemoteVaultScreen(
     }
 }
 
-@Composable
-fun RemoteVaultTopBar(
-    status: RemoteConnectionStatus,
-    shareCode: String,
-    onDisconnect: () -> Unit
-) {
-    Surface(
-        color = Color(0xFF111420),
-        tonalElevation = 4.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column {
-                Text(
-                    text = "REMOTE VAULT",
-                    style = TextStyle(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF3B82F6),
-                        letterSpacing = 0.1.sp
-                    )
-                )
-                if (status == RemoteConnectionStatus.CONNECTED) {
-                    Text(
-                        text = "NODE: $shareCode",
-                        style = TextStyle(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 10.sp,
-                            color = Color(0xFF22C55E)
-                        )
-                    )
-                }
-            }
-
-            if (status == RemoteConnectionStatus.CONNECTED) {
-                IconButton(onClick = onDisconnect) {
-                    Icon(
-                        imageVector = Icons.Rounded.Logout,
-                        contentDescription = "Disconnect",
-                        tint = Color(0xFFEF4444)
-                    )
-                }
-            }
-        }
-    }
-}
+// RemoteVaultTopBar removed
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -250,7 +190,8 @@ fun RemoteFileExplorer(
     files: List<RemoteFile>,
     getFileProgress: (String) -> Float?,
     onFileClick: (RemoteFile) -> Unit,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    onDisconnect: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         // --- Breadcrumbs ---
@@ -281,8 +222,18 @@ fun RemoteFileExplorer(
                     color = Color(0xFF7A8099)
                 ),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
+
+            IconButton(onClick = onDisconnect, modifier = Modifier.size(24.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Disconnect",
+                    tint = Color(0xFFEF4444),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
 
         // --- File List ---

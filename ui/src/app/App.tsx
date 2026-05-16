@@ -79,6 +79,18 @@ function Main() {
      } catch (e) { console.error("[API_DEBUG] Storage fetch failed", e); }
   }, [appStateRaw?.node.shareCode, appStateRaw?.node.isRunning, setAppState]);
 
+  const refreshActivityFeed = useCallback(async () => {
+     if (!window.Android || !appStateRaw?.node?.isRunning) return;
+     try {
+       const pwd = new URLSearchParams(window.location.hash.split('?')[1]).get('pwd') || appStateRaw?.node.shareCode || '';
+       const res = await fetch(localNodeApi(`/api/activity?t=${Date.now()}`), { headers: { Authorization: `Bearer ${pwd}` }, cache: 'no-store' });
+       if (res.ok) {
+          const events = await res.json();
+          setActivityFeed(events);
+       }
+     } catch (e) { console.error("[API_DEBUG] Activity fetch failed", e); }
+  }, [appStateRaw?.node.shareCode, appStateRaw?.node.isRunning]);
+
   const refreshNodeStatus = useCallback(async () => {
      if (!window.Android || !appStateRaw?.node?.isRunning) return;
      try {
@@ -266,12 +278,13 @@ function Main() {
 
   useEffect(() => {
     if (!window.Android) return;
+    refreshActivityFeed();
     const interval = setInterval(() => {
       refreshNodeStatus();
       refreshStorage();
     }, 5000);
     return () => clearInterval(interval);
-  }, [refreshNodeStatus, refreshStorage]);
+  }, [refreshNodeStatus, refreshStorage, refreshActivityFeed]);
 
   useEffect(() => {
     window.updateWebState = (stateJson: string) => {
