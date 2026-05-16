@@ -12,11 +12,10 @@ The files still stay on the external SSD or pen drive attached to the phone.
 
 ## Files already prepared
 
-This repo now includes:
+This repo now supports robust multi-module builds with:
 
-1. `relay/Dockerfile`
-2. `relay/settings.gradle.kts`
-3. `render.yaml`
+1. `Dockerfile` (Moved to the root workspace directory)
+2. `render.yaml` (Pre-configured Blueprint pointing to root context)
 
 ## Deploy steps
 
@@ -73,14 +72,10 @@ Expected result:
 {"status":"online"}
 ```
 
-## Important production note
+## Important Hardening Considerations
 
-The current relay is a working first deployment target, but not a hardened production service yet.
+The current deployment includes node-level credential encryption (PBKDF2) and strict token hashing, but keep these operational limits in mind:
 
-Before release, add:
-
-1. Authentication between the phone and relay
-2. Access control per share code
-3. Better handling for large streamed uploads and downloads
-4. Logging and rate limiting
-5. A real custom domain if you want stable branded links
+1. **Memory Ceiling**: Fallback HTTP streams through Render are constrained by a 50MB ceiling. Heavy uploads rely on WebRTC direct flows to bypass this.
+2. **Volatile Peer Memory**: Active connections are maintained in RAM. If Render puts the service to sleep or reboots it, active transfer loops will disconnect.
+3. **STUN Dependance**: Relies on public Google STUN servers. Highly restrictive restrictive networks may necessitate a dedicated private TURN server deployment.

@@ -28,3 +28,25 @@ ui/.env.local
 out/
 bin/
 node_modules
+
+# AI Agents
+.agent/
+.claude/
+.codebuddy/
+.codex/
+.continue/
+.cursor/
+.gemini/
+.kiro/
+.opencode/
+.qoder/
+.roo/
+.trae/
+.windsurf/
+.github/prompts/
+.planning/
+.brain/
+walkthrough.md
+task.md
+implementation_plan.md
+

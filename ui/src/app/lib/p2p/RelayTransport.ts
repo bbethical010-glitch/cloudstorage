@@ -55,8 +55,11 @@ export class RelayTransport {
       }
     }
 
+    // Optimization: Use streaming-request for file contents to bypass Base64 buffering on Android
+    const isFileFetch = path.includes('/api/file-content');
+
     const envelope = {
-      type: 'request',
+      type: isFileFetch ? 'streaming-request' : 'request',
       requestId: id,
       method: options.method || 'GET',
       path: path,
@@ -235,13 +238,32 @@ export class RelayTransport {
     if (typeof data === 'string') {
       try {
         const msg = JSON.parse(data);
-        if (msg.type === 'response' || msg.type === 'stream-response') {
-          const req = this.pending.get(msg.requestId);
-          if (!req) return;
-          this.pending.delete(msg.requestId);
+        const req = this.pending.get(msg.requestId);
+        if (!req) return;
 
+        if (msg.type === 'response' || msg.type === 'stream-response') {
+          this.pending.delete(msg.requestId);
           const body = msg.bodyBase64 ? Uint8Array.from(atob(msg.bodyBase64), c => c.charCodeAt(0)) : new Uint8Array(0);
           req.resolve(this.createResponse(msg.status || 200, msg.headers || {}, body));
+        } else if (msg.type === 'stream-response-start') {
+          // Initialize chunk accumulation for streaming response
+          req.chunks = [];
+          req.status = msg.status || 200;
+          req.headers = msg.headers || {};
+        } else if (msg.type === 'stream-response-end') {
+          this.pending.delete(msg.requestId);
+          const totalLength = req.chunks?.reduce((acc, c) => acc + c.length, 0) || 0;
+          const assembled = new Uint8Array(totalLength);
+          let offset = 0;
+          req.chunks?.forEach(chunk => {
+            assembled.set(chunk, offset);
+            offset += chunk.length;
+          });
+          req.chunks = []; // Clear references
+          req.resolve(this.createResponse(req.status || 200, req.headers || {}, assembled));
+        } else if (msg.type === 'stream-response-error') {
+          this.pending.delete(msg.requestId);
+          req.reject(new Error(msg.error || 'Relay streaming failed'));
         }
       } catch (e) {
         console.warn('[Relay] Failed to handle text message', e);
@@ -258,7 +280,13 @@ export class RelayTransport {
       const req = this.pending.get(requestId);
       if (!req) return;
 
-      if (type === MSG_TYPE_ACK) {
+      if (type === MSG_TYPE_DATA) {
+        if (req.chunks) {
+          req.chunks.push(payload);
+        } else {
+          console.warn('[Relay] Received DATA chunk before stream-response-start');
+        }
+      } else if (type === MSG_TYPE_ACK) {
         this.pending.delete(requestId);
         const body = payload.length > 0 ? JSON.parse(new TextDecoder().decode(payload)) : { success: true };
         req.resolve(this.createResponse(200, { 'Content-Type': 'application/json' }, new TextEncoder().encode(JSON.stringify(body))));

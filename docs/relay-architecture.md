@@ -50,7 +50,8 @@ At minimum:
 1. A public HTTPS endpoint
 2. Share-code based routing
 3. A forwarding tunnel to the active phone node
-4. Streaming upload and download support
+4. WebRTC Signaling Broker for P2P DataChannel exchanges
+5. Streaming upload and download fallback support
 
 ## What the relay does not need to do
 

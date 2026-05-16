@@ -614,21 +614,31 @@ export function WebConsole() {
     };
 
     if (p2pReady && isDataChannelReady && p2pTransport?.ready) {
-      // Route through the P2P DataChannel — zero relay bandwidth
-      return p2pTransport.fetch(endpoint, {
-        method: options.method || 'GET',
-        headers: mergedHeaders,
-        body: options.body as string | null,
-      });
+      try {
+        // Route through the P2P DataChannel — zero relay bandwidth
+        return await p2pTransport.fetch(endpoint, {
+          method: options.method || 'GET',
+          headers: mergedHeaders,
+          body: options.body as string | null,
+        });
+      } catch (p2pError) {
+        console.warn('[apiFetch] P2P failed, falling back to relay:', p2pError);
+        // Fall through to relay transport if P2P fails mid-request
+      }
     }
 
     if (relayTransport?.ready) {
-      // Use the binary-optimized relay transport
-      return relayTransport.fetch(endpoint, {
-        method: options.method || 'GET',
-        headers: mergedHeaders,
-        body: options.body as string | null,
-      });
+      try {
+        // Use the binary-optimized relay transport
+        return await relayTransport.fetch(endpoint, {
+          method: options.method || 'GET',
+          headers: mergedHeaders,
+          body: options.body as string | null,
+        });
+      } catch (relayError) {
+        console.warn('[apiFetch] Relay transport failed, falling back to HTTP:', relayError);
+        // Fall through to HTTP relay fallback
+      }
     }
 
     // Fallback: route through the relay server

@@ -323,6 +323,8 @@ class RelayTunnelClient(
         val targetUrl = "http://127.0.0.1:$DEFAULT_PORT$targetPath$querySuffix"
 
         try {
+            val requestId = try { UUID.fromString(request.requestId) } catch (e: Exception) { null }
+            
             localNodeClient.prepareRequest(targetUrl) {
                 method = HttpMethod.parse(request.method ?: HttpMethod.Get.value)
                 request.headers.orEmpty().forEach { (key, value) ->
@@ -348,10 +350,25 @@ class RelayTunnelClient(
 
                 val channel = response.bodyAsChannel()
                 val buffer = ByteArray(65536)
+                var seqNum = 0
+                
                 while (!channel.isClosedForRead) {
                     val bytesRead = channel.readAvailable(buffer, 0, buffer.size)
                     if (bytesRead > 0) {
-                        onFrame(Frame.Binary(true, buffer.copyOfRange(0, bytesRead)))
+                        if (requestId != null) {
+                            // Binary Protocol: [16 bytes UUID][1 byte TYPE][4 byte Seq][binary data]
+                            val packet = ByteArray(16 + 1 + 4 + bytesRead)
+                            val bb = ByteBuffer.wrap(packet)
+                            bb.putLong(requestId.mostSignificantBits)
+                            bb.putLong(requestId.leastSignificantBits)
+                            bb.put(0.toByte()) // MSG_TYPE_DATA
+                            bb.putInt(seqNum++)
+                            bb.put(buffer, 0, bytesRead)
+                            onFrame(Frame.Binary(true, packet))
+                        } else {
+                            // Fallback for missing UUID (should not happen)
+                            onFrame(Frame.Binary(true, buffer.copyOfRange(0, bytesRead)))
+                        }
                     } else if (bytesRead == -1) {
                         break
                     }

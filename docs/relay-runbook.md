@@ -4,10 +4,10 @@ This repo now contains a relay service in the `relay` module.
 
 ## What it does
 
-1. Accepts a persistent WebSocket connection from the phone node
-2. Exposes public HTTP routes like `http://relay-host:8787/node/<share_code>`
-3. Forwards HTTP requests over the tunnel to the phone
-4. Returns the phone node response back to the public client
+1. **WebRTC Signaling Broker**: Coordinates initial SDP and ICE negotiation to establish peer-to-peer WebRTC DataChannels between browser/client and Android nodes.
+2. **API Proxy Fallback**: Proxies full REST queries over WebSocket tunnels if local network firewalls or symmetric NATs prevent direct peer connections.
+3. **Multi-User Collaborative Presence**: Hosts signaling endpoints enabling real-time user counts and session statuses.
+4. **Static Front-End Host**: Distributes the bundled React Web Console to public visitors at root.
 
 Files still stay on the external SSD or pen drive attached to the phone.
 
@@ -67,25 +67,16 @@ The relay exposes:
 
 `/agents` returns the currently connected share codes.
 
-## Current limitations
+## Current Status & Gaps
 
-This is the first relay implementation, not the final production tunnel.
+The relay is now highly efficient, but operates within free-tier constraints:
 
-Current gaps:
+1. **Relay Buffering Memory**: Fallback HTTP traffic still leverages standard memory streams, imposing a soft 50MB ceiling on proxy payloads (the direct WebRTC path completely circumvents this).
+2. **Volatile Signaling**: Active share-codes exist purely in RAM via Ktor's `ConcurrentHashMap`. Deployments or Render spin-downs will disrupt connected active sessions.
+3. **No Native Rate-Limiting**: While Ktor handles high concurrences, Render's shared network tier doesn't prevent brute-force routing abuses without frontend configuration.
 
-1. No authentication between relay and phone yet
-2. Request and response bodies are buffered in memory
-3. Large file streaming is not chunked yet
-4. No rate limiting
-5. No persistent device registry
-6. No TLS termination inside this repo
+## Production Hardening Path
 
-## Production next steps
-
-Before public release, add:
-
-1. Relay auth tokens bound to share codes
-2. Chunked or streamed upload and download forwarding
-3. HTTPS deployment behind a real domain
-4. Session expiry and heartbeat monitoring
-5. Access control for shared nodes
+1. **Dedicated STUN/TURN Infra**: Integrate standard TURN servers so WebRTC works across extreme institutional firewall environments.
+2. **Stateless Session Storage**: Store routing mappings inside a Redis cache, allowing the relay to scale horizontally across multi-region Docker deployments.
+3. **Centralized Analytics**: Add structured logging telemetry to map bandwidth metrics and route usages.

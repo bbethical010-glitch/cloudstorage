@@ -1,6 +1,6 @@
 # Easy Storage Cloud — System Design Document
 
-> **Version:** 2.0 · **Last Updated:** April 2026  
+> **Version:** 3.0 · **Last Updated:** May 2026  
 > **Author:** Pratham Pandey  
 
 ---
@@ -9,10 +9,11 @@
 
 Easy Storage Cloud transforms any Android device into a fully-functional personal cloud storage node accessible from anywhere in the world. Unlike traditional cloud services that rely on centralized servers, Easy Storage operates on a **decentralized peer-to-peer architecture** — your files never leave your phone unless you choose to share them.
 
-The system consists of three tightly integrated modules:
-- **Android Node** — An embedded Ktor HTTP server running as a foreground service
-- **Relay Server** — A lightweight Ktor signaling gateway deployed on Render
-- **Web Console** — A React SPA served by the relay, providing full file management via WebRTC
+The system consists of four tightly integrated components:
+- **Android Node** — An embedded Ktor HTTP server running as a foreground service.
+- **Native Android P2P Client** — A Jetpack Compose interface built directly into the Android app, allowing secure cross-device file browsing and multi-threaded downloads without a web console.
+- **Relay Server** — A lightweight Ktor signaling registry and fallback proxy deployed on Render.
+- **Web Console** — A React SPA served by the relay or WebView, providing responsive remote administration.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
@@ -45,27 +46,38 @@ The Android module is the heart of the system — a full HTTP file server embedd
 
 | File | Responsibility |
 |------|---------------|
-| `MainActivity.kt` | Main activity hosting the Capacitor WebView, JavaScript bridge (`@JavascriptInterface`), foreground service management, and deep link handling |
-| `ServerService.kt` | Foreground service running the embedded Ktor server (port 8080). Handles all REST API endpoints: file listing, upload (chunked + streaming), download, delete, rename, folder creation, storage stats, and local auth |
-| `RelayTunnelClient.kt` | Persistent WebSocket client maintaining the tunnel to the relay server. Processes `RelayEnvelope` request/response pairs for remote API access |
-| `WebRTCPeer.kt` | WebRTC data channel handler for browser ↔ phone P2P communication. Manages SDP offer/answer exchange, ICE candidate handling, and data channel message routing |
-| `ServerUtils.kt` | Utility functions for MIME type detection, file size formatting, and path sanitization |
+| `MainActivity.kt` | Primary activity hosting the Capacitor WebView, Jetpack Compose UI hooks, foreground service state, and native App Links. |
+| `ServerService.kt` | Core Ktor file server foreground process. Oversees REST endpoints, chunk-by-chunk stream orchestration, and local authorization. |
+| `RemoteNodeClient.kt` | Negotiates outbound signaling and transport logic when connecting directly to other running Easy Storage nodes. |
+| `RemoteVaultScreen.kt` | Jetpack Compose-powered screen for real-time exploration and selection of remote node resources. |
+| `P2PClientService.kt` | Manages background background download workers, resilient chunk reassembly, and progress notification broadcasts. |
+| `NodeSecurity.kt` | Centralizes PBKDF2-HMAC-SHA256 password derivation, secure hashed storage, and expiration validations. |
+| `PeerManager.kt` | Controls active connection slots, peer state propagation, and Role-Based Access Control validation. |
+| `WebRTCPeer.kt` | Handles low-level WebRTC DataChannel assembly, binary protocol headers, ACK-sequencing, and backpressure. |
+| `ServerUtils.kt` | Helper utility logic for MIME mapping, disk paths, and byte formatting. |
 
 #### API Endpoints (Local Server — Port 8080)
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/api/files` | List directory contents with metadata |
-| `POST` | `/api/upload` | Chunked file upload (supports resumable uploads) |
-| `GET` | `/api/download/{path}` | Stream file download with range support |
-| `DELETE` | `/api/delete` | Delete file or directory |
-| `POST` | `/api/rename` | Rename file or directory |
-| `POST` | `/api/folder` | Create new directory |
-| `GET` | `/api/storage` | Drive capacity stats (total/used/free bytes) |
-| `GET` | `/api/status` | Node health check |
-| `POST` | `/api/auth/signup` | Create admin identity |
-| `POST` | `/api/auth/login` | Authenticate and receive JWT token |
-| `GET` | `/api/auth/status` | Check if an account exists |
+| `GET` | `/api/files` | Retrieve recursive directory listing (scoped by SAF) |
+| `POST` | `/api/upload_chunk` | Transmit 5MB chunk segments with unique sequential offsets |
+| `POST` | `/api/upload_complete` | Verify checksums, compile chunks, and place finalized file |
+| `POST` | `/api/folder_manifest` | Pre-register a bulk directory structure tree to prepare storage |
+| `GET` | `/api/download` | Partial file transmission using HTTP 206 Range parameters |
+| `GET` | `/api/download_folder` | Stream dynamic on-the-fly compressed zip of a chosen folder |
+| `GET` | `/api/download_bulk` | Compress and retrieve multiple arbitrary files simultaneously |
+| `POST` | `/api/delete` | Relocate deleted targets into a non-public `.Trash` isolation |
+| `POST` | `/api/rename` | Direct file/folder name adjustments on disk |
+| `POST` | `/api/mkdir` | Generate physical subdirectory entries |
+| `GET` | `/api/peers` | List all currently authorized and active remote connections |
+| `POST` | `/api/peers/role` | Elevated ADMIN route to promote or demote collaborative tiers |
+| `GET` | `/api/activity` | Broadcast circular log of recent node filesystem mutations |
+| `GET` | `/api/guest/files` | Public read-only gateway targeting specifically public shares |
+| `GET` | `/api/storage` | Query device space metrics (total/occupied/vacant) |
+| `GET` | `/api/status` | Instantaneous node heartbeat signal check |
+| `POST` | `/api/auth/signup` | Provision basic primary credentials for the node owner |
+| `POST` | `/api/auth/login` | Request access token with PBKDF2 upgrade pipeline verification |
 
 #### Storage Access
 
@@ -284,6 +296,8 @@ Browser                              Android Node
 
 ### 4.1 Build Pipeline (Docker Multi-Stage)
 
+The build configuration uses a multi-stage `Dockerfile` located at the workspace root to reliably process multi-module Gradle dependencies.
+
 ```dockerfile
 # Stage 1: Build React Frontend
 FROM node:20-alpine AS frontend-build
@@ -291,20 +305,27 @@ WORKDIR /ui
 COPY ui/package.json ui/package-lock.json* ./
 RUN npm install
 COPY ui/ ./
-RUN npm run build                         # → /ui/dist/
+RUN npm run build
 
-# Stage 2: Build Ktor Backend
-FROM gradle:8.7.0-jdk17 AS backend-build
+# Stage 2: Build Ktor Backend (Multi-Module Context)
+FROM eclipse-temurin:17-jdk AS backend-build
 WORKDIR /workspace
-COPY relay/build.gradle.kts relay/settings.gradle.kts ./
-COPY relay/src ./src
-COPY --from=frontend-build /ui/dist ./src/main/resources/static
-RUN gradle --no-daemon installDist        # Bundles React into Ktor classpath
+COPY gradlew ./
+COPY gradle/ ./gradle/
+COPY build.gradle.kts settings.gradle.kts gradle.properties ./
+COPY relay/build.gradle.kts ./relay/
+COPY relay/src ./relay/src
+COPY --from=frontend-build /ui/dist ./relay/src/main/resources/static
+RUN ./gradlew :relay:installDist --no-daemon
 
-# Stage 3: Runtime
+# Stage 3: Minimal Runtime
 FROM eclipse-temurin:17-jre
-COPY --from=backend-build /workspace/build/install/easy-storage-relay/ ./
-CMD ["./bin/easy-storage-relay"]           # Port 10000
+WORKDIR /app
+COPY --from=backend-build /workspace/relay/build/install/relay/ ./
+ENV PORT=10000
+EXPOSE 10000
+RUN chmod +x ./bin/relay
+CMD ["./bin/relay"]
 ```
 
 ### 4.2 Render Configuration
@@ -315,7 +336,7 @@ services:
     name: easy-storage-relay
     runtime: docker
     dockerContext: .
-    dockerfilePath: ./relay/Dockerfile
+    dockerfilePath: Dockerfile
     healthCheckPath: /health
     region: singapore
     plan: free
@@ -363,32 +384,47 @@ services:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                   SECURITY LAYERS                            │
+│                   SECURITY LAYERS (v3.0)                     │
 │                                                              │
 │  Layer 1: Android SAF Sandbox                               │
 │  ├── User explicitly grants access to a specific folder     │
 │  └── App cannot access files outside the granted tree       │
 │                                                              │
-│  Layer 2: Local JWT Authentication                          │
-│  ├── Admin account created on first run (email + password)  │
-│  ├── JWT token issued on login, stored in localStorage      │
-│  └── All API endpoints require valid Bearer token           │
+│  Layer 2: Hardened Credential Management                    │
+│  ├── PBKDF2-HMAC-SHA256 (120,000 iterations) key derivation │
+│  ├── Tokens: Securely hashed on disk (prevents extraction)  │
+│  └── Anti-Timing: Constant-time comparison guards           │
 │                                                              │
 │  Layer 3: Share Code Isolation                              │
 │  ├── Each node identified by unique 10-char hex code        │
 │  ├── Relay only forwards requests to matching shareCode     │
-│  └── No cross-node access possible                          │
+│  └── Strict address isolation in signaling registry         │
 │                                                              │
-│  Layer 4: Transport Security                                │
+│  Layer 4: Role-Based Access Control (RBAC)                  │
+│  ├── VIEWER < CONTRIBUTOR < MANAGER < ADMIN                 │
+│  └── Enforced via Node-level session permissions checks     │
+│                                                              │
+│  Layer 5: Transport Security                                │
 │  ├── Relay ↔ Browser: HTTPS (Render TLS)                   │
 │  ├── Relay ↔ Node: WSS (WebSocket over TLS)                │
 │  └── Browser ↔ Node: DTLS (WebRTC encrypted channel)       │
 │                                                              │
-│  Layer 5: Upload Size Limits                                │
-│  ├── Relay proxy: 50MB max (free tier memory constraint)    │
-│  └── Direct LAN: Unlimited (device storage only limit)     │
+│  Layer 6: Guest Directory Access (Optional)                 │
+│  ├── Isolated read-only exposure of non-confidential files  │
+│  └── Bypasses auth requirement but denies all mutations     │
 └─────────────────────────────────────────────────────────────┘
 ```
+
+### 6.1 Role-Based Access Control (RBAC)
+
+The embedded node tracks specific tiers for connected collaborators:
+
+| Role | Allowed Actions |
+|------|----------------|
+| `VIEWER` | Read directories, download objects, check space availability. |
+| `CONTRIBUTOR` | Inherits Viewer permissions. Adds chunked file upload and folder creation. |
+| `MANAGER` | Inherits Contributor permissions. Adds file renaming, directory deletion, and moving. |
+| `ADMIN` | Inherits Manager permissions. Grants capability to alter collaborator roles and node settings. |
 
 ---
 
@@ -434,17 +470,21 @@ The app uses `createHashRouter` instead of `createBrowserRouter` because:
 AndroidCloudStorageApp/
 ├── app/                                    # Android native module
 │   └── src/main/java/com/pratham/cloudstorage/
-│       ├── MainActivity.kt                 # WebView host + JS bridge
-│       ├── ServerService.kt                # HTTP server (foreground service)
-│       ├── RelayTunnelClient.kt            # WebSocket tunnel to relay
-│       ├── WebRTCPeer.kt                   # WebRTC data channel
-│       ├── ServerUtils.kt                  # File utilities
-│       └── cloud/                          # Cloud-specific helpers
+│       ├── MainActivity.kt                 # Jetpack Compose container & Web Bridge
+│       ├── ServerService.kt                # Ktor engine & Core SAF integrations
+│       ├── RemoteVaultScreen.kt            # Jetpack Compose Native P2P browser screen
+│       ├── RemoteNodeClient.kt             # Outbound signaling & data extraction hooks
+│       ├── P2PClientService.kt             # Background foreground download coordinator
+│       ├── NodeSecurity.kt                 # Credentials verification & PBKDF2 hashing
+│       ├── PeerManager.kt                  # Collaborative presence & RBAC enforcement
+│       ├── TransferManager.kt              # Shared state handling via StateFlow
+│       └── WebRTCPeer.kt                   # WebRTC low-level DataChannel framework
 │
 ├── relay/                                  # Relay server module
-│   ├── Dockerfile                          # Multi-stage build (React + Ktor)
-│   ├── build.gradle.kts                    # Ktor + Netty + Gson dependencies
-│   └── src/main/kotlin/.../RelayServer.kt  # Complete relay implementation
+│   ├── build.gradle.kts                    # Netty dependencies
+│   └── src/main/kotlin/.../RelayServer.kt  # Concurrent concurrent socket signaling
+│
+├── Dockerfile                              # Unified multi-stage deployment (root)
 │
 ├── ui/                                     # React frontend
 │   ├── index.html                          # SPA entry point
@@ -495,7 +535,6 @@ AndroidCloudStorageApp/
 
 ## 10. Known Limitations
 
-1. **Relay Upload Cap**: 50MB per file via relay proxy (WebSocket frame size constraint on free tier)
 2. **Render Spin-down**: Free tier sleeps after 15 min inactivity; first request has 10-15s cold start
 3. **WebRTC NAT Issues**: Symmetric NAT configurations may prevent P2P connections (~15% of networks)
 4. **Single Admin**: Only one admin account per node instance
@@ -506,7 +545,8 @@ AndroidCloudStorageApp/
 
 ## 11. Future Roadmap
 
-- [ ] Multi-user access with role-based permissions
+- [x] Multi-user access with role-based permissions (Completed May 2026)
+- [x] Native Android-to-Android P2P Client (Completed May 2026)
 - [ ] File version history and conflict resolution  
 - [ ] End-to-end encryption for files at rest
 - [ ] iOS companion app
