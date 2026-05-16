@@ -377,6 +377,8 @@ export function WebConsole() {
   const [authError, setAuthError] = useState('');
   const [isFirstHandshake, setIsFirstHandshake] = useState(true);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const authUsernameRef = useRef('');
+  const authPasswordRef = useRef('');
   const relayAuthPromiseRef = useRef<Promise<string> | null>(null);
   const relayAuthNodeRef = useRef<string | null>(null);
   const [theme, setTheme] = useState<"dark" | "light">(() => {
@@ -414,8 +416,8 @@ export function WebConsole() {
     if (existingToken && relayAuthNodeRef.current === nodeId) return existingToken;
     if (relayAuthPromiseRef.current && relayAuthNodeRef.current === nodeId) return relayAuthPromiseRef.current;
 
-    const username = sessionStorage.getItem('node_username') || authUsername.trim().toLowerCase();
-    const password = sessionStorage.getItem('node_password_temp') || authPassword;
+    const username = sessionStorage.getItem('node_username') || authUsernameRef.current.trim().toLowerCase();
+    const password = sessionStorage.getItem('node_password_temp') || authPasswordRef.current;
     if (!username || !password) {
       window.dispatchEvent(new CustomEvent('session-expired'));
       throw new Error('No credentials for relay authentication');
@@ -443,7 +445,7 @@ export function WebConsole() {
     });
 
     return relayAuthPromiseRef.current;
-  }, [authPassword, authUsername]);
+  }, []);
 
   const getAuthenticatedUrl = useCallback((path: string): string => {
     const url = buildApiUrl(path);
@@ -488,6 +490,11 @@ export function WebConsole() {
     else root.classList.remove("light");
     localStorage.setItem("cloud_storage_theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    authUsernameRef.current = authUsername;
+    authPasswordRef.current = authPassword;
+  }, [authPassword, authUsername]);
 
   /* logic moved below to use webrtc hook status */
 
@@ -669,7 +676,9 @@ export function WebConsole() {
    * This is the primary replacement for all fetch(getBaseUrl() + endpoint) calls.
    */
   const apiFetch = useCallback(async (endpoint: string, options: RequestInit = {}): Promise<Response | P2PResponse> => {
-    if (p2pState === 'fallback') {
+    const isCredentialAuthEndpoint = /^\/api\/auth\/(status|login|signup|verify)(?:[/?#]|$)/.test(endpoint);
+
+    if (p2pState === 'fallback' && !isCredentialAuthEndpoint) {
       if (!shareCode) {
         console.error('[Relay] Cannot fallback — nodeId is null');
         setIsNodeOffline(true);
@@ -821,7 +830,7 @@ export function WebConsole() {
       }
 
       if (res.status === 401) {
-        const message = "Unauthorized: Please provide a valid ?pwd= password.";
+        const message = "Unauthorized: please sign in with a valid username and node passkey.";
         toast.error(message);
         setFilesError(message);
         return;
@@ -860,10 +869,10 @@ export function WebConsole() {
   }, [activeTab, apiFetch, getHeaders]);
 
   useEffect(() => {
-    if (!canUseNodeApi) return;
+    if (!canUseNodeApi || !isAuthenticated) return;
     void loadFiles(currentPath);
     void loadStorageStats();
-  }, [activeTab, canUseNodeApi, currentPath, loadFiles, loadStorageStats]);
+  }, [activeTab, canUseNodeApi, currentPath, isAuthenticated, loadFiles, loadStorageStats]);
 
   const handleRetryConnection = useCallback(() => {
     refreshNodeStatus();
