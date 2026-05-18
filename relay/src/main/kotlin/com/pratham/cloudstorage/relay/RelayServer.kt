@@ -300,15 +300,19 @@ private class SignalingRegistry {
         return try {
             agent.sendEnvelope(request)
             val buffer = ByteArray(64 * 1024)
+            var seqNum = 1
             while (true) {
                 val bytesRead = bodyChannel.readAvailable(buffer, 0, buffer.size)
                 if (bytesRead == -1) break
                 if (bytesRead > 0) {
-                    val packet = ByteArray(36 + bytesRead)
-                    requestId.padEnd(36, ' ')
-                        .toByteArray(Charsets.UTF_8)
-                        .copyInto(packet, 0, 0, 36)
-                    buffer.copyInto(packet, 36, 0, bytesRead)
+                    val packet = ByteArray(21 + bytesRead)
+                    val bb = java.nio.ByteBuffer.wrap(packet)
+                    val parsedUuid = try { java.util.UUID.fromString(requestId) } catch (e: Exception) { java.util.UUID.randomUUID() }
+                    bb.putLong(parsedUuid.mostSignificantBits)
+                    bb.putLong(parsedUuid.leastSignificantBits)
+                    bb.put(0.toByte()) // Type 0 = DATA
+                    bb.putInt(seqNum++)
+                    buffer.copyInto(packet, 21, 0, bytesRead)
                     agent.sendBinary(packet)
                 }
             }
@@ -573,17 +577,17 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondStreamingR
         var totalBytes = 0L
 
         // Listen for binary frames from the agent (stream chunks)
-        // The agent sends: [36-byte requestId][payload]
+        // The agent sends: [16B UUID][1B Type][4B Seq][payload]
         // We need to forward just the payload to the HTTP response
         while (agent.session.incoming.isClosedForReceive == false) {
             val frame = agent.session.incoming.receive() ?: break
             if (frame is Frame.Binary) {
                 val data = frame.data
-                if (data.size >= 36) {
-                    // Extract payload (skip 36-byte header)
-                    val payloadSize = data.size - 36
+                if (data.size >= 21) {
+                    // Extract payload (skip 21-byte header)
+                    val payloadSize = data.size - 21
                     if (payloadSize > 0) {
-                        write(data, 36, payloadSize)
+                        write(data, 21, payloadSize)
                         totalBytes += payloadSize
                     }
                 }
