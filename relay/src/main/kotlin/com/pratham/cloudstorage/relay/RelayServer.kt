@@ -64,6 +64,7 @@ fun Application.relayModule() {
         allowHeader("X-Archive-Name")
         allowHeader("X-Upload-Id")
         allowHeader("X-Upload-Restart")
+        allowHeader("X-Requested-With")
         anyHost() // Since this is a public relay Gateway
     }
     install(WebSockets) {
@@ -241,7 +242,7 @@ fun Application.relayModule() {
                 put { call.proxyApiRequest(registry) }
                 delete { call.proxyApiRequest(registry) }
                 head { call.proxyApiRequest(registry) }
-                options { call.proxyApiRequest(registry) }
+                options { call.respond(HttpStatusCode.OK) }
             }
         }
 

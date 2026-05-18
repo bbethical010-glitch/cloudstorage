@@ -129,10 +129,23 @@ function Main() {
       const checkRemoteAuth = async () => {
         try {
           // Check if we have a stored session token
-          const storedToken = localStorage.getItem('cloud_storage_android_token') || '';
+          const storedToken = sessionStorage.getItem('node_session_token') || 
+                              localStorage.getItem('cloud_storage_token') || 
+                              localStorage.getItem('cloud_storage_android_token') || '';
           // Get nodeId from URL hash if present
           const hashString = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
-          const nodeId = new URLSearchParams(hashString).get('nodeId') || '';
+          let nodeId = new URLSearchParams(hashString).get('nodeId') || '';
+          
+          if (!nodeId) {
+            const match = window.location.hash.match(/\/(?:console|node)\/([^/?#]+)/);
+            if (match) {
+              nodeId = match[1];
+            }
+          }
+          
+          if (nodeId) {
+            nodeId = nodeId.trim().toUpperCase();
+          }
           
           if (!nodeId) {
             console.log('[AUTH] No nodeId in URL hash, skipping remote auth check');
@@ -142,14 +155,19 @@ function Main() {
           }
 
           // Check auth status from the node
-          const authRes = await fetch(`/api/auth/status?nodeId=${encodeURIComponent(nodeId)}&t=${Date.now()}`);
+          const authRes = await fetch(`/api/auth/status?nodeId=${encodeURIComponent(nodeId)}&t=${Date.now()}`, {
+            headers: { 'X-Node-Id': nodeId }
+          });
           if (authRes.ok) {
             const { hasAccount } = await authRes.json();
             
             if (hasAccount && storedToken) {
               // Verify the stored token is still valid
-              const verify = await fetch(`/api/storage`, { 
-                headers: { Authorization: `Bearer ${storedToken}` } 
+              const verify = await fetch(`/api/storage?nodeId=${encodeURIComponent(nodeId)}`, { 
+                headers: { 
+                  Authorization: `Bearer ${storedToken}`,
+                  'X-Node-Id': nodeId
+                } 
               });
               if (verify.ok) {
                 setIsAuthenticated(true);
@@ -372,15 +390,41 @@ function Main() {
       const isRemote = !window.Android;
       const baseUrl = isRemote ? '' : 'http://127.0.0.1:8080';
       const endpoint = authMode === 'signup' ? '/api/auth/signup' : '/api/auth/login';
-      const res = await fetch(`${baseUrl}${endpoint}`, {
+      
+      let nodeId = '';
+      if (isRemote) {
+        const hashString = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
+        nodeId = new URLSearchParams(hashString).get('nodeId') || '';
+        if (!nodeId) {
+          const match = window.location.hash.match(/\/(?:console|node)\/([^/?#]+)/);
+          if (match) {
+            nodeId = match[1];
+          }
+        }
+        if (nodeId) {
+          nodeId = nodeId.trim().toUpperCase();
+        }
+      }
+
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (isRemote && nodeId) {
+        headers['X-Node-Id'] = nodeId;
+      }
+
+      const url = isRemote 
+        ? `${endpoint}?nodeId=${encodeURIComponent(nodeId)}` 
+        : `${baseUrl}${endpoint}`;
+
+      const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: headers,
         body: JSON.stringify({ password: authPassword })
       });
       const data = await res.json();
       if (res.ok && data.token) {
         if (isRemote) {
-          sessionStorage.setItem('cloud_storage_session_token', data.token);
+          sessionStorage.setItem('node_session_token', data.token);
+          localStorage.setItem('cloud_storage_token', data.token);
         } else {
           localStorage.setItem('cloud_storage_android_token', data.token);
         }
