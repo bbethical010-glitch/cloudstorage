@@ -59,10 +59,10 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
   const connectionStateRef = useRef<P2PConnectionState>(connectionState);
   
   // Strict Stage Timeouts
-  const initTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const offerTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const iceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const dcTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const initTimeoutRef = useRef<any | null>(null);
+  const offerTimeoutRef = useRef<any | null>(null);
+  const iceTimeoutRef = useRef<any | null>(null);
+  const dcTimeoutRef = useRef<any | null>(null);
   
   const iceCandidateQueueRef = useRef<RTCIceCandidateInit[]>([]);
 
