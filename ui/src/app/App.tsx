@@ -261,6 +261,7 @@ function Main() {
         const token = localStorage.getItem('cloud_storage_android_token') || pwd;
         
         const nodeId = appStateRaw?.node.shareCode || '';
+        if (!nodeId) return;
         const authStat = await fetch(localNodeApi(`/api/auth/status?nodeId=${encodeURIComponent(nodeId)}&t=${Date.now()}`));
         if (authStat.ok) {
            const { hasAccount } = await authStat.json();

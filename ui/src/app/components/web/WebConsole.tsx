@@ -733,13 +733,29 @@ export function WebConsole() {
             body = await new Response(body).blob();
         }
 
-        const response = await fetch(buildApiUrl(endpoint), {
-            ...options,
-            body,
-            headers: mergedHeaders,
-            signal: options.signal || controller.signal,
-            ...(body instanceof ReadableStream ? { duplex: 'half' } : {})
-        } as any);
+        let response;
+        try {
+            response = await fetch(buildApiUrl(endpoint), {
+                ...options,
+                body,
+                headers: mergedHeaders,
+                signal: options.signal || controller.signal,
+                ...(body instanceof ReadableStream ? { duplex: 'half' } : {})
+            } as any);
+        } catch (fetchError: any) {
+            if (body instanceof ReadableStream && (fetchError.name === 'NotSupportedError' || fetchError.message?.includes('ReadableStream') || fetchError.message?.includes('uploading is not supported'))) {
+                console.warn('[apiFetch] Streaming upload runtime error, falling back to Blob:', fetchError);
+                body = await new Response(options.body as ReadableStream).blob();
+                response = await fetch(buildApiUrl(endpoint), {
+                    ...options,
+                    body,
+                    headers: mergedHeaders,
+                    signal: options.signal || controller.signal
+                } as any);
+            } else {
+                throw fetchError;
+            }
+        }
         clearTimeout(timeoutId);
         return response;
     } catch (error: any) {
@@ -1245,13 +1261,30 @@ export function WebConsole() {
         body = await new Response(progressStream).blob();
       }
 
-      const response = await fetch(buildApiUrl(endpoint), {
-        method: 'POST',
-        headers: archiveHeaders,
-        body: body,
-        signal: controller.signal,
-        ...(supportsStreamingUpload ? { duplex: 'half' } : {}),
-      } as any);
+      let response;
+      try {
+        response = await fetch(buildApiUrl(endpoint), {
+          method: 'POST',
+          headers: archiveHeaders,
+          body: body,
+          signal: controller.signal,
+          ...(supportsStreamingUpload ? { duplex: 'half' } : {}),
+        } as any);
+      } catch (fetchError: any) {
+        if (body instanceof ReadableStream && (fetchError.name === 'NotSupportedError' || fetchError.message?.includes('ReadableStream') || fetchError.message?.includes('uploading is not supported'))) {
+          console.warn('[WebConsole] Streaming upload failed dynamically, falling back to Blob:', fetchError);
+          // The previous progressStream was cancelled/failed, grab a fresh stream from the factory
+          body = await new Response(streamFactory()).blob();
+          response = await fetch(buildApiUrl(endpoint), {
+            method: 'POST',
+            headers: archiveHeaders,
+            body: body,
+            signal: controller.signal
+          } as any);
+        } else {
+          throw fetchError;
+        }
+      }
 
       clearTimeout(timeoutId);
 

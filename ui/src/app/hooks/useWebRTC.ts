@@ -163,7 +163,13 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
         if (typeof event.data === 'string') {
           try {
             const msg = JSON.parse(event.data);
-            if (msg.type === 'response' || msg.type === 'stream-response') {
+            if (
+              msg.type === 'response' ||
+              msg.type === 'stream-response' ||
+              msg.type === 'stream-response-start' ||
+              msg.type === 'stream-response-end' ||
+              msg.type === 'stream-response-error'
+            ) {
               relayTransportRef.current?.handleMessage(event.data);
             } else {
               handleSignalingMessage(msg, attemptId);

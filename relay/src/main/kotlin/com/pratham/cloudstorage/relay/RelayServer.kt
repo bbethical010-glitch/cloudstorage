@@ -29,6 +29,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.channels.Channel
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 
@@ -118,28 +119,59 @@ fun Application.relayModule() {
 
             try {
                 for (frame in incoming) {
-                    if (frame is Frame.Text) {
-                        val text = frame.readText()
-                        val envelope = text.toEnvelopeOrNull()
-                        if (envelope?.type == "response" || envelope?.type == "stream-response") {
-                            registry.completeResponse(envelope)
-                            continue
+                    when (frame) {
+                        is Frame.Binary -> {
+                            val data = frame.data
+                            if (data.size >= 16) {
+                                val bb = java.nio.ByteBuffer.wrap(data)
+                                val mostSigBits = bb.long
+                                val leastSigBits = bb.long
+                                val uuid = try {
+                                    java.util.UUID(mostSigBits, leastSigBits).toString()
+                                } catch (e: Exception) {
+                                    null
+                                }
+                                if (uuid != null) {
+                                    registry.forwardToStreamChannel(uuid, frame)
+                                }
+                            }
                         }
+                        is Frame.Text -> {
+                            val text = frame.readText()
+                            val envelope = text.toEnvelopeOrNull()
+                            val requestId = envelope?.requestId
 
-                        val msg = text.toJsonMap() ?: continue
-                        when (msg["type"]) {
-                            "signal" -> {
-                                val browserId = msg["browserId"] as? String
-                                if (browserId != null) registry.forwardToBrowser(shareCode, browserId, text)
-                                else registry.forwardToAllBrowsers(shareCode, text)
+                            // Forward stream management/text frames if there's an active stream channel registered
+                            if (requestId != null && registry.forwardToStreamChannel(requestId, frame)) {
+                                continue
                             }
-                            "heartbeat" -> {
-                                // Just a stay-alive frame from the agent, no action needed
+
+                            if (envelope?.type == "response" || envelope?.type == "stream-response" || envelope?.type == "stream-response-start") {
+                                val finalEnvelope = if (envelope.type == "stream-response-start") {
+                                    envelope.copy(isStreaming = true)
+                                } else {
+                                    envelope
+                                }
+                                registry.completeResponse(finalEnvelope)
+                                continue
                             }
-                            "connected", "register" -> {
-                                // Registration frames do not need relay-side action
+
+                            val msg = text.toJsonMap() ?: continue
+                            when (msg["type"]) {
+                                "signal" -> {
+                                    val browserId = msg["browserId"] as? String
+                                    if (browserId != null) registry.forwardToBrowser(shareCode, browserId, text)
+                                    else registry.forwardToAllBrowsers(shareCode, text)
+                                }
+                                "heartbeat" -> {
+                                    // Just a stay-alive frame from the agent, no action needed
+                                }
+                                "connected", "register" -> {
+                                    // Registration frames do not need relay-side action
+                                }
                             }
                         }
+                        else -> {}
                     }
                 }
             } finally {
@@ -245,6 +277,26 @@ private class SignalingRegistry {
     private val agents = ConcurrentHashMap<String, AgentConnection>()
     private val browsers = ConcurrentHashMap<String, ConcurrentHashMap<String, DefaultWebSocketSession>>()
     private val pendingResponses = ConcurrentHashMap<String, CompletableDeferred<RelayEnvelope>>()
+    private val activeStreams = ConcurrentHashMap<String, Channel<Frame>>()
+
+    fun registerStreamChannel(requestId: String): Channel<Frame> {
+        val channel = Channel<Frame>(Channel.UNLIMITED)
+        activeStreams[requestId] = channel
+        return channel
+    }
+
+    fun unregisterStreamChannel(requestId: String) {
+        activeStreams.remove(requestId)?.close()
+    }
+
+    fun forwardToStreamChannel(requestId: String, frame: Frame): Boolean {
+        val channel = activeStreams[requestId]
+        if (channel != null) {
+            channel.trySend(frame)
+            return true
+        }
+        return false
+    }
 
     suspend fun registerAgent(shareCode: String, session: DefaultWebSocketSession) {
         val previous = agents.put(shareCode, AgentConnection(shareCode, session))
@@ -564,44 +616,44 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondStreamingR
             response.headers.append(key, value, safeOnly = false)
         }
 
-    // Get the agent WebSocket to listen for incoming binary chunks
+    // Get the agent WebSocket to make sure it's active
     val agent = registry.getAgent(nodeId)
     if (agent == null) {
         respondJson(mapOf("error" to "node_disconnected"), HttpStatusCode.ServiceUnavailable)
         return
     }
 
-    // Use respondOutputStream for true streaming - doesn't buffer
-    respondOutputStream(contentType = contentType, status = status) {
-        val buffer = ByteArray(64 * 1024) // 64KB chunks
-        var totalBytes = 0L
+    // Register a thread-safe multiplexed channel for this request UUID
+    val streamChannel = registry.registerStreamChannel(requestId)
 
-        // Listen for binary frames from the agent (stream chunks)
-        // The agent sends: [16B UUID][1B Type][4B Seq][payload]
-        // We need to forward just the payload to the HTTP response
-        while (agent.session.incoming.isClosedForReceive == false) {
-            val frame = agent.session.incoming.receive() ?: break
-            if (frame is Frame.Binary) {
-                val data = frame.data
-                if (data.size >= 21) {
-                    // Extract payload (skip 21-byte header)
-                    val payloadSize = data.size - 21
-                    if (payloadSize > 0) {
-                        write(data, 21, payloadSize)
-                        totalBytes += payloadSize
+    try {
+        // Use respondOutputStream for true streaming - doesn't buffer
+        respondOutputStream(contentType = contentType, status = status) {
+            var totalBytes = 0L
+
+            // Listen for binary and text frames sent to this stream's channel
+            for (frame in streamChannel) {
+                if (frame is Frame.Binary) {
+                    val data = frame.data
+                    if (data.size >= 21) {
+                        val payloadSize = data.size - 21
+                        if (payloadSize > 0) {
+                            write(data, 21, payloadSize)
+                            totalBytes += payloadSize
+                        }
+                    }
+                } else if (frame is Frame.Text) {
+                    val text = frame.readText()
+                    val envelope = text.toEnvelopeOrNull()
+                    if (envelope?.type == "stream-response-end" || envelope?.type == "stream-response-error") {
+                        break
                     }
                 }
-                // Check for stream end marker handled via Frame.Text envelope
-            } else if (frame is Frame.Text) {
-                // Check for stream-end envelope
-                val text = frame.readText()
-                val envelope = text.toEnvelopeOrNull()
-                if (envelope?.type == "stream-response-end") {
-                    break
-                }
             }
+            println("STREAM_COMPLETE: Request $requestId, total bytes: $totalBytes")
         }
-        println("STREAM_COMPLETE: Request $requestId, total bytes: $totalBytes")
+    } finally {
+        registry.unregisterStreamChannel(requestId)
     }
 }
 
