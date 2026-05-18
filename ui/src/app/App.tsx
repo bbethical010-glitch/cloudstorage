@@ -129,9 +129,18 @@ function Main() {
       const checkRemoteAuth = async () => {
         try {
           // Check if we have a stored session token
+          const storedToken = localStorage.getItem('cloud_storage_android_token') || '';
           // Get nodeId from URL hash if present
-          const nodeId = new URLSearchParams(window.location.hash.split('?')[1]).get('nodeId') || '';
+          const hashString = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
+          const nodeId = new URLSearchParams(hashString).get('nodeId') || '';
           
+          if (!nodeId) {
+            console.log('[AUTH] No nodeId in URL hash, skipping remote auth check');
+            setAuthChecked(true);
+            setStep('app');
+            return;
+          }
+
           // Check auth status from the node
           const authRes = await fetch(`/api/auth/status?nodeId=${encodeURIComponent(nodeId)}&t=${Date.now()}`);
           if (authRes.ok) {
