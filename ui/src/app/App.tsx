@@ -42,6 +42,7 @@ function Main() {
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup' | 'none'>('none');
+  const [authUsername, setAuthUsername] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authChecked, setAuthChecked] = useState(false);
@@ -418,7 +419,10 @@ function Main() {
       const res = await fetch(url, {
         method: 'POST',
         headers: headers,
-        body: JSON.stringify({ password: authPassword })
+        body: JSON.stringify({ 
+          username: authUsername,
+          password: authPassword 
+        })
       });
       const data = await res.json();
       if (res.ok && data.token) {
@@ -494,8 +498,22 @@ function Main() {
                     : 'Enter your node password to continue.'}
                 </p>
                 <form onSubmit={performAuth} className="space-y-4">
-                  <Input type="password" required placeholder="••••••••" value={authPassword} onChange={e => setAuthPassword(e.target.value)}
-                    className="bg-[#0B1220] border-[#374151] text-white h-12 rounded-xl" />
+                  <Input 
+                    type="text" 
+                    required 
+                    placeholder="Username" 
+                    value={authUsername} 
+                    onChange={e => setAuthUsername(e.target.value)}
+                    className="bg-[#0B1220] border-[#374151] text-white h-12 rounded-xl" 
+                  />
+                  <Input 
+                    type="password" 
+                    required 
+                    placeholder="Password" 
+                    value={authPassword} 
+                    onChange={e => setAuthPassword(e.target.value)}
+                    className="bg-[#0B1220] border-[#374151] text-white h-12 rounded-xl" 
+                  />
                   {authError && <div className="text-red-400 text-xs font-medium text-center">{authError}</div>}
                   <Button type="submit" className="w-full h-12 bg-[#2563EB] hover:bg-[#1d4ed8] text-white font-bold rounded-xl">
                     {authMode === 'signup' ? 'Set Password' : 'Unlock Node'}
