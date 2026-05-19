@@ -129,7 +129,7 @@ class StreamingUploadProxySession(
                     this.method = HttpMethod.parse(methodStr)
                     this@StreamingUploadProxySession.headers.forEach { (key, value) ->
                         if (!key.equals("Host", true) && !key.equals("Content-Length", true)) {
-                            header(key, value.replace(Regex("[^\t\x20-\x7E]"), " "))
+                            header(key, value.replace(Regex("[^\t\u0020-\u007E]"), " "))
                         }
                     }
 

@@ -281,7 +281,7 @@ class RelayTunnelClient(
                         !key.equals(HttpHeaders.Host, ignoreCase = true) &&
                         !key.equals("X-Node-Id", ignoreCase = true)
                     ) {
-                        header(key, value.replace(Regex("[^\t\x20-\x7E]"), " "))
+                        header(key, value.replace(Regex("[^\t\u0020-\u007E]"), " "))
                     }
                 }
 
