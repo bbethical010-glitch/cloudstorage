@@ -281,13 +281,19 @@ class RelayTunnelClient(
                         !key.equals(HttpHeaders.Host, ignoreCase = true) &&
                         !key.equals("X-Node-Id", ignoreCase = true)
                     ) {
-                        header(key, value)
+                        header(key, value.replace(Regex("[^\t\x20-\x7E]"), " "))
                     }
                 }
 
                 request.bodyBase64.decodeBase64()?.let { body ->
                     if (body.isNotEmpty()) {
-                        setBody(body)
+                        val ct = request.headers.orEmpty().entries
+                            .firstOrNull { it.key.equals(HttpHeaders.ContentType, ignoreCase = true) }?.value
+                        if (ct != null) {
+                            setBody(io.ktor.http.content.ByteArrayContent(body, io.ktor.http.ContentType.parse(ct)))
+                        } else {
+                            setBody(body)
+                        }
                     }
                 }
             }.execute()
