@@ -64,17 +64,17 @@ class UploadManager {
     let lastError: Error | null = null;
 
     // Retry logic is preserved here if needed, but the loop MUST block.
+    const totalSize = createTarArchiveStream(archiveEntries).byteLength;
+
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        const tarArchive = createTarArchiveStream(archiveEntries);
-        const totalSize = tarArchive.byteLength;
 
         // CRITICAL: We AWAIT the full response (including ACK) before returning.
         const result = await uploadArchiveViaBestPath(
           batch.archiveLabel,
           uploadId,
           totalSize,
-          () => tarArchive.stream,
+          () => createTarArchiveStream(archiveEntries).stream,
           attempt,
           (sent: number) => {
             const status: UploadStatus = sent >= totalSize ? 'extracting' : 'uploading';

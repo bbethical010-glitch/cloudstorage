@@ -1271,7 +1271,7 @@ export function WebConsole() {
           ...(supportsStreamingUpload ? { duplex: 'half' } : {}),
         } as any);
       } catch (fetchError: any) {
-        if (body instanceof ReadableStream && (fetchError.name === 'NotSupportedError' || fetchError.message?.includes('ReadableStream') || fetchError.message?.includes('uploading is not supported'))) {
+        if (body instanceof ReadableStream && fetchError.name !== 'AbortError') {
           console.warn('[WebConsole] Streaming upload failed dynamically, falling back to Blob:', fetchError);
           // The previous progressStream was cancelled/failed, grab a fresh stream from the factory
           body = await new Response(streamFactory()).blob();
