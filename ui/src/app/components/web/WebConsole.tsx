@@ -250,10 +250,14 @@ function DeleteConfirmModal({
   file,
   onConfirm,
   onCancel,
+  skipConfirm,
+  setSkipConfirm,
 }: {
   file: FileNode;
   onConfirm: () => void;
   onCancel: () => void;
+  skipConfirm: boolean;
+  setSkipConfirm: (v: boolean) => void;
 }) {
   const [confirmed, setConfirmed] = useState(false);
 
@@ -274,15 +278,27 @@ function DeleteConfirmModal({
             This will permanently delete the folder and everything inside it. This action cannot be undone.
           </p>
         )}
-        <label className="mt-5 flex items-center gap-3 text-sm text-[#CBD5E1]">
-          <input
-            type="checkbox"
-            checked={confirmed}
-            onChange={(e) => setConfirmed(e.target.checked)}
-            className="h-4 w-4 rounded border-[#374151] bg-[#0B1220]"
-          />
-          I understand this cannot be undone
-        </label>
+        <div className="mt-5 space-y-3">
+          <label className="flex items-center gap-3 text-sm text-[#CBD5E1] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
+              className="h-4 w-4 rounded border-[#374151] bg-[#0B1220]"
+            />
+            I understand this cannot be undone
+          </label>
+          <label className="flex items-center gap-3 text-sm text-[#9CA3B8] cursor-pointer opacity-70 hover:opacity-100 transition-opacity">
+            <input
+              type="checkbox"
+              checked={skipConfirm}
+              onChange={(e) => setSkipConfirm(e.target.checked)}
+              className="h-4 w-4 rounded border-[#374151] bg-[#0B1220]"
+            />
+            Don't show this confirmation again
+          </label>
+        </div
+        ---
         <div className="mt-6 flex justify-end gap-3">
           <Button variant="ghost" onClick={onCancel} className="text-[#CBD5E1] hover:text-white">
             Cancel
@@ -293,6 +309,63 @@ function DeleteConfirmModal({
             className="rounded-lg bg-[#DC2626] text-white hover:bg-[#B91C1C] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {file.isDirectory ? "Delete Folder" : "Delete File"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BulkActionModal({
+  action,
+  items,
+  onConfirm,
+  onCancel,
+}: {
+  action: 'move' | 'delete';
+  items: FileNode[];
+  onConfirm: (dest?: string) => void;
+  onCancel: () => void;
+}) {
+  const [dest, setDest] = useState("");
+
+  return (
+    <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onCancel}>
+      <div className="w-full max-w-md rounded-lg border border-[#3A1F2A] bg-[#111827] p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-blue-500/10">
+          {action === 'move' ? <Move className="h-6 w-6 text-blue-500" /> : <Trash2 className="h-6 w-6 text-red-500" />}
+        </div>
+        <h2 className="text-xl font-bold text-white">
+          {action === 'move' ? "Move Items" : "Bulk Delete"}
+        </h2>
+        <p className="mt-2 text-sm text-[#9CA3B8]">
+          {action === 'move'
+            ? `Move ${items.length} selected item(s) to a new location.`
+            : `Permanently delete ${items.length} selected item(s).`}
+        </p>
+
+        {action === 'move' && (
+          <div className="mt-6 space-y-2">
+            <label className="text-xs font-medium text-[#7A8099] uppercase tracking-wider">Destination Path</label>
+            <Input
+              placeholder="e.g. Documents/Work"
+              value={dest}
+              onChange={(e) => setDest(e.target.value)}
+              className="bg-[#0B1220] border-[#1F2937] text-white"
+            />
+          </div>
+        )}
+
+        <div className="mt-8 flex justify-end gap-3">
+          <Button variant="ghost" onClick={onCancel} className="text-[#CBD5E1] hover:text-white">
+            Cancel
+          </Button>
+          <Button
+            onClick={() => onConfirm(dest)}
+            disabled={action === 'move' && !dest}
+            className={`rounded-lg text-white ${action === 'move' ? "bg-blue-600 hover:bg-blue-700" : "bg-red-600 hover:bg-red-700"}`}
+          >
+            {action === 'move' ? "Move Items" : "Delete All"}
           </Button>
         </div>
       </div>
@@ -328,6 +401,8 @@ export function WebConsole() {
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareConfig, setShareConfig] = useState({ expiry: '24h', readOnly: true });
   const [deleteCandidate, setDeleteCandidate] = useState<FileNode | null>(null);
+  const [skipDeleteConfirm, setSkipDeleteConfirm] = useState(() => localStorage.getItem('cloud_storage_skip_delete_confirm') === 'true');
+  const [bulkAction, setBulkAction] = useState<{ type: 'move' | 'delete', items: FileNode[] } | null>(null);
   const [terminalLogs, setTerminalLogs] = useState<{ id: string; msg: string; type: 'sys' | 'net' | 'io'; timestamp: string }[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
@@ -490,6 +565,10 @@ export function WebConsole() {
     else root.classList.remove("light");
     localStorage.setItem("cloud_storage_theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    localStorage.setItem('cloud_storage_skip_delete_confirm', String(skipDeleteConfirm));
+  }, [skipDeleteConfirm]);
 
   useEffect(() => {
     authUsernameRef.current = authUsername;
@@ -1473,12 +1552,14 @@ export function WebConsole() {
   };
 
   const handleBulkDelete = () => {
-    if (confirm(`Delete ${selectedFiles.size} items?`)) handleBulkAction('delete');
+    const items = filteredAndSortedFiles.filter(f => selectedFiles.has(f.id));
+    setBulkAction({ type: 'delete', items });
   };
 
+
   const handleBulkMove = () => {
-    const dest = prompt("Enter destination folder path (e.g. Documents):");
-    if (dest !== null) handleBulkAction('move', dest);
+    const items = filteredAndSortedFiles.filter(f => selectedFiles.has(f.id));
+    setBulkAction({ type: 'move', items });
   };
 
   const handleBulkDownload = () => {
@@ -2038,7 +2119,22 @@ export function WebConsole() {
                       style={{ textAlign: "left", fontSize: "11px", letterSpacing: "0.12em", color: "#3A3F58", fontFamily: "JetBrains Mono, monospace", textTransform: "uppercase", fontWeight: 400 }}
                       onClick={() => toggleSort("name")}
                     >
-                      NAME {sortField === "name" && (sortDirection === "asc" ? "↑" : "↓")}
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <input
+                          type="checkbox"
+                          className="h-3 w-3 rounded border-[#374151] bg-[#0B1220]"
+                          checked={selectedFiles.size > 0 && filteredAndSortedFiles.every(f => selectedFiles.has(f.id))}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedFiles(new Set(filteredAndSortedFiles.map(f => f.id)));
+                            } else {
+                              clearSelection();
+                            }
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                        NAME {sortField === "name" && (sortDirection === "asc" ? "↑" : "↓")}
+                      </div>
                     </th>
                     <th
                       className="col-size"
@@ -2064,17 +2160,42 @@ export function WebConsole() {
                     return (
                       <tr
                         key={file.id}
-                        className={`file-row ${selectedFile?.id === file.id ? "selected" : ""} ${isPreviewable ? "cursor-zoom-in" : ""}`}
-                        onClick={() => {
+                        className={`file-row ${selectedFile?.id === file.id ? "selected" : ""} ${selectedFiles.has(file.id) ? "selected-bulk" : ""} ${isPreviewable ? "cursor-zoom-in" : ""}`}
+                        onClick={(e) => {
+                          if (e.ctrlKey || e.metaKey) {
+                            toggleSelection(e, file.id, index);
+                          } else if (file.isDirectory) {
+                            navigateTo(file.path);
+                          } else {
+                            setSelectedFile(file);
+                          }
+                        }}
+                        onDoubleClick={() => {
                           if (file.isDirectory) navigateTo(file.path);
-                          else if (isPreviewable) setSelectedFile(file);
                           else setSelectedFile(file);
                         }}
                       >
                         <td className="col-name">
                           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                            <div className={`file-icon-wrap ${file.isDirectory ? "folder-icon" : ""}`}>
-                              {file.isDirectory ? <AnimatedFolder size="small" /> : getFileIcon(file.name, file.isDirectory, "w-4 h-4")}
+                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                              <input
+                                type="checkbox"
+                                className="h-3 w-3 rounded border-[#374151] bg-[#0B1220]"
+                                checked={selectedFiles.has(file.id)}
+                                onChange={(e) => {
+                                  const fakeEvent = {
+                                    stopPropagation: () => {},
+                                    shiftKey: false,
+                                    ctrlKey: false,
+                                    metaKey: false,
+                                  } as any;
+                                  toggleSelection(fakeEvent, file.id, index);
+                                }}
+                                onClick={(e) => e.stopPropagation()}
+                              />
+                              <div className={`file-icon-wrap ${file.isDirectory ? "folder-icon" : ""}`}>
+                                {file.isDirectory ? <AnimatedFolder size="small" /> : getFileIcon(file.name, file.isDirectory, "w-4 h-4")}
+                              </div>
                             </div>
                             <span style={{ fontSize: "13px", color: "#E2E5F0", flex: 1 }}>{file.name}</span>
                             <span className={`file-type-badge ${getFileBadgeCategory(file)}`}>{getFileKindLabel(file)}</span>
@@ -2155,12 +2276,37 @@ export function WebConsole() {
               </table>
             ) : (
               <div className="file-grid">
-                {filteredAndSortedFiles.map((file) => (
+                {filteredAndSortedFiles.map((file, index) => (
                   <div
                     key={file.id}
-                    className={`file-grid-item ${selectedFile?.id === file.id ? "selected" : ""}`}
-                    onClick={() => (file.isDirectory ? navigateTo(file.path) : setSelectedFile(file))}
+                    className={`file-grid-item ${selectedFile?.id === file.id ? "selected" : ""} ${selectedFiles.has(file.id) ? "selected-bulk" : ""}`}
+                    onClick={(e) => {
+                      if (e.ctrlKey || e.metaKey) {
+                        toggleSelection(e, file.id, index);
+                      } else if (file.isDirectory) {
+                        navigateTo(file.path);
+                      } else {
+                        setSelectedFile(file);
+                      }
+                    }}
                   >
+                    <div style={{ position: "absolute", top: 8, right: 8, zIndex: 10 }}>
+                      <input
+                        type="checkbox"
+                        className="h-3 w-3 rounded border-[#374151] bg-[#0B1220]"
+                        checked={selectedFiles.has(file.id)}
+                        onChange={(e) => {
+                          const fakeEvent = {
+                            stopPropagation: () => {},
+                            shiftKey: false,
+                            ctrlKey: false,
+                            metaKey: false,
+                          } as any;
+                          toggleSelection(fakeEvent, file.id, index);
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    </div>
                     <div className="file-grid-icon">
                       {file.isDirectory ? <AnimatedFolder size="large" /> : getFileIcon(file.name, file.isDirectory, "w-6 h-6")}
                     </div>
@@ -2294,6 +2440,20 @@ export function WebConsole() {
       </AnimatePresence>
 
       <AnimatePresence>
+        {bulkAction && (
+          <BulkActionModal
+            action={bulkAction.type}
+            items={bulkAction.items}
+            onCancel={() => setBulkAction(null)}
+            onConfirm={(dest) => {
+              handleBulkAction(bulkAction.type, dest || "");
+              setBulkAction(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
         {deleteCandidate && (
           <DeleteConfirmModal
             file={deleteCandidate}
@@ -2304,6 +2464,8 @@ export function WebConsole() {
               if (!file) return;
               await handleDelete(file);
             }}
+            skipConfirm={skipDeleteConfirm}
+            setSkipConfirm={setSkipDeleteConfirm}
           />
         )}
       </AnimatePresence>
