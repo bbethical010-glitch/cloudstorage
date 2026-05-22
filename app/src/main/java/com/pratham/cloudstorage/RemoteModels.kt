@@ -19,6 +19,7 @@ data class RemoteFile(
 enum class RemoteConnectionStatus {
     IDLE,
     CONNECTING,
+    AUTHENTICATING,
     CONNECTED,
     DISCONNECTED,
     ERROR

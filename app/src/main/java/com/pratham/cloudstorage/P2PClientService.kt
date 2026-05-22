@@ -53,16 +53,16 @@ class P2PClientService : Service(), DownloadListener {
     /**
      * Starts a P2P client connection for a specific share code.
      */
-    fun startClient(shareCode: String, relayUrl: String) {
+    fun startClient(shareCode: String, relayUrl: String, username: String, password: String) {
         if (client != null) {
             client?.disconnect()
         }
 
-        client = RemoteNodeClient(this, relayUrl, shareCode, this).also {
+        client = RemoteNodeClient(this, relayUrl, shareCode, username, password, this).also {
             it.connect()
             _clientFlow.value = it
         }
-        
+
         showForegroundNotification("Connecting to $shareCode...")
     }
 

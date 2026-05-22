@@ -32,6 +32,8 @@ fun RemoteVaultScreen(
 ) {
     val status by viewModel.connectionStatus.collectAsState()
     val shareCode by viewModel.shareCode.collectAsState()
+    val password by viewModel.password.collectAsState()
+    val username by viewModel.username.collectAsState()
     val files by viewModel.remoteFiles.collectAsState()
     val currentPath by viewModel.currentPath.collectAsState()
     val error by viewModel.error.collectAsState()
@@ -43,12 +45,16 @@ fun RemoteVaultScreen(
             // --- Content ---
             Box(modifier = Modifier.weight(1f)) {
                 when (status) {
-                    RemoteConnectionStatus.IDLE, RemoteConnectionStatus.CONNECTING, RemoteConnectionStatus.ERROR -> {
+                    RemoteConnectionStatus.IDLE, RemoteConnectionStatus.CONNECTING, RemoteConnectionStatus.AUTHENTICATING, RemoteConnectionStatus.ERROR -> {
                         ConnectView(
                             shareCode = shareCode,
                             onShareCodeChange = { viewModel.updateShareCode(it) },
+                            username = username,
+                            onUsernameChange = { viewModel.updateUsername(it) },
+                            password = password,
+                            onPasswordChange = { viewModel.updatePassword(it) },
                             onConnect = { viewModel.connect() },
-                            isConnecting = status == RemoteConnectionStatus.CONNECTING,
+                            isConnecting = status == RemoteConnectionStatus.CONNECTING || status == RemoteConnectionStatus.AUTHENTICATING,
                             error = error
                         )
                     }
@@ -87,6 +93,10 @@ fun RemoteVaultScreen(
 fun ConnectView(
     shareCode: String,
     onShareCodeChange: (String) -> Unit,
+    username: String,
+    onUsernameChange: (String) -> Unit,
+    password: String,
+    onPasswordChange: (String) -> Unit,
     onConnect: () -> Unit,
     isConnecting: Boolean,
     error: String?
@@ -117,7 +127,7 @@ fun ConnectView(
         )
         
         Text(
-            text = "Enter the 5-6 character ShareCode of the host device",
+            text = "Enter the ShareCode and Vault Passkey of the host device",
             style = TextStyle(
                 fontSize = 14.sp,
                 color = Color(0xFF7A8099),
@@ -148,6 +158,49 @@ fun ConnectView(
             enabled = !isConnecting
         )
 
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = username,
+            onValueChange = onUsernameChange,
+            label = { Text("Username", color = Color(0xFF3A3F58)) },
+            modifier = Modifier.fillMaxWidth(),
+            textStyle = TextStyle(
+                fontSize = 16.sp,
+                color = Color.White,
+            ),
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            colors = TextFieldDefaults.outlinedTextFieldColors(
+                focusedBorderColor = Color(0xFF3B82F6),
+                unfocusedBorderColor = Color(0xFF1C2035),
+                cursorColor = Color(0xFF3B82F6)
+            ),
+            enabled = !isConnecting
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = password,
+            onValueChange = onPasswordChange,
+            label = { Text("Vault Passkey", color = Color(0xFF3A3F58)) },
+            modifier = Modifier.fillMaxWidth(),
+            textStyle = TextStyle(
+                fontSize = 16.sp,
+                color = Color.White,
+            ),
+            singleLine = true,
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            shape = RoundedCornerShape(12.dp),
+            colors = TextFieldDefaults.outlinedTextFieldColors(
+                focusedBorderColor = Color(0xFF3B82F6),
+                unfocusedBorderColor = Color(0xFF1C2035),
+                cursorColor = Color(0xFF3B82F6)
+            ),
+            enabled = !isConnecting
+        )
+
         if (error != null) {
             Text(
                 text = error,
@@ -169,7 +222,7 @@ fun ConnectView(
                 containerColor = Color(0xFF3B82F6),
                 disabledContainerColor = Color(0xFF1C2035)
             ),
-            enabled = !isConnecting && shareCode.isNotBlank()
+            enabled = !isConnecting && shareCode.isNotBlank() && password.isNotBlank()
         ) {
             if (isConnecting) {
                 CircularProgressIndicator(

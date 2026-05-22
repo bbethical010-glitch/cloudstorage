@@ -38,6 +38,12 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
     private val _shareCode = MutableStateFlow("")
     val shareCode = _shareCode.asStateFlow()
 
+    private val _password = MutableStateFlow("")
+    val password = _password.asStateFlow()
+
+    private val _username = MutableStateFlow("")
+    val username = _username.asStateFlow()
+
     private val _downloadProgress = MutableStateFlow<Map<String, Float>>(emptyMap())
     val downloadProgress = _downloadProgress.asStateFlow()
 
@@ -62,6 +68,13 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
                         launch {
                             client.remoteFiles.collect { files ->
                                 _remoteFiles.value = files
+                            }
+                        }
+                        launch {
+                            client.error.collect { clientError ->
+                                if (clientError != null) {
+                                    _error.value = clientError
+                                }
                             }
                         }
                     } else {
@@ -97,21 +110,35 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
         _shareCode.value = code.uppercase()
     }
 
+    fun updatePassword(password: String) {
+        _password.value = password
+    }
+
+    fun updateUsername(username: String) {
+        _username.value = username
+    }
+
     /**
      * Initiates a WebRTC connection to the remote node via signaling relay.
      */
     fun connect() {
         val code = _shareCode.value
+        val password = _password.value
+        val username = _username.value
         if (code.length < 5) {
             _error.value = "Invalid ShareCode"
+            return
+        }
+        if (password.isBlank()) {
+            _error.value = "Password is required"
             return
         }
 
         _error.value = null
         val relayUrl = BuildConfig.RELAY_BASE_URL
-        
+
         if (isBound) {
-            p2pService?.startClient(code, relayUrl)
+            p2pService?.startClient(code, relayUrl, username.ifBlank { "admin" }, password)
         } else {
             _error.value = "P2P Service not available"
         }

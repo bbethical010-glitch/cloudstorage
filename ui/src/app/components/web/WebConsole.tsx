@@ -297,8 +297,8 @@ function DeleteConfirmModal({
             />
             Don't show this confirmation again
           </label>
-        </div
-        ---
+        </div>
+
         <div className="mt-6 flex justify-end gap-3">
           <Button variant="ghost" onClick={onCancel} className="text-[#CBD5E1] hover:text-white">
             Cancel

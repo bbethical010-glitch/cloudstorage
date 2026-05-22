@@ -38,13 +38,21 @@ class RemoteNodeClient(
     private val context: Context,
     private val relayUrl: String,
     private val shareCode: String,
+    private val username: String,
+    private val password: String,
     private val downloadListener: DownloadListener? = null
 ) {
     private val gson = Gson()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    
+
     private val _connectionStatus = MutableStateFlow(RemoteConnectionStatus.IDLE)
     val connectionStatus = _connectionStatus.asStateFlow()
+
+    private var sessionToken: String? = null
+    private var authRequestId: String? = null
+
+    private val _error = MutableStateFlow<String?>(null)
+    val error = _error.asStateFlow()
 
     private val _remoteFiles = MutableStateFlow<List<RemoteFile>>(emptyList())
     val remoteFiles = _remoteFiles.asStateFlow()
@@ -165,12 +173,17 @@ class RemoteNodeClient(
 
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
                 Log.i(TAG, "ICE Connection State: $state")
-                if (state == PeerConnection.IceConnectionState.CONNECTED) {
-                    _connectionStatus.value = RemoteConnectionStatus.CONNECTED
-                } else if (state == PeerConnection.IceConnectionState.DISCONNECTED || 
-                           state == PeerConnection.IceConnectionState.FAILED) {
-                    _connectionStatus.value = RemoteConnectionStatus.DISCONNECTED
-                    disconnect()
+                when (state) {
+                    PeerConnection.IceConnectionState.CONNECTED -> {
+                        // ICE connected, but don't set CONNECTED yet — wait for auth handshake
+                        Log.i(TAG, "ICE connected, starting auth handshake...")
+                    }
+                    PeerConnection.IceConnectionState.DISCONNECTED,
+                    PeerConnection.IceConnectionState.FAILED -> {
+                        _connectionStatus.value = RemoteConnectionStatus.DISCONNECTED
+                        disconnect()
+                    }
+                    else -> {}
                 }
             }
 
@@ -178,9 +191,8 @@ class RemoteNodeClient(
             override fun onIceConnectionReceivingChange(p0: Boolean) {}
             override fun onIceGatheringChange(p0: PeerConnection.IceGatheringState) {}
             override fun onConnectionChange(state: PeerConnection.PeerConnectionState) {
-                if (state == PeerConnection.PeerConnectionState.CONNECTED) {
-                     _connectionStatus.value = RemoteConnectionStatus.CONNECTED
-                }
+                // Don't auto-set CONNECTED here — auth handshake controls the transition
+                Log.i(TAG, "PeerConnection State: $state")
             }
             override fun onIceCandidatesRemoved(p0: Array<out IceCandidate>?) {}
             override fun onAddStream(p0: MediaStream?) {}
@@ -252,7 +264,12 @@ class RemoteNodeClient(
         dc?.registerObserver(object : DataChannel.Observer {
             override fun onBufferedAmountChange(p0: Long) {}
             override fun onStateChange() {
-                Log.i(TAG, "DataChannel State: ${dc.state()}")
+                val state = dc.state()
+                Log.i(TAG, "DataChannel State: $state")
+                if (state == DataChannel.State.OPEN) {
+                    // DataChannel is open — perform auth handshake before doing anything else
+                    performAuthHandshake()
+                }
             }
 
             override fun onMessage(buffer: DataChannel.Buffer) {
@@ -266,15 +283,110 @@ class RemoteNodeClient(
         })
     }
 
+    /**
+     * Performs a POST /api/auth/login handshake over the DataChannel.
+     * On success, stores the session token and transitions to CONNECTED.
+     * On failure, emits an error and transitions to ERROR.
+     */
+    private fun performAuthHandshake() {
+        val dc = dataChannel ?: return
+        if (dc.state() != DataChannel.State.OPEN) return
+
+        _connectionStatus.value = RemoteConnectionStatus.AUTHENTICATING
+        _error.value = null
+
+        val requestId = UUID.randomUUID().toString()
+        authRequestId = requestId
+        pendingRequests[requestId] = "auth"
+
+        // Build the JSON body for /api/auth/login
+        val bodyJson = gson.toJson(mapOf("username" to username, "password" to password))
+        val bodyB64 = Base64.getEncoder().encodeToString(bodyJson.toByteArray(Charsets.UTF_8))
+
+        val msg = mapOf(
+            "type" to "req",
+            "id" to requestId,
+            "method" to "POST",
+            "path" to "/api/auth/login",
+            "headers" to mapOf("Content-Type" to "application/json"),
+            "body" to bodyB64
+        )
+
+        Log.i(TAG, "Sending auth handshake request: $requestId")
+        val buf = ByteBuffer.wrap(gson.toJson(msg).toByteArray(Charsets.UTF_8))
+        dc.send(DataChannel.Buffer(buf, false))
+    }
+
     private fun handleTextResponse(json: String) {
         try {
             val msg = gson.fromJson(json, Map::class.java) as? Map<*, *> ?: return
             val type = msg["type"] as? String ?: return
             val id = msg["id"] as? String ?: return
+            val status = (msg["status"] as? Double)?.toInt() ?: 200
 
             when (type) {
                 "res" -> {
                     val reqType = pendingRequests.remove(id)
+
+                    // --- Auth response handling ---
+                    if (reqType == "auth") {
+                        if (status == 200) {
+                            // Parse the token from the response body
+                            val bodyB64 = msg["body"] as? String
+                            if (bodyB64 != null) {
+                                try {
+                                    val bodyJson = String(Base64.getDecoder().decode(bodyB64))
+                                    val bodyMap = gson.fromJson(bodyJson, Map::class.java) as? Map<*, *>
+                                    val token = bodyMap?.get("token") as? String
+                                    if (!token.isNullOrBlank()) {
+                                        sessionToken = token
+                                        _connectionStatus.value = RemoteConnectionStatus.CONNECTED
+                                        _error.value = null
+                                        Log.i(TAG, "Auth handshake succeeded, session token stored")
+                                    } else {
+                                        Log.e(TAG, "Auth response missing token")
+                                        _error.value = "Authentication failed: No token received"
+                                        _connectionStatus.value = RemoteConnectionStatus.ERROR
+                                    }
+                                } catch (e: Exception) {
+                                    Log.e(TAG, "Failed to parse auth response", e)
+                                    _error.value = "Authentication failed: Invalid response"
+                                    _connectionStatus.value = RemoteConnectionStatus.ERROR
+                                }
+                            } else {
+                                _error.value = "Authentication failed: Empty response"
+                                _connectionStatus.value = RemoteConnectionStatus.ERROR
+                            }
+                        } else if (status == 401) {
+                            _error.value = "Incorrect password"
+                            _connectionStatus.value = RemoteConnectionStatus.ERROR
+                            Log.w(TAG, "Auth handshake rejected: 401 Unauthorized")
+                        } else if (status == 404) {
+                            _error.value = "No account on remote node"
+                            _connectionStatus.value = RemoteConnectionStatus.ERROR
+                            Log.w(TAG, "Auth handshake rejected: 404 No account")
+                        } else {
+                            _error.value = "Authentication failed (HTTP $status)"
+                            _connectionStatus.value = RemoteConnectionStatus.ERROR
+                            Log.w(TAG, "Auth handshake failed with status $status")
+                        }
+                        return
+                    }
+
+                    // --- Non-auth responses: check status codes ---
+                    if (status == 401) {
+                        Log.w(TAG, "Request $id rejected: 401 Unauthorized. Token may have expired.")
+                        _error.value = "Session expired. Please reconnect."
+                        _connectionStatus.value = RemoteConnectionStatus.ERROR
+                        return
+                    }
+                    if (status !in 200..299) {
+                        Log.w(TAG, "Request $id returned error status: $status")
+                        // Don't crash, just skip processing
+                        return
+                    }
+
+                    // --- Successful files response ---
                     if (reqType == "files") {
                         val bodyB64 = msg["body"] as? String
                         if (bodyB64 != null) {
@@ -286,6 +398,13 @@ class RemoteNodeClient(
                     }
                 }
                 "res-start" -> {
+                    // Check status for streaming responses
+                    if (status !in 200..299) {
+                        Log.w(TAG, "Streaming request $id returned error status: $status")
+                        pendingRequests.remove(id)
+                        return
+                    }
+
                     val reqType = pendingRequests[id]
                     if (reqType == "download") {
                         val headers = msg["headers"] as? Map<*, *>
@@ -362,18 +481,25 @@ class RemoteNodeClient(
 
         // 1MB backpressure limit
         if (dc.bufferedAmount() > 1024 * 1024) {
-            Log.w(TAG, "DataChannel buffer full ($${dc.bufferedAmount()} bytes), dropping request: $path")
+            Log.w(TAG, "DataChannel buffer full (${dc.bufferedAmount()} bytes), dropping request: $path")
             return
         }
 
         pendingRequests[requestId] = type
+
+        // Inject session token into headers
+        val authHeaders = headers.toMutableMap()
+        val token = sessionToken
+        if (token != null && !authHeaders.containsKey("Authorization")) {
+            authHeaders["Authorization"] = "Bearer $token"
+        }
         
         val msg = mapOf(
             "type" to "req",
             "id" to requestId,
             "method" to method,
             "path" to path,
-            "headers" to headers
+            "headers" to authHeaders
         )
         
         val buf = ByteBuffer.wrap(gson.toJson(msg).toByteArray(Charsets.UTF_8))
