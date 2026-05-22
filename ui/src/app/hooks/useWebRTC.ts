@@ -339,35 +339,40 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
       }
     };
 
-    // Stage 2: Create Offer
-    pc.createOffer().then((offer) => {
+    // Stage 2: Create Offer (via negotiationneeded to handle initial and ICE restarts)
+    pc.onnegotiationneeded = () => {
       if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
-      return pc.setLocalDescription(offer).then(() => {
+      console.log('[PC_DEBUG] NEGOTIATION_NEEDED');
+      pc.createOffer().then((offer) => {
         if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
-        const signal = {
-          type: 'signal',
-          signal: { type: 'offer', sdp: offer.sdp },
-        };
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify(signal));
-          console.log('[SIGNAL_DEBUG] SENT_OFFER');
-          
-          // Timeout 1: SDP Answer must arrive within 3s
-          offerTimeoutRef.current = setTimeout(() => {
-            if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
-            if (pc.signalingState === 'have-local-offer') failAndFallback('FAIL_SIGNAL_TIMEOUT');
-          }, 3000);
-        }
+        return pc.setLocalDescription(offer).then(() => {
+          if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
+          const signal = {
+            type: 'signal',
+            signal: { type: 'offer', sdp: offer.sdp },
+          };
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify(signal));
+            console.log('[SIGNAL_DEBUG] SENT_OFFER');
+            
+            // Timeout 1: SDP Answer must arrive within 3s
+            if (offerTimeoutRef.current) clearTimeout(offerTimeoutRef.current);
+            offerTimeoutRef.current = setTimeout(() => {
+              if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
+              if (pc.signalingState === 'have-local-offer') failAndFallback('FAIL_SIGNAL_TIMEOUT');
+            }, 3000);
+          }
+        });
+      }).catch((err) => {
+        if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
+        console.error('[PC_DEBUG] CREATE_OFFER_ERROR:', err);
+        failAndFallback('PC_INIT_ERROR');
       });
-    }).catch((err) => {
-      if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
-      console.error('[PC_DEBUG] CREATE_OFFER_ERROR:', err);
-      failAndFallback('PC_INIT_ERROR');
-    });
+    };
   }
 
   function handleSignalingMessage(msg: any, attemptId: number) {
-    if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
+      if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
     const pc = pcRef.current;
     if (!pc) return;
 

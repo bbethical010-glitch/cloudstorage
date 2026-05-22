@@ -132,117 +132,121 @@ class WebRTCPeer(
     private fun handleOffer(browserId: String, signalMap: Map<*, *>) {
         val sdp = signalMap["sdp"] as? String ?: return
         Log.i(TAG, "[SIGNAL_DEBUG] OFFER_RECEIVED from $browserId")
-        cleanup(browserId)
-        // Fix 5: Create a per-peer scope
-        val peerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        peerScopes[browserId] = peerScope
-        iceRestartAttempted[browserId] = false
+        var pc = peerConnections[browserId]
+        if (pc == null) {
+            // Fix 5: Create a per-peer scope
+            val peerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            peerScopes[browserId] = peerScope
+            iceRestartAttempted[browserId] = false
 
-        // Create a new PeerConnection for this browser
-        val rtcConfig = PeerConnection.RTCConfiguration(iceServers).apply {
-            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
-            continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
-        }
+            // Create a new PeerConnection for this browser
+            val rtcConfig = PeerConnection.RTCConfiguration(iceServers).apply {
+                sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+                continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+            }
 
-        val pc = factory.createPeerConnection(rtcConfig, object : PeerConnection.Observer {
-            override fun onIceCandidate(candidate: IceCandidate) {
-                // Send each ICE candidate to the browser via the relay signaling channel
-                val msg = mapOf(
-                    "type" to "signal",
-                    "browserId" to browserId,
-                    "signal" to mapOf(
-                        "type" to "ice",
-                        "candidate" to candidate.sdp,
-                        "sdpMid" to candidate.sdpMid,
-                        "sdpMLineIndex" to candidate.sdpMLineIndex
+            pc = factory.createPeerConnection(rtcConfig, object : PeerConnection.Observer {
+                override fun onIceCandidate(candidate: IceCandidate) {
+                    // Send each ICE candidate to the browser via the relay signaling channel
+                    val msg = mapOf(
+                        "type" to "signal",
+                        "browserId" to browserId,
+                        "signal" to mapOf(
+                            "type" to "ice",
+                            "candidate" to candidate.sdp,
+                            "sdpMid" to candidate.sdpMid,
+                            "sdpMLineIndex" to candidate.sdpMLineIndex
+                        )
                     )
-                )
-                // Fix 5: Use coroutine launch instead of runBlocking to prevent ANR
-                signalingScope.launch {
-                    try { onSignal(gson.toJson(msg)) }
-                    catch (e: Exception) { Log.e(TAG, "Failed to send ICE candidate: ${e.message}") }
-                }
-                Log.i(TAG, "[SIGNAL_DEBUG] ICE_SENT to $browserId")
-            }
-
-            override fun onDataChannel(dc: DataChannel) {
-                Log.i(TAG, "[DC_DEBUG] DATA_CHANNEL_OPEN: ${dc.label()}")
-                dataChannels[browserId] = dc
-                setupDataChannel(browserId, dc)
-                onPeerConnected(browserId)
-            }
-
-            override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
-                Log.i(TAG, "[ICE_DEBUG] ICE connection state for $browserId: $state")
-                when (state) {
-                    PeerConnection.IceConnectionState.FAILED -> {
-                        // Fix 5: Attempt ICE restart before giving up
-                        val alreadyAttempted = iceRestartAttempted.getOrDefault(browserId, false)
-                        if (!alreadyAttempted) {
-                            iceRestartAttempted[browserId] = true
-                            Log.w(TAG, "ICE failed for $browserId, attempting restart")
-                            peerConnections[browserId]?.restartIce()
-                            // Give ICE restart 5 seconds to recover
-                            signalingScope.launch {
-                                delay(5000)
-                                val currentPc = peerConnections[browserId]
-                                if (currentPc != null &&
-                                    currentPc.iceConnectionState() == PeerConnection.IceConnectionState.FAILED) {
-                                    Log.e(TAG, "ICE restart failed for $browserId, cleaning up")
-                                    onPeerDisconnected(browserId)
-                                    cleanup(browserId)
-                                }
-                            }
-                        } else {
-                            Log.e(TAG, "ICE restart already attempted for $browserId, cleaning up")
-                            onPeerDisconnected(browserId)
-                            cleanup(browserId)
-                        }
+                    // Fix 5: Use coroutine launch instead of runBlocking to prevent ANR
+                    signalingScope.launch {
+                        try { onSignal(gson.toJson(msg)) }
+                        catch (e: Exception) { Log.e(TAG, "Failed to send ICE candidate: ${e.message}") }
                     }
-                    PeerConnection.IceConnectionState.DISCONNECTED -> {
-                        // Don't immediately clean up on DISCONNECTED — it may recover
-                        Log.w(TAG, "ICE disconnected for $browserId, waiting for recovery")
-                        signalingScope.launch {
-                            delay(10_000) // Wait 10s for potential recovery
-                            val currentPc = peerConnections[browserId]
-                            if (currentPc != null &&
-                                currentPc.iceConnectionState() == PeerConnection.IceConnectionState.DISCONNECTED) {
-                                Log.e(TAG, "ICE did not recover for $browserId after 10s")
+                    Log.i(TAG, "[SIGNAL_DEBUG] ICE_SENT to $browserId")
+                }
+
+                override fun onDataChannel(dc: DataChannel) {
+                    Log.i(TAG, "[DC_DEBUG] DATA_CHANNEL_OPEN: ${dc.label()}")
+                    dataChannels[browserId] = dc
+                    setupDataChannel(browserId, dc)
+                    onPeerConnected(browserId)
+                }
+
+                override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
+                    Log.i(TAG, "[ICE_DEBUG] ICE connection state for $browserId: $state")
+                    when (state) {
+                        PeerConnection.IceConnectionState.FAILED -> {
+                            // Fix 5: Attempt ICE restart before giving up
+                            val alreadyAttempted = iceRestartAttempted.getOrDefault(browserId, false)
+                            if (!alreadyAttempted) {
+                                iceRestartAttempted[browserId] = true
+                                Log.w(TAG, "ICE failed for $browserId, attempting restart")
+                                peerConnections[browserId]?.restartIce()
+                                // Give ICE restart 5 seconds to recover
+                                signalingScope.launch {
+                                    delay(5000)
+                                    val currentPc = peerConnections[browserId]
+                                    if (currentPc != null &&
+                                        currentPc.iceConnectionState() == PeerConnection.IceConnectionState.FAILED) {
+                                        Log.e(TAG, "ICE restart failed for $browserId, cleaning up")
+                                        onPeerDisconnected(browserId)
+                                        cleanup(browserId)
+                                    }
+                                }
+                            } else {
+                                Log.e(TAG, "ICE restart already attempted for $browserId, cleaning up")
                                 onPeerDisconnected(browserId)
                                 cleanup(browserId)
                             }
                         }
+                        PeerConnection.IceConnectionState.DISCONNECTED -> {
+                            // Don't immediately clean up on DISCONNECTED — it may recover
+                            Log.w(TAG, "ICE disconnected for $browserId, waiting for recovery")
+                            signalingScope.launch {
+                                delay(10_000) // Wait 10s for potential recovery
+                                val currentPc = peerConnections[browserId]
+                                if (currentPc != null &&
+                                    currentPc.iceConnectionState() == PeerConnection.IceConnectionState.DISCONNECTED) {
+                                    Log.e(TAG, "ICE did not recover for $browserId after 10s")
+                                    onPeerDisconnected(browserId)
+                                    cleanup(browserId)
+                                }
+                            }
+                        }
+                        PeerConnection.IceConnectionState.CONNECTED,
+                        PeerConnection.IceConnectionState.COMPLETED -> {
+                            // Reset ICE restart flag on successful connection
+                            iceRestartAttempted[browserId] = false
+                        }
+                        else -> {}
                     }
-                    PeerConnection.IceConnectionState.CONNECTED,
-                    PeerConnection.IceConnectionState.COMPLETED -> {
-                        // Reset ICE restart flag on successful connection
-                        iceRestartAttempted[browserId] = false
-                    }
-                    else -> {}
                 }
+
+                override fun onSignalingChange(state: PeerConnection.SignalingState) {
+                    Log.i(TAG, "[SIGNAL_DEBUG] Signaling state for $browserId: $state")
+                }
+                override fun onIceConnectionReceivingChange(receiving: Boolean) {}
+                override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) {
+                    Log.i(TAG, "[ICE_DEBUG] ICE gathering state for $browserId: $state")
+                }
+                override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) {
+                    Log.i(TAG, "[ICE_DEBUG] PeerConnection state for $browserId: $newState")
+                }
+                override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>) {}
+                override fun onAddStream(stream: MediaStream) {}
+                override fun onRemoveStream(stream: MediaStream) {}
+                override fun onRenegotiationNeeded() {}
+                override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) {}
+            }) ?: run {
+                Log.e(TAG, "Failed to create PeerConnection for $browserId")
+                return
             }
 
-            override fun onSignalingChange(state: PeerConnection.SignalingState) {
-                Log.i(TAG, "[SIGNAL_DEBUG] Signaling state for $browserId: $state")
-            }
-            override fun onIceConnectionReceivingChange(receiving: Boolean) {}
-            override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) {
-                Log.i(TAG, "[ICE_DEBUG] ICE gathering state for $browserId: $state")
-            }
-            override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) {
-                Log.i(TAG, "[ICE_DEBUG] PeerConnection state for $browserId: $newState")
-            }
-            override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>) {}
-            override fun onAddStream(stream: MediaStream) {}
-            override fun onRemoveStream(stream: MediaStream) {}
-            override fun onRenegotiationNeeded() {}
-            override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) {}
-        }) ?: run {
-            Log.e(TAG, "Failed to create PeerConnection for $browserId")
-            return
+            peerConnections[browserId] = pc
+        } else {
+            Log.i(TAG, "[SIGNAL_DEBUG] Reusing existing PeerConnection for ICE restart on $browserId")
         }
-
-        peerConnections[browserId] = pc
 
         // Set the remote SDP offer
         val sessionDesc = SessionDescription(SessionDescription.Type.OFFER, sdp)
