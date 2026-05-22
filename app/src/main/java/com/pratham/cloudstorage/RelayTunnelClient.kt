@@ -46,6 +46,7 @@ import java.util.concurrent.ConcurrentHashMap
 enum class TunnelStatus {
     Offline,
     Connecting,
+    Reconnecting,  // Fix 5: Granular status for reconnection attempts
     Connected,
     Error
 }
@@ -109,6 +110,32 @@ class RelayTunnelClient(
                         }
                         peerManager = manager
 
+                        // Fix 4: Wait for local Ktor server to be ready before registering
+                        var localReady = false
+                        for (attempt in 1..25) { // 25 attempts × 200ms = 5s max
+                            try {
+                                val url = java.net.URL("http://127.0.0.1:${DEFAULT_PORT}/api/status")
+                                val conn = url.openConnection() as java.net.HttpURLConnection
+                                conn.connectTimeout = 500
+                                conn.readTimeout = 500
+                                conn.requestMethod = "GET"
+                                if (conn.responseCode == 200) {
+                                    localReady = true
+                                    conn.disconnect()
+                                    break
+                                }
+                                conn.disconnect()
+                            } catch (e: Exception) {
+                                // Server not ready yet
+                            }
+                            delay(200)
+                        }
+                        if (!localReady) {
+                            Log.w(TAG, "Local server not ready after 5s, registering anyway")
+                        } else {
+                            Log.i(TAG, "Local server confirmed ready")
+                        }
+
                         outgoing.send(Frame.Text("""{"type":"register","nodeId":"$shareCode"}"""))
 
                         val keepaliveJob = launch {
@@ -129,7 +156,14 @@ class RelayTunnelClient(
                                         val text = frame.readText()
                                         val envelope = text.toEnvelopeOrNull()
                                         when (envelope?.type) {
-                                            "signal" -> manager.handleSignalingMessage(text)
+                                            "signal" -> {
+                                                // Fix 5: Wrap signaling in try-catch to prevent crashes
+                                                try {
+                                                    manager.handleSignalingMessage(text)
+                                                } catch (e: Exception) {
+                                                    Log.e(TAG, "Failed to handle signaling message: ${e.message}", e)
+                                                }
+                                            }
                                             "request" -> {
                                                 val response = forwardToLocalNode(envelope)
                                                 sendTextSafely(relayGson.toJson(response))
@@ -204,7 +238,8 @@ class RelayTunnelClient(
                 if (isActive) {
                     delay(backoffMs)
                     backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
-                    onStatusChange(TunnelStatus.Connecting)
+                    // Fix 5: Use Reconnecting status on retry
+                    onStatusChange(TunnelStatus.Reconnecting)
                 }
             }
         }

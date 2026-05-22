@@ -131,6 +131,52 @@ export function AndroidDashboard() {
         </div>
 
         <div className="px-6 flex flex-col gap-6 max-w-2xl mx-auto">
+          {/* Connected Storage Card */}
+          <Card className="bg-[#111827] border-[#1F2937] p-6 lg:p-8">
+            <div className="flex items-center justify-between mb-8">
+              <h3 className="text-[11px] font-bold text-[#9CA3AF] uppercase tracking-wider">Connected Storage</h3>
+              <Badge variant="outline" className="px-2 py-0.5 text-[9px] font-bold border-[#059669] text-[#10B981] bg-[#059669]/10 rounded-full tracking-wider">
+                READY
+              </Badge>
+            </div>
+            
+            <div className="flex items-center gap-6">
+               <div className="relative w-20 h-20 md:w-32 md:h-32 max-w-72 max-h-72 flex items-center justify-center shrink-0 mx-auto">
+                 <svg className="w-full h-full -rotate-90">
+                  <circle cx="40" cy="40" r="34" fill="transparent" stroke="#1F2937" strokeWidth="6" />
+                  <motion.circle
+                    cx="40" cy="40" r="34" fill="transparent" stroke="#2563EB" strokeWidth="6"
+                    strokeDasharray={213.6}
+                    initial={{ strokeDashoffset: 213.6 }}
+                    animate={{ strokeDashoffset: 213.6 * (1 - displayUsagePercent / 100) }}
+                    transition={{ duration: 1.5, ease: "easeOut" }}
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <span className="text-xs font-bold text-white">{Math.round(displayUsagePercent)}%</span>
+                </div>
+              </div>
+              
+              <div className="flex-1 min-w-0 flex flex-col items-start">
+                <div className="flex items-baseline gap-2 shrink-0">
+                  <span className="text-2xl font-bold text-white tracking-tight">{displayStorageUsedGB} GB</span>
+                  <span className="text-xs font-medium text-[#9CA3AF]">/ {displayStorageTotalGB} GB</span>
+                </div>
+                <div className="text-[11px] font-bold text-[#10B981] mt-1 mb-3">
+                  {displayStorageFreeGB} GB FREE
+                </div>
+                <Button onClick={() => androidBridge.selectFolder()} variant="outline" className="w-full bg-[#0B1220]/50 hover:bg-[#0B1220] border-[#1F2937] rounded-full h-9 text-xs font-medium flex justify-between px-4 transition-colors">
+                  <div className="flex items-center gap-2 truncate">
+                    <FolderOpen className="w-4 h-4 text-[#2563EB]" />
+                    <span className="truncate text-white">{folderName || "Select Folder"}</span>
+                  </div>
+                  <span className="text-[#6B7280] ml-2">&gt;</span>
+                </Button>
+              </div>
+            </div>
+          </Card>
+
           {/* Remote Access Card */}
           <Card className="bg-[#111827] border-[#1F2937] p-6 lg:p-8">
             <div className="flex items-start justify-between">
@@ -392,51 +438,7 @@ export function AndroidDashboard() {
             </AnimatePresence>
           </Card>
 
-          {/* Second Card: Connected Storage */}
-          <Card className="bg-[#111827] border-[#1F2937] p-6 lg:p-8">
-            <div className="flex items-center justify-between mb-8">
-              <h3 className="text-[11px] font-bold text-[#9CA3AF] uppercase tracking-wider">Connected Storage</h3>
-              <Badge variant="outline" className="px-2 py-0.5 text-[9px] font-bold border-[#059669] text-[#10B981] bg-[#059669]/10 rounded-full tracking-wider">
-                READY
-              </Badge>
-            </div>
-            
-            <div className="flex items-center gap-6">
-               <div className="relative w-20 h-20 md:w-32 md:h-32 max-w-72 max-h-72 flex items-center justify-center shrink-0 mx-auto">
-                 <svg className="w-full h-full -rotate-90">
-                  <circle cx="40" cy="40" r="34" fill="transparent" stroke="#1F2937" strokeWidth="6" />
-                  <motion.circle
-                    cx="40" cy="40" r="34" fill="transparent" stroke="#2563EB" strokeWidth="6"
-                    strokeDasharray={213.6}
-                    initial={{ strokeDashoffset: 213.6 }}
-                    animate={{ strokeDashoffset: 213.6 * (1 - displayUsagePercent / 100) }}
-                    transition={{ duration: 1.5, ease: "easeOut" }}
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="text-xs font-bold text-white">{Math.round(displayUsagePercent)}%</span>
-                </div>
-              </div>
-              
-              <div className="flex-1 min-w-0 flex flex-col items-start">
-                <div className="flex items-baseline gap-2 shrink-0">
-                  <span className="text-2xl font-bold text-white tracking-tight">{displayStorageUsedGB} GB</span>
-                  <span className="text-xs font-medium text-[#9CA3AF]">/ {displayStorageTotalGB} GB</span>
-                </div>
-                <div className="text-[11px] font-bold text-[#10B981] mt-1 mb-3">
-                  {displayStorageFreeGB} GB FREE
-                </div>
-                <Button onClick={() => androidBridge.selectFolder()} variant="outline" className="w-full bg-[#0B1220]/50 hover:bg-[#0B1220] border-[#1F2937] rounded-full h-9 text-xs font-medium flex justify-between px-4 transition-colors">
-                  <div className="flex items-center gap-2 truncate">
-                    <FolderOpen className="w-4 h-4 text-[#2563EB]" />
-                    <span className="truncate text-white">{folderName || "Select Folder"}</span>
-                  </div>
-                  <span className="text-[#6B7280] ml-2">&gt;</span>
-                </Button>
-              </div>
-            </div>
-          </Card>
+
 
           {/* Third Row: Modules */}
           <div className="grid grid-cols-2 gap-4">

@@ -1,8 +1,6 @@
 # Easy Storage Cloud — System Design Document
-
 > **Version:** 3.0 · **Last Updated:** May 2026  
 > **Author:** Pratham Pandey  
-
 ---
 
 ## 1. Executive Summary

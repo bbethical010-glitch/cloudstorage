@@ -196,9 +196,29 @@ class ServerService : Service() {
                 val shareCode = intent.getStringExtra(EXTRA_SHARE_CODE).orEmpty()
                 val relayBaseUrl = intent.getStringExtra(EXTRA_RELAY_BASE_URL).orEmpty()
                 val consolePassword = intent.getStringExtra(EXTRA_CONSOLE_PASSWORD)
-                if (uri != null) {
-                    startForegroundNode(uri, shareCode, relayBaseUrl, consolePassword)
+
+                // Fix 3: Guard against missing or revoked URI
+                if (uri == null) {
+                    Log.e("ServerService", "Cannot start node: no valid storage folder selected")
+                    stopSelf()
+                    return START_NOT_STICKY
                 }
+                try {
+                    val hasPermission = contentResolver.persistedUriPermissions.any {
+                        it.uri == uri && it.isReadPermission && it.isWritePermission
+                    }
+                    if (!hasPermission) {
+                        Log.e("ServerService", "URI permission revoked for $uri")
+                        stopSelf()
+                        return START_NOT_STICKY
+                    }
+                } catch (e: Exception) {
+                    Log.e("ServerService", "Invalid URI: $uri", e)
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+
+                startForegroundNode(uri, shareCode, relayBaseUrl, consolePassword)
             }
 
             ACTION_STOP_SERVER -> stopServer()
@@ -230,6 +250,23 @@ class ServerService : Service() {
         startForeground(1, notification)
         startKtorServer(rootUri, shareCode, relayBaseUrl, consolePassword)
         startRelayTunnel(relayBaseUrl, shareCode, rootUri)
+
+        // Broadcast activity events to all connected browsers for real-time updates
+        scope.launch {
+            activityEventsFlow.collect { event ->
+                relayTunnelClient?.getPeerManager()?.webRTCPeer?.broadcastEvent(
+                    mapOf(
+                        "type" to "push",
+                        "event" to "activity",
+                        "action" to event.action,
+                        "fileName" to event.fileName,
+                        "actor" to event.actor,
+                        "timestamp" to event.timestamp,
+                        "details" to event.details
+                    )
+                )
+            }
+        }
     }
 
     private fun createNotificationChannel() {
@@ -411,7 +448,8 @@ class ServerService : Service() {
                                 }
 
                                 val token = NodeSecurity.storePassword(prefs, username, password)
-
+                                // Fix 2: Emit activity for signup
+                                emitActivity("signup", "", username.ifBlank { "Admin" })
                                 call.respondText("{\"token\":\"$token\"}", ContentType.Application.Json)
                             }
 
@@ -431,6 +469,8 @@ class ServerService : Service() {
 
                                 if (NodeSecurity.verifyPasswordAndUpgradeIfNeeded(prefs, username, password)) {
                                     val token = NodeSecurity.issueSessionToken(prefs)
+                                    // Fix 2: Emit activity for login
+                                    emitActivity("login", "", username.ifBlank { "Unknown" })
                                     call.respondText("{\"token\":\"$token\"}", ContentType.Application.Json)
                                 } else {
                                     call.respond(HttpStatusCode.Unauthorized, "{\"error\": \"Invalid credentials\"}")
@@ -1198,6 +1238,8 @@ class ServerService : Service() {
                                             input.copyTo(this)
                                         }
                                     }
+                                    // Fix 2: Emit activity for download
+                                    emitActivity("download", fileName, call.getActorName())
                                 }
                             } else {
                                 call.respond(HttpStatusCode.NotFound, "File not found or unreadable")
@@ -1635,6 +1677,9 @@ class ServerService : Service() {
                                 ?: call.request.queryParameters["batchId"]
                                 ?: java.util.UUID.randomUUID().toString()
                             
+                            val archiveName = call.request.headers["X-Archive-Name"] ?: "archive"
+                            val uploadActor = call.getActorName()
+
                             val targetPath = call.request.headers["X-Target-Path"]
                                 ?: call.request.queryParameters["targetPath"]
                                 ?: ""
@@ -1710,6 +1755,19 @@ class ServerService : Service() {
                                         extractTarToSaf(tempFile, targetDir)
                                         uploadNotificationManager?.onUploadComplete(batchId)
                                         extractionEvents.emit(ExtractionEvent(batchId, true))
+
+                                        // Emit activity event for the upload
+                                        val displayName = archiveName.removeSuffix(".tar")
+                                        emitActivity("upload", displayName, uploadActor)
+
+                                        // Broadcast file_changed to all connected browsers
+                                        relayTunnelClient?.getPeerManager()?.webRTCPeer?.broadcastEvent(
+                                            mapOf(
+                                                "type" to "push",
+                                                "event" to "file_changed",
+                                                "path" to targetPath
+                                            )
+                                        )
                                     } catch (e: Exception) {
                                         Log.e("ArchiveUpload", "Background extraction failed", e)
                                         extractionEvents.emit(ExtractionEvent(batchId, false, e.message))

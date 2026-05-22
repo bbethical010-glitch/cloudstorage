@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
@@ -16,13 +17,17 @@ import java.util.concurrent.ConcurrentHashMap
 // transfers and provides an aggregate view for the UI.
 // ──────────────────────────────────────────────────────────────────────────────
 
+/** Indicates where the transfer was initiated from */
+enum class TransferSource { LOCAL, WEBRTC, RELAY }
+
 data class TransferItem(
     val id: String,
     val filename: String,
     val bytesTransferred: Long,
     val totalBytes: Long,
     val isDownload: Boolean,
-    val lastUpdateMs: Long
+    val lastUpdateMs: Long,
+    val source: TransferSource = TransferSource.LOCAL
 )
 
 data class TransferState(
@@ -44,13 +49,22 @@ object TransferManager {
     private val _transferState = MutableStateFlow<TransferState?>(null)
     val transferState = _transferState.asStateFlow()
 
+    /** Per-item transfer state for UI showing individual file progress */
+    private val _transferItems = MutableStateFlow<Map<String, TransferItem>>(emptyMap())
+    val transferItems: StateFlow<Map<String, TransferItem>> = _transferItems.asStateFlow()
+
+    /** Recently completed transfers (last 10, kept for 30s) */
+    private val _transferHistory = MutableStateFlow<List<TransferItem>>(emptyList())
+    val transferHistory: StateFlow<List<TransferItem>> = _transferHistory.asStateFlow()
+
     private val activeTransfers = ConcurrentHashMap<String, TransferItem>()
     private var completedFilesCount = 0
     private var totalBytesTransferredHistorical = 0L // Bytes from finished transfers in this session
     
     private var lastGlobalUpdateMs = 0L
     private var lastGlobalBytesTransferred = 0L
-    private val UPDATE_INTERVAL_MS = 400L
+    private val UPDATE_INTERVAL_MS = 50L
+    private val HISTORY_RETENTION_MS = 30_000L
 
     private val scope = CoroutineScope(Dispatchers.Main)
     private var dismissalJob: kotlinx.coroutines.Job? = null
@@ -58,7 +72,13 @@ object TransferManager {
     /**
      * Initialize a new transfer in the queue.
      */
-    fun startTransfer(id: String, filename: String, totalBytes: Long, isDownload: Boolean) {
+    fun startTransfer(
+        id: String,
+        filename: String,
+        totalBytes: Long,
+        isDownload: Boolean,
+        source: TransferSource = TransferSource.LOCAL
+    ) {
         dismissalJob?.cancel()
         
         activeTransfers[id] = TransferItem(
@@ -67,9 +87,11 @@ object TransferManager {
             bytesTransferred = 0L,
             totalBytes = totalBytes,
             isDownload = isDownload,
-            lastUpdateMs = System.currentTimeMillis()
+            lastUpdateMs = System.currentTimeMillis(),
+            source = source
         )
         
+        publishItemsSnapshot()
         updateAggregateState()
     }
 
@@ -87,6 +109,9 @@ object TransferManager {
             activeTransfers.remove(id)
             completedFilesCount++
             totalBytesTransferredHistorical += item.totalBytes
+
+            // Add to history
+            addToHistory(updatedItem.copy(bytesTransferred = item.totalBytes))
             
             if (activeTransfers.isEmpty()) {
                 handleAllComplete()
@@ -95,10 +120,31 @@ object TransferManager {
             activeTransfers[id] = updatedItem
         }
         
+        publishItemsSnapshot()
         val now = System.currentTimeMillis()
         if (now - lastGlobalUpdateMs >= UPDATE_INTERVAL_MS) {
             updateAggregateState()
         }
+    }
+
+    private fun addToHistory(item: TransferItem) {
+        val current = _transferHistory.value.toMutableList()
+        current.add(0, item)
+        // Keep last 10
+        if (current.size > 10) current.subList(10, current.size).clear()
+        _transferHistory.value = current
+    }
+
+    private fun cleanupHistory() {
+        val now = System.currentTimeMillis()
+        val cleaned = _transferHistory.value.filter { now - it.lastUpdateMs < HISTORY_RETENTION_MS }
+        if (cleaned.size != _transferHistory.value.size) {
+            _transferHistory.value = cleaned
+        }
+    }
+
+    private fun publishItemsSnapshot() {
+        _transferItems.value = activeTransfers.toMap()
     }
 
     private fun updateAggregateState() {
@@ -136,6 +182,9 @@ object TransferManager {
 
         lastGlobalUpdateMs = now
         lastGlobalBytesTransferred = grandTotalTransferred
+
+        // Clean old history entries
+        cleanupHistory()
     }
 
     fun getActiveTransfers(): List<TransferItem> {
@@ -157,5 +206,6 @@ object TransferManager {
         lastGlobalBytesTransferred = 0L
         lastGlobalUpdateMs = 0L
         _transferState.value = null
+        publishItemsSnapshot()
     }
 }

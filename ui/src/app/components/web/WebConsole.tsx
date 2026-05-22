@@ -890,6 +890,28 @@ export function WebConsole() {
     void loadStorageStats();
   }, [activeTab, canUseNodeApi, currentPath, isAuthenticated, loadFiles, loadStorageStats]);
 
+  // Listen for real-time push events from the server via P2P DataChannel
+  useEffect(() => {
+    const handlePush = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.event === 'file_changed') {
+        // Auto-refresh file list when any client uploads/modifies files
+        loadFiles(currentPath);
+        loadStorageStats();
+      } else if (detail?.event === 'activity') {
+        // Show activity toast for actions by other users
+        const actionLabels: Record<string, string> = {
+          upload: 'uploaded', delete: 'deleted', rename: 'renamed',
+          create_folder: 'created folder', bulk_delete: 'bulk deleted',
+        };
+        const label = actionLabels[detail.action] || detail.action;
+        toast.info(`${detail.actor} ${label} ${detail.fileName}`);
+      }
+    };
+    window.addEventListener('p2p-push', handlePush);
+    return () => window.removeEventListener('p2p-push', handlePush);
+  }, [currentPath, loadFiles, loadStorageStats]);
+
   const handleRetryConnection = useCallback(() => {
     refreshNodeStatus();
     p2pReconnect();

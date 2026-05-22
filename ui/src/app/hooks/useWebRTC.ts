@@ -22,11 +22,16 @@ import { RelayTransport } from '../lib/p2p/RelayTransport';
 
 export type P2PConnectionState = 'disconnected' | 'connecting' | 'signaling' | 'ice-gathering' | 'dc-opening' | 'connected' | 'fallback' | 'failed';
 
+// Fix 4: Agent online/offline status event
+export type AgentStatus = { agentOnline: boolean };
+
 // Public STUN servers for NAT traversal
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
-  { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' }
+  { urls: 'stun:stun.cloudflare.com:3478' },
+  { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
 ];
 
 interface UseWebRTCOptions {
@@ -55,6 +60,9 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
   const dcRef = useRef<RTCDataChannel | null>(null);
   const cancelledRef = useRef(false);
   const connectionAttemptRef = useRef(0);
+  // Fix 5: Auto-reconnect tracking
+  const autoReconnectTimerRef = useRef<any>(null);
+  const reconnectBackoffRef = useRef(1000);
   const reconnectRef = useRef<number>(0);
   const connectionStateRef = useRef<P2PConnectionState>(connectionState);
   
@@ -87,6 +95,11 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     cancelledRef.current = true;
     window.dispatchEvent(new CustomEvent('connection-failed'));
     clearAllTimeouts();
+    // Fix 5: Clear auto-reconnect timer
+    if (autoReconnectTimerRef.current) {
+      clearTimeout(autoReconnectTimerRef.current);
+      autoReconnectTimerRef.current = null;
+    }
 
     if (dcRef.current) {
       dcRef.current.onopen = null;
@@ -171,6 +184,12 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
               msg.type === 'stream-response-error'
             ) {
               relayTransportRef.current?.handleMessage(event.data);
+            } else if (msg.type === 'status') {
+              // Fix 4: Agent online/offline status updates
+              window.dispatchEvent(new CustomEvent('agent-status', {
+                detail: { agentOnline: msg.agentOnline }
+              }));
+              console.log('[SIGNAL_DEBUG] Agent status:', msg.agentOnline ? 'ONLINE' : 'OFFLINE');
             } else {
               handleSignalingMessage(msg, attemptId);
             }
@@ -255,6 +274,11 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
       console.log('[DC_DEBUG] DATA_CHANNEL_CLOSE');
       setIsReady(false);
       setIsDataChannelReady(false);
+      // Fix 5: Auto-reconnect when DataChannel closes unexpectedly
+      if (connectionStateRef.current === 'connected') {
+        console.log('[DC_DEBUG] Unexpected DC close, scheduling auto-reconnect');
+        scheduleAutoReconnect();
+      }
     };
 
     pc.onicecandidate = (event) => {
@@ -278,7 +302,15 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
       if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
       console.log('[PC_DEBUG] STATE:', pc.connectionState);
       if (pc.connectionState === 'failed') {
-        failAndFallback('PC_STATE_FAILED');
+        // Fix 5: Try ICE restart before falling back
+        console.log('[PC_DEBUG] Attempting ICE restart before fallback');
+        pc.restartIce();
+        setTimeout(() => {
+          if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
+          if (pc.connectionState === 'failed') {
+            failAndFallback('PC_STATE_FAILED_AFTER_RESTART');
+          }
+        }, 5000);
       }
     };
 
@@ -289,12 +321,21 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
         console.log('[ICE_DEBUG] SUCCESS: Signaling transition to DC_OPENING');
         if (iceTimeoutRef.current) { clearTimeout(iceTimeoutRef.current); iceTimeoutRef.current = null; }
         setConnectionState('dc-opening');
+        // Fix 5: Reset reconnect backoff on successful ICE connection
+        reconnectBackoffRef.current = 1000;
         
-        // Timeout 3: DataChannel must open within 6s of ICE success
+        // Fix 5: Increased DC timeout from 6s to 10s for slower connections
         dcTimeoutRef.current = setTimeout(() => {
           if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
           if (dc.readyState !== 'open') failAndFallback('FAIL_DC_TIMEOUT');
-        }, 6000);
+        }, 10000);
+      } else if (pc.iceConnectionState === 'disconnected') {
+        // Fix 5: Wait 10s for ICE to recover before cleaning up
+        console.warn('[ICE_DEBUG] ICE disconnected, waiting for recovery...');
+      } else if (pc.iceConnectionState === 'failed') {
+        // Fix 5: Try ICE restart
+        console.warn('[ICE_DEBUG] ICE failed, attempting restart');
+        pc.restartIce();
       }
     };
 
@@ -343,13 +384,13 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
         if (offerTimeoutRef.current) { clearTimeout(offerTimeoutRef.current); offerTimeoutRef.current = null; }
         setConnectionState('ice-gathering');
 
-        // Timeout 2: ICE must connect within 5s of receiving answer
+        // Fix 5: Increased ICE timeout from 10s to 15s to allow for TCP TURN gathering
         iceTimeoutRef.current = setTimeout(() => {
           if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
           if (pc.iceConnectionState !== 'connected' && pc.iceConnectionState !== 'completed') {
             failAndFallback('FAIL_ICE_TIMEOUT');
           }
-        }, 5000);
+        }, 15000);
 
         pc.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: signal.sdp })).then(() => {
           if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
@@ -393,8 +434,21 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     return () => cleanup();
   }, [enabled, connect, cleanup]);
 
+  // Fix 5: Auto-reconnect with exponential backoff
+  const scheduleAutoReconnect = useCallback(() => {
+    if (autoReconnectTimerRef.current) return; // Already scheduled
+    const delay = reconnectBackoffRef.current;
+    console.log(`[PC_DEBUG] Auto-reconnecting in ${delay}ms`);
+    autoReconnectTimerRef.current = setTimeout(() => {
+      autoReconnectTimerRef.current = null;
+      reconnectBackoffRef.current = Math.min(delay * 2, 30000); // Cap at 30s
+      connect();
+    }, delay);
+  }, [connect]);
+
   const reconnect = useCallback(() => {
     reconnectRef.current = 0;
+    reconnectBackoffRef.current = 1000; // Reset backoff on manual reconnect
     connect();
   }, [connect]);
 

@@ -3,6 +3,11 @@ package com.pratham.cloudstorage
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -113,6 +118,12 @@ class PeerManager(
     private val peerCounter = AtomicInteger(0)
     private val peerRegistry = ConcurrentHashMap<String, PeerInfo>()
 
+    // Fix 5: Reconnection tracking to detect flapping connections
+    private val reconnectionCounts = ConcurrentHashMap<String, AtomicInteger>()
+    // Fix 5: Stale peer cleanup jobs
+    private val staleCleanupJobs = ConcurrentHashMap<String, kotlinx.coroutines.Job>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
     private val _connectedPeers = MutableStateFlow<List<PeerInfo>>(emptyList())
     val connectedPeers: StateFlow<List<PeerInfo>> = _connectedPeers.asStateFlow()
 
@@ -173,6 +184,19 @@ class PeerManager(
     fun getPeerInfo(browserId: String): PeerInfo? = peerRegistry[browserId]
 
     private fun onPeerConnected(browserId: String) {
+        // Fix 5: Cancel any pending stale cleanup for this peer
+        staleCleanupJobs.remove(browserId)?.cancel()
+
+        // Fix 5: Track reconnections
+        val counter = reconnectionCounts.getOrPut(browserId) { AtomicInteger(0) }
+        val reconnectCount = counter.incrementAndGet()
+        if (reconnectCount > 1) {
+            Log.i(TAG, "Peer $browserId reconnected (attempt #$reconnectCount)")
+        }
+        if (reconnectCount > 5) {
+            Log.w(TAG, "Peer $browserId appears to be flapping — $reconnectCount reconnections")
+        }
+
         val displayName = "User ${peerCounter.incrementAndGet()}"
         val info = PeerInfo(
             browserId = browserId,
@@ -192,6 +216,16 @@ class PeerManager(
             publishState()
             _peerEvents.tryEmit(PeerEvent.Left(browserId, removed.displayName))
             Log.i(TAG, "Peer disconnected: ${removed.displayName} ($browserId) — total: ${peerRegistry.size}")
+
+            // Fix 5: Start stale cleanup timer (30s)
+            staleCleanupJobs[browserId] = scope.launch {
+                kotlinx.coroutines.delay(30_000)
+                if (!peerRegistry.containsKey(browserId)) {
+                    reconnectionCounts.remove(browserId)
+                    staleCleanupJobs.remove(browserId)
+                    Log.i(TAG, "Cleaned up stale peer resources for $browserId")
+                }
+            }
         }
     }
 
@@ -206,6 +240,10 @@ class PeerManager(
     fun destroy() {
         webRTCPeer.destroy()
         peerRegistry.clear()
+        reconnectionCounts.clear()
+        staleCleanupJobs.values.forEach { it.cancel() }
+        staleCleanupJobs.clear()
+        scope.cancel()
         _connectedPeers.value = emptyList()
         Log.i(TAG, "PeerManager destroyed")
     }

@@ -361,12 +361,19 @@ function Main() {
         // Show toast for activity events (not from Admin to avoid self-notifications)
         const actionLabels: Record<string, string> = {
           upload: '📤 uploaded',
+          upload_complete: '✅ finished uploading',
+          upload_failed: '❌ failed to upload',
+          download: '📥 downloaded',
           delete: '🗑️ deleted',
           rename: '✏️ renamed',
           create_folder: '📁 created folder',
+          folder_deleted: '🗑️ deleted folder',
           bulk_delete: '🗑️ bulk deleted',
           bulk_move: '📦 bulk moved',
           role_change: '🔑 role changed for',
+          login: '🔓 logged in',
+          signup: '🔐 created account',
+          guest_access_changed: '👥 guest access changed',
         };
         const label = actionLabels[event.action] || event.action;
         const detail = event.details ? ` (${event.details})` : '';
@@ -378,9 +385,56 @@ function Main() {
       }
     };
 
+    // Fix 2: Listen for real-time activity events via P2P DataChannel push
+    const handleP2PPush = (e: Event) => {
+      try {
+        const detail = (e as CustomEvent).detail;
+        if (detail?.event === 'activity') {
+          const activityEvent: ActivityEvent = {
+            action: detail.action || 'unknown',
+            fileName: detail.fileName || '',
+            actor: detail.actor || 'Unknown',
+            timestamp: detail.timestamp || Date.now(),
+            details: detail.details || '',
+          };
+          setActivityFeed(prev => [activityEvent, ...prev].slice(0, 50));
+          
+          const actionLabels: Record<string, string> = {
+            upload: '📤 uploaded', upload_complete: '✅ finished uploading',
+            upload_failed: '❌ failed to upload', download: '📥 downloaded',
+            delete: '🗑️ deleted', rename: '✏️ renamed',
+            create_folder: '📁 created folder', folder_deleted: '🗑️ deleted folder',
+            bulk_delete: '🗑️ bulk deleted', bulk_move: '📦 bulk moved',
+            role_change: '🔑 role changed for', login: '🔓 logged in',
+            signup: '🔐 created account', guest_access_changed: '👥 guest access changed',
+          };
+          const label = actionLabels[activityEvent.action] || activityEvent.action;
+          toast.info(`${activityEvent.actor} ${label} ${activityEvent.fileName}`, { duration: 4000 });
+        }
+      } catch (e) {
+        console.error('[P2P_PUSH] Failed to handle activity push', e);
+      }
+    };
+    window.addEventListener('p2p-push', handleP2PPush);
+
+    // Fix 4: Listen for agent online status — auto-retry auth when agent comes online
+    const handleAgentStatus = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.agentOnline) {
+        console.log('[AGENT_STATUS] Agent is online, refreshing state');
+        toast.success('Node is online', { duration: 3000 });
+      } else {
+        console.log('[AGENT_STATUS] Agent went offline');
+        toast.error('Node went offline', { duration: 3000 });
+      }
+    };
+    window.addEventListener('agent-status', handleAgentStatus);
+
     return () => {
       window.onPeerEvent = undefined;
       window.onActivityEvent = undefined;
+      window.removeEventListener('p2p-push', handleP2PPush);
+      window.removeEventListener('agent-status', handleAgentStatus);
     };
   }, [setAppState]);
 

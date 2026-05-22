@@ -177,7 +177,7 @@ fun Application.relayModule() {
                 }
             } finally {
                 pingJob.cancel()
-                registry.unregisterAgent(shareCode, this)
+                launch { registry.unregisterAgent(shareCode, this@webSocket) }
                 println("Relay: Agent disconnected for node $shareCode")
             }
         }
@@ -302,9 +302,15 @@ private class SignalingRegistry {
     suspend fun registerAgent(shareCode: String, session: DefaultWebSocketSession) {
         val previous = agents.put(shareCode, AgentConnection(shareCode, session))
         previous?.session?.close(CloseReason(CloseReason.Codes.NORMAL, "Replaced by newer connection"))
+        // Fix 4: Push "agent online" to all browsers waiting on this shareCode
+        forwardToAllBrowsers(shareCode, """{"type":"status","agentOnline":true}""")
     }
-    fun unregisterAgent(shareCode: String, session: DefaultWebSocketSession) {
-        agents.computeIfPresent(shareCode) { _, existing -> if (existing.session == session) null else existing }
+    suspend fun unregisterAgent(shareCode: String, session: DefaultWebSocketSession) {
+        val removed = agents.computeIfPresent(shareCode) { _, existing -> if (existing.session == session) null else existing }
+        // Fix 4: Push "agent offline" to all browsers if the agent was actually removed
+        if (removed == null && !agents.containsKey(shareCode)) {
+            forwardToAllBrowsers(shareCode, """{"type":"status","agentOnline":false}""")
+        }
     }
     fun registerBrowser(shareCode: String, browserId: String, session: DefaultWebSocketSession) {
         browsers.getOrPut(shareCode) { ConcurrentHashMap() }[browserId] = session

@@ -5,7 +5,12 @@
 
 import { uuidToBytes, bytesToUuid } from '../lib/p2p/uuidUtils';
 
-const CHUNK_SIZE = 64 * 1024; 
+const DEFAULT_CHUNK_SIZE = 64 * 1024;
+let currentChunkSize = DEFAULT_CHUNK_SIZE;
+
+// Fix 5: Adaptive chunk sizing limits
+const MIN_CHUNK_SIZE = 16 * 1024;   // 16 KB min
+const MAX_CHUNK_SIZE = 256 * 1024;  // 256 KB max
 
 // Binary Protocol Message Types
 const MSG_TYPE_DATA = 0;
@@ -85,6 +90,42 @@ export class P2PTransport {
     if (dataChannel.readyState === 'open') {
       this._ready = true;
     }
+
+    // Fix 5: Start ping/pong health monitoring
+    this.startHealthMonitor();
+  }
+
+  // Fix 5: Periodic ping/pong to detect zombie connections
+  private pingInterval: any = null;
+  private lastPong: number = Date.now();
+
+  private startHealthMonitor() {
+    this.stopHealthMonitor();
+    this.lastPong = Date.now();
+    this.pingInterval = setInterval(() => {
+      if (!this.dc || this.dc.readyState !== 'open') {
+        this.stopHealthMonitor();
+        return;
+      }
+      // Check if we got a pong recently
+      if (Date.now() - this.lastPong > 30000) {
+        console.warn('[P2P] No pong received in 30s, connection may be dead');
+        // Adaptive: shrink chunk size for poor connections
+        currentChunkSize = Math.max(MIN_CHUNK_SIZE, currentChunkSize / 2);
+      }
+      try {
+        this.dc.send(JSON.stringify({ type: 'ping', ts: Date.now() }));
+      } catch (e) {
+        console.warn('[P2P] Ping send failed:', e);
+      }
+    }, 10000);
+  }
+
+  private stopHealthMonitor() {
+    if (this.pingInterval) {
+      clearInterval(this.pingInterval);
+      this.pingInterval = null;
+    }
   }
 
   private async sendWithBackpressure(data: Uint8Array): Promise<void> {
@@ -116,33 +157,57 @@ export class P2PTransport {
     const id = crypto.randomUUID();
     const [pathPart, queryPart] = path.split('?');
 
-    return new Promise<P2PResponse>((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+    // Fix 5: Retry logic with exponential backoff
+    const maxRetries = 2;
+    let lastError: any;
 
-      const request = {
-        type: 'req',
-        id,
-        method: options.method || 'GET',
-        path: pathPart,
-        query: queryPart || '',
-        headers: options.headers || {},
-        body: options.bodyB64 || null
-      };
-
-      try {
-        this.dc!.send(JSON.stringify(request));
-      } catch (e) {
-        this.pending.delete(id);
-        reject(e);
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      if (attempt > 0) {
+        console.log(`[P2P] Retry attempt ${attempt} for ${path}`);
+        await new Promise(r => setTimeout(r, 1000 * attempt));
+        if (!this.dc || this.dc.readyState !== 'open') {
+          throw new Error('Data channel closed during retry');
+        }
       }
 
-      setTimeout(() => {
-        if (this.pending.has(id)) {
-          this.pending.delete(id);
-          reject(new Error(`P2P request timed out: ${path}`));
+      try {
+        const result = await new Promise<P2PResponse>((resolve, reject) => {
+          this.pending.set(id, { resolve, reject });
+
+          const request = {
+            type: 'req',
+            id,
+            method: options.method || 'GET',
+            path: pathPart,
+            query: queryPart || '',
+            headers: options.headers || {},
+            body: options.bodyB64 || null
+          };
+
+          try {
+            this.dc!.send(JSON.stringify(request));
+          } catch (e) {
+            this.pending.delete(id);
+            reject(e);
+          }
+
+          setTimeout(() => {
+            if (this.pending.has(id)) {
+              this.pending.delete(id);
+              reject(new Error(`P2P request timed out: ${path}`));
+            }
+          }, 120000);
+        });
+        return result;
+      } catch (e) {
+        lastError = e;
+        if (attempt < maxRetries && this.dc?.readyState === 'open') {
+          continue;
         }
-      }, 120000);
-    });
+        throw e;
+      }
+    }
+    throw lastError;
   }
 
   async uploadStream(
@@ -189,7 +254,8 @@ export class P2PTransport {
               const data = value instanceof Uint8Array ? value : new Uint8Array(value);
               let offset = 0;
               while (offset < data.length) {
-                const chunkLen = Math.min(CHUNK_SIZE, data.length - offset);
+                // Fix 5: Use adaptive chunk size
+                const chunkLen = Math.min(currentChunkSize, data.length - offset);
                 const chunkSlice = data.slice(offset, offset + chunkLen);
                 
                 const packet = new Uint8Array(16 + 1 + 4 + chunkSlice.length);
@@ -255,6 +321,21 @@ export class P2PTransport {
   private handleTextMessage(text: string) {
     try {
       const msg = JSON.parse(text);
+
+      // Handle unsolicited push events from the server (no pending request)
+      if (msg.type === 'push') {
+        window.dispatchEvent(new CustomEvent('p2p-push', { detail: msg }));
+        return;
+      }
+
+      // Fix 5: Handle pong response for health monitoring
+      if (msg.type === 'pong') {
+        this.lastPong = Date.now();
+        // Adaptive: successful pong means connection is healthy, grow chunk size
+        currentChunkSize = Math.min(MAX_CHUNK_SIZE, currentChunkSize * 1.1);
+        return;
+      }
+
       const req = this.pending.get(msg.id);
       if (!req) return;
 
@@ -332,6 +413,7 @@ export class P2PTransport {
 
   destroy() {
     this._ready = false;
+    this.stopHealthMonitor();
     if (this.dc) {
       this.dc.close();
       this.dc = null;

@@ -363,6 +363,46 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+
+        // Forward live transfer progress to WebView for dashboard progress card
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                UploadNotificationManager.cardState.collect { state ->
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        if (::webView.isInitialized) {
+                            val json = when (state) {
+                                is TransferCardState.Active -> org.json.JSONObject().apply {
+                                    put("state", "active")
+                                    put("fileName", state.fileName)
+                                    put("progressPercent", state.progressPercent)
+                                    put("bytesWritten", state.bytesWritten)
+                                    put("totalBytes", state.totalBytes)
+                                    put("speedBps", state.speedBytesPerSecond)
+                                    put("activeCount", state.activeCount)
+                                }.toString()
+                                is TransferCardState.Extracting -> org.json.JSONObject().apply {
+                                    put("state", "extracting")
+                                    put("fileName", state.fileName)
+                                    put("totalBytes", state.totalBytes)
+                                }.toString()
+                                is TransferCardState.Completing -> org.json.JSONObject().apply {
+                                    put("state", "completing")
+                                    put("fileName", state.fileName)
+                                    put("totalBytes", state.totalBytes)
+                                }.toString()
+                                is TransferCardState.Idle -> org.json.JSONObject().apply {
+                                    put("state", "idle")
+                                }.toString()
+                            }
+                            val escaped = json.replace("\\", "\\\\").replace("'", "\\'")
+                            webView.evaluateJavascript(
+                                "if(window.onTransferProgress) window.onTransferProgress('$escaped');", null
+                            )
+                        }
+                    }
+                }
+            }
+        }
         
         // Health metrics polling loop
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -543,9 +583,13 @@ class MainActivity : ComponentActivity() {
     
     @Composable
     private fun MainScreen() {
-        val transferState by UploadNotificationManager.cardState.collectAsState()
+        val transferCardState by UploadNotificationManager.cardState.collectAsState()
         val nodeStatus by UploadNotificationManager.nodeStatus.collectAsState()
-        
+
+        // Fix 1: Collect TransferManager state for native overlay
+        val transferState by TransferManager.transferState.collectAsState(initial = null)
+        val transferItems by TransferManager.transferItems.collectAsState(initial = emptyMap())
+
         var currentView by remember { mutableStateOf(VaultView.LOCAL) }
         val remoteViewModel: RemoteVaultViewModel = viewModel()
 
@@ -560,42 +604,49 @@ class MainActivity : ComponentActivity() {
         }
         
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-        ) {
-            // View Switcher Toggle
-            VaultSwitcher(
-                currentView = currentView,
-                onViewChange = { currentView = it }
-            )
-
-            // Main Content area
-            Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
             ) {
-                if (currentView == VaultView.LOCAL) {
-                    AndroidView(
-                        factory = { webView },
-                        modifier = Modifier.fillMaxSize()
+                // View Switcher Toggle
+                VaultSwitcher(
+                    currentView = currentView,
+                    onViewChange = { currentView = it }
+                )
+
+                // Main Content area
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    if (currentView == VaultView.LOCAL) {
+                        AndroidView(
+                            factory = { webView },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        RemoteVaultScreen(viewModel = remoteViewModel)
+                    }
+
+                    // Fix 1: Transfer progress overlay on top of content
+                    TransferProgressOverlay(
+                        transferState = transferState,
+                        transferItems = transferItems,
+                        modifier = Modifier.align(Alignment.BottomCenter)
                     )
-                } else {
-                    RemoteVaultScreen(viewModel = remoteViewModel)
                 }
+
+                // Node Status Section at the bottom
+                NodeStatusSection(
+                    nodeStatus = nodeStatus,
+                    transferState = transferCardState,
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .padding(bottom = 8.dp)
+                )
+                AdBanner(modifier = Modifier.fillMaxWidth())
             }
-            
-            // Node Status Section at the bottom — handles boot animation, live card, and transfers
-            NodeStatusSection(
-                nodeStatus = nodeStatus,
-                transferState = transferState,
-                modifier = Modifier
-                    .padding(16.dp)
-                    .padding(bottom = 8.dp)
-            )
-            AdBanner(modifier = Modifier.fillMaxWidth())
-        }
 
         // Password Setup Dialog — blocks UI until password is set
         if (showPasswordSetup) {
@@ -608,6 +659,23 @@ class MainActivity : ComponentActivity() {
                 }
             )
         }
+    }
+
+    /** Fix 3: Check if URI permission is still valid */
+    private fun isUriPermissionValid(uri: Uri): Boolean {
+        return try {
+            contentResolver.persistedUriPermissions.any {
+                it.uri == uri && it.isReadPermission && it.isWritePermission
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Fix 3: Open the SAF folder picker */
+    private fun openFolderPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        selectFolderLauncher.launch(intent)
     }
 
     @Composable

@@ -21,8 +21,11 @@ import org.webrtc.*
 import java.nio.ByteBuffer
 import java.nio.charset.Charset
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -60,6 +63,13 @@ class WebRTCPeer(
     private val peerConnections = ConcurrentHashMap<String, PeerConnection>()
     private val dataChannels = ConcurrentHashMap<String, DataChannel>()
 
+    // Fix 5: Class-level scope for signaling operations (replaces runBlocking)
+    private val signalingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Fix 5: Per-peer scopes for structured concurrency (replaces GlobalScope)
+    private val peerScopes = ConcurrentHashMap<String, CoroutineScope>()
+    // Fix 5: Track ICE restart attempts per peer
+    private val iceRestartAttempted = ConcurrentHashMap<String, Boolean>()
+
     // HTTP client to forward DataChannel requests to the local Ktor server
     private val localClient = HttpClient(OkHttp) { expectSuccess = false }
 
@@ -67,7 +77,16 @@ class WebRTCPeer(
     // behind NAT routers without needing a TURN server for most connections
     private val iceServers = listOf(
         PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
-        PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer()
+        PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer(),
+        PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer(),
+        PeerConnection.IceServer.builder("turn:openrelay.metered.ca:80")
+            .setUsername("openrelayproject")
+            .setPassword("openrelayproject")
+            .createIceServer(),
+        PeerConnection.IceServer.builder("turn:openrelay.metered.ca:443?transport=tcp")
+            .setUsername("openrelayproject")
+            .setPassword("openrelayproject")
+            .createIceServer()
     )
 
     init {
@@ -114,6 +133,10 @@ class WebRTCPeer(
         val sdp = signalMap["sdp"] as? String ?: return
         Log.i(TAG, "[SIGNAL_DEBUG] OFFER_RECEIVED from $browserId")
         cleanup(browserId)
+        // Fix 5: Create a per-peer scope
+        val peerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        peerScopes[browserId] = peerScope
+        iceRestartAttempted[browserId] = false
 
         // Create a new PeerConnection for this browser
         val rtcConfig = PeerConnection.RTCConfiguration(iceServers).apply {
@@ -134,8 +157,10 @@ class WebRTCPeer(
                         "sdpMLineIndex" to candidate.sdpMLineIndex
                     )
                 )
-                kotlinx.coroutines.runBlocking {
-                    onSignal(gson.toJson(msg))
+                // Fix 5: Use coroutine launch instead of runBlocking to prevent ANR
+                signalingScope.launch {
+                    try { onSignal(gson.toJson(msg)) }
+                    catch (e: Exception) { Log.e(TAG, "Failed to send ICE candidate: ${e.message}") }
                 }
                 Log.i(TAG, "[SIGNAL_DEBUG] ICE_SENT to $browserId")
             }
@@ -149,10 +174,51 @@ class WebRTCPeer(
 
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
                 Log.i(TAG, "[ICE_DEBUG] ICE connection state for $browserId: $state")
-                if (state == PeerConnection.IceConnectionState.DISCONNECTED ||
-                    state == PeerConnection.IceConnectionState.FAILED) {
-                    onPeerDisconnected(browserId)
-                    cleanup(browserId)
+                when (state) {
+                    PeerConnection.IceConnectionState.FAILED -> {
+                        // Fix 5: Attempt ICE restart before giving up
+                        val alreadyAttempted = iceRestartAttempted.getOrDefault(browserId, false)
+                        if (!alreadyAttempted) {
+                            iceRestartAttempted[browserId] = true
+                            Log.w(TAG, "ICE failed for $browserId, attempting restart")
+                            peerConnections[browserId]?.restartIce()
+                            // Give ICE restart 5 seconds to recover
+                            signalingScope.launch {
+                                delay(5000)
+                                val currentPc = peerConnections[browserId]
+                                if (currentPc != null &&
+                                    currentPc.iceConnectionState() == PeerConnection.IceConnectionState.FAILED) {
+                                    Log.e(TAG, "ICE restart failed for $browserId, cleaning up")
+                                    onPeerDisconnected(browserId)
+                                    cleanup(browserId)
+                                }
+                            }
+                        } else {
+                            Log.e(TAG, "ICE restart already attempted for $browserId, cleaning up")
+                            onPeerDisconnected(browserId)
+                            cleanup(browserId)
+                        }
+                    }
+                    PeerConnection.IceConnectionState.DISCONNECTED -> {
+                        // Don't immediately clean up on DISCONNECTED — it may recover
+                        Log.w(TAG, "ICE disconnected for $browserId, waiting for recovery")
+                        signalingScope.launch {
+                            delay(10_000) // Wait 10s for potential recovery
+                            val currentPc = peerConnections[browserId]
+                            if (currentPc != null &&
+                                currentPc.iceConnectionState() == PeerConnection.IceConnectionState.DISCONNECTED) {
+                                Log.e(TAG, "ICE did not recover for $browserId after 10s")
+                                onPeerDisconnected(browserId)
+                                cleanup(browserId)
+                            }
+                        }
+                    }
+                    PeerConnection.IceConnectionState.CONNECTED,
+                    PeerConnection.IceConnectionState.COMPLETED -> {
+                        // Reset ICE restart flag on successful connection
+                        iceRestartAttempted[browserId] = false
+                    }
+                    else -> {}
                 }
             }
 
@@ -197,8 +263,10 @@ class WebRTCPeer(
                                 "sdp" to answer.description
                             )
                         )
-                        kotlinx.coroutines.runBlocking {
-                            onSignal(gson.toJson(msg))
+                        // Fix 5: Use coroutine launch instead of runBlocking
+                        signalingScope.launch {
+                            try { onSignal(gson.toJson(msg)) }
+                            catch (e: Exception) { Log.e(TAG, "Failed to send answer: ${e.message}") }
                         }
                         Log.i(TAG, "[SIGNAL_DEBUG] ANSWER_SENT to $browserId")
                     }
@@ -254,10 +322,19 @@ class WebRTCPeer(
                 val msg = gson.fromJson(text, Map::class.java) as? Map<*, *> ?: return
                 val type = msg["type"] as? String ?: return
 
-                if (type == "req") {
-                    // Standard API request — forward to local Ktor server
-                    kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                        forwardRequestToLocalServer(dc, msg)
+                when (type) {
+                    "req" -> {
+                        // Standard API request — forward to local Ktor server
+                        // Fix 5: Use per-peer scope for structured concurrency
+                        val scope = peerScopes[browserId] ?: signalingScope
+                        scope.launch(Dispatchers.IO) {
+                            forwardRequestToLocalServer(dc, msg)
+                        }
+                    }
+                    "ping" -> {
+                        // Fix 5: DataChannel health monitoring — respond with pong
+                        val ts = msg["ts"] as? Double
+                        sendText(dc, gson.toJson(mapOf("type" to "pong", "ts" to ts)))
                     }
                 }
             }
@@ -274,7 +351,9 @@ class WebRTCPeer(
                     return
                 }
 
-                kotlinx.coroutines.GlobalScope.launch(protocolDispatcher) {
+                // Fix 5: Use per-peer scope for structured concurrency
+                val scope = peerScopes[browserId] ?: signalingScope
+                scope.launch(protocolDispatcher) {
                     val buffer = ByteBuffer.wrap(rawBuffer)
                     val uuidBytes = ByteArray(16)
                     buffer.get(uuidBytes)
@@ -299,12 +378,13 @@ class WebRTCPeer(
                             key to value
                         }?.toMap() ?: emptyMap()
 
-                        TransferManager.startTransfer(uploadId.toString(), fileName, fileSize, isDownload = false)
+                        TransferManager.startTransfer(uploadId.toString(), fileName, fileSize, isDownload = false, source = TransferSource.WEBRTC)
                         
                         val tempFile = java.io.File(context.cacheDir, "upload_${uploadId}.tar")
                         uploadSessions[uploadId]?.cancel()
+                        val uploadScope = peerScopes[browserId] ?: signalingScope
                         uploadSessions[uploadId] = StreamingUploadProxySession(
-                            scope = kotlinx.coroutines.GlobalScope,
+                            scope = uploadScope,
                             localClient = localClient,
                             method = "POST",
                             path = path,
@@ -582,6 +662,25 @@ class WebRTCPeer(
         dc.send(DataChannel.Buffer(data, true))
     }
 
+    // ── Broadcast to all connected peers ────────────────────────────────────
+
+    /**
+     * Broadcast a JSON event to all connected browser DataChannels.
+     * Used for push notifications like file_changed and activity events.
+     */
+    fun broadcastEvent(event: Map<String, Any?>) {
+        val json = gson.toJson(event)
+        dataChannels.forEach { (_, dc) ->
+            try {
+                if (dc.state() == DataChannel.State.OPEN) {
+                    sendText(dc, json)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to broadcast event to peer", e)
+            }
+        }
+    }
+
     // ── Peer introspection ────────────────────────────────────────────────
 
     /**
@@ -594,6 +693,9 @@ class WebRTCPeer(
     private fun cleanup(browserId: String) {
         dataChannels.remove(browserId)?.close()
         peerConnections.remove(browserId)?.dispose()
+        // Fix 5: Cancel per-peer scope
+        peerScopes.remove(browserId)?.cancel()
+        iceRestartAttempted.remove(browserId)
         Log.i(TAG, "Cleaned up P2P connection for browser $browserId")
     }
 
@@ -602,6 +704,11 @@ class WebRTCPeer(
         dataChannels.values.forEach { it.close() }
         peerConnections.clear()
         dataChannels.clear()
+        // Fix 5: Cancel all scopes
+        peerScopes.values.forEach { it.cancel() }
+        peerScopes.clear()
+        iceRestartAttempted.clear()
+        signalingScope.cancel()
         localClient.close()
         factory.dispose()
         Log.i(TAG, "WebRTCPeer destroyed")
