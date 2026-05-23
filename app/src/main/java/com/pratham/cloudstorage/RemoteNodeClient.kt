@@ -604,7 +604,7 @@ class RemoteNodeClient(
         val cr = context.contentResolver
         val fileDescriptor = cr.openFileDescriptor(uri, "r") ?: return
         val totalSize = fileDescriptor.statSize
-        val chunkSize = 512 * 1024L // 512KB chunks to stay under 1MB WebRTC buffer
+        val chunkSize = 64 * 1024L // 64KB chunks to safely fit inside WebRTC message size limits
         val totalChunks = kotlin.math.ceil(totalSize.toDouble() / chunkSize).toInt()
         
         val transferId = "${fileName}_${totalSize}"
@@ -633,7 +633,7 @@ class RemoteNodeClient(
                         val actualBytes = if (bytesRead == buffer.size) buffer else buffer.copyOf(bytesRead)
                         val bodyB64 = Base64.getEncoder().encodeToString(actualBytes)
                         
-                        val query = "filename=${android.net.Uri.encode(fileName)}&chunkIndex=$chunkIndex&totalChunks=$totalChunks&totalSize=$totalSize" +
+                        val query = "filename=${android.net.Uri.encode(fileName)}&chunkIndex=$chunkIndex&totalChunks=$totalChunks&totalSize=$totalSize&chunkSize=$chunkSize" +
                                 if (targetPath.isNotBlank()) "&path=${android.net.Uri.encode(targetPath)}" else ""
                         
                         sendRequest(

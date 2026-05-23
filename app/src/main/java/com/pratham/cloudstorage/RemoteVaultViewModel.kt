@@ -349,15 +349,10 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
     // ═══════════════════════════════════════════════════════════════════
 
     fun deleteRemoteFile(path: String) {
-        val bodyJson = com.google.gson.Gson().toJson(mapOf("path" to path))
-        val bodyB64 = Base64.getEncoder().encodeToString(bodyJson.toByteArray(Charsets.UTF_8))
-        
         p2pService?.clientFlow?.value?.sendRequest(
-            path = "/api/delete",
-            method = "POST",
-            type = "delete",
-            headers = mapOf("Content-Type" to "application/json"),
-            bodyBase64 = bodyB64
+            path = "/api/delete?path=${android.net.Uri.encode(path)}",
+            method = "DELETE",
+            type = "delete"
         )
     }
 

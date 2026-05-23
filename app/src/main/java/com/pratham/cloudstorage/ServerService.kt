@@ -1877,7 +1877,7 @@ class ServerService : Service() {
                                 chunkIndex = call.request.queryParameters["chunkIndex"]?.toIntOrNull() ?: 0
                                 val totalChunks = call.request.queryParameters["totalChunks"]?.toIntOrNull() ?: 1
                                 val totalSize = call.request.queryParameters["totalSize"]?.toLongOrNull() ?: 0L
-                                val chunkSize = 5 * 1024 * 1024L // Match frontend constant
+                                val chunkSize = call.request.queryParameters["chunkSize"]?.toLongOrNull() ?: (5 * 1024 * 1024L) // Fallback to 5MB
                                 transferId = "${fileName}_${totalSize}"
 
 
