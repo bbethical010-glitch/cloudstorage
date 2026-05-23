@@ -356,8 +356,25 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
             path = "/api/delete",
             method = "POST",
             type = "delete",
-            headers = mapOf("Content-Type" to "application/json")
+            headers = mapOf("Content-Type" to "application/json"),
+            bodyBase64 = bodyB64
         )
+    }
+
+    fun uploadFile(uri: android.net.Uri, context: android.content.Context) {
+        val cr = context.contentResolver
+        var fileName = "uploaded_file"
+        cr.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (idx != -1) {
+                    fileName = cursor.getString(idx)
+                }
+            }
+        }
+        
+        val currentPath = _currentPath.value
+        p2pService?.clientFlow?.value?.uploadFile(uri, fileName, currentPath, context)
     }
 
     // ═══════════════════════════════════════════════════════════════════

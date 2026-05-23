@@ -25,7 +25,7 @@ private const val NOTIFICATION_ID = 101
 /**
  * Service to manage outbound P2P client connections and background downloads.
  */
-class P2PClientService : Service(), DownloadListener {
+class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadListener {
 
     private val binder = LocalBinder()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -37,6 +37,9 @@ class P2PClientService : Service(), DownloadListener {
 
     private val _downloadProgress = MutableStateFlow<Map<String, Float>>(emptyMap())
     val downloadProgress = _downloadProgress.asStateFlow()
+    
+    private val _uploadProgress = MutableStateFlow<Map<String, Float>>(emptyMap())
+    val uploadProgress = _uploadProgress.asStateFlow()
 
     private val _completedDownloads = MutableStateFlow<List<CompletedDownload>>(emptyList())
     val completedDownloads = _completedDownloads.asStateFlow()
@@ -64,6 +67,7 @@ class P2PClientService : Service(), DownloadListener {
         }
 
         client = RemoteNodeClient(this, relayUrl, shareCode, username, password, this).also {
+            it.uploadListener = this
             it.connect()
             _clientFlow.value = it
         }
@@ -202,6 +206,44 @@ class P2PClientService : Service(), DownloadListener {
         if (client?.getActiveStreamCount() == 0) {
             releaseWakeLock()
         }
+    }
+
+    override fun onUploadStarted(transferId: String, fileName: String, totalBytes: Long) {
+        acquireWakeLock()
+        totalBytesMap[transferId] = totalBytes
+        fileNameMap[transferId] = fileName
+        _uploadProgress.value = _uploadProgress.value + (transferId to 0f)
+        showForegroundNotification("Uploading $fileName...", 0)
+    }
+
+    override fun onUploadProgress(transferId: String, uploadedBytes: Long) {
+        val totalBytes = totalBytesMap[transferId] ?: return
+        val progress = if (totalBytes > 0) uploadedBytes.toFloat() / totalBytes else 0f
+        _uploadProgress.value = _uploadProgress.value + (transferId to progress)
+
+        if (uploadedBytes % (1024 * 512) == 0L) {
+            updateNotification("Uploading...", (progress * 100).toInt())
+        }
+    }
+
+    override fun onUploadCompleted(transferId: String) {
+        val fileName = fileNameMap.remove(transferId) ?: "File"
+        totalBytesMap.remove(transferId)
+        _uploadProgress.value = _uploadProgress.value - transferId
+        updateNotification("Uploaded: $fileName")
+        if (client?.getActiveStreamCount() == 0) {
+            scope.launch {
+                delay(5000)
+                if (client?.getActiveStreamCount() == 0) releaseWakeLock()
+            }
+        }
+    }
+
+    override fun onUploadFailed(transferId: String, error: String) {
+        totalBytesMap.remove(transferId)
+        _uploadProgress.value = _uploadProgress.value - transferId
+        updateNotification("Upload failed: $error")
+        if (client?.getActiveStreamCount() == 0) releaseWakeLock()
     }
 
     override fun onDestroy() {

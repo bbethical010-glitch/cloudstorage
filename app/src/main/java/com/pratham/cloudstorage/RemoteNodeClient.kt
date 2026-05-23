@@ -58,6 +58,15 @@ class RemoteNodeClient(
     val remoteFiles = _remoteFiles.asStateFlow()
 
     private val _storageStats = MutableStateFlow<StorageStats?>(null)
+
+    interface UploadListener {
+        fun onUploadStarted(transferId: String, fileName: String, totalBytes: Long)
+        fun onUploadProgress(transferId: String, uploadedBytes: Long)
+        fun onUploadCompleted(transferId: String)
+        fun onUploadFailed(transferId: String, error: String)
+    }
+    
+    var uploadListener: UploadListener? = null
     val storageStats = _storageStats.asStateFlow()
 
     private val _deleteResult = MutableStateFlow<Pair<Boolean, String?>?>(null)
@@ -463,7 +472,41 @@ class RemoteNodeClient(
     }
 
     private fun handleBinaryPacket(data: ByteBuffer) {
-        if (data.remaining() < 36) return // 36-byte header for downloads
+        if (data.remaining() >= 21) {
+            val mark = data.position()
+            val msb = data.long
+            val lsb = data.long
+            val type = data.get().toInt()
+            val seq = data.int
+            
+            if (type in 0..2) {
+                val id = java.util.UUID(msb, lsb).toString()
+                if (type == 2) { // MSG_TYPE_END
+                    pendingRequests.remove(id)
+                    activeStreams.remove(id)?.close()
+                    streamFiles.remove(id)?.let { file ->
+                        downloadListener?.onDownloadCompleted(id, file)
+                    }
+                    return
+                } else if (type == 0) { // MSG_TYPE_DATA
+                    val fos = activeStreams[id]
+                    if (fos != null) {
+                        val remaining = data.remaining()
+                        val chunk = ByteArray(remaining)
+                        data.get(chunk)
+                        fos.write(chunk)
+                        
+                        val current = (accumulatedBytes[id] ?: 0L) + remaining
+                        accumulatedBytes[id] = current
+                        downloadListener?.onDownloadProgress(id, current)
+                    }
+                    return
+                }
+            }
+            data.position(mark) // Revert if not standard 21-byte header
+        }
+        
+        if (data.remaining() < 36) return // Legacy 36-byte header
         
         val idBytes = ByteArray(36)
         data.get(idBytes)
@@ -502,6 +545,7 @@ class RemoteNodeClient(
         method: String = "GET", 
         type: String = "files", 
         headers: Map<String, String> = emptyMap(),
+        bodyBase64: String? = null,
         requestId: String = UUID.randomUUID().toString()
     ) {
         val dc = dataChannel ?: return
@@ -522,22 +566,20 @@ class RemoteNodeClient(
             authHeaders["Authorization"] = "Bearer $token"
         }
         
-        val msg = mapOf(
+        val msg = mutableMapOf<String, Any>(
             "type" to "req",
             "id" to requestId,
             "method" to method,
             "path" to path,
             "headers" to authHeaders
         )
+        if (bodyBase64 != null) {
+            msg["body"] = bodyBase64
+        }
         
         val buf = ByteBuffer.wrap(gson.toJson(msg).toByteArray(Charsets.UTF_8))
         dc.send(DataChannel.Buffer(buf, false))
     }
-
-    /**
-     * Returns the number of active binary streams.
-     */
-    fun getActiveStreamCount(): Int = activeStreams.size
 
     /**
      * Disconnects and cleans up resources.
@@ -556,5 +598,77 @@ class RemoteNodeClient(
         activeStreams.clear()
         streamFiles.clear()
         Log.i(TAG, "Disconnected and cleaned up")
+    }
+
+    fun uploadFile(uri: android.net.Uri, fileName: String, targetPath: String = "", context: android.content.Context) {
+        val cr = context.contentResolver
+        val fileDescriptor = cr.openFileDescriptor(uri, "r") ?: return
+        val totalSize = fileDescriptor.statSize
+        val chunkSize = 512 * 1024L // 512KB chunks to stay under 1MB WebRTC buffer
+        val totalChunks = kotlin.math.ceil(totalSize.toDouble() / chunkSize).toInt()
+        
+        val transferId = "${fileName}_${totalSize}"
+        uploadListener?.onUploadStarted(transferId, fileName, totalSize)
+        
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            try {
+                java.io.FileInputStream(fileDescriptor.fileDescriptor).use { fis ->
+                    val buffer = ByteArray(chunkSize.toInt())
+                    var chunkIndex = 0
+                    var totalSent = 0L
+                    
+                    while (chunkIndex < totalChunks) {
+                        // Check if data channel is open
+                        val dc = dataChannel
+                        if (dc == null || dc.state() != DataChannel.State.OPEN) break
+                        
+                        // Wait if buffer is full (backpressure)
+                        while (dc.bufferedAmount() > 512 * 1024) {
+                            kotlinx.coroutines.delay(50)
+                        }
+                        
+                        val bytesRead = fis.read(buffer)
+                        if (bytesRead <= 0) break
+                        
+                        val actualBytes = if (bytesRead == buffer.size) buffer else buffer.copyOf(bytesRead)
+                        val bodyB64 = Base64.getEncoder().encodeToString(actualBytes)
+                        
+                        val query = "filename=${android.net.Uri.encode(fileName)}&chunkIndex=$chunkIndex&totalChunks=$totalChunks&totalSize=$totalSize" +
+                                if (targetPath.isNotBlank()) "&path=${android.net.Uri.encode(targetPath)}" else ""
+                        
+                        sendRequest(
+                            path = "/api/upload_chunk?$query",
+                            method = "POST",
+                            type = "upload_chunk",
+                            headers = mapOf("Content-Type" to "application/octet-stream"),
+                            bodyBase64 = bodyB64
+                        )
+                        
+                        totalSent += bytesRead
+                        uploadListener?.onUploadProgress(transferId, totalSent)
+                        chunkIndex++
+                    }
+                }
+                
+                // Call complete endpoint
+                val completeQuery = "filename=${android.net.Uri.encode(fileName)}&totalSize=$totalSize" +
+                                if (targetPath.isNotBlank()) "&path=${android.net.Uri.encode(targetPath)}" else ""
+                sendRequest(
+                    path = "/api/upload_complete?$completeQuery",
+                    method = "POST",
+                    type = "upload_complete"
+                )
+                
+                uploadListener?.onUploadCompleted(transferId)
+            } catch (e: Exception) {
+                Log.e(TAG, "Upload failed", e)
+            } finally {
+                fileDescriptor.close()
+            }
+        }
+    }
+
+    fun getActiveStreamCount(): Int {
+        return activeStreams.size + (uploadListener?.let { if (totalBytesMap.isNotEmpty()) 1 else 0 } ?: 0)
     }
 }

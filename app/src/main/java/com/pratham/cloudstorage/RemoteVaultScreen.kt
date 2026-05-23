@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -258,6 +259,10 @@ private fun FileExplorerScreen(
     var showSearch by remember { mutableStateOf(false) }
     var showDownloads by remember { mutableStateOf(false) }
     var detailFile by remember { mutableStateOf<RemoteFile?>(null) }
+    val context = LocalContext.current
+    val uploadLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()) { uris ->
+        uris.forEach { uri -> viewModel.uploadFile(uri, context) }
+    }
 
     // Filter + sort
     val processed = remember(files, searchQuery, sortMode) {
@@ -366,6 +371,21 @@ private fun FileExplorerScreen(
                 onShare = { dl -> viewModel.shareFile(dl.localFile) },
                 onDelete = { viewModel.deleteRemoteFile(file.path); detailFile = null },
                 onDismiss = { detailFile = null })
+        }
+
+        // Upload FAB
+        if (!showSearch && !isSelectionMode) {
+            FloatingActionButton(
+                onClick = { uploadLauncher.launch("*/*") },
+                containerColor = AccentBlue,
+                contentColor = Color.White,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+                    .padding(bottom = 70.dp)
+            ) {
+                Icon(Icons.Rounded.CloudUpload, "Upload File")
+            }
         }
     }
 }
