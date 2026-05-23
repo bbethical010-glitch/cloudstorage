@@ -16,6 +16,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
+import android.os.Environment
 
 private const val TAG = "P2PClientService"
 private const val CHANNEL_ID = "P2PClientChannel"
@@ -37,7 +38,11 @@ class P2PClientService : Service(), DownloadListener {
     private val _downloadProgress = MutableStateFlow<Map<String, Float>>(emptyMap())
     val downloadProgress = _downloadProgress.asStateFlow()
 
+    private val _completedDownloads = MutableStateFlow<List<CompletedDownload>>(emptyList())
+    val completedDownloads = _completedDownloads.asStateFlow()
+
     private val totalBytesMap = mutableMapOf<String, Long>()
+    private val fileNameMap = mutableMapOf<String, String>()
 
     inner class LocalBinder : Binder() {
         fun getService(): P2PClientService = this@P2PClientService
@@ -131,6 +136,7 @@ class P2PClientService : Service(), DownloadListener {
 
     override fun onDownloadStarted(requestId: String, fileName: String, totalBytes: Long) {
         totalBytesMap[requestId] = totalBytes
+        fileNameMap[requestId] = fileName
         acquireWakeLock()
         updateNotification("Downloading $fileName...", 0)
     }
@@ -149,10 +155,36 @@ class P2PClientService : Service(), DownloadListener {
     }
 
     override fun onDownloadCompleted(requestId: String, file: File) {
-        totalBytesMap.remove(requestId)
+        val totalBytes = totalBytesMap.remove(requestId) ?: file.length()
+        val originalName = fileNameMap.remove(requestId) ?: file.name
         _downloadProgress.value = _downloadProgress.value - requestId
-        updateNotification("Download complete: ${file.name}")
-        
+
+        // Copy to Downloads/EasyStorage for persistence
+        val destDir = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            "EasyStorage"
+        )
+        destDir.mkdirs()
+        val destFile = File(destDir, originalName)
+        try {
+            file.copyTo(destFile, overwrite = true)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to copy to Downloads: ${e.message}")
+            // Fall back to the cache file
+        }
+
+        val finalFile = if (destFile.exists()) destFile else file
+        val completed = CompletedDownload(
+            requestId = requestId,
+            name = originalName,
+            remotePath = "",
+            localFile = finalFile,
+            size = totalBytes
+        )
+        _completedDownloads.value = listOf(completed) + _completedDownloads.value.take(19)
+
+        updateNotification("Downloaded: $originalName")
+
         if (client?.getActiveStreamCount() == 0) {
             scope.launch {
                 delay(5000)

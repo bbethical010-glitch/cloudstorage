@@ -57,6 +57,12 @@ class RemoteNodeClient(
     private val _remoteFiles = MutableStateFlow<List<RemoteFile>>(emptyList())
     val remoteFiles = _remoteFiles.asStateFlow()
 
+    private val _storageStats = MutableStateFlow<StorageStats?>(null)
+    val storageStats = _storageStats.asStateFlow()
+
+    private val _deleteResult = MutableStateFlow<Pair<Boolean, String?>?>(null)
+    val deleteResult = _deleteResult.asStateFlow()
+
     private var peerConnection: PeerConnection? = null
     private var dataChannel: DataChannel? = null
     private var signalingWs: HttpClient? = null
@@ -395,6 +401,28 @@ class RemoteNodeClient(
                             val files: List<Map<String, Any>> = gson.fromJson(bodyJson, typeToken)
                             _remoteFiles.value = files.map { mapToRemoteFile(it) }
                         }
+                    }
+
+                    // --- Storage stats response ---
+                    if (reqType == "storage") {
+                        val bodyB64 = msg["body"] as? String
+                        if (bodyB64 != null) {
+                            try {
+                                val bodyJson = String(Base64.getDecoder().decode(bodyB64))
+                                val bodyMap = gson.fromJson(bodyJson, Map::class.java) as? Map<*, *>
+                                val total = (bodyMap?.get("total") as? Double)?.toLong() ?: 0L
+                                val used = (bodyMap?.get("used") as? Double)?.toLong() ?: 0L
+                                val free = (bodyMap?.get("free") as? Double)?.toLong() ?: 0L
+                                _storageStats.value = StorageStats(total, used, free)
+                            } catch (e: Exception) {
+                                Log.e(TAG, "Failed to parse storage stats", e)
+                            }
+                        }
+                    }
+
+                    // --- Delete response ---
+                    if (reqType == "delete") {
+                        _deleteResult.value = Pair(true, null)
                     }
                 }
                 "res-start" -> {
