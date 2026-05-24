@@ -89,7 +89,7 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
 
             // Vibrant Local Share Code Display
             val context = LocalContext.current
-            val prefs = remember { context.getSharedPreferences("node_prefs", android.content.Context.MODE_PRIVATE) }
+            val prefs = remember { context.getSharedPreferences("cloud_storage_app", android.content.Context.MODE_PRIVATE) }
             val localShareCode = remember { prefs.getString("share_code", "") ?: "" }
             var showQrCode by remember { mutableStateOf(false) }
 
@@ -142,6 +142,23 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
                             modifier = Modifier.fillMaxWidth(),
                             textStyle = TextStyle(fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily, fontSize = 22.sp, letterSpacing = 4.sp, color = VaultTheme.TextPrimary),
                             leadingIcon = { Icon(Icons.Rounded.Wifi, null, tint = VaultTheme.TextMuted) },
+                            trailingIcon = {
+                                val scanLauncher = androidx.activity.compose.rememberLauncherForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { result ->
+                                    if (result.contents != null) {
+                                        viewModel.updateShareCode(result.contents)
+                                    }
+                                }
+                                IconButton(onClick = {
+                                    val options = com.journeyapps.barcodescanner.ScanOptions()
+                                    options.setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE)
+                                    options.setPrompt("Scan Connection Code")
+                                    options.setBeepEnabled(false)
+                                    options.setOrientationLocked(false)
+                                    scanLauncher.launch(options)
+                                }) {
+                                    Icon(Icons.Rounded.QrCodeScanner, null, tint = VaultTheme.AccentBlue)
+                                }
+                            },
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Password),
                             visualTransformation = VisualTransformation.None,
                             singleLine = true,
