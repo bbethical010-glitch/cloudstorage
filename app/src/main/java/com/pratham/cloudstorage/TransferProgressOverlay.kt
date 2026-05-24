@@ -30,8 +30,10 @@ fun TransferProgressOverlay(
 ) {
     var isExpanded by remember { mutableStateOf(false) }
 
+    val transferHistory by TransferManager.transferHistory.collectAsState()
+
     AnimatedVisibility(
-        visible = transferState != null && (transferState.progress < 1f || transferItems.isNotEmpty()),
+        visible = transferState != null,
         enter = slideInVertically { it } + fadeIn(),
         exit = slideOutVertically { it } + fadeOut(),
         modifier = modifier.padding(16.dp).fillMaxWidth()
@@ -68,17 +70,16 @@ fun TransferProgressOverlay(
                         modifier = Modifier.fillMaxWidth().clickable { isExpanded = true }.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            if (transferItems.values.any { !it.isDownload }) Icons.Rounded.Upload else Icons.Rounded.Download,
-                            null, tint = VaultTheme.AccentBlue
+                        NeonCircularProgress(
+                            progress = transferState.progress,
+                            modifier = Modifier.size(40.dp)
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            val activeName = transferItems.values.firstOrNull()?.filename ?: "Transferring..."
+                            val activeName = transferItems.values.firstOrNull()?.filename ?: transferHistory.firstOrNull()?.filename ?: "Transferring..."
                             Text(activeName, color = VaultTheme.TextPrimary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            val animatedProgress by animateFloatAsState(transferState.progress)
                             Spacer(Modifier.height(4.dp))
-                            LinearProgressIndicator(animatedProgress, Modifier.fillMaxWidth().height(2.dp), color = VaultTheme.AccentBlue, trackColor = VaultTheme.BorderDefault)
+                            Text(if (transferState.isComplete) "Complete" else "Transferring...", color = if (transferState.isComplete) VaultTheme.AccentGreen else VaultTheme.TextMuted, fontSize = 12.sp, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
                         }
                         Spacer(Modifier.width(16.dp))
                         Column(horizontalAlignment = Alignment.End) {

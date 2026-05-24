@@ -565,6 +565,9 @@ class RemoteNodeClient(
         if (token != null && !authHeaders.containsKey("Authorization")) {
             authHeaders["Authorization"] = "Bearer $token"
         }
+        if (username.isNotBlank()) {
+            authHeaders["X-Actor-Name"] = username
+        }
         
         val msg = mutableMapOf<String, Any>(
             "type" to "req",
