@@ -271,6 +271,12 @@ function Main() {
     }
   }, [appStateRaw, step]);
 
+  useEffect(() => {
+    if (step === "app" && window.Android) {
+      androidBridge.onWebAppReady();
+    }
+  }, [step]);
+
   // Auth Guard — for Android WebView only
   useEffect(() => {
     if (!window.Android || !appStateRaw?.node?.isRunning) return;

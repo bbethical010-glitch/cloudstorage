@@ -440,25 +440,6 @@ export function AndroidDashboard() {
 
 
 
-          {/* Third Row: Modules */}
-          <div className="grid grid-cols-2 gap-4">
-            <Link to="/browser" className="flex-1">
-              <Card className="bg-[#111827] hover:bg-[#1F2937] border-[#1F2937] p-6 flex flex-col items-center justify-center gap-3 transition-colors h-full rounded-3xl">
-                <div className="w-10 h-10 rounded-xl bg-[#2563EB]/10 flex items-center justify-center">
-                  <FolderOpen className="w-5 h-5 text-[#3B82F6]" />
-                </div>
-                <span className="text-xs font-bold text-white">Explorer</span>
-              </Card>
-            </Link>
-            <Link to="/settings" className="flex-1">
-              <Card className="bg-[#111827] hover:bg-[#1F2937] border-[#1F2937] p-6 flex flex-col items-center justify-center gap-3 transition-colors h-full rounded-3xl">
-                <div className="w-10 h-10 rounded-xl bg-[#A855F7]/10 flex items-center justify-center">
-                  <Server className="w-5 h-5 text-[#A855F7]" />
-                </div>
-                <span className="text-xs font-bold text-white">Settings</span>
-              </Card>
-            </Link>
-          </div>
 
           {/* Fourth Section: System Info */}
           <div className="mt-2">

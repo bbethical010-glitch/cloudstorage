@@ -187,6 +187,21 @@ object TransferManager {
         cleanupHistory()
     }
 
+    fun completeTransfer(transferId: String, isSuccess: Boolean = true) {
+        val item = activeTransfers[transferId] ?: return
+        val updated = item.copy(bytesTransferred = if (isSuccess) item.totalBytes else item.bytesTransferred)
+        activeTransfers.remove(transferId)
+        _transferItems.value = activeTransfers.toMap()
+        
+        if (isSuccess) {
+            val history = _transferHistory.value.toMutableList()
+            history.add(0, updated)
+            if (history.size > 10) history.removeLast()
+            _transferHistory.value = history
+        }
+        updateAggregateState()
+    }
+
     fun getActiveTransfers(): List<TransferItem> {
         return activeTransfers.values.toList()
     }

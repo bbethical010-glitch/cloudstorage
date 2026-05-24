@@ -494,8 +494,10 @@ class WebRTCPeer(
 
                 val contentLength = statement.headers["Content-Length"]?.toLongOrNull() ?: -1L
                 val isLargeResponse = contentLength > CHUNK_SIZE || contentLength == -1L
+                val isDownload = path.startsWith("/api/download")
+                val streamResponse = isDownload || (isLargeResponse && method.equals("GET", true))
 
-                if (isLargeResponse && method.equals("GET", true)) {
+                if (streamResponse) {
                     // ── Chunked streaming response ──────────────────────────
                     // Send response header
                     val startMsg = gson.toJson(mapOf(

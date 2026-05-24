@@ -142,6 +142,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
         totalBytesMap[requestId] = totalBytes
         fileNameMap[requestId] = fileName
         acquireWakeLock()
+        TransferManager.startTransfer(requestId, fileName, totalBytes, isDownload = true, source = TransferSource.WEBRTC)
         updateNotification("Downloading $fileName...", 0)
     }
 
@@ -150,6 +151,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
         if (total > 0) {
             val progress = downloadedBytes.toFloat() / total.toFloat()
             _downloadProgress.value = _downloadProgress.value + (requestId to progress)
+            TransferManager.updateProgress(requestId, downloadedBytes)
             
             // Throttle notification updates to prevent system lag
             if (downloadedBytes % (1024 * 512) == 0L) {
@@ -188,6 +190,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
         _completedDownloads.value = listOf(completed) + _completedDownloads.value.take(19)
 
         updateNotification("Downloaded: $originalName")
+        TransferManager.completeTransfer(requestId, true)
 
         if (client?.getActiveStreamCount() == 0) {
             scope.launch {
@@ -202,6 +205,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
     override fun onDownloadFailed(requestId: String, error: String) {
         totalBytesMap.remove(requestId)
         _downloadProgress.value = _downloadProgress.value - requestId
+        TransferManager.completeTransfer(requestId, false)
         updateNotification("Download failed: $error")
         if (client?.getActiveStreamCount() == 0) {
             releaseWakeLock()
@@ -213,6 +217,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
         totalBytesMap[transferId] = totalBytes
         fileNameMap[transferId] = fileName
         _uploadProgress.value = _uploadProgress.value + (transferId to 0f)
+        TransferManager.startTransfer(transferId, fileName, totalBytes, isDownload = false, source = TransferSource.WEBRTC)
         showForegroundNotification("Uploading $fileName...", 0)
     }
 
@@ -220,6 +225,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
         val totalBytes = totalBytesMap[transferId] ?: return
         val progress = if (totalBytes > 0) uploadedBytes.toFloat() / totalBytes else 0f
         _uploadProgress.value = _uploadProgress.value + (transferId to progress)
+        TransferManager.updateProgress(transferId, uploadedBytes)
 
         if (uploadedBytes % (1024 * 512) == 0L) {
             updateNotification("Uploading...", (progress * 100).toInt())
@@ -230,6 +236,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
         val fileName = fileNameMap.remove(transferId) ?: "File"
         totalBytesMap.remove(transferId)
         _uploadProgress.value = _uploadProgress.value - transferId
+        TransferManager.completeTransfer(transferId, true)
         updateNotification("Uploaded: $fileName")
         if (client?.getActiveStreamCount() == 0) {
             scope.launch {
@@ -242,6 +249,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
     override fun onUploadFailed(transferId: String, error: String) {
         totalBytesMap.remove(transferId)
         _uploadProgress.value = _uploadProgress.value - transferId
+        TransferManager.completeTransfer(transferId, false)
         updateNotification("Upload failed: $error")
         if (client?.getActiveStreamCount() == 0) releaseWakeLock()
     }

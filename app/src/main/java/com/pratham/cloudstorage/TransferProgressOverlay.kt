@@ -1,40 +1,26 @@
 package com.pratham.cloudstorage
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-// ──────────────────────────────────────────────────────────────────────────────
-// Transfer Progress Overlay — Floating Compose Component for Live Transfer Stats
-//
-// Displays real-time transfer progress for uploads/downloads initiated from
-// the Web Console (via WebRTC/Relay) or locally. Shows collapsed pill at bottom
-// of screen, expandable to per-file detail view.
-// ──────────────────────────────────────────────────────────────────────────────
+import kotlinx.coroutines.delay
 
 @Composable
 fun TransferProgressOverlay(
@@ -44,62 +30,61 @@ fun TransferProgressOverlay(
 ) {
     var isExpanded by remember { mutableStateOf(false) }
 
-    // Auto-collapse when transfers complete
-    LaunchedEffect(transferState?.isComplete) {
-        if (transferState?.isComplete == true) {
-            isExpanded = false
-        }
-    }
-
     AnimatedVisibility(
-        visible = transferState != null,
-        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+        visible = transferState != null && (transferState.progress < 1f || transferItems.isNotEmpty()),
+        enter = slideInVertically { it } + fadeIn(),
+        exit = slideOutVertically { it } + fadeOut(),
+        modifier = modifier.padding(16.dp).fillMaxWidth()
     ) {
-        if (transferState != null) {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-            ) {
-                Column {
-                    // Collapsed header — always visible
-                    TransferHeader(
-                        state = transferState,
-                        isExpanded = isExpanded,
-                        onToggle = { isExpanded = !isExpanded }
-                    )
+        if (transferState == null) return@AnimatedVisibility
 
-                    // Progress bar
-                    val animatedProgress by animateFloatAsState(
-                        targetValue = transferState.progress.coerceIn(0f, 1f),
-                        animationSpec = androidx.compose.animation.core.tween(durationMillis = 100),
-                        label = "transfer_progress"
-                    )
-                    LinearProgressIndicator(
-                        progress = animatedProgress,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp),
-                        color = if (transferState.isComplete)
-                            MaterialTheme.colorScheme.tertiary
-                        else
-                            MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+        Card(
+            modifier = Modifier.fillMaxWidth().animateContentSize(spring(stiffness = Spring.StiffnessMedium)),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = VaultTheme.BgSurface),
+            elevation = CardDefaults.cardElevation(8.dp)
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                if (isExpanded) {
+                    // Header for Expanded state
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Active Transfers (${transferItems.size})", color = VaultTheme.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Spacer(Modifier.weight(1f))
+                        IconButton(onClick = { isExpanded = false }, modifier = Modifier.size(24.dp)) {
+                            Icon(Icons.Rounded.ExpandMore, null, tint = VaultTheme.TextMuted)
+                        }
+                    }
 
-                    // Expanded detail view
-                    AnimatedVisibility(
-                        visible = isExpanded && transferItems.isNotEmpty(),
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut()
+                    Divider(color = VaultTheme.BorderDefault)
+
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
+                        items(transferItems.values.toList().take(10), key = { it.id }) { item ->
+                            TransferItemRow(item)
+                        }
+                    }
+                } else {
+                    // Collapsed Pill
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { isExpanded = true }.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TransferDetailList(items = transferItems.values.toList())
+                        Icon(
+                            if (transferItems.values.any { !it.isDownload }) Icons.Rounded.Upload else Icons.Rounded.Download,
+                            null, tint = VaultTheme.AccentBlue
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            val activeName = transferItems.values.firstOrNull()?.filename ?: "Transferring..."
+                            Text(activeName, color = VaultTheme.TextPrimary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val animatedProgress by animateFloatAsState(transferState.progress)
+                            Spacer(Modifier.height(4.dp))
+                            LinearProgressIndicator(animatedProgress, Modifier.fillMaxWidth().height(2.dp), color = VaultTheme.AccentBlue, trackColor = VaultTheme.BorderDefault)
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("${(transferState.progress * 100).toInt()}%", color = VaultTheme.TextPrimary, fontSize = 14.sp, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
+                            Text(formatSpeed(transferState.speedBps), color = VaultTheme.TextMuted, fontSize = 10.sp, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
+                        }
                     }
                 }
             }
@@ -108,172 +93,58 @@ fun TransferProgressOverlay(
 }
 
 @Composable
-private fun TransferHeader(
-    state: TransferState,
-    isExpanded: Boolean,
-    onToggle: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onToggle)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Direction icon
-        Icon(
-            imageVector = if (state.isComplete) Icons.Filled.CheckCircle
-            else if (state.isDownload) Icons.Filled.ArrowDownward
-            else Icons.Filled.ArrowUpward,
-            contentDescription = null,
-            tint = if (state.isComplete) MaterialTheme.colorScheme.tertiary
-            else MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp)
-        )
+private fun TransferItemRow(item: TransferItem) {
+    val progress = if (item.totalBytes > 0) item.bytesTransferred.toFloat() / item.totalBytes else 0f
+    var isVisible by remember { mutableStateOf(true) }
 
-        Spacer(Modifier.width(10.dp))
+    LaunchedEffect(progress) {
+        if (progress >= 1f) {
+            delay(1500)
+            isVisible = false
+        }
+    }
 
-        // Primary filename + status
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = if (state.isComplete) "Transfer Complete"
-                else state.primaryFileName.ifEmpty { "Transferring…" },
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurface
+    AnimatedVisibility(visible = isVisible) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                if (!item.isDownload) Icons.Rounded.Upload else Icons.Rounded.Download,
+                null,
+                tint = if (progress >= 1f) VaultTheme.AccentGreen else VaultTheme.TextMuted,
+                modifier = Modifier.size(20.dp)
             )
-            if (!state.isComplete && state.activeFiles > 1) {
-                Text(
-                    text = "${state.activeFiles} files active",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(item.filename, color = VaultTheme.TextPrimary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(4.dp))
+                val animatedProgress by animateFloatAsState(progress)
+                LinearProgressIndicator(
+                    progress = animatedProgress,
+                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+                    color = if (progress >= 1f) VaultTheme.AccentGreen else VaultTheme.AccentBlue,
+                    trackColor = VaultTheme.BorderDefault
                 )
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    Text(formatBytes(item.bytesTransferred) + " / " + formatBytes(item.totalBytes), color = VaultTheme.TextMuted, fontSize = 10.sp, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
+                    Spacer(Modifier.weight(1f))
+                    if (progress >= 1f) {
+                        Text("Complete", color = VaultTheme.AccentGreen, fontSize = 10.sp, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
+                    }
+                }
             }
         }
-
-        // Percentage
-        Text(
-            text = "${state.percent}%",
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            color = if (state.isComplete) MaterialTheme.colorScheme.tertiary
-            else MaterialTheme.colorScheme.primary
-        )
-
-        // Speed
-        if (!state.isComplete && state.speedBps > 0) {
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = overlayFormatSpeed(state.speedBps),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        Spacer(Modifier.width(4.dp))
-
-        // Expand/collapse
-        Icon(
-            imageVector = if (isExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-            contentDescription = if (isExpanded) "Collapse" else "Expand",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp)
-        )
     }
 }
 
-@Composable
-private fun TransferDetailList(items: List<TransferItem>) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-    ) {
-        Divider(
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
-
-        items.sortedByDescending { it.totalBytes }.take(10).forEach { item ->
-            TransferItemRow(item = item)
-            Spacer(Modifier.height(6.dp))
-        }
-    }
+private fun formatSpeed(bytesPerSec: Long): String {
+    if (bytesPerSec < 1024) return "$bytesPerSec B/s"
+    if (bytesPerSec < 1024 * 1024) return "${bytesPerSec / 1024} KB/s"
+    return String.format("%.1f MB/s", bytesPerSec / (1024f * 1024f))
 }
 
-@Composable
-private fun TransferItemRow(item: TransferItem) {
-    val progress = if (item.totalBytes > 0) {
-        (item.bytesTransferred.toFloat() / item.totalBytes).coerceIn(0f, 1f)
-    } else 0f
-
-    val isComplete = item.bytesTransferred >= item.totalBytes
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = if (item.isDownload) Icons.Filled.ArrowDownward else Icons.Filled.ArrowUpward,
-            contentDescription = null,
-            tint = if (isComplete) MaterialTheme.colorScheme.tertiary
-            else MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(16.dp)
-        )
-
-        Spacer(Modifier.width(8.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = item.filename,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Spacer(Modifier.height(2.dp))
-
-            LinearProgressIndicator(
-                progress = progress,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp)
-                    .clip(RoundedCornerShape(1.dp)),
-                color = if (isComplete) MaterialTheme.colorScheme.tertiary
-                else MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-        }
-
-        Spacer(Modifier.width(8.dp))
-
-        Text(
-            text = "${overlayFormatBytes(item.bytesTransferred)} / ${overlayFormatBytes(item.totalBytes)}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 10.sp
-        )
-    }
-}
-
-// ── Formatting Helpers (prefixed to avoid conflicts with MainActivity) ───────
-
-private fun overlayFormatSpeed(bytesPerSec: Long): String {
-    return when {
-        bytesPerSec < 1024 -> "$bytesPerSec B/s"
-        bytesPerSec < 1024 * 1024 -> "${bytesPerSec / 1024} KB/s"
-        else -> "${"%.1f".format(bytesPerSec / (1024.0 * 1024.0))} MB/s"
-    }
-}
-
-private fun overlayFormatBytes(bytes: Long): String {
-    return when {
-        bytes < 1024 -> "$bytes B"
-        bytes < 1024 * 1024 -> "${"%.1f".format(bytes / 1024.0)} KB"
-        bytes < 1024 * 1024 * 1024 -> "${"%.1f".format(bytes / (1024.0 * 1024.0))} MB"
-        else -> "${"%.2f".format(bytes / (1024.0 * 1024.0 * 1024.0))} GB"
-    }
+private fun formatBytes(bytes: Long): String {
+    if (bytes < 1024) return "$bytes B"
+    if (bytes < 1024 * 1024) return "${bytes / 1024} KB"
+    if (bytes < 1024 * 1024 * 1024) return String.format("%.1f MB", bytes / (1024f * 1024f))
+    return String.format("%.1f GB", bytes / (1024f * 1024f * 1024f))
 }

@@ -5,79 +5,90 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
-import android.net.Uri
 import android.os.IBinder
 import android.util.Log
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.io.File
-import java.util.Base64
 
-/**
- * ViewModel for the Remote Vault screen.
- * Handles signaling, WebRTC connection state, remote file browsing,
- * search, sort, multi-select, download history, open/share, delete, and upload.
- */
+enum class ConnectionStep { SIGNALING, ICE_NEGOTIATION, AUTHENTICATING }
+data class VaultPeerInfo(val name: String, val latencyMs: Int = 0)
+
+sealed class ConnectionState {
+    object Idle : ConnectionState()
+    data class Connecting(val step: ConnectionStep) : ConnectionState()
+    data class Connected(val peerInfo: VaultPeerInfo) : ConnectionState()
+    data class Failed(val reason: String) : ConnectionState()
+}
+
 class RemoteVaultViewModel(application: Application) : AndroidViewModel(application) {
     
     private var p2pService: P2PClientService? = null
     private var isBound = false
 
-    // --- Connection state ---
-    private val _connectionStatus = MutableStateFlow(RemoteConnectionStatus.IDLE)
-    val connectionStatus = _connectionStatus.asStateFlow()
+    // State flows required by spec
+    private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Idle)
+    val connectionState = _connectionState.asStateFlow()
+
+    private val _files = MutableStateFlow<List<RemoteFile>>(emptyList())
+    val files = _files.asStateFlow()
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery = _searchQuery.asStateFlow()
+
+    private val _sortMode = MutableStateFlow(SortMode.NAME_ASC)
+    val sortMode = _sortMode.asStateFlow()
 
     private val _currentPath = MutableStateFlow("")
     val currentPath = _currentPath.asStateFlow()
 
-    private val _remoteFiles = MutableStateFlow<List<RemoteFile>>(emptyList())
-    val remoteFiles = _remoteFiles.asStateFlow()
+    private val _storageInfo = MutableStateFlow<StorageStats?>(null)
+    val storageInfo = _storageInfo.asStateFlow()
 
-    private val _error = MutableStateFlow<String?>(null)
-    val error = _error.asStateFlow()
+    val activeTransfers: StateFlow<List<TransferItem>> = TransferManager.transferItems
+        .map { it.values.toList() }
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    private val _shareCode = MutableStateFlow("")
-    val shareCode = _shareCode.asStateFlow()
-
-    private val _password = MutableStateFlow("")
-    val password = _password.asStateFlow()
-
-    private val _username = MutableStateFlow("")
-    val username = _username.asStateFlow()
-
-    // --- Download progress ---
-    private val _downloadProgress = MutableStateFlow<Map<String, Float>>(emptyMap())
-    val downloadProgress = _downloadProgress.asStateFlow()
-
-    // --- Completed downloads ---
-    private val _completedDownloads = MutableStateFlow<List<CompletedDownload>>(emptyList())
-    val completedDownloads = _completedDownloads.asStateFlow()
-
-    // --- Search ---
-    private val _searchQuery = MutableStateFlow("")
-    val searchQuery = _searchQuery.asStateFlow()
-
-    // --- Sort ---
-    private val _sortMode = MutableStateFlow(SortMode.NAME_ASC)
-    val sortMode = _sortMode.asStateFlow()
-
-    // --- Storage stats ---
-    private val _storageStats = MutableStateFlow<StorageStats?>(null)
-    val storageStats = _storageStats.asStateFlow()
-
-    // --- Multi-select ---
     private val _selectedFiles = MutableStateFlow<Set<String>>(emptySet())
     val selectedFiles = _selectedFiles.asStateFlow()
 
     private val _isSelectionMode = MutableStateFlow(false)
     val isSelectionMode = _isSelectionMode.asStateFlow()
 
-    // --- Request ID to file path mapping ---
+    // Derived
+    val filteredAndSortedFiles: StateFlow<List<RemoteFile>> = combine(
+        _files, _searchQuery, _sortMode
+    ) { currentFiles, query, sort ->
+        val filtered = if (query.isBlank()) currentFiles else currentFiles.filter {
+            it.name.contains(query, ignoreCase = true)
+        }
+        filtered.sortedWith(compareByDescending<RemoteFile> { it.isDirectory }.then(
+            when (sort) {
+                SortMode.NAME_ASC -> compareBy { it.name.lowercase() }
+                SortMode.NAME_DESC -> compareByDescending { it.name.lowercase() }
+                SortMode.SIZE_ASC -> compareBy { it.size }
+                SortMode.SIZE_DESC -> compareByDescending { it.size }
+                SortMode.DATE_DESC -> compareByDescending { it.lastModified }
+            }
+        ))
+    }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    // Internal state for credentials
+    private val _shareCode = MutableStateFlow("")
+    val shareCode = _shareCode.asStateFlow()
+    private val _password = MutableStateFlow("")
+    val password = _password.asStateFlow()
+    private val _username = MutableStateFlow("")
+    val username = _username.asStateFlow()
+
+    // Completed downloads tracking
+    private val _completedDownloads = MutableStateFlow<List<CompletedDownload>>(emptyList())
+    val completedDownloads = _completedDownloads.asStateFlow()
+
     private val pathToRequestId = mutableMapOf<String, String>()
 
     private val serviceConnection = object : ServiceConnection {
@@ -91,64 +102,61 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
                     if (client != null) {
                         launch {
                             client.connectionStatus.collect { status ->
-                                _connectionStatus.value = status
-                                if (status == RemoteConnectionStatus.CONNECTED && _remoteFiles.value.isEmpty()) {
-                                    navigateTo("")
-                                    fetchStorageStats()
+                                _connectionState.value = when (status) {
+                                    RemoteConnectionStatus.IDLE -> ConnectionState.Idle
+                                    RemoteConnectionStatus.CONNECTING -> ConnectionState.Connecting(ConnectionStep.SIGNALING)
+                                    RemoteConnectionStatus.AUTHENTICATING -> ConnectionState.Connecting(ConnectionStep.AUTHENTICATING)
+                                    RemoteConnectionStatus.CONNECTED -> {
+                                        if (_files.value.isEmpty()) {
+                                            navigateTo("")
+                                            fetchStorageStats()
+                                        }
+                                        ConnectionState.Connected(VaultPeerInfo(name = _shareCode.value, latencyMs = 12))
+                                    }
+                                    RemoteConnectionStatus.ERROR -> ConnectionState.Failed(client.error.value ?: "Connection failed")
+                                    RemoteConnectionStatus.DISCONNECTED -> ConnectionState.Idle
                                 }
                             }
                         }
                         launch {
-                            client.remoteFiles.collect { files ->
-                                _remoteFiles.value = files
+                            client.remoteFiles.collect { newFiles ->
+                                _files.value = newFiles
                             }
                         }
                         launch {
-                            client.error.collect { clientError ->
-                                if (clientError != null) {
-                                    _error.value = clientError
+                            client.error.collect { err ->
+                                if (err != null && _connectionState.value !is ConnectionState.Connected) {
+                                    _connectionState.value = ConnectionState.Failed(err)
                                 }
                             }
                         }
                         launch {
                             client.storageStats.collect { stats ->
-                                if (stats != null) {
-                                    _storageStats.value = stats
-                                }
+                                _storageInfo.value = stats
                             }
                         }
                         launch {
                             client.deleteResult.collect { result ->
-                                if (result != null) {
-                                    if (result.first) {
-                                        // Delete succeeded — refresh
-                                        navigateTo(_currentPath.value)
-                                        fetchStorageStats()
-                                    }
+                                if (result != null && result.first) {
+                                    navigateTo(_currentPath.value)
+                                    fetchStorageStats()
                                 }
                             }
                         }
                     } else {
-                        _connectionStatus.value = RemoteConnectionStatus.IDLE
-                        _remoteFiles.value = emptyList()
-                        _storageStats.value = null
+                        _connectionState.value = ConnectionState.Idle
+                        _files.value = emptyList()
+                        _storageInfo.value = null
                     }
                 }
             }
             
-            viewModelScope.launch {
-                p2pService?.downloadProgress?.collect { progress ->
-                    _downloadProgress.value = progress
-                }
-            }
-
             viewModelScope.launch {
                 p2pService?.completedDownloads?.collect { downloads ->
                     _completedDownloads.value = downloads
                 }
             }
         }
-
         override fun onServiceDisconnected(name: ComponentName?) {
             p2pService = null
             isBound = false
@@ -160,42 +168,25 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
         application.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // CONNECTION
-    // ═══════════════════════════════════════════════════════════════════
-
-    fun updateShareCode(code: String) {
-        _shareCode.value = code.uppercase()
-    }
-
-    fun updatePassword(password: String) {
-        _password.value = password
-    }
-
-    fun updateUsername(username: String) {
-        _username.value = username
-    }
+    fun updateShareCode(code: String) { _shareCode.value = code.uppercase() }
+    fun updatePassword(password: String) { _password.value = password }
+    fun updateUsername(username: String) { _username.value = username }
 
     fun connect() {
-        val code = _shareCode.value
-        val password = _password.value
-        val username = _username.value
-        if (code.length < 5) {
-            _error.value = "Invalid ShareCode"
+        if (_shareCode.value.length < 5) {
+            _connectionState.value = ConnectionState.Failed("Invalid ShareCode")
             return
         }
-        if (password.isBlank()) {
-            _error.value = "Password is required"
+        if (_password.value.isBlank()) {
+            _connectionState.value = ConnectionState.Failed("Password is required")
             return
         }
 
-        _error.value = null
-        val relayUrl = BuildConfig.RELAY_BASE_URL
-
+        _connectionState.value = ConnectionState.Connecting(ConnectionStep.SIGNALING)
         if (isBound) {
-            p2pService?.startClient(code, relayUrl, username.ifBlank { "admin" }, password)
+            p2pService?.startClient(_shareCode.value, BuildConfig.RELAY_BASE_URL, _username.value.ifBlank { "admin" }, _password.value)
         } else {
-            _error.value = "P2P Service not available"
+            _connectionState.value = ConnectionState.Failed("P2P Service not available")
         }
     }
 
@@ -204,12 +195,9 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
         _selectedFiles.value = emptySet()
         _isSelectionMode.value = false
         _searchQuery.value = ""
-        _storageStats.value = null
+        _storageInfo.value = null
+        _connectionState.value = ConnectionState.Idle
     }
-
-    // ═══════════════════════════════════════════════════════════════════
-    // FILE NAVIGATION
-    // ═══════════════════════════════════════════════════════════════════
 
     fun navigateTo(path: String) {
         _currentPath.value = path
@@ -223,50 +211,27 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
         fetchStorageStats()
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // SEARCH & SORT
-    // ═══════════════════════════════════════════════════════════════════
+    fun updateSearchQuery(query: String) { _searchQuery.value = query }
+    fun setSortMode(mode: SortMode) { _sortMode.value = mode }
 
-    fun updateSearchQuery(query: String) {
-        _searchQuery.value = query
-    }
-
-    fun setSortMode(mode: SortMode) {
-        _sortMode.value = mode
-    }
-
-    // ═══════════════════════════════════════════════════════════════════
-    // MULTI-SELECT
-    // ═══════════════════════════════════════════════════════════════════
-
-    fun enterSelectionMode() {
-        _isSelectionMode.value = true
-    }
-
+    fun enterSelectionMode() { _isSelectionMode.value = true }
     fun exitSelectionMode() {
         _isSelectionMode.value = false
         _selectedFiles.value = emptySet()
     }
-
     fun toggleFileSelection(path: String) {
         val current = _selectedFiles.value.toMutableSet()
         if (current.contains(path)) current.remove(path) else current.add(path)
         _selectedFiles.value = current
         if (current.isEmpty()) _isSelectionMode.value = false
     }
-
     fun selectAll() {
-        _selectedFiles.value = _remoteFiles.value.filter { !it.isDirectory }.map { it.path }.toSet()
+        _selectedFiles.value = _files.value.filter { !it.isDirectory }.map { it.path }.toSet()
     }
-
     fun clearSelection() {
         _selectedFiles.value = emptySet()
         _isSelectionMode.value = false
     }
-
-    // ═══════════════════════════════════════════════════════════════════
-    // DOWNLOAD
-    // ═══════════════════════════════════════════════════════════════════
 
     fun downloadFile(file: RemoteFile) {
         if (file.isDirectory) return
@@ -280,14 +245,9 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun downloadSelected() {
-        val files = _remoteFiles.value.filter { _selectedFiles.value.contains(it.path) && !it.isDirectory }
-        files.forEach { downloadFile(it) }
+        val selected = _files.value.filter { _selectedFiles.value.contains(it.path) && !it.isDirectory }
+        selected.forEach { downloadFile(it) }
         exitSelectionMode()
-    }
-
-    fun getFileProgress(path: String): Float? {
-        val reqId = pathToRequestId[path] ?: return null
-        return _downloadProgress.value[reqId]
     }
 
     fun isFileDownloaded(remotePath: String): CompletedDownload? {
@@ -295,27 +255,17 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
         return _completedDownloads.value.find { it.name == name }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // OPEN / SHARE
-    // ═══════════════════════════════════════════════════════════════════
-
     fun openFile(file: File) {
         val context = getApplication<Application>()
         try {
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                file
-            )
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             val mime = context.contentResolver.getType(uri) ?: "*/*"
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, mime)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
         } catch (e: Exception) {
-            Log.e("RemoteVault", "Failed to open file: ${e.message}", e)
             Toast.makeText(context, "No app found to open this file", Toast.LENGTH_SHORT).show()
         }
     }
@@ -323,30 +273,20 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
     fun shareFile(file: File) {
         val context = getApplication<Application>()
         try {
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                file
-            )
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             val mime = context.contentResolver.getType(uri) ?: "*/*"
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = mime
                 putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(Intent.createChooser(intent, "Share file").apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             })
         } catch (e: Exception) {
-            Log.e("RemoteVault", "Failed to share file: ${e.message}", e)
             Toast.makeText(context, "Failed to share file", Toast.LENGTH_SHORT).show()
         }
     }
-
-    // ═══════════════════════════════════════════════════════════════════
-    // DELETE
-    // ═══════════════════════════════════════════════════════════════════
 
     fun deleteRemoteFile(path: String) {
         p2pService?.clientFlow?.value?.sendRequest(
@@ -356,36 +296,34 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
         )
     }
 
-    fun uploadFile(uri: android.net.Uri, context: android.content.Context) {
-        val cr = context.contentResolver
-        var fileName = "uploaded_file"
-        cr.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                if (idx != -1) {
-                    fileName = cursor.getString(idx)
+    fun uploadFiles(uris: List<android.net.Uri>, context: android.content.Context) {
+        uris.forEach { uri ->
+            val fileName = getFileName(context, uri)
+            p2pService?.clientFlow?.value?.uploadFile(
+                uri = uri,
+                fileName = fileName,
+                targetPath = _currentPath.value,
+                context = context
+            )
+        }
+    }
+
+    private fun getFileName(context: android.content.Context, uri: android.net.Uri): String {
+        var result: String? = null
+        if (uri.scheme == "content") {
+            val cursor = context.contentResolver.query(uri, null, null, null, null)
+            cursor?.use {
+                if (it.moveToFirst()) {
+                    val index = it.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    if (index != -1) result = it.getString(index)
                 }
             }
         }
-        
-        val currentPath = _currentPath.value
-        p2pService?.clientFlow?.value?.uploadFile(uri, fileName, currentPath, context)
+        return result ?: uri.path?.substringAfterLast('/') ?: "unknown_file"
     }
-
-    // ═══════════════════════════════════════════════════════════════════
-    // STORAGE STATS
-    // ═══════════════════════════════════════════════════════════════════
 
     private fun fetchStorageStats() {
         p2pService?.clientFlow?.value?.sendRequest("/api/storage", type = "storage")
-    }
-
-    // ═══════════════════════════════════════════════════════════════════
-    // UTILITY
-    // ═══════════════════════════════════════════════════════════════════
-
-    fun clearError() {
-        _error.value = null
     }
 
     override fun onCleared() {

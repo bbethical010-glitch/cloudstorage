@@ -159,7 +159,7 @@ private fun NodeStartupSequence(
             Text(
                 text = "EASY STORAGE NODE",
                 style = TextStyle(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                     fontSize = 9.sp,
                     letterSpacing = 0.16.em,
                     color = Color(0xFF3A3F58)
@@ -171,7 +171,7 @@ private fun NodeStartupSequence(
                 Text(
                     text = "● LIVE",
                     style = TextStyle(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                         fontSize = 9.sp,
                         color = Color(0xFF22C55E),
                         letterSpacing = 0.1.em
@@ -229,7 +229,7 @@ private fun BootStepRow(step: BootStep, state: BootStepState) {
             Text(
                 text = step.tag,
                 style = TextStyle(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                     fontSize = 8.sp,
                     fontWeight = FontWeight.Bold,
                     color = when (state) {
@@ -245,7 +245,7 @@ private fun BootStepRow(step: BootStep, state: BootStepState) {
         Text(
             text = step.label,
             style = TextStyle(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                 fontSize = 11.sp,
                 color = when (state) {
                     BootStepState.DONE    -> Color(0xFF7A8099)
@@ -264,7 +264,7 @@ private fun BootStepRow(step: BootStep, state: BootStepState) {
                     style = TextStyle(
                         fontSize = 11.sp,
                         color = Color(0xFF22C55E),
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily
                     )
                 )
             }
@@ -277,7 +277,7 @@ private fun BootStepRow(step: BootStep, state: BootStepState) {
                     style = TextStyle(
                         fontSize = 11.sp,
                         color = Color(0xFF3A3F58),
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily
                     )
                 )
             }
@@ -320,7 +320,7 @@ private fun ActiveNodeCard(
                 Text(
                     text = "NODE ACTIVE",
                     style = TextStyle(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF22C55E),
@@ -331,7 +331,7 @@ private fun ActiveNodeCard(
             Text(
                 text = "ROUTING",
                 style = TextStyle(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                     fontSize = 10.sp,
                     color = Color(0xFF3A3F58)
                 )
@@ -410,7 +410,7 @@ private fun TransferProgressRow(state: TransferCardState.Active) {
                 Text(
                     text = state.fileName.ifBlank { "uploading..." },
                     style = TextStyle(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                         fontSize = 10.sp,
                         color = Color(0xFF7A8099)
                     ),
@@ -428,7 +428,7 @@ private fun TransferProgressRow(state: TransferCardState.Active) {
                     Text(
                         text = "${formatBytes(state.speedBytesPerSecond)}/s",
                         style = TextStyle(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                             fontSize = 10.sp,
                             color = Color(0xFF06B6D4)
                         )
@@ -438,7 +438,7 @@ private fun TransferProgressRow(state: TransferCardState.Active) {
                 Text(
                     text = "${state.progressPercent}%",
                     style = TextStyle(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF3B82F6)
@@ -467,7 +467,7 @@ private fun TransferProgressRow(state: TransferCardState.Active) {
                 style = TextStyle(
                     fontSize = 9.sp,
                     color = Color(0xFF3A3F58),
-                    fontFamily = FontFamily.Monospace
+                    fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily
                 )
             )
             if (state.activeCount > 1) {
@@ -476,7 +476,7 @@ private fun TransferProgressRow(state: TransferCardState.Active) {
                     style = TextStyle(
                         fontSize = 9.sp,
                         color = Color(0xFF3A3F58),
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily
                     )
                 )
             }
@@ -502,7 +502,7 @@ private fun TransferExtractingRow(state: TransferCardState.Extracting) {
                 Text(
                     text = "Extracting ${state.fileName}",
                     style = TextStyle(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                         fontSize = 10.sp,
                         color = Color(0xFFE2E5F0)
                     ),
@@ -527,7 +527,7 @@ private fun TransferExtractingRow(state: TransferCardState.Extracting) {
             style = TextStyle(
                 fontSize = 9.sp,
                 color = Color(0xFF3A3F58),
-                fontFamily = FontFamily.Monospace
+                fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily
             )
         )
     }
@@ -556,7 +556,7 @@ private fun CompletionRow(state: TransferCardState.Completing) {
                 Text(
                     text = "Upload Complete",
                     style = TextStyle(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color(0xFF22C55E)
@@ -566,7 +566,7 @@ private fun CompletionRow(state: TransferCardState.Completing) {
             Text(
                 text = formatBytes(state.totalBytes),
                 style = TextStyle(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                     fontSize = 10.sp,
                     color = Color(0xFF3A3F58)
                 )
@@ -598,7 +598,7 @@ private fun ErrorCard(modifier: Modifier = Modifier) {
         Text(
             text = "NODE ERROR",
             style = TextStyle(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFFEF4444),
@@ -609,7 +609,7 @@ private fun ErrorCard(modifier: Modifier = Modifier) {
         Text(
             text = "Failed to start",
             style = TextStyle(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                 fontSize = 10.sp,
                 color = Color(0xFF7A8099)
             )
@@ -630,7 +630,7 @@ private fun MetricChip(label: String, value: String, color: Color) {
         Text(
             text = label,
             style = TextStyle(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                 fontSize = 8.sp,
                 color = Color(0xFF3A3F58),
                 letterSpacing = 0.12.em
@@ -639,7 +639,7 @@ private fun MetricChip(label: String, value: String, color: Color) {
         Text(
             text = value,
             style = TextStyle(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 color = color
@@ -724,7 +724,7 @@ private fun RunningDots() {
                     color = Color(0xFF3B82F6).copy(
                         alpha = if (i.toFloat() < dotIndex) 1f else 0.25f
                     ),
-                    fontFamily = FontFamily.Monospace
+                    fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily
                 )
             )
         }
@@ -746,7 +746,7 @@ private fun BlinkingCursor() {
     Text(
         text = "▋",
         style = TextStyle(
-            fontFamily = FontFamily.Monospace,
+            fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
             fontSize = 10.sp,
             color = Color(0xFF22C55E).copy(alpha = visible)
         )

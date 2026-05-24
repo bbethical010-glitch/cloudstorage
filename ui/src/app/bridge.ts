@@ -67,6 +67,7 @@ declare global {
       resetNodePassword?(): void;
       toggleGuestAccess?(enabled: boolean): void;
       changePeerRole?(browserId: string, role: string): void;
+      onWebAppReady?(): void;
     };
     updateWebState?: (stateJson: string) => void;
     onPeerEvent?: (eventJson: string) => void;
@@ -143,5 +144,9 @@ export const androidBridge = {
     if (window.Android?.changePeerRole) {
       window.Android.changePeerRole(browserId, role);
     }
+  },
+
+  onWebAppReady: () => {
+    if (window.Android?.onWebAppReady) window.Android.onWebAppReady();
   }
 };

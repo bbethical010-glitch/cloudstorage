@@ -58,13 +58,30 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.DeviceHub
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -74,15 +91,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -120,9 +134,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import androidx.compose.foundation.clickable
 
-enum class VaultView {
-    LOCAL, REMOTE
-}
 
 class MainActivity : ComponentActivity() {
 
@@ -137,6 +148,7 @@ class MainActivity : ComponentActivity() {
     private var isNodeRunning by mutableStateOf(false)
     private var tunnelStatus by mutableStateOf(TunnelStatus.Offline.name)
     private var showPasswordSetup by mutableStateOf(false)
+    private var isWebAppReady by mutableStateOf(false)
     
     private lateinit var assetLoader: WebViewAssetLoader
 
@@ -586,14 +598,16 @@ class MainActivity : ComponentActivity() {
         val transferCardState by UploadNotificationManager.cardState.collectAsState()
         val nodeStatus by UploadNotificationManager.nodeStatus.collectAsState()
 
-        // Fix 1: Collect TransferManager state for native overlay
         val transferState by TransferManager.transferState.collectAsState(initial = null)
         val transferItems by TransferManager.transferItems.collectAsState(initial = emptyMap())
 
-        var currentView by remember { mutableStateOf(VaultView.LOCAL) }
         val remoteViewModel: RemoteVaultViewModel = viewModel()
+        val navController = rememberNavController()
+        val currentBackStackEntry by navController.currentBackStackEntryAsState()
+        val currentRoute = currentBackStackEntry?.destination?.route ?: "local"
 
-        // Trigger password setup only when node starts for the first time
+        val needsStorageSelection = selectedUri == null || !isUriPermissionValid(selectedUri!!)
+
         LaunchedEffect(nodeStatus) {
             if (nodeStatus == NodeStatus.ACTIVE) {
                 val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
@@ -603,30 +617,92 @@ class MainActivity : ComponentActivity() {
             }
         }
         
-        Column(
+        Scaffold(
+            bottomBar = {
+                AnimatedVisibility(
+                    visible = !needsStorageSelection && !showPasswordSetup && isWebAppReady,
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut()
+                ) {
+                    NavigationBar(
+                        containerColor = Color(0xFF0A0C14),
+                        contentColor = Color(0xFF7A8099)
+                    ) {
+                        NavigationBarItem(
+                            selected = currentRoute == "local",
+                            onClick = { 
+                                navController.navigate("local") { 
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true 
+                                } 
+                            },
+                            icon = { Icon(Icons.Rounded.Folder, contentDescription = null) },
+                            label = { Text("My Vault", fontWeight = FontWeight.Medium, fontSize = 10.sp, letterSpacing = 0.1.sp) },
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, unselectedIconColor = Color(0xFF7A8099), selectedTextColor = Color.White, unselectedTextColor = Color(0xFF7A8099), indicatorColor = Color(0xFF3B82F6).copy(alpha = 0.12f))
+                        )
+                        NavigationBarItem(
+                            selected = currentRoute == "remote",
+                            onClick = { 
+                                navController.navigate("remote") { 
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true 
+                                } 
+                            },
+                            icon = { Icon(Icons.Rounded.DeviceHub, contentDescription = null) },
+                            label = { Text("Remote Vault", fontWeight = FontWeight.Medium, fontSize = 10.sp, letterSpacing = 0.1.sp) },
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, unselectedIconColor = Color(0xFF7A8099), selectedTextColor = Color.White, unselectedTextColor = Color(0xFF7A8099), indicatorColor = Color(0xFF3B82F6).copy(alpha = 0.12f))
+                        )
+                        NavigationBarItem(
+                            selected = currentRoute == "settings",
+                            onClick = { 
+                                navController.navigate("settings") { 
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true 
+                                } 
+                            },
+                            icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                            label = { Text("Settings", fontWeight = FontWeight.Medium, fontSize = 10.sp, letterSpacing = 0.1.sp) },
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, unselectedIconColor = Color(0xFF7A8099), selectedTextColor = Color.White, unselectedTextColor = Color(0xFF7A8099), indicatorColor = Color(0xFF3B82F6).copy(alpha = 0.12f))
+                        )
+                    }
+                }
+            }
+        ) { paddingValues ->
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .padding(paddingValues)
                     .background(MaterialTheme.colorScheme.background)
             ) {
-                // View Switcher Toggle
-                VaultSwitcher(
-                    currentView = currentView,
-                    onViewChange = { currentView = it }
-                )
-
                 // Main Content area
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                 ) {
-                    if (currentView == VaultView.LOCAL) {
-                        AndroidView(
-                            factory = { webView },
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        RemoteVaultScreen(viewModel = remoteViewModel)
+                    NavHost(
+                        navController = navController,
+                        startDestination = "local",
+                        enterTransition = { slideInHorizontally { it } },
+                        exitTransition = { slideOutHorizontally { -it } },
+                        popEnterTransition = { slideInHorizontally { -it } },
+                        popExitTransition = { slideOutHorizontally { it } }
+                    ) {
+                        composable("local") {
+                            AndroidView(
+                                factory = { webView },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        composable("remote") {
+                            RemoteVaultScreen(viewModel = remoteViewModel)
+                        }
+                        composable("settings") {
+                            SettingsScreen(viewModel = remoteViewModel)
+                        }
                     }
 
                     // Fix 1: Transfer progress overlay on top of content
@@ -647,6 +723,7 @@ class MainActivity : ComponentActivity() {
                 )
                 AdBanner(modifier = Modifier.fillMaxWidth())
             }
+        }
 
         // Password Setup Dialog — blocks UI until password is set
         if (showPasswordSetup) {
@@ -838,6 +915,11 @@ class MainActivity : ComponentActivity() {
 
 
     inner class WebAppInterface {
+        @JavascriptInterface
+        fun onWebAppReady() {
+            runOnUiThread { this@MainActivity.isWebAppReady = true }
+        }
+
         @JavascriptInterface
         fun getInitialState(): String {
             val stats = resolveStorageStats(selectedUri ?: Uri.EMPTY)
@@ -1254,63 +1336,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @Composable
-    private fun VaultSwitcher(
-        currentView: VaultView,
-        onViewChange: (VaultView) -> Unit
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF0A0C14))
-                .padding(top = 12.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            SegmentedButton(
-                label = "MY VAULT",
-                isSelected = currentView == VaultView.LOCAL,
-                onClick = { onViewChange(VaultView.LOCAL) }
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            SegmentedButton(
-                label = "REMOTE VAULT",
-                isSelected = currentView == VaultView.REMOTE,
-                onClick = { onViewChange(VaultView.REMOTE) }
-            )
-        }
-    }
-
-    @Composable
-    private fun SegmentedButton(
-        label: String,
-        isSelected: Boolean,
-        onClick: () -> Unit
-    ) {
-        Surface(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable { onClick() }
-                .width(140.dp),
-            color = if (isSelected) Color(0xFF3B82F6).copy(alpha = 0.12f) else Color.Transparent,
-            border = BorderStroke(
-                width = 1.dp,
-                color = if (isSelected) Color(0xFF3B82F6) else Color(0xFF1C2035)
-            )
-        ) {
-            Text(
-                text = label,
-                modifier = Modifier.padding(vertical = 10.dp),
-                textAlign = TextAlign.Center,
-                style = androidx.compose.ui.text.TextStyle(
-                    fontSize = 10.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isSelected) Color.White else Color(0xFF7A8099),
-                    fontFamily = FontFamily.Monospace,
-                    letterSpacing = 0.1.sp
-                )
-            )
-        }
-    }
 
     @Composable
     private fun AdBanner(modifier: Modifier = Modifier) {
