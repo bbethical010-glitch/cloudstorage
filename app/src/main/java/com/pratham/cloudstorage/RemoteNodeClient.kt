@@ -559,15 +559,13 @@ class RemoteNodeClient(
 
         pendingRequests[requestId] = type
 
-        // Inject session token into headers
+        // Inject session token and actor name into headers
         val authHeaders = headers.toMutableMap()
         val token = sessionToken
         if (token != null && !authHeaders.containsKey("Authorization")) {
             authHeaders["Authorization"] = "Bearer $token"
         }
-        if (username.isNotBlank()) {
-            authHeaders["X-Actor-Name"] = username
-        }
+        authHeaders["X-Actor-Name"] = username.ifBlank { "Unknown User" }
         
         val msg = mutableMapOf<String, Any>(
             "type" to "req",

@@ -23,9 +23,6 @@ import com.pratham.cloudstorage.ui.theme.*
 @Composable
 fun SettingsScreen(viewModel: RemoteVaultViewModel) {
     val scrollState = rememberScrollState()
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val prefs = remember { context.getSharedPreferences("cloud_storage_app", android.content.Context.MODE_PRIVATE) }
-    val relayUrl = remember { prefs.getString("relay_base_url", BuildConfig.RELAY_BASE_URL) ?: BuildConfig.RELAY_BASE_URL }
 
     Column(
         modifier = Modifier
@@ -69,8 +66,11 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
                     .background(DarkBackground, RoundedCornerShape(8.dp))
                     .padding(12.dp)
             ) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val prefs = remember { context.getSharedPreferences("cloud_storage_app", android.content.Context.MODE_PRIVATE) }
+                val relayBaseUrl = remember { prefs.getString("relay_base_url", BuildConfig.RELAY_BASE_URL) ?: BuildConfig.RELAY_BASE_URL }
                 Text(
-                    text = relayUrl,
+                    text = relayBaseUrl,
                     color = PrimaryBlue,
                     fontSize = 12.sp,
                     fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily
@@ -150,6 +150,7 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
 
         Spacer(modifier = Modifier.height(24.dp))
 
+        // Security
         SectionHeader("SECURITY")
         SettingsCard {
             SettingsListItem(icon = Icons.Rounded.Lock, label = "Reset Node Password")

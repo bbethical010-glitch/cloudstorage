@@ -29,11 +29,21 @@ fun TransferProgressOverlay(
     modifier: Modifier = Modifier
 ) {
     var isExpanded by remember { mutableStateOf(false) }
+    var isVisible by remember { mutableStateOf(false) }
 
-    val transferHistory by TransferManager.transferHistory.collectAsState()
+    LaunchedEffect(transferState, transferItems) {
+        if (transferState != null && (transferState.progress < 1f || transferItems.isNotEmpty())) {
+            isVisible = true
+        } else if (transferState != null && transferState.progress >= 1f) {
+            delay(3000)
+            isVisible = false
+        } else {
+            isVisible = false
+        }
+    }
 
     AnimatedVisibility(
-        visible = transferState != null,
+        visible = isVisible,
         enter = slideInVertically { it } + fadeIn(),
         exit = slideOutVertically { it } + fadeOut(),
         modifier = modifier.padding(16.dp).fillMaxWidth()
@@ -70,22 +80,16 @@ fun TransferProgressOverlay(
                         modifier = Modifier.fillMaxWidth().clickable { isExpanded = true }.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        NeonCircularProgress(
-                            progress = transferState.progress,
-                            modifier = Modifier.size(40.dp)
-                        )
-                        Spacer(Modifier.width(12.dp))
+                        val animatedProgress by animateFloatAsState(transferState.progress)
+                        NeonCircularProgress(progress = animatedProgress, modifier = Modifier.size(24.dp).padding(end = 8.dp))
+                        
                         Column(Modifier.weight(1f)) {
-                            val activeName = transferItems.values.firstOrNull()?.filename ?: transferHistory.firstOrNull()?.filename ?: "Transferring..."
+                            val activeName = transferItems.values.firstOrNull()?.filename ?: "Transferring..."
                             Text(activeName, color = VaultTheme.TextPrimary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(4.dp))
-                            Text(if (transferState.isComplete) "Complete" else "Transferring...", color = if (transferState.isComplete) VaultTheme.AccentGreen else VaultTheme.TextMuted, fontSize = 12.sp, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
+                            Text(formatSpeed(transferState.speedBps), color = VaultTheme.TextMuted, fontSize = 12.sp, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
                         }
-                        Spacer(Modifier.width(16.dp))
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("${(transferState.progress * 100).toInt()}%", color = VaultTheme.TextPrimary, fontSize = 14.sp, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
-                            Text(formatSpeed(transferState.speedBps), color = VaultTheme.TextMuted, fontSize = 10.sp, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
-                        }
+                        
+                        Icon(Icons.Rounded.ExpandMore, null, tint = VaultTheme.TextMuted)
                     }
                 }
             }
