@@ -177,8 +177,14 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
             _connectionState.value = ConnectionState.Failed("Invalid ShareCode")
             return
         }
-        if (_password.value.isBlank()) {
-            _connectionState.value = ConnectionState.Failed("Password is required")
+        val userTrim = _username.value.trim().ifBlank { "admin" }
+        val userRegex = "^[a-zA-Z0-9]+$".toRegex()
+        if (userTrim.length < 3 || userTrim.length > 20 || !userTrim.matches(userRegex)) {
+            _connectionState.value = ConnectionState.Failed("Username must be 3-20 alphanumeric characters")
+            return
+        }
+        if (_password.value.length < 6) {
+            _connectionState.value = ConnectionState.Failed("Password must be at least 6 characters")
             return
         }
 
@@ -187,7 +193,7 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
         val relayBaseUrl = prefs.getString("relay_base_url", BuildConfig.RELAY_BASE_URL) ?: BuildConfig.RELAY_BASE_URL
         
         if (isBound) {
-            p2pService?.startClient(_shareCode.value, relayBaseUrl, _username.value.ifBlank { "admin" }, _password.value)
+            p2pService?.startClient(_shareCode.value, relayBaseUrl, userTrim, _password.value)
         } else {
             _connectionState.value = ConnectionState.Failed("P2P Service not available")
         }

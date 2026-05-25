@@ -116,7 +116,9 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
             }
 
             if (showQrCode && localShareCode.isNotBlank()) {
-                ShareQRCodeDialog(localShareCode, onDismiss = { showQrCode = false })
+                val localUsername = remember { NodeSecurity.getStoredUsername(prefs) ?: "admin" }
+                val localPassword = remember { NodeSecurity.getStoredPasswordPlain(prefs) ?: "" }
+                ShareQRCodeDialog(localShareCode, localUsername, localPassword, onDismiss = { showQrCode = false })
             }
             
             Text("Connect to Node", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -143,9 +145,24 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
                             textStyle = TextStyle(fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily, fontSize = 22.sp, letterSpacing = 4.sp, color = VaultTheme.TextPrimary),
                             leadingIcon = { Icon(Icons.Rounded.Wifi, null, tint = VaultTheme.TextMuted) },
                             trailingIcon = {
-                                val scanLauncher = androidx.activity.compose.rememberLauncherForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { result ->
+                                val qrLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ScanContract()) { result ->
                                     if (result.contents != null) {
-                                        viewModel.updateShareCode(result.contents)
+                                        try {
+                                            val json = org.json.JSONObject(result.contents)
+                                            val c = json.optString("c", "")
+                                            val u = json.optString("u", "")
+                                            val p = json.optString("p", "")
+                                            if (c.isNotBlank()) {
+                                                viewModel.updateShareCode(c)
+                                                if (u.isNotBlank()) viewModel.updateUsername(u)
+                                                if (p.isNotBlank()) viewModel.updatePassword(p)
+                                                viewModel.connect()
+                                            } else {
+                                                viewModel.updateShareCode(result.contents)
+                                            }
+                                        } catch (e: Exception) {
+                                            viewModel.updateShareCode(result.contents)
+                                        }
                                     }
                                 }
                                 IconButton(onClick = {
@@ -154,7 +171,7 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
                                     options.setPrompt("Scan Connection Code")
                                     options.setBeepEnabled(false)
                                     options.setOrientationLocked(false)
-                                    scanLauncher.launch(options)
+                                    qrLauncher.launch(options)
                                 }) {
                                     Icon(Icons.Rounded.QrCodeScanner, null, tint = VaultTheme.AccentBlue)
                                 }
@@ -263,6 +280,37 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
                         Spacer(Modifier.width(12.dp))
                         Text(state.reason, color = VaultTheme.TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
                     }
+                }
+            }
+        }
+
+        if (isConnecting) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.85f))
+                    .clickable(enabled = false) {},
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    val infiniteTransition = androidx.compose.animation.core.rememberInfiniteTransition()
+                    val offset by infiniteTransition.animateFloat(
+                        initialValue = -30f,
+                        targetValue = 30f,
+                        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                            animation = androidx.compose.animation.core.tween(800, easing = androidx.compose.animation.core.LinearEasing),
+                            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+                        )
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Smartphone, contentDescription = null, modifier = Modifier.size(64.dp), tint = VaultTheme.AccentBlue)
+                        Spacer(modifier = Modifier.width(24.dp))
+                        Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(48.dp).offset(x = offset.dp), tint = VaultTheme.AccentGreen)
+                        Spacer(modifier = Modifier.width(24.dp))
+                        Icon(Icons.Rounded.Dns, contentDescription = null, modifier = Modifier.size(64.dp), tint = VaultTheme.AccentBlue)
+                    }
+                    Spacer(Modifier.height(32.dp))
+                    Text("Establishing Secure P2P Link...", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 }
             }
         }
@@ -693,14 +741,28 @@ private fun fmtTime(ms: Long): String {
 }
 
 @Composable
-private fun ShareQRCodeDialog(shareCode: String, onDismiss: () -> Unit) {
+private fun ShareQRCodeDialog(shareCode: String, username: String, password: String, onDismiss: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val connectedPeers by ServerService.connectedPeersFlow.collectAsState()
     var qrBitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     
-    LaunchedEffect(shareCode) {
+    LaunchedEffect(connectedPeers.size) {
+        if (connectedPeers.isNotEmpty()) {
+            android.widget.Toast.makeText(context, "Device connected successfully!", android.widget.Toast.LENGTH_SHORT).show()
+            onDismiss()
+        }
+    }
+    
+    LaunchedEffect(shareCode, username, password) {
         val bitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             try {
+                val payload = org.json.JSONObject().apply {
+                    put("c", shareCode)
+                    put("u", username)
+                    put("p", password)
+                }.toString()
                 val encoder = com.journeyapps.barcodescanner.BarcodeEncoder()
-                encoder.encodeBitmap(shareCode, com.google.zxing.BarcodeFormat.QR_CODE, 600, 600)
+                encoder.encodeBitmap(payload, com.google.zxing.BarcodeFormat.QR_CODE, 600, 600)
             } catch (e: Exception) {
                 e.printStackTrace()
                 null

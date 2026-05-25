@@ -129,7 +129,27 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
         // General
         SectionHeader("GENERAL")
         SettingsCard {
-            SettingsListItem(icon = Icons.Rounded.Palette, label = "App Theme", value = "Dark")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { com.pratham.cloudstorage.VaultTheme.isDarkTheme = !com.pratham.cloudstorage.VaultTheme.isDarkTheme }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconBox(icon = Icons.Rounded.Palette, color = PrimaryBlue)
+                Spacer(modifier = Modifier.width(16.dp))
+                Text("App Theme", color = TextPrimary, fontWeight = FontWeight.Medium, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(if (com.pratham.cloudstorage.VaultTheme.isDarkTheme) "Dark" else "Light", color = TextSecondary, fontSize = 12.sp)
+                Spacer(modifier = Modifier.width(8.dp))
+                Switch(
+                    checked = com.pratham.cloudstorage.VaultTheme.isDarkTheme,
+                    onCheckedChange = { com.pratham.cloudstorage.VaultTheme.isDarkTheme = it },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = PrimaryBlue,
+                        checkedTrackColor = PrimaryBlue.copy(alpha = 0.5f)
+                    )
+                )
+            }
             Divider(color = DarkDivider)
             SettingsListItem(icon = Icons.Rounded.Build, label = "Background Service", value = "Optimized")
             Divider(color = DarkDivider)

@@ -881,11 +881,14 @@ class MainActivity : ComponentActivity() {
 
                     Button(
                         onClick = {
+                            val userTrim = username.trim()
+                            val userRegex = "^[a-zA-Z0-9]+$".toRegex()
                             when {
-                                username.trim().isEmpty() -> error = "Username is required"
-                                password.length < 4 -> error = "Password must be at least 4 characters"
+                                userTrim.length < 3 || userTrim.length > 20 -> error = "Username must be 3-20 characters"
+                                !userTrim.matches(userRegex) -> error = "Username must be alphanumeric"
+                                password.length < 6 -> error = "Password must be at least 6 characters"
                                 password != confirmPassword -> error = "Passwords do not match"
-                                else -> onCredentialsSet(username, password)
+                                else -> onCredentialsSet(userTrim, password)
                             }
                         },
                         modifier = Modifier
