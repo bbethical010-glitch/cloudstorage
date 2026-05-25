@@ -600,7 +600,7 @@ private fun FileDetailSheet(file: RemoteFile, viewModel: RemoteVaultViewModel, o
             val downloaded = viewModel.isFileDownloaded(file.path)
             if (downloaded != null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { viewModel.openFile(downloaded.localFile) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(contentColor = VaultTheme.AccentGreen), border = BorderStroke(1.dp, VaultTheme.AccentGreen)) { Text("Open") }
+                    OutlinedButton(onClick = { viewModel.openFile(downloaded.localFile) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(contentColor = VaultTheme.AccentGreen), border = BorderStroke(1.dp, VaultTheme.AccentGreen)) { Text("Preview") }
                     OutlinedButton(onClick = { viewModel.shareFile(downloaded.localFile) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(contentColor = VaultTheme.AccentBlue), border = BorderStroke(1.dp, VaultTheme.AccentBlue)) { Text("Share") }
                 }
             } else {

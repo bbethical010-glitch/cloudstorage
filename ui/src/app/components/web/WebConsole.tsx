@@ -446,6 +446,7 @@ export function WebConsole() {
   }, []);
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [userRole, setUserRole] = useState<string>('viewer');
   const [authMode, setAuthMode] = useState<'login' | 'signup' | 'none'>('none');
   const [authUsername, setAuthUsername] = useState('');
   const [authPassword, setAuthPassword] = useState('');
@@ -600,6 +601,15 @@ export function WebConsole() {
             relayAuthNodeRef.current = shareCode;
             setIsAuthenticated(true);
             setAuthMode('none');
+            try {
+              const roleRes = await fetch(buildApiUrl('/api/auth/me'), { headers: getHeaders() });
+              if (roleRes.ok) {
+                const roleData = await roleRes.json();
+                setUserRole(roleData.role || 'viewer');
+              }
+            } catch (roleErr) {
+              console.error("Failed to fetch user role", roleErr);
+            }
             return;
           }
         }
@@ -633,17 +643,21 @@ export function WebConsole() {
 
       {/* Upload buttons */}
       <div className="sidebar-upload-section">
-        <label className={`sidebar-btn sidebar-btn-primary ${isNodeOffline ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} flex items-center justify-center`}>
-          <Upload className="w-4 h-4 mr-2" /> Upload File
-          <input type="file" style={{ display: 'none' }} disabled={isNodeOffline} multiple onChange={(e) => { handleUpload(e as any); setIsMobileMenuOpen(false); }} />
-        </label>
-        <label className={`sidebar-btn sidebar-btn-primary ${isNodeOffline ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} flex items-center justify-center`}>
-          <Folder className="w-4 h-4 mr-2" /> Upload Folder
-          <input type="file" style={{ display: 'none' }} disabled={isNodeOffline} multiple {...{ webkitdirectory: "true", directory: "true" } as any} onChange={(e) => { handleUpload(e as any); setIsMobileMenuOpen(false); }} />
-        </label>
-        <button className="sidebar-btn sidebar-btn-ghost" disabled={isNodeOffline} onClick={() => { handleCreateFolder(); setIsMobileMenuOpen(false); }}>
-          <Plus className="w-4 h-4" /> New Folder
-        </button>
+        {userRole !== 'viewer' && (
+          <>
+            <label className={`sidebar-btn sidebar-btn-primary ${isNodeOffline ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} flex items-center justify-center`}>
+              <Upload className="w-4 h-4 mr-2" /> Upload File
+              <input type="file" style={{ display: 'none' }} disabled={isNodeOffline} multiple onChange={(e) => { handleUpload(e as any); setIsMobileMenuOpen(false); }} />
+            </label>
+            <label className={`sidebar-btn sidebar-btn-primary ${isNodeOffline ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} flex items-center justify-center`}>
+              <Folder className="w-4 h-4 mr-2" /> Upload Folder
+              <input type="file" style={{ display: 'none' }} disabled={isNodeOffline} multiple {...{ webkitdirectory: "true", directory: "true" } as any} onChange={(e) => { handleUpload(e as any); setIsMobileMenuOpen(false); }} />
+            </label>
+            <button className="sidebar-btn sidebar-btn-ghost" disabled={isNodeOffline} onClick={() => { handleCreateFolder(); setIsMobileMenuOpen(false); }}>
+              <Plus className="w-4 h-4" /> New Folder
+            </button>
+          </>
+        )}
       </div>
 
       <div className="sidebar-divider" />
@@ -1637,6 +1651,15 @@ export function WebConsole() {
         relayAuthNodeRef.current = shareCode || relayAuthNodeRef.current;
         setIsAuthenticated(true);
         setAuthMode('none');
+        try {
+          const roleRes = await apiFetch('/api/auth/me');
+          if (roleRes.ok) {
+            const roleData = await roleRes.json();
+            setUserRole(roleData.role || 'viewer');
+          }
+        } catch (roleErr) {
+          console.error("Failed to fetch role", roleErr);
+        }
         loadFiles("");
         loadStorageStats();
         toast.success(authMode === 'signup' ? "Account crafted & secured!" : "Welcome back");
@@ -1889,8 +1912,10 @@ export function WebConsole() {
             className="file-panel"
             onDragOver={(e) => {
               e.preventDefault();
-              setIsDragging(true);
-              e.dataTransfer.dropEffect = "copy";
+              if (userRole !== 'viewer') {
+                setIsDragging(true);
+                e.dataTransfer.dropEffect = "copy";
+              }
             }}
             onDragLeave={(e) => {
               e.preventDefault();
@@ -2235,34 +2260,40 @@ export function WebConsole() {
                                   <Download className="w-3.5 h-3.5" /> {file.isDirectory ? "Download as ZIP" : "Download"}
                                 </DropdownMenuItem>
 
-                                <DropdownMenuItem className="gap-2 text-xs" onClick={(e: React.MouseEvent) => { e.stopPropagation(); handleRename(file); }}>
-                                  <FileEdit className="w-3.5 h-3.5" /> Rename
-                                </DropdownMenuItem>
+                                {userRole !== 'viewer' && (
+                                  <DropdownMenuItem className="gap-2 text-xs" onClick={(e: React.MouseEvent) => { e.stopPropagation(); handleRename(file); }}>
+                                    <FileEdit className="w-3.5 h-3.5" /> Rename
+                                  </DropdownMenuItem>
+                                )}
 
-                                <DropdownMenuItem className="gap-2 text-xs" onClick={(e: React.MouseEvent) => {
-                                  e.stopPropagation();
-                                  const dest = prompt("Enter destination folder path (e.g. Documents):");
-                                  if (dest !== null) {
-                                    setSelectedFiles(new Set([file.id]));
-                                    handleBulkAction('move', dest);
-                                  }
-                                }}>
-                                  <Move className="w-3.5 h-3.5" /> Move
-                                </DropdownMenuItem>
+                                {(userRole === 'manager' || userRole === 'admin') && (
+                                  <>
+                                    <DropdownMenuItem className="gap-2 text-xs" onClick={(e: React.MouseEvent) => {
+                                      e.stopPropagation();
+                                      const dest = prompt("Enter destination folder path (e.g. Documents):");
+                                      if (dest !== null) {
+                                        setSelectedFiles(new Set([file.id]));
+                                        handleBulkAction('move', dest);
+                                      }
+                                    }}>
+                                      <Move className="w-3.5 h-3.5" /> Move
+                                    </DropdownMenuItem>
 
-                                <DropdownMenuSeparator className="bg-[#1F2937]" />
+                                    <DropdownMenuSeparator className="bg-[#1F2937]" />
 
-                                {/* Delete */}
-                                <DropdownMenuItem
-                                  className="gap-2 text-xs text-[#EF4444]"
-                                  onClick={(e: React.MouseEvent) => {
-                                    e.stopPropagation();
-                                    setDeleteCandidate(file);
-                                  }}
-                                >
-                                  {file.isDirectory ? <FolderX className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
-                                  {file.isDirectory ? "Delete Folder" : "Delete"}
-                                </DropdownMenuItem>
+                                    {/* Delete */}
+                                    <DropdownMenuItem
+                                      className="gap-2 text-xs text-[#EF4444]"
+                                      onClick={(e: React.MouseEvent) => {
+                                        e.stopPropagation();
+                                        setDeleteCandidate(file);
+                                      }}
+                                    >
+                                      {file.isDirectory ? <FolderX className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
+                                      {file.isDirectory ? "Delete Folder" : "Delete"}
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
                               </DropdownMenuContent>
                             </DropdownMenu>
                           </div>
@@ -2345,12 +2376,16 @@ export function WebConsole() {
                   <Button variant="ghost" className="h-9 hover:bg-[#374151] hover:text-white text-[#E5E7EB]" onClick={handleBulkDownload}>
                     <Download className="w-4 h-4 mr-2" /> Download
                   </Button>
-                  <Button variant="ghost" className="h-9 hover:bg-[#374151] hover:text-white text-[#E5E7EB]" onClick={handleBulkMove}>
-                    <Move className="w-4 h-4 mr-2" /> Move
-                  </Button>
-                  <Button variant="ghost" className="h-9 hover:bg-red-500/20 hover:text-red-400 text-red-500" onClick={handleBulkDelete}>
-                    <Trash2 className="w-4 h-4 mr-2" /> Delete
-                  </Button>
+                  {(userRole === 'manager' || userRole === 'admin') && (
+                    <Button variant="ghost" className="h-9 hover:bg-[#374151] hover:text-white text-[#E5E7EB]" onClick={handleBulkMove}>
+                      <Move className="w-4 h-4 mr-2" /> Move
+                    </Button>
+                  )}
+                  {(userRole === 'manager' || userRole === 'admin') && (
+                    <Button variant="ghost" className="h-9 hover:bg-red-500/20 hover:text-red-400 text-red-500" onClick={handleBulkDelete}>
+                      <Trash2 className="w-4 h-4 mr-2" /> Delete
+                    </Button>
+                  )}
                 </div>
                 <Button variant="ghost" size="icon" className="h-9 w-9 hover:bg-[#374151] text-[#9CA3AF]" onClick={clearSelection}>
                   <X className="w-4 h-4" />
@@ -2382,6 +2417,7 @@ export function WebConsole() {
             getFileIcon={getFileIcon}
             connectionMode={p2pState === 'fallback' ? 'relay' : isLocalSession ? 'local' : 'p2p'}
             getAuthenticatedUrl={getAuthenticatedUrl}
+            userRole={userRole}
           />
         </aside>
       </div>

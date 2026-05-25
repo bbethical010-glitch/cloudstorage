@@ -183,8 +183,11 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
         }
 
         _connectionState.value = ConnectionState.Connecting(ConnectionStep.SIGNALING)
+        val prefs = getApplication<Application>().getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE)
+        val relayBaseUrl = prefs.getString("relay_base_url", BuildConfig.RELAY_BASE_URL) ?: BuildConfig.RELAY_BASE_URL
+        
         if (isBound) {
-            p2pService?.startClient(_shareCode.value, BuildConfig.RELAY_BASE_URL, _username.value.ifBlank { "admin" }, _password.value)
+            p2pService?.startClient(_shareCode.value, relayBaseUrl, _username.value.ifBlank { "admin" }, _password.value)
         } else {
             _connectionState.value = ConnectionState.Failed("P2P Service not available")
         }
@@ -197,6 +200,11 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
         _searchQuery.value = ""
         _storageInfo.value = null
         _connectionState.value = ConnectionState.Idle
+    }
+
+    fun cancelTransfer(transferId: String) {
+        TransferManager.cancelTransfer(transferId)
+        p2pService?.cancelUpload(transferId)
     }
 
     fun navigateTo(path: String) {

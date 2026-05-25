@@ -86,6 +86,10 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
         releaseWakeLock()
     }
 
+    fun cancelUpload(transferId: String) {
+        client?.cancelUpload(transferId)
+    }
+
     private fun showForegroundNotification(text: String, progress: Int = -1) {
         val notification = createNotification(text, progress)
         startForeground(NOTIFICATION_ID, notification)

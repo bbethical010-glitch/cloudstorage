@@ -143,6 +143,14 @@ object TransferManager {
         }
     }
 
+    fun cancelTransfer(id: String) {
+        val item = activeTransfers.remove(id)
+        if (item != null) {
+            publishItemsSnapshot()
+            updateAggregateState()
+        }
+    }
+
     private fun publishItemsSnapshot() {
         _transferItems.value = activeTransfers.toMap()
     }

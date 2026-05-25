@@ -26,6 +26,7 @@ import kotlinx.coroutines.delay
 fun TransferProgressOverlay(
     transferState: TransferState?,
     transferItems: Map<String, TransferItem>,
+    onCancelTransfer: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var isExpanded by remember { mutableStateOf(false) }
@@ -71,7 +72,7 @@ fun TransferProgressOverlay(
 
                     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
                         items(transferItems.values.toList().take(10), key = { it.id }) { item ->
-                            TransferItemRow(item)
+                            TransferItemRow(item, onCancelTransfer)
                         }
                     }
                 } else {
@@ -81,7 +82,10 @@ fun TransferProgressOverlay(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val animatedProgress by animateFloatAsState(transferState.progress)
-                        NeonCircularProgress(progress = animatedProgress, modifier = Modifier.size(24.dp).padding(end = 8.dp))
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(36.dp).padding(end = 8.dp)) {
+                            CircularProgressIndicator(progress = animatedProgress, modifier = Modifier.size(28.dp), color = VaultTheme.AccentBlue, trackColor = VaultTheme.BorderDefault, strokeWidth = 3.dp)
+                            Text("${transferState.percent}%", fontSize = 9.sp, color = VaultTheme.TextPrimary, fontWeight = FontWeight.Bold)
+                        }
                         
                         Column(Modifier.weight(1f)) {
                             val activeName = transferItems.values.firstOrNull()?.filename ?: "Transferring..."
@@ -98,7 +102,7 @@ fun TransferProgressOverlay(
 }
 
 @Composable
-private fun TransferItemRow(item: TransferItem) {
+private fun TransferItemRow(item: TransferItem, onCancelTransfer: ((String) -> Unit)? = null) {
     val progress = if (item.totalBytes > 0) item.bytesTransferred.toFloat() / item.totalBytes else 0f
     var isVisible by remember { mutableStateOf(true) }
 
@@ -135,6 +139,11 @@ private fun TransferItemRow(item: TransferItem) {
                     if (progress >= 1f) {
                         Text("Complete", color = VaultTheme.AccentGreen, fontSize = 10.sp, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
                     }
+                }
+            }
+            if (progress < 1f && onCancelTransfer != null) {
+                IconButton(onClick = { onCancelTransfer(item.id) }, modifier = Modifier.size(24.dp).padding(start = 8.dp)) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Cancel", tint = VaultTheme.TextMuted)
                 }
             }
         }

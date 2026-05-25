@@ -504,6 +504,12 @@ class ServerService : Service() {
                                 NodeSecurity.clearSession(prefs)
                                 call.respond(HttpStatusCode.OK)
                             }
+
+                            get("/me") {
+                                if (!call.hasValidAuth()) return@get call.respond(HttpStatusCode.Unauthorized)
+                                val role = call.getCallerRole()
+                                call.respond(mapOf("role" to role))
+                            }
                         }
 
                         get("/status") {

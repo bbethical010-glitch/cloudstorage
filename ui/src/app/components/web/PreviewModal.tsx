@@ -40,6 +40,7 @@ interface PreviewModalProps {
   connectionMode?: "p2p" | "relay" | "local";
   /** Optional: for building authenticated direct download URLs in relay mode */
   getAuthenticatedUrl?: (path: string) => string;
+  userRole?: string;
 }
 
 // ─── MIME Detection Helpers ────────────────────────────────────────────────────
@@ -114,6 +115,7 @@ export function PreviewModal({
   getFileIcon,
   connectionMode = "relay",
   getAuthenticatedUrl,
+  userRole = 'viewer',
 }: PreviewModalProps) {
   const getAuthUrlRef = useRef(getAuthenticatedUrl);
   useEffect(() => { getAuthUrlRef.current = getAuthenticatedUrl; }, [getAuthenticatedUrl]);
@@ -462,18 +464,24 @@ export function PreviewModal({
                 <Download className="w-4 h-4" /> Download
               </Button>
               <div className="grid grid-cols-2 gap-3">
-                <Button variant="outline" className="border-[#1F2937] bg-[#111827] h-10 rounded-xl gap-2 hover:bg-[#1F2937] font-bold text-xs" onClick={() => onRename(selectedFile)}>
-                  <FileEdit className="w-3.5 h-3.5" /> Rename
-                </Button>
+                {userRole !== 'viewer' && (
+                  <Button variant="outline" className="border-[#1F2937] bg-[#111827] h-10 rounded-xl gap-2 hover:bg-[#1F2937] font-bold text-xs" onClick={() => onRename(selectedFile)}>
+                    <FileEdit className="w-3.5 h-3.5" /> Rename
+                  </Button>
+                )}
                 <Button variant="outline" className="border-[#1F2937] bg-[#111827] h-10 rounded-xl gap-2 hover:bg-[#1F2937] font-bold text-xs" onClick={() => onShare(selectedFile)}>
                   <Share2 className="w-3.5 h-3.5" /> Share
                 </Button>
-                <Button variant="outline" className="border-[#1F2937] bg-[#111827] h-10 rounded-xl gap-2 hover:bg-[#1F2937] font-bold text-xs" onClick={() => onMove(selectedFile)}>
-                  <Move className="w-3.5 h-3.5" /> Move
-                </Button>
-                <Button variant="outline" className="border-[#1F2937] bg-[#111827] h-10 rounded-xl gap-2 hover:bg-[#1F2937] font-bold text-xs text-[#EF4444]" onClick={() => onDelete(selectedFile)}>
-                  <Trash2 className="w-3.5 h-3.5" /> Delete
-                </Button>
+                {(userRole === 'manager' || userRole === 'admin') && (
+                  <Button variant="outline" className="border-[#1F2937] bg-[#111827] h-10 rounded-xl gap-2 hover:bg-[#1F2937] font-bold text-xs" onClick={() => onMove(selectedFile)}>
+                    <Move className="w-3.5 h-3.5" /> Move
+                  </Button>
+                )}
+                {(userRole === 'manager' || userRole === 'admin') && (
+                  <Button variant="outline" className="border-[#1F2937] bg-[#111827] h-10 rounded-xl gap-2 hover:bg-[#1F2937] font-bold text-xs text-[#EF4444]" onClick={() => onDelete(selectedFile)}>
+                    <Trash2 className="w-3.5 h-3.5" /> Delete
+                  </Button>
+                )}
               </div>
             </div>
           </div>

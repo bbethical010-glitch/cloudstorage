@@ -709,6 +709,7 @@ class MainActivity : ComponentActivity() {
                     TransferProgressOverlay(
                         transferState = transferState,
                         transferItems = transferItems,
+                        onCancelTransfer = { id -> remoteViewModel.cancelTransfer(id) },
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }

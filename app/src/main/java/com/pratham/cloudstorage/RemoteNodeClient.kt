@@ -83,6 +83,7 @@ class RemoteNodeClient(
     private val streamFiles = ConcurrentHashMap<String, File>()
     private val accumulatedBytes = ConcurrentHashMap<String, Long>()
     private val totalBytesMap = ConcurrentHashMap<String, Long>()
+    private val cancelledUploads = ConcurrentHashMap.newKeySet<String>()
 
     private val iceServers = listOf(
         PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
@@ -598,7 +599,12 @@ class RemoteNodeClient(
         }
         activeStreams.clear()
         streamFiles.clear()
+        cancelledUploads.clear()
         Log.i(TAG, "Disconnected and cleaned up")
+    }
+
+    fun cancelUpload(transferId: String) {
+        cancelledUploads.add(transferId)
     }
 
     fun uploadFile(uri: android.net.Uri, fileName: String, targetPath: String = "", context: android.content.Context) {
@@ -619,13 +625,31 @@ class RemoteNodeClient(
                     var totalSent = 0L
                     
                     while (chunkIndex < totalChunks) {
+                        if (cancelledUploads.contains(transferId)) {
+                            uploadListener?.onUploadFailed(transferId, "Cancelled by user")
+                            cancelledUploads.remove(transferId)
+                            return@launch
+                        }
+
                         // Check if data channel is open
                         val dc = dataChannel
-                        if (dc == null || dc.state() != DataChannel.State.OPEN) break
+                        if (dc == null || dc.state() != DataChannel.State.OPEN) {
+                            uploadListener?.onUploadFailed(transferId, "Connection lost")
+                            return@launch
+                        }
                         
                         // Wait if buffer is full (backpressure)
                         while (dc.bufferedAmount() > 512 * 1024) {
                             kotlinx.coroutines.delay(50)
+                            if (dataChannel == null || dataChannel!!.state() != DataChannel.State.OPEN) {
+                                uploadListener?.onUploadFailed(transferId, "Connection lost")
+                                return@launch
+                            }
+                            if (cancelledUploads.contains(transferId)) {
+                                uploadListener?.onUploadFailed(transferId, "Cancelled by user")
+                                cancelledUploads.remove(transferId)
+                                return@launch
+                            }
                         }
                         
                         val bytesRead = fis.read(buffer)
