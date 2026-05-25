@@ -925,6 +925,7 @@ export function WebConsole() {
   };
 
   const loadFiles = useCallback(async (path: string, retryCount = 0) => {
+    if (!canUseNodeApi) return;
     setIsRefreshing(true);
     if (retryCount === 0) setFilesError("");
 
@@ -987,7 +988,7 @@ export function WebConsole() {
     } finally {
       setIsRefreshing(false);
     }
-  }, [activeTab, apiFetch, getHeaders]);
+  }, [activeTab, apiFetch, getHeaders, canUseNodeApi]);
 
   useEffect(() => {
     if (!canUseNodeApi || !isAuthenticated) return;

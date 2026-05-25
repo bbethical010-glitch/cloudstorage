@@ -135,7 +135,7 @@ function Main() {
                               localStorage.getItem('cloud_storage_android_token') || '';
           // Get nodeId from URL hash if present
           const hashString = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
-          let nodeId = new URLSearchParams(hashString).get('nodeId') || '';
+          let nodeId = new URLSearchParams(hashString).get('nodeId') || new URLSearchParams(hashString).get('code') || new URLSearchParams(hashString).get('shareCode') || '';
           
           if (!nodeId) {
             const match = window.location.hash.match(/\/(?:console|node|admin|viewer|manager|contributor)\/([^/?#]+)/);

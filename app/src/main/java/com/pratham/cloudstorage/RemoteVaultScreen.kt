@@ -117,8 +117,9 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
             }
 
             if (showQrCode && localShareCode.isNotBlank()) {
-                val localUsername = remember { NodeSecurity.getStoredUsername(prefs) ?: "admin" }
-                val localPassword = remember { NodeSecurity.getStoredPasswordPlain(prefs) ?: "" }
+                val authPrefs = remember { context.getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE) }
+                val localUsername = remember { NodeSecurity.getStoredUsername(authPrefs) ?: "admin" }
+                val localPassword = remember { NodeSecurity.getStoredPasswordPlain(authPrefs) ?: "" }
                 ShareQRCodeDialog(localShareCode, localUsername, localPassword, onDismiss = { showQrCode = false })
             }
             
@@ -156,8 +157,10 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
                                             if (c.isNotBlank()) {
                                                 viewModel.updateShareCode(c)
                                                 if (u.isNotBlank()) viewModel.updateUsername(u)
-                                                if (p.isNotBlank()) viewModel.updatePassword(p)
-                                                viewModel.connect()
+                                                if (p.isNotBlank()) {
+                                                    viewModel.updatePassword(p)
+                                                    viewModel.connect()
+                                                }
                                             } else {
                                                 viewModel.updateShareCode(result.contents)
                                             }
@@ -263,26 +266,21 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
             }
         }
 
-        // Error Snackbar
-        AnimatedVisibility(
-            visible = state is ConnectionState.Failed,
-            enter = slideInVertically { it },
-            exit = slideOutVertically { it },
-            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
-        ) {
-            if (state is ConnectionState.Failed) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = VaultTheme.BgSurface),
-                    border = BorderStroke(1.dp, VaultTheme.AccentRed)
-                ) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.ErrorOutline, null, tint = VaultTheme.AccentRed)
-                        Spacer(Modifier.width(12.dp))
-                        Text(state.reason, color = VaultTheme.TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        // Error Dialog
+        if (state is ConnectionState.Failed) {
+            AlertDialog(
+                onDismissRequest = { viewModel.disconnect() },
+                title = { Text("Connection Failed", color = VaultTheme.TextPrimary) },
+                text = { Text(state.reason, color = VaultTheme.TextMuted) },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.disconnect() }) {
+                        Text("Dismiss", color = VaultTheme.AccentBlue)
                     }
-                }
-            }
+                },
+                containerColor = VaultTheme.BgSurface,
+                titleContentColor = VaultTheme.TextPrimary,
+                textContentColor = VaultTheme.TextMuted
+            )
         }
 
         if (isConnecting) {
@@ -312,6 +310,10 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
                     }
                     Spacer(Modifier.height(32.dp))
                     Text("Establishing Secure P2P Link...", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Spacer(Modifier.height(24.dp))
+                    TextButton(onClick = { viewModel.disconnect() }) {
+                        Text("Cancel", color = VaultTheme.AccentBlue, fontSize = 16.sp)
+                    }
                 }
             }
         }
