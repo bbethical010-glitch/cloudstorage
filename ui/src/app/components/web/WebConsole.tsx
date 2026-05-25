@@ -428,18 +428,22 @@ export function WebConsole() {
   const getShareCode = () => {
     if (paramShareCode) return paramShareCode.toUpperCase();
 
-    const searchParams = new URLSearchParams(window.location.search);
-    const queryCode = searchParams.get('code') || searchParams.get('shareCode');
+    // Hash router uses query params after the hash
+    const hashStr = window.location.hash;
+    const hashParams = new URLSearchParams(hashStr.includes('?') ? hashStr.split('?')[1] : '');
+    const queryCode = hashParams.get('code') || hashParams.get('shareCode') || hashParams.get('nodeId');
     if (queryCode) return queryCode.toUpperCase();
 
     const path = window.location.pathname;
-    const hash = window.location.hash;
-
+    
     const pattern = /(?:node|console|admin|viewer|manager|contributor)\/([A-Z0-9]{5,20})/i;
     const pathMatch = path.match(pattern);
-    const hashMatch = hash.match(pattern);
+    const hashMatch = hashStr.match(pattern);
 
-    return (pathMatch?.[1] || hashMatch?.[1] || '').toUpperCase();
+    if (hashMatch) return hashMatch[1].toUpperCase();
+    if (pathMatch) return pathMatch[1].toUpperCase();
+
+    return '';
   };
 
   const getBaseUrl = () => '';
