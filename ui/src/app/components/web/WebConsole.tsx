@@ -487,8 +487,6 @@ export function WebConsole() {
       const token = sessionStorage.getItem('node_session_token') || localStorage.getItem('cloud_storage_token') || localStorage.getItem('cloud_storage_android_token') || '';
       url.searchParams.set('nodeId', shareCode);
       if (token) url.searchParams.set('token', token);
-    } else if (!isLocalSession && url.pathname.startsWith('/api/')) {
-      throw new Error('nodeId is required for relay requests');
     }
     return `${url.pathname}${url.search}${url.hash}`;
   }, [shareCode, isLocalSession]);
@@ -788,11 +786,6 @@ export function WebConsole() {
     const isCredentialAuthEndpoint = /^\/api\/auth\/(status|login|signup|verify)(?:[/?#]|$)/.test(endpoint);
 
     if (p2pState === 'fallback' && !isCredentialAuthEndpoint) {
-      if (!shareCode && !isLocalSession) {
-        console.error('[Relay] Cannot fallback — nodeId is null');
-        setIsNodeOffline(true);
-        throw new Error('nodeId is required for relay requests');
-      }
       if (shareCode) {
         await authenticateForRelay(shareCode);
       }
