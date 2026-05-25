@@ -1257,10 +1257,16 @@ class MainActivity : ComponentActivity() {
             isNodeRunning = false
             preferences.edit().putBoolean("node_was_running", false).apply()
         } else {
+            val uri = selectedUri
+            if (uri == null || !isUriPermissionValid(uri)) {
+                Toast.makeText(this, "Storage folder permission has been revoked. Please select the folder again.", Toast.LENGTH_LONG).show()
+                selectedUri = null
+                return
+            }
             android.util.Log.e("NODE_DEBUG", "Launching the engine on relay: $relayBaseUrl")
             val startIntent = Intent(this, ServerService::class.java).apply {
                 action = ServerService.ACTION_START_SERVER
-                putExtra(ServerService.EXTRA_URI, selectedUri.toString())
+                putExtra(ServerService.EXTRA_URI, uri.toString())
                 putExtra(ServerService.EXTRA_SHARE_CODE, shareCode)
                 putExtra(ServerService.EXTRA_RELAY_BASE_URL, relayBaseUrl)
             }

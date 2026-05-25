@@ -200,6 +200,17 @@ class ServerService : Service() {
                 // Fix 3: Guard against missing or revoked URI
                 if (uri == null) {
                     Log.e("ServerService", "Cannot start node: no valid storage folder selected")
+                    createNotificationChannel()
+                    val fallbackNotification = NotificationCompat.Builder(this, CHANNEL_ID)
+                        .setSmallIcon(android.R.drawable.stat_sys_upload)
+                        .setContentTitle("Easy Storage Cloud")
+                        .setContentText("Cannot start: no storage folder selected")
+                        .build()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        startForeground(1, fallbackNotification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                    } else {
+                        startForeground(1, fallbackNotification)
+                    }
                     stopSelf()
                     return START_NOT_STICKY
                 }
@@ -209,11 +220,33 @@ class ServerService : Service() {
                     }
                     if (!hasPermission) {
                         Log.e("ServerService", "URI permission revoked for $uri")
+                        createNotificationChannel()
+                        val fallbackNotification = NotificationCompat.Builder(this, CHANNEL_ID)
+                            .setSmallIcon(android.R.drawable.stat_sys_upload)
+                            .setContentTitle("Easy Storage Cloud")
+                            .setContentText("Cannot start: storage permission revoked")
+                            .build()
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            startForeground(1, fallbackNotification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                        } else {
+                            startForeground(1, fallbackNotification)
+                        }
                         stopSelf()
                         return START_NOT_STICKY
                     }
                 } catch (e: Exception) {
                     Log.e("ServerService", "Invalid URI: $uri", e)
+                    createNotificationChannel()
+                    val fallbackNotification = NotificationCompat.Builder(this, CHANNEL_ID)
+                        .setSmallIcon(android.R.drawable.stat_sys_upload)
+                        .setContentTitle("Easy Storage Cloud")
+                        .setContentText("Cannot start: invalid storage configuration")
+                        .build()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        startForeground(1, fallbackNotification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                    } else {
+                        startForeground(1, fallbackNotification)
+                    }
                     stopSelf()
                     return START_NOT_STICKY
                 }
@@ -247,7 +280,11 @@ class ServerService : Service() {
             .setOngoing(true)
             .build()
 
-        startForeground(1, notification)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(1, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            startForeground(1, notification)
+        }
         startKtorServer(rootUri, shareCode, relayBaseUrl, consolePassword)
         startRelayTunnel(relayBaseUrl, shareCode, rootUri)
 
