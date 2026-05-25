@@ -138,7 +138,7 @@ function Main() {
           let nodeId = new URLSearchParams(hashString).get('nodeId') || '';
           
           if (!nodeId) {
-            const match = window.location.hash.match(/\/(?:console|node)\/([^/?#]+)/);
+            const match = window.location.hash.match(/\/(?:console|node|admin|viewer|manager|contributor)\/([^/?#]+)/);
             if (match) {
               nodeId = match[1];
             }
@@ -477,7 +477,7 @@ function Main() {
         const hashString = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
         nodeId = new URLSearchParams(hashString).get('nodeId') || '';
         if (!nodeId) {
-          const match = window.location.hash.match(/\/(?:console|node)\/([^/?#]+)/);
+          const match = window.location.hash.match(/\/(?:console|node|admin|viewer|manager|contributor)\/([^/?#]+)/);
           if (match) {
             nodeId = match[1];
           }

@@ -69,6 +69,8 @@ declare global {
       changePeerRole?(browserId: string, role: string): void;
       onWebAppReady?(): void;
       toggleTheme?(isDark: boolean): void;
+      openBatterySettings?(): void;
+      openNotificationSettings?(): void;
     };
     updateWebState?: (stateJson: string) => void;
     onPeerEvent?: (eventJson: string) => void;
@@ -154,5 +156,13 @@ export const androidBridge = {
 
   toggleTheme: (isDark: boolean) => {
     if (window.Android?.toggleTheme) window.Android.toggleTheme(isDark);
+  },
+
+  openBatterySettings: () => {
+    if (window.Android?.openBatterySettings) window.Android.openBatterySettings();
+  },
+
+  openNotificationSettings: () => {
+    if (window.Android?.openNotificationSettings) window.Android.openNotificationSettings();
   }
 };

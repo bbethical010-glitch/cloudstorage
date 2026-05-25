@@ -435,8 +435,7 @@ export function WebConsole() {
     const path = window.location.pathname;
     const hash = window.location.hash;
 
-    // Improved regex to handle /console/ and #/console/ patterns without requiring a leading slash
-    const pattern = /(?:node|console)\/([A-Z0-9]{5,20})/i;
+    const pattern = /(?:node|console|admin|viewer|manager|contributor)\/([A-Z0-9]{5,20})/i;
     const pathMatch = path.match(pattern);
     const hashMatch = hash.match(pattern);
 

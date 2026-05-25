@@ -104,8 +104,14 @@ export function AndroidSettings() {
       title: "General",
       items: [
         { icon: Monitor, label: "App Theme", value: settings.theme, onClick: () => toggleSetting('theme', ['Dark', 'Light']) },
-        { icon: ActivityIcon, label: "Background Service Mode", value: settings.bgMode, onClick: () => toggleSetting('bgMode', ['Optimized', 'Unrestricted']) },
-        { icon: Bell, label: "Notification Preferences", value: settings.notifications, onClick: () => toggleSetting('notifications', ['All Alerts', 'None']) },
+        { icon: ActivityIcon, label: "Background Service Mode", value: settings.bgMode, onClick: () => {
+          toggleSetting('bgMode', ['Optimized', 'Unrestricted']);
+          androidBridge.openBatterySettings();
+        }},
+        { icon: Bell, label: "Notification Preferences", value: settings.notifications, onClick: () => {
+          toggleSetting('notifications', ['All Alerts', 'None']);
+          androidBridge.openNotificationSettings();
+        }},
       ]
     },
     {
@@ -316,6 +322,12 @@ export function AndroidSettings() {
 
         <Button 
           variant="ghost" 
+          onClick={() => {
+            if (appState?.node?.isRunning) {
+              androidBridge.toggleNode();
+            }
+            navigate('/');
+          }}
           className="w-full text-[#EF4444] hover:text-[#EF4444] hover:bg-[#EF4444]/5 h-14 rounded-2xl flex gap-3 font-bold"
         >
           <LogOut className="w-5 h-5" />
