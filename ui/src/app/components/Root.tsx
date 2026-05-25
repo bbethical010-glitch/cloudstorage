@@ -8,7 +8,8 @@ export function Root() {
 
   useEffect(() => {
     if (!window.Android) {
-      if (!location.pathname.startsWith("/console") && !location.pathname.startsWith("/node")) {
+      const validWebPaths = /^\/(console|node|viewer|manager|contributor|admin)/.test(location.pathname);
+      if (!validWebPaths) {
         navigate("/console", { replace: true });
       }
     } else {
