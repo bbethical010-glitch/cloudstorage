@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import { useParams } from "react-router";
+import { useParams, useNavigate, useLocation } from "react-router";
 import { useWebRTC, type P2PConnectionState } from '../../hooks/useWebRTC';
 import type { P2PResponse } from '../../hooks/p2pTransport';
 import { motion, AnimatePresence } from "motion/react";
@@ -58,7 +58,7 @@ import { Progress } from "../ui/progress";
 import { Badge } from "../ui/badge";
 import { Separator } from "../ui/separator";
 import { ScrollArea } from "../ui/scroll-area";
-import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
+import { Panel, PanelGroup, PanelResizeHandle, type ImperativePanelHandle } from "react-resizable-panels";
 import { toast } from "sonner";
 import {
   DropdownMenu,
@@ -68,6 +68,9 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { PreviewModal } from "./PreviewModal";
+import { NodeOfflineOverlay } from "./NodeOfflineOverlay";
+import { CreateFolderModal, RenameModal } from "./FolderModals";
+import { EmptyFolderState, EmptySearchState } from "./EmptyStates";
 import { uploadManager, type UploadStatus } from "../../lib/upload/UploadManager";
 import "../../../styles/console.css";
 import "../../../styles/animated-inputs.css";
@@ -401,7 +404,10 @@ export function WebConsole() {
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareConfig, setShareConfig] = useState({ expiry: '24h', readOnly: true });
   const [deleteCandidate, setDeleteCandidate] = useState<FileNode | null>(null);
+  const sidebarPanelRef = useRef<ImperativePanelHandle>(null);
   const [skipDeleteConfirm, setSkipDeleteConfirm] = useState(() => localStorage.getItem('cloud_storage_skip_delete_confirm') === 'true');
+  const [renameCandidate, setRenameCandidate] = useState<FileNode | null>(null);
+  const [isCreateFolderOpen, setIsCreateFolderOpen] = useState(false);
   const [bulkAction, setBulkAction] = useState<{ type: 'move' | 'delete', items: FileNode[] } | null>(null);
   const [terminalLogs, setTerminalLogs] = useState<{ id: string; msg: string; type: 'sys' | 'net' | 'io'; timestamp: string }[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -415,6 +421,9 @@ export function WebConsole() {
   }, []);
 
   const { shareCode: paramShareCode } = useParams<{ shareCode: string }>();
+
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const getShareCode = () => {
     if (paramShareCode) return paramShareCode.toUpperCase();
@@ -605,7 +614,11 @@ export function WebConsole() {
               const roleRes = await fetch(buildApiUrl('/api/auth/me'), { headers: getHeaders() });
               if (roleRes.ok) {
                 const roleData = await roleRes.json();
-                setUserRole(roleData.role || 'viewer');
+                const fetchedRole = roleData.role || 'viewer';
+                setUserRole(fetchedRole);
+                if (location.pathname.startsWith('/console/')) {
+                  navigate(`/${fetchedRole}/${shareCode}`, { replace: true });
+                }
               }
             } catch (roleErr) {
               console.error("Failed to fetch user role", roleErr);
@@ -653,7 +666,7 @@ export function WebConsole() {
               <Folder className="w-4 h-4 mr-2" /> Upload Folder
               <input type="file" style={{ display: 'none' }} disabled={isNodeOffline} multiple {...{ webkitdirectory: "true", directory: "true" } as any} onChange={(e) => { handleUpload(e as any); setIsMobileMenuOpen(false); }} />
             </label>
-            <button className="sidebar-btn sidebar-btn-ghost" disabled={isNodeOffline} onClick={() => { handleCreateFolder(); setIsMobileMenuOpen(false); }}>
+            <button className="sidebar-btn sidebar-btn-ghost" disabled={isNodeOffline} onClick={() => { setIsCreateFolderOpen(true); setIsMobileMenuOpen(false); }}>
               <Plus className="w-4 h-4" /> New Folder
             </button>
           </>
@@ -1053,8 +1066,7 @@ export function WebConsole() {
     return new Date(ms).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
-  const handleCreateFolder = async () => {
-    const name = prompt("Folder Name:");
+  const executeCreateFolder = async (name: string) => {
     if (!name) return;
     const formData = new URLSearchParams();
     formData.append("path", currentPath);
@@ -1593,8 +1605,7 @@ export function WebConsole() {
     clearSelection();
   };
 
-  const handleRename = async (file: FileNode) => {
-    const newName = prompt("Enter new filename:", file.name);
+  const executeRename = async (file: FileNode, newName: string) => {
     if (!newName || newName === file.name) return;
     const formData = new URLSearchParams();
     formData.append("path", currentPath);
@@ -1607,7 +1618,7 @@ export function WebConsole() {
         body: formData.toString()
       });
       if (res.ok) {
-        toast.success("File renamed");
+        toast.success("Renamed successfully");
         if (selectedFile?.id === file.id) setSelectedFile({ ...file, name: newName });
         loadFiles(currentPath);
       } else {
@@ -1825,7 +1836,16 @@ export function WebConsole() {
       {/* ═══════════ TOPBAR — spans full width ═══════════ */}
       <header className="topbar">
         <div className="topbar-logo-section">
-          <button className="mobile-menu-btn" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}>
+          <button className="mobile-menu-btn md:hidden" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}>
+            <Menu className="w-5 h-5" />
+          </button>
+          <button className="mobile-menu-btn hidden md:flex" onClick={() => {
+            const panel = sidebarPanelRef.current;
+            if (panel) {
+              if (panel.isExpanded()) panel.collapse();
+              else panel.expand();
+            }
+          }}>
             <Menu className="w-5 h-5" />
           </button>
           <div className="topbar-logo">
@@ -1901,13 +1921,19 @@ export function WebConsole() {
           )}
         </AnimatePresence>
 
-        <div className="console-layout">
-          {/* ═══════════ LEFT SIDEBAR — fixed width ═══════════ */}
-          <aside className="sidebar">
-            <SidebarContent />
-          </aside>
+        <div className="console-layout" style={{ width: "100%", height: "100%", display: "flex", overflow: "hidden" }}>
+          <PanelGroup direction="horizontal" autoSaveId="console-panels">
+            {/* ═══════════ LEFT SIDEBAR — resizable ═══════════ */}
+            <Panel ref={sidebarPanelRef} collapsible defaultSize={20} minSize={15} maxSize={30} className="hidden md:block">
+              <aside className="sidebar" style={{ width: '100%', height: '100%', borderRight: 'none' }}>
+                <SidebarContent />
+              </aside>
+            </Panel>
+            
+            <PanelResizeHandle className="w-1 bg-transparent hover:bg-[#374151] active:bg-[#3B82F6] transition-colors cursor-col-resize hidden md:block" />
 
-          {/* ═══════════ CENTER FILE PANEL — flexible area ═══════════ */}
+            {/* ═══════════ CENTER FILE PANEL — resizable ═══════════ */}
+            <Panel defaultSize={60} minSize={40}>
           <main
             className="file-panel"
             onDragOver={(e) => {
@@ -2130,11 +2156,11 @@ export function WebConsole() {
                 ))}
               </div>
             ) : filteredAndSortedFiles.length === 0 && !isRefreshing ? (
-              <div className="empty-files-state">
-                <Cloud />
-                <h3>{searchQuery ? "No matches found" : "Nothing here yet"}</h3>
-                <p>{searchQuery ? "Try adjusting your search to find what you're looking for." : "Upload files or create folders. Drag and drop works anywhere."}</p>
-              </div>
+              searchQuery ? (
+                <EmptySearchState query={searchQuery} />
+              ) : (
+                <EmptyFolderState onUpload={userRole !== 'viewer' ? () => fileInputRef.current?.click() : undefined} />
+              )
             ) : viewMode === "list" ? (
               <table className="file-table">
                 <thead>
@@ -2393,16 +2419,20 @@ export function WebConsole() {
               </motion.div>
             )}
           </AnimatePresence>
-        </main>
+          </main>
+            </Panel>
 
-        {/* ═══════════ RIGHT PREVIEW PANEL — fixed 300px ═══════════ */}
-        <aside className="preview-panel">
+            <PanelResizeHandle className="w-1 bg-transparent hover:bg-[#374151] active:bg-[#3B82F6] transition-colors cursor-col-resize hidden md:block" />
+
+            {/* ═══════════ RIGHT PREVIEW PANEL — resizable ═══════════ */}
+            <Panel defaultSize={20} minSize={15} maxSize={35} className="hidden md:block">
+              <aside className="preview-panel" style={{ width: '100%', height: '100%', borderLeft: 'none' }}>
           <PreviewModal
             selectedFile={selectedFile}
             currentPath={currentPath}
             apiFetch={apiFetch}
             onClose={() => setSelectedFile(null)}
-            onRename={handleRename}
+            onRename={setRenameCandidate}
             onShare={() => setShowShareModal(true)}
             onMove={(file) => {
               const dest = prompt("Enter destination folder path (e.g. Documents):");
@@ -2419,8 +2449,10 @@ export function WebConsole() {
             getAuthenticatedUrl={getAuthenticatedUrl}
             userRole={userRole}
           />
-        </aside>
-      </div>
+              </aside>
+            </Panel>
+          </PanelGroup>
+        </div>
     </div>
   )}
 </AnimatePresence>

@@ -127,9 +127,7 @@ export function AndroidSettings() {
         { icon: Shield, label: "Reset Node Password", onClick: () => {
              androidBridge.resetNodePassword();
              toast.success("Password reset! Set a new one on your next connection.");
-        }},
-        { icon: Shield, label: "Security Settings", value: "Standard", onClick: () => toast.info("Advanced Security modules are under construction") },
-        { icon: Shield, label: "Node Visibility", value: "Encrypted", onClick: () => toast.info("Custom Node Visibility is under construction") },
+        }}
 
       ]
     }
@@ -207,8 +205,8 @@ export function AndroidSettings() {
                   </div>
                 </motion.div>
               ) : (
-                <div className="bg-[#0B1220] border border-[#374151] rounded-xl p-3">
-                  <span className="text-[11px] font-mono text-[#2563EB] break-all">
+                <div className="bg-[#0B1220] border border-[#374151] rounded-xl p-3 overflow-x-auto whitespace-nowrap scrollbar-hide">
+                  <span className="text-[11px] font-mono text-[#2563EB]">
                     {appState?.node?.relayBaseUrl || "No relay configured"}
                   </span>
                 </div>

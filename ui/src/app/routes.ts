@@ -20,6 +20,10 @@ export const router = createHashRouter([
       { path: "console", Component: WebConsole },
       { path: "console/:shareCode", Component: WebConsole },
       { path: "node/:shareCode", Component: WebConsole },
+      { path: "admin/:shareCode", Component: WebConsole },
+      { path: "manager/:shareCode", Component: WebConsole },
+      { path: "contributor/:shareCode", Component: WebConsole },
+      { path: "viewer/:shareCode", Component: WebConsole },
     ],
   },
 ]);
