@@ -2472,7 +2472,7 @@ export function WebConsole() {
                   apiFetch={apiFetch}
                   onClose={() => setSelectedFile(null)}
                   onRename={setRenameCandidate}
-                  onShare={handleShare}
+                  onShare={() => setShowShareModal(true)}
                   onMove={setMoveCandidate}
                   onDelete={setDeleteCandidate}
                   formatSize={formatSize}
