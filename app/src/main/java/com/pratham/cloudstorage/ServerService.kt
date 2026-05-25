@@ -893,16 +893,18 @@ class ServerService : Service() {
 
                                 val fileSize = targetFile.length()
                                 val rangeHeader = call.request.headers[HttpHeaders.Range]
+                                val isDownload = call.request.queryParameters["download"] == "true"
+                                val disposition = if (isDownload) "attachment" else "inline"
 
                                 if (rangeHeader != null) {
-                                    serveRangeRequest(call, targetFile, mimeType, fileSize, rangeHeader)
+                                    serveRangeRequest(call, targetFile, mimeType, fileSize, rangeHeader, disposition)
                                 } else {
                                     call.response.header(HttpHeaders.ContentType, mimeType)
                                     call.response.header(HttpHeaders.ContentLength, fileSize.toString())
                                     call.response.header(HttpHeaders.AcceptRanges, "bytes")
                                     call.response.header(
                                         HttpHeaders.ContentDisposition,
-                                        "inline; filename=\"${targetFile.name ?: "file"}\""
+                                        "$disposition; filename=\"${targetFile.name ?: "file"}\""
                                     )
 
                                     call.respondOutputStream(
@@ -2497,7 +2499,8 @@ class ServerService : Service() {
         file: DocumentFile,
         mimeType: String,
         fileSize: Long,
-        rangeHeader: String
+        rangeHeader: String,
+        disposition: String = "inline"
     ) {
         val range = rangeHeader.removePrefix("bytes=").split("-", limit = 2)
         val start = range.getOrNull(0)?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
@@ -2513,6 +2516,7 @@ class ServerService : Service() {
 
         call.response.header(HttpHeaders.ContentType, mimeType)
         call.response.header(HttpHeaders.ContentLength, contentLength.toString())
+        call.response.header(HttpHeaders.ContentDisposition, "$disposition; filename=\"${file.name ?: "file"}\"")
         call.response.header(HttpHeaders.ContentRange, "bytes $start-$end/$fileSize")
         call.response.header(HttpHeaders.AcceptRanges, "bytes")
 

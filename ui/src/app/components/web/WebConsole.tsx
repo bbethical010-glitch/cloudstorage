@@ -49,7 +49,8 @@ import {
   Linkedin,
   Youtube,
   FolderDown,
-  FolderX
+  FolderX,
+  Eye
 } from "lucide-react";
 import { Card } from "../ui/card";
 import { Button } from "../ui/button";
@@ -1505,7 +1506,7 @@ export function WebConsole() {
   const handleDownload = async (file: FileNode) => {
     const endpoint = file.isDirectory
       ? `/api/download-folder?path=${encodeURIComponent(file.path || file.name)}`
-      : `/api/file-content?path=${encodeURIComponent(file.path || file.name)}`;
+      : `/api/file-content?path=${encodeURIComponent(file.path || file.name)}&download=true`;
 
     const url = getAuthenticatedUrl(endpoint);
     const a = document.createElement('a');
@@ -2280,6 +2281,9 @@ export function WebConsole() {
                                 </button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end" className="bg-[#111827] border-[#1F2937] text-[#E5E7EB] w-52" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
+                                <DropdownMenuItem className="gap-2 text-xs" onClick={(e: React.MouseEvent) => { e.stopPropagation(); setSelectedFile(file); }}>
+                                  <Eye className="w-3.5 h-3.5" /> Preview
+                                </DropdownMenuItem>
                                 {/* Download */}
                                 <DropdownMenuItem className="gap-2 text-xs" onClick={(e: React.MouseEvent) => { e.stopPropagation(); handleDownload(file); }}>
                                   <Download className="w-3.5 h-3.5" /> {file.isDirectory ? "Download as ZIP" : "Download"}
@@ -2451,6 +2455,36 @@ export function WebConsole() {
               </aside>
             </Panel>
           </PanelGroup>
+
+          {/* Mobile Preview Overlay */}
+          <AnimatePresence>
+            {selectedFile && (
+              <motion.div
+                initial={{ opacity: 0, y: '100%' }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: '100%' }}
+                transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+                className="fixed inset-0 z-50 bg-[#0B1220] md:hidden"
+              >
+                <PreviewModal
+                  selectedFile={selectedFile}
+                  currentPath={currentPath}
+                  apiFetch={apiFetch}
+                  onClose={() => setSelectedFile(null)}
+                  onRename={setRenameCandidate}
+                  onShare={handleShare}
+                  onMove={setMoveCandidate}
+                  onDelete={setDeleteCandidate}
+                  formatSize={formatSize}
+                  formatDate={formatDate}
+                  getFileIcon={getFileIcon}
+                  connectionMode={connectionMode}
+                  getAuthenticatedUrl={getAuthenticatedUrl}
+                  userRole={userRole}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
     </div>
   )}

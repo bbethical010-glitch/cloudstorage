@@ -236,7 +236,7 @@ export function PreviewModal({
       toast.info("Preparing direct download...");
       let downloadUrl = selectedFile.isDirectory
         ? `/api/download-folder?path=${encodeURIComponent(selectedFile.path || selectedFile.name)}`
-        : buildFileContentEndpoint(selectedFile);
+        : `${buildFileContentEndpoint(selectedFile)}&download=true`;
       if (getAuthUrlRef.current) {
         downloadUrl = getAuthUrlRef.current(downloadUrl);
       } else {
