@@ -8,6 +8,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -48,6 +50,20 @@ fun RemoteVaultScreen(
     modifier: Modifier = Modifier
 ) {
     val connectionState by viewModel.connectionState.collectAsState()
+    var showSuccessAnim by remember { mutableStateOf(false) }
+    var hasShownSuccess by remember { mutableStateOf(false) }
+    
+    LaunchedEffect(connectionState) {
+        if (connectionState is ConnectionState.Connected && !hasShownSuccess) {
+            showSuccessAnim = true
+            hasShownSuccess = true
+            kotlinx.coroutines.delay(2500)
+            showSuccessAnim = false
+        } else if (connectionState !is ConnectionState.Connected) {
+            hasShownSuccess = false
+            showSuccessAnim = false
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize().background(VaultTheme.BgDeep)) {
         when (val state = connectionState) {
@@ -58,8 +74,43 @@ fun RemoteVaultScreen(
                 ConnectScreen(viewModel, state)
             }
             is ConnectionState.Connected -> {
-                FileExplorerScreen(viewModel, state.peerInfo)
+                AnimatedContent(
+                    targetState = showSuccessAnim,
+                    transitionSpec = {
+                        fadeIn(tween(500)) togetherWith fadeOut(tween(500))
+                    }
+                ) { isSuccess ->
+                    if (isSuccess) {
+                        ConnectionSuccessScreen(state.peerInfo)
+                    } else {
+                        FileExplorerScreen(viewModel, state.peerInfo)
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun ConnectionSuccessScreen(peerInfo: VaultPeerInfo) {
+    val infiniteTransition = rememberInfiniteTransition()
+    val scale by infiniteTransition.animateFloat(0.8f, 1.2f, infiniteRepeatable(tween(1000), RepeatMode.Reverse))
+    val alpha by infiniteTransition.animateFloat(0.5f, 0f, infiniteRepeatable(tween(1000)))
+    
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(200.dp)) {
+            drawCircle(color = VaultTheme.AccentGreen.copy(alpha = alpha), radius = size.width / 2 * scale)
+            drawCircle(color = VaultTheme.AccentGreen.copy(alpha = alpha * 0.5f), radius = size.width / 2 * (scale * 1.5f))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.zIndex(2f)) {
+            Box(Modifier.size(80.dp).clip(CircleShape).background(VaultTheme.AccentGreen), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(48.dp))
+            }
+            Spacer(Modifier.height(24.dp))
+            Text("Connected!", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Spacer(Modifier.height(8.dp))
+            Text("Secure P2P link established with", fontSize = 14.sp, color = VaultTheme.TextMuted)
+            Text(peerInfo.name, fontSize = 18.sp, color = VaultTheme.AccentBlue, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -370,21 +421,16 @@ private fun RadarBackground() {
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
-// SCREEN 2: FILE EXPLORER
+// SCREEN 2: FILE EXPLORER (AIRDROP STYLE)
 // ═════════════════════════════════════════════════════════════════════════════
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FileExplorerScreen(viewModel: RemoteVaultViewModel, peerInfo: VaultPeerInfo) {
     val files by viewModel.filteredAndSortedFiles.collectAsState()
-    val searchQuery by viewModel.searchQuery.collectAsState()
-    val sortMode by viewModel.sortMode.collectAsState()
     val currentPath by viewModel.currentPath.collectAsState()
-    val storageInfo by viewModel.storageInfo.collectAsState()
     val selectedFiles by viewModel.selectedFiles.collectAsState()
-    val isSelectionMode by viewModel.isSelectionMode.collectAsState()
-
-    var showSearch by remember { mutableStateOf(false) }
-    var showSort by remember { mutableStateOf(false) }
+    val activeTransfers by TransferManager.transferItems.collectAsState(initial = emptyMap())
+    
     var showDisconnect by remember { mutableStateOf(false) }
     var detailFile by remember { mutableStateOf<RemoteFile?>(null) }
     
@@ -400,147 +446,99 @@ private fun FileExplorerScreen(viewModel: RemoteVaultViewModel, peerInfo: VaultP
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             // Top App Bar
-            Column(Modifier.background(VaultTheme.BgSurface)) {
-                Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { if (currentPath.isNotEmpty()) viewModel.navigateTo(currentPath.substringBeforeLast("/", "")) }) {
+            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (currentPath.isNotEmpty()) {
+                    IconButton(onClick = { viewModel.navigateTo(currentPath.substringBeforeLast("/", "")) }) {
                         Icon(Icons.Rounded.ArrowBack, null, tint = VaultTheme.TextPrimary)
                     }
+                } else {
+                    Spacer(Modifier.width(48.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = { showDisconnect = true }) { Icon(Icons.Rounded.PowerSettingsNew, null, tint = VaultTheme.AccentRed) }
+            }
+            
+            // Device Radar (Airdrop Style Header)
+            Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+                // Background Radar
+                val inf = rememberInfiniteTransition()
+                val r1 by inf.animateFloat(0.5f, 1f, infiniteRepeatable(tween(2000), RepeatMode.Restart))
+                val a1 by inf.animateFloat(0.3f, 0f, infiniteRepeatable(tween(2000), RepeatMode.Restart))
+                Canvas(Modifier.fillMaxSize()) {
+                    val center = Offset(size.width / 2, size.height / 2)
+                    drawCircle(color = VaultTheme.AccentBlue.copy(alpha = a1), radius = 100.dp.toPx() * r1, center = center)
+                    drawCircle(color = VaultTheme.AccentBlue.copy(alpha = a1 * 0.5f), radius = 140.dp.toPx() * r1, center = center)
+                }
+                
+                // Active Transfer Animations (Flying Files)
+                if (activeTransfers.isNotEmpty()) {
+                    activeTransfers.values.forEach { transfer ->
+                        FlyingFileAnimation(isUpload = !transfer.isDownload)
+                    }
+                }
+                
+                // Peer Avatar
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.zIndex(2f)) {
+                    Box(Modifier.size(80.dp).clip(CircleShape).background(VaultTheme.BgCard).border(2.dp, VaultTheme.AccentBlue, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Smartphone, null, modifier = Modifier.size(40.dp), tint = VaultTheme.AccentBlue)
+                        // Online badge
+                        Box(Modifier.align(Alignment.BottomEnd).padding(4.dp).size(12.dp).clip(CircleShape).background(VaultTheme.AccentGreen))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(peerInfo.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Nearby · ${peerInfo.latencyMs}ms", fontSize = 12.sp, color = VaultTheme.AccentGreen, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // Bottom Sheet / File Grid
+            Surface(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                color = VaultTheme.BgSurface,
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                shadowElevation = 8.dp
+            ) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                    // Header inside sheet
+                    Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (currentPath.isEmpty()) "Remote Files" else currentPath.substringAfterLast("/"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { uploadLauncher.launch("*/*") }) {
+                            Icon(Icons.Rounded.Add, null, tint = VaultTheme.AccentBlue, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Send File", color = VaultTheme.AccentBlue, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     
-                    AnimatedContent(targetState = showSearch) { searching ->
-                        if (searching) {
-                            OutlinedTextField(
-                                value = searchQuery, onValueChange = { viewModel.updateSearchQuery(it) },
-                                modifier = Modifier.weight(1f).height(48.dp).padding(horizontal = 8.dp),
-                                textStyle = TextStyle(color = VaultTheme.TextPrimary, fontSize = 14.sp),
-                                leadingIcon = { Icon(Icons.Rounded.Search, null, tint = VaultTheme.TextMuted) },
-                                trailingIcon = { if (searchQuery.isNotEmpty()) IconButton({ viewModel.updateSearchQuery("") }) { Icon(Icons.Rounded.Close, null, tint = VaultTheme.TextMuted) } },
-                                singleLine = true,
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = VaultTheme.BgCard, unfocusedContainerColor = VaultTheme.BgCard,
-                                    focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent
-                                )
-                            )
-                        } else {
-                            Text("Remote Vault", fontSize = 18.sp, color = VaultTheme.TextPrimary, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                    if (files.isEmpty()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(64.dp), tint = VaultTheme.TextHint.copy(alpha = 0.5f))
+                                Spacer(Modifier.height(16.dp))
+                                Text("This folder is empty.", color = VaultTheme.TextMuted, fontSize = 14.sp)
+                            }
                         }
-                    }
-
-                    if (!showSearch) {
-                        IconButton(onClick = { showSearch = true }) { Icon(Icons.Rounded.Search, null, tint = VaultTheme.TextPrimary) }
                     } else {
-                        IconButton(onClick = { showSearch = false; viewModel.updateSearchQuery("") }) { Icon(Icons.Rounded.Close, null, tint = VaultTheme.TextPrimary) }
-                    }
-                    IconButton(onClick = { showSort = true }) { Icon(Icons.Rounded.Sort, null, tint = VaultTheme.TextPrimary) }
-                    IconButton(onClick = { uploadLauncher.launch("*/*") }) {
-                        Icon(Icons.Rounded.Upload, null, tint = VaultTheme.AccentBlue)
-                    }
-                    IconButton(onClick = { showDisconnect = true }) { Icon(Icons.Rounded.LinkOff, null, tint = VaultTheme.AccentRed) }
-                }
-                Divider(color = VaultTheme.BorderDefault, thickness = 1.dp)
-            }
-
-            // Status Strip
-            Row(Modifier.fillMaxWidth().height(32.dp).background(VaultTheme.BgPrimary).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(VaultTheme.AccentGreen))
-                Spacer(Modifier.width(8.dp))
-                Text("Connected · ${peerInfo.name}", fontSize = 12.sp, color = VaultTheme.TextMuted, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily, modifier = Modifier.weight(1f))
-                Text("${peerInfo.latencyMs}ms", fontSize = 12.sp, color = VaultTheme.AccentGreen, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
-            }
-
-            // Storage Analytics Bar
-            if (storageInfo != null && storageInfo!!.total > 0) {
-                Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = VaultTheme.BgSurface), shape = RoundedCornerShape(12.dp)) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text("Storage Usage", fontSize = 10.sp, color = VaultTheme.TextHint)
-                        Spacer(Modifier.height(8.dp))
-                        val progress = (storageInfo!!.used.toFloat() / storageInfo!!.total).coerceIn(0f, 1f)
-                        LinearProgressIndicator(progress, Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)), color = VaultTheme.AccentBlue, trackColor = VaultTheme.BorderDefault)
-                        Spacer(Modifier.height(6.dp))
-                        Row(Modifier.fillMaxWidth()) {
-                            Text("${fmtSize(storageInfo!!.used)} used of ${fmtSize(storageInfo!!.free)} free", fontSize = 12.sp, color = VaultTheme.TextMuted, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
-                            Spacer(Modifier.weight(1f))
-                            Text("${(progress * 100).toInt()}%", fontSize = 12.sp, color = VaultTheme.TextMuted, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
-                        }
-                    }
-                }
-            }
-
-            // Breadcrumbs
-            LazyRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                val parts = currentPath.split("/").filter { it.isNotBlank() }
-                item {
-                    FilterChip(
-                        selected = parts.isEmpty(), onClick = { viewModel.navigateTo("") },
-                        label = { Text("Home") }, colors = FilterChipDefaults.filterChipColors(containerColor = VaultTheme.BgCard, selectedContainerColor = VaultTheme.BgCard)
-                    )
-                }
-                items(parts.size) { i ->
-                    Text("/", color = VaultTheme.TextHint, modifier = Modifier.padding(horizontal = 4.dp))
-                    FilterChip(
-                        selected = i == parts.lastIndex, onClick = { viewModel.navigateTo(parts.take(i + 1).joinToString("/")) },
-                        label = { Text(parts[i]) }, colors = FilterChipDefaults.filterChipColors(containerColor = VaultTheme.BgCard, selectedContainerColor = VaultTheme.BgCard)
-                    )
-                }
-            }
-
-            // File List
-            if (files.isEmpty() && searchQuery.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Rounded.Folder, null, tint = VaultTheme.TextHint.copy(alpha = 0.5f), modifier = Modifier.size(64.dp))
-                        Spacer(Modifier.height(16.dp))
-                        Text("This folder is empty", fontSize = 16.sp, color = Color.White)
-                        Text("No files found in this directory", fontSize = 13.sp, color = VaultTheme.TextMuted)
-                    }
-                }
-            } else {
-                LazyColumn(Modifier.weight(1f).padding(top = 8.dp), contentPadding = PaddingValues(bottom = 100.dp)) {
-                    items(files, key = { it.path }) { file ->
-                        FileCard(
-                            file = file,
-                            isSelected = selectedFiles.contains(file.path),
-                            isSelectionMode = isSelectionMode,
-                            onClick = { if (isSelectionMode) viewModel.toggleFileSelection(file.path) else if (file.isDirectory) viewModel.navigateTo(file.path) else detailFile = file },
-                            onLongClick = { if (!file.isDirectory) { viewModel.enterSelectionMode(); viewModel.toggleFileSelection(file.path) } }
-                        )
-                    }
-                }
-            }
-        }
-
-        // SelectionBar Overlay
-        AnimatedVisibility(visible = isSelectionMode, enter = slideInVertically { it }, exit = slideOutVertically { it }, modifier = Modifier.align(Alignment.BottomCenter)) {
-            SelectionBar(selectedFiles.size, { viewModel.selectAll() }, { viewModel.clearSelection() }, { viewModel.downloadSelected() })
-        }
-
-        // Upload FAB
-        AnimatedVisibility(visible = !isSelectionMode, enter = scaleIn(), exit = scaleOut(), modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 80.dp)) {
-            ExtendedFloatingActionButton(
-                onClick = { uploadLauncher.launch("*/*") },
-                containerColor = VaultTheme.AccentBlue,
-                contentColor = Color.White,
-                icon = { Icon(Icons.Rounded.CloudUpload, contentDescription = "Upload") },
-                text = { Text("Upload", fontWeight = FontWeight.Bold) },
-                shape = RoundedCornerShape(16.dp)
-            )
-        }
-
-        // Bottom Sheets
-        if (showSort) {
-            ModalBottomSheet(onDismissRequest = { showSort = false }, containerColor = VaultTheme.BgSurface) {
-                Column(Modifier.padding(16.dp)) {
-                    val opts = listOf("Name A→Z" to SortMode.NAME_ASC, "Name Z→A" to SortMode.NAME_DESC, "Smallest first" to SortMode.SIZE_ASC, "Largest first" to SortMode.SIZE_DESC, "Most recent" to SortMode.DATE_DESC)
-                    opts.forEach { (label, mode) ->
-                        Row(Modifier.fillMaxWidth().clickable { viewModel.setSortMode(mode); showSort = false }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = sortMode == mode, onClick = null)
-                            Spacer(Modifier.width(16.dp))
-                            Text(label, color = VaultTheme.TextPrimary)
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 100.dp),
+                            contentPadding = PaddingValues(bottom = 100.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            items(files) { file ->
+                                AirdropFileCard(
+                                    file = file,
+                                    isSelected = selectedFiles.contains(file.path),
+                                    onClick = { if (file.isDirectory) viewModel.navigateTo(file.path) else detailFile = file }
+                                )
+                            }
                         }
                     }
                 }
             }
         }
-
+        
         if (detailFile != null) {
             FileDetailSheet(detailFile!!, viewModel, { detailFile = null })
         }
@@ -558,73 +556,80 @@ private fun FileExplorerScreen(viewModel: RemoteVaultViewModel, peerInfo: VaultP
     }
 }
 
-// ═════════════════════════════════════════════════════════════════════════════
-// FILE CARD & HELPERS
-// ═════════════════════════════════════════════════════════════════════════════
+@Composable
+private fun FlyingFileAnimation(isUpload: Boolean) {
+    val inf = rememberInfiniteTransition()
+    val progress by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing)))
+    
+    // Animate from bottom to center (upload) or center to bottom (download)
+    val startY = if (isUpload) 200f else 0f
+    val endY = if (isUpload) 0f else 200f
+    
+    val yOffset = startY + (endY - startY) * progress
+    val alpha = if (progress < 0.2f) progress / 0.2f else if (progress > 0.8f) (1f - progress) / 0.2f else 1f
+    
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(Modifier.offset(y = yOffset.dp, x = ((Math.random() * 40) - 20).dp).alpha(alpha), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.InsertDriveFile, null, tint = VaultTheme.AccentBlue.copy(alpha = 0.8f), modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FileCard(file: RemoteFile, isSelected: Boolean, isSelectionMode: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun AirdropFileCard(file: RemoteFile, isSelected: Boolean, onClick: () -> Unit) {
     var isHovered by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(targetValue = if (isHovered) 0.98f else 1f)
+    val scale by animateFloatAsState(targetValue = if (isHovered) 0.95f else 1f)
 
-    Card(
-        modifier = Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 12.dp, vertical = 2.dp)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxWidth()
             .scale(scale)
-            .combinedClickable(
+            .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = LocalIndication.current,
-                onClick = onClick,
-                onLongClick = onLongClick
-            ),
-        colors = CardDefaults.cardColors(containerColor = if (isSelected) VaultTheme.AccentBlue.copy(alpha = 0.08f) else Color.Transparent),
-        shape = RoundedCornerShape(8.dp)
+                onClick = onClick
+            )
     ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            AnimatedContent(targetState = isSelectionMode && !file.isDirectory) { mode ->
-                if (mode) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (isSelected) VaultTheme.AccentBlue else VaultTheme.BgCard), contentAlignment = Alignment.Center) {
-                        if (isSelected) Icon(Icons.Rounded.Check, null, tint = Color.White)
-                    }
-                } else {
-                    val c = if (file.isDirectory) VaultTheme.FolderGold else fileColor(file)
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(c.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
-                        Icon(fileIcon(file), null, tint = c, modifier = Modifier.size(24.dp))
-                    }
+        val c = if (file.isDirectory) VaultTheme.FolderGold else fileColor(file)
+        Box(
+            Modifier
+                .size(72.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (isSelected) VaultTheme.AccentBlue.copy(alpha = 0.2f) else c.copy(alpha = 0.1f))
+                .border(if (isSelected) 2.dp else 0.dp, VaultTheme.AccentBlue, RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(fileIcon(file), null, tint = c, modifier = Modifier.size(36.dp))
+            if (isSelected) {
+                Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(16.dp).clip(CircleShape).background(VaultTheme.AccentBlue), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(10.dp))
                 }
             }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(file.name, fontSize = 14.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (!file.isDirectory) {
-                    Text("${fmtSize(file.size)} · ${file.name.substringAfterLast(".", "")} · ${fmtTime(file.lastModified)}", fontSize = 12.sp, color = VaultTheme.TextMuted, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
-                }
-            }
-            if (file.isDirectory) {
-                Icon(Icons.Rounded.ChevronRight, null, tint = VaultTheme.TextHint)
-            } else {
-                Icon(Icons.Rounded.MoreVert, null, tint = VaultTheme.TextHint)
-            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = file.name,
+            fontSize = 12.sp,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+        if (!file.isDirectory) {
+            Text(
+                text = fmtSize(file.size),
+                fontSize = 10.sp,
+                color = VaultTheme.TextHint,
+                fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
+                maxLines = 1,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
-
-@Composable
-private fun SelectionBar(count: Int, onSelectAll: () -> Unit, onClear: () -> Unit, onDownload: () -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = VaultTheme.BgSurface), shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp), border = BorderStroke(1.dp, VaultTheme.BorderDefault)) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("$count selected", fontSize = 14.sp, color = Color.White, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            TextButton(onSelectAll) { Text("All", color = VaultTheme.AccentBlue) }
-            TextButton(onClear) { Text("Clear", color = VaultTheme.TextMuted) }
-            Button(onDownload, colors = ButtonDefaults.buttonColors(containerColor = VaultTheme.AccentBlue)) {
-                Icon(Icons.Rounded.Download, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Download $count")
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FileDetailSheet(file: RemoteFile, viewModel: RemoteVaultViewModel, onDismiss: () -> Unit) {
