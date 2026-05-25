@@ -1,6 +1,8 @@
 package com.pratham.cloudstorage
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 object VaultTheme {
     var isDarkTheme by androidx.compose.runtime.mutableStateOf(true)

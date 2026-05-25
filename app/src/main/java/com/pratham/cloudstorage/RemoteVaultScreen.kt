@@ -2,6 +2,7 @@ package com.pratham.cloudstorage
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import com.journeyapps.barcodescanner.ScanContract
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
