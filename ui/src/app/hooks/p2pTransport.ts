@@ -5,12 +5,12 @@
 
 import { uuidToBytes, bytesToUuid } from '../lib/p2p/uuidUtils';
 
-const DEFAULT_CHUNK_SIZE = 64 * 1024;
+const DEFAULT_CHUNK_SIZE = 16 * 1024;
 let currentChunkSize = DEFAULT_CHUNK_SIZE;
 
 // Fix 5: Adaptive chunk sizing limits
-const MIN_CHUNK_SIZE = 16 * 1024;   // 16 KB min
-const MAX_CHUNK_SIZE = 256 * 1024;  // 256 KB max
+const MIN_CHUNK_SIZE = 8 * 1024;   // 8 KB min
+const MAX_CHUNK_SIZE = 16 * 1024;  // 16 KB max (safest for cross-browser WebRTC)
 
 // Binary Protocol Message Types
 const MSG_TYPE_DATA = 0;
