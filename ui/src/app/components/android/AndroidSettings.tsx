@@ -64,13 +64,15 @@ export function AndroidSettings() {
 
   useEffect(() => {
     localStorage.setItem('appSettings', JSON.stringify(settings));
-    if (settings.theme === 'Light') {
-      document.documentElement.classList.remove('dark');
-      document.documentElement.classList.add('light');
-    } else {
+    const isDark = settings.theme !== 'Light';
+    if (isDark) {
       document.documentElement.classList.add('dark');
       document.documentElement.classList.remove('light');
+    } else {
+      document.documentElement.classList.remove('dark');
+      document.documentElement.classList.add('light');
     }
+    androidBridge.toggleTheme(isDark);
   }, [settings]);
 
   const toggleSetting = (key: keyof typeof settings, options: string[]) => {

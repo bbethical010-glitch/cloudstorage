@@ -68,10 +68,12 @@ declare global {
       toggleGuestAccess?(enabled: boolean): void;
       changePeerRole?(browserId: string, role: string): void;
       onWebAppReady?(): void;
+      toggleTheme?(isDark: boolean): void;
     };
     updateWebState?: (stateJson: string) => void;
     onPeerEvent?: (eventJson: string) => void;
     onActivityEvent?: (eventJson: string) => void;
+    setAppTheme?: (theme: 'Dark' | 'Light') => void;
   }
 }
 
@@ -148,5 +150,9 @@ export const androidBridge = {
 
   onWebAppReady: () => {
     if (window.Android?.onWebAppReady) window.Android.onWebAppReady();
+  },
+
+  toggleTheme: (isDark: boolean) => {
+    if (window.Android?.toggleTheme) window.Android.toggleTheme(isDark);
   }
 };

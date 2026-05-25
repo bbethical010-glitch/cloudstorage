@@ -339,6 +339,26 @@ function Main() {
       }
     };
 
+    window.setAppTheme = (theme: 'Dark' | 'Light') => {
+      console.log("[THEME_BRIDGE] Received theme from native:", theme);
+      const root = document.documentElement;
+      if (theme === 'Light') {
+        root.classList.remove('dark');
+        root.classList.add('light');
+      } else {
+        root.classList.add('dark');
+        root.classList.remove('light');
+      }
+      
+      // Update local storage settings
+      const saved = localStorage.getItem('appSettings');
+      try {
+        const settings = saved ? JSON.parse(saved) : {};
+        settings.theme = theme;
+        localStorage.setItem('appSettings', JSON.stringify(settings));
+      } catch (e) {}
+    };
+
     // Peer lifecycle event handler — triggered by Android native bridge
     window.onPeerEvent = (eventJson: string) => {
       try {

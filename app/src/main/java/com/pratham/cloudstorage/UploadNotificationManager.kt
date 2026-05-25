@@ -77,12 +77,31 @@ class UploadNotificationManager(private val context: Context) {
         private val _nodeStatus = MutableStateFlow(NodeStatus.STOPPED)
         val nodeStatus: StateFlow<NodeStatus> = _nodeStatus.asStateFlow()
 
+        private val _cpuUsage = MutableStateFlow("0%")
+        val cpuUsage: StateFlow<String> = _cpuUsage.asStateFlow()
+
+        private val _memUsage = MutableStateFlow("0 MB")
+        val memUsage: StateFlow<String> = _memUsage.asStateFlow()
+
+        private val _netLatency = MutableStateFlow("0 ms")
+        val netLatency: StateFlow<String> = _netLatency.asStateFlow()
+
+        private val _storageIo = MutableStateFlow("Idle")
+        val storageIo: StateFlow<String> = _storageIo.asStateFlow()
+
         fun updateCardState(newState: TransferCardState) {
             _cardState.value = newState
         }
 
         fun updateNodeStatus(status: NodeStatus) {
             _nodeStatus.value = status
+        }
+
+        fun updateMetrics(cpu: String, mem: String, latency: String, io: String) {
+            _cpuUsage.value = cpu
+            _memUsage.value = mem
+            _netLatency.value = latency
+            _storageIo.value = io
         }
     }
 

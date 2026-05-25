@@ -376,6 +376,21 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // Synchronize native theme changes back to the WebView React app
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                androidx.compose.runtime.snapshotFlow { com.pratham.cloudstorage.VaultTheme.isDarkTheme }
+                    .collect { isDark ->
+                        if (::webView.isInitialized) {
+                            val themeStr = if (isDark) "Dark" else "Light"
+                            webView.evaluateJavascript(
+                                "if(window.setAppTheme) window.setAppTheme('$themeStr');", null
+                            )
+                        }
+                    }
+            }
+        }
+
         // Forward live transfer progress to WebView for dashboard progress card
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -442,7 +457,8 @@ class MainActivity : ComponentActivity() {
                 lastRxBytes = rxBytes
 
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { 
-                    updateWebState() 
+                    updateWebState()
+                    UploadNotificationManager.updateMetrics(healthCpu, healthMem, healthPing, healthIo)
                 }
                 kotlinx.coroutines.delay(3000)
             }
@@ -714,13 +730,11 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                // Node Status Section at the bottom
+                // Node Status Section at the bottom — padding moved inside card containers for clean collapse
                 NodeStatusSection(
                     nodeStatus = nodeStatus,
                     transferState = transferCardState,
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .padding(bottom = 8.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
                 AdBanner(modifier = Modifier.fillMaxWidth())
             }
@@ -922,6 +936,13 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun onWebAppReady() {
             runOnUiThread { this@MainActivity.isWebAppReady = true }
+        }
+
+        @JavascriptInterface
+        fun toggleTheme(isDark: Boolean) {
+            runOnUiThread {
+                com.pratham.cloudstorage.VaultTheme.isDarkTheme = isDark
+            }
         }
 
         @JavascriptInterface

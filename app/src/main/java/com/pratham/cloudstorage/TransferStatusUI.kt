@@ -62,7 +62,6 @@ fun NodeStatusSection(
     val showSection = when {
         nodeStatus == NodeStatus.STARTING && !bootComplete -> true
         nodeStatus == NodeStatus.ERROR -> true
-        transferState !is TransferCardState.Idle -> true
         else -> false
     }
 
@@ -85,15 +84,16 @@ fun NodeStatusSection(
             animationSpec = tween(500),
             label = "node_status_crossfade"
         ) { state ->
+            val cardModifier = modifier.padding(16.dp).padding(bottom = 8.dp)
             when (state) {
                 "booting" -> NodeStartupSequence(
                     onComplete = { bootComplete = true },
-                    modifier = modifier
+                    modifier = cardModifier
                 )
-                "error" -> ErrorCard(modifier = modifier)
+                "error" -> ErrorCard(modifier = cardModifier)
                 else -> ActiveNodeCard(
                     transferState = transferState,
-                    modifier = modifier
+                    modifier = cardModifier
                 )
             }
         }
