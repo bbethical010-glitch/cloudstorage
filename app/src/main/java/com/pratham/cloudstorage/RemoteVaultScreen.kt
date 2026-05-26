@@ -653,17 +653,40 @@ private fun FileDetailSheet(file: RemoteFile, viewModel: RemoteVaultViewModel, o
             
             Spacer(Modifier.height(24.dp))
             
-            val downloaded = viewModel.isFileDownloaded(file.path)
+            val completedDownloads by viewModel.completedDownloads.collectAsState(emptyList())
+            val downloaded = completedDownloads.find { it.name == file.path.substringAfterLast("/") }
+            var previewing by remember { mutableStateOf(false) }
+
+            LaunchedEffect(downloaded, previewing) {
+                if (downloaded != null && previewing) {
+                    previewing = false
+                    viewModel.openFile(downloaded.localFile)
+                }
+            }
+
             if (downloaded != null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { viewModel.openFile(downloaded.localFile) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(contentColor = VaultTheme.AccentGreen), border = BorderStroke(1.dp, VaultTheme.AccentGreen)) { Text("Preview") }
-                    OutlinedButton(onClick = { viewModel.shareFile(downloaded.localFile) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(contentColor = VaultTheme.AccentBlue), border = BorderStroke(1.dp, VaultTheme.AccentBlue)) { Text("Share") }
+                    OutlinedButton(onClick = { viewModel.openFile(downloaded.localFile) }, modifier = Modifier.weight(1f).height(52.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = VaultTheme.AccentGreen), border = BorderStroke(1.dp, VaultTheme.AccentGreen)) { Text("Preview") }
+                    OutlinedButton(onClick = { viewModel.shareFile(downloaded.localFile) }, modifier = Modifier.weight(1f).height(52.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = VaultTheme.AccentBlue), border = BorderStroke(1.dp, VaultTheme.AccentBlue)) { Text("Share") }
                 }
             } else {
-                Button(onClick = { viewModel.downloadFile(file); onDismiss() }, modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = VaultTheme.AccentBlue)) {
-                    Icon(Icons.Rounded.Download, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Download")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { 
+                        viewModel.downloadFile(file)
+                        previewing = true 
+                    }, modifier = Modifier.weight(1f).height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = VaultTheme.AccentGreen)) {
+                        Icon(Icons.Rounded.Visibility, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Preview")
+                    }
+                    Button(onClick = { 
+                        viewModel.downloadFile(file)
+                        onDismiss() 
+                    }, modifier = Modifier.weight(1f).height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = VaultTheme.AccentBlue)) {
+                        Icon(Icons.Rounded.Download, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Download")
+                    }
                 }
             }
             

@@ -252,7 +252,7 @@ class RemoteVaultViewModel(application: Application) : AndroidViewModel(applicat
         val requestId = java.util.UUID.randomUUID().toString()
         pathToRequestId[file.path] = requestId
         p2pService?.clientFlow?.value?.sendRequest(
-            path = "/api/download?path=${file.path}",
+            path = "/api/file-content?path=${android.net.Uri.encode(file.path)}&download=true",
             type = "download",
             requestId = requestId
         )

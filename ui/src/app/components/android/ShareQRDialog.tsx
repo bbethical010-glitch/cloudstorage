@@ -25,13 +25,13 @@ interface ShareQRDialogProps {
   tunnelConnected: boolean;
 }
 
-const TABS: { id: Tab; label: string; icon: React.ReactNode; color: string }[] = [
+const TABS: { id: Tab; label: string; icon: React.ReactNode; color: string; recommended?: boolean }[] = [
+  { id: "lan", label: "LAN", icon: <Wifi className="w-4 h-4" />, color: "#10B981", recommended: true },
   { id: "relay", label: "Relay", icon: <Globe className="w-4 h-4" />, color: "#A855F7" },
-  { id: "lan", label: "LAN", icon: <Wifi className="w-4 h-4" />, color: "#10B981" },
 ];
 
 export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, tunnelConnected }: ShareQRDialogProps) {
-  const [activeTab, setActiveTab] = useState<Tab>("relay");
+  const [activeTab, setActiveTab] = useState<Tab>(lanUrl ? "lan" : "relay");
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
   const relayUrl = relayBaseUrl
@@ -138,7 +138,7 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
                   <button
                     key={tab.id}
                     onClick={() => isAvail && setActiveTab(tab.id)}
-                    className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 ${
+                    className={`flex-1 relative flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 ${
                       isActive
                         ? "text-white shadow-lg"
                         : isAvail
@@ -149,6 +149,11 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
                   >
                     {tab.icon}
                     {tab.label}
+                    {tab.recommended && (
+                      <span className="absolute -top-2 -right-1 bg-gradient-to-r from-amber-400 to-orange-500 text-black text-[8px] px-1.5 py-0.5 rounded-full font-extrabold shadow-sm">
+                        ⚡ Recommended
+                      </span>
+                    )}
                     {!isAvail && (
                       <span className="text-[8px] bg-red-500/20 text-red-400 px-1.5 py-0.5 rounded-full font-bold">OFF</span>
                     )}

@@ -321,42 +321,89 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
     // Dialog 2: Reset Node Password Confirmation
     // ──────────────────────────────────────────────────────────────────────────
     if (showResetConfirm) {
+        var newUsername by remember { mutableStateOf("") }
+        var newPassword by remember { mutableStateOf("") }
+
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
             containerColor = VaultTheme.BgSurface,
             title = {
                 Text(
-                    text = "Reset Node Password?",
+                    text = "Set New Node Credentials",
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
-                    color = VaultTheme.AccentRed,
+                    color = VaultTheme.AccentBlue,
                     fontFamily = InterFontFamily
                 )
             },
             text = {
-                Text(
-                    text = "Are you absolutely sure? This will clear the node's local password. You will be prompted to setup a new credentials profile on the next application launch.",
-                    fontSize = 13.sp,
-                    color = VaultTheme.TextMuted,
-                    lineHeight = 18.sp,
-                    fontFamily = InterFontFamily
-                )
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "This will overwrite your existing node credentials. Active sessions will be invalidated.",
+                        fontSize = 12.sp,
+                        color = VaultTheme.TextMuted,
+                        lineHeight = 16.sp,
+                        fontFamily = InterFontFamily,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
+                    OutlinedTextField(
+                        value = newUsername,
+                        onValueChange = { newUsername = it },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        label = { Text("New Username", color = VaultTheme.TextMuted) },
+                        textStyle = TextStyle(fontFamily = InterFontFamily, color = VaultTheme.TextPrimary, fontSize = 14.sp),
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = VaultTheme.BgCard,
+                            unfocusedContainerColor = VaultTheme.BgCard,
+                            focusedBorderColor = VaultTheme.AccentBlue,
+                            unfocusedBorderColor = VaultTheme.BorderDefault,
+                            focusedTextColor = VaultTheme.TextPrimary,
+                            unfocusedTextColor = VaultTheme.TextPrimary
+                        )
+                    )
+                    OutlinedTextField(
+                        value = newPassword,
+                        onValueChange = { newPassword = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("New Password", color = VaultTheme.TextMuted) },
+                        textStyle = TextStyle(fontFamily = InterFontFamily, color = VaultTheme.TextPrimary, fontSize = 14.sp),
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = VaultTheme.BgCard,
+                            unfocusedContainerColor = VaultTheme.BgCard,
+                            focusedBorderColor = VaultTheme.AccentBlue,
+                            unfocusedBorderColor = VaultTheme.BorderDefault,
+                            focusedTextColor = VaultTheme.TextPrimary,
+                            unfocusedTextColor = VaultTheme.TextPrimary
+                        )
+                    )
+                }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        val trimmedUser = newUsername.trim()
+                        val trimmedPass = newPassword.trim()
+                        if (trimmedUser.isBlank() || trimmedPass.isBlank()) {
+                            android.widget.Toast.makeText(context, "Username and Password cannot be empty", android.widget.Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
                         val authPrefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
                         authPrefs.edit().clear().apply()
+                        NodeSecurity.storePassword(authPrefs, trimmedUser, trimmedPass)
+                        
                         android.widget.Toast.makeText(
                             context, 
-                            "Credentials cleared. Setup a new profile next time you launch the node.", 
+                            "Credentials updated successfully. Please sign in again.", 
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                         showResetConfirm = false
+                        viewModel.disconnect() // Force sign out so they use the new credentials
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = VaultTheme.AccentRed)
+                    colors = ButtonDefaults.buttonColors(containerColor = VaultTheme.AccentBlue)
                 ) {
-                    Text("Reset Credentials", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = InterFontFamily)
+                    Text("Save Credentials", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = InterFontFamily)
                 }
             },
             dismissButton = {
