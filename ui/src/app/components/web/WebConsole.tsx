@@ -2473,8 +2473,14 @@ export function WebConsole() {
                   onClose={() => setSelectedFile(null)}
                   onRename={setRenameCandidate}
                   onShare={() => setShowShareModal(true)}
-                  onMove={setMoveCandidate}
-                  onDelete={setDeleteCandidate}
+                  onMove={(file) => {
+                    const dest = prompt("Enter destination folder path (e.g. Documents):");
+                    if (dest !== null) {
+                      setSelectedFiles(new Set([file.id]));
+                      handleBulkAction('move', dest);
+                    }
+                  }}
+                  onDelete={(file) => setDeleteCandidate(file)}
                   formatSize={formatSize}
                   formatDate={formatDate}
                   getFileIcon={getFileIcon}
