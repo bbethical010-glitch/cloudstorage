@@ -2484,7 +2484,7 @@ export function WebConsole() {
                   formatSize={formatSize}
                   formatDate={formatDate}
                   getFileIcon={getFileIcon}
-                  connectionMode={connectionMode}
+                  connectionMode={p2pState === 'fallback' ? 'relay' : isLocalSession ? 'local' : 'p2p'}
                   getAuthenticatedUrl={getAuthenticatedUrl}
                   userRole={userRole}
                 />
