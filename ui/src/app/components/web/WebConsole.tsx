@@ -1508,6 +1508,28 @@ export function WebConsole() {
       ? `/api/download-folder?path=${encodeURIComponent(file.path || file.name)}`
       : `/api/file-content?path=${encodeURIComponent(file.path || file.name)}&download=true`;
 
+    if (webrtc.isDataChannelReady && webrtc.transport?.ready && !isLocalSession) {
+      toast.info(`Downloading "${file.name}" via P2P...`);
+      try {
+        const res = await webrtc.transport.fetch(endpoint, { method: 'GET', headers: getHeaders() });
+        if (!res.ok) throw new Error('Download failed');
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = file.isDirectory ? `${file.name}.zip` : file.name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        toast.success("Download complete");
+      } catch (err) {
+        toast.error("P2P download failed");
+        console.error(err);
+      }
+      return;
+    }
+
     const url = getAuthenticatedUrl(endpoint);
     const a = document.createElement('a');
     a.href = url;
@@ -1539,9 +1561,32 @@ export function WebConsole() {
     }
   };
 
-  const handleFolderDownload = (file: FileNode) => {
+  const handleFolderDownload = async (file: FileNode) => {
     if (!file.isDirectory) return;
     const endpoint = `/api/download-folder?path=${encodeURIComponent(file.path || file.name)}`;
+    
+    if (webrtc.isDataChannelReady && webrtc.transport?.ready && !isLocalSession) {
+      toast.info(`Downloading "${file.name}" as ZIP via P2P...`);
+      try {
+        const res = await webrtc.transport.fetch(endpoint, { method: 'GET', headers: getHeaders() });
+        if (!res.ok) throw new Error('Download failed');
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${file.name}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        toast.success("Folder download complete");
+      } catch (err) {
+        toast.error("P2P folder download failed");
+        console.error(err);
+      }
+      return;
+    }
+
     const url = getAuthenticatedUrl(endpoint);
 
     // Trigger native browser download manager
@@ -1588,12 +1633,37 @@ export function WebConsole() {
     setBulkAction({ type: 'move', items });
   };
 
-  const handleBulkDownload = () => {
+  const handleBulkDownload = async () => {
     const items = filteredAndSortedFiles
       .filter(f => selectedFiles.has(f.id))
       .map(f => ({ path: currentPath, name: f.name }));
 
-    const url = buildApiUrl(`/api/download_bulk?items=${encodeURIComponent(JSON.stringify(items))}`);
+    const endpoint = `/api/download_bulk?items=${encodeURIComponent(JSON.stringify(items))}`;
+
+    if (webrtc.isDataChannelReady && webrtc.transport?.ready && !isLocalSession) {
+      toast.info("Bulk download via P2P started...");
+      try {
+        const res = await webrtc.transport.fetch(endpoint, { method: 'GET', headers: getHeaders() });
+        if (!res.ok) throw new Error('Download failed');
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `archive-${Date.now()}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        toast.success("Bulk download complete");
+        clearSelection();
+      } catch (err) {
+        toast.error("P2P bulk download failed");
+        console.error(err);
+      }
+      return;
+    }
+
+    const url = buildApiUrl(endpoint);
 
     const a = document.createElement('a');
     a.href = url;

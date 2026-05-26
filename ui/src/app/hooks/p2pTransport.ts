@@ -386,12 +386,32 @@ export class P2PTransport {
 
     if (type === MSG_TYPE_DATA || offset === 36) {
       if (req.chunks) req.chunks.push(payload);
+      
+      // Fix: Send ACK for flow control
+      if (type === MSG_TYPE_DATA && this.dc?.readyState === 'open') {
+        try {
+          const ackPacket = new Uint8Array(21);
+          ackPacket.set(idBytes, 0);
+          ackPacket.set([MSG_TYPE_ACK], 16);
+          // Echo back the sequence number
+          const seqNum = view.byteLength >= 21 ? view.getUint32(17, false) : 0;
+          new DataView(ackPacket.buffer).setUint32(17, seqNum, false);
+          this.dc.send(ackPacket);
+        } catch (e) {
+          console.error('[P2P] Failed to send ACK', e);
+        }
+      }
     } else if (type === MSG_TYPE_ACK || type === MSG_TYPE_END) {
       if (req.ackTimeout) clearTimeout(req.ackTimeout);
       if (req.connectionFailedHandler) window.removeEventListener('connection-failed', req.connectionFailedHandler);
       this.pending.delete(idKey);
-      const assembled = payload.length > 0 ? payload : this.flattenChunks(req.chunks || []);
-      req.resolve(createP2PResponse(200, req.headers || {}, assembled));
+      
+      if (type === MSG_TYPE_END) {
+        req.resolve(createP2PResponse(req.status || 200, req.headers || {}, req.chunks || []));
+      } else {
+        const assembled = payload.length > 0 ? payload : this.flattenChunks(req.chunks || []);
+        req.resolve(createP2PResponse(200, req.headers || {}, assembled));
+      }
     } else if (type === MSG_TYPE_ERROR) {
       if (req.ackTimeout) clearTimeout(req.ackTimeout);
       if (req.connectionFailedHandler) window.removeEventListener('connection-failed', req.connectionFailedHandler);
@@ -428,17 +448,30 @@ export class P2PTransport {
   }
 }
 
-function createP2PResponse(status: number, headers: any, body: Uint8Array): P2PResponse {
+function createP2PResponse(status: number, headers: any, body: Uint8Array | Uint8Array[]): P2PResponse {
+  const getFlattened = () => {
+    if (body instanceof Uint8Array) return body;
+    const totalSize = body.reduce((acc, c) => acc + c.length, 0);
+    const result = new Uint8Array(totalSize);
+    let offset = 0;
+    for (const c of body) {
+      result.set(c, offset);
+      offset += c.length;
+    }
+    return result;
+  };
+
   return {
     ok: status >= 200 && status < 300,
     status,
     headers,
-    async arrayBuffer() { return body.buffer as ArrayBuffer; },
-    async json() { return JSON.parse(new TextDecoder().decode(body)); },
-    async text() { return new TextDecoder().decode(body); },
+    async arrayBuffer() { return getFlattened().buffer as ArrayBuffer; },
+    async json() { return JSON.parse(new TextDecoder().decode(getFlattened())); },
+    async text() { return new TextDecoder().decode(getFlattened()); },
     async blob() {
       const ct = headers['Content-Type'] || headers['content-type'] || 'application/octet-stream';
-      return new Blob([body], { type: ct });
+      // Native Blob assembly from chunks array avoids one massive contiguous memory allocation!
+      return new Blob(Array.isArray(body) ? body : [body], { type: ct });
     },
   };
 }

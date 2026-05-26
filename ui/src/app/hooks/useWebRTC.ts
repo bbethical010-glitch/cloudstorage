@@ -58,6 +58,8 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const dcRef = useRef<RTCDataChannel | null>(null);
+  const controlDcRef = useRef<RTCDataChannel | null>(null);
+  const heartbeatIntervalRef = useRef<any>(null);
   const cancelledRef = useRef(false);
   const connectionAttemptRef = useRef(0);
   // Fix 5: Auto-reconnect tracking
@@ -106,6 +108,19 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
       dcRef.current.onclose = null;
       dcRef.current.close();
       dcRef.current = null;
+    }
+
+    if (controlDcRef.current) {
+      controlDcRef.current.onopen = null;
+      controlDcRef.current.onclose = null;
+      controlDcRef.current.onmessage = null;
+      controlDcRef.current.close();
+      controlDcRef.current = null;
+    }
+
+    if (heartbeatIntervalRef.current) {
+      clearInterval(heartbeatIntervalRef.current);
+      heartbeatIntervalRef.current = null;
     }
     
     if (pcRef.current) {
@@ -259,6 +274,27 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     const dc = pc.createDataChannel('files', { ordered: true });
     dcRef.current = dc;
     transportRef.current?.attach(dc);
+
+    console.log('[DC_DEBUG] CREATING "control"');
+    const controlDc = pc.createDataChannel('control', { ordered: true });
+    controlDcRef.current = controlDc;
+
+    controlDc.onopen = () => {
+      console.log('[DC_DEBUG] control channel open');
+      if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
+      heartbeatIntervalRef.current = setInterval(() => {
+        if (controlDc.readyState === 'open') {
+          controlDc.send(JSON.stringify({ type: 'heartbeat', ts: Date.now() }));
+        }
+      }, 5000);
+    };
+
+    controlDc.onclose = () => {
+      if (heartbeatIntervalRef.current) {
+        clearInterval(heartbeatIntervalRef.current);
+        heartbeatIntervalRef.current = null;
+      }
+    };
 
     dc.onopen = () => {
       if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;

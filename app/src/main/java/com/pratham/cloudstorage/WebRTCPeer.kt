@@ -62,6 +62,7 @@ class WebRTCPeer(
     private val factory: PeerConnectionFactory
     private val peerConnections = ConcurrentHashMap<String, PeerConnection>()
     private val dataChannels = ConcurrentHashMap<String, DataChannel>()
+    private val controlChannels = ConcurrentHashMap<String, DataChannel>()
 
     // Fix 5: Class-level scope for signaling operations (replaces runBlocking)
     private val signalingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -168,9 +169,14 @@ class WebRTCPeer(
 
                 override fun onDataChannel(dc: DataChannel) {
                     Log.i(TAG, "[DC_DEBUG] DATA_CHANNEL_OPEN: ${dc.label()}")
-                    dataChannels[browserId] = dc
-                    setupDataChannel(browserId, dc)
-                    onPeerConnected(browserId)
+                    if (dc.label() == "control") {
+                        controlChannels[browserId] = dc
+                        setupControlChannel(browserId, dc)
+                    } else {
+                        dataChannels[browserId] = dc
+                        setupDataChannel(browserId, dc)
+                        onPeerConnected(browserId)
+                    }
                 }
 
                 override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
@@ -299,6 +305,26 @@ class WebRTCPeer(
         )
     }
 
+    private fun setupControlChannel(browserId: String, dc: DataChannel) {
+        dc.registerObserver(object : DataChannel.Observer {
+            override fun onMessage(buffer: DataChannel.Buffer) {
+                if (!buffer.binary) {
+                    try {
+                        val text = Charset.forName("UTF-8").decode(buffer.data).toString()
+                        val msg = gson.fromJson(text, Map::class.java) as? Map<*, *> ?: return
+                        if (msg["type"] == "heartbeat") {
+                            sendText(dc, gson.toJson(mapOf("type" to "heartbeat_ack", "ts" to msg["ts"])))
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "[DC_CONTROL] message error", e)
+                    }
+                }
+            }
+            override fun onBufferedAmountChange(amount: Long) {}
+            override fun onStateChange() {}
+        })
+    }
+
     /**
      * Set up the DataChannel to handle incoming API requests from the browser.
      * Each request is a JSON message; responses may be JSON (small) or chunked binary (large).
@@ -306,6 +332,7 @@ class WebRTCPeer(
     private fun setupDataChannel(browserId: String, dc: DataChannel) {
         dc.registerObserver(object : DataChannel.Observer {
             private val uploadSessions = ConcurrentHashMap<UUID, StreamingUploadProxySession>()
+            private val downloadSessions = ConcurrentHashMap<UUID, StreamingDownloadSession>()
 
             override fun onMessage(buffer: DataChannel.Buffer) {
                 try {
@@ -332,7 +359,7 @@ class WebRTCPeer(
                         // Fix 5: Use per-peer scope for structured concurrency
                         val scope = peerScopes[browserId] ?: signalingScope
                         scope.launch(Dispatchers.IO) {
-                            forwardRequestToLocalServer(dc, msg)
+                            forwardRequestToLocalServer(dc, msg, downloadSessions)
                         }
                     }
                     "ping" -> {
@@ -369,6 +396,11 @@ class WebRTCPeer(
                     
                     val payload = ByteArray(buffer.remaining())
                     buffer.get(payload)
+
+                    if (type == 3) { // MSG_TYPE_ACK
+                        downloadSessions[uploadId]?.onAckReceived()
+                        return@launch
+                    }
 
                     if (type == 1) { // MSG_TYPE_START
                         val meta = gson.fromJson(String(payload, Charsets.UTF_8), Map::class.java) ?: return@launch
@@ -428,13 +460,17 @@ class WebRTCPeer(
             }
 
             override fun onBufferedAmountChange(amount: Long) {
-                // Potential future optimization: if (amount == 0L) ...
+                if (amount < 512 * 1024) {
+                    downloadSessions.values.forEach { it.onBufferDrain() }
+                }
             }
             override fun onStateChange() {
                 Log.i(TAG, "[DC_DEBUG] DataChannel state: ${dc.state()}")
                 if (dc.state() == DataChannel.State.CLOSED) {
                     uploadSessions.values.forEach { it.cancel(RuntimeException("DataChannel closed prematurely")) }
                     uploadSessions.clear()
+                    downloadSessions.values.forEach { it.cancel() }
+                    downloadSessions.clear()
                 }
             }
         })
@@ -450,7 +486,7 @@ class WebRTCPeer(
      * Memory safety: Large files are streamed in 64KB chunks. We never hold
      * the entire file in memory, preventing OOM on the Android device.
      */
-    private suspend fun forwardRequestToLocalServer(dc: DataChannel, request: Map<*, *>) {
+    private suspend fun forwardRequestToLocalServer(dc: DataChannel, request: Map<*, *>, downloadSessions: ConcurrentHashMap<UUID, StreamingDownloadSession>) {
         val reqId = request["id"] as? String ?: return
         val method = request["method"] as? String ?: "GET"
         val path = request["path"] as? String ?: "/"
@@ -512,7 +548,6 @@ class WebRTCPeer(
                     // Stream the body in 64KB chunks
                     val channel = statement.bodyAsChannel()
                     val requestId = try { java.util.UUID.fromString(reqId) } catch (e: Exception) { null }
-                    val readBuffer = ByteArray(CHUNK_SIZE)
                     
                     var fileName = "Downloading file..."
                     responseHeaders["Content-Disposition"]?.let { disp ->
@@ -524,48 +559,40 @@ class WebRTCPeer(
                     }
                     
                     TransferManager.startTransfer(reqId, fileName, contentLength, isDownload = true)
-                    var totalSent = 0L
-                    var seqNum = 0
-
-                    while (!channel.isClosedForRead) {
-                        val bytesRead = channel.readAvailable(readBuffer, 0, CHUNK_SIZE)
-                        if (bytesRead > 0) {
-                            if (requestId != null) {
-                                val packet = ByteBuffer.allocate(21 + bytesRead)
-                                packet.putLong(requestId.mostSignificantBits)
-                                packet.putLong(requestId.leastSignificantBits)
-                                packet.put(0.toByte()) // MSG_TYPE_DATA
-                                packet.putInt(seqNum++)
-                                packet.put(readBuffer, 0, bytesRead)
-                                packet.flip()
-                                sendBinary(dc, packet)
-                            } else {
-                                // Fallback (should not happen with UUID-based reqId)
+                    
+                    if (requestId != null) {
+                        val session = StreamingDownloadSession(
+                            scope = CoroutineScope(Dispatchers.IO),
+                            dc = dc,
+                            reqId = requestId,
+                            channel = channel,
+                            totalSize = contentLength,
+                            onProgress = { totalSent -> TransferManager.updateProgress(reqId, totalSent) },
+                            onComplete = { downloadSessions.remove(requestId) }
+                        )
+                        downloadSessions[requestId] = session
+                        session.start()
+                    } else {
+                        // Fallback logic for legacy string IDs (non-UUID)
+                        val readBuffer = ByteArray(CHUNK_SIZE)
+                        var totalSent = 0L
+                        var seqNum = 0
+                        while (!channel.isClosedForRead) {
+                            val bytesRead = channel.readAvailable(readBuffer, 0, CHUNK_SIZE)
+                            if (bytesRead > 0) {
                                 val legacyIdBytes = reqId.padEnd(36, ' ').toByteArray(Charsets.UTF_8).sliceArray(0 until 36)
                                 val packet = ByteBuffer.allocate(36 + bytesRead)
                                 packet.put(legacyIdBytes)
                                 packet.put(readBuffer, 0, bytesRead)
                                 packet.flip()
                                 sendBinary(dc, packet)
+                                
+                                totalSent += bytesRead
+                                TransferManager.updateProgress(reqId, totalSent)
+                            } else if (bytesRead == -1) {
+                                break
                             }
-                            
-                            totalSent += bytesRead
-                            TransferManager.updateProgress(reqId, totalSent)
-                        } else if (bytesRead == -1) {
-                            break
                         }
-                    }
-
-                    // Signal end of stream
-                    if (requestId != null) {
-                        val endPacket = ByteBuffer.allocate(21)
-                        endPacket.putLong(requestId.mostSignificantBits)
-                        endPacket.putLong(requestId.leastSignificantBits)
-                        endPacket.put(2.toByte()) // MSG_TYPE_END
-                        endPacket.putInt(seqNum++)
-                        endPacket.flip()
-                        sendBinary(dc, endPacket)
-                    } else {
                         sendText(dc, gson.toJson(mapOf("type" to "res-end", "id" to reqId)))
                     }
                 } else {
@@ -698,6 +725,7 @@ class WebRTCPeer(
 
     private fun cleanup(browserId: String) {
         dataChannels.remove(browserId)?.close()
+        controlChannels.remove(browserId)?.close()
         peerConnections.remove(browserId)?.dispose()
         // Fix 5: Cancel per-peer scope
         peerScopes.remove(browserId)?.cancel()
@@ -708,8 +736,10 @@ class WebRTCPeer(
     fun destroy() {
         peerConnections.values.forEach { it.dispose() }
         dataChannels.values.forEach { it.close() }
+        controlChannels.values.forEach { it.close() }
         peerConnections.clear()
         dataChannels.clear()
+        controlChannels.clear()
         // Fix 5: Cancel all scopes
         peerScopes.values.forEach { it.cancel() }
         peerScopes.clear()
@@ -730,5 +760,101 @@ private class SimpleSdpObserver : SdpObserver {
     }
     override fun onSetFailure(error: String) {
         Log.e("WebRTCPeer", "SDP set failure: $error")
+    }
+}
+
+class StreamingDownloadSession(
+    private val scope: CoroutineScope,
+    private val dc: DataChannel,
+    private val reqId: UUID,
+    private val channel: io.ktor.utils.io.ByteReadChannel,
+    private val totalSize: Long,
+    private val onProgress: (Long) -> Unit,
+    private val onComplete: () -> Unit
+) {
+    private var seqNum = 0
+    private var totalSent = 0L
+    private val unackedChunks = java.util.concurrent.atomic.AtomicInteger(0)
+    private val windowSize = 4 // Limit in-flight chunks to 4
+
+    private val sendPermit = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+
+    init {
+        sendPermit.trySend(Unit)
+    }
+
+    fun start() {
+        scope.launch {
+            val readBuffer = ByteArray(CHUNK_SIZE)
+            while (!channel.isClosedForRead) {
+                // Wait for an available slot in the sliding window
+                while (unackedChunks.get() >= windowSize) {
+                    sendPermit.receive()
+                }
+
+                // Wait for the WebRTC buffered amount to drain if it gets too high
+                while (dc.bufferedAmount() > 1024 * 1024) {
+                    kotlinx.coroutines.delay(20)
+                }
+
+                val bytesRead = channel.readAvailable(readBuffer, 0, CHUNK_SIZE)
+                if (bytesRead > 0) {
+                    val packet = ByteBuffer.allocate(21 + bytesRead)
+                    packet.putLong(reqId.mostSignificantBits)
+                    packet.putLong(reqId.leastSignificantBits)
+                    packet.put(0.toByte()) // MSG_TYPE_DATA
+                    packet.putInt(seqNum++)
+                    packet.put(readBuffer, 0, bytesRead)
+                    packet.flip()
+                    
+                    unackedChunks.incrementAndGet()
+                    try {
+                        dc.send(DataChannel.Buffer(packet, true))
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Failed to send chunk", e)
+                        break
+                    }
+                    
+                    totalSent += bytesRead
+                    onProgress(totalSent)
+                } else if (bytesRead == -1) {
+                    break
+                }
+            }
+            
+            // Wait for all in-flight chunks to be acknowledged before sending END
+            while (unackedChunks.get() > 0) {
+                sendPermit.receive()
+            }
+
+            try {
+                val endPacket = ByteBuffer.allocate(21)
+                endPacket.putLong(reqId.mostSignificantBits)
+                endPacket.putLong(reqId.leastSignificantBits)
+                endPacket.put(2.toByte()) // MSG_TYPE_END
+                endPacket.putInt(seqNum++)
+                endPacket.flip()
+                dc.send(DataChannel.Buffer(endPacket, true))
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to send end packet", e)
+            }
+            
+            onComplete()
+            scope.cancel()
+        }
+    }
+    
+    fun onAckReceived() {
+        unackedChunks.decrementAndGet()
+        sendPermit.trySend(Unit)
+    }
+
+    fun onBufferDrain() {
+        sendPermit.trySend(Unit)
+    }
+    
+    fun cancel() {
+        channel.cancel(kotlinx.coroutines.CancellationException("DataChannel closed or transfer cancelled"))
+        scope.cancel()
     }
 }
