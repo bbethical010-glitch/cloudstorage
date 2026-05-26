@@ -28,6 +28,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
+import android.os.PowerManager
 
 // ──────────────────────────────────────────────────────────────────────────────
 // WebRTC Peer — Android-side P2P connection handler
@@ -63,6 +64,7 @@ class WebRTCPeer(
     private val peerConnections = ConcurrentHashMap<String, PeerConnection>()
     private val dataChannels = ConcurrentHashMap<String, DataChannel>()
     private val controlChannels = ConcurrentHashMap<String, DataChannel>()
+    private val downloadSessions = ConcurrentHashMap<UUID, StreamingDownloadSession>()
 
     // Fix 5: Class-level scope for signaling operations (replaces runBlocking)
     private val signalingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -311,10 +313,7 @@ class WebRTCPeer(
                 if (!buffer.binary) {
                     try {
                         val text = Charset.forName("UTF-8").decode(buffer.data).toString()
-                        val msg = gson.fromJson(text, Map::class.java) as? Map<*, *> ?: return
-                        if (msg["type"] == "heartbeat") {
-                            sendText(dc, gson.toJson(mapOf("type" to "heartbeat_ack", "ts" to msg["ts"])))
-                        }
+                        handleControlTextMessage(browserId, dc, text)
                     } catch (e: Exception) {
                         Log.e(TAG, "[DC_CONTROL] message error", e)
                     }
@@ -325,6 +324,169 @@ class WebRTCPeer(
         })
     }
 
+    private fun handleControlTextMessage(browserId: String, dc: DataChannel, text: String) {
+        val msg = gson.fromJson(text, Map::class.java) as? Map<*, *> ?: return
+        val type = msg["type"] as? String ?: return
+
+        when (type) {
+            "heartbeat" -> {
+                sendText(dc, gson.toJson(mapOf("type" to "heartbeat_ack", "ts" to msg["ts"])))
+            }
+            "req" -> {
+                val scope = peerScopes[browserId] ?: signalingScope
+                scope.launch(Dispatchers.IO) {
+                    forwardRequestToLocalServer(dc, msg)
+                }
+            }
+            "download_start_request" -> {
+                val path = msg["path"] as? String ?: return
+                val transferIdStr = msg["transferId"] as? String ?: return
+                val transferId = try { UUID.fromString(transferIdStr) } catch (e: Exception) { return }
+                val scope = peerScopes[browserId] ?: signalingScope
+                scope.launch(Dispatchers.IO) {
+                    handleDownloadStartRequest(dc, transferId, path)
+                }
+            }
+            "resume" -> {
+                val transferIdStr = msg["transferId"] as? String ?: return
+                val transferId = try { UUID.fromString(transferIdStr) } catch (e: Exception) { return }
+                val offset = (msg["offset"] as? Double)?.toLong() ?: 0L
+                val path = msg["path"] as? String ?: return
+                val scope = peerScopes[browserId] ?: signalingScope
+                scope.launch(Dispatchers.IO) {
+                    startDownloadStreaming(browserId, transferId, path, offset)
+                }
+            }
+            "download_progress" -> {
+                val transferIdStr = msg["transferId"] as? String ?: return
+                val transferId = try { UUID.fromString(transferIdStr) } catch (e: Exception) { return }
+                val offset = (msg["offset"] as? Double)?.toLong() ?: 0L
+                downloadSessions[transferId]?.updateAckedOffset(offset)
+            }
+            "download_error" -> {
+                val transferIdStr = msg["transferId"] as? String ?: return
+                val transferId = try { UUID.fromString(transferIdStr) } catch (e: Exception) { return }
+                val error = msg["error"] as? String ?: "Unknown error"
+                Log.e(TAG, "Download error reported by browser for $transferId: $error")
+                downloadSessions[transferId]?.cancel()
+                downloadSessions.remove(transferId)
+            }
+        }
+    }
+
+    private suspend fun handleDownloadStartRequest(controlDc: DataChannel, transferId: UUID, path: String) {
+        val url = "http://127.0.0.1:$DEFAULT_PORT$path"
+        try {
+            localClient.prepareRequest(url) {
+                this.method = HttpMethod.Get
+            }.execute { statement ->
+                val responseHeaders = mutableMapOf<String, String>()
+                statement.headers.forEach { name, values ->
+                    responseHeaders[name] = values.joinToString(", ")
+                }
+                val contentLength = statement.headers["Content-Length"]?.toLongOrNull() ?: -1L
+                
+                var fileName = "download.bin"
+                responseHeaders["Content-Disposition"]?.let { disp ->
+                    if (disp.contains("filename=")) {
+                        fileName = disp.substringAfter("filename=").trim('"')
+                    }
+                } ?: run {
+                    fileName = path.substringAfterLast("/").substringBefore("?")
+                }
+
+                // Send download_start to control channel
+                val startMsg = gson.toJson(mapOf(
+                    "type" to "download_start",
+                    "transferId" to transferId.toString(),
+                    "fileName" to fileName,
+                    "fileSize" to contentLength,
+                    "chunkSize" to CHUNK_SIZE,
+                    "path" to path
+                ))
+                sendText(controlDc, startMsg)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to get download metadata from Ktor", e)
+            val errorMsg = gson.toJson(mapOf(
+                "type" to "download_error",
+                "transferId" to transferId.toString(),
+                "error" to "Failed to access file metadata: ${e.message}"
+            ))
+            sendText(controlDc, errorMsg)
+        }
+    }
+
+    private suspend fun startDownloadStreaming(browserId: String, transferId: UUID, path: String, offset: Long) {
+        downloadSessions[transferId]?.cancel()
+        
+        val controlDc = controlChannels[browserId] ?: return
+        val binaryDc = dataChannels[browserId] ?: return
+
+        val url = "http://127.0.0.1:$DEFAULT_PORT$path"
+        try {
+            localClient.prepareRequest(url) {
+                this.method = HttpMethod.Get
+                header(io.ktor.http.HttpHeaders.Range, "bytes=$offset-")
+            }.execute { statement ->
+                val responseHeaders = mutableMapOf<String, String>()
+                statement.headers.forEach { name, values ->
+                    responseHeaders[name] = values.joinToString(", ")
+                }
+                
+                var fileName = "download.bin"
+                responseHeaders["Content-Disposition"]?.let { disp ->
+                    if (disp.contains("filename=")) {
+                        fileName = disp.substringAfter("filename=").trim('"')
+                    }
+                } ?: run {
+                    fileName = path.substringAfterLast("/").substringBefore("?")
+                }
+                
+                val totalLength = statement.headers["Content-Length"]?.toLongOrNull() ?: -1L
+                val channel = statement.bodyAsChannel()
+
+                val session = StreamingDownloadSession(
+                    context = context,
+                    scope = CoroutineScope(Dispatchers.IO),
+                    controlDc = controlDc,
+                    binaryDc = binaryDc,
+                    transferId = transferId,
+                    fileName = fileName,
+                    channel = channel,
+                    startOffset = offset,
+                    totalSize = totalLength + offset,
+                    onProgress = { currentOffset ->
+                        TransferManager.updateProgress(transferId.toString(), currentOffset)
+                    },
+                    onComplete = {
+                        downloadSessions.remove(transferId)
+                        TransferManager.completeTransfer(transferId.toString(), true)
+                    }
+                )
+                downloadSessions[transferId] = session
+                
+                TransferManager.startTransfer(
+                    transferId.toString(),
+                    fileName,
+                    totalLength + offset,
+                    isDownload = true,
+                    source = TransferSource.WEBRTC
+                )
+
+                session.start()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to start download stream", e)
+            val errorMsg = gson.toJson(mapOf(
+                "type" to "download_error",
+                "transferId" to transferId.toString(),
+                "error" to "Failed to start stream: ${e.message}"
+            ))
+            sendText(controlDc, errorMsg)
+        }
+    }
+
     /**
      * Set up the DataChannel to handle incoming API requests from the browser.
      * Each request is a JSON message; responses may be JSON (small) or chunked binary (large).
@@ -332,48 +494,22 @@ class WebRTCPeer(
     private fun setupDataChannel(browserId: String, dc: DataChannel) {
         dc.registerObserver(object : DataChannel.Observer {
             private val uploadSessions = ConcurrentHashMap<UUID, StreamingUploadProxySession>()
-            private val downloadSessions = ConcurrentHashMap<UUID, StreamingDownloadSession>()
 
             override fun onMessage(buffer: DataChannel.Buffer) {
                 try {
                     if (buffer.binary) {
-                        // Strictly route binary chunks to the stream handler without string decoding
                         handleBinaryChunk(browserId, dc, buffer.data)
                     } else {
-                        // Only attempt to decode and parse as JSON if it's a text frame
-                        val text = Charset.forName("UTF-8").decode(buffer.data).toString()
-                        handleTextMessage(browserId, dc, text)
+                        Log.w(TAG, "Received unexpected text message on binary 'files' channel")
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "[DC_DEBUG] DataChannel message error (isBinary=${buffer.binary})", e)
                 }
             }
 
-            private fun handleTextMessage(browserId: String, dc: DataChannel, text: String) {
-                val msg = gson.fromJson(text, Map::class.java) as? Map<*, *> ?: return
-                val type = msg["type"] as? String ?: return
-
-                when (type) {
-                    "req" -> {
-                        // Standard API request — forward to local Ktor server
-                        // Fix 5: Use per-peer scope for structured concurrency
-                        val scope = peerScopes[browserId] ?: signalingScope
-                        scope.launch(Dispatchers.IO) {
-                            forwardRequestToLocalServer(dc, msg, downloadSessions)
-                        }
-                    }
-                    "ping" -> {
-                        // Fix 5: DataChannel health monitoring — respond with pong
-                        val ts = msg["ts"] as? Double
-                        sendText(dc, gson.toJson(mapOf("type" to "pong", "ts" to ts)))
-                    }
-                }
-            }
-
             private fun handleBinaryChunk(browserId: String, dc: DataChannel, data: ByteBuffer) {
                 if (data.remaining() < 21) return // 16 (UUID) + 1 (Type) + 4 (Seq)
                 
-                // Copy buffer natively off WebRTC thread safely
                 val rawBuffer = ByteArray(data.remaining())
                 try {
                     data.get(rawBuffer)
@@ -382,7 +518,6 @@ class WebRTCPeer(
                     return
                 }
 
-                // Fix 5: Use per-peer scope for structured concurrency
                 val scope = peerScopes[browserId] ?: signalingScope
                 scope.launch(protocolDispatcher) {
                     val buffer = ByteBuffer.wrap(rawBuffer)
@@ -396,11 +531,6 @@ class WebRTCPeer(
                     
                     val payload = ByteArray(buffer.remaining())
                     buffer.get(payload)
-
-                    if (type == 3) { // MSG_TYPE_ACK
-                        downloadSessions[uploadId]?.onAckReceived()
-                        return@launch
-                    }
 
                     if (type == 1) { // MSG_TYPE_START
                         val meta = gson.fromJson(String(payload, Charsets.UTF_8), Map::class.java) ?: return@launch
@@ -437,7 +567,6 @@ class WebRTCPeer(
                              },
                              onFailure = { uploadSessions.remove(uploadId) },
                             onSignal = { ackType: Int, ackPayload: ByteArray ->
-                                // Send binary ACK back
                                 val packet = ByteBuffer.allocate(16 + 1 + 4 + ackPayload.size)
                                 
                                 val outUuid = ByteBuffer.allocate(16)
@@ -446,7 +575,7 @@ class WebRTCPeer(
                                 packet.put(outUuid.array())
                                 
                                 packet.put(ackType.toByte())
-                                packet.putInt(0) // Sequence number for ACKs from backend (fixed 0)
+                                packet.putInt(0)
                                 packet.put(ackPayload)
                                 packet.flip()
                                 sendBinary(dc, packet)
@@ -454,23 +583,16 @@ class WebRTCPeer(
                         )
                     }
                     
-                    // Always handle the packet in the session to advance sequence tracking
                     uploadSessions[uploadId]?.handlePacket(type, seqNum, payload)
                 }
             }
 
-            override fun onBufferedAmountChange(amount: Long) {
-                if (amount < 512 * 1024) {
-                    downloadSessions.values.forEach { it.onBufferDrain() }
-                }
-            }
+            override fun onBufferedAmountChange(amount: Long) {}
             override fun onStateChange() {
                 Log.i(TAG, "[DC_DEBUG] DataChannel state: ${dc.state()}")
                 if (dc.state() == DataChannel.State.CLOSED) {
                     uploadSessions.values.forEach { it.cancel(RuntimeException("DataChannel closed prematurely")) }
                     uploadSessions.clear()
-                    downloadSessions.values.forEach { it.cancel() }
-                    downloadSessions.clear()
                 }
             }
         })
@@ -486,7 +608,7 @@ class WebRTCPeer(
      * Memory safety: Large files are streamed in 64KB chunks. We never hold
      * the entire file in memory, preventing OOM on the Android device.
      */
-    private suspend fun forwardRequestToLocalServer(dc: DataChannel, request: Map<*, *>, downloadSessions: ConcurrentHashMap<UUID, StreamingDownloadSession>) {
+    private suspend fun forwardRequestToLocalServer(dc: DataChannel, request: Map<*, *>) {
         val reqId = request["id"] as? String ?: return
         val method = request["method"] as? String ?: "GET"
         val path = request["path"] as? String ?: "/"
@@ -560,12 +682,19 @@ class WebRTCPeer(
                     
                     TransferManager.startTransfer(reqId, fileName, contentLength, isDownload = true)
                     
+                    val browserId = controlChannels.entries.firstOrNull { it.value == dc }?.key ?: ""
+                    val filesDc = dataChannels[browserId] ?: dc
+
                     if (requestId != null) {
                         val session = StreamingDownloadSession(
+                            context = context,
                             scope = CoroutineScope(Dispatchers.IO),
-                            dc = dc,
-                            reqId = requestId,
+                            controlDc = dc,
+                            binaryDc = filesDc,
+                            transferId = requestId,
+                            fileName = fileName,
                             channel = channel,
+                            startOffset = 0L,
                             totalSize = contentLength,
                             onProgress = { totalSent -> TransferManager.updateProgress(reqId, totalSent) },
                             onComplete = { downloadSessions.remove(requestId) }
@@ -576,7 +705,6 @@ class WebRTCPeer(
                         // Fallback logic for legacy string IDs (non-UUID)
                         val readBuffer = ByteArray(CHUNK_SIZE)
                         var totalSent = 0L
-                        var seqNum = 0
                         while (!channel.isClosedForRead) {
                             val bytesRead = channel.readAvailable(readBuffer, 0, CHUNK_SIZE)
                             if (bytesRead > 0) {
@@ -585,7 +713,7 @@ class WebRTCPeer(
                                 packet.put(legacyIdBytes)
                                 packet.put(readBuffer, 0, bytesRead)
                                 packet.flip()
-                                sendBinary(dc, packet)
+                                sendBinary(filesDc, packet)
                                 
                                 totalSent += bytesRead
                                 TransferManager.updateProgress(reqId, totalSent)
@@ -764,97 +892,151 @@ private class SimpleSdpObserver : SdpObserver {
 }
 
 class StreamingDownloadSession(
+    private val context: Context,
     private val scope: CoroutineScope,
-    private val dc: DataChannel,
-    private val reqId: UUID,
+    private val controlDc: DataChannel,
+    private val binaryDc: DataChannel,
+    private val transferId: UUID,
+    private val fileName: String,
     private val channel: io.ktor.utils.io.ByteReadChannel,
+    private val startOffset: Long,
     private val totalSize: Long,
     private val onProgress: (Long) -> Unit,
     private val onComplete: () -> Unit
 ) {
-    private var seqNum = 0
-    private var totalSent = 0L
-    private val unackedChunks = java.util.concurrent.atomic.AtomicInteger(0)
-    private val windowSize = 4 // Limit in-flight chunks to 4
+    private var currentOffset = startOffset
+    @Volatile
+    private var ackedOffset = startOffset
+    
+    private val digest = java.security.MessageDigest.getInstance("SHA-256")
+    private var wakeLock: PowerManager.WakeLock? = null
 
-    private val sendPermit = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
-
-    init {
-        sendPermit.trySend(Unit)
+    fun updateAckedOffset(offset: Long) {
+        if (offset > ackedOffset) {
+            ackedOffset = offset
+        }
     }
 
     fun start() {
+        // Register with P2PClientService if running
+        P2PClientService.getInstance()?.registerHostDownloadStarted(transferId.toString(), fileName, totalSize)
+        
+        // Acquire wake lock
+        try {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "EasyStorage::HostDownloadWakeLock")
+            wakeLock?.acquire(30 * 60 * 1000L) // 30 mins limit
+        } catch (e: Exception) {
+            Log.e("StreamingDownload", "Failed to acquire wake lock", e)
+        }
+
         scope.launch {
-            val readBuffer = ByteArray(CHUNK_SIZE)
-            while (!channel.isClosedForRead) {
-                // Wait for an available slot in the sliding window
-                while (unackedChunks.get() >= windowSize) {
-                    sendPermit.receive()
-                }
+            val readBuffer = ByteArray(64 * 1024)
+            try {
+                while (!channel.isClosedForRead) {
+                    // 1. Check sliding window (up to 16 unacked chunks of 64KB = 1MB in flight)
+                    val unackedBytes = (currentOffset - ackedOffset)
+                    val unackedChunks = unackedBytes / (64 * 1024)
+                    if (unackedChunks >= 16) {
+                        delay(20)
+                        continue
+                    }
 
-                // Wait for the WebRTC buffered amount to drain if it gets too high
-                while (dc.bufferedAmount() > 1024 * 1024) {
-                    kotlinx.coroutines.delay(20)
-                }
+                    // 2. Check bufferedAmount backpressure (pause > 4MB, resume < 1MB)
+                    if (binaryDc.bufferedAmount() > 4 * 1024 * 1024) {
+                        while (binaryDc.bufferedAmount() > 1 * 1024 * 1024) {
+                            delay(50)
+                        }
+                    }
 
-                val bytesRead = channel.readAvailable(readBuffer, 0, CHUNK_SIZE)
-                if (bytesRead > 0) {
-                    val packet = ByteBuffer.allocate(21 + bytesRead)
-                    packet.putLong(reqId.mostSignificantBits)
-                    packet.putLong(reqId.leastSignificantBits)
-                    packet.put(0.toByte()) // MSG_TYPE_DATA
-                    packet.putInt(seqNum++)
-                    packet.put(readBuffer, 0, bytesRead)
-                    packet.flip()
-                    
-                    unackedChunks.incrementAndGet()
-                    try {
-                        dc.send(DataChannel.Buffer(packet, true))
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Failed to send chunk", e)
+                    val bytesRead = channel.readAvailable(readBuffer, 0, 64 * 1024)
+                    if (bytesRead > 0) {
+                        // Update SHA-256 on the fly
+                        digest.update(readBuffer, 0, bytesRead)
+
+                        val packet = ByteBuffer.allocate(24 + bytesRead)
+                        // Put transfer ID (16 bytes)
+                        packet.putLong(transferId.mostSignificantBits)
+                        packet.putLong(transferId.leastSignificantBits)
+                        // Put offset (8 bytes)
+                        packet.putLong(currentOffset)
+                        // Put payload
+                        packet.put(readBuffer, 0, bytesRead)
+                        packet.flip()
+
+                        try {
+                            binaryDc.send(DataChannel.Buffer(packet, true))
+                        } catch (e: Exception) {
+                            Log.e("StreamingDownload", "Failed to send chunk", e)
+                            handleError("Failed to send chunk: ${e.message}")
+                            break
+                        }
+
+                        currentOffset += bytesRead
+                        onProgress(currentOffset)
+                        
+                        // Notify P2PClientService
+                        P2PClientService.getInstance()?.updateHostDownloadProgress(transferId.toString(), currentOffset)
+                    } else if (bytesRead == -1) {
                         break
                     }
-                    
-                    totalSent += bytesRead
-                    onProgress(totalSent)
-                } else if (bytesRead == -1) {
-                    break
                 }
-            }
-            
-            // Wait for all in-flight chunks to be acknowledged before sending END
-            while (unackedChunks.get() > 0) {
-                sendPermit.receive()
-            }
 
-            try {
-                val endPacket = ByteBuffer.allocate(21)
-                endPacket.putLong(reqId.mostSignificantBits)
-                endPacket.putLong(reqId.leastSignificantBits)
-                endPacket.put(2.toByte()) // MSG_TYPE_END
-                endPacket.putInt(seqNum++)
-                endPacket.flip()
-                dc.send(DataChannel.Buffer(endPacket, true))
+                // Wait for all sent bytes to be acknowledged
+                while (ackedOffset < currentOffset) {
+                    delay(50)
+                }
+
+                // Send download_complete on control channel
+                val sha256Hex = digest.digest().joinToString("") { "%02x".format(it) }
+                val completeMsg = mapOf(
+                    "type" to "download_complete",
+                    "transferId" to transferId.toString(),
+                    "sha256" to sha256Hex
+                )
+                sendControlText(Gson().toJson(completeMsg))
+                
+                P2PClientService.getInstance()?.registerHostDownloadCompleted(transferId.toString())
+                onComplete()
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to send end packet", e)
+                Log.e("StreamingDownload", "Error in download streaming", e)
+                handleError(e.message ?: "Unknown error")
+            } finally {
+                releaseResources()
             }
-            
-            onComplete()
-            scope.cancel()
         }
     }
-    
-    fun onAckReceived() {
-        unackedChunks.decrementAndGet()
-        sendPermit.trySend(Unit)
+
+    private fun handleError(error: String) {
+        val errorMsg = mapOf(
+            "type" to "download_error",
+            "transferId" to transferId.toString(),
+            "error" to error
+        )
+        sendControlText(Gson().toJson(errorMsg))
+        P2PClientService.getInstance()?.registerHostDownloadFailed(transferId.toString(), error)
     }
 
-    fun onBufferDrain() {
-        sendPermit.trySend(Unit)
+    private fun sendControlText(text: String) {
+        try {
+            val buf = ByteBuffer.wrap(text.toByteArray(Charsets.UTF_8))
+            controlDc.send(DataChannel.Buffer(buf, false))
+        } catch (e: Exception) {
+            Log.e("StreamingDownload", "Failed to send control message", e)
+        }
     }
-    
-    fun cancel() {
-        channel.cancel(kotlinx.coroutines.CancellationException("DataChannel closed or transfer cancelled"))
+
+    private fun releaseResources() {
+        try {
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.release()
+            }
+        } catch (e: Exception) {}
+        channel.cancel(kotlinx.coroutines.CancellationException("Streaming finished or stopped"))
         scope.cancel()
+    }
+
+    fun cancel() {
+        releaseResources()
     }
 }

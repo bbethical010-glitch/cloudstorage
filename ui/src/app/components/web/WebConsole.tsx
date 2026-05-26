@@ -1511,17 +1511,19 @@ export function WebConsole() {
     if (webrtc.isDataChannelReady && webrtc.transport?.ready && !isLocalSession) {
       toast.info(`Downloading "${file.name}" via P2P...`);
       try {
-        const res = await webrtc.transport.fetch(endpoint, { method: 'GET', headers: getHeaders() });
-        if (!res.ok) throw new Error('Download failed');
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = file.isDirectory ? `${file.name}.zip` : file.name;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        const blob = await webrtc.transport.downloadFile(endpoint, file.isDirectory ? `${file.name}.zip` : file.name, (bytes) => {
+          // Progress can be tracked here
+        });
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = file.isDirectory ? `${file.name}.zip` : file.name;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+        }
         toast.success("Download complete");
       } catch (err) {
         toast.error("P2P download failed");
@@ -1568,17 +1570,19 @@ export function WebConsole() {
     if (webrtc.isDataChannelReady && webrtc.transport?.ready && !isLocalSession) {
       toast.info(`Downloading "${file.name}" as ZIP via P2P...`);
       try {
-        const res = await webrtc.transport.fetch(endpoint, { method: 'GET', headers: getHeaders() });
-        if (!res.ok) throw new Error('Download failed');
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${file.name}.zip`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        const blob = await webrtc.transport.downloadFile(endpoint, `${file.name}.zip`, (bytes) => {
+          // Progress can be tracked here
+        });
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${file.name}.zip`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+        }
         toast.success("Folder download complete");
       } catch (err) {
         toast.error("P2P folder download failed");
@@ -1643,17 +1647,20 @@ export function WebConsole() {
     if (webrtc.isDataChannelReady && webrtc.transport?.ready && !isLocalSession) {
       toast.info("Bulk download via P2P started...");
       try {
-        const res = await webrtc.transport.fetch(endpoint, { method: 'GET', headers: getHeaders() });
-        if (!res.ok) throw new Error('Download failed');
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `archive-${Date.now()}.zip`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        const zipName = `archive-${Date.now()}.zip`;
+        const blob = await webrtc.transport.downloadFile(endpoint, zipName, (bytes) => {
+          // Progress can be tracked here
+        });
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = zipName;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+        }
         toast.success("Bulk download complete");
         clearSelection();
       } catch (err) {

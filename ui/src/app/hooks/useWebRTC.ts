@@ -273,14 +273,31 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     console.log('[DC_DEBUG] CREATING "files"');
     const dc = pc.createDataChannel('files', { ordered: true });
     dcRef.current = dc;
-    transportRef.current?.attach(dc);
 
     console.log('[DC_DEBUG] CREATING "control"');
     const controlDc = pc.createDataChannel('control', { ordered: true });
     controlDcRef.current = controlDc;
 
+    let controlOpen = false;
+    let filesOpen = false;
+
+    const checkBothOpen = () => {
+      if (controlOpen && filesOpen) {
+        if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
+        console.log('[DC_DEBUG] BOTH DATA CHANNELS OPEN — P2P Live');
+        transportRef.current?.attach(controlDc, dc);
+        clearAllTimeouts();
+        setConnectionState('connected');
+        setIsReady(true);
+        setIsDataChannelReady(true);
+      }
+    };
+
     controlDc.onopen = () => {
       console.log('[DC_DEBUG] control channel open');
+      controlOpen = true;
+      checkBothOpen();
+      
       if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
       heartbeatIntervalRef.current = setInterval(() => {
         if (controlDc.readyState === 'open') {
@@ -290,29 +307,33 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     };
 
     controlDc.onclose = () => {
+      if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
+      console.log('[DC_DEBUG] CONTROL_CHANNEL_CLOSE');
+      controlOpen = false;
+      setIsReady(false);
+      setIsDataChannelReady(false);
       if (heartbeatIntervalRef.current) {
         clearInterval(heartbeatIntervalRef.current);
         heartbeatIntervalRef.current = null;
       }
+      if (connectionStateRef.current === 'connected') {
+        scheduleAutoReconnect();
+      }
     };
 
     dc.onopen = () => {
-      if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
-      console.log('[DC_DEBUG] DATA_CHANNEL_OPEN — P2P Live');
-      clearAllTimeouts();
-      setConnectionState('connected');
-      setIsReady(true);
-      setIsDataChannelReady(true);
+      console.log('[DC_DEBUG] files channel open');
+      filesOpen = true;
+      checkBothOpen();
     };
 
     dc.onclose = () => {
       if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
-      console.log('[DC_DEBUG] DATA_CHANNEL_CLOSE');
+      console.log('[DC_DEBUG] FILES_CHANNEL_CLOSE');
+      filesOpen = false;
       setIsReady(false);
       setIsDataChannelReady(false);
-      // Fix 5: Auto-reconnect when DataChannel closes unexpectedly
       if (connectionStateRef.current === 'connected') {
-        console.log('[DC_DEBUG] Unexpected DC close, scheduling auto-reconnect');
         scheduleAutoReconnect();
       }
     };

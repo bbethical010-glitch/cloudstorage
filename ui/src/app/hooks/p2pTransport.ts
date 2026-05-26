@@ -1,6 +1,6 @@
 /**
  * P2P Transport Layer — WebRTC DataChannel API Communication
- * Standardized on 21-byte binary header protocol.
+ * Standardized on 24-byte binary header protocol for large file transfers.
  */
 
 import { uuidToBytes, bytesToUuid } from '../lib/p2p/uuidUtils';
@@ -12,7 +12,7 @@ let currentChunkSize = DEFAULT_CHUNK_SIZE;
 const MIN_CHUNK_SIZE = 8 * 1024;   // 8 KB min
 const MAX_CHUNK_SIZE = 16 * 1024;  // 16 KB max (safest for cross-browser WebRTC)
 
-// Binary Protocol Message Types
+// Binary Protocol Message Types (used for Uploads)
 const MSG_TYPE_DATA = 0;
 const MSG_TYPE_START = 1;
 const MSG_TYPE_END = 2;
@@ -48,46 +48,186 @@ interface UploadStreamOptions {
   onProgress?: (sentBytes: number) => void;
 }
 
+export class P2PFileReceiver {
+  public transferId: string;
+  public fileName: string;
+  public fileSize: number;
+  public offset: number = 0;
+  
+  private writable: any | null = null;
+  private chunks: Uint8Array[] = [];
+  private onProgress: (bytes: number) => void;
+  private onComplete: (blob?: Blob) => void;
+  private onError: (err: any) => void;
+
+  constructor(
+    transferId: string,
+    fileName: string,
+    fileSize: number,
+    onProgress: (bytes: number) => void,
+    onComplete: (blob?: Blob) => void,
+    onError: (err: any) => void
+  ) {
+    this.transferId = transferId;
+    this.fileName = fileName;
+    this.fileSize = fileSize;
+    this.onProgress = onProgress;
+    this.onComplete = onComplete;
+    this.onError = onError;
+  }
+
+  async init() {
+    if ('showSaveFilePicker' in window) {
+      try {
+        const handle = await (window as any).showSaveFilePicker({
+          suggestedName: this.fileName,
+        });
+        this.writable = await handle.createWritable();
+        console.log('[P2PFileReceiver] Initialized with File System Access API');
+        return true;
+      } catch (e) {
+        console.warn('[P2PFileReceiver] File System Access API picker failed or dismissed, falling back to memory', e);
+      }
+    }
+    console.log('[P2PFileReceiver] Initialized with in-memory fallback');
+    return false;
+  }
+
+  async writeChunk(chunkOffset: number, data: Uint8Array) {
+    if (chunkOffset !== this.offset) {
+      if (chunkOffset < this.offset) {
+        console.log(`[P2PFileReceiver] Ignoring duplicate chunk at offset ${chunkOffset}`);
+        return;
+      }
+      throw new Error(`Out of order chunk received: expected ${this.offset}, got ${chunkOffset}`);
+    }
+
+    if (this.writable) {
+      await this.writable.write({
+        type: 'write',
+        position: chunkOffset,
+        data: data
+      });
+    } else {
+      this.chunks.push(data);
+    }
+
+    this.offset += data.length;
+    this.onProgress(this.offset);
+  }
+
+  async complete(receivedSha256: string) {
+    try {
+      if (this.writable) {
+        await this.writable.close();
+        this.writable = null;
+        console.log('[P2PFileReceiver] File closed successfully');
+        
+        if (this.fileSize > 150 * 1024 * 1024) {
+          console.log('[P2PFileReceiver] Skipping SHA-256 check for large file (>150MB)');
+          this.onComplete();
+          return;
+        }
+        
+        this.onComplete();
+      } else {
+        const blob = new Blob(this.chunks, { type: 'application/octet-stream' });
+        this.chunks = []; // free memory
+        
+        if (receivedSha256 && blob.size <= 150 * 1024 * 1024) {
+          const buffer = await blob.arrayBuffer();
+          const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+          const hashArray = Array.from(new Uint8Array(hashBuffer));
+          const calculatedSha256 = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+          
+          if (calculatedSha256 !== receivedSha256) {
+            console.error(`[SHA256] Expected ${receivedSha256}, got ${calculatedSha256}`);
+            throw new Error('Integrity check failed: SHA-256 mismatch');
+          } else {
+            console.log('[SHA256] Verification passed!');
+          }
+        }
+        
+        this.onComplete(blob);
+      }
+    } catch (e) {
+      this.onError(e);
+    }
+  }
+
+  async destroy() {
+    if (this.writable) {
+      try {
+        await this.writable.close();
+      } catch (e) {}
+      this.writable = null;
+    }
+    this.chunks = [];
+  }
+}
+
 export class P2PTransport {
-  private dc: RTCDataChannel | null = null;
+  private controlDc: RTCDataChannel | null = null;
+  private filesDc: RTCDataChannel | null = null;
   private pending = new Map<string, PendingRequest>();
   private _ready = false;
+  private activeReceiver: P2PFileReceiver | null = null;
 
   public get dataChannel(): RTCDataChannel | null {
-    return this.dc;
+    return this.controlDc;
   }
 
   get ready(): boolean {
-    return this._ready && this.dc?.readyState === 'open';
+    return this._ready && this.controlDc?.readyState === 'open' && this.filesDc?.readyState === 'open';
   }
 
-  attach(dataChannel: RTCDataChannel) {
-    this.dc = dataChannel;
-    dataChannel.binaryType = 'arraybuffer';
-    dataChannel.bufferedAmountLowThreshold = 512 * 1024;
+  attach(controlChannel: RTCDataChannel, filesChannel: RTCDataChannel) {
+    this.controlDc = controlChannel;
+    this.filesDc = filesChannel;
 
-    dataChannel.addEventListener('open', () => {
+    controlChannel.binaryType = 'arraybuffer';
+    filesChannel.binaryType = 'arraybuffer';
+    filesChannel.bufferedAmountLowThreshold = 512 * 1024;
+
+    controlChannel.addEventListener('open', () => {
       this._ready = true;
-      console.log('[P2P] DataChannel open — transport ready');
+      console.log('[P2P] Control channel open — transport ready');
     });
 
-    dataChannel.addEventListener('close', () => {
+    controlChannel.addEventListener('close', () => {
       this._ready = false;
-      console.log('[P2P] DataChannel closed');
-      const error = new Error('DataChannel closed');
+      console.log('[P2P] Control channel closed');
+      const error = new Error('Control channel closed');
       this.pending.forEach((req) => req.reject(error));
       this.pending.clear();
     });
 
-    dataChannel.addEventListener('message', (event: MessageEvent) => {
+    controlChannel.addEventListener('message', (event: MessageEvent) => {
       if (typeof event.data === 'string') {
-        this.handleTextMessage(event.data);
-      } else if (event.data instanceof ArrayBuffer) {
-        this.handleBinaryChunk(event.data);
+        this.handleControlTextMessage(event.data);
       }
     });
 
-    if (dataChannel.readyState === 'open') {
+    filesChannel.addEventListener('open', () => {
+      console.log('[P2P] Files channel open');
+    });
+
+    filesChannel.addEventListener('close', () => {
+      console.log('[P2P] Files channel closed');
+      if (this.activeReceiver) {
+        this.activeReceiver.destroy();
+        this.activeReceiver.onError(new Error('Files channel closed mid-transfer'));
+        this.activeReceiver = null;
+      }
+    });
+
+    filesChannel.addEventListener('message', (event: MessageEvent) => {
+      if (event.data instanceof ArrayBuffer) {
+        this.handleFilesBinaryChunk(event.data);
+      }
+    });
+
+    if (controlChannel.readyState === 'open' && filesChannel.readyState === 'open') {
       this._ready = true;
     }
 
@@ -103,18 +243,16 @@ export class P2PTransport {
     this.stopHealthMonitor();
     this.lastPong = Date.now();
     this.pingInterval = setInterval(() => {
-      if (!this.dc || this.dc.readyState !== 'open') {
+      if (!this.controlDc || this.controlDc.readyState !== 'open') {
         this.stopHealthMonitor();
         return;
       }
-      // Check if we got a pong recently
       if (Date.now() - this.lastPong > 30000) {
         console.warn('[P2P] No pong received in 30s, connection may be dead');
-        // Adaptive: shrink chunk size for poor connections
         currentChunkSize = Math.max(MIN_CHUNK_SIZE, currentChunkSize / 2);
       }
       try {
-        this.dc.send(JSON.stringify({ type: 'ping', ts: Date.now() }));
+        this.controlDc.send(JSON.stringify({ type: 'ping', ts: Date.now() }));
       } catch (e) {
         console.warn('[P2P] Ping send failed:', e);
       }
@@ -129,35 +267,34 @@ export class P2PTransport {
   }
 
   private async sendWithBackpressure(data: Uint8Array): Promise<void> {
-    if (!this.dc || this.dc.readyState !== 'open') {
+    if (!this.filesDc || this.filesDc.readyState !== 'open') {
       throw new Error('DataChannel closed mid-transfer');
     }
 
-    if (this.dc.bufferedAmount > 1024 * 1024) {
+    if (this.filesDc.bufferedAmount > 1024 * 1024) {
       await new Promise<void>((resolve, reject) => {
         const onLow = () => {
-          this.dc?.removeEventListener('bufferedamountlow', onLow);
+          this.filesDc?.removeEventListener('bufferedamountlow', onLow);
           resolve();
         };
-        this.dc?.addEventListener('bufferedamountlow', onLow);
-        setTimeout(resolve, 15000); // safety
+        this.filesDc?.addEventListener('bufferedamountlow', onLow);
+        setTimeout(resolve, 15000);
       });
     }
 
-    if (this.dc.readyState === 'open') {
-      this.dc.send(data);
+    if (this.filesDc.readyState === 'open') {
+      this.filesDc.send(data);
     } else {
       throw new Error('DataChannel closed before send');
     }
   }
 
   async fetch(path: string, options: any = {}): Promise<P2PResponse> {
-    if (!this.dc || this.dc.readyState !== 'open') throw new Error('Data channel is not open');
+    if (!this.controlDc || this.controlDc.readyState !== 'open') throw new Error('Control data channel is not open');
 
     const id = crypto.randomUUID();
     const [pathPart, queryPart] = path.split('?');
 
-    // Fix 5: Retry logic with exponential backoff
     const maxRetries = 2;
     let lastError: any;
 
@@ -165,7 +302,7 @@ export class P2PTransport {
       if (attempt > 0) {
         console.log(`[P2P] Retry attempt ${attempt} for ${path}`);
         await new Promise(r => setTimeout(r, 1000 * attempt));
-        if (!this.dc || this.dc.readyState !== 'open') {
+        if (!this.controlDc || this.controlDc.readyState !== 'open') {
           throw new Error('Data channel closed during retry');
         }
       }
@@ -185,7 +322,7 @@ export class P2PTransport {
           };
 
           try {
-            this.dc!.send(JSON.stringify(request));
+            this.controlDc!.send(JSON.stringify(request));
           } catch (e) {
             this.pending.delete(id);
             reject(e);
@@ -201,7 +338,7 @@ export class P2PTransport {
         return result;
       } catch (e) {
         lastError = e;
-        if (attempt < maxRetries && this.dc?.readyState === 'open') {
+        if (attempt < maxRetries && this.controlDc?.readyState === 'open') {
           continue;
         }
         throw e;
@@ -216,7 +353,7 @@ export class P2PTransport {
     stream: ReadableStream<Uint8Array>,
     options: UploadStreamOptions = {},
   ): Promise<P2PResponse> {
-    if (!this.dc || this.dc.readyState !== 'open') throw new Error('Data channel is not open');
+    if (!this.filesDc || this.filesDc.readyState !== 'open') throw new Error('Files data channel is not open');
 
     const id = crypto.randomUUID();
     const idBytes = uuidToBytes(id);
@@ -254,7 +391,6 @@ export class P2PTransport {
               const data = value instanceof Uint8Array ? value : new Uint8Array(value);
               let offset = 0;
               while (offset < data.length) {
-                // Fix 5: Use adaptive chunk size
                 const chunkLen = Math.min(currentChunkSize, data.length - offset);
                 const chunkSlice = data.slice(offset, offset + chunkLen);
                 
@@ -318,21 +454,67 @@ export class P2PTransport {
     });
   }
 
-  private handleTextMessage(text: string) {
+  async downloadFile(path: string, fileName: string, onProgress: (bytes: number) => void): Promise<Blob | null> {
+    if (!this.controlDc || this.controlDc.readyState !== 'open') throw new Error('P2P control channel closed');
+    
+    const transferId = crypto.randomUUID();
+    
+    return new Promise<Blob | null>((resolve, reject) => {
+      const receiver = new P2PFileReceiver(
+        transferId,
+        fileName,
+        0,
+        onProgress,
+        (blob) => {
+          this.activeReceiver = null;
+          resolve(blob || null);
+        },
+        (err) => {
+          this.activeReceiver = null;
+          reject(err);
+        }
+      );
+      
+      this.activeReceiver = receiver;
+
+      receiver.init().then(() => {
+        this.controlDc!.send(JSON.stringify({
+          type: 'download_start_request',
+          path,
+          transferId
+        }));
+      }).catch(err => {
+        this.activeReceiver = null;
+        reject(err);
+      });
+    });
+  }
+
+  private handleControlTextMessage(text: string) {
     try {
       const msg = JSON.parse(text);
 
-      // Handle unsolicited push events from the server (no pending request)
       if (msg.type === 'push') {
         window.dispatchEvent(new CustomEvent('p2p-push', { detail: msg }));
         return;
       }
 
-      // Fix 5: Handle pong response for health monitoring
       if (msg.type === 'pong') {
         this.lastPong = Date.now();
-        // Adaptive: successful pong means connection is healthy, grow chunk size
         currentChunkSize = Math.min(MAX_CHUNK_SIZE, currentChunkSize * 1.1);
+        return;
+      }
+
+      if (msg.type === 'download_start') {
+        this.handleDownloadStart(msg);
+        return;
+      }
+      if (msg.type === 'download_complete') {
+        this.handleDownloadComplete(msg);
+        return;
+      }
+      if (msg.type === 'download_error') {
+        this.handleDownloadError(msg);
         return;
       }
 
@@ -343,100 +525,90 @@ export class P2PTransport {
         this.pending.delete(msg.id);
         const body = msg.body ? base64ToUint8Array(msg.body) : new Uint8Array(0);
         req.resolve(createP2PResponse(msg.status || 200, msg.headers || {}, body));
-      } else if (msg.type === 'res-start') {
-        req.chunks = [];
-        req.headers = msg.headers || {};
-        req.status = msg.status || 200;
-      } else if (msg.type === 'res-end') {
-        this.pending.delete(msg.id);
-        const assembled = this.flattenChunks(req.chunks || []);
-        req.resolve(createP2PResponse(req.status || 200, req.headers || {}, assembled));
       }
     } catch (e) {
-      console.error('[P2P] Failed to parse message', e);
+      console.error('[P2P] Failed to parse control message', e);
     }
   }
 
-  private handleBinaryChunk(data: ArrayBuffer) {
-    if (data.byteLength < 16) return;
-    const view = new DataView(data);
-    const idBytes = new Uint8Array(data, 0, 16);
+  private handleDownloadStart(msg: any) {
+    if (this.activeReceiver && this.activeReceiver.transferId === msg.transferId) {
+      this.activeReceiver.fileSize = msg.fileSize;
+      console.log(`[P2P] Download started for ${msg.fileName} (${msg.fileSize} bytes)`);
+      
+      if (this.controlDc?.readyState === 'open') {
+        this.controlDc.send(JSON.stringify({
+          type: 'resume',
+          transferId: msg.transferId,
+          offset: 0,
+          path: msg.path || ''
+        }));
+      }
+    }
+  }
+
+  private handleDownloadComplete(msg: any) {
+    if (this.activeReceiver && this.activeReceiver.transferId === msg.transferId) {
+      console.log('[P2P] Received download_complete from host');
+      this.activeReceiver.complete(msg.sha256);
+    }
+  }
+
+  private handleDownloadError(msg: any) {
+    if (this.activeReceiver && this.activeReceiver.transferId === msg.transferId) {
+      console.error('[P2P] Download error from host:', msg.error);
+      this.activeReceiver.onError(new Error(msg.error));
+    }
+  }
+
+  private handleFilesBinaryChunk(data: ArrayBuffer) {
+    if (data.byteLength < 24) return;
     
-    // Support legacy 36-byte text header for temporary backward compatibility if needed, 
-    // but try 16-byte binary first.
-    let idKey = bytesToUuid(idBytes);
-    let req = this.pending.get(idKey);
-    let offset = 21;
-    let type = view.byteLength >= 17 ? view.getUint8(16) : -1;
+    const bytes = new Uint8Array(data);
+    const idBytes = bytes.slice(0, 16);
+    const transferId = bytesToUuid(idBytes);
+    
+    const view = new DataView(data, 16, 8);
+    const chunkOffset = Number(view.getBigUint64(0, false));
+    
+    const payload = new Uint8Array(data, 24);
 
-    if (!req && data.byteLength >= 36) {
-        // Fallback: Check if it's the legacy 36-byte text header
-        const legacyId = new TextDecoder().decode(new Uint8Array(data, 0, 36)).trim();
-        req = this.pending.get(legacyId);
-        if (req) {
-            idKey = legacyId;
-            offset = 36;
-            type = MSG_TYPE_DATA;
+    if (this.activeReceiver && this.activeReceiver.transferId === transferId) {
+      this.activeReceiver.writeChunk(chunkOffset, payload).then(() => {
+        if (this.controlDc?.readyState === 'open') {
+          this.controlDc.send(JSON.stringify({
+            type: 'download_progress',
+            transferId: transferId,
+            offset: this.activeReceiver!.offset
+          }));
         }
-    }
-
-    if (!req) return;
-
-    const payload = new Uint8Array(data, offset);
-
-    if (type === MSG_TYPE_DATA || offset === 36) {
-      if (req.chunks) req.chunks.push(payload);
-      
-      // Fix: Send ACK for flow control
-      if (type === MSG_TYPE_DATA && this.dc?.readyState === 'open') {
-        try {
-          const ackPacket = new Uint8Array(21);
-          ackPacket.set(idBytes, 0);
-          ackPacket.set([MSG_TYPE_ACK], 16);
-          // Echo back the sequence number
-          const seqNum = view.byteLength >= 21 ? view.getUint32(17, false) : 0;
-          new DataView(ackPacket.buffer).setUint32(17, seqNum, false);
-          this.dc.send(ackPacket);
-        } catch (e) {
-          console.error('[P2P] Failed to send ACK', e);
+      }).catch(err => {
+        console.error('[P2P] Chunk write failed:', err);
+        if (this.controlDc?.readyState === 'open') {
+          this.controlDc.send(JSON.stringify({
+            type: 'download_error',
+            transferId: transferId,
+            error: err.message || 'Chunk write failed'
+          }));
         }
-      }
-    } else if (type === MSG_TYPE_ACK || type === MSG_TYPE_END) {
-      if (req.ackTimeout) clearTimeout(req.ackTimeout);
-      if (req.connectionFailedHandler) window.removeEventListener('connection-failed', req.connectionFailedHandler);
-      this.pending.delete(idKey);
-      
-      if (type === MSG_TYPE_END) {
-        req.resolve(createP2PResponse(req.status || 200, req.headers || {}, req.chunks || []));
-      } else {
-        const assembled = payload.length > 0 ? payload : this.flattenChunks(req.chunks || []);
-        req.resolve(createP2PResponse(200, req.headers || {}, assembled));
-      }
-    } else if (type === MSG_TYPE_ERROR) {
-      if (req.ackTimeout) clearTimeout(req.ackTimeout);
-      if (req.connectionFailedHandler) window.removeEventListener('connection-failed', req.connectionFailedHandler);
-      this.pending.delete(idKey);
-      req.reject(new Error(new TextDecoder().decode(payload) || 'P2P error'));
+      });
     }
-  }
-
-  private flattenChunks(chunks: Uint8Array[]): Uint8Array {
-    const totalSize = chunks.reduce((acc, c) => acc + c.length, 0);
-    const result = new Uint8Array(totalSize);
-    let offset = 0;
-    for (const c of chunks) {
-      result.set(c, offset);
-      offset += c.length;
-    }
-    return result;
   }
 
   destroy() {
     this._ready = false;
     this.stopHealthMonitor();
-    if (this.dc) {
-      this.dc.close();
-      this.dc = null;
+    if (this.controlDc) {
+      this.controlDc.close();
+      this.controlDc = null;
+    }
+    if (this.filesDc) {
+      this.filesDc.close();
+      this.filesDc = null;
+    }
+    if (this.activeReceiver) {
+      this.activeReceiver.destroy();
+      this.activeReceiver = null;
     }
     const error = new Error('Transport destroyed');
     this.pending.forEach((req) => {
@@ -470,7 +642,6 @@ function createP2PResponse(status: number, headers: any, body: Uint8Array | Uint
     async text() { return new TextDecoder().decode(getFlattened()); },
     async blob() {
       const ct = headers['Content-Type'] || headers['content-type'] || 'application/octet-stream';
-      // Native Blob assembly from chunks array avoids one massive contiguous memory allocation!
       return new Blob(Array.isArray(body) ? body : [body], { type: ct });
     },
   };

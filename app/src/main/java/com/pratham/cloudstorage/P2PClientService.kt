@@ -27,6 +27,45 @@ private const val NOTIFICATION_ID = 101
  */
 class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadListener {
 
+    companion object {
+        @Volatile
+        private var instance: P2PClientService? = null
+        fun getInstance(): P2PClientService? = instance
+    }
+
+    fun registerHostDownloadStarted(transferId: String, fileName: String, totalBytes: Long) {
+        fileNameMap[transferId] = fileName
+        totalBytesMap[transferId] = totalBytes
+        acquireWakeLock()
+        showForegroundNotification("Serving download $fileName...", 0)
+    }
+
+    fun updateHostDownloadProgress(transferId: String, sentBytes: Long) {
+        val total = totalBytesMap[transferId] ?: -1L
+        if (total > 0) {
+            val progress = sentBytes.toFloat() / total.toFloat()
+            // Throttle notifications slightly (every 512KB)
+            if (sentBytes % (1024 * 512) == 0L) {
+                val fileName = fileNameMap[transferId] ?: "file"
+                updateNotification("Serving download $fileName...", (progress * 100).toInt())
+            }
+        }
+    }
+
+    fun registerHostDownloadCompleted(transferId: String) {
+        val fileName = fileNameMap.remove(transferId) ?: "File"
+        totalBytesMap.remove(transferId)
+        updateNotification("Completed download service: $fileName")
+        releaseWakeLock()
+    }
+
+    fun registerHostDownloadFailed(transferId: String, error: String) {
+        val fileName = fileNameMap.remove(transferId) ?: "File"
+        totalBytesMap.remove(transferId)
+        updateNotification("Download service failed for $fileName: $error")
+        releaseWakeLock()
+    }
+
     private val binder = LocalBinder()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var wakeLock: PowerManager.WakeLock? = null
@@ -44,8 +83,8 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
     private val _completedDownloads = MutableStateFlow<List<CompletedDownload>>(emptyList())
     val completedDownloads = _completedDownloads.asStateFlow()
 
-    private val totalBytesMap = mutableMapOf<String, Long>()
-    private val fileNameMap = mutableMapOf<String, String>()
+    private val totalBytesMap = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val fileNameMap = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     inner class LocalBinder : Binder() {
         fun getService(): P2PClientService = this@P2PClientService
@@ -55,6 +94,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         createNotificationChannel()
     }
 
@@ -263,6 +303,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
     }
 
     override fun onDestroy() {
+        instance = null
         stopClient()
         scope.cancel()
         super.onDestroy()
