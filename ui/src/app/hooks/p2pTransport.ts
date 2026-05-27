@@ -4,13 +4,15 @@
  */
 
 import { uuidToBytes, bytesToUuid } from '../lib/p2p/uuidUtils';
+import { encryptChunk, decryptChunk, getVaultKey, encryptFilename } from '../lib/crypto';
 
-const DEFAULT_CHUNK_SIZE = 16348;
+const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+const DEFAULT_CHUNK_SIZE = isSafari ? 16348 : 65536;
 let currentChunkSize = DEFAULT_CHUNK_SIZE;
 
-// Fix 5: Adaptive chunk sizing limits
+// Fix 5 & Phase 3: Adaptive chunk sizing limits based on browser
 const MIN_CHUNK_SIZE = 8 * 1024;   // 8 KB min
-const MAX_CHUNK_SIZE = 16348;  // 16 KB max (safest for cross-browser WebRTC)
+const MAX_CHUNK_SIZE = isSafari ? 16348 : 65536;
 
 // Binary Protocol Message Types (used for Uploads)
 const MSG_TYPE_DATA = 0;
@@ -60,6 +62,7 @@ export class P2PFileReceiver {
   private onProgress: (bytes: number) => void;
   private onComplete: (blob?: Blob) => void;
   private onError: (err: any) => void;
+  public isSecureVault: boolean = false;
 
   constructor(
     transferId: string,
@@ -68,7 +71,8 @@ export class P2PFileReceiver {
     inMemoryOnly: boolean,
     onProgress: (bytes: number) => void,
     onComplete: (blob?: Blob) => void,
-    onError: (err: any) => void
+    onError: (err: any) => void,
+    isSecureVault: boolean = false
   ) {
     this.transferId = transferId;
     this.fileName = fileName;
@@ -77,6 +81,7 @@ export class P2PFileReceiver {
     this.onProgress = onProgress;
     this.onComplete = onComplete;
     this.onError = onError;
+    this.isSecureVault = isSecureVault;
   }
 
   async init() {
@@ -208,6 +213,17 @@ export class P2PTransport {
     controlChannel.addEventListener('open', () => {
       this._ready = true;
       console.log('[P2P] Control channel open — transport ready');
+      
+      try {
+        // Phase 3: Send browser capability handshake for MTU negotiation
+        this.controlDc?.send(JSON.stringify({
+          type: 'handshake',
+          browser: isSafari ? 'Safari' : 'Other',
+          maxChunkSize: MAX_CHUNK_SIZE
+        }));
+      } catch (e) {
+        console.error('[P2P] Failed to send MTU handshake', e);
+      }
     });
 
     controlChannel.addEventListener('close', () => {
@@ -379,11 +395,20 @@ export class P2PTransport {
 
       const uploadProcess = async () => {
         try {
+          const isSecureVault = path.includes('/SecureVault') || query.includes('SecureVault');
+          let safeFileName = options.fileName || options.displayName || 'upload.tar';
+          if (isSecureVault) {
+            const key = getVaultKey();
+            if (key) {
+               safeFileName = await encryptFilename(key, safeFileName);
+            }
+          }
+
           const startPayload = JSON.stringify({
             method, path, query,
             headers: options.headers || {},
             contentLength: options.size ?? -1,
-            fileName: options.fileName || options.displayName || 'upload.tar'
+            fileName: safeFileName
           });
           const startPayloadBytes = new TextEncoder().encode(startPayload);
           let seqNum = 0;
@@ -397,7 +422,6 @@ export class P2PTransport {
 
           const reader = stream.getReader();
           let sentBytes = 0;
-
           try {
             while (true) {
               const { done, value } = await reader.read();
@@ -407,7 +431,14 @@ export class P2PTransport {
               let offset = 0;
               while (offset < data.length) {
                 const chunkLen = Math.min(currentChunkSize, data.length - offset);
-                const chunkSlice = data.slice(offset, offset + chunkLen);
+                let chunkSlice = data.slice(offset, offset + chunkLen);
+                
+                if (isSecureVault) {
+                  const key = getVaultKey();
+                  if (key) {
+                    chunkSlice = await encryptChunk(key, chunkSlice);
+                  }
+                }
                 
                 const packet = new Uint8Array(16 + 1 + 4 + chunkSlice.length);
                 packet.set(idBytes, 0);
@@ -473,6 +504,7 @@ export class P2PTransport {
     if (!this.controlDc || this.controlDc.readyState !== 'open') throw new Error('P2P control channel closed');
     
     const transferId = crypto.randomUUID();
+    const isSecureVault = path.includes('SecureVault');
     
     return new Promise<Blob | null>((resolve, reject) => {
       const receiver = new P2PFileReceiver(
@@ -488,7 +520,8 @@ export class P2PTransport {
         (err) => {
           this.activeReceiver = null;
           reject(err);
-        }
+        },
+        isSecureVault
       );
       
       this.activeReceiver = receiver;
@@ -609,7 +642,28 @@ export class P2PTransport {
     const payload = new Uint8Array(data, 24);
 
     if (this.activeReceiver && this.activeReceiver.transferId === transferId) {
-      this.activeReceiver.writeChunk(chunkOffset, payload).then(() => {
+      if (this.activeReceiver.isSecureVault) {
+        const key = getVaultKey();
+        if (!key) {
+          this.activeReceiver.abort(new Error("Vault key missing"));
+          this.activeReceiver = null;
+          return;
+        }
+        decryptChunk(key, payload).then((decryptedPayload) => {
+          this.processDecryptedChunk(transferId, chunkOffset, decryptedPayload);
+        }).catch(err => {
+          this.activeReceiver?.abort(err);
+          this.activeReceiver = null;
+        });
+        return;
+      }
+      this.processDecryptedChunk(transferId, chunkOffset, payload);
+    }
+  }
+
+  private processDecryptedChunk(transferId: string, chunkOffset: number, payload: Uint8Array) {
+    if (!this.activeReceiver || this.activeReceiver.transferId !== transferId) return;
+    this.activeReceiver.writeChunk(chunkOffset, payload).then(() => {
         // Send progress ack to sender
         if (this.controlDc?.readyState === 'open') {
           this.controlDc.send(JSON.stringify({
@@ -645,7 +699,6 @@ export class P2PTransport {
           this.activeReceiver = null;
         }
       });
-    }
   }
 
   destroy() {

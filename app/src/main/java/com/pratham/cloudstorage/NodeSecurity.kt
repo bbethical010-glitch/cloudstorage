@@ -32,7 +32,6 @@ object NodeSecurity {
             .putString("password_hash", b64(hash))
             .putInt("password_hash_version", PASSWORD_HASH_VERSION)
             .putInt("password_hash_iterations", PBKDF2_ITERATIONS)
-            .putString("password_plain_b64", b64(password.toByteArray(Charsets.UTF_8)))
             .remove("active_token")
             .putString("active_token_hash", hashToken(token))
             .putLong("active_token_expires_at", System.currentTimeMillis() + SESSION_TTL_MS)
@@ -45,12 +44,7 @@ object NodeSecurity {
     }
 
     fun getStoredPasswordPlain(prefs: SharedPreferences): String? {
-        val b64 = prefs.getString("password_plain_b64", null) ?: return null
-        return try {
-            String(fromB64(b64), Charsets.UTF_8)
-        } catch (e: Exception) {
-            null
-        }
+        return null // Removed plaintext password storage
     }
 
     fun verifyPasswordAndUpgradeIfNeeded(prefs: SharedPreferences, username: String, password: String): Boolean {

@@ -11,9 +11,13 @@ import { Input } from "./components/ui/input";
 import { motion } from "motion/react";
 import { toast } from "sonner";
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
 import { WelcomeScreen } from "./components/android/WelcomeScreen";
 import { AndroidOnboarding } from "./components/android/AndroidOnboarding";
 import { androidBridge, AppState, GlobalContextType } from "./bridge";
+
+const queryClient = new QueryClient();
 
 export interface ActivityEvent {
   action: string;
@@ -539,6 +543,7 @@ function Main() {
   const isWebConsole = !window.Android;
 
   return (
+    <QueryClientProvider client={queryClient}>
     <AppStateContext.Provider value={contextValue}>
     <ActivityFeedContext.Provider value={activityFeed}>
       <div className={isWebConsole
@@ -627,6 +632,7 @@ function Main() {
       </div>
     </ActivityFeedContext.Provider>
     </AppStateContext.Provider>
+    </QueryClientProvider>
   );
 }
 

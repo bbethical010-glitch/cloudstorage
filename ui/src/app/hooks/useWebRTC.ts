@@ -25,15 +25,6 @@ export type P2PConnectionState = 'disconnected' | 'connecting' | 'signaling' | '
 // Fix 4: Agent online/offline status event
 export type AgentStatus = { agentOnline: boolean };
 
-// Public STUN servers for NAT traversal
-const ICE_SERVERS: RTCIceServer[] = [
-  { urls: 'stun:stun.l.google.com:19302' },
-  { urls: 'stun:stun1.l.google.com:19302' },
-  { urls: 'stun:stun.cloudflare.com:3478' },
-  { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-  { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
-];
-
 interface UseWebRTCOptions {
   relayUrl: string;
   shareCode: string;
@@ -53,6 +44,10 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
   const [connectionState, setConnectionState] = useState<P2PConnectionState>(enabled ? 'connecting' : 'disconnected');
   const [isReady, setIsReady] = useState(false);
   const [isDataChannelReady, setIsDataChannelReady] = useState(false);
+  // Phase 4: Dynamic ICE Servers
+  const [iceServers, setIceServers] = useState<RTCIceServer[]>([]);
+  const iceServersRef = useRef<RTCIceServer[]>([]);
+  
   const transportRef = useRef<P2PTransport>(new P2PTransport());
   const relayTransportRef = useRef<RelayTransport>(new RelayTransport());
   const pcRef = useRef<RTCPeerConnection | null>(null);
@@ -205,6 +200,11 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
                 detail: { agentOnline: msg.agentOnline }
               }));
               console.log('[SIGNAL_DEBUG] Agent status:', msg.agentOnline ? 'ONLINE' : 'OFFLINE');
+              // Phase 4: Parse Dynamic ICE Servers
+              if (msg.iceServers) {
+                setIceServers(msg.iceServers);
+                iceServersRef.current = msg.iceServers;
+              }
             } else {
               handleSignalingMessage(msg, attemptId);
             }
@@ -265,7 +265,10 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     await new Promise(r => setTimeout(r, 200));
     if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
 
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    // Phase 4: Use the dynamically provided servers from Relay (iceServersRef)
+    // Fallback to basic STUN if the relay handshake hasn't completed yet
+    const serversToUse = iceServersRef.current.length > 0 ? iceServersRef.current : [{ urls: 'stun:stun.l.google.com:19302' }];
+    const pc = new RTCPeerConnection({ iceServers: serversToUse });
     pcRef.current = pc;
     iceCandidateQueueRef.current = [];
 

@@ -151,6 +151,13 @@ class PeerManager(
     }
 
     /**
+     * Forward updateIceServers to the underlying WebRTCPeer.
+     */
+    fun updateIceServers(servers: List<Map<String, String>>) {
+        webRTCPeer.updateIceServers(servers)
+    }
+
+    /**
      * Returns the set of currently connected browser IDs.
      */
     fun getConnectedPeerIds(): Set<String> = peerRegistry.keys.toSet()

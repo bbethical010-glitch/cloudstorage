@@ -22,6 +22,7 @@ import {
   Plus
 } from "lucide-react";
 import { Link } from "react-router";
+import { useFilesQuery, useFileMutations } from "../../hooks/api/useFiles";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Card } from "../ui/card";
@@ -29,6 +30,7 @@ import { AppStateContext } from "../../App";
 import { toast } from "sonner";
 import { FileDetails } from "./FileDetails";
 import { androidBridge } from "../../bridge";
+import { getVaultKey, encryptChunk } from '../../lib/crypto';
 
 export function formatSize(bytes: number) {
   if (bytes === 0) return "0 B";
@@ -79,17 +81,15 @@ function buildEncodedUploadChunkQuery(params: {
     .join('&');
 }
 
-export function AndroidBrowser() {
+export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = {}) {
   const navigate = useNavigate();
   const ctx = useContext(AppStateContext);
   const appState = ctx?.state;
-  const refreshFiles = ctx?.refreshFiles;
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearch, setShowSearch] = useState(false);
-  const [loading, setLoading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<any | null>(null);
 
-  const [currentPath, setCurrentPath] = useState("");
+  const [currentPath, setCurrentPath] = useState(initialPath);
   const [isFabOpen, setIsFabOpen] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ fileName: string, progress: number } | null>(null);
 
@@ -101,26 +101,16 @@ export function AndroidBrowser() {
 
   const isOnline = appState?.node?.isRunning ?? false;
 
-  const fetchFiles = useCallback(async (path: string) => {
-    console.log("[JS_DEBUG] fetchFiles called for path: " + path + ". Has refreshFiles: ", !!refreshFiles);
-    setLoading(true);
-    try {
-      if (refreshFiles) {
-        await refreshFiles(path);
-        console.log("[JS_DEBUG] refreshFiles completed");
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [refreshFiles]);
+  const { data: filesData, isLoading: loading, refetch } = useFilesQuery(currentPath, "", undefined);
+  const { createFolderMutation } = useFileMutations();
 
   useEffect(() => {
     if (isOnline) {
-      fetchFiles(currentPath);
+      refetch();
     }
-  }, [fetchFiles, isOnline, currentPath]);
+  }, [isOnline, currentPath, refetch]);
 
-  const files = (appState?.files?.items || []).map((f: any) => ({
+  const files = (filesData || []).map((f: any) => ({
     ...f,
     type: f.isDirectory ? "Folder" : "File",
     size: f.isDirectory ? "Folder" : formatSize(f.size),
@@ -168,7 +158,16 @@ export function AndroidBrowser() {
       for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
         const start = chunkIndex * CHUNK_SIZE;
         const end = Math.min(start + CHUNK_SIZE, file.size);
-        const chunk = file.slice(start, end);
+        const chunkSlice = file.slice(start, end);
+        let chunkData: Blob | Uint8Array = chunkSlice;
+
+        if (currentPath && currentPath.includes('SecureVault')) {
+          const key = getVaultKey();
+          if (key) {
+            const buffer = await chunkSlice.arrayBuffer();
+            chunkData = await encryptChunk(key, new Uint8Array(buffer));
+          }
+        }
 
         await new Promise<void>((resolve, reject) => {
           const xhr = new XMLHttpRequest();
@@ -206,7 +205,7 @@ export function AndroidBrowser() {
             }
           };
           xhr.onerror = () => reject(new Error('Network error'));
-          xhr.send(chunk);
+          xhr.send(chunkData);
         });
       }
 
@@ -229,7 +228,7 @@ export function AndroidBrowser() {
       if (appSet.notifications !== 'None') {
         androidBridge.showNotification("Upload Complete", file.name);
       }
-      fetchFiles(currentPath);
+      refetch();
     } catch (err: any) {
       setUploadProgress(null);
       toast.error(`Upload failed: ${err.message}`);
@@ -260,23 +259,9 @@ export function AndroidBrowser() {
     setShowCreateFolder(false);
 
     try {
-      const token = localStorage.getItem('cloud_storage_android_token') || '';
       const actualPath = currentPath === "/" ? "" : currentPath;
 
-      const formData = new URLSearchParams();
-      formData.append("name", name);
-      formData.append("path", actualPath);
-
-      const res = await fetch(`http://127.0.0.1:8080/api/folder`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-          "Authorization": `Bearer ${token}`
-        },
-        body: formData.toString()
-      });
-
-      if (!res.ok) throw new Error("Failed to create folder");
+      await createFolderMutation.mutateAsync({ name, path: actualPath });
       toast.success("Folder created");
 
       const appSet = JSON.parse(localStorage.getItem('appSettings') || '{}');
@@ -284,7 +269,7 @@ export function AndroidBrowser() {
         androidBridge.showNotification("Folder Created", name);
       }
 
-      fetchFiles(currentPath);
+      refetch();
     } catch (err: any) {
       toast.error(err.message || "Failed to create folder");
     }
@@ -329,7 +314,7 @@ export function AndroidBrowser() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => fetchFiles(currentPath)}
+              onClick={() => refetch()}
               disabled={!isOnline || loading}
               className="rounded-full hover:bg-[#1F2937]"
             >

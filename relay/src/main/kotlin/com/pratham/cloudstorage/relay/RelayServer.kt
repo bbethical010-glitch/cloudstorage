@@ -109,7 +109,20 @@ fun Application.relayModule() {
 
             println("Relay: Agent connected for node $shareCode")
             registry.registerAgent(shareCode, this)
-            send(Frame.Text(gson.toJson(mapOf("type" to "connected", "shareCode" to shareCode))))
+            
+            val DEFAULT_ICE_SERVERS = listOf(
+                mapOf("urls" to "stun:stun.l.google.com:19302"),
+                mapOf("urls" to "stun:stun1.l.google.com:19302"),
+                mapOf("urls" to "stun:stun.cloudflare.com:3478"),
+                mapOf("urls" to "turn:openrelay.metered.ca:80", "username" to "openrelayproject", "credential" to "openrelayproject"),
+                mapOf("urls" to "turn:openrelay.metered.ca:443?transport=tcp", "username" to "openrelayproject", "credential" to "openrelayproject")
+            )
+            
+            send(Frame.Text(gson.toJson(mapOf(
+                "type" to "connected", 
+                "shareCode" to shareCode,
+                "iceServers" to DEFAULT_ICE_SERVERS
+            ))))
 
             val pingJob = launch {
                 while (isActive) {
@@ -192,10 +205,19 @@ fun Application.relayModule() {
             val browserId = java.util.UUID.randomUUID().toString()
             registry.registerBrowser(shareCode, browserId, this)
 
+            val DEFAULT_ICE_SERVERS = listOf(
+                mapOf("urls" to "stun:stun.l.google.com:19302"),
+                mapOf("urls" to "stun:stun1.l.google.com:19302"),
+                mapOf("urls" to "stun:stun.cloudflare.com:3478"),
+                mapOf("urls" to "turn:openrelay.metered.ca:80", "username" to "openrelayproject", "credential" to "openrelayproject"),
+                mapOf("urls" to "turn:openrelay.metered.ca:443?transport=tcp", "username" to "openrelayproject", "credential" to "openrelayproject")
+            )
+
             send(Frame.Text(gson.toJson(mapOf(
                 "type" to "status",
                 "agentOnline" to registry.isAgentHealthy(shareCode),
-                "browserId" to browserId
+                "browserId" to browserId,
+                "iceServers" to DEFAULT_ICE_SERVERS
             ))))
 
             try {

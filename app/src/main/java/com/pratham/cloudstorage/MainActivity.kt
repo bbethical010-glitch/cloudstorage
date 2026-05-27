@@ -171,6 +171,18 @@ class MainActivity : ComponentActivity() {
                         Toast.makeText(this@MainActivity, "Cannot authorize root directory. Please select a specific sub-folder like Documents or Pictures.", Toast.LENGTH_LONG).show()
                         return@let
                     }
+
+                    lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        try {
+                            val root = DocumentFile.fromTreeUri(this@MainActivity, uri)
+                            if (root != null && root.findFile("SecureVault") == null) {
+                                root.createDirectory("SecureVault")
+                            }
+                        } catch (e: Exception) {
+                            android.util.Log.e("MainActivity", "Failed to create SecureVault directory", e)
+                        }
+                    }
+
                     selectedUri = uri
                     preferences.edit().putString(PREF_SELECTED_URI, uri.toString()).apply()
                     updateWebState()
@@ -255,6 +267,20 @@ class MainActivity : ComponentActivity() {
         preferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
         selectedUri = preferences.getString(PREF_SELECTED_URI, null)?.let(Uri::parse)
+        
+        selectedUri?.let { uri ->
+            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    val root = DocumentFile.fromTreeUri(this@MainActivity, uri)
+                    if (root != null && root.findFile("SecureVault") == null) {
+                        root.createDirectory("SecureVault")
+                    }
+                } catch (e: Exception) {
+                    android.util.Log.e("MainActivity", "Failed to create SecureVault directory on startup", e)
+                }
+            }
+        }
+
         shareCode = preferences.getString(PREF_SHARE_CODE, null) ?: generateAndPersistShareCode()
         
         val requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}

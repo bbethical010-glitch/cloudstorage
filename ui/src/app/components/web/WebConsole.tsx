@@ -73,6 +73,9 @@ import { NodeOfflineOverlay } from "./NodeOfflineOverlay";
 import { CreateFolderModal, RenameModal } from "./FolderModals";
 import { EmptyFolderState, EmptySearchState } from "./EmptyStates";
 import { uploadManager, type UploadStatus } from "../../lib/upload/UploadManager";
+import { fetchJson } from "../../lib/apiUtils";
+import { useFileBrowser } from "../../hooks/console/useFileBrowser";
+import { useFileActions } from "../../hooks/console/useFileActions";
 import "../../../styles/console.css";
 import "../../../styles/animated-inputs.css";
 import "./animated-folder.css";
@@ -378,9 +381,6 @@ function BulkActionModal({
 }
 
 export function WebConsole() {
-  const [files, setFiles] = useState<FileNode[]>([]);
-  const [currentPath, setCurrentPath] = useState<string>("");
-  const [selectedFile, setSelectedFile] = useState<FileNode | null>(null);
   const [activeTab, setActiveTab] = useState("Drive");
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [isUploading, setIsUploading] = useState(false);
@@ -389,27 +389,12 @@ export function WebConsole() {
   const [folderProgress, setFolderProgress] = useState({ success: 0, uploading: 0, failed: 0, total: 0 });
   const [failedUploads, setFailedUploads] = useState<{ file: File, error: string }[]>([]);
   const [sanitizedUploads, setSanitizedUploads] = useState<Record<string, string>>({});
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [storageStats, setStorageStats] = useState({ total: 0, used: 0, free: 0 });
-  const [driveHealthStatus, setDriveHealthStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
-  const [driveHealthError, setDriveHealthError] = useState("");
-  const [filesError, setFilesError] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sortField, setSortField] = useState<"name" | "size" | "lastModified" | "type">("name");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
-  const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
-  const [lastSelectedIndex, setLastSelectedIndex] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isNodeOffline, setIsNodeOffline] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareConfig, setShareConfig] = useState({ expiry: '24h', readOnly: true });
-  const [deleteCandidate, setDeleteCandidate] = useState<FileNode | null>(null);
   const sidebarPanelRef = useRef<ImperativePanelHandle>(null);
-  const [skipDeleteConfirm, setSkipDeleteConfirm] = useState(() => localStorage.getItem('cloud_storage_skip_delete_confirm') === 'true');
-  const [renameCandidate, setRenameCandidate] = useState<FileNode | null>(null);
-  const [isCreateFolderOpen, setIsCreateFolderOpen] = useState(false);
-  const [bulkAction, setBulkAction] = useState<{ type: 'move' | 'delete', items: FileNode[] } | null>(null);
   const [terminalLogs, setTerminalLogs] = useState<{ id: string; msg: string; type: 'sys' | 'net' | 'io'; timestamp: string }[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
@@ -727,31 +712,6 @@ export function WebConsole() {
     </div>
   );
 
-  const toggleSort = (field: "name" | "size" | "lastModified" | "type") => {
-    if (sortField === field) setSortDirection(prev => prev === "asc" ? "desc" : "asc");
-    else { setSortField(field); setSortDirection("asc"); }
-  };
-
-  const filteredAndSortedFiles = useMemo(() => files
-    .filter(f => f.name.toLowerCase().includes(searchQuery.toLowerCase()))
-    .sort((a, b) => {
-      // folders first
-      if (a.isDirectory && !b.isDirectory) return -1;
-      if (!a.isDirectory && b.isDirectory) return 1;
-
-      let val = 0;
-      switch (sortField) {
-        case "name": val = a.name.localeCompare(b.name); break;
-        case "size": val = (a.size || 0) - (b.size || 0); break;
-        case "lastModified": val = (a.lastModified || 0) - (b.lastModified || 0); break;
-        case "type":
-          const getExt = (n: string) => n.split('.').pop()?.toLowerCase() || '';
-          val = getExt(a.name).localeCompare(getExt(b.name));
-          break;
-      }
-      return sortDirection === "asc" ? val : -val;
-    }), [files, searchQuery, sortDirection, sortField]);
-
   const webrtc = useWebRTC({
     relayUrl: getRelayUrl(),
     shareCode: shareCode,
@@ -872,123 +832,29 @@ export function WebConsole() {
     }
   }, [authenticateForRelay, buildApiUrl, getHeaders, isDataChannelReady, p2pReady, p2pState, p2pTransport, relayTransport, shareCode]);
 
+  const {
+    files, setFiles, currentPath, setCurrentPath, isRefreshing, storageStats,
+    driveHealthStatus, driveHealthError, sortField, setSortField, sortDirection, setSortDirection,
+    searchQuery, setSearchQuery, selectedFile, setSelectedFile, selectedFiles, setSelectedFiles,
+    lastSelectedIndex, setLastSelectedIndex, filesError, setFilesError, loadFiles,
+    refreshFiles, loadStorageStats, navigateTo, navigateUp, toggleSort, filteredAndSortedFiles,
+    clearSelection, toggleSelection
+  } = useFileBrowser({
+    shareCode, p2pState, getHeaders, authenticateForRelay, activeTab, canUseNodeApi, apiFetch
+  });
 
-  const loadStorageStats = useCallback(async (retryCount = 0) => {
-    if (!canUseNodeApi) return;
-    try {
-      const res = await apiFetch('/api/storage', {
-        headers: getHeaders() as any
-      });
+  const {
+    deleteCandidate, setDeleteCandidate, renameCandidate, setRenameCandidate, isCreateFolderOpen,
+    setIsCreateFolderOpen, bulkAction, setBulkAction, skipDeleteConfirm, setSkipDeleteConfirm,
+    handleDelete, handleRename, handleCreateFolder, handleBulkAction, handleBulkDelete,
+    handleBulkMove, handleFolderDownload, handleBulkDownload, handleDownload
+  } = useFileActions({
+    apiFetch, currentPath, refreshFiles, loadStorageStats, selectedFile, setSelectedFile,
+    clearSelection, filteredAndSortedFiles, selectedFiles, webrtc, isLocalSession,
+    getAuthenticatedUrl, buildApiUrl
+  });
 
-      if (!res.ok) {
-        if (retryCount < 3) {
-          setTimeout(() => loadStorageStats(retryCount + 1), 2000 * (retryCount + 1));
-          return;
-        }
-        throw new Error(`Storage stats failed with status ${res.status}`);
-      }
 
-      const data = await res.json();
-      setStorageStats({
-        total: Number(data.total ?? data.totalBytes ?? 0),
-        used: Number(data.used ?? data.usedBytes ?? 0),
-        free: Number(data.free ?? data.freeBytes ?? 0),
-      });
-      setDriveHealthStatus("ready");
-    } catch (err: any) {
-      console.error("Storage stats failed:", err?.message || err);
-      if (retryCount >= 3) {
-        setDriveHealthStatus("error");
-        setDriveHealthError(err?.message || "Unable to load storage stats");
-      }
-    }
-  }, [apiFetch, getHeaders, canUseNodeApi]);
-
-  const clearSelection = () => {
-    setSelectedFiles(new Set());
-    setLastSelectedIndex(null);
-  };
-
-  const toggleSelection = (e: React.MouseEvent, fileId: string, index: number) => {
-    e.stopPropagation();
-    const newSelection = new Set(selectedFiles);
-    if (e.shiftKey && lastSelectedIndex !== null) {
-      const start = Math.min(index, lastSelectedIndex);
-      const end = Math.max(index, lastSelectedIndex);
-      for (let i = start; i <= end; i++) newSelection.add(filteredAndSortedFiles[i].id);
-    } else {
-      if (newSelection.has(fileId)) newSelection.delete(fileId);
-      else newSelection.add(fileId);
-    }
-    setSelectedFiles(newSelection);
-    setLastSelectedIndex(index);
-  };
-
-  const loadFiles = useCallback(async (path: string, retryCount = 0) => {
-    if (!canUseNodeApi) return;
-    setIsRefreshing(true);
-    if (retryCount === 0) setFilesError("");
-
-    try {
-      const timestamp = Date.now();
-      const endpoint = activeTab === "Trash" ? `/api/trash?t=${timestamp}` : `/api/files?path=${encodeURIComponent(path)}&t=${timestamp}`;
-      const res = await apiFetch(endpoint, {
-        headers: { ...getHeaders(), 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache' } as any
-      });
-
-      if (res.status === 502 || res.status === 503) {
-        // Backend/Relay unavailable - potentially transient
-        if (retryCount < 3) {
-          setTimeout(() => loadFiles(path, retryCount + 1), 1500 * (retryCount + 1));
-          return;
-        }
-        const body = await res.json().catch(() => ({}));
-        const reason = body.error === 'agent_offline'
-          ? 'Android Node is offline. Open the Easy Storage app on your phone.'
-          : 'Relay server is unavailable. Please try again in a moment.';
-        toast.error(reason, { duration: 6000 });
-        setFilesError(reason);
-        return;
-      }
-
-      if (res.status === 401) {
-        const message = "Unauthorized: please sign in with a valid username and node passkey.";
-        toast.error(message);
-        setFilesError(message);
-        return;
-      }
-
-      if (!res.ok) {
-        let errMessage = `Failed to load files (${res.status})`;
-        try {
-          const errData = await res.json();
-          if (errData?.error) {
-            errMessage = `[API Error] ${errData.error}: ${errData.details || ''}`;
-          }
-        } catch (_) { }
-        throw new Error(errMessage);
-      }
-
-      const data = await res.json();
-      setFiles(Array.isArray(data) ? data : []);
-      // Only clear selection if we actually succeeded in loading a new view
-      setSelectedFile(null);
-      clearSelection();
-    } catch (e: any) {
-      const message = e.message || "Failed to load directory";
-      console.error("File listing failed:", message);
-
-      if (retryCount < 2) {
-        setTimeout(() => loadFiles(path, retryCount + 1), 2000);
-      } else {
-        setFilesError(message);
-        toast.error(message);
-        // Note: We intentionally DO NOT call setFiles([]) here to maintain stale data (stale-while-revalidate)
-      }
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, [activeTab, apiFetch, getHeaders, canUseNodeApi]);
 
   useEffect(() => {
     if (!canUseNodeApi || !isAuthenticated) return;
@@ -1066,27 +932,6 @@ export function WebConsole() {
     return new Date(ms).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
-  const executeCreateFolder = async (name: string) => {
-    if (!name) return;
-    const formData = new URLSearchParams();
-    formData.append("path", currentPath);
-    formData.append("name", name);
-    try {
-      const res = await apiFetch('/api/folder', {
-        method: 'POST',
-        headers: { ...getHeaders(), 'Content-Type': 'application/x-www-form-urlencoded' } as any,
-        body: formData.toString()
-      });
-      if (res.ok) {
-        toast.success("Folder created!");
-        loadFiles(currentPath);
-      } else {
-        toast.error("Failed to create folder");
-      }
-    } catch {
-      toast.error("Network error");
-    }
-  };
 
   const traverseFileTree = async (item: any, path: string = ''): Promise<File[]> => {
     return new Promise((resolve) => {
@@ -1504,224 +1349,6 @@ export function WebConsole() {
     }
   };
 
-  const handleDownload = async (file: FileNode) => {
-    const endpoint = file.isDirectory
-      ? `/api/download-folder?path=${encodeURIComponent(file.path || file.name)}`
-      : `/api/file-content?path=${encodeURIComponent(file.path || file.name)}&download=true`;
-
-    const triggerRelayDownload = () => {
-      const url = getAuthenticatedUrl(endpoint);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = file.isDirectory ? `${file.name}.zip` : file.name;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      toast.info(file.isDirectory ? `Downloading "${file.name}" as ZIP...` : "Download started");
-    };
-
-    if (webrtc.isDataChannelReady && webrtc.transport?.ready && !isLocalSession) {
-      toast.info(`Downloading "${file.name}" via P2P...`);
-      try {
-        const blob = await webrtc.transport.downloadFile(endpoint, file.isDirectory ? `${file.name}.zip` : file.name, (bytes) => {
-          // Progress can be tracked here
-        });
-        if (blob) {
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = file.isDirectory ? `${file.name}.zip` : file.name;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          setTimeout(() => URL.revokeObjectURL(url), 5000);
-        }
-        toast.success("Download complete");
-      } catch (err) {
-        console.error('[Download] P2P failed, falling back to relay:', err);
-        toast.warning("P2P download failed, trying relay...");
-        triggerRelayDownload();
-      }
-      return;
-    }
-
-    triggerRelayDownload();
-  };
-
-  const handleDelete = async (file: FileNode) => {
-    try {
-      const path = file.path || (currentPath ? `${currentPath}/${file.name}` : file.name);
-      const res = await apiFetch(`/api/delete?path=${encodeURIComponent(path)}`, {
-        method: 'DELETE',
-        headers: getHeaders() as any,
-      });
-      if (res.ok) {
-        toast.success(file.isDirectory ? "Folder deleted" : "File deleted");
-        if (selectedFile?.id === file.id) setSelectedFile(null);
-        loadFiles(currentPath);
-        loadStorageStats();
-      } else {
-        const errData = await res.json().catch(() => ({}));
-        toast.error(errData.error || "Failed to delete");
-      }
-    } catch {
-      toast.error("Network error");
-    }
-  };
-
-  const handleFolderDownload = async (file: FileNode) => {
-    if (!file.isDirectory) return;
-    const endpoint = `/api/download-folder?path=${encodeURIComponent(file.path || file.name)}`;
-    
-    if (webrtc.isDataChannelReady && webrtc.transport?.ready && !isLocalSession) {
-      toast.info(`Downloading "${file.name}" as ZIP via P2P...`);
-      try {
-        const blob = await webrtc.transport.downloadFile(endpoint, `${file.name}.zip`, (bytes) => {
-          // Progress can be tracked here
-        });
-        if (blob) {
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `${file.name}.zip`;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          setTimeout(() => URL.revokeObjectURL(url), 5000);
-        }
-        toast.success("Folder download complete");
-      } catch (err) {
-        toast.error("P2P folder download failed");
-        console.error(err);
-      }
-      return;
-    }
-
-    const url = getAuthenticatedUrl(endpoint);
-
-    // Trigger native browser download manager
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${file.name}.zip`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    toast.info(`Downloading "${file.name}" as ZIP...`);
-  };
-
-  const handleBulkAction = async (action: 'delete' | 'move', destPath = '') => {
-    const items = filteredAndSortedFiles
-      .filter(f => selectedFiles.has(f.id))
-      .map(f => ({ path: currentPath, name: f.name }));
-
-    try {
-      const res = await apiFetch('/api/bulk_action', {
-        method: 'POST',
-        headers: { ...getHeaders(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, destinationPath: destPath, items })
-      });
-      if (res.ok) {
-        toast.success(`Items ${action === 'delete' ? 'deleted' : 'moved'}!`);
-        clearSelection();
-        loadFiles(currentPath);
-      } else {
-        toast.error(`Bulk ${action} failed`);
-      }
-    } catch {
-      toast.error('Network error');
-    }
-  };
-
-  const handleBulkDelete = () => {
-    const items = filteredAndSortedFiles.filter(f => selectedFiles.has(f.id));
-    setBulkAction({ type: 'delete', items });
-  };
-
-
-  const handleBulkMove = () => {
-    const items = filteredAndSortedFiles.filter(f => selectedFiles.has(f.id));
-    setBulkAction({ type: 'move', items });
-  };
-
-  const handleBulkDownload = async () => {
-    const items = filteredAndSortedFiles
-      .filter(f => selectedFiles.has(f.id))
-      .map(f => ({ path: currentPath, name: f.name }));
-
-    const endpoint = `/api/download_bulk?items=${encodeURIComponent(JSON.stringify(items))}`;
-
-    if (webrtc.isDataChannelReady && webrtc.transport?.ready && !isLocalSession) {
-      toast.info("Bulk download via P2P started...");
-      try {
-        const zipName = `archive-${Date.now()}.zip`;
-        const blob = await webrtc.transport.downloadFile(endpoint, zipName, (bytes) => {
-          // Progress can be tracked here
-        });
-        if (blob) {
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = zipName;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          setTimeout(() => URL.revokeObjectURL(url), 5000);
-        }
-        toast.success("Bulk download complete");
-        clearSelection();
-      } catch (err) {
-        toast.error("P2P bulk download failed");
-        console.error(err);
-      }
-      return;
-    }
-
-    const url = buildApiUrl(endpoint);
-
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `archive-${Date.now()}.zip`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    toast.info("Bulk download started");
-    clearSelection();
-  };
-
-  const executeRename = async (file: FileNode, newName: string) => {
-    if (!newName || newName === file.name) return;
-    const formData = new URLSearchParams();
-    formData.append("path", currentPath);
-    formData.append("oldName", file.name);
-    formData.append("newName", newName);
-    try {
-      const res = await apiFetch('/api/rename', {
-        method: 'POST',
-        headers: { ...getHeaders(), 'Content-Type': 'application/x-www-form-urlencoded' } as any,
-        body: formData.toString()
-      });
-      if (res.ok) {
-        toast.success("Renamed successfully");
-        if (selectedFile?.id === file.id) setSelectedFile({ ...file, name: newName });
-        loadFiles(currentPath);
-      } else {
-        toast.error("Failed to rename");
-      }
-    } catch {
-      toast.error("Network error");
-    }
-  };
-
-  const navigateTo = (itemPath: string) => {
-    setCurrentPath(itemPath);
-  };
-
-  const navigateUp = () => {
-    if (!currentPath) return;
-    const segments = currentPath.split('/');
-    segments.pop();
-    setCurrentPath(segments.join('/'));
-  };
 
 
   const handleAuth = async (e: React.FormEvent) => {

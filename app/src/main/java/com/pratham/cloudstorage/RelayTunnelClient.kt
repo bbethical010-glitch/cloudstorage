@@ -201,7 +201,18 @@ class RelayTunnelClient(
                                                 val requestId = try { UUID.fromString(requestIdStr) } catch(_: Exception) { continue }
                                                 streamSessions.remove(requestId)?.finish()
                                             }
-                                            "connected" -> Log.i(TAG, "Relay confirmed registration for $shareCode")
+                                            "connected" -> {
+                                                Log.i(TAG, "Relay confirmed registration for $shareCode")
+                                                try {
+                                                    val json = relayGson.fromJson(text, Map::class.java)
+                                                    val servers = json["iceServers"] as? List<Map<String, String>>
+                                                    if (servers != null) {
+                                                        manager.updateIceServers(servers)
+                                                    }
+                                                } catch (e: Exception) {
+                                                    Log.e(TAG, "Failed to parse ICE servers from connected payload", e)
+                                                }
+                                            }
                                             else -> Log.d(TAG, "Unknown relay frame type: ${envelope?.type}")
                                         }
                                     }

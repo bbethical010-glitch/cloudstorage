@@ -6,6 +6,7 @@ import { AndroidOnboarding } from "./components/android/AndroidOnboarding";
 import { AndroidSettings } from "./components/android/AndroidSettings";
 import { ShareLinkScreen } from "./components/android/ShareLinkScreen";
 import { WebConsole } from "./components/web/WebConsole";
+import { VaultScreen } from "./components/vault/VaultScreen";
 
 export const router = createHashRouter([
   {
@@ -14,6 +15,7 @@ export const router = createHashRouter([
     children: [
       { index: true, Component: AndroidDashboard },
       { path: "browser", Component: AndroidBrowser },
+      { path: "vault", Component: VaultScreen },
       { path: "onboarding", Component: AndroidOnboarding },
       { path: "settings", Component: AndroidSettings },
       { path: "share", Component: ShareLinkScreen },

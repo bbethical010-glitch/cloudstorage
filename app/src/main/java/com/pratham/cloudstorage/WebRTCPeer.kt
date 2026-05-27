@@ -65,6 +65,7 @@ class WebRTCPeer(
     private val dataChannels = ConcurrentHashMap<String, DataChannel>()
     private val controlChannels = ConcurrentHashMap<String, DataChannel>()
     private val downloadSessions = ConcurrentHashMap<UUID, StreamingDownloadSession>()
+    private val peerChunkSizes = ConcurrentHashMap<String, Int>()
 
     // Fix 5: Class-level scope for signaling operations (replaces runBlocking)
     private val signalingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -85,21 +86,25 @@ class WebRTCPeer(
         }
     }
 
-    // ICE servers for NAT traversal — STUN helps discover public IP/port
-    // behind NAT routers without needing a TURN server for most connections
-    private val iceServers = listOf(
-        PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
-        PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer(),
-        PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer(),
-        PeerConnection.IceServer.builder("turn:openrelay.metered.ca:80")
-            .setUsername("openrelayproject")
-            .setPassword("openrelayproject")
-            .createIceServer(),
-        PeerConnection.IceServer.builder("turn:openrelay.metered.ca:443?transport=tcp")
-            .setUsername("openrelayproject")
-            .setPassword("openrelayproject")
-            .createIceServer()
+    // Phase 4: Dynamic ICE servers injected by the Relay Server
+    private var currentIceServers: List<PeerConnection.IceServer> = listOf(
+        PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
     )
+
+    fun updateIceServers(serversJson: List<Map<String, String>>) {
+        val servers = mutableListOf<PeerConnection.IceServer>()
+        for (server in serversJson) {
+            val url = server["urls"] ?: continue
+            val builder = PeerConnection.IceServer.builder(url)
+            server["username"]?.let { builder.setUsername(it) }
+            server["credential"]?.let { builder.setPassword(it) }
+            servers.add(builder.createIceServer())
+        }
+        if (servers.isNotEmpty()) {
+            currentIceServers = servers
+            Log.i(TAG, "Updated ICE servers from Relay: ${servers.size} servers")
+        }
+    }
 
     init {
         // Initialize the WebRTC library — must happen once per process
@@ -152,7 +157,7 @@ class WebRTCPeer(
             iceRestartAttempted[browserId] = false
 
             // Create a new PeerConnection for this browser
-            val rtcConfig = PeerConnection.RTCConfiguration(iceServers).apply {
+            val rtcConfig = PeerConnection.RTCConfiguration(currentIceServers).apply {
                 sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
                 continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
             }
@@ -338,6 +343,16 @@ class WebRTCPeer(
         val type = msg["type"] as? String ?: return
 
         when (type) {
+            "handshake" -> {
+                val maxChunkSize = (msg["maxChunkSize"] as? Double)?.toInt()
+                if (maxChunkSize != null && maxChunkSize > 0) {
+                    // Phase 3: Update chunk size dynamically based on browser handshake
+                    // Cap it to 65536 to prevent excessive memory and fragmentation issues
+                    val negotiated = minOf(maxChunkSize, 65536)
+                    peerChunkSizes[browserId] = negotiated
+                    Log.i(TAG, "[P2P] Negotiated MTU for $browserId: $negotiated bytes")
+                }
+            }
             "heartbeat" -> {
                 sendText(dc, gson.toJson(mapOf("type" to "heartbeat_ack", "ts" to msg["ts"])))
             }
@@ -353,7 +368,7 @@ class WebRTCPeer(
                 val transferId = try { UUID.fromString(transferIdStr) } catch (e: Exception) { return }
                 val scope = peerScopes[browserId] ?: signalingScope
                 scope.launch(Dispatchers.IO) {
-                    handleDownloadStartRequest(dc, transferId, path)
+                    handleDownloadStartRequest(browserId, dc, transferId, path)
                 }
             }
             "resume" -> {
@@ -383,7 +398,7 @@ class WebRTCPeer(
         }
     }
 
-    private suspend fun handleDownloadStartRequest(controlDc: DataChannel, transferId: UUID, path: String) {
+    private suspend fun handleDownloadStartRequest(browserId: String, controlDc: DataChannel, transferId: UUID, path: String) {
         val url = "http://127.0.0.1:$DEFAULT_PORT$path"
         try {
             localClient.prepareRequest(url) {
@@ -405,12 +420,13 @@ class WebRTCPeer(
                 }
 
                 // Send download_start to control channel
+                val activeChunkSize = peerChunkSizes[browserId] ?: CHUNK_SIZE
                 val startMsg = gson.toJson(mapOf(
                     "type" to "download_start",
                     "transferId" to transferId.toString(),
                     "fileName" to fileName,
                     "fileSize" to contentLength,
-                    "chunkSize" to CHUNK_SIZE,
+                    "chunkSize" to activeChunkSize,
                     "path" to path
                 ))
                 sendText(controlDc, startMsg)
@@ -455,6 +471,8 @@ class WebRTCPeer(
                 val totalLength = statement.headers["Content-Length"]?.toLongOrNull() ?: -1L
                 val channel = statement.bodyAsChannel()
 
+                val activeChunkSize = peerChunkSizes[browserId] ?: CHUNK_SIZE
+
                 val session = StreamingDownloadSession(
                     context = context,
                     scope = CoroutineScope(Dispatchers.IO),
@@ -465,6 +483,7 @@ class WebRTCPeer(
                     channel = channel,
                     startOffset = offset,
                     totalSize = totalLength + offset,
+                    chunkSize = activeChunkSize,
                     onProgress = { currentOffset ->
                         TransferManager.updateProgress(transferId.toString(), currentOffset)
                     },
@@ -705,6 +724,7 @@ class WebRTCPeer(
                             channel = channel,
                             startOffset = 0L,
                             totalSize = contentLength,
+                            chunkSize = CHUNK_SIZE,
                             onProgress = { totalSent -> TransferManager.updateProgress(reqId, totalSent) },
                             onComplete = { downloadSessions.remove(requestId) }
                         )
@@ -910,6 +930,7 @@ class StreamingDownloadSession(
     private val channel: io.ktor.utils.io.ByteReadChannel,
     private val startOffset: Long,
     private val totalSize: Long,
+    private val chunkSize: Int,
     private val onProgress: (Long) -> Unit,
     private val onComplete: () -> Unit
 ) {
@@ -939,13 +960,13 @@ class StreamingDownloadSession(
             Log.e("StreamingDownload", "Failed to acquire wake lock", e)
         }
 
-        val readBuffer = ByteArray(CHUNK_SIZE)
+        val readBuffer = ByteArray(chunkSize)
         try {
                 while (!channel.isClosedForRead) {
                     // 1. Check sliding window (up to 64 unacked chunks of 16KB = 1MB in flight)
                     val unackedBytes = (currentOffset - ackedOffset)
-                    val unackedChunks = unackedBytes / CHUNK_SIZE
-                    if (unackedChunks >= 64) {
+                    val unackedChunks = unackedBytes / chunkSize
+                    if (unackedChunks >= (64 * (16348 / chunkSize).coerceAtLeast(1))) {
                         delay(20)
                         continue
                     }
@@ -957,7 +978,7 @@ class StreamingDownloadSession(
                         }
                     }
 
-                    val bytesRead = channel.readAvailable(readBuffer, 0, CHUNK_SIZE)
+                    val bytesRead = channel.readAvailable(readBuffer, 0, chunkSize)
                     if (bytesRead > 0) {
                         // Update SHA-256 on the fly
                         digest.update(readBuffer, 0, bytesRead)

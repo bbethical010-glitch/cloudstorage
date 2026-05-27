@@ -1,0 +1,186 @@
+import { decryptFilename, encryptFilename, getVaultKey } from "./crypto";
+
+export const StorageAdapter = {
+  listFiles: async (path: string, activeTab?: string, apiFetch?: any) => {
+    const endpoint = activeTab === "Trash" ? "/api/trash" : `/api/files?path=${encodeURIComponent(path || "")}`;
+    let items = [];
+    if (apiFetch) {
+      const res = await apiFetch(endpoint);
+      if (!res.ok) throw new Error("Failed to fetch files");
+      const data = await res.json();
+      items = data.items || [];
+    } else {
+      const token = localStorage.getItem("cloud_storage_android_token") || "";
+      const res = await fetch(`http://127.0.0.1:8080${endpoint}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error("Failed to fetch files");
+      const data = await res.json();
+      items = data.items || [];
+    }
+
+    const isSecureVault = path.includes("SecureVault") || endpoint.includes("SecureVault");
+    if (isSecureVault) {
+      const key = getVaultKey();
+      if (key) {
+        items = await Promise.all(items.map(async (item: any) => {
+          item.originalName = item.name;
+          try {
+            item.name = await decryptFilename(key, item.name);
+          } catch (e) {
+            console.error("Failed to decrypt item name", e);
+          }
+          return item;
+        }));
+      }
+    }
+    
+    return items;
+  },
+  getStorageStats: async (apiFetch?: any) => {
+    const endpoint = "/api/node/stats";
+    if (apiFetch) {
+        const res = await apiFetch(endpoint);
+        if (!res.ok) throw new Error("Failed to get storage stats");
+        return await res.json();
+    } else {
+        const token = localStorage.getItem("cloud_storage_android_token") || "";
+        const res = await fetch(`http://127.0.0.1:8080${endpoint}`, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!res.ok) throw new Error("Failed to get storage stats");
+        return await res.json();
+    }
+  },
+  deleteItem: async (params: { id?: string; path?: string }, apiFetch?: any) => {
+    const isSecureVault = params.path?.includes("SecureVault") || params.path === "SecureVault";
+    let targetId = params.id;
+    if (isSecureVault && targetId) {
+      const key = getVaultKey();
+      if (key) {
+        targetId = await encryptFilename(key, targetId);
+      }
+    }
+
+    const endpoint = `/api/file`;
+    const searchParams = new URLSearchParams();
+    if (targetId) searchParams.append("id", targetId);
+    if (params.path) searchParams.append("path", params.path);
+    const fullEndpoint = `${endpoint}?${searchParams.toString()}`;
+
+    if (apiFetch) {
+      const res = await apiFetch(fullEndpoint, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete item");
+      return await res.json();
+    } else {
+      const token = localStorage.getItem("cloud_storage_android_token") || "";
+      const res = await fetch(`http://127.0.0.1:8080${fullEndpoint}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error("Failed to delete item");
+      return await res.json();
+    }
+  },
+  renameItem: async (params: { id?: string; path?: string, newName: string }, apiFetch?: any) => {
+    const isSecureVault = params.path?.includes("SecureVault") || params.path === "SecureVault";
+    let targetId = params.id;
+    let targetNewName = params.newName;
+    if (isSecureVault) {
+      const key = getVaultKey();
+      if (key) {
+        if (targetId) targetId = await encryptFilename(key, targetId);
+        if (targetNewName) targetNewName = await encryptFilename(key, targetNewName);
+      }
+    }
+
+    const endpoint = `/api/rename`;
+    const body = new URLSearchParams();
+    if (targetId) body.append("id", targetId);
+    if (params.path) body.append("path", params.path);
+    body.append("newName", targetNewName);
+
+    if (apiFetch) {
+        const res = await apiFetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: body.toString()
+        });
+        if (!res.ok) throw new Error("Failed to rename item");
+        return await res.json();
+    } else {
+        const token = localStorage.getItem("cloud_storage_android_token") || "";
+        const res = await fetch(`http://127.0.0.1:8080${endpoint}`, {
+            method: "POST",
+            headers: { 
+                "Content-Type": "application/x-www-form-urlencoded",
+                Authorization: `Bearer ${token}` 
+            },
+            body: body.toString()
+        });
+        if (!res.ok) throw new Error("Failed to rename item");
+        return await res.json();
+    }
+  },
+  createFolder: async (params: { name: string, path: string }, apiFetch?: any) => {
+    const isSecureVault = params.path?.includes("SecureVault") || params.path === "SecureVault" || params.name === "SecureVault";
+    let targetName = params.name;
+    if (isSecureVault && targetName !== "SecureVault") {
+      const key = getVaultKey();
+      if (key) {
+        targetName = await encryptFilename(key, targetName);
+      }
+    }
+
+    const endpoint = `/api/folder`;
+    const body = new URLSearchParams();
+    body.append("name", targetName);
+    body.append("path", params.path);
+
+    if (apiFetch) {
+        const res = await apiFetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: body.toString()
+        });
+        if (!res.ok) throw new Error("Failed to create folder");
+        return await res.json();
+    } else {
+        const token = localStorage.getItem("cloud_storage_android_token") || "";
+        const res = await fetch(`http://127.0.0.1:8080${endpoint}`, {
+            method: "POST",
+            headers: { 
+                "Content-Type": "application/x-www-form-urlencoded",
+                Authorization: `Bearer ${token}` 
+            },
+            body: body.toString()
+        });
+        if (!res.ok) throw new Error("Failed to create folder");
+        return await res.json();
+    }
+  },
+  moveItems: async (params: { paths: string[], destination: string }, apiFetch?: any) => {
+    const endpoint = `/api/move`;
+    if (apiFetch) {
+        const res = await apiFetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(params)
+        });
+        if (!res.ok) throw new Error("Failed to move items");
+        return await res.json();
+    } else {
+        const token = localStorage.getItem("cloud_storage_android_token") || "";
+        const res = await fetch(`http://127.0.0.1:8080${endpoint}`, {
+            method: "POST",
+            headers: { 
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}` 
+            },
+            body: JSON.stringify(params)
+        });
+        if (!res.ok) throw new Error("Failed to move items");
+        return await res.json();
+    }
+  }
+};

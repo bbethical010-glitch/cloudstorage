@@ -1,0 +1,22 @@
+export async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const headers = {
+    ...options.headers,
+    'Accept': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest'
+  };
+
+  const response = await fetch(url, { ...options, headers });
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+  }
+
+  const contentType = response.headers.get('content-type');
+  if (!contentType || !contentType.includes('application/json')) {
+    // This is the CRITICAL fix for the route intercept issue
+    console.error("EXPECTED JSON, GOT HTML/OTHER. Route likely intercepted by SPA catch-all.", { url });
+    throw new Error("Malformed response: Expected JSON but received HTML. Ensure API routes are registered before catch-all.");
+  }
+
+  return response.json();
+}
