@@ -41,6 +41,8 @@ interface PreviewModalProps {
   /** Optional: for building authenticated direct download URLs in relay mode */
   getAuthenticatedUrl?: (path: string) => string;
   userRole?: string;
+  /** Optional: for fetching file blob via P2P stream */
+  getP2pBlob?: (path: string, fileName: string) => Promise<Blob | null>;
 }
 
 // ─── MIME Detection Helpers ────────────────────────────────────────────────────
@@ -116,6 +118,7 @@ export function PreviewModal({
   connectionMode = "relay",
   getAuthenticatedUrl,
   userRole = 'viewer',
+  getP2pBlob,
 }: PreviewModalProps) {
   const getAuthUrlRef = useRef(getAuthenticatedUrl);
   useEffect(() => { getAuthUrlRef.current = getAuthenticatedUrl; }, [getAuthenticatedUrl]);
@@ -190,12 +193,20 @@ export function PreviewModal({
       setDirectStreamUrl(null);
 
       try {
-        const blob = await fetchFileBlob(selectedFile, apiFetch);
+        let blob: Blob | null = null;
+        if (connectionMode === 'p2p' && getP2pBlob) {
+          const endpoint = buildFileContentEndpoint(selectedFile);
+          blob = await getP2pBlob(`${endpoint}&download=true`, selectedFile.name);
+        } else {
+          blob = await fetchFileBlob(selectedFile, apiFetch);
+        }
 
-        if (isMounted) {
+        if (isMounted && blob) {
           const url = URL.createObjectURL(blob);
           currentUrl = url;
           setObjectUrl(url);
+        } else if (isMounted && !blob) {
+          setError("Failed to generate preview via P2P.");
         }
       } catch (err: any) {
         if (isMounted) {

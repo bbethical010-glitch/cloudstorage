@@ -917,7 +917,7 @@ class StreamingDownloadSession(
         }
     }
 
-    fun start() {
+    suspend fun start() {
         // Register with P2PClientService if running
         P2PClientService.getInstance()?.registerHostDownloadStarted(transferId.toString(), fileName, totalSize)
         
@@ -930,9 +930,8 @@ class StreamingDownloadSession(
             Log.e("StreamingDownload", "Failed to acquire wake lock", e)
         }
 
-        scope.launch {
-            val readBuffer = ByteArray(64 * 1024)
-            try {
+        val readBuffer = ByteArray(64 * 1024)
+        try {
                 while (!channel.isClosedForRead) {
                     // 1. Check sliding window (up to 16 unacked chunks of 64KB = 1MB in flight)
                     val unackedBytes = (currentOffset - ackedOffset)
@@ -998,13 +997,15 @@ class StreamingDownloadSession(
                 
                 P2PClientService.getInstance()?.registerHostDownloadCompleted(transferId.toString())
                 onComplete()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                Log.i("StreamingDownload", "Download cancelled")
+                throw e
             } catch (e: Exception) {
                 Log.e("StreamingDownload", "Error in download streaming", e)
                 handleError(e.message ?: "Unknown error")
             } finally {
                 releaseResources()
             }
-        }
     }
 
     private fun handleError(error: String) {

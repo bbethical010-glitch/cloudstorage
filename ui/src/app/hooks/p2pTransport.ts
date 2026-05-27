@@ -155,10 +155,21 @@ export class P2PFileReceiver {
     }
   }
 
+  async abort(err: any) {
+    if (this.writable) {
+      try {
+        await this.writable.abort();
+      } catch (e) {}
+      this.writable = null;
+    }
+    this.chunks = [];
+    this.onError(err);
+  }
+
   async destroy() {
     if (this.writable) {
       try {
-        await this.writable.close();
+        await this.writable.abort();
       } catch (e) {}
       this.writable = null;
     }
@@ -215,8 +226,7 @@ export class P2PTransport {
     filesChannel.addEventListener('close', () => {
       console.log('[P2P] Files channel closed');
       if (this.activeReceiver) {
-        this.activeReceiver.destroy();
-        this.activeReceiver.onError(new Error('Files channel closed mid-transfer'));
+        this.activeReceiver.abort(new Error('Files channel closed mid-transfer'));
         this.activeReceiver = null;
       }
     });
@@ -557,7 +567,7 @@ export class P2PTransport {
   private handleDownloadError(msg: any) {
     if (this.activeReceiver && this.activeReceiver.transferId === msg.transferId) {
       console.error('[P2P] Download error from host:', msg.error);
-      this.activeReceiver.onError(new Error(msg.error));
+      this.activeReceiver.abort(new Error(msg.error));
     }
   }
 
@@ -590,6 +600,10 @@ export class P2PTransport {
             transferId: transferId,
             error: err.message || 'Chunk write failed'
           }));
+        }
+        if (this.activeReceiver && this.activeReceiver.transferId === transferId) {
+          this.activeReceiver.abort(err);
+          this.activeReceiver = null;
         }
       });
     }

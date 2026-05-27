@@ -2528,6 +2528,12 @@ export function WebConsole() {
             connectionMode={p2pState === 'fallback' ? 'relay' : isLocalSession ? 'local' : 'p2p'}
             getAuthenticatedUrl={getAuthenticatedUrl}
             userRole={userRole}
+            getP2pBlob={async (path, fileName) => {
+              if (webrtc.transport) {
+                return await webrtc.transport.downloadFile(path, fileName, () => {});
+              }
+              return null;
+            }}
           />
               </aside>
             </Panel>
@@ -2564,6 +2570,12 @@ export function WebConsole() {
                   connectionMode={p2pState === 'fallback' ? 'relay' : isLocalSession ? 'local' : 'p2p'}
                   getAuthenticatedUrl={getAuthenticatedUrl}
                   userRole={userRole}
+                  getP2pBlob={async (path, fileName) => {
+                    if (webrtc.transport) {
+                      return await webrtc.transport.downloadFile(path, fileName, () => {});
+                    }
+                    return null;
+                  }}
                 />
               </motion.div>
             )}
