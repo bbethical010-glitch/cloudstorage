@@ -47,7 +47,7 @@ import android.os.PowerManager
 // ──────────────────────────────────────────────────────────────────────────────
 
 private const val TAG = "WebRTCPeer"
-private const val CHUNK_SIZE = 64 * 1024 // 64KB chunks prevent DataChannel memory overflow
+private const val CHUNK_SIZE = 32 * 1024 // 32KB chunks prevent DataChannel message size limit (64KB max) errors
 
 @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
 private val protocolDispatcher = kotlinx.coroutines.newSingleThreadContext("WebRTC-Protocol")
@@ -939,13 +939,13 @@ class StreamingDownloadSession(
             Log.e("StreamingDownload", "Failed to acquire wake lock", e)
         }
 
-        val readBuffer = ByteArray(64 * 1024)
+        val readBuffer = ByteArray(CHUNK_SIZE)
         try {
                 while (!channel.isClosedForRead) {
-                    // 1. Check sliding window (up to 16 unacked chunks of 64KB = 1MB in flight)
+                    // 1. Check sliding window (up to 32 unacked chunks of 32KB = 1MB in flight)
                     val unackedBytes = (currentOffset - ackedOffset)
-                    val unackedChunks = unackedBytes / (64 * 1024)
-                    if (unackedChunks >= 16) {
+                    val unackedChunks = unackedBytes / CHUNK_SIZE
+                    if (unackedChunks >= 32) {
                         delay(20)
                         continue
                     }
@@ -957,7 +957,7 @@ class StreamingDownloadSession(
                         }
                     }
 
-                    val bytesRead = channel.readAvailable(readBuffer, 0, 64 * 1024)
+                    val bytesRead = channel.readAvailable(readBuffer, 0, CHUNK_SIZE)
                     if (bytesRead > 0) {
                         // Update SHA-256 on the fly
                         digest.update(readBuffer, 0, bytesRead)
