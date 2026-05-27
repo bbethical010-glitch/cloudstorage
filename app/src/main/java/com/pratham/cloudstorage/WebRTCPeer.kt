@@ -47,7 +47,7 @@ import android.os.PowerManager
 // ──────────────────────────────────────────────────────────────────────────────
 
 private const val TAG = "WebRTCPeer"
-private const val CHUNK_SIZE = 32 * 1024 // 32KB chunks prevent DataChannel message size limit (64KB max) errors
+private const val CHUNK_SIZE = 16 * 1024 // 16KB chunks for maximum WebRTC DataChannel compatibility (Safari strict MTU)
 
 @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
 private val protocolDispatcher = kotlinx.coroutines.newSingleThreadContext("WebRTC-Protocol")
@@ -942,10 +942,10 @@ class StreamingDownloadSession(
         val readBuffer = ByteArray(CHUNK_SIZE)
         try {
                 while (!channel.isClosedForRead) {
-                    // 1. Check sliding window (up to 32 unacked chunks of 32KB = 1MB in flight)
+                    // 1. Check sliding window (up to 64 unacked chunks of 16KB = 1MB in flight)
                     val unackedBytes = (currentOffset - ackedOffset)
                     val unackedChunks = unackedBytes / CHUNK_SIZE
-                    if (unackedChunks >= 32) {
+                    if (unackedChunks >= 64) {
                         delay(20)
                         continue
                     }

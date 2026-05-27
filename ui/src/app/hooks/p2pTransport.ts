@@ -56,6 +56,7 @@ export class P2PFileReceiver {
   
   private writable: any | null = null;
   private chunks: Uint8Array[] = [];
+  private inMemoryOnly: boolean;
   private onProgress: (bytes: number) => void;
   private onComplete: (blob?: Blob) => void;
   private onError: (err: any) => void;
@@ -64,6 +65,7 @@ export class P2PFileReceiver {
     transferId: string,
     fileName: string,
     fileSize: number,
+    inMemoryOnly: boolean,
     onProgress: (bytes: number) => void,
     onComplete: (blob?: Blob) => void,
     onError: (err: any) => void
@@ -71,13 +73,14 @@ export class P2PFileReceiver {
     this.transferId = transferId;
     this.fileName = fileName;
     this.fileSize = fileSize;
+    this.inMemoryOnly = inMemoryOnly;
     this.onProgress = onProgress;
     this.onComplete = onComplete;
     this.onError = onError;
   }
 
   async init() {
-    if ('showSaveFilePicker' in window) {
+    if (!this.inMemoryOnly && 'showSaveFilePicker' in window) {
       try {
         const handle = await (window as any).showSaveFilePicker({
           suggestedName: this.fileName,
@@ -466,7 +469,7 @@ export class P2PTransport {
     });
   }
 
-  async downloadFile(path: string, fileName: string, onProgress: (bytes: number) => void): Promise<Blob | null> {
+  async downloadFile(path: string, fileName: string, onProgress: (bytes: number) => void, inMemoryOnly: boolean = false): Promise<Blob | null> {
     if (!this.controlDc || this.controlDc.readyState !== 'open') throw new Error('P2P control channel closed');
     
     const transferId = crypto.randomUUID();
@@ -476,6 +479,7 @@ export class P2PTransport {
         transferId,
         fileName,
         0,
+        inMemoryOnly,
         onProgress,
         (blob) => {
           this.activeReceiver = null;

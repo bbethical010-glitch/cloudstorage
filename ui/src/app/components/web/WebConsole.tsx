@@ -1468,6 +1468,7 @@ export function WebConsole() {
             setUploadProgress(100);
             setFolderProgress({ success: 1, uploading: 0, failed: 0, total: 1 });
             loadFiles(currentPath);
+            setTimeout(() => setUploadStatus('idle'), 2500);
           } else if (status === 'error') {
             setIsUploading(false);
             setFolderProgress({ success: 0, uploading: 0, failed: 1, total: 1 });
@@ -2535,7 +2536,7 @@ export function WebConsole() {
             userRole={userRole}
             getP2pBlob={async (path, fileName) => {
               if (webrtc.transport) {
-                return await webrtc.transport.downloadFile(path, fileName, () => {});
+                return await webrtc.transport.downloadFile(path, fileName, () => {}, true);
               }
               return null;
             }}
@@ -2577,7 +2578,7 @@ export function WebConsole() {
                   userRole={userRole}
                   getP2pBlob={async (path, fileName) => {
                     if (webrtc.transport) {
-                      return await webrtc.transport.downloadFile(path, fileName, () => {});
+                      return await webrtc.transport.downloadFile(path, fileName, () => {}, true);
                     }
                     return null;
                   }}
