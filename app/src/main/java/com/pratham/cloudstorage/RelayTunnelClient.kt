@@ -78,6 +78,13 @@ class RelayTunnelClient(
 
     private val localNodeClient = HttpClient(OkHttp) {
         expectSuccess = false
+        engine {
+            config {
+                readTimeout(0, TimeUnit.MILLISECONDS)
+                writeTimeout(0, TimeUnit.MILLISECONDS)
+                connectTimeout(30, TimeUnit.SECONDS)
+            }
+        }
     }
     private val outgoingMutex = Mutex()
     private val streamSessions = ConcurrentHashMap<UUID, StreamingUploadProxySession>()

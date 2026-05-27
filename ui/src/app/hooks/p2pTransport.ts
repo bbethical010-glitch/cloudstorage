@@ -183,6 +183,8 @@ export class P2PTransport {
   private pending = new Map<string, PendingRequest>();
   private _ready = false;
   private activeReceiver: P2PFileReceiver | null = null;
+  // Deferred completion: stores sha256 when download_complete arrives before all bytes
+  private pendingCompletion: { transferId: string; sha256: string } | null = null;
 
   public get dataChannel(): RTCDataChannel | null {
     return this.controlDc;
@@ -559,8 +561,27 @@ export class P2PTransport {
 
   private handleDownloadComplete(msg: any) {
     if (this.activeReceiver && this.activeReceiver.transferId === msg.transferId) {
-      console.log('[P2P] Received download_complete from host');
-      this.activeReceiver.complete(msg.sha256);
+      console.log(`[P2P] Received download_complete from host. Received ${this.activeReceiver.offset} / ${this.activeReceiver.fileSize} bytes`);
+      // Cross-channel race fix: binary data chunks on the files channel may still
+      // be queued in the event loop even though download_complete arrived on the
+      // control channel. Only complete if we have ALL bytes.
+      if (this.activeReceiver.fileSize > 0 && this.activeReceiver.offset < this.activeReceiver.fileSize) {
+        console.log('[P2P] Deferring completion — still waiting for binary chunks to arrive');
+        this.pendingCompletion = { transferId: msg.transferId, sha256: msg.sha256 };
+        // Safety timeout: if chunks never arrive, complete with whatever we have after 30s
+        setTimeout(() => {
+          if (this.pendingCompletion && this.pendingCompletion.transferId === msg.transferId) {
+            console.warn('[P2P] Completion timeout — completing with partial data');
+            this.pendingCompletion = null;
+            if (this.activeReceiver && this.activeReceiver.transferId === msg.transferId) {
+              this.activeReceiver.complete(msg.sha256);
+            }
+          }
+        }, 30000);
+      } else {
+        this.pendingCompletion = null;
+        this.activeReceiver.complete(msg.sha256);
+      }
     }
   }
 
@@ -585,6 +606,7 @@ export class P2PTransport {
 
     if (this.activeReceiver && this.activeReceiver.transferId === transferId) {
       this.activeReceiver.writeChunk(chunkOffset, payload).then(() => {
+        // Send progress ack to sender
         if (this.controlDc?.readyState === 'open') {
           this.controlDc.send(JSON.stringify({
             type: 'download_progress',
@@ -592,8 +614,21 @@ export class P2PTransport {
             offset: this.activeReceiver!.offset
           }));
         }
+        // Cross-channel race fix: if download_complete already arrived but we
+        // were still waiting for binary chunks, check if we're now complete
+        if (this.pendingCompletion &&
+            this.pendingCompletion.transferId === transferId &&
+            this.activeReceiver &&
+            this.activeReceiver.fileSize > 0 &&
+            this.activeReceiver.offset >= this.activeReceiver.fileSize) {
+          console.log('[P2P] All bytes received — executing deferred completion');
+          const sha256 = this.pendingCompletion.sha256;
+          this.pendingCompletion = null;
+          this.activeReceiver.complete(sha256);
+        }
       }).catch(err => {
         console.error('[P2P] Chunk write failed:', err);
+        this.pendingCompletion = null;
         if (this.controlDc?.readyState === 'open') {
           this.controlDc.send(JSON.stringify({
             type: 'download_error',
@@ -611,6 +646,7 @@ export class P2PTransport {
 
   destroy() {
     this._ready = false;
+    this.pendingCompletion = null;
     this.stopHealthMonitor();
     if (this.controlDc) {
       this.controlDc.close();

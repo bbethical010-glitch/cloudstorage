@@ -1508,6 +1508,17 @@ export function WebConsole() {
       ? `/api/download-folder?path=${encodeURIComponent(file.path || file.name)}`
       : `/api/file-content?path=${encodeURIComponent(file.path || file.name)}&download=true`;
 
+    const triggerRelayDownload = () => {
+      const url = getAuthenticatedUrl(endpoint);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.isDirectory ? `${file.name}.zip` : file.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      toast.info(file.isDirectory ? `Downloading "${file.name}" as ZIP...` : "Download started");
+    };
+
     if (webrtc.isDataChannelReady && webrtc.transport?.ready && !isLocalSession) {
       toast.info(`Downloading "${file.name}" via P2P...`);
       try {
@@ -1526,20 +1537,14 @@ export function WebConsole() {
         }
         toast.success("Download complete");
       } catch (err) {
-        toast.error("P2P download failed");
-        console.error(err);
+        console.error('[Download] P2P failed, falling back to relay:', err);
+        toast.warning("P2P download failed, trying relay...");
+        triggerRelayDownload();
       }
       return;
     }
 
-    const url = getAuthenticatedUrl(endpoint);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = file.isDirectory ? `${file.name}.zip` : file.name;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    toast.info(file.isDirectory ? `Downloading "${file.name}" as ZIP...` : "Download started");
+    triggerRelayDownload();
   };
 
   const handleDelete = async (file: FileNode) => {

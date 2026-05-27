@@ -615,10 +615,15 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondStreamingR
         ?.takeIf { it.isNotBlank() }
         ?.let(ContentType::parse) ?: ContentType.Application.OctetStream
 
-    // Set response headers
+    // Set response headers — forward content metadata for proper browser download behavior
     response.headers.append(HttpHeaders.ContentType, contentType.toString())
     relayResponse.headers.orEmpty()
-        .filter { (key, _) -> key.equals(HttpHeaders.ContentRange, ignoreCase = true) || key.equals(HttpHeaders.AcceptRanges, ignoreCase = true) }
+        .filter { (key, _) ->
+            key.equals(HttpHeaders.ContentRange, ignoreCase = true) ||
+            key.equals(HttpHeaders.AcceptRanges, ignoreCase = true) ||
+            key.equals(HttpHeaders.ContentLength, ignoreCase = true) ||
+            key.equals(HttpHeaders.ContentDisposition, ignoreCase = true)
+        }
         .forEach { (key, value) ->
             response.headers.append(key, value, safeOnly = false)
         }
