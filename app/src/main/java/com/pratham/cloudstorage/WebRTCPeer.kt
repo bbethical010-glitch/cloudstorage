@@ -74,7 +74,16 @@ class WebRTCPeer(
     private val iceRestartAttempted = ConcurrentHashMap<String, Boolean>()
 
     // HTTP client to forward DataChannel requests to the local Ktor server
-    private val localClient = HttpClient(OkHttp) { expectSuccess = false }
+    private val localClient = HttpClient(io.ktor.client.engine.okhttp.OkHttp) { 
+        expectSuccess = false 
+        engine {
+            config {
+                readTimeout(0, java.util.concurrent.TimeUnit.MILLISECONDS)
+                writeTimeout(0, java.util.concurrent.TimeUnit.MILLISECONDS)
+                connectTimeout(0, java.util.concurrent.TimeUnit.MILLISECONDS)
+            }
+        }
+    }
 
     // ICE servers for NAT traversal — STUN helps discover public IP/port
     // behind NAT routers without needing a TURN server for most connections
@@ -968,7 +977,7 @@ class StreamingDownloadSession(
                         } catch (e: Exception) {
                             Log.e("StreamingDownload", "Failed to send chunk", e)
                             handleError("Failed to send chunk: ${e.message}")
-                            break
+                            throw kotlinx.coroutines.CancellationException("Failed to send chunk")
                         }
 
                         currentOffset += bytesRead
