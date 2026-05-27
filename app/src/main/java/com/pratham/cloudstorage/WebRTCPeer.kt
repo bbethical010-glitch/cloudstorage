@@ -47,7 +47,7 @@ import android.os.PowerManager
 // ──────────────────────────────────────────────────────────────────────────────
 
 private const val TAG = "WebRTCPeer"
-private const val CHUNK_SIZE = 16 * 1024 // 16KB chunks for maximum WebRTC DataChannel compatibility (Safari strict MTU)
+private const val CHUNK_SIZE = 16348 // 16,384 bytes (Safari MTU) - 36 bytes (Max Header) = 16,348 bytes
 
 @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
 private val protocolDispatcher = kotlinx.coroutines.newSingleThreadContext("WebRTC-Protocol")
