@@ -22,11 +22,13 @@ interface FileState {
   sortDirection: SortDirection;
   selectedFiles: Set<string>;
   lastSelectedIndex: number | null;
+  selectedFile: FileNode | null;
   
   setFiles: (files: FileNode[]) => void;
   setCurrentPath: (path: string) => void;
   setSearchQuery: (query: string) => void;
   setSort: (field: SortField, direction: SortDirection) => void;
+  setSelectedFile: (file: FileNode | null) => void;
   
   toggleSelection: (id: string, index: number, isShiftKey: boolean) => void;
   selectAll: (ids: string[]) => void;
@@ -43,6 +45,7 @@ export const useFileStore = create<FileState>()(
       sortDirection: 'asc',
       selectedFiles: new Set<string>(),
       lastSelectedIndex: null,
+      selectedFile: null,
 
       setFiles: (files) => set({ files }, false, 'FileStore/setFiles'),
       
@@ -59,6 +62,8 @@ export const useFileStore = create<FileState>()(
       setSearchQuery: (query) => set({ searchQuery: query }, false, 'FileStore/setSearchQuery'),
       
       setSort: (field, direction) => set({ sortField: field, sortDirection: direction }, false, 'FileStore/setSort'),
+
+      setSelectedFile: (file) => set({ selectedFile: file }, false, 'FileStore/setSelectedFile'),
 
       toggleSelection: (id, index, isShiftKey) => set((state) => {
         const newSelected = new Set(state.selectedFiles);

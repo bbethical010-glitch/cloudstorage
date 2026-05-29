@@ -18,8 +18,6 @@ export function useFileBrowser({
 }: UseFileBrowserProps) {
   const currentPath = useFileStore((state) => state.currentPath);
   const setFiles = useFileStore((state) => state.setFiles);
-  
-  const [selectedFile, setSelectedFile] = useState<FileNode | null>(null);
 
   const filesQuery = useFilesQuery(currentPath, activeTab, apiFetch);
   const storageStatsQuery = useStorageStatsQuery(apiFetch);
@@ -94,7 +92,5 @@ export function useFileBrowser({
     loadFiles,
     refreshFiles,
     loadStorageStats,
-    selectedFile,
-    setSelectedFile,
   };
 }

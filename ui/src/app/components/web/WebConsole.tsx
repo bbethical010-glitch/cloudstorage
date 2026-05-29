@@ -78,7 +78,8 @@ import { useFileBrowser } from "../../hooks/console/useFileBrowser";
 import { useFileActions } from "../../hooks/console/useFileActions";
 import { useNodeStatus } from "../../hooks/console/useNodeStatus";
 import { useUIStore } from "../../stores/useUIStore";
-import { useWebRTCStore } from "../../stores/useWebRTCStore";
+import { useAuthStore } from "../../stores/useAuthStore";
+import { useUploadStore } from "../../stores/useUploadStore";
 import { DeleteConfirmModal, BulkActionModal } from "./console/ConsoleModals";
 import { AnimatedFolder, SquareLoader } from "./console/ConsoleUtils";
 import "../../../styles/console.css";
@@ -146,12 +147,19 @@ export function WebConsole() {
   const isMobileMenuOpen = useUIStore(state => state.isMobileMenuOpen);
   const setIsMobileMenuOpen = useUIStore(state => state.setMobileMenuOpen);
 
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadStatus, setUploadStatus] = useState<'idle' | 'uploading' | 'finalizing' | 'extracting' | 'success' | 'error' | 'partial'>('idle');
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [folderProgress, setFolderProgress] = useState({ success: 0, uploading: 0, failed: 0, total: 0 });
-  const [failedUploads, setFailedUploads] = useState<{ file: File, error: string }[]>([]);
-  const [sanitizedUploads, setSanitizedUploads] = useState<Record<string, string>>({});
+  const {
+    isUploading,
+    uploadStatus,
+    uploadProgress,
+    folderProgress,
+    setUploadStatus,
+    setUploadProgress,
+    setFolderProgress,
+    setIsUploading,
+    startUpload,
+    finishUpload,
+  } = useUploadStore();
+
   const [isDragging, setIsDragging] = useState(false);
   const [isNodeOffline, setIsNodeOffline] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
@@ -205,10 +213,17 @@ export function WebConsole() {
     return host === 'localhost' || host === '127.0.0.1' || /^10\./.test(host) || /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host) || /^192\.168\./.test(host);
   }, []);
 
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [userRole, setUserRole] = useState<string>('viewer');
-  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'none'>('none');
-  const [authUsername, setAuthUsername] = useState('');
+  const {
+    isAuthenticated,
+    userRole,
+    authMode,
+    username: authUsername,
+    setIsAuthenticated,
+    setUserRole,
+    setAuthMode,
+    setUsername: setAuthUsername,
+    logout: handleLogout,
+  } = useAuthStore();
   const [authPassword, setAuthPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [isFirstHandshake, setIsFirstHandshake] = useState(true);
@@ -217,9 +232,8 @@ export function WebConsole() {
   const authPasswordRef = useRef('');
   const relayAuthPromiseRef = useRef<Promise<string> | null>(null);
   const relayAuthNodeRef = useRef<string | null>(null);
-  const [theme, setTheme] = useState<"dark" | "light">(() => {
-    return (localStorage.getItem("cloud_storage_theme") as "dark" | "light") || "dark";
-  });
+  const theme = useUIStore(state => state.theme);
+  const toggleTheme = useUIStore(state => state.toggleTheme);
   const getHeaders = useCallback(() => {
     const token = sessionStorage.getItem('node_session_token') || localStorage.getItem('cloud_storage_token') || localStorage.getItem('cloud_storage_android_token') || '';
     const params = new URLSearchParams(window.location.hash.split('?')[1]);
@@ -600,6 +614,8 @@ export function WebConsole() {
   const searchQuery = useFileStore(state => state.searchQuery);
   const sortField = useFileStore(state => state.sortField);
   const sortDirection = useFileStore(state => state.sortDirection);
+  const selectedFile = useFileStore(state => state.selectedFile);
+  const setSelectedFile = useFileStore(state => state.setSelectedFile);
   const selectedFiles = useFileStore(state => state.selectedFiles);
   const lastSelectedIndex = useFileStore(state => state.lastSelectedIndex);
 
@@ -646,7 +662,6 @@ export function WebConsole() {
   const {
     isRefreshing, storageStats, driveHealthStatus, driveHealthError,
     filesError, loadFiles, refreshFiles, loadStorageStats,
-    selectedFile, setSelectedFile
   } = useFileBrowser({
     shareCode, p2pState, getHeaders, authenticateForRelay, activeTab, canUseNodeApi, apiFetch
   });
@@ -657,7 +672,7 @@ export function WebConsole() {
     handleDelete, handleRename, handleCreateFolder, handleBulkAction, handleBulkDelete,
     handleBulkMove, handleFolderDownload, handleBulkDownload, handleDownload
   } = useFileActions({
-    apiFetch, currentPath, refreshFiles, loadStorageStats, selectedFile, setSelectedFile,
+    apiFetch, currentPath, refreshFiles, loadStorageStats,
     clearSelection, filteredAndSortedFiles, selectedFiles, webrtc, isLocalSession,
     getAuthenticatedUrl, buildApiUrl
   });
@@ -1102,10 +1117,7 @@ export function WebConsole() {
   const processFiles = async (files: File[]) => {
     if (!files || files.length === 0) return;
 
-    // Immediately show upload progress at 0%
-    setIsUploading(true);
-    setUploadProgress(0);
-    setUploadStatus('uploading');
+    startUpload();
 
     try {
       // Patient Channel Readiness: If P2P is expected but connecting, wait for it
@@ -1133,22 +1145,19 @@ export function WebConsole() {
         (sent, total, status, errorMessage) => {
           setUploadStatus(status as any);
           if (status === 'uploading' || status === 'extracting') {
-            setIsUploading(true);
+            setIsUploading(true); // Keep this for now as it's part of the broader status
             const p = total > 0 ? Math.round((sent / total) * 100) : 0;
             setUploadProgress(status === 'extracting' ? 99 : p);
           } else if (status === 'success') {
-            setIsUploading(false);
-            setUploadProgress(100);
+            finishUpload('success');
             setFolderProgress({ success: 1, uploading: 0, failed: 0, total: 1 });
             loadFiles(currentPath);
-            setTimeout(() => setUploadStatus('idle'), 2500);
           } else if (status === 'error') {
-            setIsUploading(false);
+            finishUpload('error');
             setFolderProgress({ success: 0, uploading: 0, failed: 1, total: 1 });
             if (errorMessage) toast.error(errorMessage);
           } else if (status === 'partial') {
-            setIsUploading(false);
-            setUploadProgress(100);
+            finishUpload('partial');
             setFolderProgress({ success: 0, uploading: 0, failed: 1, total: 1 });
             toast.warning("Upload sent but confirmation not received. Check your Drive to see if the file arrived.", { duration: 8000 });
           }
@@ -1220,21 +1229,14 @@ export function WebConsole() {
     }
   };
 
-  const handleLogout = async () => {
+  const handleLogoutClick = async () => {
     try {
       await apiFetch('/api/auth/logout', { method: 'POST', headers: getHeaders() as any });
     } catch (e) { }
-    localStorage.removeItem('cloud_storage_token');
-    localStorage.removeItem('cloud_storage_android_token');
-    sessionStorage.removeItem('node_session_token');
-    sessionStorage.removeItem('node_username');
-    sessionStorage.removeItem('node_password_temp');
+    handleLogout(); // This now comes from the store
     relayAuthNodeRef.current = null;
     relayAuthPromiseRef.current = null;
-    setIsAuthenticated(false);
-    setAuthMode('login');
     setFiles([]);
-    setAuthUsername('');
     setAuthPassword('');
   };
 
@@ -1416,7 +1418,7 @@ export function WebConsole() {
             <span className="status-dot" />
             <span>{nodeStatus.label}</span>
           </div>
-          <button className="topbar-icon-btn" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
+          <button className="topbar-icon-btn" onClick={toggleTheme}>
             {theme === "dark" ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
           </button>
           <DropdownMenu>
@@ -1427,7 +1429,7 @@ export function WebConsole() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="bg-[#111827] border-[#1F2937] text-[#E5E7EB] w-48">
               <div className="px-3 py-2 text-xs text-[#9CA3AF] font-mono border-b border-[#1F2937] mb-1">{"Admin Session"}</div>
-              <DropdownMenuItem className="gap-2 text-[#EF4444]" onClick={handleLogout}>
+              <DropdownMenuItem className="gap-2 text-[#EF4444]" onClick={handleLogoutClick}>
                 <Trash2 className="w-4 h-4" /> Disconnect
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -2080,7 +2082,7 @@ export function WebConsole() {
               </div>
               <Progress value={uploadProgress} className={`h-1 bg-[#0B1220] ${uploadStatus === "success" ? "[&>div]:bg-[#10B981]" : uploadStatus === "error" ? "[&>div]:bg-[#EF4444]" : "[&>div]:bg-[#2563EB]"}`} />
               {uploadStatus === "success" && (
-                <button onClick={() => setUploadStatus("idle")} style={{ fontSize: 10, color: "#7C8798", marginTop: 6, background: "none", border: "none", cursor: "pointer", textDecoration: "underline" }}>
+                <button onClick={() => useUploadStore.getState().resetUpload()} style={{ fontSize: 10, color: "#7C8798", marginTop: 6, background: "none", border: "none", cursor: "pointer", textDecoration: "underline" }}>
                   Dismiss
                 </button>
               )}

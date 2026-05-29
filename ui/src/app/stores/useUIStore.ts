@@ -2,16 +2,21 @@ import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
 
 type ViewMode = 'list' | 'grid';
+type Theme = 'light' | 'dark';
 
 interface UIState {
   viewMode: ViewMode;
   setViewMode: (mode: ViewMode) => void;
+
+  theme: Theme;
+  toggleTheme: () => void;
 
   activeTab: string;
   setActiveTab: (tab: string) => void;
 
   isMobileMenuOpen: boolean;
   toggleMobileMenu: () => void;
+  closeMobileMenu: () => void;
   
   isCreateFolderModalOpen: boolean;
   openCreateFolderModal: () => void;
@@ -30,6 +35,10 @@ export const useUIStore = create<UIState>()(
         viewMode: 'list',
         setViewMode: (mode) => set({ viewMode: mode }),
 
+        // Theme State
+        theme: 'dark',
+        toggleTheme: () => set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
+
         // Active Tab State
         activeTab: 'Drive',
         setActiveTab: (tab) => set({ activeTab: tab }),
@@ -37,6 +46,7 @@ export const useUIStore = create<UIState>()(
         // Mobile Menu State
         isMobileMenuOpen: false,
         toggleMobileMenu: () => set((state) => ({ isMobileMenuOpen: !state.isMobileMenuOpen })),
+        closeMobileMenu: () => set({ isMobileMenuOpen: false }),
 
         // Modal States
         isCreateFolderModalOpen: false,
@@ -49,7 +59,11 @@ export const useUIStore = create<UIState>()(
       }),
       {
         name: 'ui-storage', // name of the item in the storage (must be unique)
-        partialize: (state) => ({ viewMode: state.viewMode, activeTab: state.activeTab }), // Only persist these fields
+        partialize: (state) => ({ 
+          viewMode: state.viewMode, 
+          activeTab: state.activeTab,
+          theme: state.theme,
+        }), // Only persist these fields
       }
     )
   )

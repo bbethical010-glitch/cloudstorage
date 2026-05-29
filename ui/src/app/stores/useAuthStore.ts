@@ -1,0 +1,50 @@
+import { create } from 'zustand';
+import { devtools } from 'zustand/middleware';
+
+type AuthMode = 'login' | 'signup' | 'none';
+type UserRole = 'viewer' | 'contributor' | 'manager' | 'admin';
+
+interface AuthState {
+  isAuthenticated: boolean;
+  userRole: UserRole;
+  authMode: AuthMode;
+  username: string;
+  
+  setIsAuthenticated: (isAuthenticated: boolean) => void;
+  setUserRole: (role: UserRole) => void;
+  setAuthMode: (mode: AuthMode) => void;
+  setUsername: (username: string) => void;
+  
+  logout: () => void;
+}
+
+const initialState = {
+  isAuthenticated: false,
+  userRole: 'viewer' as UserRole,
+  authMode: 'none' as AuthMode,
+  username: '',
+};
+
+export const useAuthStore = create<AuthState>()(
+  devtools(
+    (set) => ({
+      ...initialState,
+      setIsAuthenticated: (isAuthenticated) => set({ isAuthenticated }, false, 'Auth/setIsAuthenticated'),
+      setUserRole: (role) => set({ userRole: role }, false, 'Auth/setUserRole'),
+      setAuthMode: (mode) => set({ authMode: mode }, false, 'Auth/setAuthMode'),
+      setUsername: (username) => set({ username }, false, 'Auth/setUsername'),
+      logout: () => {
+        // Clear tokens from storage
+        localStorage.removeItem('cloud_storage_token');
+        localStorage.removeItem('cloud_storage_android_token');
+        sessionStorage.removeItem('node_session_token');
+        sessionStorage.removeItem('node_username');
+        sessionStorage.removeItem('node_password_temp');
+        
+        // Reset state to initial values
+        set(initialState, false, 'Auth/logout');
+      },
+    }),
+    { name: 'AuthStore' }
+  )
+);

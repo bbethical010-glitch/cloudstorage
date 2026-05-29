@@ -33,11 +33,6 @@ interface UseWebRTCOptions {
 }
 
 interface UseWebRTCReturn {
-  connectionState: P2PConnectionState;
-  transport: P2PTransport | null;
-  relayTransport: RelayTransport | null;
-  isReady: boolean;
-  isDataChannelReady: boolean;
   reconnect: () => void;
 }
 
@@ -529,13 +524,8 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
 
   return useMemo(
     () => ({
-      connectionState,
-      transport: transportRef.current,
-      relayTransport: relayTransportRef.current,
-      isReady,
-      isDataChannelReady,
       reconnect,
     }),
-    [connectionState, isReady, isDataChannelReady, reconnect]
+    [reconnect]
   );
 }
