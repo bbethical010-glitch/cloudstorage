@@ -563,9 +563,6 @@ export function WebConsole() {
     localStorage.setItem("cloud_storage_theme", theme);
   }, [theme]);
 
-  useEffect(() => {
-    localStorage.setItem('cloud_storage_skip_delete_confirm', String(skipDeleteConfirm));
-  }, [skipDeleteConfirm]);
 
   useEffect(() => {
     authUsernameRef.current = authUsername;
@@ -853,6 +850,10 @@ export function WebConsole() {
     clearSelection, filteredAndSortedFiles, selectedFiles, webrtc, isLocalSession,
     getAuthenticatedUrl, buildApiUrl
   });
+
+  useEffect(() => {
+    localStorage.setItem('cloud_storage_skip_delete_confirm', String(skipDeleteConfirm));
+  }, [skipDeleteConfirm]);
 
 
 
