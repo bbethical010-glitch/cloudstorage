@@ -26,7 +26,7 @@ import { useFilesQuery, useFileMutations } from "../../hooks/api/useFiles";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Card } from "../ui/card";
-import { AppStateContext } from "../../App";
+import { AppStateContext } from "../../contexts";
 import { toast } from "sonner";
 import { FileDetails } from "./FileDetails";
 import { androidBridge } from "../../bridge";

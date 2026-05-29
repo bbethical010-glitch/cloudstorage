@@ -19,16 +19,7 @@ import { androidBridge, AppState, GlobalContextType } from "./bridge";
 
 const queryClient = new QueryClient();
 
-export interface ActivityEvent {
-  action: string;
-  fileName: string;
-  actor: string;
-  timestamp: number;
-  details: string;
-}
-
-export const AppStateContext = createContext<GlobalContextType | null>(null);
-export const ActivityFeedContext = createContext<ActivityEvent[]>([]);
+import { ActivityEvent, AppStateContext, ActivityFeedContext } from "./contexts";
 
 const LOCAL_NODE_ORIGIN = "http://127.0.0.1:8080";
 

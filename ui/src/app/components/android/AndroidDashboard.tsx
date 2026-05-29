@@ -24,7 +24,7 @@ import { Badge } from "../ui/badge";
 import { Switch } from "../ui/switch";
 import { useContext, useState } from "react";
 import { toast } from "sonner";
-import { AppStateContext, ActivityFeedContext, ActivityEvent } from "../../App";
+import { AppStateContext, ActivityFeedContext, ActivityEvent } from "../../contexts";
 import { androidBridge } from "../../bridge";
 import { ShareQRDialog } from "./ShareQRDialog";
 import "../../../styles/node-switch.css";

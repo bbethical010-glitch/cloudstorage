@@ -27,7 +27,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Link } from "react-router";
 import { useContext, useState, useEffect } from "react";
-import { AppStateContext } from "../../App";
+import { AppStateContext } from "../../contexts";
 import { androidBridge } from "../../bridge";
 import { toast } from "sonner";
 
