@@ -77,6 +77,8 @@ import { fetchJson } from "../../lib/apiUtils";
 import { useFileBrowser } from "../../hooks/console/useFileBrowser";
 import { useFileActions } from "../../hooks/console/useFileActions";
 import { useNodeStatus } from "../../hooks/console/useNodeStatus";
+import { useUIStore } from "../../stores/useUIStore";
+import { useWebRTCStore } from "../../stores/useWebRTCStore";
 import { DeleteConfirmModal, BulkActionModal } from "./console/ConsoleModals";
 import { AnimatedFolder, SquareLoader } from "./console/ConsoleUtils";
 import "../../../styles/console.css";
@@ -137,8 +139,13 @@ function buildEncodedUploadChunkQuery(params: {
 }
 
 export function WebConsole() {
-  const [activeTab, setActiveTab] = useState("Drive");
-  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
+  const activeTab = useUIStore(state => state.activeTab);
+  const setActiveTab = useUIStore(state => state.setActiveTab);
+  const viewMode = useUIStore(state => state.viewMode);
+  const setViewMode = useUIStore(state => state.setViewMode);
+  const isMobileMenuOpen = useUIStore(state => state.isMobileMenuOpen);
+  const setIsMobileMenuOpen = useUIStore(state => state.setMobileMenuOpen);
+
   const [isUploading, setIsUploading] = useState(false);
   const [uploadStatus, setUploadStatus] = useState<'idle' | 'uploading' | 'finalizing' | 'extracting' | 'success' | 'error' | 'partial'>('idle');
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -147,7 +154,6 @@ export function WebConsole() {
   const [sanitizedUploads, setSanitizedUploads] = useState<Record<string, string>>({});
   const [isDragging, setIsDragging] = useState(false);
   const [isNodeOffline, setIsNodeOffline] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareConfig, setShareConfig] = useState({ expiry: '24h', readOnly: true });
   const sidebarPanelRef = useRef<ImperativePanelHandle>(null);
@@ -465,13 +471,17 @@ export function WebConsole() {
     </div>
   );
 
-  const webrtc = useWebRTC({
+  const { reconnect: p2pReconnect } = useWebRTC({
     relayUrl: getRelayUrl(),
     shareCode: shareCode,
     enabled: !!shareCode,
   });
 
-  const { connectionState: p2pState, transport: p2pTransport, relayTransport, isReady: p2pReady, isDataChannelReady, reconnect: p2pReconnect } = webrtc;
+  const p2pState = useWebRTCStore(state => state.connectionState);
+  const p2pTransport = useWebRTCStore(state => state.transport);
+  const relayTransport = useWebRTCStore(state => state.relayTransport);
+  const p2pReady = useWebRTCStore(state => state.isReady);
+  const isDataChannelReady = useWebRTCStore(state => state.isDataChannelReady);
 
   useEffect(() => {
     // We are NOT offline if we are actively connecting or in fallback (Relay) mode

@@ -16,9 +16,10 @@
  * that bypasses the relay entirely.
  */
 
-import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { useEffect, useRef, useCallback, useMemo } from 'react';
 import { P2PTransport } from './p2pTransport';
 import { RelayTransport } from '../lib/p2p/RelayTransport';
+import { useWebRTCStore } from '../stores/useWebRTCStore';
 
 export type P2PConnectionState = 'disconnected' | 'connecting' | 'signaling' | 'ice-gathering' | 'dc-opening' | 'connected' | 'fallback' | 'failed';
 
@@ -41,12 +42,16 @@ interface UseWebRTCReturn {
 }
 
 export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOptions): UseWebRTCReturn {
-  const [connectionState, setConnectionState] = useState<P2PConnectionState>(enabled ? 'connecting' : 'disconnected');
-  const [isReady, setIsReady] = useState(false);
-  const [isDataChannelReady, setIsDataChannelReady] = useState(false);
-  // Phase 4: Dynamic ICE Servers
-  const [iceServers, setIceServers] = useState<RTCIceServer[]>([]);
+  const connectionState = useWebRTCStore(state => state.connectionState);
+  const isReady = useWebRTCStore(state => state.isReady);
+  const isDataChannelReady = useWebRTCStore(state => state.isDataChannelReady);
+  const setConnectionState = useWebRTCStore(state => state.setConnectionState);
+  const setIsReady = useWebRTCStore(state => state.setIsReady);
+  const setIsDataChannelReady = useWebRTCStore(state => state.setIsDataChannelReady);
+  const setIceServers = useWebRTCStore(state => state.setIceServers);
+
   const iceServersRef = useRef<RTCIceServer[]>([]);
+
   
   const transportRef = useRef<P2PTransport>(new P2PTransport());
   const relayTransportRef = useRef<RelayTransport>(new RelayTransport());
@@ -139,10 +144,15 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     if (relayTransportRef.current?.destroy) relayTransportRef.current.destroy();
     transportRef.current = new P2PTransport();
     relayTransportRef.current = new RelayTransport();
+    
+    // Update store with new transports so UI can grab them if needed
+    useWebRTCStore.getState().setTransport(transportRef.current);
+    useWebRTCStore.getState().setRelayTransport(relayTransportRef.current);
+
     iceCandidateQueueRef.current = [];
     setIsReady(false);
     setIsDataChannelReady(false);
-  }, [clearAllTimeouts]);
+  }, [clearAllTimeouts, setIsReady, setIsDataChannelReady]);
 
   const connect = useCallback(() => {
     try {
@@ -235,7 +245,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
       console.error("WEBRTC_INIT_ERROR", e);
       failAndFallback('SYNC_INIT_CATCH');
     }
-  }, [cleanup, relayUrl, shareCode, enabled, failAndFallback]);
+  }, [cleanup, relayUrl, shareCode, enabled, failAndFallback, setConnectionState]);
 
   async function startNewSession(ws: WebSocket, attemptId: number) {
     if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
@@ -497,7 +507,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
       cleanup();
     }
     return () => cleanup();
-  }, [enabled, connect, cleanup]);
+  }, [enabled, connect, cleanup, setConnectionState]);
 
   // Fix 5: Auto-reconnect with exponential backoff
   const scheduleAutoReconnect = useCallback(() => {
