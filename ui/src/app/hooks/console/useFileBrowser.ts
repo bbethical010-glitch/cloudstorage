@@ -77,9 +77,11 @@ export function useFileBrowser({
 
   const setFiles = (files: any) => {};
   const setFilesError = (error: any) => {};
-  const loadFiles = useCallback(() => { filesQuery.refetch(); }, [filesQuery]);
-  const refreshFiles = useCallback(() => { filesQuery.refetch(); }, [filesQuery]);
-  const loadStorageStats = useCallback(() => { storageStatsQuery.refetch(); }, [storageStatsQuery]);
+  const { refetch: refetchFilesQuery } = filesQuery;
+  const { refetch: refetchStorageStats } = storageStatsQuery;
+  const loadFiles = useCallback(() => { refetchFilesQuery(); }, [refetchFilesQuery]);
+  const refreshFiles = useCallback(() => { refetchFilesQuery(); }, [refetchFilesQuery]);
+  const loadStorageStats = useCallback(() => { refetchStorageStats(); }, [refetchStorageStats]);
 
   const clearSelection = useCallback(() => {
     setSelectedFiles(new Set());
