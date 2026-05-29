@@ -62,7 +62,7 @@ export const StorageAdapter = {
       }
     }
 
-    const endpoint = `/api/file`;
+    const endpoint = `/api/delete`;
     const searchParams = new URLSearchParams();
     if (targetId) searchParams.append("id", targetId);
     if (params.path) searchParams.append("path", params.path);

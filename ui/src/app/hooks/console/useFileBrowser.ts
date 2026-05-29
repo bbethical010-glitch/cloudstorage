@@ -136,20 +136,33 @@ export function useFileBrowser({
     [files, searchQuery, sortDirection, sortField]
   );
 
+  const selectAll = useCallback(() => {
+    const allIds = new Set(filteredAndSortedFiles.map(f => f.id));
+    setSelectedFiles(allIds);
+  }, [filteredAndSortedFiles]);
+
   const toggleSelection = useCallback(
-    (e: React.MouseEvent, fileId: string, index: number) => {
-      e.stopPropagation();
-      const newSelection = new Set(selectedFiles);
+    (e: React.MouseEvent | KeyboardEvent, fileId: string, index: number) => {
+      if (e && 'stopPropagation' in e) e.stopPropagation();
+      let newSelection = new Set(selectedFiles);
+      
       if (e.shiftKey && lastSelectedIndex !== null) {
         const start = Math.min(index, lastSelectedIndex);
         const end = Math.max(index, lastSelectedIndex);
+        if (!e.metaKey && !e.ctrlKey) {
+          newSelection.clear();
+        }
         for (let i = start; i <= end; i++) newSelection.add(filteredAndSortedFiles[i].id);
-      } else {
+      } else if (e.metaKey || e.ctrlKey) {
         if (newSelection.has(fileId)) newSelection.delete(fileId);
         else newSelection.add(fileId);
+        setLastSelectedIndex(index);
+      } else {
+        newSelection.clear();
+        newSelection.add(fileId);
+        setLastSelectedIndex(index);
       }
       setSelectedFiles(newSelection);
-      setLastSelectedIndex(index);
     },
     [selectedFiles, lastSelectedIndex, filteredAndSortedFiles]
   );
@@ -186,6 +199,7 @@ export function useFileBrowser({
     toggleSort,
     filteredAndSortedFiles,
     clearSelection,
+    selectAll,
     toggleSelection,
   };
 }

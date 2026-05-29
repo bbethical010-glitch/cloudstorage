@@ -835,7 +835,7 @@ export function WebConsole() {
     searchQuery, setSearchQuery, selectedFile, setSelectedFile, selectedFiles, setSelectedFiles,
     lastSelectedIndex, setLastSelectedIndex, filesError, setFilesError, loadFiles,
     refreshFiles, loadStorageStats, navigateTo, navigateUp, toggleSort, filteredAndSortedFiles,
-    clearSelection, toggleSelection
+    clearSelection, selectAll, toggleSelection
   } = useFileBrowser({
     shareCode, p2pState, getHeaders, authenticateForRelay, activeTab, canUseNodeApi, apiFetch
   });
@@ -854,6 +854,22 @@ export function WebConsole() {
   useEffect(() => {
     localStorage.setItem('cloud_storage_skip_delete_confirm', String(skipDeleteConfirm));
   }, [skipDeleteConfirm]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        selectAll();
+      } else if (e.key === 'Escape') {
+        clearSelection();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectAll, clearSelection]);
 
 
 
@@ -1924,13 +1940,7 @@ export function WebConsole() {
                         key={file.id}
                         className={`file-row ${selectedFile?.id === file.id ? "selected" : ""} ${selectedFiles.has(file.id) ? "selected-bulk" : ""} ${isPreviewable ? "cursor-zoom-in" : ""}`}
                         onClick={(e) => {
-                          if (e.ctrlKey || e.metaKey) {
-                            toggleSelection(e, file.id, index);
-                          } else if (file.isDirectory) {
-                            navigateTo(file.path);
-                          } else {
-                            setSelectedFile(file);
-                          }
+                          toggleSelection(e, file.id, index);
                         }}
                         onDoubleClick={() => {
                           if (file.isDirectory) navigateTo(file.path);
@@ -1948,7 +1958,7 @@ export function WebConsole() {
                                   const fakeEvent = {
                                     stopPropagation: () => {},
                                     shiftKey: false,
-                                    ctrlKey: false,
+                                    ctrlKey: true,
                                     metaKey: false,
                                   } as any;
                                   toggleSelection(fakeEvent, file.id, index);
@@ -2052,13 +2062,11 @@ export function WebConsole() {
                     key={file.id}
                     className={`file-grid-item ${selectedFile?.id === file.id ? "selected" : ""} ${selectedFiles.has(file.id) ? "selected-bulk" : ""}`}
                     onClick={(e) => {
-                      if (e.ctrlKey || e.metaKey) {
-                        toggleSelection(e, file.id, index);
-                      } else if (file.isDirectory) {
-                        navigateTo(file.path);
-                      } else {
-                        setSelectedFile(file);
-                      }
+                      toggleSelection(e, file.id, index);
+                    }}
+                    onDoubleClick={() => {
+                      if (file.isDirectory) navigateTo(file.path);
+                      else setSelectedFile(file);
                     }}
                   >
                     <div style={{ position: "absolute", top: 8, right: 8, zIndex: 10 }}>
@@ -2070,7 +2078,7 @@ export function WebConsole() {
                           const fakeEvent = {
                             stopPropagation: () => {},
                             shiftKey: false,
-                            ctrlKey: false,
+                            ctrlKey: true,
                             metaKey: false,
                           } as any;
                           toggleSelection(fakeEvent, file.id, index);
