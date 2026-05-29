@@ -38,7 +38,7 @@ export const StorageAdapter = {
     return items;
   },
   getStorageStats: async (apiFetch?: any) => {
-    const endpoint = "/api/node/stats";
+    const endpoint = "/api/storage";
     if (apiFetch) {
         const res = await apiFetch(endpoint);
         if (!res.ok) throw new Error("Failed to get storage stats");
