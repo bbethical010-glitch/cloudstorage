@@ -595,13 +595,58 @@ export function WebConsole() {
     }
   }, [authenticateForRelay, buildApiUrl, getHeaders, isDataChannelReady, p2pReady, p2pState, p2pTransport, relayTransport, shareCode]);
 
+  const files = useFileStore(state => state.files);
+  const currentPath = useFileStore(state => state.currentPath);
+  const searchQuery = useFileStore(state => state.searchQuery);
+  const sortField = useFileStore(state => state.sortField);
+  const sortDirection = useFileStore(state => state.sortDirection);
+  const selectedFiles = useFileStore(state => state.selectedFiles);
+  const lastSelectedIndex = useFileStore(state => state.lastSelectedIndex);
+
+  const setFiles = useFileStore(state => state.setFiles);
+  const setCurrentPath = useFileStore(state => state.setCurrentPath);
+  const setSearchQuery = useFileStore(state => state.setSearchQuery);
+  const setSort = useFileStore(state => state.setSort);
+  const toggleSelection = useFileStore(state => state.toggleSelection);
+  const selectAll = useFileStore(state => state.selectAll);
+  const clearSelection = useFileStore(state => state.clearSelection);
+
+  const toggleSort = useCallback((field: "name" | "size" | "lastModified" | "type") => {
+    if (sortField === field) setSort(field, sortDirection === "asc" ? "desc" : "asc");
+    else setSort(field, "asc");
+  }, [sortField, sortDirection, setSort]);
+
+  const navigateTo = useCallback((itemPath: string) => setCurrentPath(itemPath), [setCurrentPath]);
+  const navigateUp = useCallback(() => {
+    if (!currentPath) return;
+    const segments = currentPath.split("/");
+    segments.pop();
+    setCurrentPath(segments.join("/"));
+  }, [currentPath, setCurrentPath]);
+
+  const filteredAndSortedFiles = useMemo(() => 
+    files
+      .filter((f) => f.name.toLowerCase().includes(searchQuery.toLowerCase()))
+      .sort((a, b) => {
+        if (a.isDirectory && !b.isDirectory) return -1;
+        if (!a.isDirectory && b.isDirectory) return 1;
+        let val = 0;
+        switch (sortField) {
+          case "name": val = a.name.localeCompare(b.name); break;
+          case "size": val = (a.size || 0) - (b.size || 0); break;
+          case "lastModified": val = (a.lastModified || 0) - (b.lastModified || 0); break;
+          case "type":
+            const getExt = (n: string) => n.split(".").pop()?.toLowerCase() || "";
+            val = getExt(a.name).localeCompare(getExt(b.name));
+            break;
+        }
+        return sortDirection === "asc" ? val : -val;
+      }), [files, searchQuery, sortDirection, sortField]);
+
   const {
-    files, setFiles, currentPath, setCurrentPath, isRefreshing, storageStats,
-    driveHealthStatus, driveHealthError, sortField, setSortField, sortDirection, setSortDirection,
-    searchQuery, setSearchQuery, selectedFile, setSelectedFile, selectedFiles, setSelectedFiles,
-    lastSelectedIndex, setLastSelectedIndex, filesError, setFilesError, loadFiles,
-    refreshFiles, loadStorageStats, navigateTo, navigateUp, toggleSort, filteredAndSortedFiles,
-    clearSelection, selectAll, toggleSelection
+    isRefreshing, storageStats, driveHealthStatus, driveHealthError,
+    filesError, loadFiles, refreshFiles, loadStorageStats,
+    selectedFile, setSelectedFile
   } = useFileBrowser({
     shareCode, p2pState, getHeaders, authenticateForRelay, activeTab, canUseNodeApi, apiFetch
   });

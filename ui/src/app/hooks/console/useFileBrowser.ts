@@ -1,8 +1,9 @@
 import { useState, useCallback, useMemo, useEffect } from "react";
-import { FileNode } from "../../components/web/console/types";
+import type { FileNode } from "../../components/web/console/types";
 import type { P2PResponse } from "../p2pTransport";
 import { toast } from "sonner";
 import { useFilesQuery, useStorageStatsQuery } from "../api/useFiles";
+import { useFileStore } from "../../stores/useFileStore";
 
 interface UseFileBrowserProps {
   activeTab: string;
@@ -15,20 +16,22 @@ export function useFileBrowser({
   canUseNodeApi,
   apiFetch,
 }: UseFileBrowserProps) {
-  const [currentPath, setCurrentPath] = useState<string>("");
-  const [sortField, setSortField] = useState<"name" | "size" | "lastModified" | "type">("name");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
-  const [searchQuery, setSearchQuery] = useState("");
+  const currentPath = useFileStore((state) => state.currentPath);
+  const setFiles = useFileStore((state) => state.setFiles);
+  
   const [selectedFile, setSelectedFile] = useState<FileNode | null>(null);
-  const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
-  const [lastSelectedIndex, setLastSelectedIndex] = useState<number | null>(null);
 
   const filesQuery = useFilesQuery(currentPath, activeTab, apiFetch);
   const storageStatsQuery = useStorageStatsQuery(apiFetch);
 
-  const files: FileNode[] = useMemo(() => {
-    return Array.isArray(filesQuery.data) ? filesQuery.data : [];
-  }, [filesQuery.data]);
+  // Update store when data arrives
+  useEffect(() => {
+    if (Array.isArray(filesQuery.data)) {
+      setFiles(filesQuery.data);
+    } else {
+      setFiles([]);
+    }
+  }, [filesQuery.data, setFiles]);
 
   const storageStats = useMemo(() => {
     const data = storageStatsQuery.data || {};
@@ -75,131 +78,23 @@ export function useFileBrowser({
     }
   }, [filesQuery.isError, filesQuery.error]);
 
-  const setFiles = (files: any) => {};
-  const setFilesError = (error: any) => {};
   const { refetch: refetchFilesQuery } = filesQuery;
   const { refetch: refetchStorageStats } = storageStatsQuery;
   const loadFiles = useCallback(() => { refetchFilesQuery(); }, [refetchFilesQuery]);
   const refreshFiles = useCallback(() => { refetchFilesQuery(); }, [refetchFilesQuery]);
   const loadStorageStats = useCallback(() => { refetchStorageStats(); }, [refetchStorageStats]);
 
-  const clearSelection = useCallback(() => {
-    setSelectedFiles(new Set());
-    setLastSelectedIndex(null);
-  }, []);
-
-  const navigateTo = useCallback((itemPath: string) => {
-    setCurrentPath(itemPath);
-  }, []);
-
-  const navigateUp = useCallback(() => {
-    if (!currentPath) return;
-    const segments = currentPath.split("/");
-    segments.pop();
-    setCurrentPath(segments.join("/"));
-  }, [currentPath]);
-
-  const toggleSort = useCallback((field: "name" | "size" | "lastModified" | "type") => {
-    if (sortField === field) setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
-    else {
-      setSortField(field);
-      setSortDirection("asc");
-    }
-  }, [sortField]);
-
-  const filteredAndSortedFiles = useMemo(
-    () =>
-      files
-        .filter((f) => f.name.toLowerCase().includes(searchQuery.toLowerCase()))
-        .sort((a, b) => {
-          if (a.isDirectory && !b.isDirectory) return -1;
-          if (!a.isDirectory && b.isDirectory) return 1;
-
-          let val = 0;
-          switch (sortField) {
-            case "name":
-              val = a.name.localeCompare(b.name);
-              break;
-            case "size":
-              val = (a.size || 0) - (b.size || 0);
-              break;
-            case "lastModified":
-              val = (a.lastModified || 0) - (b.lastModified || 0);
-              break;
-            case "type":
-              const getExt = (n: string) => n.split(".").pop()?.toLowerCase() || "";
-              val = getExt(a.name).localeCompare(getExt(b.name));
-              break;
-          }
-          return sortDirection === "asc" ? val : -val;
-        }),
-    [files, searchQuery, sortDirection, sortField]
-  );
-
-  const selectAll = useCallback(() => {
-    const allIds = new Set(filteredAndSortedFiles.map(f => f.id));
-    setSelectedFiles(allIds);
-  }, [filteredAndSortedFiles]);
-
-  const toggleSelection = useCallback(
-    (e: React.MouseEvent | KeyboardEvent, fileId: string, index: number) => {
-      if (e && 'stopPropagation' in e) e.stopPropagation();
-      let newSelection = new Set(selectedFiles);
-      
-      if (e.shiftKey && lastSelectedIndex !== null) {
-        const start = Math.min(index, lastSelectedIndex);
-        const end = Math.max(index, lastSelectedIndex);
-        if (!e.metaKey && !e.ctrlKey) {
-          newSelection.clear();
-        }
-        for (let i = start; i <= end; i++) newSelection.add(filteredAndSortedFiles[i].id);
-      } else if (e.metaKey || e.ctrlKey) {
-        if (newSelection.has(fileId)) newSelection.delete(fileId);
-        else newSelection.add(fileId);
-        setLastSelectedIndex(index);
-      } else {
-        newSelection.clear();
-        newSelection.add(fileId);
-        setLastSelectedIndex(index);
-      }
-      setSelectedFiles(newSelection);
-    },
-    [selectedFiles, lastSelectedIndex, filteredAndSortedFiles]
-  );
-
   return {
-    files,
-    setFiles,
-    currentPath,
-    setCurrentPath,
     isRefreshing,
     storageStats,
     driveHealthStatus,
     driveHealthError,
-    sortField,
-    setSortField,
-    sortDirection,
-    setSortDirection,
-    searchQuery,
-    setSearchQuery,
-    selectedFile,
-    setSelectedFile,
-    selectedFiles,
-    setSelectedFiles,
-    lastSelectedIndex,
-    setLastSelectedIndex,
     filesError,
-    setFilesError,
     apiFetch,
     loadFiles,
     refreshFiles,
     loadStorageStats,
-    navigateTo,
-    navigateUp,
-    toggleSort,
-    filteredAndSortedFiles,
-    clearSelection,
-    selectAll,
-    toggleSelection,
+    selectedFile,
+    setSelectedFile,
   };
 }
