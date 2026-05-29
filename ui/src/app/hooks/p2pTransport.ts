@@ -630,12 +630,37 @@ export class P2PTransport {
   }
 
   private handleFilesBinaryChunk(data: ArrayBuffer) {
-    if (data.byteLength < 24) return;
+    if (data.byteLength < 21) return;
     
     const bytes = new Uint8Array(data);
     const idBytes = bytes.slice(0, 16);
     const transferId = bytesToUuid(idBytes);
-    
+    const msgType = bytes[16];
+
+    if (msgType === MSG_TYPE_ACK || msgType === MSG_TYPE_ERROR) {
+      const payloadBytes = new Uint8Array(data, 21);
+      const req = this.pending.get(transferId);
+      if (req) {
+        if (req.ackTimeout) clearTimeout(req.ackTimeout);
+        if (req.connectionFailedHandler) window.removeEventListener('connection-failed', req.connectionFailedHandler);
+        this.pending.delete(transferId);
+        
+        const payloadText = new TextDecoder().decode(payloadBytes);
+        if (msgType === MSG_TYPE_ACK) {
+          try {
+            const body = new TextEncoder().encode(payloadText);
+            req.resolve(createP2PResponse(200, { 'Content-Type': 'application/json' }, body));
+          } catch (e) {
+            req.resolve(createP2PResponse(200, {}, payloadBytes));
+          }
+        } else {
+          req.reject(new Error(payloadText));
+        }
+      }
+      return;
+    }
+
+    if (data.byteLength < 24) return;
     const view = new DataView(data, 16, 8);
     const chunkOffset = Number(view.getBigUint64(0, false));
     

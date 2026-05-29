@@ -8,7 +8,7 @@ export const StorageAdapter = {
       const res = await apiFetch(endpoint);
       if (!res.ok) throw new Error("Failed to fetch files");
       const data = await res.json();
-      items = data.items || [];
+      items = Array.isArray(data) ? data : (data.items || []);
     } else {
       const token = localStorage.getItem("cloud_storage_android_token") || "";
       const res = await fetch(`http://127.0.0.1:8080${endpoint}`, {
@@ -16,7 +16,7 @@ export const StorageAdapter = {
       });
       if (!res.ok) throw new Error("Failed to fetch files");
       const data = await res.json();
-      items = data.items || [];
+      items = Array.isArray(data) ? data : (data.items || []);
     }
 
     const isSecureVault = path.includes("SecureVault") || endpoint.includes("SecureVault");
