@@ -195,7 +195,11 @@ export function PreviewModal({
       try {
         let blob: Blob | null = null;
         if (connectionMode === 'p2p' && getP2pBlob) {
-          const endpoint = buildFileContentEndpoint(selectedFile);
+          let endpoint = buildFileContentEndpoint(selectedFile);
+          const token = localStorage.getItem('cloud_storage_token') ||
+            localStorage.getItem('cloud_storage_android_token') ||
+            sessionStorage.getItem('node_session_token') || '';
+          endpoint = `${endpoint}&token=${encodeURIComponent(token)}`;
           blob = await getP2pBlob(`${endpoint}&download=true`, selectedFile.name);
         } else {
           blob = await fetchFileBlob(selectedFile, apiFetch);

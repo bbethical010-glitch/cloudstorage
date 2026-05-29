@@ -1632,7 +1632,7 @@ export function WebConsole() {
           )}
         </AnimatePresence>
 
-        <div className="console-layout" style={{ width: "100%", height: "100%", display: "flex", overflow: "hidden" }}>
+        <div className="console-layout" style={{ width: "100%", flex: 1, display: "flex", overflow: "hidden" }}>
           <PanelGroup direction="horizontal" autoSaveId="console-panels">
             {/* ═══════════ LEFT SIDEBAR — resizable ═══════════ */}
             <Panel ref={sidebarPanelRef} collapsible defaultSize={20} minSize={15} maxSize={30} className="hidden md:block">
