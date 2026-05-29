@@ -12,7 +12,8 @@ import {
   Eye,
   AlertCircle,
   FileQuestion,
-  ExternalLink
+  ExternalLink,
+  RotateCw
 } from "lucide-react";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
@@ -72,6 +73,12 @@ function getPreviewCategory(ext: string, mimeType = ''): PreviewCategory {
   return 'unsupported';
 }
 
+// ─── Constants ─────────────────────────────────────────────────────────────────
+
+const FETCH_TIMEOUT_MS = 10_000;
+const MAX_RETRIES = 2;
+const SMALL_VIDEO_THRESHOLD = 50 * 1024 * 1024; // 50 MB
+
 // ─── Sub-components ────────────────────────────────────────────────────────────
 
 const SquareLoader = ({ size = "md", color = "var(--accent)" }: { size?: "sm" | "md" | "lg", color?: string }) => {
@@ -84,6 +91,15 @@ const SquareLoader = ({ size = "md", color = "var(--accent)" }: { size?: "sm" | 
     </div>
   );
 };
+
+/** Format bytes to human-readable string */
+function humanSize(bytes: number): string {
+  if (!bytes || bytes <= 0) return '';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
+}
 
 /**
  * Sub-component for rendering text-based previews.
@@ -127,6 +143,7 @@ export function PreviewModal({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [directStreamUrl, setDirectStreamUrl] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   const ext = selectedFile?.name.split('.').pop()?.toLowerCase() || '';
   const mimeType = selectedFile?.mimeType || '';
@@ -146,6 +163,78 @@ export function PreviewModal({
     return connectionMode === 'relay' || connectionMode === 'local';
   }, [category, connectionMode]);
 
+  /**
+   * Fetch with timeout and retry logic.
+   * Returns a Blob or null. Throws on unrecoverable failure.
+   */
+  const fetchWithRetry = useCallback(async (
+    file: FileNode,
+    signal: AbortSignal
+  ): Promise<Blob | null> => {
+    let lastError: Error | null = null;
+
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      if (signal.aborted) return null;
+
+      // Exponential backoff on retries (0ms, 1s, 2s)
+      if (attempt > 0) {
+        await new Promise(r => setTimeout(r, attempt * 1000));
+        if (signal.aborted) return null;
+      }
+
+      try {
+        // Create a per-attempt timeout
+        const timeoutController = new AbortController();
+        const timeoutId = setTimeout(() => timeoutController.abort(), FETCH_TIMEOUT_MS);
+
+        // Race between the fetch and the component unmount signal
+        const raceAbort = () => {
+          timeoutController.abort();
+          clearTimeout(timeoutId);
+        };
+        signal.addEventListener('abort', raceAbort, { once: true });
+
+        let blob: Blob | null = null;
+
+        try {
+          if (connectionMode === 'p2p' && getP2pBlob) {
+            let endpoint = buildFileContentEndpoint(file);
+            const token = localStorage.getItem('cloud_storage_token') ||
+              localStorage.getItem('cloud_storage_android_token') ||
+              sessionStorage.getItem('node_session_token') || '';
+            endpoint = `${endpoint}&token=${encodeURIComponent(token)}`;
+            blob = await getP2pBlob(`${endpoint}&download=true`, file.name);
+          } else {
+            blob = await fetchFileBlob(file, apiFetch);
+          }
+        } finally {
+          clearTimeout(timeoutId);
+          signal.removeEventListener('abort', raceAbort);
+        }
+
+        if (blob) return blob;
+      } catch (err: any) {
+        lastError = err;
+        if (err.name === 'AbortError') {
+          // Timeout — will retry
+          console.warn(`[PreviewModal] Fetch attempt ${attempt + 1} timed out for ${file.name}`);
+          continue;
+        }
+        // Non-timeout error — don't retry
+        throw err;
+      }
+    }
+
+    // All retries exhausted
+    throw lastError || new Error('Preview fetch timed out after multiple attempts.');
+  }, [apiFetch, buildFileContentEndpoint, connectionMode, getP2pBlob]);
+
+  // Manual retry trigger
+  const triggerRetry = useCallback(() => {
+    setRetryCount(c => c + 1);
+    setError(null);
+  }, []);
+
   useEffect(() => {
     if (!selectedFile || selectedFile.isDirectory) {
       setObjectUrl(null);
@@ -154,16 +243,15 @@ export function PreviewModal({
       return;
     }
 
-    // ─── VIDEO DIRECT STREAMING BYPASS ─────────────────────────────────
-    // For videos in relay/local mode, set the direct URL instead of fetching a blob.
-    // The browser's native <video> player handles HTTP Range Requests for smooth buffering.
-    if (shouldDirectStream) {
+    // ─── VIDEO/AUDIO DIRECT STREAMING BYPASS ─────────────────────────
+    // For videos and audio in relay/local mode, set the direct URL.
+    // The browser's native <video>/<audio> player handles HTTP Range Requests.
+    if (shouldDirectStream && (category === 'video' || category === 'audio')) {
       const endpoint = buildFileContentEndpoint(selectedFile);
 
       if (getAuthUrlRef.current) {
         setDirectStreamUrl(getAuthUrlRef.current(endpoint));
       } else {
-        // Fallback: try to build the URL with available token
         const token = localStorage.getItem('cloud_storage_token') ||
           localStorage.getItem('cloud_storage_android_token') ||
           sessionStorage.getItem('node_session_token') || '';
@@ -184,7 +272,7 @@ export function PreviewModal({
       return;
     }
 
-    let isMounted = true;
+    const abortController = new AbortController();
     let currentUrl: string | null = null;
 
     const loadPreview = async () => {
@@ -193,31 +281,25 @@ export function PreviewModal({
       setDirectStreamUrl(null);
 
       try {
-        let blob: Blob | null = null;
-        if (connectionMode === 'p2p' && getP2pBlob) {
-          let endpoint = buildFileContentEndpoint(selectedFile);
-          const token = localStorage.getItem('cloud_storage_token') ||
-            localStorage.getItem('cloud_storage_android_token') ||
-            sessionStorage.getItem('node_session_token') || '';
-          endpoint = `${endpoint}&token=${encodeURIComponent(token)}`;
-          blob = await getP2pBlob(`${endpoint}&download=true`, selectedFile.name);
-        } else {
-          blob = await fetchFileBlob(selectedFile, apiFetch);
-        }
+        const blob = await fetchWithRetry(selectedFile, abortController.signal);
 
-        if (isMounted && blob) {
+        if (!abortController.signal.aborted && blob) {
           const url = URL.createObjectURL(blob);
           currentUrl = url;
           setObjectUrl(url);
-        } else if (isMounted && !blob) {
-          setError("Failed to generate preview via P2P.");
+        } else if (!abortController.signal.aborted && !blob) {
+          setError("Failed to generate preview. The file may be unavailable.");
         }
       } catch (err: any) {
-        if (isMounted) {
-          setError(err.message || "Failed to load preview. Device might be offline.");
+        if (!abortController.signal.aborted) {
+          if (err.name === 'AbortError') {
+            setError("Preview timed out. The device may be slow or offline.");
+          } else {
+            setError(err.message || "Failed to load preview. Device might be offline.");
+          }
         }
       } finally {
-        if (isMounted) {
+        if (!abortController.signal.aborted) {
           setIsLoading(false);
         }
       }
@@ -226,12 +308,12 @@ export function PreviewModal({
     void loadPreview();
 
     return () => {
-      isMounted = false;
+      abortController.abort();
       if (currentUrl) {
         URL.revokeObjectURL(currentUrl);
       }
     };
-  }, [selectedFile, isSupported, shouldDirectStream, apiFetch, buildFileContentEndpoint]);
+  }, [selectedFile, isSupported, shouldDirectStream, category, buildFileContentEndpoint, fetchWithRetry, retryCount]);
 
   // The effective URL for rendering (either a blob URL or a direct stream URL)
   const previewUrl = directStreamUrl || objectUrl;
@@ -276,9 +358,16 @@ export function PreviewModal({
       return (
         <div className="flex flex-col items-center gap-4">
           <SquareLoader size="lg" color="#2563EB" />
-          <p className="text-[10px] font-bold text-[#4B5563] uppercase tracking-[0.2em] animate-pulse">
-            {category === 'video' ? 'Buffering Stream...' : 'Streaming Data...'}
-          </p>
+          <div className="flex flex-col items-center gap-1">
+            <p className="text-[10px] font-bold text-[#4B5563] uppercase tracking-[0.2em] animate-pulse">
+              {category === 'video' ? 'Buffering Stream...' : 'Loading Preview...'}
+            </p>
+            {selectedFile && selectedFile.size > 0 && (
+              <p className="text-[9px] text-[#374151] font-mono">
+                {humanSize(selectedFile.size)}
+              </p>
+            )}
+          </div>
         </div>
       );
     }
@@ -287,9 +376,14 @@ export function PreviewModal({
       return (
         <div className="flex flex-col items-center gap-4 p-8 text-center animate-in fade-in zoom-in">
           <AlertCircle className="w-12 h-12 text-[#EF4444] opacity-50" />
-          <p className="text-xs text-[#EF4444] font-medium leading-relaxed">{error}</p>
-          <Button variant="outline" size="sm" className="mt-2 border-[#EF4444]/20 text-[#EF4444] hover:bg-[#EF4444]/10 h-8 text-[10px] font-bold uppercase tracking-widest" onClick={() => window.location.reload()}>
-            Retry Connection
+          <p className="text-xs text-[#EF4444] font-medium leading-relaxed max-w-[220px]">{error}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-2 border-[#EF4444]/20 text-[#EF4444] hover:bg-[#EF4444]/10 h-8 text-[10px] font-bold uppercase tracking-widest gap-2"
+            onClick={triggerRetry}
+          >
+            <RotateCw className="w-3 h-3" /> Retry
           </Button>
         </div>
       );
@@ -303,6 +397,7 @@ export function PreviewModal({
             src={previewUrl}
             className="max-w-full max-h-[80vh] object-contain rounded-lg p-4"
             alt={selectedFile?.name || "Preview"}
+            decoding="async"
             onError={() => setError("Failed to render image. The file may be corrupt.")}
           />
         </div>
@@ -311,13 +406,14 @@ export function PreviewModal({
 
     // ─── VIDEO ─────────────────────────────────────────────────────────
     if (category === 'video' && previewUrl) {
+      const isSmallVideo = (selectedFile?.size || 0) < SMALL_VIDEO_THRESHOLD;
       return (
         <div className="w-full h-full relative flex items-center justify-center animate-in fade-in duration-700">
           <video
             controls
             autoPlay={false}
             playsInline
-            preload="metadata"
+            preload={isSmallVideo ? "auto" : "metadata"}
             src={previewUrl}
             className="max-w-full max-h-[80vh] rounded-lg border border-gray-700"
             onError={() => setError("Failed to play video. Format may not be supported by your browser.")}
@@ -430,7 +526,7 @@ export function PreviewModal({
           </div>
 
           <div className="flex-1 overflow-y-auto space-y-8 pr-2 scrollbar-hide py-2">
-            <div className="aspect-square shrink-0 w-full min-h-[180px] bg-gradient-to-br from-[#111827] to-[#0B1220] rounded-[2rem] border border-[#1F2937] flex items-center justify-center mb-8 shadow-2xl relative overflow-hidden group">
+            <div className="shrink-0 w-full min-h-[180px] bg-gradient-to-br from-[#111827] to-[#0B1220] rounded-[2rem] border border-[#1F2937] flex items-center justify-center mb-8 shadow-2xl relative overflow-hidden group">
               <div className="absolute inset-0 bg-[#2563EB]/5 opacity-0 group-hover:opacity-100 transition-opacity" />
               {renderPreviewContent()}
             </div>

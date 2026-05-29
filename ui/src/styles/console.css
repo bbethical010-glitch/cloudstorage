@@ -1042,20 +1042,20 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 .bulk-bar {
-  position: absolute;
-  bottom: 20px;
+  position: fixed;
+  bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 50;
+  z-index: 100;
   display: flex;
   align-items: center;
   gap: 8px;
-  background: rgba(31, 41, 55, 0.92);
-  backdrop-filter: blur(16px);
+  background: rgba(31, 41, 55, 0.95);
+  backdrop-filter: blur(20px);
   border: 1px solid #374151;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-  border-radius: 12px;
-  padding: 6px 16px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255,255,255,0.05);
+  border-radius: 14px;
+  padding: 8px 18px;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -1327,8 +1327,8 @@
   }
 
   .bulk-bar {
-    bottom: 12px;
-    padding: 6px 10px;
+    bottom: 16px;
+    padding: 6px 12px;
     gap: 4px;
     max-width: calc(100vw - 24px);
     flex-wrap: wrap;
