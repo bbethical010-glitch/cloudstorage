@@ -81,6 +81,7 @@ import { useUIStore } from "../../stores/useUIStore";
 import { useAuthStore } from "../../stores/useAuthStore";
 import { useUploadStore } from "../../stores/useUploadStore";
 import { useWebRTCStore } from "../../stores/useWebRTCStore";
+import { useFileStore } from "../../stores/useFileStore";
 import { DeleteConfirmModal, BulkActionModal } from "./console/ConsoleModals";
 import { AnimatedFolder, SquareLoader } from "./console/ConsoleUtils";
 import "../../../styles/console.css";
