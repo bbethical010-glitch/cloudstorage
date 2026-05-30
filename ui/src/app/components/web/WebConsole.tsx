@@ -85,20 +85,13 @@ import { useFileStore } from "../../stores/useFileStore";
 import { DeleteConfirmModal, BulkActionModal } from "./console/ConsoleModals";
 import { TopBar } from "./layout/TopBar";
 import { SideNav } from "./layout/SideNav";
-import { AnimatedFolder, SquareLoader } from "./console/ConsoleUtils";
+import { AnimatedFolder, SquareLoader } from "../shared/UIUtils";
+import { FileTable } from "../shared/FileTable";
+import { FileGrid } from "../shared/FileGrid";
+import { FileNode } from "./console/types";
 import "../../../styles/console.css";
 import "../../../styles/animated-inputs.css";
 import "./animated-folder.css";
-
-interface FileNode {
-  id: string; // Used as the full uri
-  name: string;
-  path: string; // Added path property
-  isDirectory: boolean;
-  size: number;
-  lastModified: number;
-  mimeType?: string;
-}
 
 
 // Detect if the browser supports streaming uploads (fetch body as ReadableStream)
@@ -1611,211 +1604,40 @@ export function WebConsole() {
                 <EmptyFolderState onUpload={userRole !== 'viewer' ? () => fileInputRef.current?.click() : undefined} />
               )
             ) : viewMode === "list" ? (
-              <table className="file-table">
-                <thead>
-                  <tr style={{ borderBottom: "1px solid #1C2035" }}>
-                    <th
-                      className="col-name"
-                      style={{ textAlign: "left", fontSize: "11px", letterSpacing: "0.12em", color: "#3A3F58", fontFamily: "JetBrains Mono, monospace", textTransform: "uppercase", fontWeight: 400 }}
-                      onClick={() => toggleSort("name")}
-                    >
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <input
-                          type="checkbox"
-                          className="h-3 w-3 rounded border-[#374151] bg-[#0B1220]"
-                          checked={selectedFiles.size > 0 && filteredAndSortedFiles.every(f => selectedFiles.has(f.id))}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              selectAll(filteredAndSortedFiles.map(f => f.id));
-                            } else {
-                              clearSelection();
-                            }
-                          }}
-                          onClick={(e) => e.stopPropagation()}
-                        />
-                        NAME {sortField === "name" && (sortDirection === "asc" ? "↑" : "↓")}
-                      </div>
-                    </th>
-                    <th
-                      className="col-size"
-                      style={{ fontSize: "11px", letterSpacing: "0.12em", color: "#3A3F58", fontFamily: "JetBrains Mono, monospace", textTransform: "uppercase", fontWeight: 400 }}
-                      onClick={() => toggleSort("size")}
-                    >
-                      SIZE {sortField === "size" && (sortDirection === "asc" ? "↑" : "↓")}
-                    </th>
-                    <th
-                      className="col-modified"
-                      style={{ fontSize: "11px", letterSpacing: "0.12em", color: "#3A3F58", fontFamily: "JetBrains Mono, monospace", textTransform: "uppercase", fontWeight: 400 }}
-                      onClick={() => toggleSort("lastModified")}
-                    >
-                      MODIFIED {sortField === "lastModified" && (sortDirection === "asc" ? "↑" : "↓")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredAndSortedFiles.map((file, index) => {
-                    const category = getFileBadgeCategory(file);
-                    const isPreviewable = ['image', 'video', 'pdf'].includes(category);
-
-                    return (
-                      <tr
-                        key={file.id}
-                        className={`file-row ${selectedFile?.id === file.id ? "selected" : ""} ${selectedFiles.has(file.id) ? "selected-bulk" : ""} ${isPreviewable ? "cursor-zoom-in" : ""}`}
-                        onClick={(e) => {
-                          toggleSelection(e, file.id, index);
-                        }}
-                        onDoubleClick={() => {
-                          if (file.isDirectory) navigateTo(file.path);
-                          else setSelectedFile(file);
-                        }}
-                      >
-                        <td className="col-name">
-                          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                              <input
-                                type="checkbox"
-                                className="h-3 w-3 rounded border-[#374151] bg-[#0B1220]"
-                                checked={selectedFiles.has(file.id)}
-                                onChange={(e) => {
-                                  const fakeEvent = {
-                                    stopPropagation: () => {},
-                                    shiftKey: false,
-                                    ctrlKey: true,
-                                    metaKey: false,
-                                  } as any;
-                                  toggleSelection(fakeEvent, file.id, index);
-                                }}
-                                onClick={(e) => e.stopPropagation()}
-                              />
-                              <div className={`file-icon-wrap ${file.isDirectory ? "folder-icon" : ""}`}>
-                                {file.isDirectory ? <AnimatedFolder size="small" /> : getFileIcon(file.name, file.isDirectory, "w-4 h-4")}
-                              </div>
-                            </div>
-                            <span style={{ fontSize: "13px", color: "#E2E5F0", flex: 1 }}>{file.name}</span>
-                            <span className={`file-type-badge ${getFileBadgeCategory(file)}`}>{getFileKindLabel(file)}</span>
-                            <div className="row-actions">
-                              <button
-                                className="p-1 rounded hover:bg-[#1F2937] transition-colors"
-                                title={file.isDirectory ? "Download folder as ZIP" : "Download file"}
-                                onClick={(e: React.MouseEvent) => {
-                                  e.stopPropagation();
-                                  handleDownload(file);
-                                }}
-                              >
-                                <Download className="w-3.5 h-3.5 text-[#60A5FA]" />
-                              </button>
-                              <button
-                                className="p-1 rounded hover:bg-[#1F2937] transition-colors"
-                                title={file.isDirectory ? "Delete folder" : "Delete file"}
-                                onClick={(e: React.MouseEvent) => {
-                                  e.stopPropagation();
-                                  setDeleteCandidate(file);
-                                }}
-                              >
-                                <Trash2 className="w-3.5 h-3.5 text-[#EF4444]" />
-                              </button>
-                            </div>
-
-                            {/* Per-row action menu */}
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild onClick={(e: React.MouseEvent) => e.stopPropagation()}>
-                                <button className="p-1 rounded hover:bg-[#1F2937] transition-colors" style={{ marginLeft: 4 }}>
-                                  <MoreVertical className="w-3.5 h-3.5 text-[#6B7280]" />
-                                </button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="bg-[#111827] border-[#1F2937] text-[#E5E7EB] w-52" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
-                                <DropdownMenuItem className="gap-2 text-xs" onClick={(e: React.MouseEvent) => { e.stopPropagation(); setSelectedFile(file); }}>
-                                  <Eye className="w-3.5 h-3.5" /> Preview
-                                </DropdownMenuItem>
-                                {/* Download */}
-                                <DropdownMenuItem className="gap-2 text-xs" onClick={(e: React.MouseEvent) => { e.stopPropagation(); handleDownload(file); }}>
-                                  <Download className="w-3.5 h-3.5" /> {file.isDirectory ? "Download as ZIP" : "Download"}
-                                </DropdownMenuItem>
-
-                                {userRole !== 'viewer' && (
-                                  <DropdownMenuItem className="gap-2 text-xs" onClick={(e: React.MouseEvent) => { e.stopPropagation(); handleRename(file); }}>
-                                    <FileEdit className="w-3.5 h-3.5" /> Rename
-                                  </DropdownMenuItem>
-                                )}
-
-                                {(userRole === 'manager' || userRole === 'admin') && (
-                                  <>
-                                    <DropdownMenuItem className="gap-2 text-xs" onClick={(e: React.MouseEvent) => {
-                                      e.stopPropagation();
-                                      const dest = prompt("Enter destination folder path (e.g. Documents):");
-                                      if (dest !== null) {
-                                        selectAll([file.id]);
-                                        handleBulkAction('move', dest);
-                                      }
-                                    }}>
-                                      <Move className="w-3.5 h-3.5" /> Move
-                                    </DropdownMenuItem>
-
-                                    <DropdownMenuSeparator className="bg-[#1F2937]" />
-
-                                    {/* Delete */}
-                                    <DropdownMenuItem
-                                      className="gap-2 text-xs text-[#EF4444]"
-                                      onClick={(e: React.MouseEvent) => {
-                                        e.stopPropagation();
-                                        setDeleteCandidate(file);
-                                      }}
-                                    >
-                                      {file.isDirectory ? <FolderX className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
-                                      {file.isDirectory ? "Delete Folder" : "Delete"}
-                                    </DropdownMenuItem>
-                                  </>
-                                )}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </div>
-                        </td>
-                        <td className="col-size">{file.isDirectory ? "—" : formatSize(file.size)}</td>
-                        <td className="col-modified">{formatDate(file.lastModified)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <FileTable
+                files={filteredAndSortedFiles}
+                selectedFile={selectedFile}
+                selectedFiles={selectedFiles}
+                toggleSelection={toggleSelection}
+                selectAll={selectAll}
+                clearSelection={clearSelection}
+                navigateTo={navigateTo}
+                setSelectedFile={setSelectedFile}
+                getFileIcon={getFileIcon}
+                formatSize={formatSize}
+                formatDate={formatDate}
+                getFileBadgeCategory={getFileBadgeCategory}
+                getFileKindLabel={getFileKindLabel}
+                sortField={sortField}
+                sortDirection={sortDirection}
+                toggleSort={toggleSort}
+                userRole={userRole}
+                handleDownload={handleDownload}
+                setDeleteCandidate={setDeleteCandidate}
+                handleRename={handleRename}
+                handleBulkAction={handleBulkAction}
+              />
             ) : (
-              <div className="file-grid">
-                {filteredAndSortedFiles.map((file, index) => (
-                  <div
-                    key={file.id}
-                    className={`file-grid-item ${selectedFile?.id === file.id ? "selected" : ""} ${selectedFiles.has(file.id) ? "selected-bulk" : ""}`}
-                    onClick={(e) => {
-                      toggleSelection(e, file.id, index);
-                    }}
-                    onDoubleClick={() => {
-                      if (file.isDirectory) navigateTo(file.path);
-                      else setSelectedFile(file);
-                    }}
-                  >
-                    <div style={{ position: "absolute", top: 8, right: 8, zIndex: 10 }}>
-                      <input
-                        type="checkbox"
-                        className="h-3 w-3 rounded border-[#374151] bg-[#0B1220]"
-                        checked={selectedFiles.has(file.id)}
-                        onChange={(e) => {
-                          const fakeEvent = {
-                            stopPropagation: () => {},
-                            shiftKey: false,
-                            ctrlKey: true,
-                            metaKey: false,
-                          } as any;
-                          toggleSelection(fakeEvent, file.id, index);
-                        }}
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                    </div>
-                    <div className="file-grid-icon">
-                      {file.isDirectory ? <AnimatedFolder size="large" /> : getFileIcon(file.name, file.isDirectory, "w-6 h-6")}
-                    </div>
-                    <span className="file-grid-name">{file.name}</span>
-                    <span className="file-grid-meta">{formatSize(file.size)}</span>
-                  </div>
-                ))}
-              </div>
+              <FileGrid
+                files={filteredAndSortedFiles}
+                selectedFile={selectedFile}
+                selectedFiles={selectedFiles}
+                toggleSelection={toggleSelection}
+                navigateTo={navigateTo}
+                setSelectedFile={setSelectedFile}
+                getFileIcon={getFileIcon}
+                formatSize={formatSize}
+              />
             )}
           </div>
           </main>

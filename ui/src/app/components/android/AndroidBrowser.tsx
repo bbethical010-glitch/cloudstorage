@@ -31,6 +31,8 @@ import { toast } from "sonner";
 import { FileDetails } from "./FileDetails";
 import { androidBridge } from "../../bridge";
 import { getVaultKey, encryptChunk } from '../../lib/crypto';
+import { FileNode } from "../web/console/types";
+import { FileListMobile } from "../shared/FileListMobile";
 
 export function formatSize(bytes: number) {
   if (bytes === 0) return "0 B";
@@ -110,12 +112,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
     }
   }, [isOnline, currentPath, refetch]);
 
-  const files = (filesData || []).map((f: any) => ({
-    ...f,
-    type: f.isDirectory ? "Folder" : "File",
-    size: f.isDirectory ? "Folder" : formatSize(f.size),
-    modified: formatDate(f.lastModified)
-  }));
+  const files: FileNode[] = filesData || [];
 
   const getFileIcon = (file: any) => {
     if (file.isDirectory) return <Folder className="w-6 h-6 text-[#2563EB]" />;
@@ -421,35 +418,20 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
           </div>
         )}
 
-        {isOnline && !loading && filteredFiles.map((file, i) => (
-          <motion.div
-            key={i}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.03 }}
-            whileTap={{ scale: 0.96 }}
-            onClick={() => file.isDirectory ? handleNavigateFolder(file.name) : setSelectedFile(file)}
-          >
-            <div className="bg-[#111827] border border-[#374151] p-3.5 flex items-center justify-between rounded-2xl active:bg-[#1F2937] transition-colors shadow-sm">
-              <div className="flex items-center gap-4 w-full min-w-0">
-                <div className="w-14 h-14 shrink-0 rounded-2xl bg-[#0B1220] flex items-center justify-center border border-[#374151]/50 shadow-inner">
-                  {getFileIcon(file)}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-sm font-bold truncate text-[#E5E7EB]">{file.name}</h3>
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <span className="text-[10px] text-[#9CA3AF] font-medium">{file.size}</span>
-                    <span className="w-1 h-1 rounded-full bg-[#4B5563]" />
-                    <span className="text-[10px] text-[#9CA3AF] font-medium">{file.modified}</span>
-                  </div>
-                </div>
-                <Button variant="ghost" size="icon" className="shrink-0 h-10 w-10 text-[#4B5563] hover:text-[#E5E7EB] hover:bg-[#1F2937] rounded-xl" onClick={(e) => { e.stopPropagation(); setSelectedFile(file); }}>
-                  <MoreVertical className="w-4 h-4" />
-                </Button>
-              </div>
-            </div>
-          </motion.div>
-        ))}
+        {isOnline && !loading && (
+          <FileListMobile
+            files={filteredFiles}
+            getFileIcon={getFileIcon}
+            formatSize={formatSize}
+            formatDate={formatDate}
+            onNavigateFolder={handleNavigateFolder}
+            onSelectFile={setSelectedFile}
+            onMoreClick={(e, file) => {
+              e.stopPropagation();
+              setSelectedFile(file);
+            }}
+          />
+        )}
       </div>
 
       {/* FAB */}
