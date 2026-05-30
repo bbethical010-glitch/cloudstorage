@@ -243,25 +243,43 @@ export function PreviewModal({
       return;
     }
 
-    // ─── VIDEO/AUDIO DIRECT STREAMING BYPASS ─────────────────────────
-    // For videos and audio in relay/local mode, set the direct URL.
-    // The browser's native <video>/<audio> player handles HTTP Range Requests.
-    if (shouldDirectStream && (category === 'video' || category === 'audio')) {
-      const endpoint = buildFileContentEndpoint(selectedFile);
+    // ─── DIRECT STREAMING BYPASS (Backend Media Tokens) ─────────────────
+    // For videos, audio, and images in relay/local mode, fetch a secure token.
+    if (shouldDirectStream && (category === 'video' || category === 'audio' || category === 'image')) {
+      let isSubscribed = true;
+      const loadStream = async () => {
+        setIsLoading(true);
+        setError(null);
+        try {
+          const pathParam = encodeURIComponent(selectedFile.path || selectedFile.name);
+          const res = await apiFetch(`/api/media/token?path=${pathParam}`);
+          if (!isSubscribed) return;
+          
+          if (res.ok) {
+            const data = await (res as Response).json();
+            // Build the endpoint using the secure token rather than the session token
+            const endpoint = `/api/file-content?path=${encodeURIComponent(data.path)}&token=${encodeURIComponent(data.token)}`;
+            
+            if (getAuthUrlRef.current) {
+              setDirectStreamUrl(getAuthUrlRef.current(endpoint));
+            } else {
+              setDirectStreamUrl(endpoint);
+            }
+          } else {
+            setError("Failed to obtain secure media token.");
+          }
+        } catch (err: any) {
+          if (isSubscribed) setError("Failed to stream media: " + err.message);
+        } finally {
+          if (isSubscribed) setIsLoading(false);
+        }
+      };
 
-      if (getAuthUrlRef.current) {
-        setDirectStreamUrl(getAuthUrlRef.current(endpoint));
-      } else {
-        const token = localStorage.getItem('cloud_storage_token') ||
-          localStorage.getItem('cloud_storage_android_token') ||
-          sessionStorage.getItem('node_session_token') || '';
-        const separator = endpoint.includes('?') ? '&' : '?';
-        setDirectStreamUrl(`${endpoint}${separator}token=${encodeURIComponent(token)}`);
-      }
+      void loadStream();
       setObjectUrl(null);
-      setIsLoading(false);
-      setError(null);
-      return;
+      return () => {
+        isSubscribed = false;
+      };
     }
 
     // ─── BLOB FETCH for images, PDFs, text, etc. ───────────────────────

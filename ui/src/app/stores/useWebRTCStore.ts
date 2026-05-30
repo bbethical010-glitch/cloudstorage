@@ -1,47 +1,46 @@
 import { create } from 'zustand';
-import { devtools } from 'zustand/middleware';
-import type { P2PTransport } from '../hooks/p2pTransport';
-import type { RelayTransport } from '../hooks/p2pTransport';
-import type { P2PConnectionState } from '../hooks/useWebRTC';
+import { P2PTransport } from '../hooks/p2pTransport';
+import { RelayTransport } from '../lib/p2p/RelayTransport';
+
+export type P2PConnectionState = 'disconnected' | 'connecting' | 'signaling' | 'ice-gathering' | 'dc-opening' | 'connected' | 'fallback' | 'failed';
 
 interface WebRTCState {
   connectionState: P2PConnectionState;
   isReady: boolean;
   isDataChannelReady: boolean;
+  iceServers: RTCIceServer[];
   transport: P2PTransport | null;
   relayTransport: RelayTransport | null;
-  iceServers: any[];
-  
+
   setConnectionState: (state: P2PConnectionState) => void;
   setIsReady: (isReady: boolean) => void;
-  setIsDataChannelReady: (isReady: boolean) => void;
-  setTransport: (transport: P2PTransport | null) => void;
-  setRelayTransport: (transport: RelayTransport | null) => void;
-  setIceServers: (servers: any[]) => void;
-  resetState: () => void;
+  setIsDataChannelReady: (isDataChannelReady: boolean) => void;
+  setIceServers: (servers: RTCIceServer[]) => void;
+  setTransport: (transport: P2PTransport) => void;
+  setRelayTransport: (relayTransport: RelayTransport) => void;
+  reset: () => void;
 }
 
-const initialState = {
-  connectionState: 'idle' as P2PConnectionState,
+export const useWebRTCStore = create<WebRTCState>((set) => ({
+  connectionState: 'disconnected',
   isReady: false,
   isDataChannelReady: false,
+  iceServers: [],
   transport: null,
   relayTransport: null,
-  iceServers: [],
-};
 
-export const useWebRTCStore = create<WebRTCState>()(
-  devtools(
-    (set) => ({
-      ...initialState,
-      setConnectionState: (state) => set({ connectionState: state }, false, 'WebRTC/setConnectionState'),
-      setIsReady: (isReady) => set({ isReady }, false, 'WebRTC/setIsReady'),
-      setIsDataChannelReady: (isReady) => set({ isDataChannelReady: isReady }, false, 'WebRTC/setIsDataChannelReady'),
-      setTransport: (transport) => set({ transport }, false, 'WebRTC/setTransport'),
-      setRelayTransport: (transport) => set({ relayTransport: transport }, false, 'WebRTC/setRelayTransport'),
-      setIceServers: (servers) => set({ iceServers: servers }, false, 'WebRTC/setIceServers'),
-      resetState: () => set(initialState, false, 'WebRTC/resetState'),
-    }),
-    { name: 'WebRTCStore' }
-  )
-);
+  setConnectionState: (connectionState) => set({ connectionState }),
+  setIsReady: (isReady) => set({ isReady }),
+  setIsDataChannelReady: (isDataChannelReady) => set({ isDataChannelReady }),
+  setIceServers: (iceServers) => set({ iceServers }),
+  setTransport: (transport) => set({ transport }),
+  setRelayTransport: (relayTransport) => set({ relayTransport }),
+  reset: () => set({
+    connectionState: 'disconnected',
+    isReady: false,
+    isDataChannelReady: false,
+    iceServers: [],
+    transport: null,
+    relayTransport: null,
+  }),
+}));

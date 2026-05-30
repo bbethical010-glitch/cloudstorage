@@ -83,6 +83,8 @@ import { useUploadStore } from "../../stores/useUploadStore";
 import { useWebRTCStore } from "../../stores/useWebRTCStore";
 import { useFileStore } from "../../stores/useFileStore";
 import { DeleteConfirmModal, BulkActionModal } from "./console/ConsoleModals";
+import { TopBar } from "./layout/TopBar";
+import { SideNav } from "./layout/SideNav";
 import { AnimatedFolder, SquareLoader } from "./console/ConsoleUtils";
 import "../../../styles/console.css";
 import "../../../styles/animated-inputs.css";
@@ -409,83 +411,7 @@ export function WebConsole() {
 
 
 
-  const SidebarContent = () => (
-    <div className="sidebar-content-wrapper" style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {/* Sidebar Header */}
-      <div className="sidebar-nav-label" style={{ padding: '24px 20px 12px', fontSize: '11px', color: '#E2E5F0', fontWeight: 800, letterSpacing: '0.1em' }}>
-        THE VAULT
-      </div>
-
-      {/* Upload buttons */}
-      <div className="sidebar-upload-section">
-        {userRole !== 'viewer' && (
-          <>
-            <label className={`sidebar-btn sidebar-btn-primary ${isNodeOffline ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} flex items-center justify-center`}>
-              <Upload className="w-4 h-4 mr-2" /> Upload File
-              <input type="file" style={{ display: 'none' }} disabled={isNodeOffline} multiple onChange={(e) => { handleUpload(e as any); setIsMobileMenuOpen(false); }} />
-            </label>
-            <label className={`sidebar-btn sidebar-btn-primary ${isNodeOffline ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} flex items-center justify-center`}>
-              <Folder className="w-4 h-4 mr-2" /> Upload Folder
-              <input type="file" style={{ display: 'none' }} disabled={isNodeOffline} multiple {...{ webkitdirectory: "true", directory: "true" } as any} onChange={(e) => { handleUpload(e as any); setIsMobileMenuOpen(false); }} />
-            </label>
-            <button className="sidebar-btn sidebar-btn-ghost" disabled={isNodeOffline} onClick={() => { setIsCreateFolderOpen(true); setIsMobileMenuOpen(false); }}>
-              <Plus className="w-4 h-4" /> New Folder
-            </button>
-          </>
-        )}
-      </div>
-
-      <div className="sidebar-divider" />
-
-      {/* Navigation */}
-      <div className="sidebar-nav-label">MAIN</div>
-      <div className="sidebar-nav-list">
-        {[
-          { label: "Drive", icon: HardDrive },
-          { label: "Recent", icon: Clock },
-          { label: "Shared", icon: Share2 },
-          { label: "Trash", icon: Trash2 },
-        ].map((item) => (
-          <button
-            key={item.label}
-            onClick={() => { setActiveTab(item.label); setCurrentPath(""); setIsMobileMenuOpen(false); }}
-            className={`sidebar-nav-item ${activeTab === item.label ? 'active' : ''}`}
-          >
-            <span className="sidebar-nav-icon"><item.icon className="w-4 h-4" /></span>
-            <span>{item.label}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="sidebar-divider" />
-
-      {/* Drive Health */}
-      <div className="sidebar-drive-health">
-        <div className="sidebar-drive-health-label">DRIVE HEALTH</div>
-        <div className="sidebar-storage-main">
-          {driveHealthStatus === "error"
-            ? "Storage Error"
-            : storageStats.total > 0
-              ? `${formatSize(storageStats.used)} / ${formatSize(storageStats.total)}`
-              : driveHealthStatus === "loading" ? "Analyzing..." : "Waiting..."}
-        </div>
-        <div className="sidebar-storage-row">
-          <span className="sidebar-storage-free">
-            {storageStats.total > 0 ? `${formatSize(storageStats.free)} free` : "—"}
-          </span>
-          <span className="sidebar-storage-pct">
-            {storageStats.total > 0 ? `${Math.round((storageStats.used / storageStats.total) * 100)}%` : "--"}
-          </span>
-        </div>
-        <div className="sidebar-progress-bar">
-          <div className="sidebar-progress-fill" style={{ width: `${storageStats.total > 0 ? (storageStats.used / storageStats.total) * 100 : 0}%` }} />
-        </div>
-        {driveHealthStatus === "error" && (
-          <p style={{ fontSize: 11, color: '#EF4444', marginTop: 8 }}>{driveHealthError}</p>
-        )}
-      </div>
-    </div>
-  );
+  // SideNav extracted to layout/SideNav.tsx
 
   const { reconnect: p2pReconnect } = useWebRTC({
     relayUrl: getRelayUrl(),
@@ -1384,68 +1310,17 @@ export function WebConsole() {
         {loadPhase === 'console' && (
           <div className="app-shell">
       {/* ═══════════ TOPBAR — spans full width ═══════════ */}
-      <header className="topbar">
-        <div className="topbar-logo-section">
-          <button className="mobile-menu-btn md:hidden" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}>
-            <Menu className="w-5 h-5" />
-          </button>
-          <button className="mobile-menu-btn hidden md:flex" onClick={() => {
-            const panel = sidebarPanelRef.current;
-            if (panel) {
-              if (panel.isExpanded()) panel.collapse();
-              else panel.expand();
-            }
-          }}>
-            <Menu className="w-5 h-5" />
-          </button>
-          <div className="topbar-logo">
-            <Cloud className="w-[18px] h-[18px] text-white" />
-          </div>
-          <span style={{ fontSize: "15px", fontWeight: 600, color: "#E2E5F0" }}>
-            Easy Storage
-          </span>
-        </div>
-
-        <div className="topbar-search-section">
-          <div style={{ position: "relative", width: "100%", maxWidth: "400px" }}>
-            <Search
-              style={{
-                position: "absolute",
-                left: "10px",
-                top: "50%",
-                transform: "translateY(-50%)",
-                color: "#7A8099",
-                width: "16px",
-                height: "16px",
-              }}
-            />
-            <input className="topbar-search-input" placeholder="Search files..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
-          </div>
-        </div>
-
-        <div className="topbar-actions-section">
-          <div className={`node-status-indicator ${nodeStatus.className}`}>
-            <span className="status-dot" />
-            <span>{nodeStatus.label}</span>
-          </div>
-          <button className="topbar-icon-btn" onClick={toggleTheme}>
-            {theme === "dark" ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
-          </button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <div className="topbar-avatar">
-                <User className="w-[18px] h-[18px]" />
-              </div>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="bg-[#111827] border-[#1F2937] text-[#E5E7EB] w-48">
-              <div className="px-3 py-2 text-xs text-[#9CA3AF] font-mono border-b border-[#1F2937] mb-1">{"Admin Session"}</div>
-              <DropdownMenuItem className="gap-2 text-[#EF4444]" onClick={handleLogoutClick}>
-                <Trash2 className="w-4 h-4" /> Disconnect
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </header>
+      <TopBar
+        isMobileMenuOpen={isMobileMenuOpen}
+        setIsMobileMenuOpen={setIsMobileMenuOpen}
+        sidebarPanelRef={sidebarPanelRef}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        nodeStatus={nodeStatus}
+        theme={theme}
+        toggleTheme={toggleTheme}
+        handleLogoutClick={handleLogoutClick}
+      />
 
         {/* ═══════════ MOBILE SIDEBAR DRAWER ═══════════ */}
         <AnimatePresence>
@@ -1465,7 +1340,19 @@ export function WebConsole() {
                 exit={{ x: -280 }}
                 transition={{ type: "spring", damping: 25, stiffness: 300 }}
               >
-                <SidebarContent />
+                                <SideNav
+                  userRole={userRole}
+                  isNodeOffline={isNodeOffline}
+                  handleUpload={handleUpload}
+                  setIsMobileMenuOpen={setIsMobileMenuOpen}
+                  setIsCreateFolderOpen={setIsCreateFolderOpen}
+                  activeTab={activeTab}
+                  setActiveTab={setActiveTab}
+                  setCurrentPath={setCurrentPath}
+                  driveHealthStatus={driveHealthStatus}
+                  driveHealthError={driveHealthError}
+                  storageStats={storageStats}
+                />
               </motion.div>
             </>
           )}
@@ -1476,7 +1363,19 @@ export function WebConsole() {
             {/* ═══════════ LEFT SIDEBAR — resizable ═══════════ */}
             <Panel ref={sidebarPanelRef} collapsible defaultSize={20} minSize={15} maxSize={30} className="hidden md:block">
               <aside className="sidebar" style={{ width: '100%', height: '100%', borderRight: 'none' }}>
-                <SidebarContent />
+                                <SideNav
+                  userRole={userRole}
+                  isNodeOffline={isNodeOffline}
+                  handleUpload={handleUpload}
+                  setIsMobileMenuOpen={setIsMobileMenuOpen}
+                  setIsCreateFolderOpen={setIsCreateFolderOpen}
+                  activeTab={activeTab}
+                  setActiveTab={setActiveTab}
+                  setCurrentPath={setCurrentPath}
+                  driveHealthStatus={driveHealthStatus}
+                  driveHealthError={driveHealthError}
+                  storageStats={storageStats}
+                />
               </aside>
             </Panel>
             

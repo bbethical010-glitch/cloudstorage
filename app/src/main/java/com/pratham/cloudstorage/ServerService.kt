@@ -121,6 +121,9 @@ class ServerService : Service() {
     private val manifestMutex = Mutex()
     private val fileOpMutex = Mutex()
 
+    data class MediaToken(val path: String, val expiresAt: Long)
+    private val mediaTokens = java.util.concurrent.ConcurrentHashMap<String, MediaToken>()
+
     private var server: ApplicationEngine? = null
     private var relayTunnelClient: RelayTunnelClient? = null
     private var uploadNotificationManager: UploadNotificationManager? = null
@@ -549,6 +552,24 @@ class ServerService : Service() {
                             }
                         }
 
+                        get("/media/token") {
+                            if (!call.hasValidAuth()) return@get call.respond(HttpStatusCode.Unauthorized)
+                            val path = call.request.queryParameters["path"]
+                            if (path.isNullOrBlank()) {
+                                return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_path"))
+                            }
+                            
+                            val token = java.util.UUID.randomUUID().toString()
+                            // Token valid for 1 hour
+                            mediaTokens[token] = MediaToken(path, System.currentTimeMillis() + 3600_000)
+                            
+                            // Cleanup expired tokens
+                            val now = System.currentTimeMillis()
+                            mediaTokens.entries.removeIf { it.value.expiresAt < now }
+                            
+                            call.respond(mapOf("token" to token, "path" to path))
+                        }
+
                         get("/status") {
                             val root = DocumentFile.fromTreeUri(this@ServerService, rootUri)
                             if (root != null && root.canRead()) {
@@ -843,11 +864,24 @@ class ServerService : Service() {
                         }
 
                         get("/file-content") {
-                            if (!call.hasValidAuth()) return@get call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "unauthorized"))
+                            var isTokenValid = false
+                            val token = call.request.queryParameters["token"]
+                            var requestedPath = call.request.queryParameters["path"] ?: call.request.queryParameters["relativePath"]
+                            
+                            if (!token.isNullOrBlank() && !requestedPath.isNullOrBlank()) {
+                                val mediaToken = mediaTokens[token]
+                                if (mediaToken != null && System.currentTimeMillis() < mediaToken.expiresAt) {
+                                    if (mediaToken.path == requestedPath) {
+                                        isTokenValid = true
+                                    }
+                                }
+                            }
+
+                            if (!isTokenValid && !call.hasValidAuth()) {
+                                return@get call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "unauthorized"))
+                            }
                             try {
-                                val filePath = call.request.queryParameters["path"]
-                                    ?: call.request.queryParameters["relativePath"]
-                                    ?: run {
+                                if (requestedPath == null) {
                                         call.respond(
                                             HttpStatusCode.BadRequest,
                                             mapOf("error" to "missing_path_parameter")
@@ -855,12 +889,12 @@ class ServerService : Service() {
                                         return@get
                                     }
 
-                                if (filePath.contains("..")) {
+                                if (requestedPath.contains("..")) {
                                     call.respond(HttpStatusCode.BadRequest, mapOf("error" to "invalid_path"))
                                     return@get
                                 }
 
-                                android.util.Log.d("FileContent", "Serving file: $filePath")
+                                android.util.Log.d("FileContent", "Serving file: $requestedPath")
 
                                 val rootDoc = DocumentFile.fromTreeUri(this@ServerService, rootUri)
                                     ?: run {
@@ -871,12 +905,12 @@ class ServerService : Service() {
                                         return@get
                                     }
 
-                                val targetFile = resolveFilePath(rootDoc, filePath)
+                                val targetFile = resolveFilePath(rootDoc, requestedPath)
                                     ?: run {
-                                        android.util.Log.e("FileContent", "File not found: $filePath")
+                                        android.util.Log.e("FileContent", "File not found: $requestedPath")
                                         call.respond(
                                             HttpStatusCode.NotFound,
-                                            mapOf("error" to "file_not_found", "path" to filePath)
+                                            mapOf("error" to "file_not_found", "path" to requestedPath)
                                         )
                                         return@get
                                     }
