@@ -668,6 +668,13 @@ export function WebConsole() {
     shareCode, p2pState, getHeaders, authenticateForRelay, activeTab, canUseNodeApi, apiFetch
   });
 
+  // Bridge object for useFileActions — maps Zustand store values to the shape
+  // that the hook's `webrtc` prop expects (isDataChannelReady, transport).
+  const webrtc = useMemo(() => ({
+    isDataChannelReady,
+    transport: p2pTransport,
+  }), [isDataChannelReady, p2pTransport]);
+
   const {
     deleteCandidate, setDeleteCandidate, renameCandidate, setRenameCandidate, isCreateFolderOpen,
     setIsCreateFolderOpen, bulkAction, setBulkAction, skipDeleteConfirm, setSkipDeleteConfirm,
@@ -675,6 +682,7 @@ export function WebConsole() {
     handleBulkMove, handleFolderDownload, handleBulkDownload, handleDownload
   } = useFileActions({
     apiFetch, currentPath, refreshFiles, loadStorageStats,
+    selectedFile, setSelectedFile,
     clearSelection, filteredAndSortedFiles, selectedFiles, webrtc, isLocalSession,
     getAuthenticatedUrl, buildApiUrl
   });
@@ -1719,7 +1727,7 @@ export function WebConsole() {
                           checked={selectedFiles.size > 0 && filteredAndSortedFiles.every(f => selectedFiles.has(f.id))}
                           onChange={(e) => {
                             if (e.target.checked) {
-                              setSelectedFiles(new Set(filteredAndSortedFiles.map(f => f.id)));
+                              selectAll(filteredAndSortedFiles.map(f => f.id));
                             } else {
                               clearSelection();
                             }
@@ -1837,7 +1845,7 @@ export function WebConsole() {
                                       e.stopPropagation();
                                       const dest = prompt("Enter destination folder path (e.g. Documents):");
                                       if (dest !== null) {
-                                        setSelectedFiles(new Set([file.id]));
+                                        selectAll([file.id]);
                                         handleBulkAction('move', dest);
                                       }
                                     }}>
@@ -1930,7 +1938,7 @@ export function WebConsole() {
             onMove={(file) => {
               const dest = prompt("Enter destination folder path (e.g. Documents):");
               if (dest !== null) {
-                setSelectedFiles(new Set([file.id]));
+                selectAll([file.id]);
                 handleBulkAction('move', dest);
               }
             }}
@@ -1942,8 +1950,8 @@ export function WebConsole() {
             getAuthenticatedUrl={getAuthenticatedUrl}
             userRole={userRole}
             getP2pBlob={async (path, fileName) => {
-              if (webrtc.transport) {
-                return await webrtc.transport.downloadFile(path, fileName, () => {}, true);
+              if (p2pTransport?.ready) {
+                return await p2pTransport.downloadFile(path, fileName, () => {}, true);
               }
               return null;
             }}
@@ -1972,7 +1980,7 @@ export function WebConsole() {
                   onMove={(file) => {
                     const dest = prompt("Enter destination folder path (e.g. Documents):");
                     if (dest !== null) {
-                      setSelectedFiles(new Set([file.id]));
+                      selectAll([file.id]);
                       handleBulkAction('move', dest);
                     }
                   }}
@@ -1984,8 +1992,8 @@ export function WebConsole() {
                   getAuthenticatedUrl={getAuthenticatedUrl}
                   userRole={userRole}
                   getP2pBlob={async (path, fileName) => {
-                    if (webrtc.transport) {
-                      return await webrtc.transport.downloadFile(path, fileName, () => {}, true);
+                    if (p2pTransport?.ready) {
+                      return await p2pTransport.downloadFile(path, fileName, () => {}, true);
                     }
                     return null;
                   }}
