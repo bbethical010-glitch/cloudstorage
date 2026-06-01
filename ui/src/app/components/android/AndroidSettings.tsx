@@ -130,7 +130,7 @@ export function AndroidSettings() {
     {
       title: "Security",
       items: [
-        { icon: Shield, label: "Reset Node Password", onClick: () => {
+        { icon: Shield, label: "Reset Password", onClick: () => {
              androidBridge.resetNodePassword();
              toast.success("Password reset! Set a new one on your next connection.");
         }}

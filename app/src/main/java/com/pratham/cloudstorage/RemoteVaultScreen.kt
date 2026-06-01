@@ -174,7 +174,7 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
                 ShareQRCodeDialog(localShareCode, localUsername, localPassword, onDismiss = { showQrCode = false })
             }
             
-            Text("Connect to Node", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Connect to Device", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Text("Enter a connection code to link devices", fontSize = 14.sp, color = VaultTheme.TextMuted)
             
             Spacer(modifier = Modifier.height(24.dp))

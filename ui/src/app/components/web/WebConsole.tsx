@@ -1293,7 +1293,7 @@ export function WebConsole() {
 
                 <button type="submit" className="w-full launch-node-btn mt-6">
                   <Cloud className="w-5 h-5" />
-                  <span>{authMode === 'signup' ? 'Secure Node Bridge' : 'Unlock Node Bridge'}</span>
+                  <span>{authMode === 'signup' ? 'Protect Access' : 'Unlock Access'}</span>
                 </button>
               </form>
             </div>

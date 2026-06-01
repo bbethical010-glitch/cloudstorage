@@ -1,36 +1,44 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Globe, Usb, PlayCircle, Share2, ChevronRight } from "lucide-react";
+import { Folder, Globe, QrCode, Shield, ShieldAlert } from "lucide-react";
 import { Button } from "../ui/button";
 
 const onboardingSteps = [
   {
-    title: "Connect Storage",
-    description: "Plug in your USB drive, SD card, or select an internal folder to host.",
-    icon: Usb,
+    title: "Your files stay on your device",
+    description: "Choose any folder, SD card, or drive you want to access.",
+    icon: Folder,
     color: "text-[#2563EB]",
     bgColor: "bg-blue-500/10",
   },
   {
-    title: "Start Node",
-    description: "Turn your device into a secure personal cloud server with one tap.",
-    icon: PlayCircle,
+    title: "Access from anywhere",
+    description: "Open your files from any browser while your device is online.",
+    icon: Globe,
     color: "text-[#10B981]",
     bgColor: "bg-green-500/10",
   },
   {
-    title: "Remote Access",
-    description: "Access your files securely from any web browser or device.",
-    icon: Globe,
+    title: "Share securely",
+    description: "Generate secure links and QR codes to share files with others.",
+    icon: QrCode,
     color: "text-[#A855F7]",
     bgColor: "bg-purple-500/10",
   },
   {
-    title: "Share Files",
-    description: "Generate precise, secure links to share photos and documents with friends.",
-    icon: Share2,
+    title: "No cloud copy required",
+    description: "Your files remain on your device. We don't store them for you.",
+    icon: Shield,
     color: "text-[#F59E0B]",
     bgColor: "bg-orange-500/10",
+  },
+  {
+    title: "Important to know",
+    description: "Files remain available while this device is online. Keep a separate backup of important files.",
+    icon: ShieldAlert,
+    color: "text-[#EF4444]",
+    bgColor: "bg-red-500/10",
+    isDisclosure: true
   }
 ];
 
@@ -40,6 +48,7 @@ interface AndroidOnboardingProps {
 
 export function AndroidOnboarding({ onComplete }: AndroidOnboardingProps) {
   const [currentStep, setCurrentStep] = useState(0);
+  const [hasAcceptedBackup, setHasAcceptedBackup] = useState(false);
 
   const handleComplete = () => {
     localStorage.setItem("hasSeenTutorial", "true");
@@ -54,11 +63,15 @@ export function AndroidOnboarding({ onComplete }: AndroidOnboardingProps) {
     if (currentStep < onboardingSteps.length - 1) {
       setCurrentStep(currentStep + 1);
     } else {
+      if (!hasAcceptedBackup) return; // Prevent completion if not accepted
+      localStorage.setItem("hasAcceptedBackup", "true");
       handleComplete();
     }
   };
 
   const handleSkip = () => {
+    // If we skip, we still need to show the disclosure later or force it now.
+    // The instructions say "Add before first activation." so Dashboard will catch it if skipped.
     handleComplete();
   };
 
@@ -101,6 +114,20 @@ export function AndroidOnboarding({ onComplete }: AndroidOnboardingProps) {
             <p className="text-[#9CA3AF] text-sm leading-relaxed px-4">
               {step.description}
             </p>
+
+            {step.isDisclosure && (
+              <div className="mt-8 mx-4 p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-left">
+                <label className="flex items-center gap-3 cursor-pointer">
+                  <input 
+                    type="checkbox" 
+                    className="w-5 h-5 rounded border-[#1F2937] bg-[#0B1220] text-[#2563EB] focus:ring-[#2563EB] focus:ring-offset-0"
+                    checked={hasAcceptedBackup}
+                    onChange={(e) => setHasAcceptedBackup(e.target.checked)}
+                  />
+                  <span className="text-sm font-medium text-[#E5E7EB]">I understand</span>
+                </label>
+              </div>
+            )}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -120,7 +147,8 @@ export function AndroidOnboarding({ onComplete }: AndroidOnboardingProps) {
 
         <Button 
           onClick={handleNext}
-          className="w-full h-14 bg-[#2563EB] hover:bg-[#2563EB]/90 rounded-2xl text-lg font-bold shadow-xl shadow-blue-900/20"
+          disabled={currentStep === onboardingSteps.length - 1 && !hasAcceptedBackup}
+          className="w-full h-14 bg-[#2563EB] hover:bg-[#2563EB]/90 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl text-lg font-bold shadow-xl shadow-blue-900/20"
         >
           {currentStep === onboardingSteps.length - 1 ? "Finish" : "Continue"}
         </Button>

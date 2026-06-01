@@ -214,7 +214,7 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
             ) {
                 IconBox(icon = Icons.Rounded.Lock, color = VaultTheme.AccentRed)
                 Spacer(modifier = Modifier.width(16.dp))
-                Text("Reset Node Password", color = VaultTheme.TextPrimary, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFamily = InterFontFamily, modifier = Modifier.weight(1f))
+                Text("Reset Password", color = VaultTheme.TextPrimary, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFamily = InterFontFamily, modifier = Modifier.weight(1f))
                 Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = VaultTheme.TextMuted, modifier = Modifier.size(20.dp))
             }
         }
@@ -318,7 +318,7 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
     }
 
     // ──────────────────────────────────────────────────────────────────────────
-    // Dialog 2: Reset Node Password Confirmation
+    // Dialog 2: Reset Password Confirmation
     // ──────────────────────────────────────────────────────────────────────────
     if (showResetConfirm) {
         var newUsername by remember { mutableStateOf("") }

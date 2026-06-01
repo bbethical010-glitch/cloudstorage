@@ -36,6 +36,9 @@ export function AndroidDashboard() {
   const [isRemoteAccessEnabled, setIsRemoteAccessEnabled] = useState(false);
   const [showShareQR, setShowShareQR] = useState(false);
   const [roleDropdownPeerId, setRoleDropdownPeerId] = useState<string | null>(null);
+  const [hasAcceptedBackup, setHasAcceptedBackup] = useState(() => {
+    return localStorage.getItem('hasAcceptedBackup') === 'true';
+  });
 
   const isOnline = appState?.node?.isRunning ?? false;
   const folderName = appState?.node?.folderName;
@@ -48,17 +51,21 @@ export function AndroidDashboard() {
   const displayUsagePercent = storageTotal && storageTotal > 0 && storageUsed ? (storageUsed / storageTotal) * 100 : 0;
 
   const handleToggleNode = () => {
+    if (!hasAcceptedBackup && !isOnline) {
+      toast.error("Please acknowledge the backup disclosure before starting access.");
+      return;
+    }
     if (!folderName || folderName === "No storage selected") {
       toast.error("Please select a storage folder first");
       androidBridge.selectFolder();
       return;
     }
     androidBridge.toggleNode();
-    toast.info(isOnline ? "Shutting down engine..." : "Launching engine...");
+    toast.info(isOnline ? "Stopping access..." : "Starting access...");
     
     const appSet = JSON.parse(localStorage.getItem('appSettings') || '{}');
     if (appSet.notifications !== 'None') {
-       androidBridge.showNotification("Node Engine", isOnline ? "Node Stopped natively" : "Node Started independently");
+       androidBridge.showNotification("Access Control", isOnline ? "Access Stopped natively" : "Access Started independently");
     }
   };
 
@@ -71,6 +78,30 @@ export function AndroidDashboard() {
         <div className="px-6 pt-10 pb-6">
           <Card className="bg-[#111827] border-[#1F2937] p-8 flex flex-col items-center text-center">
             
+            {/* Backup Disclosure */}
+            {!hasAcceptedBackup && !isOnline && (
+              <div className="mb-6 p-4 bg-orange-500/10 border border-orange-500/20 rounded-xl max-w-sm text-left">
+                <p className="text-xs text-orange-200 mb-3">
+                  <strong className="text-orange-400 block mb-1">Backup Disclosure</strong>
+                  PEER does not create backup copies of your files. Your files remain on your device. We recommend keeping a separate backup of important data.
+                </p>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input 
+                    type="checkbox" 
+                    className="w-4 h-4 rounded border-[#1F2937] bg-[#0B1220] text-[#2563EB] focus:ring-[#2563EB] focus:ring-offset-0"
+                    checked={hasAcceptedBackup}
+                    onChange={(e) => {
+                      setHasAcceptedBackup(e.target.checked);
+                      if (e.target.checked) {
+                        localStorage.setItem('hasAcceptedBackup', 'true');
+                      }
+                    }}
+                  />
+                  <span className="text-xs font-medium text-[#E5E7EB]">I understand</span>
+                </label>
+              </div>
+            )}
+
             <div className="node-switch-container mb-8">
               <input 
                 type="checkbox" 
@@ -84,7 +115,7 @@ export function AndroidDashboard() {
                 ) : (
                   <Power className="w-5 h-5 text-white" />
                 )}
-                <span>{isOnline ? "Node Running" : "Launch Engine"}</span>
+                <span>{isOnline ? "Ready for Access" : "Start Access"}</span>
               </label>
             </div>
 
@@ -96,7 +127,7 @@ export function AndroidDashboard() {
                 {folderName || "No Storage"} • {displayStorageTotalGB} GB
               </h2>
               <span className="text-[10px] font-bold text-[#9CA3AF] uppercase tracking-[0.2em]">
-                {isOnline ? "Engine Active" : "Ready to Launch"}
+                {isOnline ? "Access Active" : "Ready to Start"}
               </span>
             </div>
 
@@ -104,7 +135,7 @@ export function AndroidDashboard() {
               <Button 
                 onClick={() => {
                   if (!isOnline) {
-                    toast.error("Launch the engine first.");
+                    toast.error("Start access first.");
                     return;
                   }
                   setShowShareQR(true);
@@ -452,11 +483,11 @@ export function AndroidDashboard() {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex justify-between items-center mb-0.5">
-                  <span className="text-[15px] font-bold text-white">{isOnline ? "Node Active" : "Node Offline"}</span>
+                  <span className="text-[15px] font-bold text-white">{isOnline ? "Ready for Access" : "Access Unavailable"}</span>
                   <span className="text-[9px] font-bold text-[#6B7280] uppercase tracking-wider">Just Now</span>
                 </div>
                 <span className="text-xs text-[#9CA3AF] truncate block">
-                  {isOnline ? "Server is actively routing." : "Server is currently stopped."}
+                  {isOnline ? "Device is actively accessible." : "Access is currently unavailable."}
                 </span>
               </div>
             </Card>

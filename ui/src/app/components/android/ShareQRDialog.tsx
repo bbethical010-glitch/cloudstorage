@@ -237,6 +237,13 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
                   </Button>
                 </div>
               )}
+
+              {/* Host Dependency Notice */}
+              <div className="mt-6 text-center">
+                <p className="text-[11px] font-medium text-[#6B7280]">
+                  Shared links work while this device remains online.
+                </p>
+              </div>
             </div>
           </motion.div>
         </motion.div>
