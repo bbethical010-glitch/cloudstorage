@@ -82,6 +82,7 @@ import { useAuthStore } from "../../stores/useAuthStore";
 import { useUploadStore } from "../../stores/useUploadStore";
 import { useWebRTCStore } from "../../stores/useWebRTCStore";
 import { useFileStore } from "../../stores/useFileStore";
+import { normalizeVaultRole, useVaultPermissions } from "../../hooks/useVaultPermissions";
 import { DeleteConfirmModal, BulkActionModal } from "./console/ConsoleModals";
 import { TopBar } from "./layout/TopBar";
 import { SideNav } from "./layout/SideNav";
@@ -166,7 +167,7 @@ export function WebConsole() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
 
-  type LoadPhase = 'intro' | 'password' | 'console';
+  type LoadPhase = 'intro' | 'password' | 'invite' | 'console';
 
 
   useEffect(() => {
@@ -223,6 +224,9 @@ export function WebConsole() {
   } = useAuthStore();
   const [authPassword, setAuthPassword] = useState('');
   const [authError, setAuthError] = useState('');
+  const [inviteDisplayName, setInviteDisplayName] = useState('');
+  const [inviteError, setInviteError] = useState('');
+  const [inviteRolePreview, setInviteRolePreview] = useState('VIEWER');
   const [isFirstHandshake, setIsFirstHandshake] = useState(true);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const authUsernameRef = useRef('');
@@ -231,6 +235,12 @@ export function WebConsole() {
   const relayAuthNodeRef = useRef<string | null>(null);
   const theme = useUIStore(state => state.theme);
   const toggleTheme = useUIStore(state => state.toggleTheme);
+  const permissions = useVaultPermissions();
+  const currentRole = normalizeVaultRole(userRole || permissions.role);
+  const inviteCode = useMemo(() => {
+    const hashParams = new URLSearchParams(window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '');
+    return hashParams.get('invite') || new URLSearchParams(window.location.search).get('invite') || '';
+  }, [location.search, location.hash]);
   const getHeaders = useCallback(() => {
     const token = sessionStorage.getItem('node_session_token') || localStorage.getItem('cloud_storage_token') || localStorage.getItem('cloud_storage_android_token') || '';
     const params = new URLSearchParams(window.location.hash.split('?')[1]);
@@ -249,6 +259,13 @@ export function WebConsole() {
     }
     return `${url.pathname}${url.search}${url.hash}`;
   }, [shareCode, isLocalSession]);
+
+  const storeRole = useCallback((role?: string | null) => {
+    const normalized = normalizeVaultRole(role || 'VIEWER');
+    sessionStorage.setItem('node_vault_role', normalized);
+    setUserRole(normalized);
+    return normalized;
+  }, [setUserRole]);
 
   const authenticateForRelay = useCallback(async (nodeId: string): Promise<string> => {
     if (!nodeId) {
@@ -284,13 +301,14 @@ export function WebConsole() {
       sessionStorage.setItem('node_password_temp', password);
       sessionStorage.setItem('node_session_token', data.token);
       localStorage.setItem('cloud_storage_token', data.token);
+      storeRole(data.role || response.headers.get('X-Vault-Role') || 'OWNER');
       return data.token;
     })().finally(() => {
       relayAuthPromiseRef.current = null;
     });
 
     return relayAuthPromiseRef.current;
-  }, []);
+  }, [storeRole]);
 
   const getAuthenticatedUrl = useCallback((path: string): string => {
     const url = buildApiUrl(path);
@@ -353,6 +371,23 @@ export function WebConsole() {
     const checkAuth = async () => {
       setIsCheckingAuth(true);
       try {
+        if (inviteCode) {
+          setIsAuthenticated(false);
+          setAuthMode('none');
+          try {
+            const previewRes = await fetch(buildApiUrl(`/api/auth/invite/${encodeURIComponent(inviteCode)}`));
+            const preview = await previewRes.json().catch(() => ({}));
+            if (previewRes.ok) {
+              setInviteRolePreview(normalizeVaultRole(preview.role));
+            } else {
+              setInviteError(preview.error === 'INVITE_EXPIRED' ? 'This invitation link has expired.' : 'This invitation link is invalid.');
+            }
+          } catch {
+            setInviteError('Unable to load this invitation.');
+          }
+          return;
+        }
+
         const authStatusUrl = buildApiUrl('/api/auth/status');
         const data = await fetchJson<{ hasAccount: boolean }>(authStatusUrl);
 
@@ -371,8 +406,7 @@ export function WebConsole() {
               const roleRes = await fetch(buildApiUrl('/api/auth/me'), { headers: getHeaders() });
               if (roleRes.ok) {
                 const roleData = await roleRes.json();
-                const fetchedRole = roleData.role || 'viewer';
-                setUserRole(fetchedRole);
+                const fetchedRole = storeRole(roleData.role || verify.headers.get('X-Vault-Role') || 'OWNER');
                 if (location.pathname.startsWith('/console/')) {
                   navigate(`/${fetchedRole}/${shareCode}`, { replace: true });
                 }
@@ -394,7 +428,7 @@ export function WebConsole() {
       }
     };
     void checkAuth();
-  }, [shareCode, buildApiUrl, getHeaders]);
+  }, [shareCode, buildApiUrl, getHeaders, inviteCode, location.pathname, navigate, storeRole]);
 
   const logActivity = useCallback((msg: string, type: 'sys' | 'net' | 'io' = 'sys') => {
     const id = Math.random().toString(36).substring(7);
@@ -442,7 +476,7 @@ export function WebConsole() {
    * This is the primary replacement for all fetch(getBaseUrl() + endpoint) calls.
    */
   const apiFetch = useCallback(async (endpoint: string, options: RequestInit = {}): Promise<Response | P2PResponse> => {
-    const isCredentialAuthEndpoint = /^\/api\/auth\/(status|login|signup|verify)(?:[/?#]|$)/.test(endpoint);
+    const isCredentialAuthEndpoint = /^\/api\/auth\/(status|login|signup|verify|redeem-invite|invite\/[^/?#]+)(?:[/?#]|$)/.test(endpoint);
 
     if (p2pState === 'fallback' && !isCredentialAuthEndpoint) {
       if (shareCode) {
@@ -1135,6 +1169,7 @@ export function WebConsole() {
         sessionStorage.setItem('node_session_token', data.token);
         sessionStorage.setItem('node_username', normalizedUsername);
         sessionStorage.setItem('node_password_temp', authPassword);
+        storeRole(data.role || (res as Response).headers?.get?.('X-Vault-Role') || 'OWNER');
         relayAuthNodeRef.current = shareCode || relayAuthNodeRef.current;
         setIsAuthenticated(true);
         setAuthMode('none');
@@ -1142,7 +1177,7 @@ export function WebConsole() {
           const roleRes = await apiFetch('/api/auth/me');
           if (roleRes.ok) {
             const roleData = await roleRes.json();
-            setUserRole(roleData.role || 'viewer');
+            storeRole(roleData.role || 'OWNER');
           }
         } catch (roleErr) {
           console.error("Failed to fetch role", roleErr);
@@ -1155,6 +1190,44 @@ export function WebConsole() {
       }
     } catch {
       setAuthError("Network error. Is the node online?");
+    }
+  };
+
+  const handleInviteRedeem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setInviteError('');
+    if (!inviteDisplayName.trim()) {
+      setInviteError('Enter your name to join this vault.');
+      return;
+    }
+
+    try {
+      const res = await apiFetch('/api/auth/redeem-invite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' } as any,
+        body: JSON.stringify({ inviteCode, displayName: inviteDisplayName.trim() })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.token) {
+        sessionStorage.setItem('node_session_token', data.token);
+        sessionStorage.setItem('node_username', inviteDisplayName.trim());
+        relayAuthNodeRef.current = shareCode || relayAuthNodeRef.current;
+        storeRole(data.role || (res as Response).headers?.get?.('X-Vault-Role') || inviteRolePreview);
+        setIsAuthenticated(true);
+        setAuthMode('none');
+        loadFiles("");
+        loadStorageStats();
+        toast.success('Joined vault');
+      } else {
+        const message = data.error === 'INVITE_ALREADY_USED'
+          ? 'This invitation link has already been used.'
+          : data.error === 'INVITE_EXPIRED'
+            ? 'This invitation link has expired.'
+            : 'This invitation link is invalid.';
+        setInviteError(message);
+      }
+    } catch {
+      setInviteError('Unable to redeem this invitation.');
     }
   };
 
@@ -1172,7 +1245,7 @@ export function WebConsole() {
 
   const loadPhase: LoadPhase = (isCheckingAuth || ((p2pState === 'connecting' || p2pState === 'signaling' || p2pState === 'ice-gathering' || p2pState === 'dc-opening' || (p2pState === 'connected' && !isDataChannelReady)) && !isAuthenticated))
     ? 'intro'
-    : (!isAuthenticated && authMode !== 'none' ? 'password' : 'console');
+    : (inviteCode && !isAuthenticated ? 'invite' : (!isAuthenticated && authMode !== 'none' ? 'password' : 'console'));
 
   return (
     <div className="web-console-root">
@@ -1300,6 +1373,75 @@ export function WebConsole() {
           </motion.div>
         )}
 
+        {loadPhase === 'invite' && (
+          <motion.div
+            key="invite"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="offline-overlay"
+            style={{
+              position: "absolute",
+              inset: 0,
+              background: "rgba(11, 18, 32, 0.98)",
+              backdropFilter: "blur(20px)",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              zIndex: 60
+            }}
+          >
+            <div className="w-full max-w-sm px-6">
+              <div className="flex justify-center mb-8">
+                <div className="w-16 h-16 bg-[#2563EB] rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
+                  <Cloud className="w-8 h-8 text-white" />
+                </div>
+              </div>
+              <h2 className="text-2xl font-bold text-center text-white mb-2">You've been invited to a vault</h2>
+              <p className="text-center text-[#9CA3AF] mb-6 text-xs leading-relaxed">
+                This invitation grants you {inviteRolePreview[0] + inviteRolePreview.slice(1).toLowerCase()} access
+              </p>
+
+              <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-4 mb-5">
+                <div className="text-xs font-bold text-white mb-3">{inviteRolePreview} permissions</div>
+                <div className="flex flex-wrap gap-2">
+                  {['BROWSE', 'DOWNLOAD', 'UPLOAD', 'CREATE_FOLDER', 'RENAME', 'DELETE'].map(permission => {
+                    const allowed = {
+                      VIEWER: ['BROWSE', 'DOWNLOAD'],
+                      EDITOR: ['BROWSE', 'DOWNLOAD', 'UPLOAD', 'CREATE_FOLDER', 'RENAME'],
+                      MANAGER: ['BROWSE', 'DOWNLOAD', 'UPLOAD', 'CREATE_FOLDER', 'RENAME', 'DELETE'],
+                      OWNER: ['BROWSE', 'DOWNLOAD', 'UPLOAD', 'CREATE_FOLDER', 'RENAME', 'DELETE'],
+                    }[normalizeVaultRole(inviteRolePreview)].includes(permission);
+                    return (
+                      <span
+                        key={permission}
+                        className={`text-[11px] rounded-full px-2 py-1 ${allowed ? 'bg-[#2563EB] text-white' : 'bg-[#1F2937] text-[#7C8798] line-through'}`}
+                      >
+                        {permission.toLowerCase().replace('_', ' ')}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <form onSubmit={handleInviteRedeem} className="space-y-4">
+                <Input
+                  value={inviteDisplayName}
+                  onChange={(e) => setInviteDisplayName(e.target.value)}
+                  placeholder="Your name"
+                  className="bg-[#0B1220] border-[#374151] text-white"
+                />
+                {inviteError && <div className="text-red-400 text-xs font-medium text-center bg-red-500/10 py-2 rounded-lg">{inviteError}</div>}
+                <button type="submit" className="w-full launch-node-btn mt-2">
+                  <Cloud className="w-5 h-5" />
+                  <span>Join Vault</span>
+                </button>
+              </form>
+            </div>
+          </motion.div>
+        )}
+
         {loadPhase === 'console' && (
           <div className="app-shell">
       {/* ═══════════ TOPBAR — spans full width ═══════════ */}
@@ -1312,6 +1454,7 @@ export function WebConsole() {
         nodeStatus={nodeStatus}
         theme={theme}
         toggleTheme={toggleTheme}
+        role={currentRole}
         handleLogoutClick={handleLogoutClick}
       />
 
@@ -1334,7 +1477,7 @@ export function WebConsole() {
                 transition={{ type: "spring", damping: 25, stiffness: 300 }}
               >
                                 <SideNav
-                  userRole={userRole}
+                  userRole={currentRole}
                   isNodeOffline={isNodeOffline}
                   handleUpload={handleUpload}
                   setIsMobileMenuOpen={setIsMobileMenuOpen}
@@ -1357,7 +1500,7 @@ export function WebConsole() {
             <Panel ref={sidebarPanelRef} collapsible defaultSize={20} minSize={15} maxSize={30} className="hidden md:block">
               <aside className="sidebar" style={{ width: '100%', height: '100%', borderRight: 'none' }}>
                                 <SideNav
-                  userRole={userRole}
+                  userRole={currentRole}
                   isNodeOffline={isNodeOffline}
                   handleUpload={handleUpload}
                   setIsMobileMenuOpen={setIsMobileMenuOpen}
@@ -1380,14 +1523,21 @@ export function WebConsole() {
             className="file-panel"
             onDragOver={(e) => {
               e.preventDefault();
-              if (userRole !== 'viewer') {
+              if (permissions.canUpload) {
                 setIsDragging(true);
                 e.dataTransfer.dropEffect = "copy";
+              } else {
+                toast.info("You have view-only access. Uploads are not permitted.");
+                e.dataTransfer.dropEffect = "none";
               }
             }}
             onDragLeave={(e) => {
               e.preventDefault();
               setIsDragging(false);
+              if (!permissions.canUpload) {
+                toast.info("You have view-only access. Uploads are not permitted.");
+                return;
+              }
             }}
             onDrop={async (e) => {
               e.preventDefault();
@@ -1601,7 +1751,7 @@ export function WebConsole() {
               searchQuery ? (
                 <EmptySearchState query={searchQuery} />
               ) : (
-                <EmptyFolderState onUpload={userRole !== 'viewer' ? () => fileInputRef.current?.click() : undefined} />
+                <EmptyFolderState onUpload={permissions.canUpload ? () => fileInputRef.current?.click() : undefined} />
               )
             ) : viewMode === "list" ? (
               <FileTable
@@ -1621,7 +1771,7 @@ export function WebConsole() {
                 sortField={sortField}
                 sortDirection={sortDirection}
                 toggleSort={toggleSort}
-                userRole={userRole}
+                userRole={currentRole}
                 handleDownload={handleDownload}
                 setDeleteCandidate={setDeleteCandidate}
                 handleRename={handleRename}
@@ -1669,7 +1819,7 @@ export function WebConsole() {
             getFileIcon={getFileIcon}
             connectionMode={p2pState === 'fallback' ? 'relay' : isLocalSession ? 'local' : 'p2p'}
             getAuthenticatedUrl={getAuthenticatedUrl}
-            userRole={userRole}
+            userRole={currentRole}
             getP2pBlob={async (path, fileName) => {
               if (p2pTransport?.ready) {
                 return await p2pTransport.downloadFile(path, fileName, () => {}, true);
@@ -1711,7 +1861,7 @@ export function WebConsole() {
                   getFileIcon={getFileIcon}
                   connectionMode={p2pState === 'fallback' ? 'relay' : isLocalSession ? 'local' : 'p2p'}
                   getAuthenticatedUrl={getAuthenticatedUrl}
-                  userRole={userRole}
+                  userRole={currentRole}
                   getP2pBlob={async (path, fileName) => {
                     if (p2pTransport?.ready) {
                       return await p2pTransport.downloadFile(path, fileName, () => {}, true);
@@ -1756,12 +1906,12 @@ export function WebConsole() {
               <Button variant="ghost" className="h-9 hover:bg-[#374151] hover:text-white text-[#E5E7EB]" onClick={handleBulkDownload}>
                 <Download className="w-4 h-4 mr-2" /> Download
               </Button>
-              {(userRole === 'manager' || userRole === 'admin') && (
+              {permissions.canRename && (
                 <Button variant="ghost" className="h-9 hover:bg-[#374151] hover:text-white text-[#E5E7EB]" onClick={handleBulkMove}>
                   <Move className="w-4 h-4 mr-2" /> Move
                 </Button>
               )}
-              {(userRole === 'manager' || userRole === 'admin') && (
+              {permissions.canDelete && (
                 <Button variant="ghost" className="h-9 hover:bg-red-500/20 hover:text-red-400 text-red-500" onClick={handleBulkDelete}>
                   <Trash2 className="w-4 h-4 mr-2" /> Delete
                 </Button>

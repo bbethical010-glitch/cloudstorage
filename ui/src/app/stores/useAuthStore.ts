@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 
 type AuthMode = 'login' | 'signup' | 'none';
-type UserRole = 'viewer' | 'contributor' | 'manager' | 'admin';
+type UserRole = 'VIEWER' | 'EDITOR' | 'MANAGER' | 'OWNER';
 
 interface AuthState {
   isAuthenticated: boolean;
@@ -20,7 +20,7 @@ interface AuthState {
 
 const initialState = {
   isAuthenticated: false,
-  userRole: 'viewer' as UserRole,
+  userRole: 'VIEWER' as UserRole,
   authMode: 'none' as AuthMode,
   username: '',
 };
@@ -38,6 +38,7 @@ export const useAuthStore = create<AuthState>()(
         localStorage.removeItem('cloud_storage_token');
         localStorage.removeItem('cloud_storage_android_token');
         sessionStorage.removeItem('node_session_token');
+        sessionStorage.removeItem('node_vault_role');
         sessionStorage.removeItem('node_username');
         sessionStorage.removeItem('node_password_temp');
         

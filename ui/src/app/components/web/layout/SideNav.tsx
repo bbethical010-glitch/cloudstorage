@@ -45,7 +45,7 @@ export function SideNav({
 
       {/* Upload buttons */}
       <div className="sidebar-upload-section">
-        {userRole !== 'viewer' && (
+        {userRole !== 'VIEWER' && (
           <>
             <label className={`sidebar-btn sidebar-btn-primary ${isNodeOffline ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} flex items-center justify-center`}>
               <Upload className="w-4 h-4 mr-2" /> Upload File

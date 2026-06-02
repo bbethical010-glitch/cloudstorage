@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import android.Manifest
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -78,9 +79,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -96,6 +100,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.viewinterop.AndroidView
@@ -148,6 +153,7 @@ class MainActivity : ComponentActivity() {
     private var isNodeRunning by mutableStateOf(false)
     private var tunnelStatus by mutableStateOf(TunnelStatus.Offline.name)
     private var showPasswordSetup by mutableStateOf(false)
+    private var showShareRoleSheet by mutableStateOf(false)
     private var isWebAppReady by mutableStateOf(false)
     
     private lateinit var assetLoader: WebViewAssetLoader
@@ -777,6 +783,16 @@ class MainActivity : ComponentActivity() {
                 }
             )
         }
+
+        if (showShareRoleSheet) {
+            ShareWithRoleSheet(
+                onDismiss = { showShareRoleSheet = false },
+                onGenerate = { role ->
+                    showShareRoleSheet = false
+                    shareInviteForRole(role)
+                }
+            )
+        }
     }
 
     /** Fix 3: Check if URI permission is still valid */
@@ -794,6 +810,126 @@ class MainActivity : ComponentActivity() {
     private fun openFolderPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
         selectFolderLauncher.launch(intent)
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun ShareWithRoleSheet(
+        onDismiss: () -> Unit,
+        onGenerate: (VaultRole) -> Unit
+    ) {
+        var selectedRole by remember { mutableStateOf<VaultRole>(VaultRole.Viewer) }
+
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            containerColor = DarkSurface,
+            contentColor = TextPrimary
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Set access permissions", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("Choose what this person can do with your vault", fontSize = 13.sp, color = TextSecondary)
+                Spacer(Modifier.height(8.dp))
+
+                VaultRole.all.forEach { role ->
+                    RoleOptionCard(
+                        role = role,
+                        selected = selectedRole == role,
+                        onClick = { selectedRole = role }
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = { onGenerate(selectedRole) },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Generate Link", fontWeight = FontWeight.Bold, color = Color.White)
+                }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Cancel", color = TextSecondary)
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun RoleOptionCard(
+        role: VaultRole,
+        selected: Boolean,
+        onClick: () -> Unit
+    ) {
+        val borderColor by animateColorAsState(
+            targetValue = if (selected) PrimaryBlue else DarkDivider,
+            label = "roleBorder"
+        )
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+            border = BorderStroke(1.dp, borderColor),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(role.roleName, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(roleDescription(role), fontSize = 13.sp, color = TextSecondary)
+                    PermissionChipRow(role)
+                }
+                RadioButton(selected = selected, onClick = onClick)
+            }
+        }
+    }
+
+    @Composable
+    private fun PermissionChipRow(role: VaultRole) {
+        val permissions = VaultPermission.values().toList()
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            permissions.chunked(3).forEach { rowPermissions ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    rowPermissions.forEach { permission ->
+                        val allowed = role.permissions.contains(permission)
+                        Text(
+                            text = permission.name.lowercase().replace('_', ' '),
+                            fontSize = 11.sp,
+                            color = if (allowed) Color.White else TextSecondary,
+                            textDecoration = if (allowed) TextDecoration.None else TextDecoration.LineThrough,
+                            modifier = Modifier
+                                .background(
+                                    if (allowed) PrimaryBlue else Color(0xFF1F2937),
+                                    RoundedCornerShape(999.dp)
+                                )
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun roleDescription(role: VaultRole): String {
+        return when (role) {
+            VaultRole.Viewer -> "Can browse and download files. Cannot modify anything."
+            VaultRole.Editor -> "Can upload and organise files. Cannot delete."
+            VaultRole.Manager -> "Full access except account settings. Can delete files."
+            VaultRole.Owner -> "Complete access. Reserved for trusted devices."
+        }
     }
 
     @Composable
@@ -1348,7 +1484,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun shareInvite() {
-        val shareText = NodeUrlBuilder.buildSharePayload(shareCode)
+        showShareRoleSheet = true
+    }
+
+    private fun shareInviteForRole(role: VaultRole) {
+        val invite = ServerService.createInvite(role)
+        val inviteUrl = NodeUrlBuilder.buildRoleInviteUrl(relayBaseUrl, shareCode, invite.code)
+        val shareText = buildString {
+            appendLine("Easy Storage Cloud vault invite")
+            appendLine()
+            appendLine("Role: ${role.roleName}")
+            appendLine("Invite link: $inviteUrl")
+            appendLine()
+            append("This link expires in 24 hours.")
+        }
+        copyToClipboard(inviteUrl, "${role.roleName.lowercase().replaceFirstChar { it.uppercase() }} invite link copied")
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, "Easy Storage Cloud Invite")

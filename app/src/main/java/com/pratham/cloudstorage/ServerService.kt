@@ -116,6 +116,26 @@ data class ExtractionEvent(
     val error: String? = null
 )
 
+data class InviteRecord(
+    val code: String,
+    val role: String,
+    val createdAt: Long,
+    val expiresAt: Long,
+    val redemptionLimit: Int,
+    @Volatile var redemptionCount: Int = 0
+) {
+    val isSingleUse: Boolean
+        get() = redemptionLimit == 1
+}
+
+data class SessionRecord(
+    val tokenHash: String,
+    val role: String,
+    val createdAt: Long,
+    val expiresAt: Long,
+    val displayName: String
+)
+
 class ServerService : Service() {
     private val fileLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
     private val manifestMutex = Mutex()
@@ -180,6 +200,59 @@ class ServerService : Service() {
          */
         val activityHistory = ActivityRingBuffer(50)
 
+        private const val SESSION_TTL_MS = 24L * 60L * 60L * 1000L
+        private val inviteRecords = java.util.concurrent.ConcurrentHashMap<String, InviteRecord>()
+        private val sessionRecords = java.util.concurrent.ConcurrentHashMap<String, SessionRecord>()
+        private val inviteRandom = java.security.SecureRandom()
+        private val inviteAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".toCharArray()
+
+        fun createInvite(role: VaultRole, expiryHours: Int = 24): InviteRecord {
+            cleanupInvites()
+            var code: String
+            do {
+                code = buildString {
+                    repeat(16) {
+                        append(inviteAlphabet[inviteRandom.nextInt(inviteAlphabet.size)])
+                    }
+                }
+            } while (inviteRecords.containsKey(code))
+
+            val now = System.currentTimeMillis()
+            val redemptionLimit = when (role) {
+                VaultRole.Manager, VaultRole.Owner -> 1
+                else -> Int.MAX_VALUE
+            }
+            val record = InviteRecord(
+                code = code,
+                role = role.roleName,
+                createdAt = now,
+                expiresAt = now + expiryHours.coerceAtLeast(1) * 60L * 60L * 1000L,
+                redemptionLimit = redemptionLimit
+            )
+            inviteRecords[code] = record
+            return record
+        }
+
+        fun listActiveInvites(): List<InviteRecord> {
+            cleanupInvites()
+            return inviteRecords.values.sortedByDescending { it.createdAt }
+        }
+
+        fun revokeInvite(code: String): Boolean = inviteRecords.remove(code) != null
+
+        private fun cleanupInvites() {
+            val now = System.currentTimeMillis()
+            inviteRecords.entries.removeIf { (_, invite) ->
+                invite.expiresAt <= now
+            }
+        }
+
+        private fun newSessionToken(): String {
+            val bytes = ByteArray(32)
+            inviteRandom.nextBytes(bytes)
+            return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        }
+
         /**
          * Emit an activity event to both the shared flow and the ring buffer.
          */
@@ -187,6 +260,31 @@ class ServerService : Service() {
             val event = ActivityEvent(action = action, fileName = fileName, actor = actor, details = details)
             activityHistory.add(event)
             activityEventsFlow.tryEmit(event)
+        }
+
+        fun issueRoleSession(role: VaultRole, displayName: String = "Guest", existingToken: String? = null): String {
+            val token = existingToken ?: newSessionToken()
+            val now = System.currentTimeMillis()
+            val tokenHash = NodeSecurity.hashToken(token)
+            sessionRecords[tokenHash] = SessionRecord(
+                tokenHash = tokenHash,
+                role = role.roleName,
+                createdAt = now,
+                expiresAt = now + SESSION_TTL_MS,
+                displayName = displayName.ifBlank { role.roleName.lowercase() }
+            )
+            return token
+        }
+
+        fun findRoleSession(token: String?): SessionRecord? {
+            if (token.isNullOrBlank()) return null
+            val tokenHash = NodeSecurity.hashToken(token)
+            val record = sessionRecords[tokenHash] ?: return null
+            if (record.expiresAt <= System.currentTimeMillis()) {
+                sessionRecords.remove(tokenHash)
+                return null
+            }
+            return record
         }
     }
 
@@ -345,7 +443,7 @@ class ServerService : Service() {
                         "Access-Control-Allow-Headers",
                         "Authorization,Content-Type,Range,Accept-Ranges,Accept,X-Node-Id,X-Requested-With,pwd,Cache-Control,X-Archive-Name,X-Upload-Id,X-Upload-Restart,X-Target-Path,X-Batch-Id,X-Peer-Id,X-Actor-Name"
                     )
-                    call.response.header("Access-Control-Expose-Headers", "Content-Length,Content-Range,Accept-Ranges")
+                    call.response.header("Access-Control-Expose-Headers", "Content-Length,Content-Range,Accept-Ranges,X-Vault-Role")
                 }
  
                 install(StatusPages) {
@@ -375,75 +473,99 @@ class ServerService : Service() {
                         call.respond(HttpStatusCode.OK)
                     }
 
-                    fun io.ktor.server.application.ApplicationCall.hasValidAuth(): Boolean {
-                        val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
-                        val accountExists = NodeSecurity.hasAccount(prefs)
-
+                    fun io.ktor.server.application.ApplicationCall.extractSessionToken(): String? {
                         val headerToken = request.headers["Authorization"]?.removePrefix("Bearer ")?.trim()
                         val queryToken = request.queryParameters["pwd"]
                             ?: request.queryParameters["token"]
                             ?: request.queryParameters["node_session_token"]
-                        val providedToken = headerToken?.takeIf { it.isNotBlank() }
+                        return headerToken?.takeIf { it.isNotBlank() }
                             ?: queryToken?.takeIf { it.isNotBlank() }
+                    }
 
-                        if (accountExists) {
-                            if (!consolePassword.isNullOrBlank() && providedToken == consolePassword) return true
-                            return NodeSecurity.isValidSessionToken(prefs, providedToken)
-                        } else {
-                            // Fail closed until the mandatory node account exists.
-                            return !consolePassword.isNullOrBlank() && providedToken == consolePassword
+                    fun io.ktor.server.application.ApplicationCall.getSessionRecord(): SessionRecord? {
+                        val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                        val accountExists = NodeSecurity.hasAccount(prefs)
+                        val providedToken = extractSessionToken()
+
+                        findRoleSession(providedToken)?.let { record ->
+                            response.header("X-Vault-Role", record.role)
+                            return record
                         }
+
+                        if (accountExists && NodeSecurity.isValidSessionToken(prefs, providedToken)) {
+                            val record = SessionRecord(
+                                tokenHash = NodeSecurity.hashToken(providedToken ?: ""),
+                                role = VaultRole.Owner.roleName,
+                                createdAt = System.currentTimeMillis(),
+                                expiresAt = System.currentTimeMillis() + 24L * 60L * 60L * 1000L,
+                                displayName = NodeSecurity.getStoredUsername(prefs) ?: "Owner"
+                            )
+                            response.header("X-Vault-Role", record.role)
+                            return record
+                        }
+
+                        if (!consolePassword.isNullOrBlank() && providedToken == consolePassword) {
+                            val record = SessionRecord(
+                                tokenHash = NodeSecurity.hashToken(providedToken),
+                                role = VaultRole.Owner.roleName,
+                                createdAt = System.currentTimeMillis(),
+                                expiresAt = System.currentTimeMillis() + 24L * 60L * 60L * 1000L,
+                                displayName = "Owner"
+                            )
+                            response.header("X-Vault-Role", record.role)
+                            return record
+                        }
+
+                        // Fail closed until the mandatory node account exists.
+                        return null
+                    }
+
+                    fun io.ktor.server.application.ApplicationCall.hasValidAuth(): Boolean {
+                        return getSessionRecord() != null
                     }
 
                     // ── Role Enforcement ──────────────────────────────────────
-                    val roleHierarchy = listOf(PeerRole.VIEWER, PeerRole.CONTRIBUTOR, PeerRole.MANAGER, PeerRole.ADMIN)
-
                     fun io.ktor.server.application.ApplicationCall.getCallerRole(): String {
-                        // Check if caller is admin (Android WebView or matching active_token)
-                        val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
-                        val headerToken = request.headers["Authorization"]?.removePrefix("Bearer ")?.trim()
-                        val providedToken = headerToken?.takeIf { it.isNotBlank() }
-                            ?: request.queryParameters["pwd"]?.takeIf { it.isNotBlank() }
-                            ?: request.queryParameters["token"]?.takeIf { it.isNotBlank() }
-
-                        // Admin: matches the active session token or is the console password owner
-                        if (NodeSecurity.hasAccount(prefs) && NodeSecurity.isValidSessionToken(prefs, providedToken)) {
-                            return PeerRole.ADMIN
-                        }
-                        if (consolePassword != null && providedToken == consolePassword) {
-                            return PeerRole.ADMIN
-                        }
+                        getSessionRecord()?.let { return it.role }
 
                         // Check X-Peer-Id header for connected peer role lookup
                         val peerId = request.headers["X-Peer-Id"]?.trim()
                         if (!peerId.isNullOrBlank()) {
                             val peers = connectedPeersFlow.value
                             val peer = peers.find { it.browserId == peerId }
-                            if (peer != null) return peer.role
+                            if (peer != null) return PeerRole.normalize(peer.role)
                         }
 
                         // Default: viewer (most restrictive)
-                        return PeerRole.VIEWER
+                        return VaultRole.Viewer.roleName
                     }
 
-                    fun hasMinimumRole(callerRole: String, requiredRole: String): Boolean {
-                        val callerIdx = roleHierarchy.indexOf(callerRole)
-                        val requiredIdx = roleHierarchy.indexOf(requiredRole)
-                        return callerIdx >= requiredIdx
-                    }
-
-                    suspend fun io.ktor.server.application.ApplicationCall.requireRole(minimumRole: String): Boolean {
-                        val role = getCallerRole()
-                        if (!hasMinimumRole(role, minimumRole)) {
+                    suspend fun io.ktor.server.application.ApplicationCall.requirePermission(requiredPermission: VaultPermission): Boolean {
+                        val session = getSessionRecord()
+                            ?: run {
+                                respond(HttpStatusCode.Unauthorized, mapOf("error" to "unauthorized"))
+                                return false
+                            }
+                        val role = VaultRole.fromName(session.role)
+                        if (!role.has(requiredPermission)) {
                             respond(HttpStatusCode.Forbidden, mapOf(
-                                "error" to "insufficient_permissions",
-                                "message" to "This action requires '$minimumRole' role or higher. Your role: '$role'",
-                                "requiredRole" to minimumRole,
-                                "currentRole" to role
+                                "error" to "PERMISSION_DENIED",
+                                "requiredPermission" to requiredPermission.name,
+                                "yourRole" to role.roleName
                             ))
                             return false
                         }
                         return true
+                    }
+
+                    suspend fun io.ktor.server.application.ApplicationCall.requireRole(minimumRole: String): Boolean {
+                        val required = when (VaultRole.fromName(minimumRole)) {
+                            VaultRole.Viewer -> VaultPermission.BROWSE
+                            VaultRole.Editor -> VaultPermission.UPLOAD
+                            VaultRole.Manager -> VaultPermission.DELETE
+                            VaultRole.Owner -> VaultPermission.DELETE
+                        }
+                        return requirePermission(required)
                     }
 
                     fun io.ktor.server.application.ApplicationCall.getActorName(): String {
@@ -488,9 +610,11 @@ class ServerService : Service() {
                                 }
 
                                 val token = NodeSecurity.storePassword(prefs, username, password)
+                                issueRoleSession(VaultRole.Owner, username, token)
                                 // Fix 2: Emit activity for signup
                                 emitActivity("signup", "", username.ifBlank { "Admin" })
-                                call.respondText("{\"token\":\"$token\"}", ContentType.Application.Json)
+                                call.response.header("X-Vault-Role", VaultRole.Owner.roleName)
+                                call.respond(mapOf("token" to token, "role" to VaultRole.Owner.roleName))
                             }
 
                             post("/login") {
@@ -509,9 +633,11 @@ class ServerService : Service() {
 
                                 if (NodeSecurity.verifyPasswordAndUpgradeIfNeeded(prefs, username, password)) {
                                     val token = NodeSecurity.issueSessionToken(prefs)
+                                    issueRoleSession(VaultRole.Owner, username, token)
                                     // Fix 2: Emit activity for login
                                     emitActivity("login", "", username.ifBlank { "Unknown" })
-                                    call.respondText("{\"token\":\"$token\"}", ContentType.Application.Json)
+                                    call.response.header("X-Vault-Role", VaultRole.Owner.roleName)
+                                    call.respond(mapOf("token" to token, "role" to VaultRole.Owner.roleName))
                                 } else {
                                     call.respond(HttpStatusCode.Unauthorized, "{\"error\": \"Invalid credentials\"}")
                                 }
@@ -533,9 +659,122 @@ class ServerService : Service() {
 
                                 if (NodeSecurity.verifyPasswordAndUpgradeIfNeeded(prefs, username, password)) {
                                     val token = NodeSecurity.issueSessionToken(prefs)
-                                    call.respondText("{\"token\":\"$token\"}", ContentType.Application.Json)
+                                    issueRoleSession(VaultRole.Owner, username, token)
+                                    call.response.header("X-Vault-Role", VaultRole.Owner.roleName)
+                                    call.respond(mapOf("token" to token, "role" to VaultRole.Owner.roleName))
                                 } else {
                                     call.respond(HttpStatusCode.Unauthorized, "{\"error\": \"Invalid credentials\"}")
+                                }
+                            }
+
+                            post("/create-invite") {
+                                if (!call.hasValidAuth()) return@post call.respond(HttpStatusCode.Unauthorized)
+                                if (VaultRole.fromName(call.getCallerRole()) != VaultRole.Owner) {
+                                    return@post call.respond(HttpStatusCode.Forbidden, mapOf(
+                                        "error" to "PERMISSION_DENIED",
+                                        "requiredPermission" to "OWNER",
+                                        "yourRole" to call.getCallerRole()
+                                    ))
+                                }
+
+                                val jsonStr = call.receiveText()
+                                val obj = if (jsonStr.isBlank()) org.json.JSONObject() else org.json.JSONObject(jsonStr)
+                                val role = VaultRole.fromName(obj.optString("role", VaultRole.Viewer.roleName))
+                                val expiryHours = obj.optInt("expiryHours", 24).coerceAtLeast(1)
+                                val invite = createInvite(role, expiryHours)
+                                call.respond(mapOf(
+                                    "inviteCode" to invite.code,
+                                    "code" to invite.code,
+                                    "role" to invite.role,
+                                    "createdAt" to invite.createdAt,
+                                    "expiresAt" to invite.expiresAt,
+                                    "redemptionLimit" to invite.redemptionLimit,
+                                    "redemptionCount" to invite.redemptionCount
+                                ))
+                            }
+
+                            get("/invite/{code}") {
+                                val code = call.parameters["code"].orEmpty()
+                                val invite = inviteRecords[code]
+                                    ?: return@get call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "INVITE_NOT_FOUND"))
+                                if (invite.expiresAt <= System.currentTimeMillis()) {
+                                    return@get call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "INVITE_EXPIRED"))
+                                }
+                                call.respond(mapOf(
+                                    "role" to invite.role,
+                                    "expiresAt" to invite.expiresAt,
+                                    "redemptionLimit" to invite.redemptionLimit,
+                                    "redemptionCount" to invite.redemptionCount
+                                ))
+                            }
+
+                            post("/redeem-invite") {
+                                val jsonStr = call.receiveText()
+                                if (jsonStr.isBlank()) return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_body"))
+                                val obj = org.json.JSONObject(jsonStr)
+                                val code = obj.optString("inviteCode", obj.optString("invite", "")).trim()
+                                val displayName = obj.optString("displayName", obj.optString("name", "Guest")).trim().ifBlank { "Guest" }
+                                val invite = inviteRecords[code]
+                                    ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "INVITE_NOT_FOUND"))
+
+                                val now = System.currentTimeMillis()
+                                if (invite.expiresAt <= now) {
+                                    revokeInvite(code)
+                                    return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "INVITE_EXPIRED"))
+                                }
+                                if (invite.redemptionCount >= invite.redemptionLimit) {
+                                    return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "INVITE_ALREADY_USED"))
+                                }
+
+                                val token = issueRoleSession(VaultRole.fromName(invite.role), displayName)
+                                invite.redemptionCount += 1
+                                if (invite.redemptionCount >= invite.redemptionLimit) {
+                                    inviteRecords[code] = invite
+                                }
+                                emitActivity("invite_redeemed", invite.role, displayName)
+                                call.response.header("X-Vault-Role", invite.role)
+                                call.respond(mapOf(
+                                    "token" to token,
+                                    "role" to invite.role
+                                ))
+                            }
+
+                            get("/invites") {
+                                if (!call.hasValidAuth()) return@get call.respond(HttpStatusCode.Unauthorized)
+                                if (VaultRole.fromName(call.getCallerRole()) != VaultRole.Owner) {
+                                    return@get call.respond(HttpStatusCode.Forbidden, mapOf(
+                                        "error" to "PERMISSION_DENIED",
+                                        "requiredPermission" to "OWNER",
+                                        "yourRole" to call.getCallerRole()
+                                    ))
+                                }
+                                call.respond(mapOf("invites" to listActiveInvites().map { invite ->
+                                    mapOf(
+                                        "code" to invite.code,
+                                        "role" to invite.role,
+                                        "createdAt" to invite.createdAt,
+                                        "expiresAt" to invite.expiresAt,
+                                        "redemptionCount" to invite.redemptionCount,
+                                        "redemptionLimit" to invite.redemptionLimit,
+                                        "singleUse" to invite.isSingleUse
+                                    )
+                                }))
+                            }
+
+                            delete("/invites/{code}") {
+                                if (!call.hasValidAuth()) return@delete call.respond(HttpStatusCode.Unauthorized)
+                                if (VaultRole.fromName(call.getCallerRole()) != VaultRole.Owner) {
+                                    return@delete call.respond(HttpStatusCode.Forbidden, mapOf(
+                                        "error" to "PERMISSION_DENIED",
+                                        "requiredPermission" to "OWNER",
+                                        "yourRole" to call.getCallerRole()
+                                    ))
+                                }
+                                val code = call.parameters["code"].orEmpty()
+                                if (revokeInvite(code)) {
+                                    call.respond(mapOf("success" to true))
+                                } else {
+                                    call.respond(HttpStatusCode.NotFound, mapOf("error" to "INVITE_NOT_FOUND"))
                                 }
                             }
 
@@ -553,7 +792,7 @@ class ServerService : Service() {
                         }
 
                         get("/media/token") {
-                            if (!call.hasValidAuth()) return@get call.respond(HttpStatusCode.Unauthorized)
+                            if (!call.requirePermission(VaultPermission.DOWNLOAD)) return@get
                             val path = call.request.queryParameters["path"]
                             if (path.isNullOrBlank()) {
                                 return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_path"))
@@ -571,6 +810,7 @@ class ServerService : Service() {
                         }
 
                         get("/status") {
+                            if (!call.requirePermission(VaultPermission.BROWSE)) return@get
                             val root = DocumentFile.fromTreeUri(this@ServerService, rootUri)
                             if (root != null && root.canRead()) {
                                 call.respondText("{\"status\":\"online\"}", ContentType.Application.Json)
@@ -581,7 +821,7 @@ class ServerService : Service() {
 
                         // ── Connected Peers Endpoint ─────────────────────────
                         get("/peers") {
-                            if (!call.hasValidAuth()) return@get call.respond(HttpStatusCode.Unauthorized)
+                            if (!call.requirePermission(VaultPermission.BROWSE)) return@get
                             val peers = connectedPeersFlow.value.map { peer ->
                                 mapOf(
                                     "browserId" to peer.browserId,
@@ -596,14 +836,20 @@ class ServerService : Service() {
                         // ── Change Peer Role (Admin only) ────────────────────
                         post("/peers/role") {
                             if (!call.hasValidAuth()) return@post call.respond(HttpStatusCode.Unauthorized)
-                            if (!call.requireRole(PeerRole.ADMIN)) return@post
+                            if (VaultRole.fromName(call.getCallerRole()) != VaultRole.Owner) {
+                                return@post call.respond(HttpStatusCode.Forbidden, mapOf(
+                                    "error" to "PERMISSION_DENIED",
+                                    "requiredPermission" to "OWNER",
+                                    "yourRole" to call.getCallerRole()
+                                ))
+                            }
 
                             val jsonStr = call.receiveText()
                             if (jsonStr.isBlank()) return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "empty_body"))
 
                             val obj = org.json.JSONObject(jsonStr)
                             val browserId = obj.optString("browserId", "").trim()
-                            val newRole = obj.optString("role", "").trim().lowercase()
+                            val newRole = PeerRole.normalize(obj.optString("role", "").trim())
 
                             if (browserId.isBlank() || newRole.isBlank()) {
                                 return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_fields", "message" to "Provide browserId and role"))
@@ -631,7 +877,7 @@ class ServerService : Service() {
 
                         // ── Activity Feed Endpoint ───────────────────────────
                         get("/activity") {
-                            if (!call.hasValidAuth()) return@get call.respond(HttpStatusCode.Unauthorized)
+                            if (!call.requirePermission(VaultPermission.BROWSE)) return@get
                             val events = activityHistory.getAll().map { event ->
                                 mapOf(
                                     "action" to event.action,
@@ -680,7 +926,7 @@ class ServerService : Service() {
                         }
 
                         get("/storage") {
-                            if (!call.hasValidAuth()) return@get call.respond(HttpStatusCode.Unauthorized)
+                            if (!call.requirePermission(VaultPermission.BROWSE)) return@get
                             try {
                                 val rootDoc = DocumentFile.fromTreeUri(this@ServerService, rootUri)
                                 var availableBytes = 0L
@@ -784,7 +1030,7 @@ class ServerService : Service() {
 
 
                         get("/files") {
-                            if (!call.hasValidAuth()) return@get call.respond(HttpStatusCode.Unauthorized, "Unauthorized")
+                            if (!call.requirePermission(VaultPermission.BROWSE)) return@get
                             val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: 1000
                             val offset = call.request.queryParameters["offset"]?.toIntOrNull() ?: 0
                             val path = call.request.queryParameters["path"]
@@ -877,8 +1123,8 @@ class ServerService : Service() {
                                 }
                             }
 
-                            if (!isTokenValid && !call.hasValidAuth()) {
-                                return@get call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "unauthorized"))
+                            if (!isTokenValid && !call.requirePermission(VaultPermission.DOWNLOAD)) {
+                                return@get
                             }
                             try {
                                 if (requestedPath == null) {
@@ -964,7 +1210,7 @@ class ServerService : Service() {
                         }
 
                         get("/trash") {
-                            if (!call.hasValidAuth()) return@get call.respond(HttpStatusCode.Unauthorized, "Unauthorized")
+                            if (!call.requirePermission(VaultPermission.BROWSE)) return@get
                             val trashDocId = resolveSafeDocIdFast(rootUri, ".Trash")
                             if (trashDocId == null) {
                                 call.respondText("[]", ContentType.Application.Json)
@@ -1022,8 +1268,7 @@ class ServerService : Service() {
                         }
 
                         post("/folder") {
-                            if (!call.hasValidAuth()) return@post call.respond(HttpStatusCode.Unauthorized)
-                            if (!call.requireRole(PeerRole.CONTRIBUTOR)) return@post
+                            if (!call.requirePermission(VaultPermission.CREATE_FOLDER)) return@post
                             val actor = call.getActorName()
                             val params = call.receiveParameters()
                             val path = params["path"]
@@ -1039,13 +1284,28 @@ class ServerService : Service() {
                             } else call.respond(HttpStatusCode.InternalServerError, "Failed")
                         }
 
-                        post("/rename") {
-                            if (!call.hasValidAuth()) return@post call.respond(HttpStatusCode.Unauthorized)
-                            if (!call.requireRole(PeerRole.MANAGER)) return@post
+                        post("/mkdir") {
+                            if (!call.requirePermission(VaultPermission.CREATE_FOLDER)) return@post
                             val actor = call.getActorName()
                             val params = call.receiveParameters()
                             val path = params["path"]
-                            val oldName = params["oldName"] ?: return@post call.respond(HttpStatusCode.BadRequest)
+                            val name = params["name"] ?: return@post call.respond(HttpStatusCode.BadRequest, "Missing name")
+
+                            val root = DocumentFile.fromTreeUri(this@ServerService, rootUri) ?: return@post call.respond(HttpStatusCode.NotFound)
+                            val targetDir = resolveSafePath(root, path) ?: return@post call.respond(HttpStatusCode.NotFound)
+                            val newDir = targetDir.createDirectory(name)
+                            if (newDir != null) {
+                                emitActivity("create_folder", name, actor)
+                                call.respond(HttpStatusCode.OK, "Created")
+                            } else call.respond(HttpStatusCode.InternalServerError, "Failed")
+                        }
+
+                        post("/rename") {
+                            if (!call.requirePermission(VaultPermission.RENAME)) return@post
+                            val actor = call.getActorName()
+                            val params = call.receiveParameters()
+                            val path = params["path"]
+                            val oldName = params["oldName"] ?: params["id"] ?: return@post call.respond(HttpStatusCode.BadRequest)
                             val newName = params["newName"] ?: return@post call.respond(HttpStatusCode.BadRequest)
 
                             val root = DocumentFile.fromTreeUri(this@ServerService, rootUri) ?: return@post call.respond(HttpStatusCode.NotFound)
@@ -1109,8 +1369,7 @@ class ServerService : Service() {
                         }
 
                         post("/delete") {
-                            if (!call.hasValidAuth()) return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "unauthorized"))
-                            if (!call.requireRole(PeerRole.MANAGER)) return@post
+                            if (!call.requirePermission(VaultPermission.DELETE)) return@post
                             val actor = call.getActorName()
                             try {
                                 val queryPath = call.request.queryParameters["path"]
@@ -1134,8 +1393,7 @@ class ServerService : Service() {
                         }
 
                         delete("/delete") {
-                            if (!call.hasValidAuth()) return@delete call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "unauthorized"))
-                            if (!call.requireRole(PeerRole.MANAGER)) return@delete
+                            if (!call.requirePermission(VaultPermission.DELETE)) return@delete
                             val actor = call.getActorName()
                             try {
                                 val path = call.request.queryParameters["path"]
@@ -1153,8 +1411,7 @@ class ServerService : Service() {
 
                         // ── Recursive Folder Delete ─────────────────────────────────
                         post("/folder_delete") {
-                            if (!call.hasValidAuth()) return@post call.respond(HttpStatusCode.Unauthorized)
-                            if (!call.requireRole(PeerRole.MANAGER)) return@post
+                            if (!call.requirePermission(VaultPermission.DELETE)) return@post
                             val folderDeleteActor = call.getActorName()
                             try {
                                 val params = call.receiveParameters()
@@ -1214,13 +1471,13 @@ class ServerService : Service() {
                         }
 
                         post("/bulk_action") {
-                            if (!call.hasValidAuth()) return@post call.respond(HttpStatusCode.Unauthorized)
-                            if (!call.requireRole(PeerRole.MANAGER)) return@post
                             val bulkActor = call.getActorName()
                             try {
                                 val jsonStr: String = call.receiveText()
                                 val json = org.json.JSONObject(jsonStr)
                                 val action = json.optString("action")
+                                val requiredPermission = if (action == "delete") VaultPermission.DELETE else VaultPermission.RENAME
+                                if (!call.requirePermission(requiredPermission)) return@post
                                 val items = json.optJSONArray("items") ?: org.json.JSONArray()
                                 val destPath = json.optString("destinationPath", "")
 
@@ -1267,6 +1524,7 @@ class ServerService : Service() {
                         }
 
                         get("/download") {
+                            if (!call.requirePermission(VaultPermission.DOWNLOAD)) return@get
                             val path = call.request.queryParameters["path"]
                             val fileName = call.request.queryParameters["file"] ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing file")
 
@@ -1326,7 +1584,7 @@ class ServerService : Service() {
                         }
 
                         get("/download-folder") {
-                            if (!call.hasValidAuth()) return@get call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "unauthorized"))
+                            if (!call.requirePermission(VaultPermission.DOWNLOAD)) return@get
                             try {
                                 val path = call.request.queryParameters["path"]
                                     ?: run {
@@ -1375,6 +1633,7 @@ class ServerService : Service() {
                         }
 
                         get("/download_folder") {
+                            if (!call.requirePermission(VaultPermission.DOWNLOAD)) return@get
                             val path = call.request.queryParameters["path"]
                             val folderName = call.request.queryParameters["folder"] ?: return@get call.respond(HttpStatusCode.BadRequest)
 
@@ -1425,6 +1684,7 @@ class ServerService : Service() {
                         }
 
                         get("/download_bulk") {
+                            if (!call.requirePermission(VaultPermission.DOWNLOAD)) return@get
                             val itemsJsonStr = call.request.queryParameters["items"] ?: return@get call.respond(HttpStatusCode.BadRequest)
                             val items = org.json.JSONArray(itemsJsonStr)
 
@@ -1476,11 +1736,7 @@ class ServerService : Service() {
                             // already committed), we log and eat it.
                             // ═══════════════════════════════════════════════════════════
                             try {
-                                if (!call.hasValidAuth()) {
-                                    call.respond(HttpStatusCode.Unauthorized)
-                                    return@post
-                                }
-                                if (!call.requireRole(PeerRole.CONTRIBUTOR)) return@post
+                                if (!call.requirePermission(VaultPermission.UPLOAD)) return@post
 
                                 // ── Parse request inputs safely ──────────────────────
                                 val basePath: String
@@ -1685,7 +1941,7 @@ class ServerService : Service() {
                         }
 
                         post("/folder_complete") {
-                            if (!call.hasValidAuth()) return@post call.respond(HttpStatusCode.Unauthorized)
+                            if (!call.requirePermission(VaultPermission.UPLOAD)) return@post
                             try {
                                 val basePath = call.request.queryParameters["path"] ?: ""
                                 val folderName = call.request.queryParameters["folder"] ?: ""
@@ -1749,8 +2005,7 @@ class ServerService : Service() {
                         }
 
                         post("/upload/archive") {
-                            if (!call.hasValidAuth()) return@post call.respond(HttpStatusCode.Unauthorized)
-                            if (!call.requireRole(PeerRole.CONTRIBUTOR)) return@post
+                            if (!call.requirePermission(VaultPermission.UPLOAD)) return@post
                             
                             val batchId = call.request.headers["X-Batch-Id"]
                                 ?: call.request.queryParameters["batchId"]
@@ -1867,8 +2122,7 @@ class ServerService : Service() {
                         }
 
                         post("/upload/archive/chunk") {
-                            if (!call.hasValidAuth()) return@post call.respond(HttpStatusCode.Unauthorized)
-                            if (!call.requireRole(PeerRole.CONTRIBUTOR)) return@post
+                            if (!call.requirePermission(VaultPermission.UPLOAD)) return@post
                             val batchId     = call.request.queryParameters["batchId"] ?: return@post
                             val chunkIndex  = call.request.queryParameters["chunkIndex"]?.toIntOrNull() ?: 0
                             val totalChunks = call.request.queryParameters["totalChunks"]?.toIntOrNull() ?: 1
@@ -1939,8 +2193,7 @@ class ServerService : Service() {
                         }
 
                         post("/upload_chunk") {
-                            if (!call.hasValidAuth()) return@post call.respond(HttpStatusCode.Unauthorized)
-                            if (!call.requireRole(PeerRole.CONTRIBUTOR)) return@post
+                            if (!call.requirePermission(VaultPermission.UPLOAD)) return@post
                             var relativePath: String? = null
                             var chunkIndex: Int = 0
                             var transferId = ""
@@ -2081,7 +2334,7 @@ class ServerService : Service() {
                         }
 
                         post("/upload_complete") {
-                            if (!call.requireRole(PeerRole.CONTRIBUTOR)) return@post
+                            if (!call.requirePermission(VaultPermission.UPLOAD)) return@post
                             val uploadActor = call.getActorName()
                             emitActivity("upload", "file", uploadActor)
                             call.respondJson(true)

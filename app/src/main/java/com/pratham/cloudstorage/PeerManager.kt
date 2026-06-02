@@ -35,13 +35,16 @@ private const val TAG = "PeerManager"
 
 // ── Peer Roles ───────────────────────────────────────────────────────────────
 object PeerRole {
-    const val VIEWER = "viewer"           // Read-only: GET files, download, storage, status
-    const val CONTRIBUTOR = "contributor" // Read + upload + create folders
-    const val MANAGER = "manager"         // Full access except server settings
-    const val ADMIN = "admin"             // Full access (node owner)
+    const val VIEWER = "VIEWER"
+    const val EDITOR = "EDITOR"
+    const val CONTRIBUTOR = EDITOR
+    const val MANAGER = "MANAGER"
+    const val OWNER = "OWNER"
+    const val ADMIN = OWNER
 
     val ALL = setOf(VIEWER, CONTRIBUTOR, MANAGER, ADMIN)
-    fun isValid(role: String): Boolean = role.lowercase() in ALL
+    fun normalize(role: String?): String = VaultRole.fromName(role).roleName
+    fun isValid(role: String): Boolean = normalize(role) in ALL
 }
 
 /**
@@ -173,7 +176,7 @@ class PeerManager(
     fun updatePeerRole(browserId: String, role: String): Boolean {
         val existing = peerRegistry[browserId] ?: return false
         if (!PeerRole.isValid(role)) return false
-        val updated = existing.copy(role = role.lowercase())
+        val updated = existing.copy(role = PeerRole.normalize(role))
         peerRegistry[browserId] = updated
         publishState()
         Log.i(TAG, "Role updated: ${updated.displayName} ($browserId) → $role")

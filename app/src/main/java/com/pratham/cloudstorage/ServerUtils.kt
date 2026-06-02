@@ -103,6 +103,11 @@ object NodeUrlBuilder {
         return "$normalized/node/$shareCode"
     }
 
+    fun buildRoleInviteUrl(relayBaseUrl: String, shareCode: String, inviteCode: String): String {
+        val normalized = normalizeRelayBaseUrl(relayBaseUrl).ifBlank { RELAY_BASE_DOMAIN }
+        return "$normalized/#/console/$shareCode?invite=$inviteCode"
+    }
+
     /**
      * Standard URL for remote access via the relay browser
      */

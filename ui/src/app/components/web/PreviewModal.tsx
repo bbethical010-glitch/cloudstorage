@@ -133,7 +133,7 @@ export function PreviewModal({
   getFileIcon,
   connectionMode = "relay",
   getAuthenticatedUrl,
-  userRole = 'viewer',
+  userRole = 'VIEWER',
   getP2pBlob,
 }: PreviewModalProps) {
   const getAuthUrlRef = useRef(getAuthenticatedUrl);
@@ -149,6 +149,8 @@ export function PreviewModal({
   const mimeType = selectedFile?.mimeType || '';
   const category = useMemo(() => getPreviewCategory(ext, mimeType), [ext, mimeType]);
   const isSupported = SUPPORTED_PREVIEW_TYPES.includes(ext) || category !== 'unsupported';
+  const canRename = userRole === 'EDITOR' || userRole === 'MANAGER' || userRole === 'OWNER';
+  const canDelete = userRole === 'MANAGER' || userRole === 'OWNER';
 
   const buildFileContentEndpoint = useCallback((file: FileNode) => {
     const queryParams = new URLSearchParams({
@@ -593,7 +595,7 @@ export function PreviewModal({
                 <Download className="w-4 h-4" /> Download
               </Button>
               <div className="grid grid-cols-2 gap-3">
-                {userRole !== 'viewer' && (
+                {canRename && (
                   <Button variant="outline" className="border-[#1F2937] bg-[#111827] h-10 rounded-xl gap-2 hover:bg-[#1F2937] font-bold text-xs" onClick={() => onRename(selectedFile)}>
                     <FileEdit className="w-3.5 h-3.5" /> Rename
                   </Button>
@@ -601,12 +603,12 @@ export function PreviewModal({
                 <Button variant="outline" className="border-[#1F2937] bg-[#111827] h-10 rounded-xl gap-2 hover:bg-[#1F2937] font-bold text-xs" onClick={() => onShare(selectedFile)}>
                   <Share2 className="w-3.5 h-3.5" /> Share
                 </Button>
-                {(userRole === 'manager' || userRole === 'admin') && (
+                {canRename && (
                   <Button variant="outline" className="border-[#1F2937] bg-[#111827] h-10 rounded-xl gap-2 hover:bg-[#1F2937] font-bold text-xs" onClick={() => onMove(selectedFile)}>
                     <Move className="w-3.5 h-3.5" /> Move
                   </Button>
                 )}
-                {(userRole === 'manager' || userRole === 'admin') && (
+                {canDelete && (
                   <Button variant="outline" className="border-[#1F2937] bg-[#111827] h-10 rounded-xl gap-2 hover:bg-[#1F2937] font-bold text-xs text-[#EF4444]" onClick={() => onDelete(selectedFile)}>
                     <Trash2 className="w-3.5 h-3.5" /> Delete
                   </Button>

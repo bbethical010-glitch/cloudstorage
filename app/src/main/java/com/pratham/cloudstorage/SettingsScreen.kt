@@ -29,6 +29,9 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("cloud_storage_app", android.content.Context.MODE_PRIVATE) }
     
+    // Active Invitations State
+    var activeInvites by remember { mutableStateOf(ServerService.listActiveInvites()) }
+    
     // Live metrics from UploadNotificationManager
     val cpuUsage by UploadNotificationManager.cpuUsage.collectAsState()
     val memUsage by UploadNotificationManager.memUsage.collectAsState()
@@ -153,6 +156,59 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
                         checkedTrackColor = VaultTheme.AccentGreen.copy(alpha = 0.5f)
                     )
                 )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Active Invitations
+        SectionHeader("ACTIVE INVITATIONS")
+        if (activeInvites.isEmpty()) {
+            SettingsCard {
+                Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    Text("No active invitations", color = VaultTheme.TextMuted, fontSize = 14.sp, fontFamily = InterFontFamily)
+                }
+            }
+        } else {
+            SettingsCard {
+                activeInvites.forEachIndexed { index, invite ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .background(VaultTheme.BgDeep, RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(invite.role.take(1), color = VaultTheme.TextPrimary, fontWeight = FontWeight.Bold, fontFamily = InterFontFamily)
+                        }
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(invite.role, color = VaultTheme.TextPrimary, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFamily = InterFontFamily)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(invite.code, color = VaultTheme.AccentBlue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = InterFontFamily)
+                            }
+                            Text("Redeemed: ${invite.redemptionCount}/${invite.redemptionLimit}", color = VaultTheme.TextMuted, fontSize = 12.sp, fontFamily = InterFontFamily)
+                        }
+                        TextButton(
+                            onClick = {
+                                ServerService.revokeInvite(invite.code)
+                                activeInvites = ServerService.listActiveInvites()
+                                android.widget.Toast.makeText(context, "Invite revoked", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Text("Revoke", color = VaultTheme.AccentRed, fontWeight = FontWeight.SemiBold, fontFamily = InterFontFamily)
+                        }
+                    }
+                    if (index < activeInvites.size - 1) {
+                        Divider(color = VaultTheme.BorderDefault)
+                    }
+                }
             }
         }
 

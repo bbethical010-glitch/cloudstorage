@@ -67,6 +67,8 @@ export function FileTable(props: FileViewProps) {
     setRenameCandidate,
     handleBulkAction
   } = props;
+  const canRename = userRole === 'EDITOR' || userRole === 'MANAGER' || userRole === 'OWNER';
+  const canDelete = userRole === 'MANAGER' || userRole === 'OWNER';
 
   return (
     <div className="table-container rounded-lg border border-[#1F2937] bg-[#0B1220]/50 overflow-hidden shadow-sm">
@@ -169,16 +171,18 @@ export function FileTable(props: FileViewProps) {
                       >
                         <Download className="w-3.5 h-3.5 text-[#60A5FA]" />
                       </button>
-                      <button
-                        className="p-1 rounded hover:bg-[#1F2937] transition-colors"
-                        title={file.isDirectory ? "Delete folder" : "Delete file"}
-                        onClick={(e: React.MouseEvent) => {
-                          e.stopPropagation();
-                          setDeleteCandidate(file);
-                        }}
-                      >
-                        <Trash2 className="w-3.5 h-3.5 text-[#EF4444]" />
-                      </button>
+                      {canDelete && (
+                        <button
+                          className="p-1 rounded hover:bg-[#1F2937] transition-colors"
+                          title={file.isDirectory ? "Delete folder" : "Delete file"}
+                          onClick={(e: React.MouseEvent) => {
+                            e.stopPropagation();
+                            setDeleteCandidate(file);
+                          }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5 text-[#EF4444]" />
+                        </button>
+                      )}
                     </div>
 
                     {/* Per-row action menu */}
@@ -197,13 +201,13 @@ export function FileTable(props: FileViewProps) {
                           <Download className="w-3.5 h-3.5" /> {file.isDirectory ? "Download as ZIP" : "Download"}
                         </DropdownMenuItem>
 
-                        {userRole !== 'viewer' && (
+                        {canRename && (
                           <DropdownMenuItem className="gap-2 text-xs" onClick={(e: React.MouseEvent) => { e.stopPropagation(); setRenameCandidate(file); }}>
                             <FileEdit className="w-3.5 h-3.5" /> Rename
                           </DropdownMenuItem>
                         )}
 
-                        {(userRole === 'manager' || userRole === 'admin') && (
+                        {canDelete && (
                           <>
                             <DropdownMenuItem className="gap-2 text-xs" onClick={(e: React.MouseEvent) => {
                               e.stopPropagation();
