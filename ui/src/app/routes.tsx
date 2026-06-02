@@ -1,4 +1,4 @@
-import { createHashRouter } from "react-router";
+import { createHashRouter, Navigate, useRouteError } from "react-router";
 import { Root } from "./components/Root";
 import { AndroidDashboard } from "./components/android/AndroidDashboard";
 import { AndroidBrowser } from "./components/android/AndroidBrowser";
@@ -8,10 +8,17 @@ import { ShareLinkScreen } from "./components/android/ShareLinkScreen";
 import { WebConsole } from "./components/web/WebConsole";
 import { VaultScreen } from "./components/vault/VaultScreen";
 
+function ErrorBoundary() {
+  const error = useRouteError();
+  console.error("Router Error:", error);
+  return <Navigate to="/" replace />;
+}
+
 export const router = createHashRouter([
   {
     path: "/",
     Component: Root,
+    errorElement: <ErrorBoundary />,
     children: [
       { index: true, Component: AndroidDashboard },
       { path: "browser", Component: AndroidBrowser },
@@ -26,6 +33,7 @@ export const router = createHashRouter([
       { path: "manager/:shareCode", Component: WebConsole },
       { path: "contributor/:shareCode", Component: WebConsole },
       { path: "viewer/:shareCode", Component: WebConsole },
+      { path: "*", element: <Navigate to="/" replace /> },
     ],
   },
 ]);

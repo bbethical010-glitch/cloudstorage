@@ -1,84 +1,158 @@
-Web Console UI Fixes & Enhancements
-Fix critical UX issues in the web console: preview loading performance, floating selection toolbar positioning, and add a first-time interactive tutorial.
+I’ll read the attached prompt and the project shape first, then I’ll wire the requested changes into the existing app rather than guessing at its structure.
 
-Proposed Changes
-1. Fix Preview Panel — Eliminate Buffering / Long Load Times
-The PreviewModal currently has two problems causing "infinite buffering":
+The prompt is broad: Android share flow, local Kotlin API, and the React console all need to agree on the same role model. I’m going to map the existing auth/share code now so the implementation lands in the right places.
 
-For relay/local mode files (images, text, PDFs), it uses shouldDirectStream which sets directStreamUrl — but for the preview panel (embedded in the sidebar), the same full-blob-fetch logic runs even for small images. The aspect-square container and nested loading spinners give the impression of perpetual buffering.
-The isLoading state shows a SquareLoader with "Buffering Stream..." text but has no timeout or retry. If the fetch fails silently or hangs, the user sees infinite buffering.
-Changes to 
-PreviewModal.tsx
-:
+A helpful detail emerged: the server is the Android-hosted Ktor service, and the web console already has a role-ish UI using viewer/contributor/manager/admin. I’ll convert that to the requested VIEWER/EDITOR/MANAGER/OWNER model and keep backward compatibility where it matters.
 
-Add a 10-second timeout to the blob fetch with auto-retry (max 2 attempts) and a clear error message if all retries fail
-Add a progress indicator during loading (show "Loading 2.4 MB..." using file size from metadata)
-For images in relay/local mode, use directStreamUrl with an <img> tag directly (no blob fetch needed — the browser handles it natively with HTTP caching)
-Remove the aspect-square constraint on the preview container that forces a fixed box even while content is loading — use min-h-[180px] instead, allowing the content to size naturally
-Add loading="eager" and decoding="async" attributes to <img> tags for faster rendering
-For video, add preload="auto" instead of preload="metadata" when the file is small (< 50MB)
-2. Fix Floating Bulk Actions Bar — Viewport-Centered & Responsive
-The bulk-bar currently uses position: absolute; left: 50%; transform: translateX(-50%) inside the <main> file panel, which means it's centered relative to the file panel — not the viewport. When sidebars resize, it gets clipped or hidden behind them.
+I’ve found an older peer-role system in the service (viewer/contributor/manager/admin). I’m going to fold it into the new permission-based roles instead of layering a second permission system on top; that keeps backend enforcement straightforward.
 
-Changes to 
-console.css
-:
+There’s no existing native QR/share sheet component to extend; share is triggered from the embedded web dashboard via Android.shareInvite(). I’ll make that call open a Compose role sheet and generate a role-coded invite URL through the local server state.
 
-Change .bulk-bar from position: absolute to position: fixed
-Set bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 100 to center it on the viewport
-This makes it always visible regardless of sidebar state
-Changes to 
-WebConsole.tsx
-:
+The web console already has most of the places we need to gate, so I’ll add a small permissions hook and then swap the conditionals from raw role strings to capability checks. That should make the UI line up with the backend’s permission enum.
 
-Move the {/* Floating Bulk Actions Bar */} JSX block out of the <main> element and place it at the top-level overlay section (alongside the upload toast, delete confirm modals, etc.) so it renders relative to the viewport, not the panel
-3. Add Interactive First-Time Tutorial
-Create a new ConsoleTutorial component that provides a step-by-step guided tour of the web console. It should:
+Before I edit, I’m also checking the generated static assets path. The source is under ui/, but the Android server serves built assets from resources, so verification may need a UI build step to copy changes into the packaged web console.
 
-Highlight key UI areas (sidebar, file browser, preview panel, upload button, search bar)
-Show tooltips/spotlights pointing to each feature
-Allow the user to skip at any time
-Persist a tutorial_completed flag in localStorage so it only appears on first login
-Not block the UI — the tutorial overlays on top of the existing console
-New file: 
-ConsoleTutorial.tsx
-:
+I’m about to make the scoped edits: add the role model, teach Ktor to issue/redeem invite-backed session records, then patch the React console to store and render permissions. After that I’ll build both Android/Kotlin and UI to catch the obvious breaks.
 
-Self-contained component with ~8 tutorial steps
-Each step highlights a region of the screen with a spotlight/cutout overlay
-Navigation: "Next", "Previous", "Skip Tutorial" buttons
-Steps cover: Welcome, Sidebar Navigation, File Browser, Upload Files, Search, Preview Panel, Bulk Actions, Keyboard Shortcuts
-Glassmorphic tooltip design matching the console's dark theme
-Smooth transitions between steps using framer-motion
-Changes to 
-WebConsole.tsx
-:
+Created 1 file
+The new Android/Kotlin role model is in place. Next I’m replacing the old hierarchy check with permission membership so route handlers can ask for UPLOAD, DELETE, and so on directly.
 
-Import and render <ConsoleTutorial /> at the overlay level
-Add data-tutorial-id attributes to key elements (sidebar, upload button, search input, file browser area, preview panel) so the tutorial can target them
-4. Refactoring from UI_ISSUES.md
-The UI_ISSUES.md file identifies 4 major issues. Given the scope of issues 1-3 above, I will address the practical, high-impact items from the document in this change:
+Edited 1 file
+There’s one behavioral tradeoff here: /api/status was previously public, but the prompt explicitly requires BROWSE. I’m making the protected API endpoint follow that, while leaving /api/auth/status public so the login screen can still decide whether to show signup or login.
 
-4a. Extract Inline Sub-Components from WebConsole.tsx
-Move AnimatedFolder and SquareLoader to shared utility files (they're duplicated in both WebConsole.tsx and PreviewModal.tsx)
-Extract DeleteConfirmModal and BulkActionModal to their own file 
-ConsoleModals.tsx
- (append to existing file)
-Extract the inline useNodeStatus hook to 
-useNodeStatus.ts
-Extract the duplicate fetchJson function (defined inline in WebConsole.tsx, lines 103-124, shadowing the import from apiUtils) — remove the duplicate
-4b. Consistent Notification System
-Standardize user feedback by ensuring all file actions (upload, delete, rename, move, create folder) use sonner toast notifications consistently
-NOTE
+Edited 1 file
+Invite and session records are now held in the service’s in-memory maps, with single-use limits for manager/owner and time-based expiry for everything. I’m wiring those records into the auth helpers next.
 
-The full architectural refactoring recommended in UI_ISSUES.md (Zustand state management, unified StorageProvider, shared component trees) is a multi-day effort. This plan addresses the immediate, user-facing issues and begins the refactoring by extracting the most egregious inline components and hooks.
+Edited 1 file
+The auth helpers now resolve a session record and emit X-Vault-Role on authenticated responses. I’m adding the actual invite endpoints and making password login issue OWNER sessions.
 
-Verification Plan
-Automated Tests
-npm run build:ui — ensure production build succeeds with no errors
-./gradlew assembleDebug — ensure APK builds successfully
-Manual Verification
-Open the web console, select files → verify the bulk action bar appears centered on the viewport and remains centered when resizing sidebars
-Select a file (image, video, text) → verify preview loads within 2-3 seconds without infinite buffering
-Clear localStorage and reload → verify the tutorial appears on first visit
-Complete or skip the tutorial → reload → verify it does not appear again
+Edited 1 file
+One nuance: used and expired invites need different error codes, so I’m keeping consumed invite records around long enough for a second redemption attempt to report INVITE_ALREADY_USED instead of collapsing into “not found.”
+
+
+Edited 1 file
+The invite endpoints now distinguish not found, expired, and already used. I’m also exposing the role response header through CORS so the browser can read it when it wants to.
+
+Edited 1 file
+I’ve got the route list. Some extra endpoints exist under older names (/api/folder rather than /api/mkdir, archive helpers, bulk actions), so I’m applying equivalent permissions to those aliases too.
+
+
+Edited 1 file
+The core protected routes now call permission checks. I found two upload-adjacent endpoints (folder_complete, upload_complete) left over from the older chunk flow, and I’m gating those with UPLOAD as well.
+
+
+Edited 1 file
+The Android-hosted API has the role/invite path now. I’m adding the native role picker that Android.shareInvite() opens, so the dashboard’s share button no longer emits an owner-style plain invite.
+
+Edited 1 file
+The URL builder now produces the requested hash-route invite URL with only the opaque invite code in the query string. Next is the sheet UI itself.
+
+Tiny import mismatch, easy enough. I’m patching against the exact file layout now.
+
+
+Edited 1 file
+The native state is ready; I’m turning shareInvite() from “send plain share code immediately” into “open role selection, then generate and share.”
+
+Edited 1 file
+The share action now creates a server-side invite record and copies/shares the invite URL after a role is chosen. I’m adding the visible bottom sheet cards and chips next.
+
+
+Edited 2 files
+Android side is patched. I’m shifting to the React console now: persistent role storage, invite redemption screen, role badge, capability checks, and clearer permission-denied toasts.
+
+
+Created 1 file, edited 1 file
+The React store now uses the requested uppercase role names. I’m adding the hook into the console and then I’ll replace the old viewer/admin checks with permission booleans.
+
+Edited 1 file
+The console can now detect ?invite= from either the hash route or normal query. I’m wiring the auth flow so invite links show a join screen instead of the password gate.
+
+Edited 1 file
+Role persistence is centralized now, so password auth and invite auth will both write the same node_vault_role key.
+
+
+Edited 1 file
+The relay fallback won’t try password reauth for invite redemption anymore. I’m updating the initial auth check so an invite link lands on the join form first.
+
+
+Edited 1 file
+Direct login now stores OWNER. I’m adding the invite submission handler and the role preview card text.
+
+Edited 1 file
+Invite redemption now writes the token and role just like password auth. I’m inserting the invite screen into the load phases next.
+
+Edited 1 file
+The console will now choose invite as its own phase. I’m adding the actual invite landing markup with permission chips and the two specific invite error messages.
+
+Edited 1 file
+The invite screen is in. Now I’m replacing raw role-string checks in the console shell with capability checks, and passing the normalized role down to child components.
+
+Edited 1 file
+Drag and drop now refuses view-only users with the requested toast instead of entering upload mode. I’m sweeping the remaining child components for lowercase role checks.
+
+The remaining old checks live mostly in reusable table/sidebar/preview components. I’m patching those to understand uppercase VIEWER/EDITOR/MANAGER/OWNER.
+
+
+Edited 3 files
+One table variant still had a direct trash icon outside the menu. I’m hiding that for non-delete roles too, matching the “absent, not disabled” requirement.
+
+Edited 1 file
+Next is the file detail/preview panel, where rename/move/delete need the same absent-actions behavior.
+
+Edited 1 file
+
+Edited 12 files
++800
+-142
+Undo
+Review
+
+app/src/main/java/com/pratham/cloudstorage/VaultRole.kt
++56
+-1
+
+app/src/main/java/com/pratham/cloudstorage/PeerManager.kt
++9
+-6
+
+app/src/main/java/com/pratham/cloudstorage/ServerService.kt
++339
+-86
+
+app/src/main/java/com/pratham/cloudstorage/ServerUtils.kt
++5
+-0
+
+app/src/main/java/com/pratham/cloudstorage/MainActivity.kt
++151
+-1
+
+ui/src/app/hooks/useVaultPermissions.ts
++30
+-0
+
+ui/src/app/stores/useAuthStore.ts
++3
+-2
+
+ui/src/app/components/web/WebConsole.tsx
++167
+-17
+
+ui/src/app/components/web/layout/SideNav.tsx
++1
+-1
+
+ui/src/app/components/shared/FileTable.tsx
++17
+-12
+
+ui/src/app/components/web/console/FileTable.tsx
++16
+-12
+
+ui/src/app/components/web/PreviewModal.tsx
++6
+-4
+
+Collapse files
