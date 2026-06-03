@@ -219,13 +219,14 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
                       transition={{ duration: 0.25 }}
                       className="flex justify-center mb-6"
                     >
-                      <div className="bg-white p-5 rounded-[2rem] shadow-2xl shadow-primary/5 border border-black/5">
+                      <div className="bg-card p-5 rounded-[2rem] shadow-2xl shadow-primary/5 border border-border">
                         <QRCode
                           value={qrValue}
                           size={180}
                           level="Q"
-                          bgColor="#ffffff"
-                          fgColor="#000000"
+                          bgColor="transparent"
+                          fgColor="currentColor"
+                          className="text-foreground"
                         />
                       </div>
                     </motion.div>

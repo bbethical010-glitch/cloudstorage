@@ -151,17 +151,48 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* Mathematical Light Theme Hack */
-html.light {
-  filter: invert(1) hue-rotate(180deg);
-  background-color: white !important;
-}
-
-html.light img, 
-html.light video,
-html.light iframe,
-html.light svg {
-  filter: invert(1) hue-rotate(180deg);
+.light {
+  --background: #F9FAFB;
+  --foreground: #111827;
+  --card: #FFFFFF;
+  --card-foreground: #111827;
+  --popover: #FFFFFF;
+  --popover-foreground: #111827;
+  --primary: #2563EB;
+  --primary-foreground: #ffffff;
+  --secondary: #F3F4F6;
+  --secondary-foreground: #111827;
+  --muted: #E5E7EB;
+  --muted-foreground: #6B7280;
+  --accent: #10B981;
+  --accent-foreground: #ffffff;
+  --highlight: #8B5CF6;
+  --destructive: #EF4444;
+  --destructive-foreground: #ffffff;
+  --success: #10B981;
+  --success-foreground: #ffffff;
+  --warning: #F59E0B;
+  --warning-foreground: #ffffff;
+  --border: #E5E7EB;
+  --input: #E5E7EB;
+  --input-background: #F9FAFB;
+  --switch-background: #D1D5DB;
+  --ring: #2563EB;
+  --font-weight-medium: 500;
+  --font-weight-normal: 400;
+  --chart-1: #2563EB;
+  --chart-2: #10B981;
+  --chart-3: #8B5CF6;
+  --chart-4: #F59E0B;
+  --chart-5: #EF4444;
+  --sidebar: #F9FAFB;
+  --sidebar-foreground: #111827;
+  --sidebar-primary: #2563EB;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #F3F4F6;
+  --sidebar-accent-foreground: #111827;
+  --sidebar-border: #E5E7EB;
+  --sidebar-ring: #2563EB;
 }
 
 @layer base {

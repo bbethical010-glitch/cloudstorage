@@ -553,8 +553,8 @@ function Main() {
     <AppStateContext.Provider value={contextValue}>
     <ActivityFeedContext.Provider value={activityFeed}>
       <div className={isWebConsole
-        ? "w-full h-dvh min-h-dvh overflow-hidden bg-[#08090E]"
-        : "w-full h-dvh min-h-dvh overflow-y-auto overflow-x-hidden overscroll-y-contain bg-[#0B1220] shadow-2xl shadow-blue-900/5"
+        ? "w-full h-dvh min-h-dvh overflow-hidden bg-background text-foreground"
+        : "w-full h-dvh min-h-dvh overflow-y-auto overflow-x-hidden overscroll-y-contain bg-background text-foreground shadow-2xl shadow-blue-900/5"
       }>
         {step === "loading" && (
           <LoadingScreen onComplete={() => {
@@ -569,21 +569,23 @@ function Main() {
         )}
 
         {step === "connect" && (
-          <div className="h-full w-full bg-[#0B1220] flex flex-col items-center justify-center p-6 text-[#E5E7EB] relative overflow-hidden">
-            <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-[#2563EB]/20 blur-[120px] rounded-full pointer-events-none" />
-            <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-[#A855F7]/20 blur-[120px] rounded-full pointer-events-none" />
+          <div className="h-full w-full bg-background flex flex-col items-center justify-center p-6 text-foreground relative overflow-hidden">
+            <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-primary/20 blur-[120px] rounded-full pointer-events-none" />
+            <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-purple-500/20 blur-[120px] rounded-full pointer-events-none" />
             
             <div className="z-10 w-full max-w-sm">
-              <Card className="bg-[#111827]/80 backdrop-blur-xl border-[#1F2937] p-8 shadow-2xl rounded-3xl mx-auto">
-                <div className="flex justify-center mb-6">
-                  <div className="w-16 h-16 bg-[#2563EB] rounded-2xl flex items-center justify-center">
-                    <Cloud className="w-8 h-8 text-white" />
+              <Card className="bg-card/80 backdrop-blur-xl border-border p-8 shadow-2xl rounded-3xl mx-auto">
+                <div className="flex flex-col items-center justify-center pt-8 pb-4">
+                  <div className="w-16 h-16 bg-primary/20 rounded-2xl flex items-center justify-center mb-6 shadow-2xl shadow-primary/20">
+                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
+                      <Cloud className="w-8 h-8 text-primary-foreground" />
+                    </div>
                   </div>
                 </div>
-                <h2 className="text-2xl font-bold text-center text-white mb-2">
+                <h2 className="text-2xl font-bold text-center text-foreground mb-2">
                   Connect to Node
                 </h2>
-                <p className="text-xs text-[#9CA3AF] text-center mb-6">
+                <p className="text-xs text-muted-foreground text-center mb-6">
                   Enter a Node ID or Share Link to connect to your storage.
                 </p>
                 <form onSubmit={(e) => {
@@ -611,11 +613,11 @@ function Main() {
                     name="code"
                     type="text" 
                     required 
-                    placeholder="e.g. ABCDEF or Invite Link" 
-                    className="bg-[#0B1220] border-[#374151] text-white h-12 rounded-xl text-center font-mono tracking-widest" 
+                    placeholder="E.g. 1A2B-3C4D" 
+                    className="bg-input-background border-input text-foreground h-12 rounded-xl text-center font-mono tracking-widest" 
                   />
-                  <Button type="submit" className="w-full h-12 bg-[#2563EB] hover:bg-[#1d4ed8] text-white font-bold rounded-xl">
-                    Connect
+                  <Button type="submit" className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl">
+                    Connect Device
                   </Button>
                 </form>
               </Card>
