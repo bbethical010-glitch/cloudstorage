@@ -17,7 +17,8 @@ import {
   Shield,
   ShieldCheck,
   ShieldAlert,
-  Cloud
+  Cloud,
+  Globe
 } from "lucide-react";
 import { Card } from "../ui/card";
 import { Button } from "../ui/button";
