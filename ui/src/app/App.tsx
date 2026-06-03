@@ -87,17 +87,26 @@ function Main() {
      } catch (e) { console.error("[API_DEBUG] Activity fetch failed", e); }
   }, [appStateRaw?.node.shareCode, appStateRaw?.node.isRunning]);
 
+  // refreshNodeStatus: Only used for on-demand checks (e.g. retry button).
+  // Does NOT override isRunning on failure — native updateWebState is the
+  // authoritative source for toggle state. This prevents the feedback loop
+  // where a slow-starting server causes on/off/on flapping.
   const refreshNodeStatus = useCallback(async () => {
-     if (!window.Android || !appStateRaw?.node?.isRunning) return;
+     if (!window.Android) return;
      try {
        const pwd = new URLSearchParams(window.location.hash.split('?')[1]).get('pwd') || appStateRaw?.node.shareCode || '';
        const res = await fetch(localNodeApi(`/api/status?t=${Date.now()}`), { headers: { Authorization: `Bearer ${pwd}` }, cache: 'no-store' });
-       const isOnline = res.ok;
-       setAppState(prev => prev ? { ...prev, node: { ...prev.node, isRunning: isOnline } } : prev);
+       if (res.ok) {
+         // Only confirm "online" — never force offline from here.
+         // The native side handles offline transitions via updateWebState.
+         setAppState(prev => prev ? { ...prev, node: { ...prev.node, isRunning: true } } : prev);
+       }
+       // If !res.ok, do nothing — don't override native state
      } catch {
-       setAppState(prev => prev ? { ...prev, node: { ...prev.node, isRunning: false } } : prev);
+       // Network error — don't override native state, just log
+       console.warn('[API_DEBUG] refreshNodeStatus fetch failed, deferring to native state');
      }
-  }, [appStateRaw?.node.shareCode, appStateRaw?.node.isRunning, setAppState]);
+  }, [appStateRaw?.node.shareCode, setAppState]);
 
   const refreshFiles = useCallback(async (path: string) => {
      if (!window.Android || !appStateRaw?.node?.isRunning) return;
@@ -313,13 +322,15 @@ function Main() {
   useEffect(() => {
     if (!window.Android) return;
     refreshActivityFeed();
+    // Only poll storage + activity. Node status is pushed by native
+    // via updateWebState() every ~3s — polling it here caused toggle flapping
+    // due to race conditions during server startup.
     const interval = setInterval(() => {
-      refreshNodeStatus();
       refreshStorage();
       refreshActivityFeed();
     }, 5000);
     return () => clearInterval(interval);
-  }, [refreshNodeStatus, refreshStorage, refreshActivityFeed]);
+  }, [refreshStorage, refreshActivityFeed]);
 
   useEffect(() => {
     window.updateWebState = (stateJson: string) => {

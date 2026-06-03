@@ -1,17 +1,23 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { StorageAdapter } from "../../lib/StorageAdapter";
 
-export function useFilesQuery(path: string, activeTab?: string, apiFetch?: any) {
+export function useFilesQuery(path: string, activeTab?: string, apiFetch?: any, enabled = true) {
   return useQuery({
     queryKey: ['files', path, activeTab],
     queryFn: () => StorageAdapter.listFiles(path, activeTab, apiFetch),
+    enabled: enabled && !!apiFetch,
+    staleTime: 5000,       // Don't refetch within 5s of a successful fetch
+    retry: 1,              // Only retry once on failure (avoid spamming 400s)
   });
 }
 
-export function useStorageStatsQuery(apiFetch?: any) {
+export function useStorageStatsQuery(apiFetch?: any, enabled = true) {
   return useQuery({
     queryKey: ['storageStats'],
     queryFn: () => StorageAdapter.getStorageStats(apiFetch),
+    enabled: enabled && !!apiFetch,
+    staleTime: 10000,      // Storage stats change slowly, 10s is fine
+    retry: 1,
   });
 }
 

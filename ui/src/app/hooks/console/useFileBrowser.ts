@@ -19,8 +19,8 @@ export function useFileBrowser({
   const currentPath = useFileStore((state) => state.currentPath);
   const setFiles = useFileStore((state) => state.setFiles);
 
-  const filesQuery = useFilesQuery(currentPath, activeTab, apiFetch);
-  const storageStatsQuery = useStorageStatsQuery(apiFetch);
+  const filesQuery = useFilesQuery(currentPath, activeTab, apiFetch, canUseNodeApi);
+  const storageStatsQuery = useStorageStatsQuery(apiFetch, canUseNodeApi);
 
   // Update store when data arrives
   useEffect(() => {
