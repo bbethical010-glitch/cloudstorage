@@ -32,7 +32,7 @@ function localNodeApi(endpoint: string) {
 
 function Main() {
   const [appStateRaw, setAppStateRaw] = useState<AppState | null>(null);
-  const [step, setStep] = useState<"loading" | "welcome" | "tutorial" | "auth" | "app">("loading");
+  const [step, setStep] = useState<"loading" | "welcome" | "tutorial" | "auth" | "app" | "connect">("loading");
   const [activityFeed, setActivityFeed] = useState<ActivityEvent[]>([]);
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
@@ -146,7 +146,11 @@ function Main() {
           if (!nodeId) {
             console.log('[AUTH] No nodeId in URL hash, skipping remote auth check');
             setAuthChecked(true);
-            setStep('app');
+            if (!window.Android) {
+              setStep('connect');
+            } else {
+              setStep('app');
+            }
             return;
           }
 
@@ -551,6 +555,61 @@ function Main() {
               setStep(hasSeenTutorial ? "app" : "welcome");
             }
           }} />
+        )}
+
+        {step === "connect" && (
+          <div className="h-full w-full bg-[#0B1220] flex flex-col items-center justify-center p-6 text-[#E5E7EB] relative overflow-hidden">
+            <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-[#2563EB]/20 blur-[120px] rounded-full pointer-events-none" />
+            <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-[#A855F7]/20 blur-[120px] rounded-full pointer-events-none" />
+            
+            <div className="z-10 w-full max-w-sm">
+              <Card className="bg-[#111827]/80 backdrop-blur-xl border-[#1F2937] p-8 shadow-2xl rounded-3xl mx-auto">
+                <div className="flex justify-center mb-6">
+                  <div className="w-16 h-16 bg-[#2563EB] rounded-2xl flex items-center justify-center">
+                    <Cloud className="w-8 h-8 text-white" />
+                  </div>
+                </div>
+                <h2 className="text-2xl font-bold text-center text-white mb-2">
+                  Connect to Node
+                </h2>
+                <p className="text-xs text-[#9CA3AF] text-center mb-6">
+                  Enter a Node ID or Share Link to connect to your storage.
+                </p>
+                <form onSubmit={(e) => {
+                  e.preventDefault();
+                  const formData = new FormData(e.currentTarget);
+                  let code = formData.get("code")?.toString().trim();
+                  if (code) {
+                    if (code.includes('http')) {
+                      try {
+                        const url = new URL(code);
+                        window.location.href = url.href;
+                        window.location.reload();
+                        return;
+                      } catch(err) {}
+                    }
+                    const match = code.match(/\/(?:console|node)\/([^/?#]+)/);
+                    if (match) {
+                      code = match[1];
+                    }
+                    window.location.hash = `/console/${encodeURIComponent(code)}`;
+                    window.location.reload();
+                  }
+                }} className="space-y-4">
+                  <Input 
+                    name="code"
+                    type="text" 
+                    required 
+                    placeholder="e.g. ABCDEF or Invite Link" 
+                    className="bg-[#0B1220] border-[#374151] text-white h-12 rounded-xl text-center font-mono tracking-widest" 
+                  />
+                  <Button type="submit" className="w-full h-12 bg-[#2563EB] hover:bg-[#1d4ed8] text-white font-bold rounded-xl">
+                    Connect
+                  </Button>
+                </form>
+              </Card>
+            </div>
+          </div>
         )}
 
         {step === "auth" && (

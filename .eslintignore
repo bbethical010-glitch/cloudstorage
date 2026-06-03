@@ -1,0 +1,8 @@
+# Compiled output and build directories
+**/bin/
+**/build/
+**/dist/
+app/src/main/assets/web/
+relay/bin/
+relay/build/
+ui/dist/
