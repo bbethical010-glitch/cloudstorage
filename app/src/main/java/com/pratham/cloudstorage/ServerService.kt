@@ -1035,12 +1035,6 @@ class ServerService : Service() {
                             val offset = call.request.queryParameters["offset"]?.toIntOrNull() ?: 0
                             val path = call.request.queryParameters["path"]
 
-                            if (hasConsecutiveIdenticalSegments(path)) {
-                                android.util.Log.w("ServerService", "Malformed path detected in /api/files: $path")
-                                call.respondText("{\"error\":\"malformed_path_detected\",\"received\":\"$path\"}", ContentType.Application.Json, HttpStatusCode.BadRequest)
-                                return@get
-                            }
-
                             val targetDocId = resolveSafeDocIdFast(rootUri, path)
                             if (targetDocId == null) {
                                 call.respond(HttpStatusCode.NotFound, "Invalid path")
@@ -2220,9 +2214,6 @@ class ServerService : Service() {
                                     path
                                 }
 
-                                if (hasConsecutiveIdenticalSegments(combinedPath)) {
-                                    return@post call.respondJson(false, "Malformed path detected", "BAD_PATH")
-                                }
 
                                 val root = DocumentFile.fromTreeUri(applicationContext, rootUri)
                                     ?: return@post call.respondJson(false, "Storage not mounted", "STORAGE_OFFLINE")
@@ -2481,14 +2472,7 @@ class ServerService : Service() {
         uploadNotificationManager?.cancelAll()
     }
 
-    private fun hasConsecutiveIdenticalSegments(path: String?): Boolean {
-        if (path.isNullOrBlank()) return false
-        val segments = path.split("/").filter { it.isNotBlank() }
-        for (i in 0 until segments.size - 1) {
-            if (segments[i] == segments[i + 1]) return true
-        }
-        return false
-    }
+
 
     private fun openOutputStreamWithRetry(
         contentResolver: android.content.ContentResolver,
