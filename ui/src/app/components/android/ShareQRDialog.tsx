@@ -8,13 +8,15 @@ import {
   Copy,
   Share2,
   Check,
-  ExternalLink
+  ExternalLink,
+  Shield,
+  Clock,
+  Settings
 } from "lucide-react";
 import { Button } from "../ui/button";
 import { androidBridge } from "../../bridge";
-import { toast } from "sonner";
 
-type Tab = "relay" | "lan";
+type Tab = "lan" | "relay" | "permissions";
 
 interface ShareQRDialogProps {
   open: boolean;
@@ -26,8 +28,9 @@ interface ShareQRDialogProps {
 }
 
 const TABS: { id: Tab; label: string; icon: React.ReactNode; color: string; recommended?: boolean }[] = [
-  { id: "lan", label: "LAN", icon: <Wifi className="w-4 h-4" />, color: "#10B981", recommended: true },
-  { id: "relay", label: "Relay", icon: <Globe className="w-4 h-4" />, color: "#A855F7" },
+  { id: "lan", label: "Local", icon: <Wifi className="w-4 h-4" />, color: "var(--success)", recommended: true },
+  { id: "relay", label: "Global", icon: <Globe className="w-4 h-4" />, color: "var(--highlight)" },
+  { id: "permissions", label: "Settings", icon: <Settings className="w-4 h-4" />, color: "var(--primary)" },
 ];
 
 export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, tunnelConnected }: ShareQRDialogProps) {
@@ -38,11 +41,11 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
     ? `https://${relayBaseUrl.replace(/^https?:\/\//, '')}/node/${shareCode}`
     : "";
 
-
   const getQRValue = () => {
     switch (activeTab) {
       case "relay": return relayUrl;
       case "lan": return lanUrl || "";
+      default: return "";
     }
   };
 
@@ -50,13 +53,15 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
     switch (activeTab) {
       case "relay": return relayUrl;
       case "lan": return lanUrl || "Not available";
+      default: return "";
     }
   };
 
   const getTabDescription = () => {
     switch (activeTab) {
-      case "relay": return "Access your storage from anywhere via the cloud relay. Works on any network.";
-      case "lan": return "Direct connection over your local WiFi network. Faster speeds, no internet needed.";
+      case "relay": return "Access your storage securely from anywhere via the global relay network.";
+      case "lan": return "Direct connection over local WiFi. Faster speeds, internet not required.";
+      case "permissions": return "Manage default permissions for new connections via these links.";
     }
   };
 
@@ -81,10 +86,10 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
     let shareText = "";
     switch (activeTab) {
       case "relay":
-        shareText = `🌐 Access my Easy Storage Cloud:\n${url}\n\nOpen this link in any browser to access my files.`;
+        shareText = `🌐 Secure Global Access to my Storage Platform:\n${url}\n\nOpen this link in any browser to access files.`;
         break;
       case "lan":
-        shareText = `📡 Connect to my Easy Storage on local network:\n${url}\n\nNote: You must be on the same WiFi network.`;
+        shareText = `📡 Secure Local Access to my Storage Platform:\n${url}\n\nNote: You must be on the same WiFi network.`;
         break;
     }
     androidBridge.shareLink(shareText);
@@ -100,7 +105,7 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[100] flex items-end justify-center bg-black/70 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] flex items-end justify-center bg-background/80 backdrop-blur-sm"
           onClick={onClose}
         >
           <motion.div
@@ -108,54 +113,56 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", damping: 28, stiffness: 300 }}
-            className="w-full max-w-md bg-[#111827] border-t border-[#1F2937] rounded-t-[2rem] overflow-hidden"
+            className="w-full max-w-md bg-card border-t border-border rounded-t-[32px] overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Handle Bar */}
-            <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full bg-[#374151]" />
+            <div className="flex justify-center pt-4 pb-2">
+              <div className="w-12 h-1.5 rounded-full bg-border" />
             </div>
 
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-3">
-              <h2 className="text-lg font-bold text-white tracking-tight">Share & Connect</h2>
+            <div className="flex items-center justify-between px-8 py-4">
+              <h2 className="text-xl font-bold text-foreground tracking-tight">Share Center</h2>
               <Button
                 variant="ghost"
                 size="icon"
                 onClick={onClose}
-                className="rounded-full hover:bg-[#1F2937] h-9 w-9"
+                aria-label="Close Share Center"
+                className="rounded-full hover:bg-muted h-10 w-10 text-muted-foreground"
               >
-                <X className="w-5 h-5 text-[#9CA3AF]" />
+                <X className="w-5 h-5" />
               </Button>
             </div>
 
             {/* Tabs */}
-            <div className="flex gap-2 px-6 pb-4">
+            <div className="flex gap-2 px-8 pb-6">
               {TABS.map((tab) => {
                 const isActive = activeTab === tab.id;
                 const isAvail = isTabAvailable(tab.id);
                 return (
                   <button
                     key={tab.id}
+                    role="tab"
+                    aria-selected={isActive}
                     onClick={() => isAvail && setActiveTab(tab.id)}
-                    className={`flex-1 relative flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 ${
+                    className={`flex-1 relative flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold transition-all duration-200 border ${
                       isActive
-                        ? "text-white shadow-lg"
+                        ? "text-foreground shadow-md bg-background border-border"
                         : isAvail
-                        ? "bg-[#0B1220] text-[#9CA3AF] hover:text-white"
-                        : "bg-[#0B1220]/50 text-[#4B5563] cursor-not-allowed"
+                        ? "bg-background/50 text-muted-foreground border-transparent hover:text-foreground hover:bg-muted/50"
+                        : "bg-muted/30 text-muted-foreground/50 border-transparent cursor-not-allowed"
                     }`}
-                    style={isActive ? { background: `${tab.color}20`, color: tab.color, boxShadow: `0 0 20px ${tab.color}15` } : {}}
                   >
-                    {tab.icon}
+                    <span style={{ color: isActive ? tab.color : 'inherit' }}>{tab.icon}</span>
                     {tab.label}
                     {tab.recommended && (
-                      <span className="absolute -top-2 -right-1 bg-gradient-to-r from-amber-400 to-orange-500 text-black text-[8px] px-1.5 py-0.5 rounded-full font-extrabold shadow-sm">
-                        ⚡ Recommended
+                      <span className="absolute -top-2.5 -right-2 bg-gradient-to-r from-warning to-orange-500 text-background text-[9px] px-2 py-0.5 rounded-full font-extrabold shadow-sm">
+                        FAST
                       </span>
                     )}
                     {!isAvail && (
-                      <span className="text-[8px] bg-red-500/20 text-red-400 px-1.5 py-0.5 rounded-full font-bold">OFF</span>
+                      <span className="text-[9px] bg-destructive/10 text-destructive px-1.5 py-0.5 rounded-full font-bold ml-1">OFF</span>
                     )}
                   </button>
                 );
@@ -163,85 +170,122 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
             </div>
 
             {/* Content */}
-            <div className="px-6 pb-6">
+            <div className="px-8 pb-8 min-h-[380px]">
               {/* Description */}
-              <p className="text-[11px] text-[#9CA3AF] text-center mb-5 leading-relaxed">
+              <p className="text-xs text-muted-foreground text-center mb-6 leading-relaxed px-4">
                 {getTabDescription()}
               </p>
 
-              {/* QR Code */}
-              {available && qrValue ? (
+              {activeTab === 'permissions' ? (
                 <motion.div
-                  key={activeTab}
-                  initial={{ opacity: 0, scale: 0.9 }}
+                  initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.25 }}
-                  className="flex justify-center mb-5"
+                  className="space-y-4"
                 >
-                  <div className="bg-white p-4 rounded-2xl shadow-[0_0_40px_rgba(37,99,235,0.08)]">
-                    <QRCode
-                      value={qrValue}
-                      size={180}
-                      level="Q"
-                      bgColor="#ffffff"
-                      fgColor="#111827"
-                    />
+                  <div className="bg-background rounded-2xl p-4 border border-border">
+                    <div className="flex items-center gap-3 mb-2">
+                      <Shield className="w-5 h-5 text-primary" />
+                      <h3 className="font-semibold text-sm text-foreground">Default Role</h3>
+                    </div>
+                    <p className="text-xs text-muted-foreground mb-4">New connections via share links will be assigned this role.</p>
+                    <select className="w-full bg-card border border-border text-sm text-foreground rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-primary focus:border-transparent appearance-none">
+                      <option value="viewer">Viewer (Read Only)</option>
+                      <option value="contributor">Contributor (Upload)</option>
+                      <option value="manager">Manager (Edit & Delete)</option>
+                    </select>
+                  </div>
+                  
+                  <div className="bg-background rounded-2xl p-4 border border-border">
+                    <div className="flex items-center gap-3 mb-2">
+                      <Clock className="w-5 h-5 text-warning" />
+                      <h3 className="font-semibold text-sm text-foreground">Link Expiration</h3>
+                    </div>
+                    <p className="text-xs text-muted-foreground mb-4">Automatically invalidate links after a duration.</p>
+                    <select className="w-full bg-card border border-border text-sm text-foreground rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-primary focus:border-transparent appearance-none">
+                      <option value="never">Never Expire (Device Lifecycle)</option>
+                      <option value="1hr">1 Hour</option>
+                      <option value="24hr">24 Hours</option>
+                    </select>
                   </div>
                 </motion.div>
               ) : (
-                <div className="flex flex-col items-center justify-center py-10 mb-5">
-                  <div className="w-16 h-16 rounded-full bg-[#1F2937] flex items-center justify-center mb-3">
-                    {activeTab === "relay" ? (
-                      <Globe className="w-7 h-7 text-[#4B5563]" />
-                    ) : (
-                      <Wifi className="w-7 h-7 text-[#4B5563]" />
-                    )}
-                  </div>
-                  <p className="text-sm font-bold text-[#6B7280]">
-                    {activeTab === "relay" ? "Cloud Tunnel Offline" : "No LAN Address"}
-                  </p>
-                  <p className="text-[11px] text-[#4B5563] mt-1">
-                    {activeTab === "relay" ? "Start the node and wait for tunnel connection." : "Connect to a WiFi network first."}
-                  </p>
-                </div>
-              )}
+                <>
+                  {/* QR Code */}
+                  {available && qrValue ? (
+                    <motion.div
+                      key={activeTab}
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.25 }}
+                      className="flex justify-center mb-6"
+                    >
+                      <div className="bg-white p-5 rounded-[2rem] shadow-2xl shadow-primary/5 border border-black/5">
+                        <QRCode
+                          value={qrValue}
+                          size={180}
+                          level="Q"
+                          bgColor="#ffffff"
+                          fgColor="#000000"
+                        />
+                      </div>
+                    </motion.div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center py-12 mb-6 bg-muted/20 rounded-[2rem] border border-border border-dashed">
+                      <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
+                        {activeTab === "relay" ? (
+                          <Globe className="w-8 h-8 text-muted-foreground" />
+                        ) : (
+                          <Wifi className="w-8 h-8 text-muted-foreground" />
+                        )}
+                      </div>
+                      <p className="text-base font-bold text-foreground">
+                        {activeTab === "relay" ? "Global Gateway Offline" : "No Network Address"}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-2 max-w-[200px] text-center">
+                        {activeTab === "relay" ? "Start the platform and wait for global gateway connection." : "Connect your device to a local WiFi network first."}
+                      </p>
+                    </div>
+                  )}
 
-              {/* URL Display */}
-              {available && qrValue && (
-                <div className="bg-[#0B1220] border border-[#1F2937] rounded-xl p-3 mb-4 flex items-center gap-2">
-                  <ExternalLink className="w-3.5 h-3.5 text-[#6B7280] shrink-0" />
-                  <span className="text-[11px] font-mono text-[#9CA3AF] break-all flex-1 leading-relaxed">
-                    {getDisplayUrl()}
-                  </span>
-                </div>
-              )}
+                  {/* URL Display */}
+                  {available && qrValue && (
+                    <div className="bg-background border border-border rounded-xl p-4 mb-6 flex items-center gap-3">
+                      <ExternalLink className="w-4 h-4 text-muted-foreground shrink-0" />
+                      <span className="text-xs font-mono text-muted-foreground break-all flex-1 leading-relaxed selection:bg-primary/30">
+                        {getDisplayUrl()}
+                      </span>
+                    </div>
+                  )}
 
-              {/* Action Buttons */}
-              {available && qrValue && (
-                <div className="flex gap-3">
-                  <Button
-                    onClick={handleCopy}
-                    className="flex-1 h-12 rounded-xl bg-[#1F2937] hover:bg-[#374151] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors"
-                  >
-                    {copiedField === activeTab ? (
-                      <><Check className="w-4 h-4 text-[#10B981]" /> Copied!</>
-                    ) : (
-                      <><Copy className="w-4 h-4" /> Copy Link</>
-                    )}
-                  </Button>
-                  <Button
-                    onClick={handleShare}
-                    className="flex-1 h-12 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#A855F7] hover:opacity-90 text-white text-sm font-bold flex items-center justify-center gap-2 transition-opacity shadow-lg shadow-purple-500/20"
-                  >
-                    <Share2 className="w-4 h-4" /> Share
-                  </Button>
-                </div>
+                  {/* Action Buttons */}
+                  {available && qrValue && (
+                    <div className="flex gap-4">
+                      <Button
+                        onClick={handleCopy}
+                        variant="secondary"
+                        className="flex-1 h-14 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all shadow-sm bg-muted/50 hover:bg-muted text-foreground border border-transparent"
+                      >
+                        {copiedField === activeTab ? (
+                          <><Check className="w-4 h-4 text-success" /> Copied</>
+                        ) : (
+                          <><Copy className="w-4 h-4" /> Copy Link</>
+                        )}
+                      </Button>
+                      <Button
+                        onClick={handleShare}
+                        className="flex-1 h-14 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold flex items-center justify-center gap-2 transition-all shadow-xl shadow-primary/20"
+                      >
+                        <Share2 className="w-4 h-4" /> Share Access
+                      </Button>
+                    </div>
+                  )}
+                </>
               )}
 
               {/* Host Dependency Notice */}
-              <div className="mt-6 text-center">
-                <p className="text-[11px] font-medium text-[#6B7280]">
-                  Shared links work while this device remains online.
+              <div className="mt-8 text-center pt-6 border-t border-border">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Shared access is granted only while this device remains online.
                 </p>
               </div>
             </div>

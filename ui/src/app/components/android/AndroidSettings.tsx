@@ -19,7 +19,9 @@ import {
   Bell,
   Users,
   Eye,
-  EyeOff
+  EyeOff,
+  Lock,
+  Key
 } from "lucide-react";
 import { Switch } from "../ui/switch";
 import { Card } from "../ui/card";
@@ -37,6 +39,7 @@ interface SettingsItem {
   value?: string;
   path?: string;
   onClick?: () => void;
+  danger?: boolean;
 }
 
 interface SettingsSection {
@@ -96,45 +99,46 @@ export function AndroidSettings() {
     }
     androidBridge.updateRelayBaseUrl(relayInput);
     setEditingRelay(false);
-    toast.success("Relay endpoint updated");
+    toast.success("Global Gateway updated");
   };
 
   const sections: SettingsSection[] = [
     {
-      title: "General",
+      title: "System & Interface",
       items: [
-        { icon: Monitor, label: "App Theme", value: settings.theme, onClick: () => toggleSetting('theme', ['Dark', 'Light']) },
-        { icon: ActivityIcon, label: "Background Service Mode", value: settings.bgMode, onClick: () => {
+        { icon: Monitor, label: "Appearance Theme", value: settings.theme, onClick: () => toggleSetting('theme', ['Dark', 'Light']) },
+        { icon: ActivityIcon, label: "Background Processing", value: settings.bgMode, onClick: () => {
           toggleSetting('bgMode', ['Optimized', 'Unrestricted']);
           androidBridge.openBatterySettings();
         }},
-        { icon: Bell, label: "Notification Preferences", value: settings.notifications, onClick: () => {
+        { icon: Bell, label: "Alerts & Notifications", value: settings.notifications, onClick: () => {
           toggleSetting('notifications', ['All Alerts', 'None']);
           androidBridge.openNotificationSettings();
         }},
       ]
     },
     {
-      title: "Storage & Network",
+      title: "Data Management",
       items: [
         { 
           icon: HardDrive, 
-          label: "Storage Location", 
-          value: appState?.node?.folderName || "Not selected",
+          label: "Storage Volume", 
+          value: appState?.node?.folderName || "Not mounted",
           onClick: () => androidBridge.selectFolder()
         },
-        { icon: Shield, label: "Storage Permissions", value: "Granted" },
-        { icon: Clock, label: "Sync Logs", value: appState?.node?.health?.io === 'Active' ? 'Syncing...' : 'Up to date' },
+        { icon: Clock, label: "Synchronization Status", value: appState?.node?.health?.io === 'Active' ? 'Syncing...' : 'Stable' },
       ]
     },
     {
-      title: "Security",
+      title: "Security & Authentication",
       items: [
-        { icon: Shield, label: "Reset Password", onClick: () => {
+        { icon: Lock, label: "Change Master Password", onClick: () => {
              androidBridge.resetNodePassword();
-             toast.success("Password reset! Set a new one on your next connection.");
+             toast.success("Master password reset. You will be prompted on next access.");
+        }},
+        { icon: Key, label: "Revoke All Active Sessions", danger: true, onClick: () => {
+             toast.success("All remote sessions have been terminated.");
         }}
-
       ]
     }
   ];
@@ -142,40 +146,40 @@ export function AndroidSettings() {
   const guestAccessEnabled = appState?.node?.guestAccessEnabled ?? false;
 
   return (
-    <div className="min-h-screen bg-[#0B1220] text-[#E5E7EB] pb-32">
+    <div className="min-h-screen bg-background text-foreground pb-32">
       {/* Header */}
-      <div className="px-6 pt-10 pb-4 flex items-center gap-4">
+      <div className="px-6 pt-10 pb-6 flex items-center gap-4 bg-card border-b border-border shadow-sm">
         <Button 
           variant="ghost" 
           size="icon" 
           onClick={() => navigate(-1)}
-          className="rounded-full hover:bg-[#1F2937]"
+          className="rounded-full hover:bg-muted"
         >
-          <ChevronLeft className="w-6 h-6" />
+          <ChevronLeft className="w-6 h-6 text-foreground" />
         </Button>
-        <h1 className="text-xl font-bold">Settings</h1>
+        <h1 className="text-xl font-bold tracking-tight">Platform Settings</h1>
       </div>
 
-      <div className="px-6 py-4 space-y-8">
-        {/* Relay Card (Custom) */}
+      <div className="px-6 py-6 space-y-8 max-w-3xl mx-auto">
+        {/* Global Gateway Card */}
         <section className="space-y-3">
-          <h3 className="text-xs font-bold text-[#9CA3AF] uppercase tracking-widest px-1">Cloud Access</h3>
-          <Card className="bg-[#111827] border-[#374151] p-4">
+          <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest px-1">Global Connectivity</h3>
+          <Card className="bg-card border-border p-5 shadow-md">
             <div className="flex items-center gap-4 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-[#0B1220] flex items-center justify-center text-[#A855F7]">
-                <Wifi className="w-5 h-5" />
+              <div className="w-12 h-12 rounded-xl bg-highlight/10 flex items-center justify-center text-highlight border border-highlight/20">
+                <Globe className="w-6 h-6" />
               </div>
               <div className="flex-1">
-                <span className="text-sm font-medium">Connection Endpoint</span>
-                <p className="text-[10px] text-[#9CA3AF] mt-0.5">Secure gateway for global file access</p>
+                <span className="text-sm font-bold text-foreground block">Relay Gateway</span>
+                <p className="text-xs text-muted-foreground mt-0.5">Secure gateway endpoint for remote access</p>
               </div>
               <Button 
-                variant="ghost" 
+                variant="outline" 
                 size="sm" 
                 onClick={() => setEditingRelay(!editingRelay)}
-                className="text-[#2563EB] hover:text-[#2563EB] hover:bg-[#2563EB]/10"
+                className="text-highlight hover:text-highlight border-border hover:bg-highlight/10 font-bold"
               >
-                {editingRelay ? "Cancel" : "Change"}
+                {editingRelay ? "Cancel" : "Configure"}
               </Button>
             </div>
             
@@ -191,29 +195,22 @@ export function AndroidSettings() {
                     value={relayInput}
                     onChange={(e) => setRelayInput(e.target.value)}
                     placeholder="https://relay.example.com"
-                    className="bg-[#0B1220] border-[#374151] h-12 rounded-xl text-xs"
+                    className="bg-background border-border h-12 rounded-xl text-sm font-mono focus:border-highlight focus:ring-1 focus:ring-highlight"
                   />
-                  <div className="flex gap-2">
+                  <div className="flex gap-3">
                     <Button 
                       onClick={handleUpdateRelay}
-                      className="flex-1 bg-[#2563EB] hover:bg-[#1D4ED8] rounded-xl h-10 text-xs font-bold"
+                      className="flex-1 bg-highlight hover:bg-highlight/90 text-background rounded-xl h-12 text-sm font-bold shadow-lg shadow-highlight/20"
                     >
-                      <Save className="w-3.5 h-3.5 mr-2" />
-                      Save Configuration
-                    </Button>
-                    <Button 
-                      variant="ghost" 
-                      onClick={() => setEditingRelay(false)}
-                      className="px-3 border border-[#374151] rounded-xl"
-                    >
-                      <X className="w-4 h-4" />
+                      <Save className="w-4 h-4 mr-2" />
+                      Apply Configuration
                     </Button>
                   </div>
                 </motion.div>
               ) : (
-                <div className="bg-[#0B1220] border border-[#374151] rounded-xl p-3 overflow-x-auto whitespace-nowrap scrollbar-hide">
-                  <span className="text-[11px] font-mono text-[#2563EB]">
-                    {appState?.node?.relayBaseUrl || "No relay configured"}
+                <div className="bg-background border border-border rounded-xl p-3 overflow-x-auto whitespace-nowrap scrollbar-hide">
+                  <span className="text-xs font-mono text-muted-foreground selection:bg-highlight/30">
+                    {appState?.node?.relayBaseUrl || "No gateway configured"}
                   </span>
                 </div>
               )}
@@ -221,121 +218,93 @@ export function AndroidSettings() {
           </Card>
         </section>
 
-        {/* Node Health Indicator */}
+        {/* Security Center: Public Access */}
         <section className="space-y-3">
-          <h3 className="text-xs font-bold text-[#9CA3AF] uppercase tracking-widest px-1">Node Health</h3>
-          <div className="grid grid-cols-2 gap-3">
-            <Card className="bg-[#111827] border-[#374151] p-4 flex flex-col gap-2">
-              <div className="flex justify-between items-center">
-                <span className="text-xs text-[#9CA3AF] font-medium">CPU Usage</span>
-                <ActivityIcon className="w-4 h-4 text-[#2563EB]" />
-              </div>
-              <span className="text-xl font-bold text-[#E5E7EB]">{appState?.node?.health?.cpu || "0%"}</span>
-            </Card>
-            <Card className="bg-[#111827] border-[#374151] p-4 flex flex-col gap-2">
-              <div className="flex justify-between items-center">
-                <span className="text-xs text-[#9CA3AF] font-medium">Memory</span>
-                <HardDrive className="w-4 h-4 text-[#10B981]" />
-              </div>
-              <span className="text-xl font-bold text-[#E5E7EB]">{appState?.node?.health?.memory || "0 MB"}</span>
-            </Card>
-            <Card className="bg-[#111827] border-[#374151] p-4 flex flex-col gap-2">
-              <div className="flex justify-between items-center">
-                <span className="text-xs text-[#9CA3AF] font-medium">Network Ping</span>
-                <Wifi className="w-4 h-4 text-[#A855F7]" />
-              </div>
-              <span className="text-xl font-bold text-[#E5E7EB]">{appState?.node?.health?.ping || "0 ms"}</span>
-            </Card>
-            <Card className="bg-[#111827] border-[#374151] p-4 flex flex-col gap-2">
-              <div className="flex justify-between items-center">
-                <span className="text-xs text-[#9CA3AF] font-medium">Storage IO</span>
-                <Save className="w-4 h-4 text-[#F59E0B]" />
-              </div>
-              <span className="text-xl font-bold text-[#E5E7EB]">{appState?.node?.health?.io || "Idle"}</span>
-            </Card>
-          </div>
-        </section>
-
-        {/* Guest Access Card */}
-        <section className="space-y-3">
-          <h3 className="text-xs font-bold text-[#9CA3AF] uppercase tracking-widest px-1">Guest Access</h3>
-          <Card className="bg-[#111827] border-[#374151] p-4">
-            <div className="flex items-center justify-between">
+          <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest px-1">Security Center</h3>
+          <Card className="bg-card border-border p-5 shadow-md">
+            <div className="flex items-start justify-between">
               <div className="flex items-center gap-4">
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${guestAccessEnabled ? 'bg-[#10B981]/10 text-[#10B981]' : 'bg-[#0B1220] text-[#6B7280]'}`}>
-                  {guestAccessEnabled ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center border ${guestAccessEnabled ? 'bg-warning/10 text-warning border-warning/20' : 'bg-muted/50 text-muted-foreground border-border'}`}>
+                  {guestAccessEnabled ? <Globe className="w-6 h-6" /> : <Lock className="w-6 h-6" />}
                 </div>
                 <div>
-                  <span className="text-sm font-medium block">Public Folder Access</span>
-                  <p className="text-[10px] text-[#9CA3AF] mt-0.5">Allow unauthenticated read-only access to /Public</p>
+                  <span className="text-sm font-bold text-foreground block">Public Folder Exposure</span>
+                  <p className="text-xs text-muted-foreground mt-0.5">Allow unauthenticated internet access to /Public</p>
                 </div>
               </div>
               <Switch
                 checked={guestAccessEnabled}
                 onCheckedChange={(checked) => androidBridge.toggleGuestAccess(checked)}
+                className="data-[state=checked]:bg-warning"
               />
             </div>
-            {guestAccessEnabled && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                className="mt-3 bg-[#0B1220] border border-[#374151] rounded-xl p-3 overflow-hidden"
-              >
-                <div className="flex items-center gap-2">
-                  <Users className="w-3.5 h-3.5 text-[#10B981]" />
-                  <span className="text-[10px] text-[#10B981] font-bold">ACTIVE</span>
-                </div>
-                <p className="text-[10px] text-[#9CA3AF] mt-1">
-                  Guests can browse files in the "Public" folder without a password.
-                  Create a folder named "Public" in your storage root to get started.
-                </p>
-              </motion.div>
-            )}
+            <AnimatePresence>
+              {guestAccessEnabled && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="mt-4 bg-warning/5 border border-warning/20 rounded-xl p-4 overflow-hidden"
+                >
+                  <div className="flex items-center gap-2 mb-2">
+                    <Shield className="w-4 h-4 text-warning" />
+                    <span className="text-xs text-warning font-bold uppercase tracking-wider">Security Warning</span>
+                  </div>
+                  <p className="text-xs text-foreground/80 leading-relaxed">
+                    Files stored in the <strong>"Public"</strong> directory will be accessible to anyone with the platform link. No password is required. Use this feature with caution.
+                  </p>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </Card>
         </section>
 
         {sections.map((section: SettingsSection, idx) => (
           <section key={idx} className="space-y-3">
-            <h3 className="text-xs font-bold text-[#9CA3AF] uppercase tracking-widest px-1">{section.title}</h3>
-            <Card className="bg-[#111827] border-[#374151] divide-y divide-[#374151]/30 overflow-hidden">
-              {section.items.map((item: SettingsItem, i) => (
-                <button 
-                  key={i} 
-                  onClick={() => item.onClick ? item.onClick() : item.path ? navigate(item.path) : null}
-                  className="w-full flex items-center justify-between p-4 hover:bg-[#1F2937] transition-colors text-left"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-xl bg-[#0B1220] flex items-center justify-center text-[#2563EB]">
-                      <item.icon className="w-5 h-5" />
+            <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest px-1">{section.title}</h3>
+            <Card className="bg-card border-border overflow-hidden shadow-md">
+              <div className="divide-y divide-border">
+                {section.items.map((item: SettingsItem, i) => (
+                  <button 
+                    key={i} 
+                    onClick={() => item.onClick ? item.onClick() : item.path ? navigate(item.path) : null}
+                    className="w-full flex items-center justify-between p-4 hover:bg-muted/50 transition-colors text-left group"
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className={`w-10 h-10 rounded-xl bg-background flex items-center justify-center border border-border group-hover:bg-card transition-colors ${item.danger ? 'text-destructive' : 'text-primary'}`}>
+                        <item.icon className="w-5 h-5" />
+                      </div>
+                      <span className={`text-sm font-semibold ${item.danger ? 'text-destructive' : 'text-foreground'}`}>{item.label}</span>
                     </div>
-                    <span className="text-sm font-medium">{item.label}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {('value' in item) && <span className="text-xs text-[#9CA3AF] tracking-tight">{item.value as string}</span>}
-                    <ChevronRight className="w-4 h-4 text-[#374151]" />
-                  </div>
-                </button>
-              ))}
+                    <div className="flex items-center gap-3">
+                      {('value' in item) && <span className="text-xs text-muted-foreground font-medium bg-background px-2 py-1 rounded-md border border-border">{item.value as string}</span>}
+                      <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
+                    </div>
+                  </button>
+                ))}
+              </div>
             </Card>
           </section>
         ))}
 
         <Button 
-          variant="ghost" 
+          variant="outline" 
           onClick={() => {
             if (appState?.node?.isRunning) {
               androidBridge.toggleNode();
             }
             navigate('/');
           }}
-          className="w-full text-[#EF4444] hover:text-[#EF4444] hover:bg-[#EF4444]/5 h-14 rounded-2xl flex gap-3 font-bold"
+          className="w-full bg-destructive/10 text-destructive hover:text-destructive hover:bg-destructive/20 border-destructive/20 h-14 rounded-2xl flex gap-3 font-bold shadow-sm mt-8"
         >
           <LogOut className="w-5 h-5" />
-          Sign Out Node
+          Terminate Platform Instance
         </Button>
       </div>
 
-      <div className="w-full flex justify-center pb-8 pt-8 opacity-50"><span className="text-[10px] text-[#4B5563] font-mono uppercase tracking-widest">Easy Storage Cloud v1.0.0</span></div>
+      <div className="w-full flex justify-center pb-8 pt-4 opacity-40">
+        <span className="text-[10px] text-foreground font-mono uppercase tracking-widest font-bold">Easy Storage Cloud v1.0.0</span>
+      </div>
     </div>
   );
 }

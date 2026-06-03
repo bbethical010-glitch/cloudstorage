@@ -87,8 +87,9 @@ import { DeleteConfirmModal, BulkActionModal } from "./console/ConsoleModals";
 import { TopBar } from "./layout/TopBar";
 import { SideNav } from "./layout/SideNav";
 import { AnimatedFolder, SquareLoader } from "../shared/UIUtils";
-import { FileTable } from "../shared/FileTable";
-import { FileGrid } from "../shared/FileGrid";
+import { FileTable } from "./console/FileTable";
+import { FileGrid } from "./console/FileGrid";
+import { Skeleton } from "../ui/skeleton";
 import { FileNode } from "./console/types";
 import "../../../styles/console.css";
 import "../../../styles/animated-inputs.css";
@@ -697,7 +698,7 @@ export function WebConsole() {
   const nodeStatus = useMemo(() => {
     if (isNodeOffline) {
       return {
-        label: "Node Offline",
+        label: "Platform Offline",
         className: "is-offline",
       };
     }
@@ -710,19 +711,19 @@ export function WebConsole() {
     }
 
     return {
-      label: "Node Online",
+      label: "Platform Online",
       className: "is-online",
     };
   }, [isNodeOffline, p2pState]);
 
   const getFileIcon = (fileName: string, isDirectory: boolean, className = "w-4 h-4") => {
-    if (isDirectory) return <Folder className={`${className} text-[#2563EB] fill-[#2563EB]/10`} />;
+    if (isDirectory) return <Folder className={`${className} text-[var(--primary)] fill-[var(--primary)]/10`} />;
     const ext = fileName.split('.').pop()?.toLowerCase() || '';
     if (['png', 'jpg', 'jpeg', 'gif', 'svg'].includes(ext)) return <ImageIcon className={`${className} text-[#A855F7]`} />;
-    if (['mp4', 'mov', 'avi'].includes(ext)) return <Film className={`${className} text-[#F59E0B]`} />;
+    if (['mp4', 'mov', 'avi'].includes(ext)) return <Film className={`${className} text-[var(--warning)]`} />;
     if (['mp3', 'wav'].includes(ext)) return <Music className={`${className} text-[#EC4899]`} />;
     if (['zip', 'rar', 'tar', 'gz'].includes(ext)) return <Archive className={`${className} text-[#6366F1]`} />;
-    return <FileText className={`${className} text-[#9CA3AF]`} />;
+    return <FileText className={`${className} text-[var(--muted-foreground)]`} />;
   };
 
   const formatSize = (bytes: number | undefined) => {
@@ -1188,7 +1189,7 @@ export function WebConsole() {
         setAuthError(data.error || "Authentication failed");
       }
     } catch {
-      setAuthError("Network error. Is the node online?");
+      setAuthError("Network error. Is the platform online?");
     }
   };
 
@@ -1271,20 +1272,20 @@ export function WebConsole() {
             }}
           >
             <div className="relative mb-8 h-32 flex items-center justify-center">
-              <SquareLoader size="lg" color="#22C55E" />
+              <SquareLoader size="lg" color="var(--success)" />
             </div>
             <h1 className="text-3xl font-bold mb-3 tracking-tight text-white">
               {isCheckingAuth ? 'Securing Bridge Connection...' :
-                p2pState === 'connecting' ? 'Initializing Node Stack...' :
+                p2pState === 'connecting' ? 'Initializing Platform Stack...' :
                   p2pState === 'signaling' ? 'Negotiating Handshake...' :
-                    p2pState === 'ice-gathering' ? 'Gathering Network Nodes...' :
+                    p2pState === 'ice-gathering' ? 'Gathering Network Paths...' :
                       p2pState === 'dc-opening' ? 'Opening Secure Bridge...' :
                         p2pState === 'connected' ? 'Finalizing Bridge...' :
                           'Establishing Secure Connection...'}
             </h1>
-            <p className="text-sm text-[#9CA3AF] max-w-sm mx-auto leading-relaxed">
+            <p className="text-sm text-[var(--muted-foreground)] max-w-sm mx-auto leading-relaxed">
               {isCheckingAuth
-                ? 'Verifying node credentials and establishing a secure signaling channel.'
+                ? 'Verifying platform credentials and establishing a secure signaling channel.'
                 : 'Creating a direct peer-to-peer connection for fast, private file transfers.'}
             </p>
             <div className="mt-8 flex items-center gap-2 px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-full">
@@ -1317,14 +1318,14 @@ export function WebConsole() {
           >
             <div className="w-full max-w-sm px-6">
               <div className="flex justify-center mb-8">
-                <div className="w-16 h-16 bg-gradient-to-br from-[#2563EB] to-[#A855F7] rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
+                <div className="w-16 h-16 bg-gradient-to-br from-[var(--primary)] to-[#A855F7] rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
                   <Cloud className="w-8 h-8 text-white" />
                 </div>
               </div>
               <h2 className="text-2xl font-bold text-center text-white mb-2">
-                {authMode === 'signup' ? 'Claim Your Node' : 'Node Locked'}
+                {authMode === 'signup' ? 'Claim Your Platform' : 'Platform Locked'}
               </h2>
-              <p className="text-center text-[#9CA3AF] mb-8 text-xs leading-relaxed">
+              <p className="text-center text-[var(--muted-foreground)] mb-8 text-xs leading-relaxed">
                 {authMode === 'signup'
                   ? 'Register credentials directly onto your physical Android device to secure this bridge.'
                   : 'Authenticate to access your synchronized files.'}
@@ -1355,7 +1356,7 @@ export function WebConsole() {
                     autoComplete="current-password"
                   />
                   <label>
-                    {(authMode === 'signup' ? "Create Passkey" : "Node Passkey").split('').map((char, index) => (
+                    {(authMode === 'signup' ? "Create Passkey" : "Platform Passkey").split('').map((char, index) => (
                       <span key={index} style={{ transitionDelay: `${index * 30}ms` }}>{char}</span>
                     ))}
                   </label>
@@ -1393,16 +1394,16 @@ export function WebConsole() {
           >
             <div className="w-full max-w-sm px-6">
               <div className="flex justify-center mb-8">
-                <div className="w-16 h-16 bg-[#2563EB] rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
+                <div className="w-16 h-16 bg-[var(--primary)] rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
                   <Cloud className="w-8 h-8 text-white" />
                 </div>
               </div>
               <h2 className="text-2xl font-bold text-center text-white mb-2">You've been invited to a vault</h2>
-              <p className="text-center text-[#9CA3AF] mb-6 text-xs leading-relaxed">
+              <p className="text-center text-[var(--muted-foreground)] mb-6 text-xs leading-relaxed">
                 This invitation grants you {inviteRolePreview[0] + inviteRolePreview.slice(1).toLowerCase()} access
               </p>
 
-              <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-4 mb-5">
+              <div className="rounded-xl border border-[var(--muted)] bg-[var(--card)] p-4 mb-5">
                 <div className="text-xs font-bold text-white mb-3">{inviteRolePreview} permissions</div>
                 <div className="flex flex-wrap gap-2">
                   {['BROWSE', 'DOWNLOAD', 'UPLOAD', 'CREATE_FOLDER', 'RENAME', 'DELETE'].map(permission => {
@@ -1415,7 +1416,7 @@ export function WebConsole() {
                     return (
                       <span
                         key={permission}
-                        className={`text-[11px] rounded-full px-2 py-1 ${allowed ? 'bg-[#2563EB] text-white' : 'bg-[#1F2937] text-[#7C8798] line-through'}`}
+                        className={`text-[11px] rounded-full px-2 py-1 ${allowed ? 'bg-[var(--primary)] text-white' : 'bg-[var(--muted)] text-[var(--muted-foreground)] line-through'}`}
                       >
                         {permission.toLowerCase().replace('_', ' ')}
                       </span>
@@ -1429,7 +1430,7 @@ export function WebConsole() {
                   value={inviteDisplayName}
                   onChange={(e) => setInviteDisplayName(e.target.value)}
                   placeholder="Your name"
-                  className="bg-[#0B1220] border-[#374151] text-white"
+                  className="bg-[var(--background)] border-[var(--muted)] text-white"
                 />
                 {inviteError && <div className="text-red-400 text-xs font-medium text-center bg-red-500/10 py-2 rounded-lg">{inviteError}</div>}
                 <button type="submit" className="w-full launch-node-btn mt-2">
@@ -1514,7 +1515,7 @@ export function WebConsole() {
               </aside>
             </Panel>
             
-            <PanelResizeHandle className="w-1 bg-transparent hover:bg-[#374151] active:bg-[#3B82F6] transition-colors cursor-col-resize hidden md:block" />
+            <PanelResizeHandle className="w-1 bg-transparent hover:bg-[var(--muted)] active:bg-[var(--primary)] transition-colors cursor-col-resize hidden md:block" />
 
             {/* ═══════════ CENTER FILE PANEL — resizable ═══════════ */}
             <Panel defaultSize={60} minSize={40}>
@@ -1563,10 +1564,10 @@ export function WebConsole() {
               {isDragging && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="drag-overlay">
                   <div style={{ width: 56, height: 56, background: "rgba(37,99,235,0.15)", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 16 }}>
-                    <Upload className="w-7 h-7 text-[#2563EB]" style={{ animation: "bounce 1s infinite" }} />
+                    <Upload className="w-7 h-7 text-[var(--primary)]" style={{ animation: "bounce 1s infinite" }} />
                   </div>
                   <h2 style={{ fontSize: 22, fontWeight: 700, color: "white" }}>Drop files here</h2>
-                  <p style={{ fontSize: 13, color: "#7C8798", marginTop: 6 }}>Upload to {currentPath ? `/${currentPath}` : "Drive root"}</p>
+                  <p style={{ fontSize: 13, color: "var(--muted-foreground)", marginTop: 6 }}>Upload to {currentPath ? `/${currentPath}` : "Drive root"}</p>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -1627,12 +1628,12 @@ export function WebConsole() {
                   </h2>
                   <p style={{
                     fontSize: 14,
-                    color: "#94A3B8",
+                    color: "var(--muted-foreground)",
                     lineHeight: 1.6,
                     marginBottom: 32,
                     fontFamily: "Inter, sans-serif"
                   }}>
-                    The encrypted bridge to node <span className="text-emerald-400 font-mono font-bold">{shareCode}</span> is currently in standby.
+                    The encrypted bridge to platform <span className="text-emerald-400 font-mono font-bold">{shareCode}</span> is currently in standby.
                     Launch the <span className="text-white font-semibold">Easy Storage</span> app on your mobile device to establish a direct connection.
                   </p>
                 </div>
@@ -1641,7 +1642,7 @@ export function WebConsole() {
                   <button
                     className="launch-node-btn"
                     onClick={() => refreshNodeStatus()}
-                    style={{ background: "#10B981", boxShadow: "0 0 20px rgba(16, 185, 129, 0.2)" }}
+                    style={{ background: "var(--success)", boxShadow: "0 0 20px rgba(16, 185, 129, 0.2)" }}
                   >
                     <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} />
                     <span>Establish Handshake</span>
@@ -1668,7 +1669,7 @@ export function WebConsole() {
                   <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                   <span style={{
                     fontSize: 10,
-                    color: "#10B981",
+                    color: "var(--success)",
                     textTransform: "uppercase",
                     letterSpacing: "0.1em",
                     fontWeight: 700
@@ -1688,27 +1689,27 @@ export function WebConsole() {
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              borderBottom: "1px solid #1C2035",
+              borderBottom: "1px solid var(--border)",
               flexShrink: 0,
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 {currentPath && (
-                  <button onClick={navigateUp} style={{ background: "none", border: "none", color: "#7C8798", cursor: "pointer", padding: 4, borderRadius: 4, display: "flex" }}>
+                  <button onClick={navigateUp} style={{ background: "none", border: "none", color: "var(--muted-foreground)", cursor: "pointer", padding: 4, borderRadius: 4, display: "flex" }}>
                     <ChevronUp className="w-4 h-4" />
                   </button>
                 )}
-                <h2 style={{ fontSize: "18px", fontWeight: 600, color: "#E2E5F0", fontFamily: "Inter, sans-serif" }}>{activeTab}</h2>
+                <h2 style={{ fontSize: "18px", fontWeight: 600, color: "var(--foreground)", fontFamily: "Inter, sans-serif" }}>{activeTab}</h2>
               </div>
               <span
                 style={{
                   fontSize: "11px",
                   padding: "2px 8px",
                   background: "#141720",
-                  border: "1px solid #1C2035",
+                  border: "1px solid var(--border)",
                   borderRadius: "12px",
-                  color: "#7A8099",
+                  color: "var(--muted-foreground)",
                   fontFamily: "JetBrains Mono, monospace",
                 }}
               >
@@ -1728,7 +1729,7 @@ export function WebConsole() {
                 className="topbar-icon-btn"
                 onClick={() => loadFiles(currentPath)}
                 disabled={isRefreshing || isNodeOffline}
-                style={{ width: "32px", height: "32px", border: "1px solid #1C2035", background: "#161B26", borderRadius: "8px" }}
+                style={{ width: "32px", height: "32px", border: "1px solid var(--border)", background: "var(--muted)", borderRadius: "8px" }}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
               </button>
@@ -1736,14 +1737,14 @@ export function WebConsole() {
           </div>
 
           {/* Error message */}
-          {filesError && <div style={{ margin: "8px 16px", padding: "10px 14px", borderRadius: 8, background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", fontSize: 13, color: "#f87171" }}>{filesError}</div>}
+          {filesError && <div style={{ margin: "8px 16px", padding: "10px 14px", borderRadius: 8, background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", fontSize: 13, color: "var(--destructive)" }}>{filesError}</div>}
 
           {/* File content area */}
           <div className="file-table-body-wrap">
             {isRefreshing && files.length === 0 ? (
-              <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
                 {[1, 2, 3, 4, 5].map((i) => (
-                  <div key={i} className="skeleton-row" />
+                  <Skeleton key={i} className="w-full h-12 rounded-lg" />
                 ))}
               </div>
             ) : filteredAndSortedFiles.length === 0 && !isRefreshing ? (
@@ -1793,7 +1794,7 @@ export function WebConsole() {
 
             </Panel>
 
-            <PanelResizeHandle className="w-1 bg-transparent hover:bg-[#374151] active:bg-[#3B82F6] transition-colors cursor-col-resize hidden md:block" />
+            <PanelResizeHandle className="w-1 bg-transparent hover:bg-[var(--muted)] active:bg-[var(--primary)] transition-colors cursor-col-resize hidden md:block" />
 
             {/* ═══════════ RIGHT PREVIEW PANEL — resizable ═══════════ */}
             <Panel defaultSize={20} minSize={15} maxSize={35} className="hidden md:block">
@@ -1838,7 +1839,7 @@ export function WebConsole() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: '100%' }}
                 transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-                className="fixed inset-0 z-50 bg-[#0B1220] md:hidden"
+                className="fixed inset-0 z-50 bg-[var(--background)] md:hidden"
               >
                 <PreviewModal
                   selectedFile={selectedFile}
@@ -1882,13 +1883,13 @@ export function WebConsole() {
       <AnimatePresence>
         {selectedFiles.size > 0 && (
           <motion.div initial={{ opacity: 0, y: 50, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 50, scale: 0.95 }} className="bulk-bar" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, paddingRight: 8, borderRight: "1px solid #374151" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, paddingRight: 8, borderRight: "1px solid var(--muted)" }}>
               <div
                 style={{
                   width: 24,
                   height: 24,
                   borderRadius: "50%",
-                  background: "#2563EB",
+                  background: "var(--primary)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -1902,11 +1903,11 @@ export function WebConsole() {
               <span style={{ fontSize: 13, fontWeight: 500, color: "white" }}>{selectedFiles.size === 1 ? "item" : "items"}</span>
             </div>
             <div style={{ display: "flex", gap: 4 }}>
-              <Button variant="ghost" className="h-9 hover:bg-[#374151] hover:text-white text-[#E5E7EB]" onClick={handleBulkDownload}>
+              <Button variant="ghost" className="h-9 hover:bg-[var(--muted)] hover:text-white text-[var(--foreground)]" onClick={handleBulkDownload}>
                 <Download className="w-4 h-4 mr-2" /> Download
               </Button>
               {permissions.canRename && (
-                <Button variant="ghost" className="h-9 hover:bg-[#374151] hover:text-white text-[#E5E7EB]" onClick={handleBulkMove}>
+                <Button variant="ghost" className="h-9 hover:bg-[var(--muted)] hover:text-white text-[var(--foreground)]" onClick={handleBulkMove}>
                   <Move className="w-4 h-4 mr-2" /> Move
                 </Button>
               )}
@@ -1916,7 +1917,7 @@ export function WebConsole() {
                 </Button>
               )}
             </div>
-            <Button variant="ghost" size="icon" className="h-9 w-9 hover:bg-[#374151] text-[#9CA3AF]" onClick={clearSelection}>
+            <Button variant="ghost" size="icon" className="h-9 w-9 hover:bg-[var(--muted)] text-[var(--muted-foreground)]" onClick={clearSelection}>
               <X className="w-4 h-4" />
             </Button>
           </motion.div>
@@ -1939,11 +1940,11 @@ export function WebConsole() {
               }}
             >
               {uploadStatus === "success" ? (
-                <Check className="w-5 h-5 text-[#10B981]" />
+                <Check className="w-5 h-5 text-[var(--success)]" />
               ) : uploadStatus === "error" ? (
-                <AlertCircle className="w-5 h-5 text-[#EF4444]" />
+                <AlertCircle className="w-5 h-5 text-[var(--destructive)]" />
               ) : (
-                <Upload className="w-5 h-5 text-[#2563EB]" style={{ animation: "bounce 1s infinite" }} />
+                <Upload className="w-5 h-5 text-[var(--primary)]" style={{ animation: "bounce 1s infinite" }} />
               )}
             </div>
             <div style={{ flex: 1 }}>
@@ -1960,9 +1961,9 @@ export function WebConsole() {
                   {uploadStatus === 'extracting' ? '...' : `${uploadProgress}%`}
                 </span>
               </div>
-              <Progress value={uploadProgress} className={`h-1 bg-[#0B1220] ${uploadStatus === "success" ? "[&>div]:bg-[#10B981]" : uploadStatus === "error" ? "[&>div]:bg-[#EF4444]" : "[&>div]:bg-[#2563EB]"}`} />
+              <Progress value={uploadProgress} className={`h-1 bg-[var(--background)] ${uploadStatus === "success" ? "[&>div]:bg-[var(--success)]" : uploadStatus === "error" ? "[&>div]:bg-[var(--destructive)]" : "[&>div]:bg-[var(--primary)]"}`} />
               {uploadStatus === "success" && (
-                <button onClick={() => useUploadStore.getState().resetUpload()} style={{ fontSize: 10, color: "#7C8798", marginTop: 6, background: "none", border: "none", cursor: "pointer", textDecoration: "underline" }}>
+                <button onClick={() => useUploadStore.getState().resetUpload()} style={{ fontSize: 10, color: "var(--muted-foreground)", marginTop: 6, background: "none", border: "none", cursor: "pointer", textDecoration: "underline" }}>
                   Dismiss
                 </button>
               )}
@@ -2006,15 +2007,15 @@ export function WebConsole() {
         {showShareModal && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
             <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}>
-              <Card className="w-full max-w-sm bg-[#111827] border-[#374151] p-6 shadow-2xl">
+              <Card className="w-full max-w-sm bg-[var(--card)] border-[var(--muted)] p-6 shadow-2xl">
                 <h3 className="text-xl font-bold text-white mb-2">Share Link</h3>
-                <p className="text-xs text-[#9CA3AF] mb-6">Configure access controls for this link.</p>
+                <p className="text-xs text-[var(--muted-foreground)] mb-6">Configure access controls for this link.</p>
                 <div className="space-y-4 mb-6">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium text-white">Read-Only</span>
                     <button
                       onClick={() => setShareConfig({ ...shareConfig, readOnly: !shareConfig.readOnly })}
-                      className={`w-10 h-6 rounded-full transition-colors ${shareConfig.readOnly ? "bg-[#2563EB]" : "bg-[#374151]"} relative`}
+                      className={`w-10 h-6 rounded-full transition-colors ${shareConfig.readOnly ? "bg-[var(--primary)]" : "bg-[var(--muted)]"} relative`}
                     >
                       <span className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${shareConfig.readOnly ? "left-5" : "left-1"}`} />
                     </button>
@@ -2024,7 +2025,7 @@ export function WebConsole() {
                     <select
                       value={shareConfig.expiry}
                       onChange={(e) => setShareConfig({ ...shareConfig, expiry: e.target.value })}
-                      className="bg-[#0B1220] border border-[#374151] rounded-lg text-sm text-white px-3 py-1.5 outline-none"
+                      className="bg-[var(--background)] border border-[var(--muted)] rounded-lg text-sm text-white px-3 py-1.5 outline-none"
                     >
                       <option value="1h">1 Hour</option>
                       <option value="24h">24 Hours</option>

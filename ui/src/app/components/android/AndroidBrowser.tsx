@@ -384,9 +384,9 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
             <div className="w-20 h-20 bg-[#111827] border border-[#374151] rounded-full flex items-center justify-center mb-6 shadow-inner">
               <AlertCircle className="w-10 h-10 text-[#374151]" />
             </div>
-            <h3 className="text-xl font-bold">Node Disconnected</h3>
+            <h3 className="text-xl font-bold">Platform Disconnected</h3>
             <p className="text-xs text-[#9CA3AF] mt-3 leading-relaxed">
-              The storage node is currently offline. <br /> Start it from the dashboard to access files.
+              The storage platform is currently offline. <br /> Start it from the dashboard to access files.
             </p>
             <Link to="/">
               <Button className="mt-8 rounded-xl h-12 bg-[#1F2937] hover:bg-[#374151] px-8">Return to Dashboard</Button>
