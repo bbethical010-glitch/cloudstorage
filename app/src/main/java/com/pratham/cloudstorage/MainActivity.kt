@@ -613,7 +613,11 @@ class MainActivity : ComponentActivity() {
             }
 
             val statusCode = connection.responseCode
-            val input = if (statusCode >= 400) connection.errorStream else connection.inputStream
+            val input = if (statusCode >= 400) {
+                val errorBytes = connection.errorStream?.readBytes() ?: ByteArray(0)
+                android.util.Log.e("WebViewDebug", "Local API returned $statusCode for ${request.url}. Body: ${String(errorBytes)}")
+                ByteArrayInputStream(errorBytes)
+            } else connection.inputStream
             val headers = connection.headerFields
                 .filterKeys { it != null }
                 .mapValues { (_, values) -> values.joinToString(",") }

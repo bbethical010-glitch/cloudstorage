@@ -189,8 +189,7 @@ export function WebConsole() {
     if (queryCode) return queryCode.toUpperCase();
 
     const path = window.location.pathname;
-    
-    const pattern = /(?:node|console|admin|viewer|manager|contributor)\/([A-Z0-9]{5,20})/i;
+    const pattern = /(?:node|console|admin|viewer|manager|contributor|owner)\/([A-Z0-9]{5,20})/i;
     const pathMatch = path.match(pattern);
     const hashMatch = hashStr.match(pattern);
 
@@ -208,7 +207,7 @@ export function WebConsole() {
 
   const isLocalSession = useMemo(() => {
     const host = window.location.hostname;
-    return host === 'localhost' || host === '127.0.0.1' || /^10\./.test(host) || /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host) || /^192\.168\./.test(host);
+    return host === 'app.local.cloud' || host === 'localhost' || host === '127.0.0.1' || /^10\./.test(host) || /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host) || /^192\.168\./.test(host);
   }, []);
 
   const {
@@ -443,7 +442,7 @@ export function WebConsole() {
   const { reconnect: p2pReconnect } = useWebRTC({
     relayUrl: getRelayUrl(),
     shareCode: shareCode,
-    enabled: !!shareCode,
+    enabled: !!shareCode && !isLocalSession,
   });
 
   const p2pState = useWebRTCStore(state => state.connectionState);
