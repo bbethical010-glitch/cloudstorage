@@ -52,11 +52,27 @@ export function useNodeStatus(shareCode: string, intervalMs = 5000) {
 
   useEffect(() => {
     if (!shareCode) return;
+
+    const handleAgentStatus = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (typeof detail?.agentOnline === 'boolean') {
+        const nextOnline = detail.agentOnline;
+        onlineRef.current = nextOnline;
+        setIsOnline(nextOnline);
+        failureCount.current = nextOnline ? 0 : MAX_FAILURES;
+      }
+    };
+    window.addEventListener('agent-status', handleAgentStatus);
+
     void checkStatus(true);
     const timer = setInterval(() => {
       void checkStatus();
     }, intervalMs);
-    return () => clearInterval(timer);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('agent-status', handleAgentStatus);
+    };
   }, [checkStatus, intervalMs, shareCode]);
 
   const forceCheckStatus = useCallback(() => checkStatus(true), [checkStatus]);

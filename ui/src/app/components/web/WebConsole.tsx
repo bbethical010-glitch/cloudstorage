@@ -449,15 +449,34 @@ export function WebConsole() {
           await new Promise(r => setTimeout(r, 2000));
           return checkAuth(retryCount + 1);
         }
-        console.error("Auth check failed:", e);
-        setIsAuthenticated(false);
-        setAuthMode('login');
+        if (is503) {
+          console.error("Auth check failed: Node is offline", e);
+          setIsNodeOffline(true);
+          // Keep whatever auth mode we were in, or switch to none so the offline overlay shows
+          setAuthMode('none');
+        } else {
+          console.error("Auth check failed:", e);
+          setIsAuthenticated(false);
+          setAuthMode('login');
+        }
       } finally {
         setIsCheckingAuth(false);
       }
     };
     void checkAuth();
+
+    // Attach checkAuth to window so we can call it from the event listener
+    (window as any)._triggerAuthCheck = checkAuth;
   }, [shareCode, buildApiUrl, getHeaders, inviteCode, location.pathname, navigate, storeRole]);
+
+  // Re-check auth automatically when the node comes back online
+  useEffect(() => {
+    if (!isNodeOffline && !isAuthenticated && !isCheckingAuth) {
+      if ((window as any)._triggerAuthCheck) {
+         (window as any)._triggerAuthCheck();
+      }
+    }
+  }, [isNodeOffline, isAuthenticated, isCheckingAuth]);
 
   const logActivity = useCallback((msg: string, type: 'sys' | 'net' | 'io' = 'sys') => {
     const id = Math.random().toString(36).substring(7);
@@ -498,7 +517,7 @@ export function WebConsole() {
     }
   }, [p2pState]);
 
-  const canUseNodeApi = isLocalSession || (p2pState === 'connected' && isDataChannelReady) || p2pState === 'fallback';
+  const canUseNodeApi = (isLocalSession || (p2pState === 'connected' && isDataChannelReady) || p2pState === 'fallback') && !isNodeOffline;
 
   /**
    * Unified API fetch — uses P2P DataChannel when connected, falls back to relay.
