@@ -1,3 +1,12 @@
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, statusText: string) {
+    super(`HTTP ${status}: ${statusText}`);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 export async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
   const headers = {
     ...options.headers,
@@ -8,7 +17,7 @@ export async function fetchJson<T>(url: string, options: RequestInit = {}): Prom
   const response = await fetch(url, { ...options, headers });
 
   if (!response.ok) {
-    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    throw new ApiError(response.status, response.statusText);
   }
 
   const contentType = response.headers.get('content-type');

@@ -73,7 +73,7 @@ import { NodeOfflineOverlay } from "./NodeOfflineOverlay";
 import { CreateFolderModal, RenameModal } from "./FolderModals";
 import { EmptyFolderState, EmptySearchState } from "./EmptyStates";
 import { uploadManager, type UploadStatus } from "../../lib/upload/UploadManager";
-import { fetchJson } from "../../lib/apiUtils";
+import { fetchJson, ApiError } from "../../lib/apiUtils";
 import { useFileBrowser } from "../../hooks/console/useFileBrowser";
 import { useFileActions } from "../../hooks/console/useFileActions";
 import { useNodeStatus } from "../../hooks/console/useNodeStatus";
@@ -280,7 +280,17 @@ export function WebConsole() {
 
     const username = sessionStorage.getItem('node_username') || authUsernameRef.current.trim().toLowerCase();
     const password = sessionStorage.getItem('node_password_temp') || authPasswordRef.current;
+
+    // If no credentials but we have a token, use it directly instead of throwing
     if (!username || !password) {
+      const fallbackToken = existingToken || localStorage.getItem('cloud_storage_token') || localStorage.getItem('cloud_storage_android_token');
+      if (fallbackToken) {
+        console.warn('[Relay] No stored credentials, using existing token for relay auth');
+        sessionStorage.setItem('node_session_token', fallbackToken);
+        relayAuthNodeRef.current = nodeId;
+        return fallbackToken;
+      }
+      // Truly no credentials and no token — prompt re-login
       window.dispatchEvent(new CustomEvent('session-expired'));
       throw new Error('No credentials for relay authentication');
     }
@@ -354,6 +364,18 @@ export function WebConsole() {
     localStorage.setItem("cloud_storage_theme", theme);
   }, [theme]);
 
+  // Handle session-expired event — prompt re-login instead of showing broken UI
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      console.warn('[Auth] Session expired, prompting re-login');
+      setIsAuthenticated(false);
+      setAuthMode('login');
+      relayAuthNodeRef.current = null;
+      sessionStorage.removeItem('node_session_token');
+    };
+    window.addEventListener('session-expired', handleSessionExpired);
+    return () => window.removeEventListener('session-expired', handleSessionExpired);
+  }, [setIsAuthenticated, setAuthMode]);
 
   useEffect(() => {
     authUsernameRef.current = authUsername;
@@ -368,7 +390,7 @@ export function WebConsole() {
       return;
     }
 
-    const checkAuth = async () => {
+    const checkAuth = async (retryCount = 0) => {
       setIsCheckingAuth(true);
       try {
         if (inviteCode) {
@@ -420,9 +442,16 @@ export function WebConsole() {
         setIsAuthenticated(false);
         setAuthMode(data.hasAccount ? 'login' : 'signup');
       } catch (e) {
+        // Retry on 503 (agent reconnecting) — up to 3 times with 2s delay
+        const is503 = e instanceof ApiError && e.status === 503;
+        if (is503 && retryCount < 3) {
+          console.warn(`[Auth] Node returned 503, retrying in 2s (attempt ${retryCount + 1}/3)`);
+          await new Promise(r => setTimeout(r, 2000));
+          return checkAuth(retryCount + 1);
+        }
         console.error("Auth check failed:", e);
         setIsAuthenticated(false);
-        // If 400/401 occurred, it will be handled by the fact that isAuthenticated remains false
+        setAuthMode('login');
       } finally {
         setIsCheckingAuth(false);
       }

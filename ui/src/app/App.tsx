@@ -519,6 +519,9 @@ function Main() {
         if (isRemote) {
           sessionStorage.setItem('node_session_token', data.token);
           localStorage.setItem('cloud_storage_token', data.token);
+          // Store credentials for relay re-authentication
+          sessionStorage.setItem('node_username', authUsername.trim().toLowerCase());
+          sessionStorage.setItem('node_password_temp', authPassword);
         } else {
           localStorage.setItem('cloud_storage_android_token', data.token);
         }
