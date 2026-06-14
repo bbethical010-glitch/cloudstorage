@@ -105,19 +105,31 @@ class WebRTCPeer(
             Log.i(TAG, "Updated ICE servers from Relay: ${servers.size} servers")
         }
     }
+    companion object {
+        private var isInitialized = false
+
+        @Synchronized
+        fun initializeGlobal(context: Context) {
+            if (!isInitialized) {
+                val options = PeerConnectionFactory.InitializationOptions.builder(context.applicationContext)
+                    .setFieldTrials("")
+                    .createInitializationOptions()
+                PeerConnectionFactory.initialize(options)
+                isInitialized = true
+                Log.i(TAG, "WebRTC global native library initialized")
+            }
+        }
+    }
 
     init {
-        // Initialize the WebRTC library — must happen once per process
-        val options = PeerConnectionFactory.InitializationOptions.builder(context)
-            .setFieldTrials("")
-            .createInitializationOptions()
-        PeerConnectionFactory.initialize(options)
+        // Initialize the WebRTC library safely (once per process)
+        initializeGlobal(context)
 
         factory = PeerConnectionFactory.builder()
             .setOptions(PeerConnectionFactory.Options())
             .createPeerConnectionFactory()
 
-        Log.i(TAG, "WebRTC PeerConnectionFactory initialized")
+        Log.i(TAG, "WebRTC PeerConnectionFactory instantiated")
     }
 
     /**
