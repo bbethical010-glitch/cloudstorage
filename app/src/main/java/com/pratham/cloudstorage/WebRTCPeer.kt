@@ -893,30 +893,55 @@ class WebRTCPeer(
     // ── Cleanup ─────────────────────────────────────────────────────────────
 
     private fun cleanup(browserId: String) {
-        dataChannels.remove(browserId)?.close()
-        controlChannels.remove(browserId)?.close()
-        peerConnections.remove(browserId)?.dispose()
-        // Fix 5: Cancel per-peer scope
-        peerScopes.remove(browserId)?.cancel()
-        iceRestartAttempted.remove(browserId)
-        Log.i(TAG, "Cleaned up P2P connection for browser $browserId")
+        try {
+            dataChannels.remove(browserId)?.let { dc ->
+                dc.close()
+                dc.dispose()
+            }
+            controlChannels.remove(browserId)?.let { dc ->
+                dc.close()
+                dc.dispose()
+            }
+            peerConnections.remove(browserId)?.let { pc ->
+                pc.close()
+                pc.dispose()
+            }
+            peerScopes.remove(browserId)?.cancel()
+            iceRestartAttempted.remove(browserId)
+            Log.i(TAG, "Cleaned up P2P connection for browser $browserId")
+        } catch (e: Exception) {
+            Log.e(TAG, "Error during WebRTCPeer cleanup for $browserId", e)
+        }
     }
 
     fun destroy() {
-        peerConnections.values.forEach { it.dispose() }
-        dataChannels.values.forEach { it.close() }
-        controlChannels.values.forEach { it.close() }
-        peerConnections.clear()
-        dataChannels.clear()
-        controlChannels.clear()
-        // Fix 5: Cancel all scopes
-        peerScopes.values.forEach { it.cancel() }
-        peerScopes.clear()
-        iceRestartAttempted.clear()
-        signalingScope.cancel()
-        localClient.close()
-        factory.dispose()
-        Log.i(TAG, "WebRTCPeer destroyed")
+        try {
+            dataChannels.values.forEach { 
+                it.close()
+                it.dispose()
+            }
+            controlChannels.values.forEach { 
+                it.close()
+                it.dispose()
+            }
+            peerConnections.values.forEach { 
+                it.close()
+                it.dispose()
+            }
+            peerConnections.clear()
+            dataChannels.clear()
+            controlChannels.clear()
+            // Fix 5: Cancel all scopes
+            peerScopes.values.forEach { it.cancel() }
+            peerScopes.clear()
+            iceRestartAttempted.clear()
+            signalingScope.cancel()
+            localClient.close()
+            factory.dispose()
+            Log.i(TAG, "WebRTCPeer destroyed")
+        } catch (e: Exception) {
+            Log.e(TAG, "Error during WebRTCPeer destroy", e)
+        }
     }
 }
 
