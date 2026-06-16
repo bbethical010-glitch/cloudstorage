@@ -539,77 +539,106 @@ export function WebConsole() {
       ...(shareCode ? { 'X-Node-Id': shareCode } : {}),
     };
 
-    if (p2pReady && isDataChannelReady && p2pTransport?.ready) {
+    let attempt = 0;
+    const maxAttempts = 3;
+
+    while (attempt < maxAttempts) {
+      attempt++;
       try {
-        // Route through the P2P DataChannel — zero relay bandwidth
-        return await p2pTransport.fetch(endpoint, {
-          method: options.method || 'GET',
-          headers: mergedHeaders,
-          body: options.body as string | null,
-        });
-      } catch (p2pError) {
-        console.warn('[apiFetch] P2P failed, falling back to relay:', p2pError);
-        // Fall through to relay transport if P2P fails mid-request
-      }
-    }
-
-    if (relayTransport?.ready) {
-      try {
-        // Use the binary-optimized relay transport
-        return await relayTransport.fetch(endpoint, {
-          method: options.method || 'GET',
-          headers: mergedHeaders,
-          body: options.body as string | null,
-        });
-      } catch (relayError) {
-        console.warn('[apiFetch] Relay transport failed, falling back to HTTP:', relayError);
-        // Fall through to HTTP relay fallback
-      }
-    }
-
-    // Fallback: route through the relay server
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 60000); // 60s timeout for HTTP fallback
-
-    try {
-        let body = options.body;
-        if (body instanceof ReadableStream && !supportsStreamingUpload) {
-            console.warn('[apiFetch] Streaming upload not supported, falling back to Blob');
-            body = await new Response(body).blob();
+        if (p2pReady && isDataChannelReady && p2pTransport?.ready) {
+          try {
+            // Route through the P2P DataChannel — zero relay bandwidth
+            const res = await p2pTransport.fetch(endpoint, {
+              method: options.method || 'GET',
+              headers: mergedHeaders,
+              body: options.body as string | null,
+            });
+            if (res.status === 503 && attempt < maxAttempts) {
+              await new Promise(r => setTimeout(r, 2000 * attempt));
+              continue;
+            }
+            return res;
+          } catch (p2pError) {
+            console.warn('[apiFetch] P2P failed, falling back to relay:', p2pError);
+            // Fall through to relay transport if P2P fails mid-request
+          }
         }
 
-        let response;
+        if (relayTransport?.ready) {
+          try {
+            // Use the binary-optimized relay transport
+            const res = await relayTransport.fetch(endpoint, {
+              method: options.method || 'GET',
+              headers: mergedHeaders,
+              body: options.body as string | null,
+            });
+            if (res.status === 503 && attempt < maxAttempts) {
+              await new Promise(r => setTimeout(r, 2000 * attempt));
+              continue;
+            }
+            return res;
+          } catch (relayError) {
+            console.warn('[apiFetch] Relay transport failed, falling back to HTTP:', relayError);
+            // Fall through to HTTP relay fallback
+          }
+        }
+
+        // Fallback: route through the relay server
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 60000); // 60s timeout for HTTP fallback
+
         try {
-            response = await fetch(buildApiUrl(endpoint), {
-                ...options,
-                body,
-                headers: mergedHeaders,
-                signal: options.signal || controller.signal,
-                ...(body instanceof ReadableStream ? { duplex: 'half' } : {})
-            } as any);
-        } catch (fetchError: any) {
-            if (body instanceof ReadableStream && (fetchError.name === 'NotSupportedError' || fetchError.message?.includes('ReadableStream') || fetchError.message?.includes('uploading is not supported'))) {
-                console.warn('[apiFetch] Streaming upload runtime error, falling back to Blob:', fetchError);
-                body = await new Response(options.body as ReadableStream).blob();
+            let body = options.body;
+            if (body instanceof ReadableStream && !supportsStreamingUpload) {
+                console.warn('[apiFetch] Streaming upload not supported, falling back to Blob');
+                body = await new Response(body).blob();
+            }
+
+            let response;
+            try {
                 response = await fetch(buildApiUrl(endpoint), {
                     ...options,
                     body,
                     headers: mergedHeaders,
-                    signal: options.signal || controller.signal
+                    signal: options.signal || controller.signal,
+                    ...(body instanceof ReadableStream ? { duplex: 'half' } : {})
                 } as any);
-            } else {
-                throw fetchError;
+            } catch (fetchError: any) {
+                if (body instanceof ReadableStream && (fetchError.name === 'NotSupportedError' || fetchError.message?.includes('ReadableStream') || fetchError.message?.includes('uploading is not supported'))) {
+                    console.warn('[apiFetch] Streaming upload runtime error, falling back to Blob:', fetchError);
+                    body = await new Response(options.body as ReadableStream).blob();
+                    response = await fetch(buildApiUrl(endpoint), {
+                        ...options,
+                        body,
+                        headers: mergedHeaders,
+                        signal: options.signal || controller.signal
+                    } as any);
+                } else {
+                    throw fetchError;
+                }
             }
+            clearTimeout(timeoutId);
+            
+            if (response.status === 503 && attempt < maxAttempts) {
+              console.log(`[apiFetch] HTTP 503 received, retrying (${attempt}/${maxAttempts})...`);
+              await new Promise(r => setTimeout(r, 2000 * attempt));
+              continue;
+            }
+            return response;
+        } catch (error: any) {
+            clearTimeout(timeoutId);
+            if (error.name === 'AbortError') {
+                throw new Error('Request timed out after 60 seconds');
+            }
+            throw error;
         }
-        clearTimeout(timeoutId);
-        return response;
-    } catch (error: any) {
-        clearTimeout(timeoutId);
-        if (error.name === 'AbortError') {
-            throw new Error('Request timed out after 30 seconds');
-        }
-        throw error;
+      } catch (err) {
+        if (attempt >= maxAttempts) throw err;
+        console.warn(`[apiFetch] Network error, retrying (${attempt}/${maxAttempts})...`, err);
+        await new Promise(r => setTimeout(r, 2000 * attempt));
+      }
     }
+    throw new Error('apiFetch failed after retries');
   }, [authenticateForRelay, buildApiUrl, getHeaders, isDataChannelReady, p2pReady, p2pState, p2pTransport, relayTransport, shareCode]);
 
   const files = useFileStore(state => state.files);
