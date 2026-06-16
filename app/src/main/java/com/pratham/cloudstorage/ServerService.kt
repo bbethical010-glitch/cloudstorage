@@ -627,19 +627,24 @@ class ServerService : Service() {
                                 val jsonStr = call.receiveText()
                                 if (jsonStr.isBlank()) return@post call.respond(HttpStatusCode.BadRequest)
 
-                                val obj = org.json.JSONObject(jsonStr)
-                                val username = obj.optString("username", "").trim().lowercase()
-                                val password = obj.optString("password", "")
+                                try {
+                                    val obj = org.json.JSONObject(jsonStr)
+                                    val username = obj.optString("username", "").trim().lowercase()
+                                    val password = obj.optString("password", "")
 
-                                if (NodeSecurity.verifyPasswordAndUpgradeIfNeeded(prefs, username, password)) {
-                                    val token = NodeSecurity.issueSessionToken(prefs)
-                                    issueRoleSession(VaultRole.Owner, username, token)
-                                    // Fix 2: Emit activity for login
-                                    emitActivity("login", "", username.ifBlank { "Unknown" })
-                                    call.response.header("X-Vault-Role", VaultRole.Owner.roleName)
-                                    call.respond(mapOf("token" to token, "role" to VaultRole.Owner.roleName))
-                                } else {
-                                    call.respond(HttpStatusCode.Unauthorized, "{\"error\": \"Invalid credentials\"}")
+                                    if (NodeSecurity.verifyPasswordAndUpgradeIfNeeded(prefs, username, password)) {
+                                        val token = NodeSecurity.issueSessionToken(prefs)
+                                        issueRoleSession(VaultRole.Owner, username, token)
+                                        // Fix 2: Emit activity for login
+                                        emitActivity("login", "", username.ifBlank { "Unknown" })
+                                        call.response.header("X-Vault-Role", VaultRole.Owner.roleName)
+                                        call.respond(mapOf("token" to token, "role" to VaultRole.Owner.roleName))
+                                    } else {
+                                        call.respond(HttpStatusCode.Unauthorized, "{\"error\": \"Invalid credentials\"}")
+                                    }
+                                } catch (e: Exception) {
+                                    android.util.Log.e("ServerService", "Error parsing login payload", e)
+                                    call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "internal_error", "details" to e.message))
                                 }
                             }
 
@@ -1033,7 +1038,7 @@ class ServerService : Service() {
                             if (!call.requirePermission(VaultPermission.BROWSE)) return@get
                             val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: 1000
                             val offset = call.request.queryParameters["offset"]?.toIntOrNull() ?: 0
-                            val path = call.request.queryParameters["path"]
+                            val path = call.request.queryParameters["path"]?.takeIf { it.isNotBlank() }
 
                             val targetDocId = resolveSafeDocIdFast(rootUri, path)
                             if (targetDocId == null) {
