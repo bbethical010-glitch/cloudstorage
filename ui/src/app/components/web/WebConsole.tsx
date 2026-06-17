@@ -564,24 +564,9 @@ export function WebConsole() {
           }
         }
 
-        if (relayTransport?.ready) {
-          try {
-            // Use the binary-optimized relay transport
-            const res = await relayTransport.fetch(endpoint, {
-              method: options.method || 'GET',
-              headers: mergedHeaders,
-              body: options.body as string | null,
-            });
-            if (res.status === 503 && attempt < maxAttempts) {
-              await new Promise(r => setTimeout(r, 2000 * attempt));
-              continue;
-            }
-            return res;
-          } catch (relayError) {
-            console.warn('[apiFetch] Relay transport failed, falling back to HTTP:', relayError);
-            // Fall through to HTTP relay fallback
-          }
-        }
+        // NOTE: relayTransport (WebSocket /signal/{shareCode}) only handles WebRTC signaling
+        // messages (type: "signal"). It does NOT proxy API requests — those must go via HTTP.
+        // Intentionally skip relayTransport.fetch() here and fall through to the HTTP path.
 
         // Fallback: route through the relay server
         const controller = new AbortController();
@@ -639,7 +624,7 @@ export function WebConsole() {
       }
     }
     throw new Error('apiFetch failed after retries');
-  }, [authenticateForRelay, buildApiUrl, getHeaders, isDataChannelReady, p2pReady, p2pState, p2pTransport, relayTransport, shareCode]);
+  }, [authenticateForRelay, buildApiUrl, getHeaders, isDataChannelReady, p2pReady, p2pState, p2pTransport, shareCode]);
 
   const files = useFileStore(state => state.files);
   const currentPath = useFileStore(state => state.currentPath);
@@ -695,7 +680,7 @@ export function WebConsole() {
     isRefreshing, storageStats, driveHealthStatus, driveHealthError,
     filesError, loadFiles, refreshFiles, loadStorageStats,
   } = useFileBrowser({
-    shareCode, p2pState, getHeaders, authenticateForRelay, activeTab, canUseNodeApi, apiFetch
+    activeTab, canUseNodeApi, apiFetch
   });
 
   // Bridge object for useFileActions — maps Zustand store values to the shape
