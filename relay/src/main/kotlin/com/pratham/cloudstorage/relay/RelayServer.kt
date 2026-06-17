@@ -85,6 +85,17 @@ fun Application.relayModule() {
             call.respondText("ok", status = HttpStatusCode.OK)
         }
 
+        // Relay-level status: always 200 when relay itself is running.
+        // Clients use this to distinguish "relay cold-starting" (connection refused/503)
+        // from "node offline" (relay returns 503 on /api/* with error:node_offline).
+        get("/api/relay/status") {
+            call.respondJson(mapOf(
+                "status" to "ready",
+                "connectedNodes" to registry.connectedAgentCount(),
+                "timestamp" to System.currentTimeMillis()
+            ))
+        }
+
         // 2. STATIC ASSETS SECOND
         // This ensures your CSS and JS load without hitting the catch-all
         staticResources("/assets", "static/assets")

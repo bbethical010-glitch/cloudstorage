@@ -98,6 +98,7 @@ class RelayTunnelClient(
         scope.launch {
             onStatusChange(TunnelStatus.Connecting)
             var backoffMs = 1_000L
+            var attemptCount = 0
 
             while (isActive) {
                 try {
@@ -110,7 +111,8 @@ class RelayTunnelClient(
 
                         Log.i(TAG, "Relay signaling connected for $shareCode")
                         onStatusChange(TunnelStatus.Connected)
-                        backoffMs = 1_000L
+                        backoffMs = 1_000L  // Reset on success
+                        attemptCount = 0
 
                         val manager = PeerManager(context, rootUri) { signalJson ->
                             outgoing.send(Frame.Text(signalJson))
@@ -254,8 +256,16 @@ class RelayTunnelClient(
                 }
 
                 if (isActive) {
+                    attemptCount++
+                    // First 3 disconnects: retry quickly (1s) to recover transient drops fast.
+                    // After that: exponential backoff up to 30s.
+                    backoffMs = if (attemptCount <= 3) {
+                        1_000L
+                    } else {
+                        (backoffMs * 2).coerceAtMost(30_000L)
+                    }
+                    Log.d(TAG, "Relay reconnect attempt $attemptCount, backing off ${backoffMs}ms")
                     delay(backoffMs)
-                    backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
                     // Fix 5: Use Reconnecting status on retry
                     onStatusChange(TunnelStatus.Reconnecting)
                 }

@@ -34,6 +34,9 @@ RUN ./gradlew :relay:installDist --no-daemon
 FROM eclipse-temurin:17-jre
 WORKDIR /app
 
+# Install curl for HEALTHCHECK (keeps Render from marking the container unhealthy)
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+
 # Copy the built Ktor application from the module output
 # Note: In multi-module builds, the folder name is the module name (relay)
 COPY --from=backend-build /workspace/relay/build/install/relay/ ./
@@ -45,5 +48,10 @@ EXPOSE 10000
 # Ensure binary is executable and check it exists
 # Note: The binary is named 'relay'
 RUN chmod +x ./bin/relay && ls -l ./bin/
+
+# Keep container healthy so Render doesn't evict it.
+# Pings /health every 5 minutes; 3 consecutive failures = unhealthy.
+HEALTHCHECK --interval=5m --timeout=10s --start-period=30s --retries=3 \
+  CMD curl -f http://localhost:${PORT:-10000}/health || exit 1
 
 CMD ["./bin/relay"]

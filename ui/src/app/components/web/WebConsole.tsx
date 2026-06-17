@@ -161,6 +161,7 @@ export function WebConsole() {
 
   const [isDragging, setIsDragging] = useState(false);
   const [isNodeOffline, setIsNodeOffline] = useState(false);
+  const [isRelayWakingUp, setIsRelayWakingUp] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareConfig, setShareConfig] = useState({ expiry: '24h', readOnly: true });
   const sidebarPanelRef = useRef<ImperativePanelHandle>(null);
@@ -442,15 +443,24 @@ export function WebConsole() {
         setIsAuthenticated(false);
         setAuthMode(data.hasAccount ? 'login' : 'signup');
       } catch (e) {
-        // Retry on 503 (agent reconnecting) — up to 3 times with 2s delay
+        // Retry on 503 — two causes:
+        //  1. Render free-tier cold start (relay sleeping): takes 30-60s to wake, need long retry window
+        //  2. Android node offline: relay returns 503 node_offline
+        // We can't distinguish them, so we retry for up to 60s before declaring offline.
         const is503 = e instanceof ApiError && e.status === 503;
-        if (is503 && retryCount < 3) {
-          console.warn(`[Auth] Node returned 503, retrying in 2s (attempt ${retryCount + 1}/3)`);
-          await new Promise(r => setTimeout(r, 2000));
+        const MAX_RETRIES = 12; // 12 × 5s = 60s — enough for Render cold boot
+        if (is503 && retryCount < MAX_RETRIES) {
+          const delayMs = Math.min(5000 * (retryCount + 1), 30000);
+          console.warn(`[Auth] Node returned 503, retrying in ${delayMs / 1000}s (attempt ${retryCount + 1}/${MAX_RETRIES})`);
+          // After first failed attempt, show the "waking up" status bar
+          if (retryCount === 0) setIsRelayWakingUp(true);
+          await new Promise(r => setTimeout(r, delayMs));
           return checkAuth(retryCount + 1);
         }
+        // Clear waking-up state regardless of outcome
+        setIsRelayWakingUp(false);
         if (is503) {
-          console.error("Auth check failed: Node is offline", e);
+          console.error("Auth check failed: Node is offline after all retries", e);
           setIsNodeOffline(true);
           // Keep whatever auth mode we were in, or switch to none so the offline overlay shows
           setAuthMode('none');
@@ -605,8 +615,9 @@ export function WebConsole() {
             clearTimeout(timeoutId);
             
             if (response.status === 503 && attempt < maxAttempts) {
-              console.log(`[apiFetch] HTTP 503 received, retrying (${attempt}/${maxAttempts})...`);
-              await new Promise(r => setTimeout(r, 2000 * attempt));
+              const delay503 = Math.min(5000 * attempt, 30000);
+              console.log(`[apiFetch] HTTP 503 received, retrying in ${delay503 / 1000}s (${attempt}/${maxAttempts})...`);
+              await new Promise(r => setTimeout(r, delay503));
               continue;
             }
             return response;
@@ -1635,6 +1646,37 @@ export function WebConsole() {
             </AnimatePresence>
 
             <AnimatePresence>
+              {/* Relay waking-up status bar — shown during 503 retry window (Render cold start) */}
+              {isRelayWakingUp && !isNodeOffline && (
+                <motion.div
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    zIndex: 50,
+                    background: "linear-gradient(90deg, rgba(245,158,11,0.15), rgba(245,158,11,0.08))",
+                    borderBottom: "1px solid rgba(245,158,11,0.25)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 10,
+                    padding: "8px 16px",
+                  }}
+                >
+                  <svg className="animate-spin" style={{ width: 14, height: 14, color: "#F59E0B", flexShrink: 0 }} viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeOpacity="0.25" />
+                    <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                  </svg>
+                  <span style={{ fontSize: 12, color: "#F59E0B", fontWeight: 600, letterSpacing: "0.02em" }}>
+                    Relay is starting up — connecting to node {shareCode}… This can take up to 60s on first connect.
+                  </span>
+                </motion.div>
+              )}
+
               {isNodeOffline && (
 
 
@@ -1703,11 +1745,16 @@ export function WebConsole() {
                 <div style={{ display: "flex", gap: 12 }}>
                   <button
                     className="launch-node-btn"
-                    onClick={() => refreshNodeStatus()}
+                    onClick={() => {
+                      setIsNodeOffline(false);
+                      setIsRelayWakingUp(true);
+                      void (window as any)._triggerAuthCheck?.();
+                      refreshNodeStatus();
+                    }}
                     style={{ background: "var(--success)", boxShadow: "0 0 20px rgba(16, 185, 129, 0.2)" }}
                   >
                     <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} />
-                    <span>Establish Handshake</span>
+                    <span>Retry Connection</span>
                   </button>
                   <button
                     className="topbar-icon-btn"
