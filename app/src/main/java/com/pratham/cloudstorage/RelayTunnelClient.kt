@@ -149,7 +149,7 @@ class RelayTunnelClient(
 
                         val keepaliveJob = launch {
                             while (isActive) {
-                                delay(10_000)
+                                delay(5_000)
                                 try {
                                     outgoing.send(Frame.Text("""{"type":"heartbeat"}"""))
                                 } catch (_: Exception) {

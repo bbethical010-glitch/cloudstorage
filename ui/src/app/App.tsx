@@ -178,7 +178,7 @@ function Main() {
                   'X-Node-Id': nodeId
                 } 
               });
-              if (verify.ok) {
+              if (verify.ok || verify.status === 503 || verify.status === 502) {
                 setIsAuthenticated(true);
                 setAuthMode('none');
                 setAuthChecked(true);

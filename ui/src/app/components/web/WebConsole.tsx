@@ -447,11 +447,12 @@ export function WebConsole() {
         //  1. Render free-tier cold start (relay sleeping): takes 30-60s to wake, need long retry window
         //  2. Android node offline: relay returns 503 node_offline
         // We can't distinguish them, so we retry for up to 60s before declaring offline.
-        const is503 = e instanceof ApiError && e.status === 503;
+        const isOfflineStatus = (e instanceof ApiError && (e.status === 503 || e.status === 502 || e.status === 504)) || 
+                              (e instanceof Error && e.message === 'Failed to fetch');
         const MAX_RETRIES = 12; // 12 × 5s = 60s — enough for Render cold boot
-        if (is503 && retryCount < MAX_RETRIES) {
+        if (isOfflineStatus && retryCount < MAX_RETRIES) {
           const delayMs = Math.min(5000 * (retryCount + 1), 30000);
-          console.warn(`[Auth] Node returned 503, retrying in ${delayMs / 1000}s (attempt ${retryCount + 1}/${MAX_RETRIES})`);
+          console.warn(`[Auth] Node returned offline status, retrying in ${delayMs / 1000}s (attempt ${retryCount + 1}/${MAX_RETRIES})`);
           // After first failed attempt, show the "waking up" status bar
           if (retryCount === 0) setIsRelayWakingUp(true);
           await new Promise(r => setTimeout(r, delayMs));
@@ -459,7 +460,7 @@ export function WebConsole() {
         }
         // Clear waking-up state regardless of outcome
         setIsRelayWakingUp(false);
-        if (is503) {
+        if (isOfflineStatus) {
           console.error("Auth check failed: Node is offline after all retries", e);
           setIsNodeOffline(true);
           // Keep whatever auth mode we were in, or switch to none so the offline overlay shows

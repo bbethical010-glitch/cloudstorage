@@ -53,13 +53,29 @@ export function useNodeStatus(shareCode: string, intervalMs = 5000) {
   useEffect(() => {
     if (!shareCode) return;
 
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     const handleAgentStatus = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (typeof detail?.agentOnline === 'boolean') {
         const nextOnline = detail.agentOnline;
         onlineRef.current = nextOnline;
-        setIsOnline(nextOnline);
-        failureCount.current = nextOnline ? 0 : MAX_FAILURES;
+        
+        if (debounceTimer) {
+          clearTimeout(debounceTimer);
+          debounceTimer = null;
+        }
+
+        if (nextOnline) {
+          // Immediately set online if true
+          setIsOnline(true);
+          failureCount.current = 0;
+        } else {
+          // Delay marking as offline to mask transient reconnects (e.g. Render waking up)
+          debounceTimer = setTimeout(() => {
+            setIsOnline(false);
+            failureCount.current = MAX_FAILURES;
+          }, 5000);
+        }
       }
     };
     window.addEventListener('agent-status', handleAgentStatus);
