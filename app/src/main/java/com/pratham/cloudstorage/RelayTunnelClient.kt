@@ -102,9 +102,9 @@ class RelayTunnelClient(
 
             while (isActive) {
                 try {
-                    Log.d("RelayDebug", "Attempting WebSocket connection to: $relayWebSocketUrl")
+                    Log.d("RelayDebug", "RELAY_CONNECT_ATTEMPT: $relayWebSocketUrl")
                     relayClient.webSocket(urlString = relayWebSocketUrl) {
-                        Log.d("RelayDebug", "WebSocket connected successfully (onOpen)")
+                        Log.d("RelayDebug", "RELAY_CONNECT_SUCCESS")
                         val sendTextSafely: suspend (String) -> Unit = { payload ->
                             outgoingMutex.withLock {
                                 outgoing.send(Frame.Text(payload))
@@ -148,14 +148,14 @@ class RelayTunnelClient(
                         }
 
                         val payload = """{"type":"register","nodeId":"$shareCode"}"""
-                        Log.d("RelayDebug", "Sending register payload: $payload")
+                        Log.d("RelayDebug", "REGISTER_SENT")
                         outgoing.send(Frame.Text(payload))
 
                         val keepaliveJob = launch {
                             while (isActive) {
                                 delay(5_000)
                                 try {
-                                    Log.d("RelayDebug", "Sending heartbeat")
+                                    Log.d("RelayDebug", "HEARTBEAT_SENT")
                                     outgoing.send(Frame.Text("""{"type":"heartbeat"}"""))
                                 } catch (_: Exception) {
                                     break
@@ -249,6 +249,7 @@ class RelayTunnelClient(
                                 }
                             }
                         } finally {
+                            Log.d("RelayDebug", "RELAY_DISCONNECTED")
                             keepaliveJob.cancel()
                             streamSessions.values.forEach { it.cancel() }
                             streamSessions.clear()
@@ -257,6 +258,7 @@ class RelayTunnelClient(
                         }
                     }
                 } catch (error: Exception) {
+                    Log.e("RelayDebug", "RELAY_EXCEPTION: ${error.javaClass.name}: ${error.message}", error)
                     Log.w(TAG, "Relay signaling disconnected for $shareCode: ${error.message}")
                     onStatusChange(TunnelStatus.Error)
                 }

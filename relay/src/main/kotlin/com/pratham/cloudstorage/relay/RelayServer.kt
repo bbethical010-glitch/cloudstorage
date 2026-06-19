@@ -112,13 +112,14 @@ fun Application.relayModule() {
         // ── 1. WebSockets & Signaling (High Priority) ─────────────────────────
         
         webSocket("/agent/connect") {
+            println("WS_CONNECT_RECEIVED")
             val shareCode = call.request.queryParameters["shareCode"]?.trim()?.uppercase().orEmpty()
             if (shareCode.isBlank()) {
                 close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, "Missing shareCode"))
                 return@webSocket
             }
 
-            println("REGISTER_RECEIVED: $shareCode")
+            println("WS_REGISTER_AGENT: $shareCode")
             registry.registerAgent(shareCode, this)
             
             val DEFAULT_ICE_SERVERS = listOf(
@@ -193,20 +194,20 @@ fun Application.relayModule() {
                                     DurableRegistry.updateHeartbeat(shareCode)
                                 }
                                 "connected", "register" -> {
-                                    println("REGISTER_PAYLOAD: $msg")
-                                    println("REGISTRY_BEFORE: ${DurableRegistry.getActiveNodeIds()}")
+                                    println("REGISTER_RECEIVED: $msg")
                                     DurableRegistry.updateHeartbeat(shareCode)
-                                    println("REGISTRY_AFTER: ${DurableRegistry.getActiveNodeIds()}")
                                 }
                             }
                         }
                         else -> {}
                     }
                 }
+            } catch (e: Exception) {
+                println("WS_DISCONNECTED: Exception ${e.javaClass.name}: ${e.message}")
             } finally {
                 pingJob.cancel()
                 launch { registry.unregisterAgent(shareCode, this@webSocket) }
-                println("Relay: Agent disconnected for node $shareCode")
+                println("AGENT_UNREGISTERED: $shareCode")
             }
         }
 
@@ -344,6 +345,7 @@ private object DurableRegistry {
         println("DURABLE_SAVE: Saving ${records.size} nodes to ${file.absolutePath}")
         try {
             file.writeText(gson.toJson(records))
+            println("REGISTRY_SAVED")
             println("DURABLE_WRITE_SUCCESS")
         } catch (e: Exception) {
             println("DURABLE_WRITE_FAILED: ${e.message}")
@@ -351,6 +353,7 @@ private object DurableRegistry {
     }
     
     fun updateHeartbeat(nodeId: String) {
+        println("DURABLE_REGISTRY_UPDATED: $nodeId")
         records[nodeId] = NodeRecord(nodeId, System.currentTimeMillis())
         val now = System.currentTimeMillis()
         if (now - lastSave > 10000) { // Save at most every 10s
