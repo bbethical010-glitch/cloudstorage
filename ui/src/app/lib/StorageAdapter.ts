@@ -16,6 +16,16 @@ function buildFilesUrl(path: string): string {
 export const StorageAdapter = {
   listFiles: async (path: string, activeTab?: string, apiFetch?: any) => {
     const endpoint = activeTab === "Trash" ? "/api/trash" : buildFilesUrl(path);
+    
+    console.log("[DIAGNOSTIC_LOG]", {
+        message: "Before every /api/files request",
+        path,
+        endpoint,
+        nodeId: new URLSearchParams(window.location.hash.split('?')[1] || '').get('nodeId') || window.location.pathname.split('/').pop(),
+        token: localStorage.getItem("cloud_storage_android_token") || sessionStorage.getItem('node_session_token') || "",
+        currentFolder: path
+    });
+
     let items = [];
     if (apiFetch) {
       const res = await apiFetch(endpoint);

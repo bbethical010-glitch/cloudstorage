@@ -1040,6 +1040,9 @@ class ServerService : Service() {
                             val offset = call.request.queryParameters["offset"]?.toIntOrNull() ?: 0
                             val rawPath = call.request.queryParameters["path"]
                             val path = rawPath?.takeIf { it.isNotBlank() } ?: "/"
+                            
+                            android.util.Log.d("API_FILES_DEBUG", "GET /files: path=$path (rawPath=$rawPath), limit=$limit, offset=$offset")
+                            println("API_FILES_DEBUG: GET /files: path=$path (rawPath=$rawPath), limit=$limit, offset=$offset")
 
                             val targetDocId = resolveSafeDocIdFast(rootUri, path)
                             if (targetDocId == null) {
