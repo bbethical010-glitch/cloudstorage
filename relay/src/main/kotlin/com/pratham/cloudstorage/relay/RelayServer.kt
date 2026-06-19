@@ -118,7 +118,7 @@ fun Application.relayModule() {
                 return@webSocket
             }
 
-            println("Relay: Agent connected for node $shareCode")
+            println("REGISTER_RECEIVED: $shareCode")
             registry.registerAgent(shareCode, this)
             
             val DEFAULT_ICE_SERVERS = listOf(
@@ -189,10 +189,14 @@ fun Application.relayModule() {
                                     else registry.forwardToAllBrowsers(shareCode, text)
                                 }
                                 "heartbeat" -> {
+                                    println("HEARTBEAT_RECEIVED: $shareCode")
                                     DurableRegistry.updateHeartbeat(shareCode)
                                 }
                                 "connected", "register" -> {
+                                    println("REGISTER_PAYLOAD: $msg")
+                                    println("REGISTRY_BEFORE: ${DurableRegistry.getActiveNodeIds()}")
                                     DurableRegistry.updateHeartbeat(shareCode)
+                                    println("REGISTRY_AFTER: ${DurableRegistry.getActiveNodeIds()}")
                                 }
                             }
                         }
@@ -327,17 +331,22 @@ private object DurableRegistry {
                 val type = object : com.google.gson.reflect.TypeToken<Map<String, NodeRecord>>() {}.type
                 val map: Map<String, NodeRecord> = gson.fromJson(file.readText(), type) ?: emptyMap()
                 records.putAll(map)
+                println("DURABLE_LOAD: Loaded ${map.size} nodes from ${file.absolutePath}")
             } catch (e: Exception) {
-                println("Failed to load durable registry: ${e.message}")
+                println("DURABLE_WRITE_FAILED (Load): ${e.message}")
             }
+        } else {
+            println("DURABLE_LOAD: File does not exist at ${file.absolutePath}")
         }
     }
     
     private fun save() {
+        println("DURABLE_SAVE: Saving ${records.size} nodes to ${file.absolutePath}")
         try {
             file.writeText(gson.toJson(records))
+            println("DURABLE_WRITE_SUCCESS")
         } catch (e: Exception) {
-            println("Failed to save durable registry: ${e.message}")
+            println("DURABLE_WRITE_FAILED: ${e.message}")
         }
     }
     
@@ -351,6 +360,7 @@ private object DurableRegistry {
     }
     
     fun getRecord(nodeId: String): NodeRecord? = records[nodeId]
+    fun getActiveNodeIds(): Set<String> = records.keys
 }
 
 private class SignalingRegistry {

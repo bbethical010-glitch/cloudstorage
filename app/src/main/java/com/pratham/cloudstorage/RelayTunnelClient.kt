@@ -102,7 +102,9 @@ class RelayTunnelClient(
 
             while (isActive) {
                 try {
+                    Log.d("RelayDebug", "Attempting WebSocket connection to: $relayWebSocketUrl")
                     relayClient.webSocket(urlString = relayWebSocketUrl) {
+                        Log.d("RelayDebug", "WebSocket connected successfully (onOpen)")
                         val sendTextSafely: suspend (String) -> Unit = { payload ->
                             outgoingMutex.withLock {
                                 outgoing.send(Frame.Text(payload))
@@ -145,12 +147,15 @@ class RelayTunnelClient(
                             Log.i(TAG, "Local server confirmed ready")
                         }
 
-                        outgoing.send(Frame.Text("""{"type":"register","nodeId":"$shareCode"}"""))
+                        val payload = """{"type":"register","nodeId":"$shareCode"}"""
+                        Log.d("RelayDebug", "Sending register payload: $payload")
+                        outgoing.send(Frame.Text(payload))
 
                         val keepaliveJob = launch {
                             while (isActive) {
                                 delay(5_000)
                                 try {
+                                    Log.d("RelayDebug", "Sending heartbeat")
                                     outgoing.send(Frame.Text("""{"type":"heartbeat"}"""))
                                 } catch (_: Exception) {
                                     break
@@ -163,6 +168,7 @@ class RelayTunnelClient(
                                 when (frame) {
                                     is Frame.Text -> {
                                         val text = frame.readText()
+                                        Log.d("RelayDebug", "Received relay message: $text")
                                         val envelope = text.toEnvelopeOrNull()
                                         when (envelope?.type) {
                                             "signal" -> {
