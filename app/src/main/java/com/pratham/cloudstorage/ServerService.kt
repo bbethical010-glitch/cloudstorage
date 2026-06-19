@@ -2208,11 +2208,24 @@ class ServerService : Service() {
                                     tempFile.outputStream().use { out ->
                                         chunks.forEach { out.write(it) }
                                     }
-                                    
+
                                     // Extract using existing TAR extraction logic
-                                    val rootDoc = DocumentFile.fromTreeUri(this@ServerService, rootUri)!!
+                                    val rootDoc = DocumentFile.fromTreeUri(this@ServerService, rootUri)
+                                        ?: run {
+                                            tempFile.delete()
+                                            call.respond(HttpStatusCode.ServiceUnavailable,
+                                                mapOf("error" to "storage_unavailable"))
+                                            return@post
+                                        }
                                     val targetDir = if (targetPath.isBlank()) rootDoc
-                                        else resolveOrCreatePath(rootDoc, targetPath)!!
+                                        else resolveOrCreatePath(rootDoc, targetPath)
+
+                                    if (targetDir == null) {
+                                        tempFile.delete()
+                                        call.respond(HttpStatusCode.BadRequest,
+                                            mapOf("error" to "target_path_invalid", "path" to targetPath))
+                                        return@post
+                                    }
                                     
                                     // Signal extraction phase
                                     uploadNotificationManager?.onExtractionStarted(batchId)
@@ -2311,8 +2324,34 @@ class ServerService : Service() {
                                     }
                                 }
 
-                                if (chunkIndex == 0) {
+                                // Check if this is the first chunk we're seeing for this upload
+                                val isFirstChunk = uploadNotificationManager?.activeUploads?.get(transferId) == null
+
+                                if (isFirstChunk) {
+                                    // Start upload notification for first chunk
                                     uploadNotificationManager?.onUploadStarted(transferId, fileName, totalSize)
+
+                                    // Create file if it doesn't exist (for first chunk)
+                                    val existingDoc = findFileReliable(targetDir, finalFileName)
+                                    if (existingDoc == null) {
+                                        val mimeType = android.webkit.MimeTypeMap.getSingleton()
+                                            .getMimeTypeFromExtension(finalFileName.substringAfterLast('.', ""))
+                                            ?: "application/octet-stream"
+
+                                        val createdDoc = targetDir.createFile(mimeType, finalFileName)
+                                            ?: android.provider.DocumentsContract.createDocument(
+                                                contentResolver,
+                                                targetDir.uri,
+                                                mimeType,
+                                                finalFileName
+                                            )?.let { createdUri ->
+                                                DocumentFile.fromSingleUri(applicationContext, createdUri)
+                                            }
+
+                                        if (createdDoc == null) {
+                                            throw Exception("Failed to create file")
+                                        }
+                                    }
                                 }
 
                                 if (!targetDir.canWrite()) {
@@ -2328,22 +2367,9 @@ class ServerService : Service() {
                                     .getMimeTypeFromExtension(finalFileName.substringAfterLast('.', ""))
                                     ?: "application/octet-stream"
 
-                                val fileUri = if (chunkIndex == 0) {
-                                    existingDoc?.uri ?: run {
-                                        val createdDoc = targetDir.createFile(mimeType, finalFileName)
-                                            ?: android.provider.DocumentsContract.createDocument(
-                                                contentResolver,
-                                                targetDir.uri,
-                                                mimeType,
-                                                finalFileName
-                                            )?.let { createdUri ->
-                                                DocumentFile.fromSingleUri(applicationContext, createdUri)
-                                            }
-
-                                        createdDoc?.uri ?: throw Exception("Failed to create file")
-                                    }
-                                } else {
-                                    existingDoc?.uri ?: throw Exception("File not found for subsequent chunk")
+                                val fileUri = existingDoc?.uri ?: run {
+                                    call.respond(HttpStatusCode.BadRequest, mapOf("error" to "File not found"))
+                                    return@post
                                 }
 
                                 // 3. Read the chunk bytes into memory (chunkSize is ~5MB)
@@ -2354,7 +2380,9 @@ class ServerService : Service() {
                                 synchronized(fileLocks.getOrPut(lockKey) { Any() }) {
                                     contentResolver.openFileDescriptor(fileUri, "rw")?.use { pfd ->
                                         java.io.FileOutputStream(pfd.fileDescriptor).channel.use { channel ->
-                                            if (chunkIndex == 0) {
+                                            // Only truncate on chunk 0 AND if this is the first chunk we've seen
+                                            // This prevents truncating after other chunks have been written
+                                            if (chunkIndex == 0 && isFirstChunk) {
                                                 channel.truncate(0)
                                             }
                                             channel.position(chunkIndex.toLong() * chunkSize)

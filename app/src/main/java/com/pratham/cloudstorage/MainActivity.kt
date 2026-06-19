@@ -507,20 +507,16 @@ class MainActivity : ComponentActivity() {
             )
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.allowFileAccess = true
-            settings.allowContentAccess = true
             settings.databaseEnabled = true
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            
-            settings.cacheMode = WebSettings.LOAD_DEFAULT
+
             settings.userAgentString = settings.userAgentString + " EasyStorageAndroid/1.0"
             settings.allowFileAccess = true
             settings.allowContentAccess = true
             settings.allowFileAccessFromFileURLs = false
             settings.allowUniversalAccessFromFileURLs = false
-            settings.databaseEnabled = true
             settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
-            
+
             clearCache(true)
             
             webChromeClient = object : WebChromeClient() {
