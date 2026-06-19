@@ -34,6 +34,14 @@ import java.util.UUID
 import java.nio.ByteBuffer
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
+import java.net.InetAddress
+import java.net.UnknownHostException
+import javax.net.ssl.SSLHandshakeException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import kotlinx.coroutines.withTimeout
+import io.ktor.client.request.get
+import io.ktor.client.statement.HttpResponse
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Relay Tunnel Client — signaling + relay API fallback
@@ -61,12 +69,22 @@ class RelayTunnelClient(
     private val onStatusChange: (TunnelStatus) -> Unit = {}
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val relayWebSocketUrl = relayBaseUrl.toWebSocketUrl(shareCode.uppercase().trim())
+    private val normalizedShareCode = shareCode.uppercase().trim()
+    private val normalizedRelayBaseUrl = normalizeRelayBaseUrl(relayBaseUrl)
+    private val relayWebSocketUrl = relayBaseUrl.toWebSocketUrl(normalizedShareCode)
 
     init {
         DebugEventLogger.log("Raw RELAY_BASE_URL: $relayBaseUrl")
-        DebugEventLogger.log("Share code used: $shareCode")
+        DebugEventLogger.log("Normalized RELAY_BASE_URL: $normalizedRelayBaseUrl")
+        DebugEventLogger.log("Share code used (raw): $shareCode")
+        DebugEventLogger.log("Share code used (normalized): $normalizedShareCode")
         DebugEventLogger.log("Final WebSocket URL: $relayWebSocketUrl")
+        RelayDiagnostics.recordUrls(
+            rawBaseUrl = relayBaseUrl,
+            normalizedBaseUrl = normalizedRelayBaseUrl,
+            wsUrl = relayWebSocketUrl,
+            shareCode = normalizedShareCode
+        )
     }
 
     private val relayClient = HttpClient(OkHttp) {
@@ -108,9 +126,15 @@ class RelayTunnelClient(
             var attemptCount = 0
 
             while (isActive) {
+                attemptCount++
+                RelayDiagnostics.recordReconnectAttempt(attemptCount)
                 try {
-                    Log.d("RelayDebug", "RELAY_CONNECT_ATTEMPT: $relayWebSocketUrl")
-                    DebugEventLogger.log("RELAY_CONNECT_ATTEMPT: $relayWebSocketUrl")
+                    Log.d("RelayDebug", "RELAY_CONNECT_ATTEMPT #$attemptCount: $relayWebSocketUrl")
+                    DebugEventLogger.log("RELAY_CONNECT_ATTEMPT #$attemptCount: $relayWebSocketUrl")
+
+                    runRelayHealthCheck()
+                    runDnsPreCheck()
+
                     relayClient.webSocket(urlString = relayWebSocketUrl) {
                         Log.d("RelayDebug", "RELAY_CONNECT_SUCCESS")
                         DebugEventLogger.log("RELAY_CONNECT_SUCCESS")
@@ -269,23 +293,21 @@ class RelayTunnelClient(
                             peerManager = null
                         }
                     }
-                } catch (error: Exception) {
-                    Log.e("RelayDebug", "RELAY_EXCEPTION: ${error.javaClass.name}: ${error.message}", error)
-                    DebugEventLogger.log("RELAY_EXCEPTION: ${error.javaClass.name}: ${error.message}")
-                    Log.w(TAG, "Relay signaling disconnected for $shareCode: ${error.message}")
-                    onStatusChange(TunnelStatus.Error)
+                } catch (error: Throwable) {
+                    handleRelayConnectionFailure(error)
                 }
 
                 if (isActive) {
-                    attemptCount++
                     // First 3 disconnects: retry quickly (1s) to recover transient drops fast.
-                    // After that: exponential backoff up to 30s.
+                    // After that: exponential backoff up to 30s. attemptCount was already
+                    // bumped at the top of this loop iteration.
                     backoffMs = if (attemptCount <= 3) {
                         1_000L
                     } else {
                         (backoffMs * 2).coerceAtMost(30_000L)
                     }
-                    Log.d(TAG, "Relay reconnect attempt $attemptCount, backing off ${backoffMs}ms")
+                    Log.d(TAG, "Relay backoff: attempt=$attemptCount delay=${backoffMs}ms")
+                    DebugEventLogger.log("RELAY_BACKOFF attempt=$attemptCount delay=${backoffMs}ms")
                     delay(backoffMs)
                     // Fix 5: Use Reconnecting status on retry
                     onStatusChange(TunnelStatus.Reconnecting)
@@ -483,6 +505,89 @@ class RelayTunnelClient(
 
     companion object {
         private const val TAG = "RelayTunnelClient"
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // Diagnostics helpers — verbose logging + state holder updates for the
+    // network stack that gets us to the relay. Intentionally narrow: do not
+    // touch auth/sessions/registry/heartbeat code.
+    // ──────────────────────────────────────────────────────────────────────────
+
+    private fun handleRelayConnectionFailure(error: Throwable) {
+        when (error) {
+            is UnknownHostException -> {
+                Log.e(TAG, "RELAY_UNKNOWN_HOST: ${error.message}", error)
+                DebugEventLogger.log("RELAY_UNKNOWN_HOST: ${error.message}")
+                RelayDiagnostics.recordException(error.javaClass.name, error.message.orEmpty())
+                RelayDiagnostics.recordDnsFailure(error.message.orEmpty())
+            }
+            is SSLHandshakeException -> {
+                Log.e(TAG, "RELAY_SSL_HANDSHAKE_FAILED: ${error.message}", error)
+                DebugEventLogger.log("RELAY_SSL_HANDSHAKE_FAILED: ${error.message}")
+                RelayDiagnostics.recordException(error.javaClass.name, error.message.orEmpty())
+            }
+            is ConnectException -> {
+                Log.e(TAG, "RELAY_CONNECT_EXCEPTION: ${error.message}", error)
+                DebugEventLogger.log("RELAY_CONNECT_EXCEPTION: ${error.message}")
+                RelayDiagnostics.recordException(error.javaClass.name, error.message.orEmpty())
+            }
+            is SocketTimeoutException -> {
+                Log.e(TAG, "RELAY_SOCKET_TIMEOUT: ${error.message}", error)
+                DebugEventLogger.log("RELAY_SOCKET_TIMEOUT: ${error.message}")
+                RelayDiagnostics.recordException(error.javaClass.name, error.message.orEmpty())
+            }
+            else -> {
+                Log.e("RelayDebug", "RELAY_EXCEPTION: ${error.javaClass.name}: ${error.message}", error)
+                DebugEventLogger.log("RELAY_EXCEPTION: ${error.javaClass.name}: ${error.message}")
+                RelayDiagnostics.recordException(error.javaClass.name, error.message.orEmpty())
+            }
+        }
+        Log.w(TAG, "Relay signaling disconnected for $shareCode: ${error.message}")
+        onStatusChange(TunnelStatus.Error)
+    }
+
+    private suspend fun runDnsPreCheck() {
+        val host = runCatching { android.net.Uri.parse(normalizedRelayBaseUrl).host.orEmpty() }
+            .getOrDefault("")
+        if (host.isBlank()) {
+            Log.w(TAG, "RELAY_DNS_SKIP: empty host in $normalizedRelayBaseUrl")
+            DebugEventLogger.log("RELAY_DNS_SKIP: empty host")
+            return
+        }
+        RelayDiagnostics.recordDnsStart(host)
+        try {
+            val addresses = InetAddress.getAllByName(host)
+            val list = addresses.map { "${it.hostAddress}/${it.javaClass.simpleName}" }
+            Log.i(TAG, "RELAY_DNS_OK host=$host addresses=$list")
+            DebugEventLogger.log("RELAY_DNS_OK host=$host count=${list.size}")
+            list.forEach { DebugEventLogger.log("RELAY_DNS_ADDRESS: $it") }
+            RelayDiagnostics.recordDnsSuccess(list)
+        } catch (e: UnknownHostException) {
+            Log.e(TAG, "RELAY_DNS_FAIL host=$host message=${e.message}", e)
+            DebugEventLogger.log("RELAY_DNS_FAIL host=$host message=${e.message}")
+            RelayDiagnostics.recordDnsFailure(e.message.orEmpty())
+            // Re-throw so the surrounding catch categorizes it again as UnknownHost.
+            throw e
+        }
+    }
+
+    private suspend fun runRelayHealthCheck() {
+        val healthUrl = "$normalizedRelayBaseUrl/health"
+        try {
+            val response: HttpResponse = withTimeout(8_000) {
+                relayClient.get(healthUrl)
+            }
+            val status = response.status.value
+            Log.i(TAG, "HEALTH_CHECK_SUCCESS url=$healthUrl status=$status")
+            DebugEventLogger.log("HEALTH_CHECK_SUCCESS url=$healthUrl status=$status")
+            RelayDiagnostics.recordHealthCheck(status, null)
+        } catch (e: Throwable) {
+            val cls = e.javaClass.name
+            val msg = e.message.orEmpty()
+            Log.e(TAG, "HEALTH_CHECK_FAILED url=$healthUrl class=$cls message=$msg", e)
+            DebugEventLogger.log("HEALTH_CHECK_FAILED url=$healthUrl class=$cls message=$msg")
+            RelayDiagnostics.recordHealthCheck(null, "$cls: $msg")
+        }
     }
 }
 

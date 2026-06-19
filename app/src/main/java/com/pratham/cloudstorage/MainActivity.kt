@@ -1605,24 +1605,65 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun DebugStatusPanel(modifier: Modifier = Modifier) {
     val events by DebugEventLogger.events.collectAsState()
+    val relayDiag by RelayDiagnostics.state.collectAsState()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+
+    val diagLines = buildList {
+        add("[DIAG] relayBaseUrl         : ${relayDiag.relayBaseUrl.ifBlank { "<unset>" }}")
+        add("[DIAG] normalizedRelayBase  : ${relayDiag.normalizedRelayBaseUrl.ifBlank { "<unset>" }}")
+        add("[DIAG] relayWebSocketUrl    : ${relayDiag.relayWebSocketUrl.ifBlank { "<unset>" }}")
+        add("[DIAG] shareCode            : ${relayDiag.shareCode.ifBlank { "<unset>" }}")
+        add("[DIAG] dns host             : ${relayDiag.resolvedHost.ifBlank { "<unset>" }}")
+        add(
+            "[DIAG] dns addresses        : " +
+                if (relayDiag.dnsAddresses.isEmpty() && relayDiag.dnsError.isBlank()) "<pending>"
+                else relayDiag.dnsAddresses.joinToString().ifEmpty { "<empty>" }
+        )
+        if (relayDiag.dnsError.isNotBlank()) add("[DIAG] dns error            : ${relayDiag.dnsError}")
+        add(
+            "[DIAG] health check         : " + when {
+                relayDiag.healthCheckStatus != null -> "status=${relayDiag.healthCheckStatus} @ ${relayDiag.healthCheckTimestamp}"
+                relayDiag.healthCheckError.isNotBlank() -> "FAILED ${relayDiag.healthCheckError} @ ${relayDiag.healthCheckTimestamp}"
+                else -> "<pending>"
+            }
+        )
+        add(
+            "[DIAG] last WS exception    : " +
+                if (relayDiag.lastExceptionClass.isBlank()) "<none>"
+                else "${relayDiag.lastExceptionClass}: ${relayDiag.lastExceptionMessage} @ ${relayDiag.lastExceptionTimestamp}"
+        )
+        add(
+            "[DIAG] last reconnect       : " +
+                if (relayDiag.lastReconnectTimestamp.isBlank()) "<none>"
+                else "attempt=${relayDiag.reconnectAttemptCount} @ ${relayDiag.lastReconnectTimestamp}"
+        )
+    }
 
     androidx.compose.runtime.LaunchedEffect(events.size) {
         if (events.isNotEmpty()) {
-            listState.animateScrollToItem(events.size - 1)
+            listState.animateScrollToItem(diagLines.size + events.size - 1)
         }
     }
 
-    if (events.isNotEmpty()) {
+    if (events.isNotEmpty() || diagLines.isNotEmpty()) {
         androidx.compose.foundation.layout.Box(
             modifier = modifier
                 .fillMaxWidth()
-                .heightIn(max = 200.dp)
+                .heightIn(max = 260.dp)
                 .padding(8.dp)
                 .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
                 .padding(8.dp)
         ) {
             androidx.compose.foundation.lazy.LazyColumn(state = listState) {
+                items(diagLines.size) { index ->
+                    Text(
+                        text = diagLines[index],
+                        color = Color.Yellow,
+                        fontSize = 9.sp,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        modifier = Modifier.padding(vertical = 1.dp)
+                    )
+                }
                 items(events.size) { index ->
                     Text(
                         text = events[index],
