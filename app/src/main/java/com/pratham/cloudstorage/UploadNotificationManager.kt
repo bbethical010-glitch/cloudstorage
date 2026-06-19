@@ -301,10 +301,15 @@ class UploadNotificationManager(private val context: Context) {
         notificationManager.notify(SUMMARY_ID, builder.build())
     }
 
+    /** Returns true if there's an active upload for the given transferId */
+    fun hasActiveUpload(transferId: String): Boolean {
+        return activeUploads.containsKey(transferId)
+    }
+
     fun cancelAll() {
         activeUploads.clear()
         notificationManager.cancel(SUMMARY_ID)
-        // Note: Individual notifications might persist if not explicitly cleared, 
+        // Note: Individual notifications might persist if not explicitly cleared,
         // but summary cancel helps. For full cleanup:
         // notificationManager.cancelAll() // Careful: might cancel ServerService notification too
     }

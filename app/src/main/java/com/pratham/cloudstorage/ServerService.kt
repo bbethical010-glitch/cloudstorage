@@ -2325,7 +2325,7 @@ class ServerService : Service() {
                                 }
 
                                 // Check if this is the first chunk we're seeing for this upload
-                                val isFirstChunk = uploadNotificationManager?.activeUploads?.get(transferId) == null
+                                val isFirstChunk = uploadNotificationManager?.hasActiveUpload(transferId) == false
 
                                 if (isFirstChunk) {
                                     // Start upload notification for first chunk
