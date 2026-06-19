@@ -1,8 +1,21 @@
 import { decryptFilename, encryptFilename, getVaultKey } from "./crypto";
 
+function buildFilesUrl(path: string): string {
+    const normalizedPath = path?.trim() || '/'
+    const params = new URLSearchParams()
+    
+    // Only include path param if it's not root — let backend default to root
+    if (normalizedPath !== '/' && normalizedPath !== '') {
+        params.set('path', normalizedPath)
+    }
+    
+    const query = params.toString()
+    return query ? `/api/files?${query}` : `/api/files`
+}
+
 export const StorageAdapter = {
   listFiles: async (path: string, activeTab?: string, apiFetch?: any) => {
-    const endpoint = activeTab === "Trash" ? "/api/trash" : `/api/files?path=${encodeURIComponent(path || "")}`;
+    const endpoint = activeTab === "Trash" ? "/api/trash" : buildFilesUrl(path);
     let items = [];
     if (apiFetch) {
       const res = await apiFetch(endpoint);

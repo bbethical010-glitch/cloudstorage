@@ -75,7 +75,7 @@ export function SideNav({
         ].map((item) => (
           <button
             key={item.label}
-            onClick={() => { setActiveTab(item.label); setCurrentPath(""); setIsMobileMenuOpen(false); }}
+            onClick={() => { setActiveTab(item.label); setCurrentPath("/"); setIsMobileMenuOpen(false); }}
             className={`sidebar-nav-item ${activeTab === item.label ? 'active' : ''}`}
           >
             <span className="sidebar-nav-icon"><item.icon className="w-4 h-4" /></span>

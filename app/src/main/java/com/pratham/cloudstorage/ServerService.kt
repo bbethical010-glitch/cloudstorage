@@ -1038,7 +1038,8 @@ class ServerService : Service() {
                             if (!call.requirePermission(VaultPermission.BROWSE)) return@get
                             val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: 1000
                             val offset = call.request.queryParameters["offset"]?.toIntOrNull() ?: 0
-                            val path = call.request.queryParameters["path"]?.takeIf { it.isNotBlank() }
+                            val rawPath = call.request.queryParameters["path"]
+                            val path = rawPath?.takeIf { it.isNotBlank() } ?: "/"
 
                             val targetDocId = resolveSafeDocIdFast(rootUri, path)
                             if (targetDocId == null) {
@@ -1270,7 +1271,7 @@ class ServerService : Service() {
                             if (!call.requirePermission(VaultPermission.CREATE_FOLDER)) return@post
                             val actor = call.getActorName()
                             val params = call.receiveParameters()
-                            val path = params["path"]
+                            val path = params["path"]?.takeIf { it.isNotBlank() } ?: "/"
                             val name = params["name"] ?: return@post call.respond(HttpStatusCode.BadRequest, "Missing name")
 
                             val root = DocumentFile.fromTreeUri(this@ServerService, rootUri) ?: return@post call.respond(HttpStatusCode.NotFound)
@@ -1287,7 +1288,7 @@ class ServerService : Service() {
                             if (!call.requirePermission(VaultPermission.CREATE_FOLDER)) return@post
                             val actor = call.getActorName()
                             val params = call.receiveParameters()
-                            val path = params["path"]
+                            val path = params["path"]?.takeIf { it.isNotBlank() } ?: "/"
                             val name = params["name"] ?: return@post call.respond(HttpStatusCode.BadRequest, "Missing name")
 
                             val root = DocumentFile.fromTreeUri(this@ServerService, rootUri) ?: return@post call.respond(HttpStatusCode.NotFound)
@@ -1303,7 +1304,7 @@ class ServerService : Service() {
                             if (!call.requirePermission(VaultPermission.RENAME)) return@post
                             val actor = call.getActorName()
                             val params = call.receiveParameters()
-                            val path = params["path"]
+                            val path = params["path"]?.takeIf { it.isNotBlank() } ?: "/"
                             val oldName = params["oldName"] ?: params["id"] ?: return@post call.respond(HttpStatusCode.BadRequest)
                             val newName = params["newName"] ?: return@post call.respond(HttpStatusCode.BadRequest)
 
@@ -1395,11 +1396,12 @@ class ServerService : Service() {
                             if (!call.requirePermission(VaultPermission.DELETE)) return@delete
                             val actor = call.getActorName()
                             try {
-                                val path = call.request.queryParameters["path"]
-                                    ?: run {
-                                        call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_path"))
-                                        return@delete
-                                    }
+                                val rawPath = call.request.queryParameters["path"]
+                                val path = rawPath?.takeIf { it.isNotBlank() } ?: "/"
+                                if (path == "/") {
+                                    call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_path"))
+                                    return@delete
+                                }
                                 deletePath(call, path)
                                 emitActivity("delete", path.substringAfterLast("/"), actor)
                             } catch (e: Exception) {
@@ -1585,11 +1587,8 @@ class ServerService : Service() {
                         get("/download-folder") {
                             if (!call.requirePermission(VaultPermission.DOWNLOAD)) return@get
                             try {
-                                val path = call.request.queryParameters["path"]
-                                    ?: run {
-                                        call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_path"))
-                                        return@get
-                                    }
+                                val rawPath = call.request.queryParameters["path"]
+                                val path = rawPath?.takeIf { it.isNotBlank() } ?: "/"
 
                                 if (path.contains("..")) {
                                     call.respond(HttpStatusCode.BadRequest, mapOf("error" to "invalid_path"))
@@ -1633,7 +1632,8 @@ class ServerService : Service() {
 
                         get("/download_folder") {
                             if (!call.requirePermission(VaultPermission.DOWNLOAD)) return@get
-                            val path = call.request.queryParameters["path"]
+                            val rawPath = call.request.queryParameters["path"]
+                            val path = rawPath?.takeIf { it.isNotBlank() } ?: "/"
                             val folderName = call.request.queryParameters["folder"] ?: return@get call.respond(HttpStatusCode.BadRequest)
 
                             // Path traversal sanitization

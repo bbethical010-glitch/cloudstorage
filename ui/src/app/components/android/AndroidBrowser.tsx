@@ -350,12 +350,12 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
         <div className="flex items-center gap-2 px-4 py-3 bg-[#111827] border border-[#374151] rounded-2xl mb-2 overflow-x-auto scrollbar-hide">
           <HardDrive
             className="w-4 h-4 text-[#2563EB] shrink-0 cursor-pointer"
-            onClick={() => setCurrentPath("")}
+            onClick={() => setCurrentPath("/")}
           />
           <div className="flex items-center gap-1 text-[11px] font-bold text-[#9CA3AF] whitespace-nowrap">
             <span
               className={`cursor-pointer hover:text-white transition-colors ${!currentPath ? 'text-white' : ''}`}
-              onClick={() => setCurrentPath("")}
+              onClick={() => setCurrentPath("/")}
             >
               {appState?.node?.folderName || "Drive"}
             </span>

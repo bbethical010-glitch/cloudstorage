@@ -663,10 +663,10 @@ export function WebConsole() {
 
   const navigateTo = useCallback((itemPath: string) => setCurrentPath(itemPath), [setCurrentPath]);
   const navigateUp = useCallback(() => {
-    if (!currentPath) return;
-    const segments = currentPath.split("/");
+    if (!currentPath || currentPath === "/") return;
+    const segments = currentPath.split("/").filter(Boolean);
     segments.pop();
-    setCurrentPath(segments.join("/"));
+    setCurrentPath(segments.join("/") || "/");
   }, [currentPath, setCurrentPath]);
 
   const filteredAndSortedFiles = useMemo(() => 
@@ -1847,7 +1847,20 @@ export function WebConsole() {
           </div>
 
           {/* Error message */}
-          {filesError && <div style={{ margin: "8px 16px", padding: "10px 14px", borderRadius: 8, background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", fontSize: 13, color: "var(--destructive)" }}>{filesError}</div>}
+          {filesError && (
+            <div style={{ margin: "8px 16px", padding: "12px 16px", borderRadius: 8, background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", color: "var(--destructive)" }}>
+                <span style={{ fontSize: "16px" }}>⚠</span>
+                <span style={{ fontSize: "13px", fontWeight: 500 }}>{filesError}</span>
+              </div>
+              <button
+                onClick={() => loadFiles(currentPath)}
+                style={{ padding: "6px 12px", background: "var(--destructive)", color: "white", borderRadius: "6px", fontSize: "12px", fontWeight: 500, border: "none", cursor: "pointer" }}
+              >
+                Retry
+              </button>
+            </div>
+          )}
 
           {/* File content area */}
           <div className="file-table-body-wrap">
@@ -1857,7 +1870,7 @@ export function WebConsole() {
                   <Skeleton key={i} className="w-full h-12 rounded-lg" />
                 ))}
               </div>
-            ) : filteredAndSortedFiles.length === 0 && !isRefreshing ? (
+            ) : filesError ? null : filteredAndSortedFiles.length === 0 && !isRefreshing ? (
               searchQuery ? (
                 <EmptySearchState query={searchQuery} />
               ) : (

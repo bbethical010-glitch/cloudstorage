@@ -39,7 +39,7 @@ export const useFileStore = create<FileState>()(
   devtools(
     (set, get) => ({
       files: [],
-      currentPath: '',
+      currentPath: '/',
       searchQuery: '',
       sortField: 'name',
       sortDirection: 'asc',
