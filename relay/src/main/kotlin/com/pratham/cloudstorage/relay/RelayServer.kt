@@ -112,14 +112,14 @@ fun Application.relayModule() {
         // ── 1. WebSockets & Signaling (High Priority) ─────────────────────────
         
         webSocket("/agent/connect") {
-            println("WS_CONNECT_RECEIVED")
+            println("WS_CONNECT_RECEIVED query=${call.request.queryParameters}")
             val shareCode = call.request.queryParameters["shareCode"]?.trim()?.uppercase().orEmpty()
             if (shareCode.isBlank()) {
                 close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, "Missing shareCode"))
                 return@webSocket
             }
 
-            println("WS_REGISTER_AGENT: $shareCode")
+            println("WS_REGISTER_AGENT shareCode=$shareCode")
             registry.registerAgent(shareCode, this)
             
             val DEFAULT_ICE_SERVERS = listOf(
@@ -164,6 +164,7 @@ fun Application.relayModule() {
                         }
                         is Frame.Text -> {
                             val text = frame.readText()
+                            println("WS_MESSAGE_RECEIVED text=$text")
                             val envelope = text.toEnvelopeOrNull()
                             val requestId = envelope?.requestId
 
@@ -190,11 +191,11 @@ fun Application.relayModule() {
                                     else registry.forwardToAllBrowsers(shareCode, text)
                                 }
                                 "heartbeat" -> {
-                                    println("HEARTBEAT_RECEIVED: $shareCode")
+                                    println("HEARTBEAT_RECEIVED shareCode=$shareCode")
                                     DurableRegistry.updateHeartbeat(shareCode)
                                 }
                                 "connected", "register" -> {
-                                    println("REGISTER_RECEIVED: $msg")
+                                    println("REGISTER_RECEIVED shareCode=$shareCode")
                                     DurableRegistry.updateHeartbeat(shareCode)
                                 }
                             }
@@ -207,7 +208,7 @@ fun Application.relayModule() {
             } finally {
                 pingJob.cancel()
                 launch { registry.unregisterAgent(shareCode, this@webSocket) }
-                println("AGENT_UNREGISTERED: $shareCode")
+                println("AGENT_UNREGISTERED shareCode=$shareCode")
             }
         }
 
@@ -353,7 +354,7 @@ private object DurableRegistry {
     }
     
     fun updateHeartbeat(nodeId: String) {
-        println("DURABLE_REGISTRY_UPDATED: $nodeId")
+        println("DURABLE_REGISTRY_UPDATED shareCode=$nodeId")
         records[nodeId] = NodeRecord(nodeId, System.currentTimeMillis())
         val now = System.currentTimeMillis()
         if (now - lastSave > 10000) { // Save at most every 10s

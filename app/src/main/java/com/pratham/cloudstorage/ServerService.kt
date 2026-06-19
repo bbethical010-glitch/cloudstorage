@@ -400,6 +400,7 @@ class ServerService : Service() {
     }
 
     private fun startForegroundNode(rootUri: Uri, shareCode: String, relayBaseUrl: String, consolePassword: String?) {
+        DebugEventLogger.log("START_FOREGROUND_NODE")
         createNotificationChannel()
 
         // Acquire WakeLock to keep CPU alive while node is serving
@@ -426,6 +427,7 @@ class ServerService : Service() {
             startForeground(1, notification)
         }
         startKtorServer(rootUri, shareCode, relayBaseUrl, consolePassword)
+        DebugEventLogger.log("START_RELAY_TUNNEL")
         startRelayTunnel(relayBaseUrl, shareCode, rootUri)
 
         // Broadcast activity events to all connected browsers for real-time updates

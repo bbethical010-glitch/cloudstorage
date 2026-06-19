@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -764,6 +765,9 @@ class MainActivity : ComponentActivity() {
                         onCancelTransfer = { id -> remoteViewModel.cancelTransfer(id) },
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
+                    
+                    // Diagnostic Debug Overlay for BlueStacks testing
+                    DebugStatusPanel(modifier = Modifier.align(Alignment.TopCenter))
                 }
 
                 // Node Status Section at the bottom — padding moved inside card containers for clean collapse
@@ -1595,5 +1599,40 @@ class MainActivity : ComponentActivity() {
                 }
             }
         )
+    }
+}
+
+@Composable
+fun DebugStatusPanel(modifier: Modifier = Modifier) {
+    val events by DebugEventLogger.events.collectAsState()
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+
+    androidx.compose.runtime.LaunchedEffect(events.size) {
+        if (events.isNotEmpty()) {
+            listState.animateScrollToItem(events.size - 1)
+        }
+    }
+
+    if (events.isNotEmpty()) {
+        androidx.compose.foundation.layout.Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .heightIn(max = 200.dp)
+                .padding(8.dp)
+                .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                .padding(8.dp)
+        ) {
+            androidx.compose.foundation.lazy.LazyColumn(state = listState) {
+                items(events.size) { index ->
+                    Text(
+                        text = events[index],
+                        color = Color.Green,
+                        fontSize = 10.sp,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        modifier = Modifier.padding(vertical = 2.dp)
+                    )
+                }
+            }
+        }
     }
 }
