@@ -64,6 +64,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
   const connectionStateRef = useRef<P2PConnectionState>(connectionState);
   
   // Strict Stage Timeouts
+  const sessionStartedRef = useRef(false);
   const initTimeoutRef = useRef<any | null>(null);
   const offerTimeoutRef = useRef<any | null>(null);
   const iceTimeoutRef = useRef<any | null>(null);
@@ -157,21 +158,19 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
       cancelledRef.current = false;
       const attemptId = connectionAttemptRef.current + 1;
       connectionAttemptRef.current = attemptId;
+      sessionStartedRef.current = false;
       const isCancelled = () => cancelledRef.current || connectionAttemptRef.current !== attemptId;
       setConnectionState('connecting');
 
-      // Hard fail-safe: if we don't reach 'connected' or at least 'ice-gathering' quickly
+      // Hard fail-safe: if the WebSocket doesn't open
       if (initTimeoutRef.current) clearTimeout(initTimeoutRef.current);
       initTimeoutRef.current = setTimeout(() => {
         if (isCancelled()) return;
         if (wsRef.current?.readyState !== WebSocket.OPEN) {
           console.error("WEBRTC_INIT_ERROR: WebSocket never opened.");
           failAndFallback('HARD_INIT_WS_TIMEOUT');
-        } else if (pcRef.current == null) {
-           console.error("WEBRTC_INIT_ERROR: PeerConnection not initialized.");
-           failAndFallback('HARD_INIT_PC_TIMEOUT');
         }
-      }, 3000);
+      }, 10000);
 
       const wsUrl = relayUrl
         .replace('https://', 'wss://')
@@ -183,7 +182,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
       ws.onopen = () => {
         if (isCancelled()) return;
         setConnectionState('signaling');
-        void startNewSession(ws, attemptId);
+        // Do NOT start session immediately. Wait for 'status' message saying agent is online.
       };
 
       ws.onmessage = (event) => {
@@ -209,6 +208,16 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
               if (msg.iceServers) {
                 setIceServers(msg.iceServers);
                 iceServersRef.current = msg.iceServers;
+              }
+              
+              if (msg.agentOnline) {
+                if (!sessionStartedRef.current) {
+                  sessionStartedRef.current = true;
+                  void startNewSession(ws, attemptId);
+                }
+              } else {
+                // Agent offline: wait in signaling state
+                sessionStartedRef.current = false;
               }
             } else {
               handleSignalingMessage(msg, attemptId);
@@ -420,12 +429,15 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
             ws.send(JSON.stringify(signal));
             console.log('[SIGNAL_DEBUG] SENT_OFFER');
             
-            // Timeout 1: SDP Answer must arrive within 3s
+            // Timeout 1: SDP Answer must arrive within 10s (increased for high-latency mobile networks)
             if (offerTimeoutRef.current) clearTimeout(offerTimeoutRef.current);
             offerTimeoutRef.current = setTimeout(() => {
               if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
-              if (pc.signalingState === 'have-local-offer') failAndFallback('FAIL_SIGNAL_TIMEOUT');
-            }, 3000);
+              if (pc.signalingState === 'have-local-offer') {
+                console.error('[PC_DEBUG] HARD_FAIL: FAIL_SIGNAL_TIMEOUT');
+                failAndFallback('FAIL_SIGNAL_TIMEOUT');
+              }
+            }, 10000);
           }
         });
       }).catch((err) => {
