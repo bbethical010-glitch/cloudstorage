@@ -61,6 +61,7 @@ import { Separator } from "../ui/separator";
 import { ScrollArea } from "../ui/scroll-area";
 import { Panel, PanelGroup, PanelResizeHandle, type ImperativePanelHandle } from "react-resizable-panels";
 import { toast } from "sonner";
+import { ServerCrash, ShieldAlert } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -205,7 +206,7 @@ export function WebConsole() {
   const getRelayUrl = () => window.location.origin;
 
   const shareCode = getShareCode();
-  const { isOnline: isSignalingOnline, checkStatus: refreshNodeStatus, lastCheck } = useNodeStatus(shareCode);
+  const { isOnline: isSignalingOnline, checkStatus: refreshNodeStatus, lastCheck, statusState } = useNodeStatus(shareCode);
 
   const isLocalSession = useMemo(() => {
     const host = window.location.hostname;
@@ -502,7 +503,7 @@ export function WebConsole() {
   const { reconnect: p2pReconnect } = useWebRTC({
     relayUrl: getRelayUrl(),
     shareCode: shareCode,
-    enabled: !!shareCode && !isLocalSession,
+    enabled: !!shareCode && !isLocalSession && statusState !== 'RELAY_DOWN' && statusState !== 'SESSION_EXPIRED' && statusState !== 'AUTH_FAILED',
   });
 
   const p2pState = useWebRTCStore(state => state.connectionState);
@@ -514,9 +515,9 @@ export function WebConsole() {
   useEffect(() => {
     // We are NOT offline if we are actively connecting or in fallback (Relay) mode
     const isConnecting = (p2pState === 'connecting' || p2pState === 'signaling' || p2pState === 'ice-gathering' || p2pState === 'dc-opening' || (p2pState === 'connected' && !isDataChannelReady));
-    const isOnline = isLocalSession || isSignalingOnline || (p2pState === 'connected' && isDataChannelReady) || isConnecting || p2pState === 'fallback';
+    const isOnline = isLocalSession || (statusState === 'ONLINE' || statusState === 'CONNECTING') || (p2pState === 'connected' && isDataChannelReady) || isConnecting || p2pState === 'fallback';
     setIsNodeOffline(!isOnline);
-  }, [isLocalSession, isSignalingOnline, p2pState, isDataChannelReady]);
+  }, [isLocalSession, statusState, p2pState, isDataChannelReady]);
 
   // Toast for P2P -> Relay fallback
   useEffect(() => {
@@ -1712,7 +1713,9 @@ export function WebConsole() {
                     position: "relative",
                     transform: "rotate(-5deg)"
                   }}>
-                    <Cloud className="w-12 h-12 text-emerald-500/40" />
+                    {statusState === 'RELAY_DOWN' ? <ServerCrash className="w-12 h-12 text-emerald-500/40" /> :
+                     statusState === 'SESSION_EXPIRED' || statusState === 'AUTH_FAILED' ? <ShieldAlert className="w-12 h-12 text-emerald-500/40" /> :
+                     <Cloud className="w-12 h-12 text-emerald-500/40" />}
                     <div className="absolute top-2 right-2 flex gap-1">
                       <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
                       <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
@@ -1729,7 +1732,10 @@ export function WebConsole() {
                     letterSpacing: "-0.02em",
                     fontFamily: "Inter, sans-serif"
                   }}>
-                    AWAITING SECURE UPLINK
+                    {statusState === 'RELAY_DOWN' ? "RELAY UNAVAILABLE" :
+                     statusState === 'SESSION_EXPIRED' ? "SESSION EXPIRED" :
+                     statusState === 'AUTH_FAILED' ? "AUTHENTICATION FAILED" :
+                     "AWAITING SECURE UPLINK"}
                   </h2>
                   <p style={{
                     fontSize: 14,
@@ -1738,8 +1744,10 @@ export function WebConsole() {
                     marginBottom: 32,
                     fontFamily: "Inter, sans-serif"
                   }}>
-                    The encrypted bridge to platform <span className="text-emerald-400 font-mono font-bold">{shareCode}</span> is currently in standby.
-                    Launch the <span className="text-white font-semibold">Easy Storage</span> app on your mobile device to establish a direct connection.
+                    {statusState === 'RELAY_DOWN' ? "Relay service unavailable. Node status unknown. Will retry automatically." :
+                     statusState === 'SESSION_EXPIRED' ? "Your session has expired. Please log in again to continue accessing this node." :
+                     statusState === 'AUTH_FAILED' ? "Your credentials are no longer valid. Please re-authenticate." :
+                     <>The encrypted bridge to platform <span className="text-emerald-400 font-mono font-bold">{shareCode}</span> is currently in standby. Launch the <span className="text-white font-semibold">Easy Storage</span> app on your mobile device to establish a direct connection.</>}
                   </p>
                 </div>
 

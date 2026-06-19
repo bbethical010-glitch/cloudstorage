@@ -189,10 +189,10 @@ fun Application.relayModule() {
                                     else registry.forwardToAllBrowsers(shareCode, text)
                                 }
                                 "heartbeat" -> {
-                                    // Just a stay-alive frame from the agent, no action needed
+                                    DurableRegistry.updateHeartbeat(shareCode)
                                 }
                                 "connected", "register" -> {
-                                    // Registration frames do not need relay-side action
+                                    DurableRegistry.updateHeartbeat(shareCode)
                                 }
                             }
                         }
@@ -305,6 +305,52 @@ fun Application.relayModule() {
             }
         }
     }
+}
+
+private data class NodeRecord(
+    val nodeId: String,
+    val lastHeartbeat: Long
+)
+
+private object DurableRegistry {
+    private val file = java.io.File("nodes_registry.json")
+    private val records = ConcurrentHashMap<String, NodeRecord>()
+    private var lastSave = 0L
+    
+    init {
+        load()
+    }
+    
+    private fun load() {
+        if (file.exists()) {
+            try {
+                val type = object : com.google.gson.reflect.TypeToken<Map<String, NodeRecord>>() {}.type
+                val map: Map<String, NodeRecord> = gson.fromJson(file.readText(), type) ?: emptyMap()
+                records.putAll(map)
+            } catch (e: Exception) {
+                println("Failed to load durable registry: ${e.message}")
+            }
+        }
+    }
+    
+    private fun save() {
+        try {
+            file.writeText(gson.toJson(records))
+        } catch (e: Exception) {
+            println("Failed to save durable registry: ${e.message}")
+        }
+    }
+    
+    fun updateHeartbeat(nodeId: String) {
+        records[nodeId] = NodeRecord(nodeId, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        if (now - lastSave > 10000) { // Save at most every 10s
+            save()
+            lastSave = now
+        }
+    }
+    
+    fun getRecord(nodeId: String): NodeRecord? = records[nodeId]
 }
 
 private class SignalingRegistry {
@@ -533,19 +579,32 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
 
     val agent = registry.getAgent(nodeId)
     if (agent == null) {
+        val record = DurableRegistry.getRecord(nodeId)
+        val errorStatus = if (record != null) HttpStatusCode.GatewayTimeout else HttpStatusCode.NotFound
+        val errorMsg = if (record != null) "NODE_UNREACHABLE" else "NODE_NOT_FOUND"
+
+        val diag = mapOf(
+            "endpoint" to request.path(),
+            "nodeId" to nodeId,
+            "activeConnectionExists" to false,
+            "activeSessionExists" to false,
+            "heartbeatAge" to if (record != null) (System.currentTimeMillis() - record.lastHeartbeat) else -1
+        )
+        println("PROXY_FAIL: " + gson.toJson(diag))
+
         if (request.path().endsWith("/storage")) {
             respondJson(
                 mapOf(
-                    "error" to "node_offline",
+                    "error" to errorMsg,
                     "total" to 0L,
                     "used" to 0L,
                     "free" to 0L,
                     "healthPercent" to 0
                 ),
-                HttpStatusCode.ServiceUnavailable
+                errorStatus
             )
         } else {
-            respondJson(mapOf("error" to "node_offline"), HttpStatusCode.ServiceUnavailable)
+            respondJson(mapOf("error" to errorMsg), errorStatus)
         }
         return
     }
@@ -599,8 +658,30 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
     }
 
     if (relayResponse == null) {
-        respondJson(mapOf("error" to "node_timeout"), HttpStatusCode.GatewayTimeout)
+        val diag = mapOf(
+            "endpoint" to request.path(),
+            "nodeId" to nodeId,
+            "activeConnectionExists" to true,
+            "activeSessionExists" to false,
+            "heartbeatAge" to (System.currentTimeMillis() - (DurableRegistry.getRecord(nodeId)?.lastHeartbeat ?: System.currentTimeMillis())),
+            "error" to "node_timeout"
+        )
+        println("PROXY_FAIL: " + gson.toJson(diag))
+        respondJson(mapOf("error" to "NODE_UNREACHABLE"), HttpStatusCode.GatewayTimeout)
         return
+    }
+
+    if (relayResponse.status != null && relayResponse.status >= 400) {
+        val diag = mapOf(
+            "endpoint" to request.path(),
+            "nodeId" to nodeId,
+            "activeConnectionExists" to true,
+            "activeSessionExists" to (relayResponse.status != 401 && relayResponse.status != 410),
+            "heartbeatAge" to (System.currentTimeMillis() - (DurableRegistry.getRecord(nodeId)?.lastHeartbeat ?: System.currentTimeMillis())),
+            "status" to relayResponse.status,
+            "error" to relayResponse.error
+        )
+        println("PROXY_FAIL: " + gson.toJson(diag))
     }
 
     // Handle streaming response for downloads

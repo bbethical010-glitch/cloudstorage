@@ -1,51 +1,63 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { fetchJson } from "../../lib/apiUtils";
+import { fetchJson, ApiError } from "../../lib/apiUtils";
+
+export type NodeStatusState = 'CONNECTING' | 'ONLINE' | 'NODE_OFFLINE' | 'RELAY_DOWN' | 'SESSION_EXPIRED' | 'AUTH_FAILED' | 'NODE_UNREACHABLE';
 
 /**
  * Hook for intelligent node status polling.
  * Prevents flickering to 'offline' on single-request timeouts.
+ * Includes a circuit breaker for relay outages.
  */
-export function useNodeStatus(shareCode: string, intervalMs = 5000) {
-  const [isOnline, setIsOnline] = useState(true);
+export function useNodeStatus(shareCode: string) {
+  const [statusState, setStatusState] = useState<NodeStatusState>('CONNECTING');
   const [lastCheck, setLastCheck] = useState(Date.now());
-  const failureCount = useRef(0);
-  const onlineRef = useRef(true);
-  const MAX_FAILURES = 2;
+  const relayFailureCount = useRef(0);
+  const statusRef = useRef<NodeStatusState>('CONNECTING');
+  
+  // Dynamic polling interval (fast when normal, slow backoff when relay is down)
+  const pollingIntervalMs = statusRef.current === 'RELAY_DOWN' ? 30000 : 5000;
 
   const checkStatus = useCallback(async (forceTimestampUpdate = false) => {
     if (!shareCode) return;
     const checkedAt = Date.now();
-    let nextOnline = onlineRef.current;
+    let nextStatus: NodeStatusState = statusRef.current;
 
     try {
-      const data = await fetchJson<{ online: boolean }>(`/api/node/${shareCode}/status`);
-      if (data.online) {
-        nextOnline = true;
-        failureCount.current = 0;
+      const data = await fetchJson<{ online?: boolean }>(`/api/node/${shareCode}/status`);
+      relayFailureCount.current = 0;
+      nextStatus = 'ONLINE';
+    } catch (err: any) {
+      if (err instanceof ApiError) {
+        if (err.status === 503 || err.status === 502) {
+          relayFailureCount.current++;
+          if (relayFailureCount.current >= 3) {
+            nextStatus = 'RELAY_DOWN';
+          }
+        } else {
+          relayFailureCount.current = 0;
+          if (err.status === 404) nextStatus = 'NODE_OFFLINE';
+          else if (err.status === 504) nextStatus = 'NODE_UNREACHABLE';
+          else if (err.status === 410) nextStatus = 'SESSION_EXPIRED';
+          else if (err.status === 401) nextStatus = 'AUTH_FAILED';
+          else nextStatus = 'NODE_OFFLINE';
+        }
       } else {
-        failureCount.current++;
-        if (failureCount.current >= MAX_FAILURES) {
-          nextOnline = false;
+        // Network errors or fetch failures
+        relayFailureCount.current++;
+        if (relayFailureCount.current >= 3) {
+          nextStatus = 'RELAY_DOWN';
         }
-      }
-    } catch (err) {
-      failureCount.current++;
-      if (failureCount.current >= MAX_FAILURES) {
-        if (onlineRef.current) {
-          console.error("Node status check failed repeatedly", err);
-        }
-        nextOnline = false;
       }
     }
 
-    if (nextOnline !== onlineRef.current) {
-      onlineRef.current = nextOnline;
-      setIsOnline(nextOnline);
+    if (nextStatus !== statusRef.current) {
+      statusRef.current = nextStatus;
+      setStatusState(nextStatus);
       setLastCheck(checkedAt);
       return;
     }
 
-    if (forceTimestampUpdate || !nextOnline) {
+    if (forceTimestampUpdate || nextStatus !== 'ONLINE') {
       setLastCheck(checkedAt);
     }
   }, [shareCode]);
@@ -66,14 +78,15 @@ export function useNodeStatus(shareCode: string, intervalMs = 5000) {
         }
 
         if (nextOnline) {
-          // Immediately set online if true
-          setIsOnline(true);
-          failureCount.current = 0;
+          statusRef.current = 'ONLINE';
+          setStatusState('ONLINE');
+          relayFailureCount.current = 0;
         } else {
-          // Delay marking as offline to mask transient reconnects (e.g. Render waking up)
           debounceTimer = setTimeout(() => {
-            setIsOnline(false);
-            failureCount.current = MAX_FAILURES;
+             if (statusRef.current === 'ONLINE') {
+               statusRef.current = 'NODE_UNREACHABLE';
+               setStatusState('NODE_UNREACHABLE');
+             }
           }, 5000);
         }
       }
@@ -83,18 +96,22 @@ export function useNodeStatus(shareCode: string, intervalMs = 5000) {
     void checkStatus(true);
     const timer = setInterval(() => {
       void checkStatus();
-    }, intervalMs);
+    }, pollingIntervalMs);
 
     return () => {
       clearInterval(timer);
       window.removeEventListener('agent-status', handleAgentStatus);
     };
-  }, [checkStatus, intervalMs, shareCode]);
+  }, [checkStatus, pollingIntervalMs, shareCode]);
 
   const forceCheckStatus = useCallback(() => checkStatus(true), [checkStatus]);
 
+  // Backward compatibility flag
+  const isOnline = statusState === 'ONLINE' || statusState === 'CONNECTING';
+
   return {
     isOnline,
+    statusState,
     checkStatus: forceCheckStatus,
     lastCheck,
   };

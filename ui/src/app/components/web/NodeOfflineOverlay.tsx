@@ -1,12 +1,35 @@
 import { motion } from "motion/react";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, RefreshCw, ServerCrash, Clock, ShieldAlert } from "lucide-react";
 import { Button } from "../ui/button";
 
 interface NodeOfflineOverlayProps {
   onRetry: () => void;
+  statusState: 'NODE_OFFLINE' | 'RELAY_DOWN' | 'SESSION_EXPIRED' | 'AUTH_FAILED' | 'NODE_UNREACHABLE' | 'CONNECTING' | 'ONLINE';
 }
 
-export function NodeOfflineOverlay({ onRetry }: NodeOfflineOverlayProps) {
+export function NodeOfflineOverlay({ onRetry, statusState }: NodeOfflineOverlayProps) {
+  let title = "Connection Lost";
+  let message = "The connection to the remote node has been lost. The host application may have been closed or the network connection dropped.";
+  let Icon = AlertTriangle;
+
+  if (statusState === 'RELAY_DOWN') {
+    title = "Relay Service Unavailable";
+    message = "The infrastructure relay service is currently unreachable. The node's status is unknown. Will retry automatically.";
+    Icon = ServerCrash;
+  } else if (statusState === 'SESSION_EXPIRED') {
+    title = "Session Expired";
+    message = "Your session has expired. Please log in again to continue accessing this node.";
+    Icon = Clock;
+  } else if (statusState === 'AUTH_FAILED') {
+    title = "Authentication Failed";
+    message = "Your credentials are no longer valid. Please re-authenticate.";
+    Icon = ShieldAlert;
+  } else if (statusState === 'NODE_UNREACHABLE') {
+    title = "Node Unreachable";
+    message = "The node is disconnected from the relay. Please wait for the host device to reconnect.";
+    Icon = AlertTriangle;
+  }
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -17,25 +40,32 @@ export function NodeOfflineOverlay({ onRetry }: NodeOfflineOverlayProps) {
       <div className="relative flex items-center justify-center mb-8">
         <div className="absolute inset-0 bg-red-500/20 blur-3xl rounded-full" />
         <div className="w-20 h-20 bg-gradient-to-br from-red-500/20 to-orange-500/20 border border-red-500/30 rounded-2xl flex items-center justify-center shadow-2xl relative z-10">
-          <AlertTriangle className="w-10 h-10 text-red-500" />
+          <Icon className="w-10 h-10 text-red-500" />
         </div>
       </div>
       
       <h1 className="text-3xl font-bold text-white mb-4 tracking-tight text-center">
-        Connection Lost
+        {title}
       </h1>
       
       <p className="text-[#9CA3AF] text-center max-w-md leading-relaxed mb-8">
-        The connection to the remote node has been lost. The host application may have been closed or the network connection dropped.
+        {message}
       </p>
 
-      <Button
-        onClick={onRetry}
-        className="bg-red-500 hover:bg-red-600 text-white border-none rounded-xl px-8 h-12 text-sm font-semibold transition-all shadow-lg shadow-red-500/25"
-      >
-        <RefreshCw className="w-4 h-4 mr-2" />
-        Attempt Reconnection
-      </Button>
+      {statusState !== 'RELAY_DOWN' && (
+        <Button
+          onClick={onRetry}
+          className="bg-red-500 hover:bg-red-600 text-white border-none rounded-xl px-8 h-12 text-sm font-semibold transition-all shadow-lg shadow-red-500/25"
+        >
+          <RefreshCw className="w-4 h-4 mr-2" />
+          Attempt Reconnection
+        </Button>
+      )}
+      {statusState === 'RELAY_DOWN' && (
+        <p className="text-sm font-medium text-amber-500 animate-pulse">
+          Waiting for infrastructure recovery...
+        </p>
+      )}
     </motion.div>
   );
 }

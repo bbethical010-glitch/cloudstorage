@@ -205,6 +205,42 @@ class ServerService : Service() {
         private val sessionRecords = java.util.concurrent.ConcurrentHashMap<String, SessionRecord>()
         private val inviteRandom = java.security.SecureRandom()
         private val inviteAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".toCharArray()
+        private val gson = com.google.gson.Gson()
+
+        sealed class SessionStatus {
+            data class Valid(val record: SessionRecord) : SessionStatus()
+            object Expired : SessionStatus()
+            object Invalid : SessionStatus()
+        }
+
+        fun loadSessionsFromPrefs(context: Context) {
+            val prefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+            val json = prefs.getString("role_sessions", null)
+            if (!json.isNullOrBlank()) {
+                try {
+                    val type = object : com.google.gson.reflect.TypeToken<Map<String, SessionRecord>>() {}.type
+                    val map: Map<String, SessionRecord> = gson.fromJson(json, type) ?: emptyMap()
+                    
+                    val now = System.currentTimeMillis()
+                    map.forEach { (tokenHash, record) ->
+                        if (record.expiresAt > now) {
+                            sessionRecords[tokenHash] = record
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e("ServerService", "Failed to load sessions: ${e.message}")
+                }
+            }
+        }
+
+        private fun saveSessionsToPrefs(context: Context) {
+            val prefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+            try {
+                prefs.edit().putString("role_sessions", gson.toJson(sessionRecords)).apply()
+            } catch (e: Exception) {
+                Log.e("ServerService", "Failed to save sessions: ${e.message}")
+            }
+        }
 
         fun createInvite(role: VaultRole, expiryHours: Int = 24): InviteRecord {
             cleanupInvites()
@@ -262,7 +298,7 @@ class ServerService : Service() {
             activityEventsFlow.tryEmit(event)
         }
 
-        fun issueRoleSession(role: VaultRole, displayName: String = "Guest", existingToken: String? = null): String {
+        fun issueRoleSession(role: VaultRole, displayName: String = "Guest", existingToken: String? = null, context: Context): String {
             val token = existingToken ?: newSessionToken()
             val now = System.currentTimeMillis()
             val tokenHash = NodeSecurity.hashToken(token)
@@ -273,24 +309,27 @@ class ServerService : Service() {
                 expiresAt = now + SESSION_TTL_MS,
                 displayName = displayName.ifBlank { role.roleName.lowercase() }
             )
+            saveSessionsToPrefs(context)
             return token
         }
 
-        fun findRoleSession(token: String?): SessionRecord? {
-            if (token.isNullOrBlank()) return null
+        fun checkRoleSession(token: String?, context: Context): SessionStatus {
+            if (token.isNullOrBlank()) return SessionStatus.Invalid
             val tokenHash = NodeSecurity.hashToken(token)
-            val record = sessionRecords[tokenHash] ?: return null
+            val record = sessionRecords[tokenHash] ?: return SessionStatus.Invalid
             if (record.expiresAt <= System.currentTimeMillis()) {
                 sessionRecords.remove(tokenHash)
-                return null
+                saveSessionsToPrefs(context)
+                return SessionStatus.Expired
             }
-            return record
+            return SessionStatus.Valid(record)
         }
     }
 
     private val activeSanitizationMap = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val archiveChunks = ConcurrentHashMap<String, MutableList<Pair<Int, ByteArray>>>()
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        loadSessionsFromPrefs(this)
         when (intent?.action) {
             ACTION_START_SERVER -> {
                 val uri = intent.getStringExtra(EXTRA_URI)?.let(Uri::parse)
@@ -482,14 +521,17 @@ class ServerService : Service() {
                             ?: queryToken?.takeIf { it.isNotBlank() }
                     }
 
-                    fun io.ktor.server.application.ApplicationCall.getSessionRecord(): SessionRecord? {
+                    fun io.ktor.server.application.ApplicationCall.getSessionStatus(): SessionStatus {
                         val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
                         val accountExists = NodeSecurity.hasAccount(prefs)
                         val providedToken = extractSessionToken()
 
-                        findRoleSession(providedToken)?.let { record ->
-                            response.header("X-Vault-Role", record.role)
-                            return record
+                        val roleStatus = checkRoleSession(providedToken, this@ServerService)
+                        if (roleStatus is SessionStatus.Valid) {
+                            response.header("X-Vault-Role", roleStatus.record.role)
+                            return roleStatus
+                        } else if (roleStatus is SessionStatus.Expired) {
+                            return roleStatus
                         }
 
                         if (accountExists && NodeSecurity.isValidSessionToken(prefs, providedToken)) {
@@ -501,7 +543,7 @@ class ServerService : Service() {
                                 displayName = NodeSecurity.getStoredUsername(prefs) ?: "Owner"
                             )
                             response.header("X-Vault-Role", record.role)
-                            return record
+                            return SessionStatus.Valid(record)
                         }
 
                         if (!consolePassword.isNullOrBlank() && providedToken == consolePassword) {
@@ -513,20 +555,21 @@ class ServerService : Service() {
                                 displayName = "Owner"
                             )
                             response.header("X-Vault-Role", record.role)
-                            return record
+                            return SessionStatus.Valid(record)
                         }
 
                         // Fail closed until the mandatory node account exists.
-                        return null
+                        return SessionStatus.Invalid
                     }
 
                     fun io.ktor.server.application.ApplicationCall.hasValidAuth(): Boolean {
-                        return getSessionRecord() != null
+                        return getSessionStatus() is SessionStatus.Valid
                     }
 
                     // ── Role Enforcement ──────────────────────────────────────
                     fun io.ktor.server.application.ApplicationCall.getCallerRole(): String {
-                        getSessionRecord()?.let { return it.role }
+                        val status = getSessionStatus()
+                        if (status is SessionStatus.Valid) return status.record.role
 
                         // Check X-Peer-Id header for connected peer role lookup
                         val peerId = request.headers["X-Peer-Id"]?.trim()
@@ -541,11 +584,20 @@ class ServerService : Service() {
                     }
 
                     suspend fun io.ktor.server.application.ApplicationCall.requirePermission(requiredPermission: VaultPermission): Boolean {
-                        val session = getSessionRecord()
-                            ?: run {
-                                respond(HttpStatusCode.Unauthorized, mapOf("error" to "unauthorized"))
-                                return false
-                            }
+                        val status = getSessionStatus()
+                        if (status is SessionStatus.Expired) {
+                            val diag = mapOf("endpoint" to request.path(), "sessionId" to extractSessionToken()?.takeLast(4), "activeSessionExists" to true)
+                            println("AUTH_FAIL: " + gson.toJson(diag))
+                            respond(HttpStatusCode.Gone, mapOf("error" to "SESSION_EXPIRED"))
+                            return false
+                        }
+                        if (status !is SessionStatus.Valid) {
+                            val diag = mapOf("endpoint" to request.path(), "sessionId" to extractSessionToken()?.takeLast(4), "activeSessionExists" to false)
+                            println("AUTH_FAIL: " + gson.toJson(diag))
+                            respond(HttpStatusCode.Unauthorized, mapOf("error" to "AUTH_FAILED"))
+                            return false
+                        }
+                        val session = status.record
                         val role = VaultRole.fromName(session.role)
                         if (!role.has(requiredPermission)) {
                             respond(HttpStatusCode.Forbidden, mapOf(
@@ -610,7 +662,7 @@ class ServerService : Service() {
                                 }
 
                                 val token = NodeSecurity.storePassword(prefs, username, password)
-                                issueRoleSession(VaultRole.Owner, username, token)
+                                issueRoleSession(VaultRole.Owner, username, token, this@ServerService)
                                 // Fix 2: Emit activity for signup
                                 emitActivity("signup", "", username.ifBlank { "Admin" })
                                 call.response.header("X-Vault-Role", VaultRole.Owner.roleName)
@@ -634,7 +686,7 @@ class ServerService : Service() {
 
                                     if (NodeSecurity.verifyPasswordAndUpgradeIfNeeded(prefs, username, password)) {
                                         val token = NodeSecurity.issueSessionToken(prefs)
-                                        issueRoleSession(VaultRole.Owner, username, token)
+                                        issueRoleSession(VaultRole.Owner, username, token, this@ServerService)
                                         // Fix 2: Emit activity for login
                                         emitActivity("login", "", username.ifBlank { "Unknown" })
                                         call.response.header("X-Vault-Role", VaultRole.Owner.roleName)
@@ -664,7 +716,7 @@ class ServerService : Service() {
 
                                 if (NodeSecurity.verifyPasswordAndUpgradeIfNeeded(prefs, username, password)) {
                                     val token = NodeSecurity.issueSessionToken(prefs)
-                                    issueRoleSession(VaultRole.Owner, username, token)
+                                    issueRoleSession(VaultRole.Owner, username, token, this@ServerService)
                                     call.response.header("X-Vault-Role", VaultRole.Owner.roleName)
                                     call.respond(mapOf("token" to token, "role" to VaultRole.Owner.roleName))
                                 } else {
@@ -731,7 +783,7 @@ class ServerService : Service() {
                                     return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "INVITE_ALREADY_USED"))
                                 }
 
-                                val token = issueRoleSession(VaultRole.fromName(invite.role), displayName)
+                                val token = issueRoleSession(VaultRole.fromName(invite.role), displayName, null, this@ServerService)
                                 invite.redemptionCount += 1
                                 if (invite.redemptionCount >= invite.redemptionLimit) {
                                     inviteRecords[code] = invite
