@@ -70,8 +70,7 @@ export function useNodeStatus(shareCode: string) {
       const detail = (e as CustomEvent).detail;
       if (typeof detail?.agentOnline === 'boolean') {
         const nextOnline = detail.agentOnline;
-        onlineRef.current = nextOnline;
-        
+
         if (debounceTimer) {
           clearTimeout(debounceTimer);
           debounceTimer = null;

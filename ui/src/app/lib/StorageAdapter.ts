@@ -17,11 +17,28 @@ export const StorageAdapter = {
   listFiles: async (path: string, activeTab?: string, apiFetch?: any) => {
     const endpoint = activeTab === "Trash" ? "/api/trash" : buildFilesUrl(path);
     
+    // Extract nodeId from URL hash using same logic as App.tsx
+    const getNodeIdFromHash = () => {
+      let nodeId = '';
+      const hashString = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
+      nodeId = new URLSearchParams(hashString).get('nodeId') || '';
+      if (!nodeId) {
+        const match = window.location.hash.match(/\/(?:console|node|admin|viewer|manager|contractor)\/([^/?#]+)/);
+        if (match) {
+          nodeId = match[1];
+        }
+      }
+      if (nodeId) {
+        nodeId = nodeId.trim().toUpperCase();
+      }
+      return nodeId;
+    };
+
     console.log("[DIAGNOSTIC_LOG]", {
         message: "Before every /api/files request",
         path,
         endpoint,
-        nodeId: new URLSearchParams(window.location.hash.split('?')[1] || '').get('nodeId') || window.location.pathname.split('/').pop(),
+        nodeId: getNodeIdFromHash(),
         token: localStorage.getItem("cloud_storage_android_token") || sessionStorage.getItem('node_session_token') || "",
         currentFolder: path
     });
