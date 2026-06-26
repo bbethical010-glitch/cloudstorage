@@ -1,10 +1,10 @@
 package com.pratham.cloudstorage.ui.dashboard
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.Layout
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,13 +12,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Icons
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -26,8 +27,14 @@ import androidx.compose.ui.unit.sp
 import com.pratham.cloudstorage.R
 import com.pratham.cloudstorage.designsystem.components.EscButton
 import com.pratham.cloudstorage.designsystem.components.EscCard
+import com.pratham.cloudstorage.designsystem.components.ButtonSize
 import com.pratham.cloudstorage.designsystem.Spacing
 import com.pratham.cloudstorage.designsystem.Typography
+
+// Data classes for dashboard items
+private data class DeviceStatus(val name: String, val isOnline: Boolean, val status: String, val lastSeen: String)
+private data class TransferItem(val type: String, val fileName: String, val progress: Int, val isActive: Boolean)
+private data class ActivityItem(val type: String, val fileName: String, val timeAgo: String)
 
 /**
  * Main Dashboard Screen for Easy Storage Cloud
@@ -35,34 +42,35 @@ import com.pratham.cloudstorage.designsystem.Typography
  */
 @Composable
 fun DashboardScreen(
+    onNavigateToTransferCenter: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // Main content with padding
     Column(
         modifier = modifier
-            .padding(Spacing.`4`.dp)
+            .padding(Spacing.`4`)
             .fillMaxSize()
     ) {
         // Title
         Text(
             text = "Easy Storage Cloud",
-            style = Typography.textLG,
+            fontSize = Typography.textLG,
             modifier = Modifier
-                .padding(bottom = Spacing.`6`.dp)
+                .padding(bottom = Spacing.`6`)
         )
 
         // Storage Overview Card
         EscCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = Spacing.`4`.dp)
+                .padding(bottom = Spacing.`4`)
         ) {
             Column {
                 Text(
                     text = "Storage Overview",
-                    style = Typography.textBase,
+                    fontSize = Typography.textBase,
                     modifier = Modifier
-                        .padding(bottom = Spacing.`2`.dp)
+                        .padding(bottom = Spacing.`2`)
                 )
 
                 // Usage indicator
@@ -70,7 +78,7 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = Spacing.`3`.dp)
+                        .padding(horizontal = Spacing.`3`)
                 ) {
                     // Used storage bar
                     Box(
@@ -84,7 +92,7 @@ fun DashboardScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(62f.dp) // 62% used for demo
+                                .fillMaxWidth(0.62f) // 62% used for demo
                                 .height(8.dp)
                                 .background(
                                     color = Color(0xFF4CAF50), // Green for used
@@ -93,17 +101,17 @@ fun DashboardScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(Spacing.`2`.dp))
+                    Spacer(modifier = Modifier.width(Spacing.`2`))
 
                     // Text details
                     Column {
                         Text(
                             text = "Used: 12.4 GB / 128 GB",
-                            style = Typography.textSM
+                            fontSize = Typography.textSM
                         )
                         Text(
                             text = "Free: 115.6 GB",
-                            style = Typography.textSM,
+                            fontSize = Typography.textSM,
                             color = Color(0xFF666666)
                         )
                     }
@@ -115,23 +123,23 @@ fun DashboardScreen(
         EscCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = Spacing.`4`.dp)
+                .padding(bottom = Spacing.`4`)
         ) {
             Column {
                 Text(
                     text = "Connected Devices",
-                    style = Typography.textBase,
+                    fontSize = Typography.textBase,
                     modifier = Modifier
-                        .padding(bottom = Spacing.`2`.dp)
+                        .padding(bottom = Spacing.`2`)
                 )
 
                 // Divider
-                androidx.compose.foundation.Divider(
+                Divider(
                     color = Color(0xFFEEEEEE),
                     thickness = 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = Spacing.`1`.dp)
+                        .padding(vertical = Spacing.`1`)
                 )
 
                 // Device items
@@ -143,7 +151,7 @@ fun DashboardScreen(
                     thickness = 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = Spacing.`1`.dp)
+                        .padding(vertical = Spacing.`1`)
                 )
                 DeviceStatusItem(
                     device = DeviceStatus("Relay Server", true, "Connected", "5 min ago")
@@ -153,7 +161,7 @@ fun DashboardScreen(
                     thickness = 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = Spacing.`1`.dp)
+                        .padding(vertical = Spacing.`1`)
                 )
                 DeviceStatusItem(
                     device = DeviceStatus("Web Browser", false, "Offline", "1 hour ago")
@@ -165,14 +173,15 @@ fun DashboardScreen(
         EscCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = Spacing.`4`.dp)
+                .padding(bottom = Spacing.`4`)
+                .clickable { onNavigateToTransferCenter() }
         ) {
             Column {
                 Text(
                     text = "Transfer Center",
-                    style = Typography.textBase,
+                    fontSize = Typography.textBase,
                     modifier = Modifier
-                        .padding(bottom = Spacing.`2`.dp)
+                        .padding(bottom = Spacing.`2`)
                 )
 
                 // Divider
@@ -181,7 +190,7 @@ fun DashboardScreen(
                     thickness = 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = Spacing.`1`.dp)
+                        .padding(vertical = Spacing.`1`)
                 )
 
                 // Transfer items
@@ -193,17 +202,17 @@ fun DashboardScreen(
                     thickness = 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = Spacing.`1`.dp)
+                        .padding(vertical = Spacing.`1`)
                 )
                 TransferItemItem(
-                    transfer = TransferItem("Download", "video.mp4", 45, false)
+                    transfer = TransferItem("Download", "video.mp4", 50, false)
                 )
                 Divider(
                     color = Color(0xFFEEEEEE),
                     thickness = 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = Spacing.`1`.dp)
+                        .padding(vertical = Spacing.`1`)
                 )
                 TransferItemItem(
                     transfer = TransferItem("Upload", "photos.zip", 30, true)
@@ -213,12 +222,12 @@ fun DashboardScreen(
                 Row(
                     horizontalArrangement = Arrangement.End,
                     modifier = Modifier
-                        .padding(top = Spacing.`2`.dp)
+                        .padding(top = Spacing.`2`)
                 ) {
                     EscButton(
                         onClick = { /* TODO: Show transfer history */ },
                         text = "View All",
-                        size = EscButton.ButtonSize.Small
+                        size = ButtonSize.Small
                     )
                 }
             }
@@ -228,14 +237,14 @@ fun DashboardScreen(
         EscCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = Spacing.`4`.dp)
+                .padding(bottom = Spacing.`4`)
         ) {
             Column {
                 Text(
                     text = "Activity Feed",
-                    style = Typography.textBase,
+                    fontSize = Typography.textBase,
                     modifier = Modifier
-                        .padding(bottom = Spacing.`2`.dp)
+                        .padding(bottom = Spacing.`2`)
                 )
 
                 // Divider
@@ -244,7 +253,7 @@ fun DashboardScreen(
                     thickness = 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = Spacing.`1`.dp)
+                        .padding(vertical = Spacing.`1`)
                 )
 
                 // Activity items
@@ -267,7 +276,7 @@ fun DashboardScreen(
                             thickness = 1.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = Spacing.`0-5`.dp)
+                                .padding(vertical = Spacing.xxs)
                         )
                     }
                 }
@@ -275,12 +284,12 @@ fun DashboardScreen(
                 Row(
                     horizontalArrangement = Arrangement.End,
                     modifier = Modifier
-                        .padding(top = Spacing.`2`.dp)
+                        .padding(top = Spacing.`2`)
                 ) {
                     EscButton(
                         onClick = { /* TODO: Show full activity log */ },
                         text = "See All",
-                        size = EscButton.ButtonSize.Small
+                        size = ButtonSize.Small
                     )
                 }
             }
@@ -294,9 +303,9 @@ fun DashboardScreen(
             Column {
                 Text(
                     text = "Quick Actions",
-                    style = Typography.textBase,
+                    fontSize = Typography.textBase,
                     modifier = Modifier
-                        .padding(bottom = Spacing.`2`.dp)
+                        .padding(bottom = Spacing.`2`)
                 )
 
                 // Divider
@@ -305,13 +314,14 @@ fun DashboardScreen(
                     thickness = 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = Spacing.`1`.dp)
+                        .padding(vertical = Spacing.`1`)
                 )
 
                 Row(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     modifier = Modifier
-                        .padding(horizontal = Spacing.`3`.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.`3`)
                 ) {
                     ActionButton(
                         icon = Icons.Default.Add,
@@ -339,246 +349,83 @@ fun DashboardScreen(
     }
 }
 
-/**
- * Data class for device status
- */
-data class DeviceStatus(
-    val name: String,
-    val isOnline: Boolean,
-    val status: String,
-    val lastSeen: String
-)
-
-/**
- * Data class for transfer items
- */
-data class TransferItem(
-    val type: String, // Upload or Download
-    val fileName: String,
-    val progress: Int, // 0-100
-    val isActive: Boolean
-)
-
-/**
- * Data class for activity items
- */
-data class ActivityItem(
-    val action: String,
-    val details: String,
-    val timeAgo: String
-)
-
-/**
- * Composable for displaying device status item
- */
 @Composable
 private fun DeviceStatusItem(device: DeviceStatus) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = Spacing.`2`.dp, horizontal = Spacing.`3`.dp)
+            .padding(vertical = 8.dp)
     ) {
-        // Status indicator
         Box(
             modifier = Modifier
-                .size(10.dp)
+                .size(8.dp)
                 .background(
-                    color = if (device.isOnline) Color(0xFF4CAF50) else Color(0xFFF44336), // Green/Red
-                    shape = RoundedCornerShape(50.dp)
-                )
-        )
-
-        Spacer(modifier = Modifier.width(Spacing.`2`.dp))
-
-        Column {
-            Text(
-                text = device.name,
-                style = Typography.textSM
-            )
-            Text(
-                text = "${device.status} • ${device.lastSeen}",
-                style = Typography.textXS,
-                color = Color(0xFF666666)
-            )
-        }
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        // Online/Offline badge
-        Text(
-            text = if (device.isOnline) "Online" else "Offline",
-            style = Typography.textXS,
-            color = if (device.isOnline) Color(0xFF4CAF50) else Color(0xFF666666),
-            modifier = Modifier
-                .padding(horizontal = Spacing.`2`.dp, vertical = Spacing.`0-5`.dp)
-                .background(
-                    color = if (device.isOnline) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
+                    color = if (device.isOnline) Color(0xFF4CAF50) else Color(0xFFBDBDBD),
                     shape = RoundedCornerShape(4.dp)
                 )
         )
+        Spacer(modifier = Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = device.name, fontSize = Typography.textSM)
+            Text(text = device.status, fontSize = Typography.textXS, color = Color(0xFF888888))
+        }
+        Text(text = device.lastSeen, fontSize = Typography.textXS, color = Color(0xFFAAAAAA))
     }
 }
 
-/**
- * Composable for displaying transfer item
- */
 @Composable
 private fun TransferItemItem(transfer: TransferItem) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = Spacing.`2`.dp, horizontal = Spacing.`3`.dp)
+            .padding(vertical = 8.dp)
     ) {
-        // Icon
-        Icon(
-            imageVector = if (transfer.type == "Upload") Icons.Default.UploadFile else Icons.Default.DownloadFile,
-            contentDescription = "${transfer.type} transfer",
-            tint = if (transfer.isActive) Color(0xFF2196F3) else Color(0xFF9E9E9E),
-            modifier = Modifier.size(20.dp)
-        )
-
-        Spacer(modifier = Modifier.width(Spacing.`2`.dp))
-
-        // File info
-        Column {
-            Text(
-                text = transfer.fileName,
-                style = Typography.textSM
-            )
-            Text(
-                text = "${transfer.type}ing",
-                style = Typography.textXS,
-                color = Color(0xFF666666)
-            )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = transfer.fileName, fontSize = Typography.textSM)
+            Text(text = "${transfer.type} • ${transfer.progress}%", fontSize = Typography.textXS, color = Color(0xFF888888))
         }
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        // Progress bar and percentage
-        Row(
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Progress bar
-            Box(
-                modifier = Modifier
-                    .width(60.dp)
-                    .height(6.dp)
-                    .background(
-                        color = Color(0xFFE0E0E0),
-                        shape = RoundedCornerShape(3.dp)
-                    )
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width((transfer.progress / 100f) * 60.dp)
-                        .height(6.dp)
-                        .background(
-                            color = if (transfer.isActive) Color(0xFF2196F3) else Color(0xFFBDBDBD),
-                            shape = RoundedCornerShape(3.dp)
-                        )
-                )
-            }
-
-            Spacer(modifier = Modifier.width(Spacing.`1`.dp))
-
-            // Percentage text
-            Text(
-                text = "${transfer.progress}%",
-                style = Typography.textXS,
-                color = Color(0xFF424242)
-            )
+        if (transfer.isActive) {
+            Text(text = "Active", fontSize = Typography.textXS, color = Color(0xFF4CAF50))
         }
     }
 }
 
-/**
- * Composable for displaying activity item
- */
 @Composable
 private fun ActivityItemItem(activity: ActivityItem) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = Spacing.`2`.dp, horizontal = Spacing.`3`.dp)
+            .padding(vertical = 4.dp)
     ) {
-        // Action icon
-        Icon(
-            imageVector = when (activity.action) {
-                "Upload" -> Icons.Default.UploadFile
-                "Download" -> Icons.Default.DownloadFile
-                "Share Link" -> Icons.Default.Link
-                "Folder Created" -> Icons.Default.CreateNewFolder
-                else -> Icons.Default.FilePresent
-            },
-            contentDescription = "${activity.action} activity",
-            tint = Color(0xFF666666),
-            modifier = Modifier.size(18.dp)
-        )
-
-        Spacer(modifier = Modifier.width(Spacing.`2`.dp))
-
-        Column {
-            Text(
-                text = activity.details,
-                style = Typography.textSM
-            )
-            Text(
-                text = activity.timeAgo,
-                style = Typography.textXS,
-                color = Color(0xFF9E9E9E)
-            )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = activity.fileName, fontSize = Typography.textSM)
+            Text(text = activity.type, fontSize = Typography.textXS, color = Color(0xFF888888))
         }
+        Text(text = activity.timeAgo, fontSize = Typography.textXS, color = Color(0xFFAAAAAA))
     }
 }
 
-/**
- * Composable for quick action buttons
- */
 @Composable
 private fun ActionButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     onClick: () -> Unit
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .size(64.dp)
+            .clickable { onClick() }
+            .padding(8.dp)
     ) {
-        // Container for the action
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .background(
-                    color = Color(0xFFF5F5F5),
-                    shape = RoundedCornerShape(8.dp)
-                )
-                .border(
-                    width = 1.dp,
-                    color = Color(0xFFE0E0E0),
-                    shape = RoundedCornerShape(8.dp)
-                )
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = "$label action",
-                tint = Color(0xFF424242),
-                modifier = Modifier
-                    .size(24.dp)
-                    .align(Alignment.Center)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = label,
-            style = Typography.textXS,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            modifier = Modifier.size(24.dp)
         )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(text = label, fontSize = Typography.textXS)
     }
 }

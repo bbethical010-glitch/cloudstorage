@@ -35,34 +35,35 @@ export function NodeOfflineOverlay({ onRetry, statusState }: NodeOfflineOverlayP
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[200] flex flex-col items-center justify-center bg-[#0B1220]/95 backdrop-blur-xl p-6"
+      className="fixed inset-0 z-[200] flex flex-col items-center justify-center bg-black/95 backdrop-blur-xl p-6"
     >
       <div className="relative flex items-center justify-center mb-8">
-        <div className="absolute inset-0 bg-red-500/20 blur-3xl rounded-full" />
-        <div className="w-20 h-20 bg-gradient-to-br from-red-500/20 to-orange-500/20 border border-red-500/30 rounded-2xl flex items-center justify-center shadow-2xl relative z-10">
-          <Icon className="w-10 h-10 text-red-500" />
+        <div className="absolute inset-0 bg-[var(--color-coral-sketch)]/20 blur-3xl rounded-full" />
+        <div className="w-20 h-20 bg-gradient-to-br from-[var(--color-coral-sketch)]/20 to-[var(--color-duck-bill-orange)]/20 border border-[var(--color-coral-sketch)]/30 rounded-2xl flex items-center justify-center shadow-[var(--color-charcoal-ink)_-6px_6px_0px_0px] relative z-10">
+          <Icon className="w-10 h-10 text-[var(--color-coral-sketch)]" />
         </div>
       </div>
-      
-      <h1 className="text-3xl font-bold text-white mb-4 tracking-tight text-center">
+
+      <h1 className="text-3xl font-bold text-[var(--color-charcoal-ink)] mb-4 tracking-tight text-center">
         {title}
       </h1>
-      
-      <p className="text-[#9CA3AF] text-center max-w-md leading-relaxed mb-8">
+
+      <p className="text-[var(--color-pencil-gray)] text-center max-w-md leading-relaxed mb-8">
         {message}
       </p>
 
       {statusState !== 'RELAY_DOWN' && (
         <Button
+          variant="destructive"
           onClick={onRetry}
-          className="bg-red-500 hover:bg-red-600 text-white border-none rounded-xl px-8 h-12 text-sm font-semibold transition-all shadow-lg shadow-red-500/25"
+          className="rounded-xl px-8 h-12 text-sm font-semibold transition-all shadow-lg shadow-[var(--color-coral-sketch)]/25"
         >
           <RefreshCw className="w-4 h-4 mr-2" />
           Attempt Reconnection
         </Button>
       )}
       {statusState === 'RELAY_DOWN' && (
-        <p className="text-sm font-medium text-amber-500 animate-pulse">
+        <p className="text-[var(--color-duck-bill-orange)] font-medium animate-pulse">
           Waiting for infrastructure recovery...
         </p>
       )}

@@ -1,4 +1,4 @@
-/* From Uiverse.io by vinodjangid07 - Adapted for AndroidCloudStorageApp */ 
+/* From Uiverse.io by vinodjangid07 - Adapted for AndroidCloudStorageApp */
 #checkbox {
   display: none;
 }
@@ -7,7 +7,7 @@
   position: relative;
   width: fit-content;
   padding: 12px 28px;
-  background-color: #1F2937; /* Dark Slate - Matching app theme */
+  background-color: var(--color-chalk-gray); /* Light surface for unchecked state */
   border-radius: 50px;
   z-index: 1;
   cursor: pointer;
@@ -15,11 +15,11 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  color: white;
+  color: var(--color-charcoal-ink); /* Dark text for light background */
   font-size: 0.95em;
   font-weight: 600;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  border: 1px solid #374151;
+  border: 1px solid var(--color-charcoal-ink);
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
 }
 
@@ -28,16 +28,18 @@
 }
 
 .node-switch-container .switch:hover {
-  background-color: #374151;
+  background-color: var(--color-charcoal-ink)/10; /* Slightly darker on hover */
   transform: translateY(-1px);
 }
 
 #checkbox:checked + .switch {
-  background-color: #2563EB; /* Primary Blue from app */
-  border-color: #3B82F6;
-  box-shadow: 0px 0px 30px rgba(37, 99, 235, 0.4);
+  background-color: var(--color-sky-crayon); /* Primary color for checked state */
+  border-color: var(--color-sky-crayon);
+  box-shadow: 0px 0px 30px rgba(111, 194, 255, 0.4);
+  color: white; /* White text on primary background */
 }
 
 #checkbox:checked + .switch svg {
   transform: scale(1.1);
+  color: white; /* White icon on primary background */
 }

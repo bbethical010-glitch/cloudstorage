@@ -4,10 +4,10 @@
 .folder-3d-wrapper {
   --folder-w: 24px;
   --folder-h: 18px;
-  --folder-color: #2563EB;
-  --folder-color-light: #60A5FA;
-  --folder-color-dark: #1D4ED8;
-  
+  --folder-color: var(--color-sky-crayon);
+  --folder-color-light: var(--color-sky-crayon)/50;
+  --folder-color-dark: var(--color-sky-crayon)/80;
+
   position: relative;
   display: flex;
   flex-direction: column;
@@ -72,9 +72,9 @@
   pointer-events: none;
 }
 
-.work-4 { background-color: #9CA3AF; z-index: 1; }
-.work-3 { background-color: #D1D5DB; z-index: 2; }
-.work-2 { background-color: #E5E7EB; z-index: 3; }
+.work-4 { background-color: var(--color-pencil-gray); z-index: 1; }
+.work-3 { background-color: var(--color-soft-silver); z-index: 2; }
+.work-2 { background-color: var(--color-chalk-gray); z-index: 3; }
 
 /* Front flap */
 .work-1 {

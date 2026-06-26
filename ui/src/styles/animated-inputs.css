@@ -8,19 +8,19 @@
 .form-control input {
   background-color: transparent;
   border: 0;
-  border-bottom: 2px #374151 solid;
+  border-bottom: 2px var(--color-charcoal-ink) solid;
   display: block;
   width: 100%;
   padding: 12px 0;
   font-size: 16px;
-  color: #fff;
+  color: var(--color-charcoal-ink);
   transition: border-bottom-color 0.3s ease;
 }
 
 .form-control input:focus,
 .form-control input:valid {
   outline: 0;
-  border-bottom-color: #2563EB; /* Premium Blue */
+  border-bottom-color: var(--color-sky-crayon); /* Premium Blue */
 }
 
 /* For password fields, ensure dots look good */
@@ -40,13 +40,13 @@
   font-size: 15px;
   font-weight: 500;
   min-width: 4px;
-  color: #9CA3AF;
+  color: var(--color-pencil-gray);
   transition: 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
 }
 
 .form-control input:focus + label span,
 .form-control input:valid + label span {
-  color: #2563EB;
+  color: var(--color-sky-crayon);
   transform: translateY(-28px);
   font-size: 13px;
   font-weight: 700;

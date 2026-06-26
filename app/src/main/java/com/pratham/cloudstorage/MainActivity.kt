@@ -1,6 +1,7 @@
 package com.pratham.cloudstorage
 
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
@@ -12,7 +13,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import com.pratham.cloudstorage.ui.dashboard.DashboardScreen
+import com.pratham.cloudstorage.ui.navigation.AppNavigation
 import com.pratham.cloudstorage.RelayTunnelClient
 
 class MainActivity : ComponentActivity() {
@@ -24,8 +25,6 @@ class MainActivity : ComponentActivity() {
     private var relayBaseUrl: String = ""
     private var isNodeRunning = false
     private var tunnelStatus: String = ""
-    private var showPasswordSetup = false
-    private var showShareRoleSheet = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,8 +33,9 @@ class MainActivity : ComponentActivity() {
         initializeRelayTunnelClient()
 
         setContent {
+            // We use a Surface to set the background color
             Surface(color = Color.White) {
-                DashboardScreen()
+                AppNavigation()
             }
         }
     }

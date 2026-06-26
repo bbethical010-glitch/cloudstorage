@@ -792,12 +792,12 @@ export function WebConsole() {
   }, [isNodeOffline, p2pState]);
 
   const getFileIcon = (fileName: string, isDirectory: boolean, className = "w-4 h-4") => {
-    if (isDirectory) return <Folder className={`${className} text-[var(--primary)] fill-[var(--primary)]/10`} />;
+    if (isDirectory) return <Folder className={`${className} text-[var(--color-sky-crayon)] fill-[var(--color-sky-crayon)]/10`} />;
     const ext = fileName.split('.').pop()?.toLowerCase() || '';
-    if (['png', 'jpg', 'jpeg', 'gif', 'svg'].includes(ext)) return <ImageIcon className={`${className} text-[#A855F7]`} />;
-    if (['mp4', 'mov', 'avi'].includes(ext)) return <Film className={`${className} text-[var(--warning)]`} />;
-    if (['mp3', 'wav'].includes(ext)) return <Music className={`${className} text-[#EC4899]`} />;
-    if (['zip', 'rar', 'tar', 'gz'].includes(ext)) return <Archive className={`${className} text-[#6366F1]`} />;
+    if (['png', 'jpg', 'jpeg', 'gif', 'svg'].includes(ext)) return <ImageIcon className={`${className} text-[var(--color-lilac-sketch)]`} />;
+    if (['mp4', 'mov', 'avi'].includes(ext)) return <Film className={`${className} text-[var(--color-duck-bill-orange)]`} />;
+    if (['mp3', 'wav'].includes(ext)) return <Music className={`${className} text-[var(--color-coral-sketch)]`} />;
+    if (['zip', 'rar', 'tar', 'gz'].includes(ext)) return <Archive className={`${className} text-[var(--color-sky-crayon)]`} />;
     return <FileText className={`${className} text-[var(--muted-foreground)]`} />;
   };
 
@@ -1335,21 +1335,21 @@ export function WebConsole() {
             style={{
               position: "absolute",
               inset: 0,
-              background: "rgba(11, 18, 32, 0.98)",
-              backdropFilter: "blur(20px)",
+              background: "var(--color-cream-paper)",
+              // backdropFilter: "blur(20px)", - Removed per MotherDuck guidelines (avoids blur effects)
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
               zIndex: 100,
               textAlign: "center",
-              padding: "2rem"
+              padding: "var(--spacing-32)"
             }}
           >
             <div className="relative mb-8 h-32 flex items-center justify-center">
               <SquareLoader size="lg" color="var(--success)" />
             </div>
-            <h1 className="text-3xl font-bold mb-3 tracking-tight text-white">
+            <h1 className="font-[var(--font-weight-bold)] mb-[var(--spacing-6)] tracking-tight text-[var(--text-heading)] text-[var(--color-charcoal-ink)]">
               {isCheckingAuth ? 'Securing Bridge Connection...' :
                 p2pState === 'connecting' ? 'Initializing Platform Stack...' :
                   p2pState === 'signaling' ? 'Negotiating Handshake...' :
@@ -1358,14 +1358,14 @@ export function WebConsole() {
                         p2pState === 'connected' ? 'Finalizing Bridge...' :
                           'Establishing Secure Connection...'}
             </h1>
-            <p className="text-sm text-[var(--muted-foreground)] max-w-sm mx-auto leading-relaxed">
+            <p className="text-[var(--text-body)] text-[var(--color-pencil-gray)] max-w-sm mx-auto leading-relaxed">
               {isCheckingAuth
                 ? 'Verifying platform credentials and establishing a secure signaling channel.'
                 : 'Creating a direct peer-to-peer connection for fast, private file transfers.'}
             </p>
-            <div className="mt-8 flex items-center gap-2 px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-full">
-              <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-[10px] font-bold text-emerald-500 uppercase tracking-widest">
+            <div className="mt-8 flex items-center gap-2 px-3 py-1 bg-[var(--color-mint-sketch)]/10 border border-emerald-500/20 rounded-full">
+              <div style={{ width: "var(--spacing-2)", height: "var(--spacing-2)", borderRadius: "50%", backgroundColor: "var(--color-mint-sketch)", animation: "pulse 2s infinite" }} />
+              <span style={{ fontSize: "var(--text-caption)", fontWeight: "var(--font-weight-bold)", textTransform: "uppercase", letterSpacing: "var(--tracking-widest)", color: "var(--color-mint-sketch)" }}>
                 {isCheckingAuth ? 'Authenticating' : p2pState}
               </span>
             </div>
@@ -1382,8 +1382,8 @@ export function WebConsole() {
             style={{
               position: "absolute",
               inset: 0,
-              background: "rgba(11, 18, 32, 0.98)",
-              backdropFilter: "blur(20px)",
+              background: "var(--color-cream-paper)",
+              // backdropFilter: "blur(20px)", - Removed per MotherDuck guidelines (avoids blur effects)
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
@@ -1392,15 +1392,15 @@ export function WebConsole() {
             }}
           >
             <div className="w-full max-w-sm px-6">
-              <div className="flex justify-center mb-8">
-                <div className="w-16 h-16 bg-gradient-to-br from-[var(--primary)] to-[#A855F7] rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
-                  <Cloud className="w-8 h-8 text-white" />
+              <div className="flex justify-center mb-[var(--spacing-8)]">
+                <div className="w-[var(--spacing-16)] h-[var(--spacing-16)] bg-gradient-to-br from-[var(--color-sky-crayon)] to-[var(--color-lilac-sketch)] rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
+                  <Cloud className="w-[var(--spacing-8)] h-[var(--spacing-8)] text-[var(--color-frost-white)]" />
                 </div>
               </div>
-              <h2 className="text-2xl font-bold text-center text-white mb-2">
+              <h2 className="font-[var(--font-weight-bold)] text-center text-[var(--text-heading-sm)] text-[var(--color-charcoal-ink)] mb-[var(--spacing-2)]">
                 {authMode === 'signup' ? 'Claim Your Platform' : 'Platform Locked'}
               </h2>
-              <p className="text-center text-[var(--muted-foreground)] mb-8 text-xs leading-relaxed">
+              <p className="text-center text-[var(--color-pencil-gray)] mb-[var(--spacing-8)] text-[var(--text-caption)] leading-relaxed">
                 {authMode === 'signup'
                   ? 'Register credentials directly onto your physical Android device to secure this bridge.'
                   : 'Authenticate to access your synchronized files.'}
@@ -1458,8 +1458,8 @@ export function WebConsole() {
             style={{
               position: "absolute",
               inset: 0,
-              background: "rgba(11, 18, 32, 0.98)",
-              backdropFilter: "blur(20px)",
+              background: "var(--color-cream-paper)",
+              // backdropFilter: "blur(20px)", - Removed per MotherDuck guidelines (avoids blur effects)
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
@@ -1468,18 +1468,18 @@ export function WebConsole() {
             }}
           >
             <div className="w-full max-w-sm px-6">
-              <div className="flex justify-center mb-8">
-                <div className="w-16 h-16 bg-[var(--primary)] rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
-                  <Cloud className="w-8 h-8 text-white" />
+              <div className="flex justify-center mb-[var(--spacing-8)]">
+                <div className="w-[var(--spacing-16)] h-[var(--spacing-16)] bg-[var(--color-sky-crayon)] rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
+                  <Cloud className="w-[var(--spacing-8)] h-[var(--spacing-8)] text-[var(--color-frost-white)]" />
                 </div>
               </div>
-              <h2 className="text-2xl font-bold text-center text-white mb-2">You've been invited to a vault</h2>
-              <p className="text-center text-[var(--muted-foreground)] mb-6 text-xs leading-relaxed">
+              <h2 className="font-[var(--font-weight-bold)] text-center text-[var(--text-heading-sm)] text-[var(--color-charcoal-ink)] mb-[var(--spacing-2)]">You've been invited to a vault</h2>
+              <p className="text-center text-[var(--color-pencil-gray)] mb-[var(--spacing-6)] text-[var(--text-caption)] leading-relaxed">
                 This invitation grants you {inviteRolePreview[0] + inviteRolePreview.slice(1).toLowerCase()} access
               </p>
 
-              <div className="rounded-xl border border-[var(--muted)] bg-[var(--card)] p-4 mb-5">
-                <div className="text-xs font-bold text-white mb-3">{inviteRolePreview} permissions</div>
+              <div className="rounded-xl border border-[var(--color-charcoal-ink)] bg-[var(--color-frost-white)] p-[var(--spacing-4)] mb-[var(--spacing-5)]">
+                <div className="text-[var(--text-caption)] font-[var(--font-weight-bold)] text-[var(--color-charcoal-ink)] mb-[var(--spacing-3)]">{inviteRolePreview} permissions</div>
                 <div className="flex flex-wrap gap-2">
                   {['BROWSE', 'DOWNLOAD', 'UPLOAD', 'CREATE_FOLDER', 'RENAME', 'DELETE'].map(permission => {
                     const allowed = {
@@ -1491,7 +1491,7 @@ export function WebConsole() {
                     return (
                       <span
                         key={permission}
-                        className={`text-[11px] rounded-full px-2 py-1 ${allowed ? 'bg-[var(--primary)] text-white' : 'bg-[var(--muted)] text-[var(--muted-foreground)] line-through'}`}
+                        className={`text-[var(--text-caption)] rounded-full px-2 py-1 ${allowed ? 'bg-[var(--color-sky-crayon)] text-[var(--color-frost-white)]' : 'bg-[var(--color-chalk-gray)] text-[var(--color-pencil-gray)] line-through'}`}
                       >
                         {permission.toLowerCase().replace('_', ' ')}
                       </span>
@@ -1505,9 +1505,9 @@ export function WebConsole() {
                   value={inviteDisplayName}
                   onChange={(e) => setInviteDisplayName(e.target.value)}
                   placeholder="Your name"
-                  className="bg-[var(--background)] border-[var(--muted)] text-white"
+                  className="bg-[var(--color-cream-paper)] border-[var(--color-charcoal-ink)] text-[var(--color-charcoal-ink)]"
                 />
-                {inviteError && <div className="text-red-400 text-xs font-medium text-center bg-red-500/10 py-2 rounded-lg">{inviteError}</div>}
+                {inviteError && <div className="text-[var(--color-coral-sketch)] text-xs font-medium text-center bg-[var(--color-coral-sketch)]/10 py-2 rounded-lg">{inviteError}</div>}
                 <button type="submit" className="w-full launch-node-btn mt-2">
                   <Cloud className="w-5 h-5" />
                   <span>Join Vault</span>
@@ -1518,7 +1518,7 @@ export function WebConsole() {
         )}
 
         {loadPhase === 'console' && (
-          <div className="app-shell">
+          <div className="app-shell" style={{ background: "var(--color-cream-paper)" }}>
       {/* ═══════════ TOPBAR — spans full width ═══════════ */}
       <TopBar
         isMobileMenuOpen={isMobileMenuOpen}
@@ -1569,7 +1569,7 @@ export function WebConsole() {
           )}
         </AnimatePresence>
 
-        <div className="console-layout" style={{ width: "100%", flex: 1, display: "flex", overflow: "hidden" }}>
+        <div className="console-layout" style={{ width: "100%", flex: 1, display: "flex", overflow: "hidden", background: "var(--color-cream-paper)" }}>
           <PanelGroup direction="horizontal" autoSaveId="console-panels">
             {/* ═══════════ LEFT SIDEBAR — resizable ═══════════ */}
             <Panel ref={sidebarPanelRef} collapsible defaultSize={20} minSize={15} maxSize={30} className="hidden md:block">
@@ -1589,13 +1589,14 @@ export function WebConsole() {
                 />
               </aside>
             </Panel>
-            
-            <PanelResizeHandle className="w-1 bg-transparent hover:bg-[var(--muted)] active:bg-[var(--primary)] transition-colors cursor-col-resize hidden md:block" />
+
+            <PanelResizeHandle className="w-1 bg-transparent hover:bg-[var(--muted)] active:bg-[var(--color-sky-crayon)] transition-colors cursor-col-resize hidden md:block" />
 
             {/* ═══════════ CENTER FILE PANEL — resizable ═══════════ */}
             <Panel defaultSize={60} minSize={40}>
           <main
             className="file-panel"
+            style={{ background: "var(--color-cream-paper)", position: "relative" }}
             onDragOver={(e) => {
               e.preventDefault();
               if (permissions.canUpload) {
@@ -1632,17 +1633,16 @@ export function WebConsole() {
                 processFiles(Array.from(e.dataTransfer.files));
               }
             }}
-            style={{ position: "relative" }}
           >
             {/* Drag overlay */}
             <AnimatePresence>
               {isDragging && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="drag-overlay">
-                  <div style={{ width: 56, height: 56, background: "rgba(37,99,235,0.15)", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 16 }}>
-                    <Upload className="w-7 h-7 text-[var(--primary)]" style={{ animation: "bounce 1s infinite" }} />
+                  <div style={{ width: "var(--spacing-56)", height: "var(--spacing-56)", background: "var(--color-ice-wash)", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "var(--spacing-16)" }}>
+                    <Upload className="w-[var(--spacing-7)] h-[var(--spacing-7)] text-[var(--color-sky-crayon)]" style={{ animation: "bounce 1s infinite" }} />
                   </div>
-                  <h2 style={{ fontSize: 22, fontWeight: 700, color: "white" }}>Drop files here</h2>
-                  <p style={{ fontSize: 13, color: "var(--muted-foreground)", marginTop: 6 }}>Upload to {currentPath ? `/${currentPath}` : "Drive root"}</p>
+                  <h2 style={{ fontSize: "var(--text-heading-sm)", fontWeight: "var(--font-weight-bold)", color: "var(--color-frost-white)" }}>Drop files here</h2>
+                  <p style={{ fontSize: "var(--text-body)", color: "var(--color-pencil-gray)", marginTop: "var(--spacing-6)" }}>Upload to {currentPath ? `/${currentPath}` : "Drive root"}</p>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -1660,20 +1660,20 @@ export function WebConsole() {
                     left: 0,
                     right: 0,
                     zIndex: 50,
-                    background: "linear-gradient(90deg, rgba(245,158,11,0.15), rgba(245,158,11,0.08))",
-                    borderBottom: "1px solid rgba(245,158,11,0.25)",
+                    background: "linear-gradient(90deg, var(--color-duck-bill-orange)/15, var(--color-duck-bill-orange)/8)",
+                    borderBottom: "1px solid var(--color-duck-bill-orange)/25",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    gap: 10,
-                    padding: "8px 16px",
+                    gap: "var(--spacing-10)",
+                    padding: "var(--spacing-8) var(--spacing-16)",
                   }}
                 >
-                  <svg className="animate-spin" style={{ width: 14, height: 14, color: "#F59E0B", flexShrink: 0 }} viewBox="0 0 24 24" fill="none">
+                  <svg className="animate-spin" style={{ width: 14, height: 14, color: "var(--color-duck-bill-orange)", flexShrink: 0 }} viewBox="0 0 24 24" fill="none">
                     <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeOpacity="0.25" />
                     <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
                   </svg>
-                  <span style={{ fontSize: 12, color: "#F59E0B", fontWeight: 600, letterSpacing: "0.02em" }}>
+                  <span style={{ fontSize: 12, color: "var(--color-duck-bill-orange)", fontWeight: 600, letterSpacing: "0.02em" }}>
                     Relay is starting up — connecting to node {shareCode}… This can take up to 60s on first connect.
                   </span>
                 </motion.div>
@@ -1690,8 +1690,8 @@ export function WebConsole() {
                 style={{
                   position: "absolute",
                   inset: 0,
-                  background: "rgba(11, 18, 32, 0.95)",
-                  backdropFilter: "blur(12px)",
+                  background: "var(--color-charcoal-ink)/95",
+                  // backdropFilter: "blur(12px)", - Removed per MotherDuck guidelines (avoids blur effects)
                   display: "flex",
                   flexDirection: "column",
                   alignItems: "center",
@@ -1699,26 +1699,26 @@ export function WebConsole() {
                   zIndex: 40
                 }}
               >
-                <div style={{ position: "relative", marginBottom: 32 }}>
-                  <div className="absolute inset-0 bg-emerald-500/20 blur-3xl rounded-full scale-150 animate-pulse" />
+                <div style={{ position: "relative", marginBottom: "var(--spacing-32)" }}>
+                  <div className="absolute inset-0 bg-[var(--color-mint-sketch)]/20 blur-3xl rounded-full scale-150 animate-pulse" />
                   <div style={{
-                    width: 100,
-                    height: 100,
-                    background: "rgba(16, 185, 129, 0.05)",
-                    border: "1px solid rgba(16, 185, 129, 0.2)",
-                    borderRadius: "24px",
+                    width: "var(--spacing-100)",
+                    height: "var(--spacing-100)",
+                    background: "var(--color-mint-sketch)/5",
+                    border: "1px solid var(--color-mint-sketch)/20",
+                    borderRadius: "var(--radius-xl)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     position: "relative",
                     transform: "rotate(-5deg)"
                   }}>
-                    {statusState === 'RELAY_DOWN' ? <ServerCrash className="w-12 h-12 text-emerald-500/40" /> :
-                     statusState === 'SESSION_EXPIRED' || statusState === 'AUTH_FAILED' ? <ShieldAlert className="w-12 h-12 text-emerald-500/40" /> :
-                     <Cloud className="w-12 h-12 text-emerald-500/40" />}
+                    {statusState === 'RELAY_DOWN' ? <ServerCrash className="w-[var(--spacing-12)] h-[var(--spacing-12)] text-[var(--color-mint-sketch)]/40" /> :
+                     statusState === 'SESSION_EXPIRED' || statusState === 'AUTH_FAILED' ? <ShieldAlert className="w-[var(--spacing-12)] h-[var(--spacing-12)] text-[var(--color-mint-sketch)]/40" /> :
+                     <Cloud className="w-[var(--spacing-12)] h-[var(--spacing-12)] text-[var(--color-mint-sketch)]/40" />}
                     <div className="absolute top-2 right-2 flex gap-1">
-                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
-                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      <div className="w-1.5 h-1.5 rounded-full bg-[var(--color-mint-sketch)] animate-ping" />
+                      <div className="w-1.5 h-1.5 rounded-full bg-[var(--color-mint-sketch)]" />
                     </div>
                   </div>
                 </div>
@@ -1727,7 +1727,7 @@ export function WebConsole() {
                   <h2 style={{
                     fontSize: 28,
                     fontWeight: 800,
-                    color: "white",
+                    color: "var(--color-frost-white)",
                     marginBottom: 12,
                     letterSpacing: "-0.02em",
                     fontFamily: "Inter, sans-serif"
@@ -1739,7 +1739,7 @@ export function WebConsole() {
                   </h2>
                   <p style={{
                     fontSize: 14,
-                    color: "var(--muted-foreground)",
+                    color: "var(--color-pencil-gray)",
                     lineHeight: 1.6,
                     marginBottom: 32,
                     fontFamily: "Inter, sans-serif"
@@ -1747,11 +1747,11 @@ export function WebConsole() {
                     {statusState === 'RELAY_DOWN' ? "Relay service unavailable. Node status unknown. Will retry automatically." :
                      statusState === 'SESSION_EXPIRED' ? "Your session has expired. Please log in again to continue accessing this node." :
                      statusState === 'AUTH_FAILED' ? "Your credentials are no longer valid. Please re-authenticate." :
-                     <>The encrypted bridge to platform <span className="text-emerald-400 font-mono font-bold">{shareCode}</span> is currently in standby. Launch the <span className="text-white font-semibold">Easy Storage</span> app on your mobile device to establish a direct connection.</>}
+                     <>The encrypted bridge to platform <span className="text-[var(--color-mint-sketch)] font-mono font-bold">{shareCode}</span> is currently in standby. Launch the <span className="text-[var(--color-frost-white)] font-semibold">Easy Storage</span> app on your mobile device to establish a direct connection.</>}
                   </p>
                 </div>
 
-                <div style={{ display: "flex", gap: 12 }}>
+                <div style={{ display: "flex", gap: "var(--spacing-12)" }}>
                   <button
                     className="launch-node-btn"
                     onClick={() => {
@@ -1760,37 +1760,37 @@ export function WebConsole() {
                       void (window as any)._triggerAuthCheck?.();
                       refreshNodeStatus();
                     }}
-                    style={{ background: "var(--success)", boxShadow: "0 0 20px rgba(16, 185, 129, 0.2)" }}
+                    style={{ background: "var(--color-mint-sketch)", boxShadow: "var(--shadow-subtle)" }}
                   >
-                    <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} />
+                    <RefreshCw className={`w-5 h-5 ${isRefreshing ? "animate-spin" : ""}`} />
                     <span>Retry Connection</span>
                   </button>
                   <button
                     className="topbar-icon-btn"
                     onClick={() => window.open(getRelayUrl(), '_blank')}
-                    style={{ border: "1px solid #1E293B", background: "#1E293B/50" }}
+                    style={{ border: "1px solid var(--color-charcoal-ink)", background: "var(--color-charcoal-ink)/50" }}
                   >
-                    <Info className="w-4 h-4" />
+                    <Info className="w-5 h-5" />
                   </button>
                 </div>
 
                 <div style={{
-                  marginTop: 40,
+                  marginTop: "var(--spacing-40)",
                   display: "flex",
                   alignItems: "center",
-                  gap: 12,
-                  padding: "8px 16px",
-                  background: "rgba(16, 185, 129, 0.05)",
-                  border: "1px solid rgba(16, 185, 129, 0.1)",
-                  borderRadius: "12px"
+                  gap: "var(--spacing-12)",
+                  padding: "var(--spacing-8) var(--spacing-16)",
+                  background: "var(--color-mint-sketch)/5",
+                  border: "1px solid var(--color-mint-sketch)/10",
+                  borderRadius: "var(--radius-lg)"
                 }}>
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  <div style={{ width: "var(--spacing-6)", height: "var(--spacing-6)", borderRadius: "50%", backgroundColor: "var(--color-mint-sketch)" }} />
                   <span style={{
-                    fontSize: 10,
-                    color: "var(--success)",
+                    fontSize: "var(--text-caption)",
+                    color: "var(--color-mint-sketch)",
                     textTransform: "uppercase",
-                    letterSpacing: "0.1em",
-                    fontWeight: 700
+                    letterSpacing: "var(--tracking-caption)",
+                    fontWeight: "var(--font-weight-bold)"
                   }}>
                     Relay Protocol: {getRelayUrl()}
                   </span>
@@ -1802,68 +1802,68 @@ export function WebConsole() {
           {/* File panel header — compact */}
           <div
             style={{
-              padding: "0 20px",
-              height: "52px",
+              padding: "0 var(--spacing-20)",
+              height: "var(--spacing-56)",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              borderBottom: "1px solid var(--border)",
+              borderBottom: "1px solid var(--color-charcoal-ink)",
               flexShrink: 0,
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--spacing-10)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "var(--spacing-8)" }}>
                 {currentPath && (
-                  <button onClick={navigateUp} style={{ background: "none", border: "none", color: "var(--muted-foreground)", cursor: "pointer", padding: 4, borderRadius: 4, display: "flex" }}>
+                  <button onClick={navigateUp} style={{ background: "none", border: "none", color: "var(--color-pencil-gray)", cursor: "pointer", padding: "var(--spacing-4)", borderRadius: "var(--radius-xs)", display: "flex" }}>
                     <ChevronUp className="w-4 h-4" />
                   </button>
                 )}
-                <h2 style={{ fontSize: "18px", fontWeight: 600, color: "var(--foreground)", fontFamily: "Inter, sans-serif" }}>{activeTab}</h2>
+                <h2 style={{ fontSize: "var(--text-subheading)", fontWeight: "var(--font-weight-semibold)", color: "var(--color-charcoal-ink)", fontFamily: "var(--font-inter)" }}>{activeTab}</h2>
               </div>
               <span
                 style={{
-                  fontSize: "11px",
-                  padding: "2px 8px",
-                  background: "#141720",
-                  border: "1px solid var(--border)",
-                  borderRadius: "12px",
-                  color: "var(--muted-foreground)",
-                  fontFamily: "JetBrains Mono, monospace",
+                  fontSize: "var(--text-caption)",
+                  padding: "var(--spacing-2) var(--spacing-8)",
+                  background: "var(--color-chalk-gray)",
+                  border: "1px solid var(--color-charcoal-ink)",
+                  borderRadius: "var(--radius-xs)",
+                  color: "var(--color-pencil-gray)",
+                  fontFamily: "var(--font-aeonik-mono)",
                 }}
               >
                 {files.length} items
               </span>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--spacing-8)" }}>
               <div className="view-toggle-group">
                 <button className={`view-toggle-btn ${viewMode === "list" ? "active" : ""}`} onClick={() => setViewMode("list")}>
-                  <List className="w-[14px] h-[14px]" />
+                  <List className="w-5 h-5" />
                 </button>
                 <button className={`view-toggle-btn ${viewMode === "grid" ? "active" : ""}`} onClick={() => setViewMode("grid")}>
-                  <LayoutGrid className="w-[14px] h-[14px]" />
+                  <LayoutGrid className="w-5 h-5" />
                 </button>
               </div>
               <button
                 className="topbar-icon-btn"
                 onClick={() => loadFiles(currentPath)}
                 disabled={isRefreshing || isNodeOffline}
-                style={{ width: "32px", height: "32px", border: "1px solid var(--border)", background: "var(--muted)", borderRadius: "8px" }}
+                style={{ width: "var(--spacing-44)", height: "var(--spacing-44)", border: "1px solid var(--border)", background: "var(--muted)", borderRadius: "var(--radius-xs)" }}
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
+                <RefreshCw className={`w-5 h-5 ${isRefreshing ? "animate-spin" : ""}`} />
               </button>
             </div>
           </div>
 
           {/* Error message */}
           {filesError && (
-            <div style={{ margin: "8px 16px", padding: "12px 16px", borderRadius: 8, background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px", color: "var(--destructive)" }}>
-                <span style={{ fontSize: "16px" }}>⚠</span>
-                <span style={{ fontSize: "13px", fontWeight: 500 }}>{filesError}</span>
+            <div style={{ margin: "var(--spacing-8) var(--spacing-16)", padding: "var(--spacing-12) var(--spacing-16)", borderRadius: "var(--radius-xs)", background: "var(--color-destructive)/8", border: "1px solid var(--color-destructive)/20", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "var(--spacing-10)", color: "var(--color-destructive)" }}>
+                <span style={{ fontSize: "var(--text-body-lg)" }}>⚠</span>
+                <span style={{ fontSize: "var(--text-body)", fontWeight: "var(--font-weight-medium)" }}>{filesError}</span>
               </div>
               <button
                 onClick={() => loadFiles(currentPath)}
-                style={{ padding: "6px 12px", background: "var(--destructive)", color: "white", borderRadius: "6px", fontSize: "12px", fontWeight: 500, border: "none", cursor: "pointer" }}
+                style={{ padding: "var(--spacing-6) var(--spacing-12)", background: "var(--destructive)", color: "var(--color-frost-white)", borderRadius: "var(--radius-xs)", fontSize: "var(--text-body)", fontWeight: "var(--font-weight-medium)", border: "none", cursor: "pointer" }}
               >
                 Retry
               </button>
@@ -1873,7 +1873,7 @@ export function WebConsole() {
           {/* File content area */}
           <div className="file-table-body-wrap">
             {isRefreshing && files.length === 0 ? (
-              <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
+              <div style={{ padding: "var(--spacing-20)", display: "flex", flexDirection: "column", gap: "var(--spacing-12)" }}>
                 {[1, 2, 3, 4, 5].map((i) => (
                   <Skeleton key={i} className="w-full h-12 rounded-lg" />
                 ))}
@@ -1925,7 +1925,7 @@ export function WebConsole() {
 
             </Panel>
 
-            <PanelResizeHandle className="w-1 bg-transparent hover:bg-[var(--muted)] active:bg-[var(--primary)] transition-colors cursor-col-resize hidden md:block" />
+            <PanelResizeHandle className="w-1 bg-transparent hover:bg-[var(--muted)] active:bg-[var(--color-sky-crayon)] transition-colors cursor-col-resize hidden md:block" />
 
             {/* ═══════════ RIGHT PREVIEW PANEL — resizable ═══════════ */}
             <Panel defaultSize={20} minSize={15} maxSize={35} className="hidden md:block">
@@ -2014,42 +2014,42 @@ export function WebConsole() {
       <AnimatePresence>
         {selectedFiles.size > 0 && (
           <motion.div initial={{ opacity: 0, y: 50, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 50, scale: 0.95 }} className="bulk-bar" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, paddingRight: 8, borderRight: "1px solid var(--muted)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--spacing-8)", paddingRight: "var(--spacing-8)", borderRight: "1px solid var(--muted)" }}>
               <div
                 style={{
                   width: 24,
                   height: 24,
                   borderRadius: "50%",
-                  background: "var(--primary)",
+                  background: "var(--color-sky-crayon)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: "white",
+                  fontSize: "var(--text-caption)",
+                  fontWeight: "var(--font-weight-bold)",
+                  color: "var(--color-frost-white)",
                 }}
               >
                 {selectedFiles.size}
               </div>
-              <span style={{ fontSize: 13, fontWeight: 500, color: "white" }}>{selectedFiles.size === 1 ? "item" : "items"}</span>
+              <span style={{ fontSize: "var(--text-body)", fontWeight: "var(--font-weight-medium)", color: "var(--color-frost-white)" }}>{selectedFiles.size === 1 ? "item" : "items"}</span>
             </div>
-            <div style={{ display: "flex", gap: 4 }}>
-              <Button variant="ghost" className="h-9 hover:bg-[var(--muted)] hover:text-white text-[var(--foreground)]" onClick={handleBulkDownload}>
-                <Download className="w-4 h-4 mr-2" /> Download
+            <div style={{ display: "flex", gap: "var(--spacing-4)" }}>
+              <Button variant="ghost" className="h-11 hover:bg-[var(--muted)] hover:text-[var(--color-frost-white)] text-[var(--color-charcoal-ink)]" onClick={handleBulkDownload}>
+                <Download className="w-5 h-5 mr-2" /> Download
               </Button>
               {permissions.canRename && (
-                <Button variant="ghost" className="h-9 hover:bg-[var(--muted)] hover:text-white text-[var(--foreground)]" onClick={handleBulkMove}>
-                  <Move className="w-4 h-4 mr-2" /> Move
+                <Button variant="ghost" className="h-11 hover:bg-[var(--muted)] hover:text-[var(--color-frost-white)] text-[var(--color-charcoal-ink)]" onClick={handleBulkMove}>
+                  <Move className="w-5 h-5 mr-2" /> Move
                 </Button>
               )}
               {permissions.canDelete && (
-                <Button variant="ghost" className="h-9 hover:bg-red-500/20 hover:text-red-400 text-red-500" onClick={handleBulkDelete}>
-                  <Trash2 className="w-4 h-4 mr-2" /> Delete
+                <Button variant="ghost" className="h-11 hover:bg-red-500/20 hover:text-red-400 text-red-500" onClick={handleBulkDelete}>
+                  <Trash2 className="w-5 h-5 mr-2" /> Delete
                 </Button>
               )}
             </div>
-            <Button variant="ghost" size="icon" className="h-9 w-9 hover:bg-[var(--muted)] text-[var(--muted-foreground)]" onClick={clearSelection}>
-              <X className="w-4 h-4" />
+            <Button variant="ghost" size="icon" className="h-11 w-11 hover:bg-[var(--muted)] text-[var(--color-pencil-gray)]" onClick={clearSelection}>
+              <X className="w-5 h-5" />
             </Button>
           </motion.div>
         )}
@@ -2062,39 +2062,39 @@ export function WebConsole() {
               style={{
                 width: 36,
                 height: 36,
-                borderRadius: 8,
+                borderRadius: "var(--radius-xs)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
                 flexShrink: 0,
-                background: uploadStatus === "success" ? "rgba(16,185,129,0.1)" : uploadStatus === "error" ? "rgba(239,68,68,0.1)" : "rgba(37,99,235,0.1)",
+                background: uploadStatus === "success" ? "var(--color-mint-sketch)/10" : uploadStatus === "error" ? "var(--color-destructive)/10" : "var(--color-sky-crayon)/10",
               }}
             >
               {uploadStatus === "success" ? (
-                <Check className="w-5 h-5 text-[var(--success)]" />
+                <Check className="w-[var(--spacing-5)] h-[var(--spacing-5)] text-[var(--success)]" />
               ) : uploadStatus === "error" ? (
-                <AlertCircle className="w-5 h-5 text-[var(--destructive)]" />
+                <AlertCircle className="w-[var(--spacing-5)] h-[var(--spacing-5)] text-[var(--destructive)]" />
               ) : (
-                <Upload className="w-5 h-5 text-[var(--primary)]" style={{ animation: "bounce 1s infinite" }} />
+                <Upload className="w-[var(--spacing-5)] h-[var(--spacing-5)] text-[var(--color-sky-crayon)]" style={{ animation: "bounce 1s infinite" }} />
               )}
             </div>
             <div style={{ flex: 1 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "white" }}>
-                  {uploadStatus === "uploading" ? "Uploading..." : 
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "var(--spacing-6)" }}>
+                <span style={{ fontSize: "var(--text-caption)", fontWeight: "var(--font-weight-bold)", textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--color-frost-white)" }}>
+                  {uploadStatus === "uploading" ? "Uploading..." :
                    uploadStatus === "finalizing" ? "Finalizing..." :
                    uploadStatus === "extracting" ? "Extracting..." :
-                   uploadStatus === "success" ? "Complete" : 
-                   uploadStatus === "error" ? "Failed" : 
+                   uploadStatus === "success" ? "Complete" :
+                   uploadStatus === "error" ? "Failed" :
                    uploadStatus === "partial" ? "Partial" : "Idle"}
                 </span>
-                <span style={{ fontSize: 10, fontFamily: "monospace", fontWeight: 700, color: "white" }}>
+                <span style={{ fontSize: "var(--text-caption)", fontFamily: "var(--font-aeonik-mono)", fontWeight: "var(--font-weight-bold)", color: "var(--color-frost-white)" }}>
                   {uploadStatus === 'extracting' ? '...' : `${uploadProgress}%`}
                 </span>
               </div>
-              <Progress value={uploadProgress} className={`h-1 bg-[var(--background)] ${uploadStatus === "success" ? "[&>div]:bg-[var(--success)]" : uploadStatus === "error" ? "[&>div]:bg-[var(--destructive)]" : "[&>div]:bg-[var(--primary)]"}`} />
+              <Progress value={uploadProgress} className={`h-1 bg-[var(--background)] ${uploadStatus === "success" ? "[&>div]:bg-[var(--success)]" : uploadStatus === "error" ? "[&>div]:bg-[var(--destructive)]" : "[&>div]:bg-[var(--color-sky-crayon)]"}`} />
               {uploadStatus === "success" && (
-                <button onClick={() => useUploadStore.getState().resetUpload()} style={{ fontSize: 10, color: "var(--muted-foreground)", marginTop: 6, background: "none", border: "none", cursor: "pointer", textDecoration: "underline" }}>
+                <button onClick={() => useUploadStore.getState().resetUpload()} style={{ fontSize: "var(--text-caption)", color: "var(--color-pencil-gray)", marginTop: "var(--spacing-6)", background: "none", border: "none", cursor: "pointer", textDecoration: "underline", padding: "var(--spacing-6) var(--spacing-12)" }}>
                   Dismiss
                 </button>
               )}
@@ -2136,27 +2136,27 @@ export function WebConsole() {
 
       <AnimatePresence>
         {showShareModal && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-[var(--spacing-16)] bg-[var(--color-charcoal-ink)/60]">
             <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}>
-              <Card className="w-full max-w-sm bg-[var(--card)] border-[var(--muted)] p-6 shadow-2xl">
-                <h3 className="text-xl font-bold text-white mb-2">Share Link</h3>
-                <p className="text-xs text-[var(--muted-foreground)] mb-6">Configure access controls for this link.</p>
-                <div className="space-y-4 mb-6">
+              <div className="w-full max-w-sm bg-[var(--surface-frost-white)] border-[var(--muted)] p-[var(--spacing-16)]">
+                <h3 className="text-[var(--text-heading-sm)] font-[var(--font-weight-bold)] text-[var(--color-frost-white)] mb-[var(--spacing-8)]">Share Link</h3>
+                <p className="text-[var(--text-body)] text-[var(--muted-foreground)] mb-[var(--spacing-6)]">Configure access controls for this link.</p>
+                <div className="space-y-[var(--spacing-6)] mb-[var(--spacing-6)]">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-white">Read-Only</span>
+                    <span className="text-[var(--text-body)] font-[var(--font-weight-medium)] text-[var(--color-frost-white)]">Read-Only</span>
                     <button
                       onClick={() => setShareConfig({ ...shareConfig, readOnly: !shareConfig.readOnly })}
-                      className={`w-10 h-6 rounded-full transition-colors ${shareConfig.readOnly ? "bg-[var(--primary)]" : "bg-[var(--muted)]"} relative`}
+                      className={`w-11 h-11 rounded-full transition-colors ${shareConfig.readOnly ? "bg-[var(--color-sky-crayon)]" : "bg-[var(--muted)]"} relative`}
                     >
-                      <span className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${shareConfig.readOnly ? "left-5" : "left-1"}`} />
+                      <span className={`absolute top-2.5 left-2.5 w-6 h-6 bg-[var(--color-frost-white)] rounded-full transition-all ${shareConfig.readOnly ? "left-5.5" : "left-2.5"}`} />
                     </button>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-white">Link Expiry</span>
+                    <span className="text-[var(--text-body)] font-[var(--font-weight-medium)] text-[var(--color-frost-white)]">Link Expiry</span>
                     <select
                       value={shareConfig.expiry}
                       onChange={(e) => setShareConfig({ ...shareConfig, expiry: e.target.value })}
-                      className="bg-[var(--background)] border border-[var(--muted)] rounded-lg text-sm text-white px-3 py-1.5 outline-none"
+                      className="bg-[var(--surface-cream-paper)] border border-[var(--muted)] rounded-lg text-[var(--text-body)] text-[var(--color-frost-white)] px-[var(--spacing-3)] py-[var(--spacing-1.5)] outline-none"
                     >
                       <option value="1h">1 Hour</option>
                       <option value="24h">24 Hours</option>
@@ -2165,12 +2165,12 @@ export function WebConsole() {
                     </select>
                   </div>
                 </div>
-                <div className="flex justify-end gap-3 mt-2">
-                  <Button variant="ghost" className="text-gray-400 hover:text-white" onClick={() => setShowShareModal(false)}>
+                <div className="flex justify-end gap-[var(--spacing-3)] mt-[var(--spacing-6)]">
+                  <Button variant="ghost" className="text-[var(--color-pencil-gray)] hover:text-[var(--color-frost-white)]" onClick={() => setShowShareModal(false)}>
                     Cancel
                   </Button>
                   <Button
-                    className="bg-blue-600 hover:bg-blue-700 text-white"
+                    className="bg-[var(--color-sky-crayon)] hover:bg-[var(--color-sky-crayon)/80] text-[var(--color-frost-white)]"
                     onClick={() => {
                       setShowShareModal(false);
                       toast.success("Share link copied!");
@@ -2179,7 +2179,7 @@ export function WebConsole() {
                     Copy Link
                   </Button>
                 </div>
-              </Card>
+              </div>
             </motion.div>
           </div>
         )}

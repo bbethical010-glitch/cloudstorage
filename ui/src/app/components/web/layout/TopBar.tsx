@@ -32,6 +32,19 @@ export function TopBar({
   role,
   handleLogoutClick,
 }: TopBarProps) {
+  const getNodeStatusStyle = () => {
+    switch (nodeStatus.className) {
+      case 'is-online':
+        return { backgroundColor: 'var(--color-mint-sketch)', color: 'var(--color-mint-sketch)' };
+      case 'is-offline':
+        return { backgroundColor: 'var(--color-coral-sketch)/20', color: 'var(--color-coral-sketch)' };
+      case 'is-relay':
+        return { backgroundColor: 'var(--color-duck-bill-orange)', color: 'var(--color-duck-bill-orange)' };
+      default:
+        return { backgroundColor: 'var(--color-chalk-gray)', color: 'var(--color-charcoal-ink)' };
+    }
+  };
+
   return (
       <header className="topbar">
         <div className="topbar-logo-section">
@@ -48,9 +61,9 @@ export function TopBar({
             <Menu className="w-5 h-5" />
           </button>
           <div className="topbar-logo">
-            <Cloud className="w-[18px] h-[18px] text-white" />
+            <Cloud className="w-[18px] h-[18px] text-[var(--color-charcoal-ink)]" />
           </div>
-          <span style={{ fontSize: "15px", fontWeight: 600, color: "#E2E5F0" }}>
+          <span style={{ fontSize: "15px", fontWeight: 600, color: "var(--color-charcoal-ink)" }}>
             Easy Storage
           </span>
         </div>
@@ -60,45 +73,50 @@ export function TopBar({
             <Search
               style={{
                 position: "absolute",
-                left: "10px",
+                left: "12px",
                 top: "50%",
                 transform: "translateY(-50%)",
-                color: "#7A8099",
-                width: "16px",
-                height: "16px",
+                color: "var(--color-pencil-gray)",
+                width: "20px",
+                height: "20px",
               }}
             />
-            <input className="topbar-search-input" placeholder="Search files..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+            <input
+              className="topbar-search-input"
+              placeholder="Search files..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
           </div>
         </div>
 
         <div className="topbar-actions-section">
           {role && (
             <div className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest ${
-              role === 'VIEWER' ? 'bg-gray-800 text-gray-300' :
-              role === 'EDITOR' ? 'bg-[#1e3a8a] text-[#93c5fd]' :
-              role === 'MANAGER' ? 'bg-[#78350f] text-[#fcd34d]' :
-              'bg-[#064e3b] text-[#6ee7b7]'
+              role === 'VIEWER' ? 'bg-[var(--color-chalk-gray)] text-[var(--color-charcoal-ink)]' :
+              role === 'EDITOR' ? 'bg-[var(--color-sky-crayon)] text-[var(--color-sky-crayon)]' :
+              role === 'MANAGER' ? 'bg-[var(--color-duck-bill-orange)] text-[var(--color-duck-bill-orange)]' :
+              'bg-[var(--color-mint-sketch)] text-[var(--color-mint-sketch)]'
             }`}>
               {role}
             </div>
           )}
-          <div className={`node-status-indicator ${nodeStatus.className}`}>
-            <span className="status-dot" />
+          <div className="node-status-indicator" style={getNodeStatusStyle()}>
+            <span className="status-dot" style={{ backgroundColor: 'var(--color-charcoal-ink)' }} />
             <span>{nodeStatus.label}</span>
           </div>
           <button className="topbar-icon-btn" onClick={toggleTheme}>
-            {theme === "dark" ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
+            {theme === "dark" ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
           </button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <div className="topbar-avatar">
-                <User className="w-[18px] h-[18px]" />
+                <User className="w-5 h-5" />
               </div>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="bg-[#111827] border-[#1F2937] text-[#E5E7EB] w-48">
-              <div className="px-3 py-2 text-xs text-[#9CA3AF] font-mono border-b border-[#1F2937] mb-1">{"Admin Session"}</div>
-              <DropdownMenuItem className="gap-2 text-[#EF4444]" onClick={handleLogoutClick}>
+            <DropdownMenuContent align="end" className="bg-[var(--color-frost-white)] border-[var(--color-charcoal-ink)] text-[var(--color-charcoal-ink)] w-48">
+              <div className="px-3 py-2 text-xs font-mono border-b border-border mb-1">{"Admin Session"}</div>
+              <DropdownMenuItem className="gap-2 text-[var(--color-coral-sketch)]" onClick={handleLogoutClick}>
                 <Trash2 className="w-4 h-4" /> Disconnect
               </DropdownMenuItem>
             </DropdownMenuContent>

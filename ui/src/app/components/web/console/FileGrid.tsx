@@ -34,7 +34,7 @@ export function FileGrid(props: FileViewProps) {
           <div style={{ position: "absolute", top: 8, right: 8, zIndex: 10 }}>
             <input
               type="checkbox"
-              className="h-3 w-3 rounded border-[#374151] bg-[#0B1220]"
+              className="h-3 w-3 rounded border-charcoal-ink bg-frost-white"
               checked={selectedFiles.has(file.id)}
               onChange={(e) => {
                 const fakeEvent = {

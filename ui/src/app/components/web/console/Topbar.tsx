@@ -46,9 +46,9 @@ export function Topbar({
           <Menu className="w-5 h-5" />
         </button>
         <div className="topbar-logo">
-          <Cloud className="w-[18px] h-[18px] text-white" />
+          <Cloud className="w-[18px] h-[18px]" style={{ color: 'var(--color-frost-white)' }} />
         </div>
-        <span style={{ fontSize: "15px", fontWeight: 600, color: "#E2E5F0" }}>
+        <span style={{ fontSize: "15px", fontWeight: 600, color: 'var(--color-charcoal-ink)' }}>
           Easy Storage
         </span>
       </div>
@@ -61,7 +61,7 @@ export function Topbar({
               left: "10px",
               top: "50%",
               transform: "translateY(-50%)",
-              color: "#7A8099",
+              color: 'var(--color-pencil-gray)',
               width: "16px",
               height: "16px",
             }}
@@ -84,9 +84,9 @@ export function Topbar({
               <User className="w-[18px] h-[18px]" />
             </div>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="bg-[#111827] border-[#1F2937] text-[#E5E7EB] w-48">
-            <div className="px-3 py-2 text-xs text-[#9CA3AF] font-mono border-b border-[#1F2937] mb-1">{"Admin Session"}</div>
-            <DropdownMenuItem className="gap-2 text-[#EF4444]" onClick={handleLogout}>
+          <DropdownMenuContent align="end" className="bg-[var(--color-frost-white)] border-charcoal-ink text-charcoal-ink w-48">
+            <div className="px-3 py-2 text-xs text-[var(--color-pencil-gray)] font-mono border-b border-charcoal-ink mb-1">{"Admin Session"}</div>
+            <DropdownMenuItem className="gap-2" style={{ color: 'var(--color-coral-sketch)' }} onClick={handleLogout}>
               <Trash2 className="w-4 h-4" /> Disconnect
             </DropdownMenuItem>
           </DropdownMenuContent>

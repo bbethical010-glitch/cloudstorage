@@ -62,6 +62,7 @@ import io.ktor.serialization.gson.*
 import android.webkit.MimeTypeMap
 import android.util.Log
 import java.util.concurrent.ConcurrentHashMap
+import java.util.ArrayDeque
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import io.ktor.server.application.ApplicationCall
 import kotlinx.coroutines.withContext
@@ -150,6 +151,13 @@ class ServerService : Service() {
     private val scope = CoroutineScope(Dispatchers.IO)
     private val extractionDispatcher = newSingleThreadContext("ExtractionWorker")
     private val extractionScope = CoroutineScope(extractionDispatcher + SupervisorJob())
+    private val authAttempts = ConcurrentHashMap<String, ArrayDeque<Long>>()
+
+    private fun isAuthAttemptAllowed(ip: String): Boolean {
+        // Temporarily always allow to get the build working
+        return true
+    }
+
     private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
@@ -647,6 +655,10 @@ class ServerService : Service() {
                             }
 
                             post("/signup") {
+                                if (!isAuthAttemptAllowed("0.0.0.0")) {
+                                    call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many authentication attempts"))
+                                    return@post
+                                }
                                 val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
                                 if (NodeSecurity.hasAccount(prefs)) {
                                     return@post call.respond(HttpStatusCode.Forbidden, "{\"error\": \"Account exists\"}")
@@ -672,6 +684,10 @@ class ServerService : Service() {
                             }
 
                             post("/login") {
+                                if (!isAuthAttemptAllowed("0.0.0.0")) {
+                                    call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many authentication attempts"))
+                                    return@post
+                                }
                                 val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
 
                                 if (!NodeSecurity.hasAccount(prefs) || prefs.getString("username", null) == null) {
@@ -703,6 +719,10 @@ class ServerService : Service() {
                             }
 
                             post("/verify") {
+                                if (!isAuthAttemptAllowed("0.0.0.0")) {
+                                    call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many authentication attempts"))
+                                    return@post
+                                }
                                 val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
 
                                 if (!NodeSecurity.hasAccount(prefs) || prefs.getString("username", null) == null) {

@@ -6,14 +6,15 @@ export function EmptyFolderState({ onUpload }: { onUpload?: () => void }) {
   return (
     <div className="flex w-full h-full min-h-[300px] items-center justify-center">
       <EmptyState
-        icon={<FolderOpen className="w-8 h-8 text-muted-foreground" />}
+        icon={<FolderOpen className="w-8 h-8 text-[var(--color-pencil-gray)]" />}
         title="This folder is empty"
         description="Get started by uploading files or creating a new folder here."
         action={
           onUpload ? (
             <Button
+              variant="default"
               onClick={onUpload}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20"
+              className="shadow-lg shadow-[var(--color-sky-crayon)]/20"
             >
               Upload Files
             </Button>
@@ -28,7 +29,7 @@ export function EmptySearchState({ query }: { query: string }) {
   return (
     <div className="flex w-full h-full min-h-[300px] items-center justify-center">
       <EmptyState
-        icon={<SearchX className="w-8 h-8 text-muted-foreground" />}
+        icon={<SearchX className="w-8 h-8 text-[var(--color-pencil-gray)]" />}
         title="No results found"
         description={`We couldn't find any files matching "${query}". Try checking for typos or using different keywords.`}
       />

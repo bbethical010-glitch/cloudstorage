@@ -1,0 +1,241 @@
+// src/design-system/tokens.css
+/**
+ * Easy Storage Cloud Design System Tokens
+ * Source of truth for all visual styling
+ */
+
+:root {
+  /* ==============================================
+     COLORS
+     ============================================== */
+
+  /* Canvas & Surfaces */
+  --color-canvas: #f4efea; /* Cream paper - base background */
+  --color-surface: #ffffff; /* Frost white - cards, panels */
+  --color-surface-muted: #f8f8f7; /* Chalk gray - subtle elevations */
+  --color-surface-overlay: #ebf9ff; /* Ice wash - overlays, highlights */
+
+  /* Content */
+  --color-text-primary: #383838; /* Charcoal ink - primary text */
+  --color-text-secondary: #a1a1a1; /* Pencil gray - secondary text */
+  --color-text-muted: #818181; /* Graphite - muted, hint text */
+  --color-text-inverse: #ffffff; /* Frost white - text on dark surfaces */
+
+  /* Primary Actions */
+  --color-primary: #6fc2ff; /* Sky crayon - primary CTA, links, accent */
+  --color-primary-hover: #5cb2ef; /* Darker sky crayon - hover state */
+  --color-primary-active: #4aa3e0; /* Even darker - active state */
+  --color-primary-muted: #6fc2ff33; /* 20% opacity - subtle accents */
+
+  /* Accents & Highlights */
+  --color-accent: #ffde00; /* Canary banner - highlights, selections */
+  --color-accent-hover: #e6c800; /* Darker canary - hover */
+  --color-accent-active: #ccb200; /* Even darker - active */
+
+  /* Semantic Colors */
+  --color-success: #38c1b0; /* Mint sketch - success states */
+  --color-warning: #f5b161; /* Peach sketch - warnings */
+  --color-error: #f38e84; /* Coral sketch - errors, destructive */
+  --color-info: #b291de; /* Lilac sketch - informational */
+
+  /* Neutral Spectrum */
+  --color-neutral-0: #ffffff; /* Frost white */
+  --color-neutral-50: #f8f8f7; /* Chalk gray */
+  --color-neutral-100: #ebf9ff; /* Ice wash */
+  --color-neutral-200: #f9fbe7; /* Notebook pale */
+  --color-neutral-300: #fdedda; /* Peach blush */
+  --color-neutral-400: #c0c0c0; /* Soft silver */
+  --color-neutral-500: #a1a1a1; /* Pencil gray */
+  --color-neutral-600: #818181; /* Graphite */
+  --color-neutral-700: #383838; /* Charcoal ink */
+  --color-neutral-800: #2b2a2a; /* Darker charcoal */
+  --color-neutral-900: #1f1e1e; /* Darkest */
+
+  /* ==============================================
+     TYPOGRAPHY
+     ============================================== */
+
+  /* Font Families */
+  --font-family-primary: 'Aeonik Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-family-secondary: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-body: var(--font-family-primary);
+
+  /* Font Weights */
+  --font-weight-light: 300;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* Font Sizes */
+  --text-xs: 10px;
+  --text-sm: 11px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 18px;
+  --text-2xl: 20px;
+  --text-3xl: 24px;
+  --text-4xl: 32px;
+  --text-5xl: 40px;
+  --text-6xl: 56px;
+
+  /* Line Heights */
+  --leading-none: 1;
+  --leading-tight: 1.25;
+  --leading-snug: 1.375;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.625;
+  --leading-loose: 2;
+
+  /* Letter Tracking */
+  --tracking-tighter: -0.05em;
+  --tracking-tight: -0.025em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.025em;
+  --tracking-wider: 0.05em;
+  --tracking-widest: 0.1em;
+
+  /* ==============================================
+     SPACING
+     ============================================== */
+
+  /* Base spacing unit */
+  --spacing-unit: 4px;
+
+  /* Spacing Scale */
+  --spacing-0: 0px;
+  --spacing-0-5: 0.5px;
+  --spacing-1: 1px;
+  --spacing-1-5: 1.5px;
+  --spacing-2: 2px;
+  --spacing-2-5: 2.5px;
+  --spacing-3: 3px;
+  --spacing-3-5: 3.5px;
+  --spacing-4: 4px;
+  --spacing-5: 5px;
+  --spacing-6: 6px;
+  --spacing-7: 7px;
+  --spacing-8: 8px;
+  --spacing-9: 9px;
+  --spacing-10: 10px;
+  --spacing-11: 11px;
+  --spacing-12: 12px;
+  --spacing-14: 14px;
+  --spacing-16: 16px;
+  --spacing-18: 18px;
+  --spacing-20: 20px;
+  --spacing-22: 22px;
+  --spacing-24: 24px;
+  --spacing-26: 26px;
+  --spacing-28: 28px;
+  --spacing-30: 30px;
+  --spacing-32: 32px;
+  --spacing-36: 36px;
+  --spacing-40: 40px;
+  --spacing-44: 44px;
+  --spacing-48: 48px;
+  --spacing-50: 50px;
+  --spacing-52: 52px;
+  --spacing-56: 56px;
+  --spacing-60: 60px;
+  --spacing-64: 64px;
+  --spacing-72: 72px;
+  --spacing-80: 80px;
+  --spacing-96: 96px;
+  --spacing-112: 112px;
+  --spacing-128: 128px;
+  --spacing-144: 144px;
+  --spacing-160: 160px;
+  --spacing-192: 192px;
+  --spacing-224: 224px;
+  --spacing-256: 256px;
+
+  /* ==============================================
+     BORDER RADIUS
+     ============================================== */
+
+  /* Radius Scale */
+  --radius-none: 0px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 16px;
+  --radius-4xl: 20px;
+  --radius-5xl: 24px;
+  --radius-6xl: 28px;
+  --radius-full: 9999px;
+
+  /* ==============================================
+     BORDERS
+     ============================================== */
+
+  /* Border Width */
+  --border-width: 1px;
+  --border-width-0: 0px;
+  --border-width-2: 2px;
+  --border-width-4: 4px;
+  --border-width-8: 8px;
+
+  /* Border Colors */
+  --border-color: #e2e8f0; /* Light gray for subtle borders */
+  --border-color-muted: #cbd5e1; /* Muted border */
+  --border-color-strong: #64748b; /* Stronger border for emphasis */
+
+  /* ==============================================
+     SHADOWS / ELEVATION
+     ============================================== */
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -2px rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  --shadow-inner: inset 0 2px 4px 0 rgb(0 0 0 / 0.06);
+  --shadow-none: 0 0 #0000;
+
+  /* ==============================================
+     TRANSITIONS / MOTION
+     ============================================== */
+
+  /* Transition Durations */
+  --duration-75: 75ms;
+  --duration-100: 100ms;
+  --duration-150: 150ms;
+  --duration-200: 200ms;
+  --duration-300: 300ms;
+  --duration-500: 500ms;
+  --duration-700: 700ms;
+  --duration-1000: 1000ms;
+
+  /* Transition Easing (Cubic Bezier) */
+  --ease-linear: linear;
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ==============================================
+     Z-INDEX / LAYERS
+     ============================================== */
+
+  /* Z-Index Scale */
+  --z-index-0: 0;
+  --z-index-10: 10;
+  --z-index-20: 20;
+  --z-index-30: 30;
+  --z-index-40: 40;
+  --z-index-50: 50;
+  --z-index-60: 60;
+  --z-index-70: 70;
+  --z-index-80: 80;
+  --z-index-90: 90;
+  --z-index-100: 100;
+  --z-index-auto: auto;
+  --z-index-modal: 1000;
+  --z-index-popover: 1500;
+  --z-index-tooltip: 2000;
+}

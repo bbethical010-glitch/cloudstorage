@@ -71,19 +71,19 @@ export function FileTable(props: FileViewProps) {
   const canDelete = userRole === 'MANAGER' || userRole === 'OWNER';
 
   return (
-    <div className="table-container rounded-lg border border-[#1F2937] bg-[#0B1220]/50 overflow-hidden shadow-sm">
+    <div className="table-container rounded-md border border-charcoal-ink bg-frost-white/50 overflow-hidden shadow-[var(--color-charcoal-ink)_-6px_6px_0px_0px]">
       <table className="file-table">
         <thead>
-          <tr style={{ borderBottom: "1px solid #1C2035" }}>
+          <tr style={{ borderBottom: "1px solid var(--color-charcoal-ink)" }}>
             <th
               className="col-name"
-              style={{ textAlign: "left", fontSize: "11px", letterSpacing: "0.12em", color: "#3A3F58", fontFamily: "JetBrains Mono, monospace", textTransform: "uppercase", fontWeight: 400 }}
+              style={{ textAlign: "left", fontSize: "11px", letterSpacing: "0.12em", color: "var(--color-charcoal-ink)", fontFamily: "JetBrains Mono, monospace", textTransform: "uppercase", fontWeight: 400 }}
               onClick={() => toggleSort("name")}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <input
                   type="checkbox"
-                  className="h-3 w-3 rounded border-[#374151] bg-[#0B1220]"
+                  className="h-3 w-3 rounded border-charcoal-ink bg-frost-white"
                   checked={selectedFiles.size > 0 && filteredAndSortedFiles.every(f => selectedFiles.has(f.id))}
                   onChange={(e) => {
                     if (e.target.checked) {
@@ -99,14 +99,14 @@ export function FileTable(props: FileViewProps) {
             </th>
             <th
               className="col-size"
-              style={{ fontSize: "11px", letterSpacing: "0.12em", color: "#3A3F58", fontFamily: "JetBrains Mono, monospace", textTransform: "uppercase", fontWeight: 400 }}
+              style={{ fontSize: "11px", letterSpacing: "0.12em", color: "var(--color-charcoal-ink)", fontFamily: "JetBrains Mono, monospace", textTransform: "uppercase", fontWeight: 400 }}
               onClick={() => toggleSort("size")}
             >
               SIZE {sortField === "size" && (sortDirection === "asc" ? "↑" : "↓")}
             </th>
             <th
               className="col-modified"
-              style={{ fontSize: "11px", letterSpacing: "0.12em", color: "#3A3F58", fontFamily: "JetBrains Mono, monospace", textTransform: "uppercase", fontWeight: 400 }}
+              style={{ fontSize: "11px", letterSpacing: "0.12em", color: "var(--color-charcoal-ink)", fontFamily: "JetBrains Mono, monospace", textTransform: "uppercase", fontWeight: 400 }}
               onClick={() => toggleSort("lastModified")}
             >
               MODIFIED {sortField === "lastModified" && (sortDirection === "asc" ? "↑" : "↓")}
@@ -141,7 +141,7 @@ export function FileTable(props: FileViewProps) {
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                       <input
                         type="checkbox"
-                        className="h-3 w-3 rounded border-[#374151] bg-[#0B1220]"
+                        className="h-3 w-3 rounded border-charcoal-ink bg-frost-white"
                         checked={selectedFiles.has(file.id)}
                         onChange={(e) => {
                           const fakeEvent = {
@@ -158,29 +158,29 @@ export function FileTable(props: FileViewProps) {
                         {file.isDirectory ? <AnimatedFolder size="small" /> : getFileIcon(file.name, file.isDirectory, "w-4 h-4")}
                       </div>
                     </div>
-                    <span style={{ fontSize: "13px", color: "#E2E5F0", flex: 1 }}>{file.name}</span>
+                    <span style={{ fontSize: "13px", color: "var(--color-charcoal-ink)", flex: 1 }}>{file.name}</span>
                     <span className={`file-type-badge ${getFileBadgeCategory(file)}`}>{getFileKindLabel(file)}</span>
                     <div className="row-actions">
                       <button
-                        className="p-1 rounded hover:bg-[#1F2937] transition-colors"
+                        className="p-1 rounded hover:bg-charcoal-ink/10 transition-colors"
                         title={file.isDirectory ? "Download folder as ZIP" : "Download file"}
                         onClick={(e: React.MouseEvent) => {
                           e.stopPropagation();
                           handleDownload(file);
                         }}
                       >
-                        <Download className="w-3.5 h-3.5 text-[#60A5FA]" />
+                        <Download className="w-3.5 h-3.5 text-[var(--color-sky-crayon)]" />
                       </button>
                       {canDelete && (
                         <button
-                          className="p-1 rounded hover:bg-[#1F2937] transition-colors"
+                          className="p-1 rounded hover:bg-charcoal-ink/10 transition-colors"
                           title={file.isDirectory ? "Delete folder" : "Delete file"}
                           onClick={(e: React.MouseEvent) => {
                             e.stopPropagation();
                             setDeleteCandidate(file);
                           }}
                         >
-                          <Trash2 className="w-3.5 h-3.5 text-[#EF4444]" />
+                          <Trash2 className="w-3.5 h-3.5 text-[var(--color-coral-sketch)]" />
                         </button>
                       )}
                     </div>
@@ -188,11 +188,11 @@ export function FileTable(props: FileViewProps) {
                     {/* Per-row action menu */}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild onClick={(e: React.MouseEvent) => e.stopPropagation()}>
-                        <button className="p-1 rounded hover:bg-[#1F2937] transition-colors" style={{ marginLeft: 4 }}>
-                          <MoreVertical className="w-3.5 h-3.5 text-[#6B7280]" />
+                        <button className="p-1 rounded hover:bg-charcoal-ink/10 transition-colors" style={{ marginLeft: 4 }}>
+                          <MoreVertical className="w-3.5 h-3.5 text-[var(--color-pencil-gray)]" />
                         </button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="bg-[#111827] border-[#1F2937] text-[#E5E7EB] w-52" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
+                      <DropdownMenuContent align="end" className="bg-frost-white border-charcoal-ink text-charcoal-ink w-52" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                         <DropdownMenuItem className="gap-2 text-xs" onClick={(e: React.MouseEvent) => { e.stopPropagation(); setSelectedFile(file); }}>
                           <Eye className="w-3.5 h-3.5" /> Preview
                         </DropdownMenuItem>
@@ -217,14 +217,14 @@ export function FileTable(props: FileViewProps) {
                                 handleBulkAction('move', dest);
                               }
                             }}>
-                              <Move className="w-3.5 h-3.5" /> Move
+                            <Move className="w-3.5 h-3.5" /> Move
                             </DropdownMenuItem>
 
-                            <DropdownMenuSeparator className="bg-[#1F2937]" />
+                            <DropdownMenuSeparator className="bg-charcoal-ink" />
 
                             {/* Delete */}
                             <DropdownMenuItem
-                              className="gap-2 text-xs text-[#EF4444]"
+                              className="gap-2 text-xs text-[var(--color-coral-sketch)]"
                               onClick={(e: React.MouseEvent) => {
                                 e.stopPropagation();
                                 setDeleteCandidate(file);

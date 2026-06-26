@@ -32,14 +32,14 @@ export function SideNav({
   activeTab,
   setActiveTab,
   setCurrentPath,
-  driveHealthStatus,
+  driveStatus,
   driveHealthError,
   storageStats,
 }: SideNavProps) {
   return (
     <div className="sidebar-content-wrapper" style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       {/* Sidebar Header */}
-      <div className="sidebar-nav-label" style={{ padding: '24px 20px 12px', fontSize: '11px', color: '#E2E5F0', fontWeight: 800, letterSpacing: '0.1em' }}>
+      <div className="sidebar-nav-label" style={{ padding: '24px 20px 12px', fontSize: '11px', color: 'var(--color-charcoal-ink)', fontWeight: 800, letterSpacing: '0.1em' }}>
         THE VAULT
       </div>
 
@@ -47,22 +47,43 @@ export function SideNav({
       <div className="sidebar-upload-section">
         {userRole !== 'VIEWER' && (
           <>
-            <label className={`sidebar-btn sidebar-btn-primary ${isNodeOffline ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} flex items-center justify-center`}>
+            <label
+              className={`sidebar-btn sidebar-btn-primary ${isNodeOffline ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} flex items-center justify-center`}
+              style={{
+                backgroundColor: isNodeOffline ? 'var(--color-chalk-gray)/50' : 'var(--color-sky-crayon)',
+                color: isNodeOffline ? 'var(--color-charcoal-ink)/50' : 'white',
+              }}
+            >
               <Upload className="w-4 h-4 mr-2" /> Upload File
               <input type="file" style={{ display: 'none' }} disabled={isNodeOffline} multiple onChange={(e) => { handleUpload(e as any); setIsMobileMenuOpen(false); }} />
             </label>
-            <label className={`sidebar-btn sidebar-btn-primary ${isNodeOffline ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} flex items-center justify-center`}>
+            <label
+              className={`sidebar-btn sidebar-btn-primary ${isNodeOffline ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} flex items-center justify-center`}
+              style={{
+                backgroundColor: isNodeOffline ? 'var(--color-chalk-gray)/50' : 'var(--color-sky-crayon)',
+                color: isNodeOffline ? 'var(--color-charcoal-ink)/50' : 'white',
+              }}
+            >
               <Folder className="w-4 h-4 mr-2" /> Upload Folder
               <input type="file" style={{ display: 'none' }} disabled={isNodeOffline} multiple {...{ webkitdirectory: "true", directory: "true" } as any} onChange={(e) => { handleUpload(e as any); setIsMobileMenuOpen(false); }} />
             </label>
-            <button className="sidebar-btn sidebar-btn-ghost" disabled={isNodeOffline} onClick={() => { setIsCreateFolderOpen(true); setIsMobileMenuOpen(false); }}>
+            <button
+              className={`sidebar-btn sidebar-btn-ghost ${isNodeOffline ? 'opacity-50 cursor-not-allowed' : ''}`}
+              disabled={isNodeOffline}
+              onClick={() => { setIsCreateFolderOpen(true); setIsMobileMenuOpen(false); }}
+              style={{
+                backgroundColor: isNodeOffline ? 'var(--color-chalk-gray)/50' : 'transparent',
+                color: isNodeOffline ? 'var(--color-charcoal-ink)/50' : 'var(--color-charcoal-ink)',
+                borderColor: isNodeOffline ? 'var(--color-charcoal-ink)/50' : 'var(--color-charcoal-ink)',
+              }}
+            >
               <Plus className="w-4 h-4" /> New Folder
             </button>
           </>
         )}
       </div>
 
-      <div className="sidebar-divider" />
+      <div className="sidebar-divider" style={{ height: '1px', background: 'var(--color-charcoal-ink)' }} />
 
       {/* Navigation */}
       <div className="sidebar-nav-label">MAIN</div>
@@ -84,17 +105,17 @@ export function SideNav({
         ))}
       </div>
 
-      <div className="sidebar-divider" />
+      <div className="sidebar-divider" style={{ height: '1px', background: 'var(--color-charcoal-ink)' }} />
 
       {/* Drive Health */}
       <div className="sidebar-drive-health">
         <div className="sidebar-drive-health-label">DRIVE HEALTH</div>
         <div className="sidebar-storage-main">
-          {driveHealthStatus === "error"
+          {driveStatus === "error"
             ? "Storage Error"
             : storageStats.total > 0
               ? `${formatSize(storageStats.used)} / ${formatSize(storageStats.total)}`
-              : driveHealthStatus === "loading" ? "Analyzing..." : "Waiting..."}
+              : driveStatus === "loading" ? "Analyzing..." : "Waiting..."}
         </div>
         <div className="sidebar-storage-row">
           <span className="sidebar-storage-free">
@@ -105,10 +126,10 @@ export function SideNav({
           </span>
         </div>
         <div className="sidebar-progress-bar">
-          <div className="sidebar-progress-fill" style={{ width: `${storageStats.total > 0 ? (storageStats.used / storageStats.total) * 100 : 0}%` }} />
+          <div className="sidebar-progress-fill" style={{ width: `${storageStats.total > 0 ? (storageStats.used / storageStats.total) * 100 : 0}%`, background: 'linear-gradient(90deg, var(--color-mint-sketch), var(--color-sky-crayon))' }} />
         </div>
-        {driveHealthStatus === "error" && (
-          <p style={{ fontSize: 11, color: '#EF4444', marginTop: 8 }}>{driveHealthError}</p>
+        {driveStatus === "error" && (
+          <p style={{ fontSize: 11, color: 'var(--color-coral-sketch)', marginTop: 8 }}>{driveHealthError}</p>
         )}
       </div>
     </div>
