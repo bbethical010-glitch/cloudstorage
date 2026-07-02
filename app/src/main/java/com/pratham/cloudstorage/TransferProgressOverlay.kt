@@ -1,5 +1,10 @@
 package com.pratham.cloudstorage
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
+
+import com.pratham.cloudstorage.designsystem.components.EscCard
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -51,20 +56,17 @@ fun TransferProgressOverlay(
     ) {
         if (transferState == null) return@AnimatedVisibility
 
-        Card(
-            modifier = Modifier.fillMaxWidth().animateContentSize(spring(stiffness = Spring.StiffnessMedium)),
-            shape = RoundedCornerShape(2.dp),
-            colors = CardDefaults.cardColors(containerColor = VaultTheme.BgSurface),
-            elevation = CardDefaults.cardElevation(8.dp)
+        EscCard(elevation = 0, 
+            modifier = Modifier.fillMaxWidth().animateContentSize(spring(stiffness = Spring.StiffnessMedium))
         ) {
             Column(Modifier.fillMaxWidth()) {
                 if (isExpanded) {
                     // Header for Expanded state
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Active Transfers (${transferItems.size})", color = VaultTheme.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Active Transfers (${transferItems.size})", color = VaultdropColors.CharcoalInk, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = { isExpanded = false }, modifier = Modifier.size(24.dp)) {
-                            Icon(Icons.Rounded.ExpandMore, null, tint = VaultTheme.TextMuted)
+                            Icon(Icons.Rounded.ExpandMore, null, tint = VaultdropColors.Graphite)
                         }
                     }
 
@@ -83,17 +85,17 @@ fun TransferProgressOverlay(
                     ) {
                         val animatedProgress by animateFloatAsState(transferState.progress)
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(36.dp).padding(end = 8.dp)) {
-                            CircularProgressIndicator(progress = animatedProgress, modifier = Modifier.size(28.dp), color = VaultTheme.AccentBlue, trackColor = VaultTheme.BorderDefault, strokeWidth = 3.dp)
-                            Text("${transferState.percent}%", fontSize = 9.sp, color = VaultTheme.TextPrimary, fontWeight = FontWeight.Bold)
+                            CircularProgressIndicator(progress = animatedProgress, modifier = Modifier.size(28.dp), color = VaultdropColors.SkyCrayon, trackColor = VaultTheme.BorderDefault, strokeWidth = 3.dp)
+                            Text("${transferState.percent}%", fontSize = 9.sp, color = VaultdropColors.CharcoalInk, fontWeight = FontWeight.Bold)
                         }
                         
                         Column(Modifier.weight(1f)) {
                             val activeName = transferItems.values.firstOrNull()?.filename ?: "Transferring..."
-                            Text(activeName, color = VaultTheme.TextPrimary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(formatSpeed(transferState.speedBps), color = VaultTheme.TextMuted, fontSize = 12.sp, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
+                            Text(activeName, color = VaultdropColors.CharcoalInk, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(formatSpeed(transferState.speedBps), color = VaultdropColors.Graphite, fontSize = 12.sp, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
                         }
                         
-                        Icon(Icons.Rounded.ExpandMore, null, tint = VaultTheme.TextMuted)
+                        Icon(Icons.Rounded.ExpandMore, null, tint = VaultdropColors.Graphite)
                     }
                 }
             }
@@ -118,32 +120,32 @@ private fun TransferItemRow(item: TransferItem, onCancelTransfer: ((String) -> U
             Icon(
                 if (!item.isDownload) Icons.Rounded.Upload else Icons.Rounded.Download,
                 null,
-                tint = if (progress >= 1f) VaultTheme.AccentGreen else VaultTheme.TextMuted,
+                tint = if (progress >= 1f) VaultdropColors.MintSketch else VaultdropColors.Graphite,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(item.filename, color = VaultTheme.TextPrimary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.filename, color = VaultdropColors.CharcoalInk, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
                 val animatedProgress by animateFloatAsState(progress)
                 LinearProgressIndicator(
                     progress = animatedProgress,
                     modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                    color = if (progress >= 1f) VaultTheme.AccentGreen else VaultTheme.AccentBlue,
+                    color = if (progress >= 1f) VaultdropColors.MintSketch else VaultdropColors.SkyCrayon,
                     trackColor = VaultTheme.BorderDefault
                 )
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth()) {
-                    Text(formatBytes(item.bytesTransferred) + " / " + formatBytes(item.totalBytes), color = VaultTheme.TextMuted, fontSize = 10.sp, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
+                    Text(formatBytes(item.bytesTransferred) + " / " + formatBytes(item.totalBytes), color = VaultdropColors.Graphite, fontSize = 10.sp, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
                     Spacer(Modifier.weight(1f))
                     if (progress >= 1f) {
-                        Text("Complete", color = VaultTheme.AccentGreen, fontSize = 10.sp, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
+                        Text("Complete", color = VaultdropColors.MintSketch, fontSize = 10.sp, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
                     }
                 }
             }
             if (progress < 1f && onCancelTransfer != null) {
                 IconButton(onClick = { onCancelTransfer(item.id) }, modifier = Modifier.size(24.dp).padding(start = 8.dp)) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Cancel", tint = VaultTheme.TextMuted)
+                    Icon(Icons.Rounded.Close, contentDescription = "Cancel", tint = VaultdropColors.Graphite)
                 }
             }
         }

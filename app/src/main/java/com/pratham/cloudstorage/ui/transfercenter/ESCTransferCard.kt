@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui.transfercenter
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -61,7 +63,7 @@ fun ESCTransferCard(
     val borderColor = if (isSelected) {
         DesignColor.Primary
     } else {
-        Color(0xFF383838) // Border color from design system
+        VaultdropColors.CharcoalInk // Border color from design system
     }
 
     // Card content padding
@@ -148,7 +150,7 @@ fun ESCTransferCard(
                             .width(50.dp)
                             .height(2.dp)
                             .background(
-                            color = Color(0xFFE0E0E0),
+                            color = VaultdropColors.PencilGray,
                             shape = RoundedCornerShape(2.dp)
                         )
                     ) {
@@ -158,7 +160,7 @@ fun ESCTransferCard(
                                 .width((progress * 50).dp)
                                 .height(2.dp)
                                 .background(
-                                    color = if (isUpload) Color(0xFF2196F3) else Color(0xFF4CAF50),
+                                    color = if (isUpload) Color(0xFF2196F3) else VaultdropColors.MintSketch,
                                     shape = RoundedCornerShape(2.dp)
                                 )
                         )
@@ -179,7 +181,7 @@ fun ESCTransferCard(
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
                     contentDescription = "Transfer completed",
-                    tint = Color(0xFF4CAF50),
+                    tint = VaultdropColors.MintSketch,
                     modifier = Modifier.size(16.dp)
                 )
 
@@ -187,7 +189,7 @@ fun ESCTransferCard(
                 Text(
                     text = "Completed",
                     fontSize = Typography.textXS,
-                    color = Color(0xFF4CAF50),
+                    color = VaultdropColors.MintSketch,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
@@ -274,7 +276,7 @@ fun ESCTransferHistoryItem(
 
     // Border color based on status
     val borderColor = if (isCompleted && !isFailed) {
-        Color(0xFF4CAF50) // Green
+        VaultdropColors.MintSketch // Green
     } else if (isFailed) {
         Color(0xFFEF5350) // Red
     } else {
@@ -290,7 +292,7 @@ fun ESCTransferHistoryItem(
 
     // Icon tint color
     val iconTint = when {
-        isCompleted && !isFailed -> Color(0xFF4CAF50) // Green
+        isCompleted && !isFailed -> VaultdropColors.MintSketch // Green
         isFailed -> Color(0xFFEF5350) // Red
         else -> Color(0xFF2196F3) // Blue
     }

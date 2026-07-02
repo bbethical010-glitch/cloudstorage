@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui.onboarding
 
+import com.pratham.cloudstorage.designsystem.components.EscCard
+
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -74,9 +76,8 @@ fun StorageSelectionScreen(
         )
 
         selectedUri?.let { uri ->
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F2FD))
+            EscCard(elevation = 0, 
+                modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(

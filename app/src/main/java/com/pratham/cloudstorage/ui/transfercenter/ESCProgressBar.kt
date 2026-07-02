@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui.transfercenter
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -26,7 +28,7 @@ fun ESCProgressBar(
     modifier: Modifier = Modifier,
     height: Dp = 4.dp
 ) {
-    val trackColor = Color(0xFFE0E0E0) // Light gray
+    val trackColor = VaultdropColors.PencilGray // Light gray
     val progressColor = Color(0xFF2196F3) // Blue
 
     Row(
@@ -87,7 +89,7 @@ fun ESCircularProgressIndicator(
     strokeWidth: Dp = 2.dp,
     modifier: Modifier = Modifier
 ) {
-    val trackColor = Color(0xFFE0E0E0) // Light gray
+    val trackColor = VaultdropColors.PencilGray // Light gray
     val progressColor = Color(0xFF2196F3) // Blue
 
     Canvas(modifier = modifier.size(indicatorSize)) {

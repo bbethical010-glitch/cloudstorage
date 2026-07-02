@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -10,8 +12,8 @@ object VaultTheme {
     // Using MotherDuck neo-brutalist theme for both modes to satisfy redesign requirements
     val BgDeep    get() = Color(0xFFF4EFEA) // Cream paper
     val BgPrimary get() = Color(0xFFF4EFEA) // Cream paper
-    val BgSurface get() = Color(0xFFFFFFFF) // Frost white
-    val BgCard    get() = Color(0xFFFFFFFF) // Frost white
+    val BgSurface get() = VaultdropColors.FrostWhite // Frost white
+    val BgCard    get() = VaultdropColors.FrostWhite // Frost white
     val BorderDefault get() = Color(0xFF383838) // Charcoal ink
     
     val AccentBlue  = Color(0xFF6FC2FF) // Sky crayon

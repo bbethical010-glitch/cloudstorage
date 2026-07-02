@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui.onboarding
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
@@ -137,7 +139,7 @@ fun RelaySetupScreen(
         ) {
             if (isSaving) {
                 CircularProgressIndicator(
-                    color = Color.White,
+                    color = VaultdropColors.CharcoalInk,
                     modifier = Modifier.size(24.dp)
                 )
             } else {

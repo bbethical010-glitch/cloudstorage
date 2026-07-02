@@ -1,11 +1,14 @@
 package com.pratham.cloudstorage
 
+import com.pratham.cloudstorage.designsystem.components.EscCard
+
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -145,8 +148,8 @@ private fun NodeStartupSequence(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color(0xFF0A0C14), RoundedCornerShape(2.dp))
-            .border(1.dp, Color(0xFF1C2035), RoundedCornerShape(2.dp))
+            .background(VaultdropColors.FrostWhite, RoundedCornerShape(2.dp))
+            .border(1.dp, VaultdropColors.CharcoalInk, RoundedCornerShape(2.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -162,7 +165,7 @@ private fun NodeStartupSequence(
                     fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                     fontSize = 9.sp,
                     letterSpacing = 0.16.em,
-                    color = Color(0xFF3A3F58)
+                    color = VaultdropColors.Graphite
                 )
             )
             if (!allComplete) {
@@ -173,7 +176,7 @@ private fun NodeStartupSequence(
                     style = TextStyle(
                         fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                         fontSize = 9.sp,
-                        color = Color(0xFF38C1B0),
+                        color = VaultdropColors.MintSketch,
                         letterSpacing = 0.1.em
                     )
                 )
@@ -217,9 +220,9 @@ private fun BootStepRow(step: BootStep, state: BootStepState) {
                 .width(44.dp)
                 .background(
                     when (state) {
-                        BootStepState.DONE    -> Color(0xFF38C1B0).copy(alpha = 0.12f)
-                        BootStepState.RUNNING -> Color(0xFF6FC2FF).copy(alpha = 0.12f)
-                        BootStepState.PENDING -> Color(0xFF1C2035)
+                        BootStepState.DONE    -> VaultdropColors.MintSketch.copy(alpha = 0.12f)
+                        BootStepState.RUNNING -> VaultdropColors.SkyCrayon.copy(alpha = 0.12f)
+                        BootStepState.PENDING -> VaultdropColors.CharcoalInk
                     },
                     RoundedCornerShape(2.dp)
                 )
@@ -233,9 +236,9 @@ private fun BootStepRow(step: BootStep, state: BootStepState) {
                     fontSize = 8.sp,
                     fontWeight = FontWeight.Bold,
                     color = when (state) {
-                        BootStepState.DONE    -> Color(0xFF38C1B0)
-                        BootStepState.RUNNING -> Color(0xFF6FC2FF)
-                        BootStepState.PENDING -> Color(0xFF3A3F58)
+                        BootStepState.DONE    -> VaultdropColors.MintSketch
+                        BootStepState.RUNNING -> VaultdropColors.SkyCrayon
+                        BootStepState.PENDING -> VaultdropColors.Graphite
                     }
                 )
             )
@@ -248,9 +251,9 @@ private fun BootStepRow(step: BootStep, state: BootStepState) {
                 fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                 fontSize = 11.sp,
                 color = when (state) {
-                    BootStepState.DONE    -> Color(0xFF7A8099)
-                    BootStepState.RUNNING -> Color(0xFFE2E5F0)
-                    BootStepState.PENDING -> Color(0xFF3A3F58)
+                    BootStepState.DONE    -> VaultdropColors.PencilGray
+                    BootStepState.RUNNING -> VaultdropColors.CharcoalInk
+                    BootStepState.PENDING -> VaultdropColors.Graphite
                 }
             ),
             modifier = Modifier.weight(1f)
@@ -263,7 +266,7 @@ private fun BootStepRow(step: BootStep, state: BootStepState) {
                     text = "✓",
                     style = TextStyle(
                         fontSize = 11.sp,
-                        color = Color(0xFF38C1B0),
+                        color = VaultdropColors.MintSketch,
                         fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily
                     )
                 )
@@ -276,7 +279,7 @@ private fun BootStepRow(step: BootStep, state: BootStepState) {
                     text = "·",
                     style = TextStyle(
                         fontSize = 11.sp,
-                        color = Color(0xFF3A3F58),
+                        color = VaultdropColors.Graphite,
                         fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily
                     )
                 )
@@ -301,8 +304,8 @@ private fun ActiveNodeCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color(0xFF0A0C14), RoundedCornerShape(2.dp))
-            .border(1.dp, Color(0xFF1C2035), RoundedCornerShape(2.dp))
+            .background(VaultdropColors.FrostWhite, RoundedCornerShape(2.dp))
+            .border(1.dp, VaultdropColors.CharcoalInk, RoundedCornerShape(2.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -316,14 +319,14 @@ private fun ActiveNodeCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                PulsingDot(color = Color(0xFF38C1B0))
+                PulsingDot(color = VaultdropColors.MintSketch)
                 Text(
                     text = "NODE ACTIVE",
                     style = TextStyle(
                         fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF38C1B0),
+                        color = VaultdropColors.MintSketch,
                         letterSpacing = 0.14.em
                     )
                 )
@@ -333,7 +336,7 @@ private fun ActiveNodeCard(
                 style = TextStyle(
                     fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                     fontSize = 10.sp,
-                    color = Color(0xFF3A3F58)
+                    color = VaultdropColors.Graphite
                 )
             )
         }
@@ -343,9 +346,9 @@ private fun ActiveNodeCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            MetricChip(label = "PING", value = "42ms", color = Color(0xFF06B6D4))
-            MetricChip(label = "STATUS", value = "ROUTING", color = Color(0xFF38C1B0))
-            MetricChip(label = "RELAY", value = "ACTIVE", color = Color(0xFF8B5CF6))
+            MetricChip(label = "PING", value = "42ms", color = VaultdropColors.SkyCrayon)
+            MetricChip(label = "STATUS", value = "ROUTING", color = VaultdropColors.MintSketch)
+            MetricChip(label = "RELAY", value = "ACTIVE", color = VaultdropColors.LilacSketch)
         }
 
         // Transfer activity — show when uploading
@@ -395,7 +398,7 @@ private fun TransferProgressRow(state: TransferCardState.Active) {
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(Color(0xFF1C2035)))
+        Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(VaultdropColors.CharcoalInk))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -412,7 +415,7 @@ private fun TransferProgressRow(state: TransferCardState.Active) {
                     style = TextStyle(
                         fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                         fontSize = 10.sp,
-                        color = Color(0xFF7A8099)
+                        color = VaultdropColors.PencilGray
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -430,7 +433,7 @@ private fun TransferProgressRow(state: TransferCardState.Active) {
                         style = TextStyle(
                             fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                             fontSize = 10.sp,
-                            color = Color(0xFF06B6D4)
+                            color = VaultdropColors.SkyCrayon
                         )
                     )
                 }
@@ -441,7 +444,7 @@ private fun TransferProgressRow(state: TransferCardState.Active) {
                         fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF6FC2FF)
+                        color = VaultdropColors.SkyCrayon
                     )
                 )
             }
@@ -453,8 +456,8 @@ private fun TransferProgressRow(state: TransferCardState.Active) {
                 .fillMaxWidth()
                 .height(2.dp)
                 .clip(RoundedCornerShape(2.dp)),
-            color = Color(0xFF6FC2FF),
-            trackColor = Color(0xFF1C2035),
+            color = VaultdropColors.SkyCrayon,
+            trackColor = VaultdropColors.CharcoalInk,
         )
 
         // Bytes and multi-upload count
@@ -466,7 +469,7 @@ private fun TransferProgressRow(state: TransferCardState.Active) {
                 text = "${formatBytes(state.bytesWritten)} / ${formatBytes(state.totalBytes)}",
                 style = TextStyle(
                     fontSize = 9.sp,
-                    color = Color(0xFF3A3F58),
+                    color = VaultdropColors.Graphite,
                     fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily
                 )
             )
@@ -475,7 +478,7 @@ private fun TransferProgressRow(state: TransferCardState.Active) {
                     text = "+${state.activeCount - 1} more",
                     style = TextStyle(
                         fontSize = 9.sp,
-                        color = Color(0xFF3A3F58),
+                        color = VaultdropColors.Graphite,
                         fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily
                     )
                 )
@@ -487,7 +490,7 @@ private fun TransferProgressRow(state: TransferCardState.Active) {
 @Composable
 private fun TransferExtractingRow(state: TransferCardState.Extracting) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(Color(0xFF1C2035)))
+        Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(VaultdropColors.CharcoalInk))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -504,7 +507,7 @@ private fun TransferExtractingRow(state: TransferCardState.Extracting) {
                     style = TextStyle(
                         fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                         fontSize = 10.sp,
-                        color = Color(0xFFE2E5F0)
+                        color = VaultdropColors.CharcoalInk
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -518,15 +521,15 @@ private fun TransferExtractingRow(state: TransferCardState.Extracting) {
                 .fillMaxWidth()
                 .height(2.dp)
                 .clip(RoundedCornerShape(2.dp)),
-            color = Color(0xFF8B5CF6), // Purple color for extraction
-            trackColor = Color(0xFF1C2035),
+            color = VaultdropColors.LilacSketch, // Purple color for extraction
+            trackColor = VaultdropColors.CharcoalInk,
         )
 
         Text(
             text = "Processing archive contents — please wait...",
             style = TextStyle(
                 fontSize = 9.sp,
-                color = Color(0xFF3A3F58),
+                color = VaultdropColors.Graphite,
                 fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily
             )
         )
@@ -536,7 +539,7 @@ private fun TransferExtractingRow(state: TransferCardState.Extracting) {
 @Composable
 private fun CompletionRow(state: TransferCardState.Completing) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(Color(0xFF1C2035)))
+        Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(VaultdropColors.CharcoalInk))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -550,7 +553,7 @@ private fun CompletionRow(state: TransferCardState.Completing) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = null,
-                    tint = Color(0xFF38C1B0),
+                    tint = VaultdropColors.MintSketch,
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
@@ -559,7 +562,7 @@ private fun CompletionRow(state: TransferCardState.Completing) {
                         fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF38C1B0)
+                        color = VaultdropColors.MintSketch
                     )
                 )
             }
@@ -568,7 +571,7 @@ private fun CompletionRow(state: TransferCardState.Completing) {
                 style = TextStyle(
                     fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                     fontSize = 10.sp,
-                    color = Color(0xFF3A3F58)
+                    color = VaultdropColors.Graphite
                 )
             )
         }
@@ -584,8 +587,8 @@ private fun ErrorCard(modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color(0xFF1A0A0A), RoundedCornerShape(2.dp))
-            .border(1.dp, Color(0xFFF38E84).copy(alpha = 0.3f), RoundedCornerShape(2.dp))
+            .background(VaultdropColors.FrostWhite, RoundedCornerShape(2.dp))
+            .border(1.dp, VaultdropColors.CoralSketch.copy(alpha = 0.3f), RoundedCornerShape(2.dp))
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -593,7 +596,7 @@ private fun ErrorCard(modifier: Modifier = Modifier) {
         Box(
             modifier = Modifier
                 .size(8.dp)
-                .background(Color(0xFFF38E84), CircleShape)
+                .background(VaultdropColors.CoralSketch, RoundedCornerShape(2.dp))
         )
         Text(
             text = "NODE ERROR",
@@ -601,7 +604,7 @@ private fun ErrorCard(modifier: Modifier = Modifier) {
                 fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFF38E84),
+                color = VaultdropColors.CoralSketch,
                 letterSpacing = 0.14.em
             )
         )
@@ -611,7 +614,7 @@ private fun ErrorCard(modifier: Modifier = Modifier) {
             style = TextStyle(
                 fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                 fontSize = 10.sp,
-                color = Color(0xFF7A8099)
+                color = VaultdropColors.PencilGray
             )
         )
     }
@@ -632,7 +635,7 @@ private fun MetricChip(label: String, value: String, color: Color) {
             style = TextStyle(
                 fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                 fontSize = 8.sp,
-                color = Color(0xFF3A3F58),
+                color = VaultdropColors.Graphite,
                 letterSpacing = 0.12.em
             )
         )
@@ -675,7 +678,7 @@ private fun AnimatedUploadIcon() {
     Icon(
         imageVector = Icons.Rounded.CloudUpload,
         contentDescription = "Uploading",
-        tint = Color(0xFF6FC2FF).copy(alpha = alpha),
+        tint = VaultdropColors.SkyCrayon.copy(alpha = alpha),
         modifier = Modifier
             .size(14.dp)
             .offset(y = offsetY.dp)
@@ -698,7 +701,7 @@ private fun PulsingDot(color: Color) {
         modifier = Modifier
             .size(8.dp)
             .scale(scale)
-            .background(color, CircleShape)
+            .background(color, RoundedCornerShape(2.dp))
     )
 }
 
@@ -721,7 +724,7 @@ private fun RunningDots() {
                 text = "·",
                 style = TextStyle(
                     fontSize = 14.sp,
-                    color = Color(0xFF6FC2FF).copy(
+                    color = VaultdropColors.SkyCrayon.copy(
                         alpha = if (i.toFloat() < dotIndex) 1f else 0.25f
                     ),
                     fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily
@@ -748,7 +751,7 @@ private fun BlinkingCursor() {
         style = TextStyle(
             fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
             fontSize = 10.sp,
-            color = Color(0xFF38C1B0).copy(alpha = visible)
+            color = VaultdropColors.MintSketch.copy(alpha = visible)
         )
     )
 }

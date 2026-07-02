@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui.transfercenter
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -86,7 +88,7 @@ fun TransferCenterScreen(
                 label = "Completed",
                 value = transferState?.completedFiles ?: 0,
                 icon = Icons.Default.CheckCircle,
-                color = Color(0xFF4CAF50)
+                color = VaultdropColors.MintSketch
             )
             TransferSummaryCard(
                 label = "Failed",
@@ -343,7 +345,7 @@ private fun TransferEmptyState(
         Icon(
             imageVector = icon,
             contentDescription = "Empty state",
-            tint = Color(0xFFBDBDBD),
+            tint = VaultdropColors.PencilGray,
             modifier = Modifier
                 .size(48.dp)
                 .padding(bottom = 16.dp)

@@ -1,5 +1,8 @@
 package com.pratham.cloudstorage.designsystem.components
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -84,9 +87,9 @@ fun EscStatusBadge(
     label: String
 ) {
     val (color, textColor) = when (status) {
-        BadgeStatus.Success -> Pair(DesignColor.Success, Color.White)
+        BadgeStatus.Success -> Pair(DesignColor.Success, VaultdropColors.CharcoalInk)
         BadgeStatus.Warning -> Pair(DesignColor.Warning, Color.Black)
-        BadgeStatus.Error -> Pair(DesignColor.Error, Color.White)
+        BadgeStatus.Error -> Pair(DesignColor.Error, VaultdropColors.CharcoalInk)
         BadgeStatus.Info -> Pair(DesignColor.Info, Color.Black)
         BadgeStatus.Default -> Pair(DesignColor.Accent, Color.Black)
     }

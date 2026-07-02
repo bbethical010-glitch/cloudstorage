@@ -1,12 +1,15 @@
 package com.pratham.cloudstorage.ui.nodes
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
+import com.pratham.cloudstorage.designsystem.components.EscCard
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -65,7 +68,7 @@ fun NodeStatusScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         // Connection Status Card
-        Card(
+        EscCard(elevation = 1, 
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(8.dp)
@@ -115,7 +118,7 @@ fun NodeStatusScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         // Statistics Card
-        Card(
+        EscCard(elevation = 1, 
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(8.dp)
@@ -167,7 +170,7 @@ fun NodeStatusScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         // Nodes/Peers Card
-        Card(
+        EscCard(elevation = 1, 
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(8.dp)
@@ -233,13 +236,12 @@ fun NodeStatusScreen(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .size(48.dp),
-            shape = CircleShape,
             contentPadding = PaddingValues(0.dp)
         ) {
             Icon(
                 imageVector = Icons.Default.Refresh,
                 contentDescription = "Refresh",
-                tint = Color.White,
+                tint = VaultdropColors.CharcoalInk,
                 modifier = Modifier.size(24.dp)
             )
         }

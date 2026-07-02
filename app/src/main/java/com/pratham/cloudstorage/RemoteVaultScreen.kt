@@ -1,5 +1,9 @@
 package com.pratham.cloudstorage
 
+import com.pratham.cloudstorage.designsystem.components.EscCard
+
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import com.journeyapps.barcodescanner.ScanContract
@@ -10,7 +14,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.ui.zIndex
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -99,18 +102,18 @@ private fun ConnectionSuccessScreen(peerInfo: VaultPeerInfo) {
     
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(200.dp)) {
-            drawCircle(color = VaultTheme.AccentGreen.copy(alpha = alpha), radius = size.width / 2 * scale)
-            drawCircle(color = VaultTheme.AccentGreen.copy(alpha = alpha * 0.5f), radius = size.width / 2 * (scale * 1.5f))
+            drawCircle(color = VaultdropColors.MintSketch.copy(alpha = alpha), radius = size.width / 2 * scale)
+            drawCircle(color = VaultdropColors.MintSketch.copy(alpha = alpha * 0.5f), radius = size.width / 2 * (scale * 1.5f))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.zIndex(2f)) {
-            Box(Modifier.size(80.dp).clip(CircleShape).background(VaultTheme.AccentGreen), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(48.dp))
+            Box(Modifier.size(80.dp).clip(RoundedCornerShape(2.dp)).background(VaultdropColors.MintSketch), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Check, null, tint = VaultdropColors.CharcoalInk, modifier = Modifier.size(48.dp))
             }
             Spacer(Modifier.height(24.dp))
-            Text("Connected!", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Connected!", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = VaultdropColors.CharcoalInk)
             Spacer(Modifier.height(8.dp))
-            Text("Secure P2P link established with", fontSize = 14.sp, color = VaultTheme.TextMuted)
-            Text(peerInfo.name, fontSize = 18.sp, color = VaultTheme.AccentBlue, fontWeight = FontWeight.Bold)
+            Text("Secure P2P link established with", fontSize = 14.sp, color = VaultdropColors.Graphite)
+            Text(peerInfo.name, fontSize = 18.sp, color = VaultdropColors.SkyCrayon, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -146,22 +149,19 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
             var showQrCode by remember { mutableStateOf(false) }
 
             if (localShareCode.isNotBlank()) {
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
-                    colors = CardDefaults.cardColors(containerColor = VaultTheme.AccentBlue.copy(alpha = 0.1f)),
-                    border = BorderStroke(1.dp, VaultTheme.AccentBlue.copy(alpha = 0.3f)),
-                    shape = RoundedCornerShape(2.dp)
+                EscCard(elevation = 1, 
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp).fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("YOUR CONNECTION CODE", fontSize = 10.sp, color = VaultTheme.AccentBlue, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
-                            Text(localShareCode, fontSize = 28.sp, color = Color.White, letterSpacing = 6.sp, fontWeight = FontWeight.Bold, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
+                            Text("YOUR CONNECTION CODE", fontSize = 10.sp, color = VaultdropColors.SkyCrayon, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+                            Text(localShareCode, fontSize = 28.sp, color = VaultdropColors.CharcoalInk, letterSpacing = 6.sp, fontWeight = FontWeight.Bold, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
                         }
-                        IconButton(onClick = { showQrCode = true }, modifier = Modifier.background(VaultTheme.AccentBlue.copy(alpha = 0.2f), CircleShape)) {
-                            Icon(Icons.Rounded.QrCode, contentDescription = "Show QR Code", tint = VaultTheme.AccentBlue)
+                        IconButton(onClick = { showQrCode = true }, modifier = Modifier.background(VaultdropColors.SkyCrayon.copy(alpha = 0.2f), RoundedCornerShape(2.dp))) {
+                            Icon(Icons.Rounded.QrCode, contentDescription = "Show QR Code", tint = VaultdropColors.SkyCrayon)
                         }
                     }
                 }
@@ -174,17 +174,14 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
                 ShareQRCodeDialog(localShareCode, localUsername, localPassword, onDismiss = { showQrCode = false })
             }
             
-            Text("Connect to Device", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text("Enter a connection code to link devices", fontSize = 14.sp, color = VaultTheme.TextMuted)
+            Text("Connect to Device", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = VaultdropColors.CharcoalInk)
+            Text("Enter a connection code to link devices", fontSize = 14.sp, color = VaultdropColors.Graphite)
             
             Spacer(modifier = Modifier.height(24.dp))
 
             // Credentials Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = VaultTheme.BgSurface),
-                border = BorderStroke(1.dp, VaultTheme.BorderDefault),
-                shape = RoundedCornerShape(2.dp)
+            EscCard(elevation = 1, 
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     // SHARE CODE
@@ -195,8 +192,8 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
                             value = shareCode,
                             onValueChange = { viewModel.updateShareCode(it) },
                             modifier = Modifier.fillMaxWidth(),
-                            textStyle = TextStyle(fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily, fontSize = 22.sp, letterSpacing = 4.sp, color = VaultTheme.TextPrimary),
-                            leadingIcon = { Icon(Icons.Rounded.Wifi, null, tint = VaultTheme.TextMuted) },
+                            textStyle = TextStyle(fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily, fontSize = 22.sp, letterSpacing = 4.sp, color = VaultdropColors.CharcoalInk),
+                            leadingIcon = { Icon(Icons.Rounded.Wifi, null, tint = VaultdropColors.Graphite) },
                             trailingIcon = {
                                 val qrLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ScanContract()) { result ->
                                     if (result.contents != null) {
@@ -228,15 +225,15 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
                                     options.setOrientationLocked(false)
                                     qrLauncher.launch(options)
                                 }) {
-                                    Icon(Icons.Rounded.QrCodeScanner, null, tint = VaultTheme.AccentBlue)
+                                    Icon(Icons.Rounded.QrCodeScanner, null, tint = VaultdropColors.SkyCrayon)
                                 }
                             },
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Password),
                             visualTransformation = VisualTransformation.None,
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = VaultTheme.AccentBlue, unfocusedBorderColor = VaultTheme.BorderDefault,
-                                focusedContainerColor = VaultTheme.BgCard, unfocusedContainerColor = VaultTheme.BgCard, cursorColor = VaultTheme.AccentBlue
+                                focusedBorderColor = VaultdropColors.SkyCrayon, unfocusedBorderColor = VaultTheme.BorderDefault,
+                                focusedContainerColor = VaultdropColors.FrostWhite, unfocusedContainerColor = VaultdropColors.FrostWhite, cursorColor = VaultdropColors.SkyCrayon
                             )
                         )
                     }
@@ -249,12 +246,12 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
                             value = username,
                             onValueChange = { viewModel.updateUsername(it) },
                             modifier = Modifier.fillMaxWidth(),
-                            textStyle = TextStyle(fontSize = 14.sp, color = VaultTheme.TextPrimary),
-                            leadingIcon = { Icon(Icons.Rounded.Person, null, tint = VaultTheme.TextMuted) },
+                            textStyle = TextStyle(fontSize = 14.sp, color = VaultdropColors.CharcoalInk),
+                            leadingIcon = { Icon(Icons.Rounded.Person, null, tint = VaultdropColors.Graphite) },
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = VaultTheme.AccentBlue, unfocusedBorderColor = VaultTheme.BorderDefault,
-                                focusedContainerColor = VaultTheme.BgCard, unfocusedContainerColor = VaultTheme.BgCard, cursorColor = VaultTheme.AccentBlue
+                                focusedBorderColor = VaultdropColors.SkyCrayon, unfocusedBorderColor = VaultTheme.BorderDefault,
+                                focusedContainerColor = VaultdropColors.FrostWhite, unfocusedContainerColor = VaultdropColors.FrostWhite, cursorColor = VaultdropColors.SkyCrayon
                             )
                         )
                     }
@@ -267,18 +264,18 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
                             value = password,
                             onValueChange = { viewModel.updatePassword(it) },
                             modifier = Modifier.fillMaxWidth(),
-                            textStyle = TextStyle(fontSize = 14.sp, color = VaultTheme.TextPrimary),
-                            leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = VaultTheme.TextMuted) },
+                            textStyle = TextStyle(fontSize = 14.sp, color = VaultdropColors.CharcoalInk),
+                            leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = VaultdropColors.Graphite) },
                             trailingIcon = {
                                 IconButton(onClick = { passVisible = !passVisible }) {
-                                    Icon(if (passVisible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, null, tint = VaultTheme.TextMuted)
+                                    Icon(if (passVisible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, null, tint = VaultdropColors.Graphite)
                                 }
                             },
                             visualTransformation = if (passVisible) VisualTransformation.None else PasswordVisualTransformation(),
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = VaultTheme.AccentBlue, unfocusedBorderColor = VaultTheme.BorderDefault,
-                                focusedContainerColor = VaultTheme.BgCard, unfocusedContainerColor = VaultTheme.BgCard, cursorColor = VaultTheme.AccentBlue
+                                focusedBorderColor = VaultdropColors.SkyCrayon, unfocusedBorderColor = VaultTheme.BorderDefault,
+                                focusedContainerColor = VaultdropColors.FrostWhite, unfocusedContainerColor = VaultdropColors.FrostWhite, cursorColor = VaultdropColors.SkyCrayon
                             )
                         )
                     }
@@ -291,22 +288,21 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
             AnimatedScaleButton(
                 onClick = { viewModel.connect() },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(2.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = VaultTheme.AccentBlue),
+                colors = ButtonDefaults.buttonColors(containerColor = VaultdropColors.SkyCrayon, contentColor = VaultdropColors.CharcoalInk),
                 enabled = !isConnecting
             ) {
                 if (isConnecting) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), color = VaultdropColors.CharcoalInk, strokeWidth = 2.dp)
                 } else {
-                    Text("Establish P2P Link", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Establish P2P Link", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = VaultdropColors.CharcoalInk)
                 }
             }
 
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Shield, null, tint = VaultTheme.AccentGreen, modifier = Modifier.size(14.dp))
+                Icon(Icons.Rounded.Shield, null, tint = VaultdropColors.MintSketch, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("End-to-end encrypted · WebRTC P2P", fontSize = 12.sp, color = VaultTheme.TextMuted)
+                Text("End-to-end encrypted · WebRTC P2P", fontSize = 12.sp, color = VaultdropColors.Graphite)
             }
 
             // Connection Steps
@@ -321,16 +317,16 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
         if (state is ConnectionState.Failed) {
             AlertDialog(
                 onDismissRequest = { viewModel.disconnect() },
-                title = { Text("Connection Failed", color = VaultTheme.TextPrimary) },
-                text = { Text(state.reason, color = VaultTheme.TextMuted) },
+                title = { Text("Connection Failed", color = VaultdropColors.CharcoalInk) },
+                text = { Text(state.reason, color = VaultdropColors.Graphite) },
                 confirmButton = {
                     TextButton(onClick = { viewModel.disconnect() }) {
-                        Text("Dismiss", color = VaultTheme.AccentBlue)
+                        Text("Dismiss", color = VaultdropColors.SkyCrayon)
                     }
                 },
-                containerColor = VaultTheme.BgSurface,
-                titleContentColor = VaultTheme.TextPrimary,
-                textContentColor = VaultTheme.TextMuted
+                containerColor = VaultdropColors.ChalkGray,
+                titleContentColor = VaultdropColors.CharcoalInk,
+                textContentColor = VaultdropColors.Graphite
             )
         }
 
@@ -353,17 +349,17 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
                         )
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Smartphone, contentDescription = null, modifier = Modifier.size(64.dp), tint = VaultTheme.AccentBlue)
+                        Icon(Icons.Rounded.Smartphone, contentDescription = null, modifier = Modifier.size(64.dp), tint = VaultdropColors.SkyCrayon)
                         Spacer(modifier = Modifier.width(24.dp))
-                        Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(48.dp).offset(x = offset.dp), tint = VaultTheme.AccentGreen)
+                        Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(48.dp).offset(x = offset.dp), tint = VaultdropColors.MintSketch)
                         Spacer(modifier = Modifier.width(24.dp))
-                        Icon(Icons.Rounded.Dns, contentDescription = null, modifier = Modifier.size(64.dp), tint = VaultTheme.AccentBlue)
+                        Icon(Icons.Rounded.Dns, contentDescription = null, modifier = Modifier.size(64.dp), tint = VaultdropColors.SkyCrayon)
                     }
                     Spacer(Modifier.height(32.dp))
-                    Text("Establishing Secure P2P Link...", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Establishing Secure P2P Link...", color = VaultdropColors.CharcoalInk, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Spacer(Modifier.height(24.dp))
                     TextButton(onClick = { viewModel.disconnect() }) {
-                        Text("Cancel", color = VaultTheme.AccentBlue, fontSize = 16.sp)
+                        Text("Cancel", color = VaultdropColors.SkyCrayon, fontSize = 16.sp)
                     }
                 }
             }
@@ -373,7 +369,7 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
 
 @Composable
 private fun ConnectionStepsCard(activeStep: ConnectionStep) {
-    Card(Modifier.fillMaxWidth().padding(top = 24.dp), colors = CardDefaults.cardColors(containerColor = VaultTheme.BgSurface), shape = RoundedCornerShape(2.dp)) {
+    EscCard(modifier = Modifier.fillMaxWidth().padding(top = 24.dp), elevation = 0) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ConnectionStepRow("Signaling", ConnectionStep.SIGNALING, activeStep)
             ConnectionStepRow("ICE Negotiation", ConnectionStep.ICE_NEGOTIATION, activeStep)
@@ -392,13 +388,13 @@ private fun ConnectionStepRow(label: String, step: ConnectionStep, activeStep: C
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
             when (status) {
-                2 -> Box(Modifier.size(8.dp).clip(CircleShape).background(VaultTheme.AccentGreen))
-                1 -> CircularProgressIndicator(Modifier.size(12.dp), color = VaultTheme.AccentBlue, strokeWidth = 1.5.dp)
-                0 -> Box(Modifier.size(8.dp).clip(CircleShape).border(1.dp, VaultTheme.TextHint, CircleShape))
+                2 -> Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(VaultdropColors.MintSketch))
+                1 -> CircularProgressIndicator(Modifier.size(12.dp), color = VaultdropColors.SkyCrayon, strokeWidth = 1.5.dp)
+                0 -> Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).border(1.dp, VaultTheme.TextHint, RoundedCornerShape(2.dp)))
             }
         }
         Spacer(Modifier.width(12.dp))
-        Text(label, fontSize = 14.sp, color = when (status) { 2 -> VaultTheme.TextMuted; 1 -> Color.White; else -> VaultTheme.TextHint })
+        Text(label, fontSize = 14.sp, color = when (status) { 2 -> VaultdropColors.Graphite; 1 -> VaultdropColors.CharcoalInk; else -> VaultTheme.TextHint })
     }
 }
 
@@ -411,12 +407,12 @@ private fun RadarBackground() {
 
     Canvas(Modifier.fillMaxWidth().height(200.dp)) {
         val center = Offset(size.width / 2, size.height / 2)
-        drawCircle(color = VaultTheme.AccentBlue.copy(alpha = 0.04f), radius = 100.dp.toPx() * r1, center = center, style = Stroke(2.dp.toPx()))
-        drawCircle(color = VaultTheme.AccentBlue.copy(alpha = 0.03f), radius = 100.dp.toPx() * r2, center = center, style = Stroke(2.dp.toPx()))
-        drawCircle(color = VaultTheme.AccentBlue.copy(alpha = 0.02f), radius = 100.dp.toPx() * r3, center = center, style = Stroke(2.dp.toPx()))
+        drawCircle(color = VaultdropColors.SkyCrayon.copy(alpha = 0.04f), radius = 100.dp.toPx() * r1, center = center, style = Stroke(2.dp.toPx()))
+        drawCircle(color = VaultdropColors.SkyCrayon.copy(alpha = 0.03f), radius = 100.dp.toPx() * r2, center = center, style = Stroke(2.dp.toPx()))
+        drawCircle(color = VaultdropColors.SkyCrayon.copy(alpha = 0.02f), radius = 100.dp.toPx() * r3, center = center, style = Stroke(2.dp.toPx()))
     }
     Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.Wifi, null, tint = VaultTheme.AccentBlue, modifier = Modifier.size(32.dp))
+        Icon(Icons.Rounded.Wifi, null, tint = VaultdropColors.SkyCrayon, modifier = Modifier.size(32.dp))
     }
 }
 
@@ -449,13 +445,13 @@ private fun FileExplorerScreen(viewModel: RemoteVaultViewModel, peerInfo: VaultP
             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (currentPath.isNotEmpty()) {
                     IconButton(onClick = { viewModel.navigateTo(currentPath.substringBeforeLast("/", "")) }) {
-                        Icon(Icons.Rounded.ArrowBack, null, tint = VaultTheme.TextPrimary)
+                        Icon(Icons.Rounded.ArrowBack, null, tint = VaultdropColors.CharcoalInk)
                     }
                 } else {
                     Spacer(Modifier.width(48.dp))
                 }
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = { showDisconnect = true }) { Icon(Icons.Rounded.PowerSettingsNew, null, tint = VaultTheme.AccentRed) }
+                IconButton(onClick = { showDisconnect = true }) { Icon(Icons.Rounded.PowerSettingsNew, null, tint = VaultdropColors.CoralSketch) }
             }
             
             // Device Radar (Airdrop Style Header)
@@ -466,8 +462,8 @@ private fun FileExplorerScreen(viewModel: RemoteVaultViewModel, peerInfo: VaultP
                 val a1 by inf.animateFloat(0.3f, 0f, infiniteRepeatable(tween(2000), RepeatMode.Restart))
                 Canvas(Modifier.fillMaxSize()) {
                     val center = Offset(size.width / 2, size.height / 2)
-                    drawCircle(color = VaultTheme.AccentBlue.copy(alpha = a1), radius = 100.dp.toPx() * r1, center = center)
-                    drawCircle(color = VaultTheme.AccentBlue.copy(alpha = a1 * 0.5f), radius = 140.dp.toPx() * r1, center = center)
+                    drawCircle(color = VaultdropColors.SkyCrayon.copy(alpha = a1), radius = 100.dp.toPx() * r1, center = center)
+                    drawCircle(color = VaultdropColors.SkyCrayon.copy(alpha = a1 * 0.5f), radius = 140.dp.toPx() * r1, center = center)
                 }
                 
                 // Active Transfer Animations (Flying Files)
@@ -479,14 +475,14 @@ private fun FileExplorerScreen(viewModel: RemoteVaultViewModel, peerInfo: VaultP
                 
                 // Peer Avatar
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.zIndex(2f)) {
-                    Box(Modifier.size(80.dp).clip(CircleShape).background(VaultTheme.BgCard).border(2.dp, VaultTheme.AccentBlue, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Smartphone, null, modifier = Modifier.size(40.dp), tint = VaultTheme.AccentBlue)
+                    Box(Modifier.size(80.dp).clip(RoundedCornerShape(2.dp)).background(VaultdropColors.FrostWhite).border(2.dp, VaultdropColors.SkyCrayon, RoundedCornerShape(2.dp)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Smartphone, null, modifier = Modifier.size(40.dp), tint = VaultdropColors.SkyCrayon)
                         // Online badge
-                        Box(Modifier.align(Alignment.BottomEnd).padding(4.dp).size(12.dp).clip(CircleShape).background(VaultTheme.AccentGreen))
+                        Box(Modifier.align(Alignment.BottomEnd).padding(4.dp).size(12.dp).clip(RoundedCornerShape(2.dp)).background(VaultdropColors.MintSketch))
                     }
                     Spacer(Modifier.height(12.dp))
-                    Text(peerInfo.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text("Nearby · ${peerInfo.latencyMs}ms", fontSize = 12.sp, color = VaultTheme.AccentGreen, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
+                    Text(peerInfo.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = VaultdropColors.CharcoalInk)
+                    Text("Nearby · ${peerInfo.latencyMs}ms", fontSize = 12.sp, color = VaultdropColors.MintSketch, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
                 }
             }
 
@@ -495,19 +491,18 @@ private fun FileExplorerScreen(viewModel: RemoteVaultViewModel, peerInfo: VaultP
             // Bottom Sheet / File Grid
             Surface(
                 modifier = Modifier.fillMaxWidth().weight(1f),
-                color = VaultTheme.BgSurface,
-                shape = RoundedCornerShape(2.dp),
+                color = VaultdropColors.ChalkGray,
                 shadowElevation = 8.dp
             ) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
                     // Header inside sheet
                     Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (currentPath.isEmpty()) "Remote Files" else currentPath.substringAfterLast("/"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(if (currentPath.isEmpty()) "Remote Files" else currentPath.substringAfterLast("/"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = VaultdropColors.CharcoalInk)
                         Spacer(Modifier.weight(1f))
                         TextButton(onClick = { uploadLauncher.launch("*/*") }) {
-                            Icon(Icons.Rounded.Add, null, tint = VaultTheme.AccentBlue, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Add, null, tint = VaultdropColors.SkyCrayon, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Send File", color = VaultTheme.AccentBlue, fontWeight = FontWeight.Bold)
+                            Text("Send File", color = VaultdropColors.SkyCrayon, fontWeight = FontWeight.Bold)
                         }
                     }
                     
@@ -516,7 +511,7 @@ private fun FileExplorerScreen(viewModel: RemoteVaultViewModel, peerInfo: VaultP
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(64.dp), tint = VaultTheme.TextHint.copy(alpha = 0.5f))
                                 Spacer(Modifier.height(16.dp))
-                                Text("This folder is empty.", color = VaultTheme.TextMuted, fontSize = 14.sp)
+                                Text("This folder is empty.", color = VaultdropColors.Graphite, fontSize = 14.sp)
                             }
                         }
                     } else {
@@ -546,11 +541,11 @@ private fun FileExplorerScreen(viewModel: RemoteVaultViewModel, peerInfo: VaultP
         if (showDisconnect) {
             AlertDialog(
                 onDismissRequest = { showDisconnect = false },
-                containerColor = VaultTheme.BgSurface,
-                title = { Text("Disconnect from Vault?", fontSize = 18.sp, color = Color.White) },
-                text = { Text("Active transfers will be cancelled. Partial downloads may be incomplete.", fontSize = 14.sp, color = VaultTheme.TextMuted) },
-                confirmButton = { Button(onClick = { showDisconnect = false; viewModel.disconnect() }, colors = ButtonDefaults.buttonColors(containerColor = VaultTheme.AccentRed)) { Text("Disconnect") } },
-                dismissButton = { TextButton(onClick = { showDisconnect = false }) { Text("Cancel", color = VaultTheme.TextMuted) } }
+                containerColor = VaultdropColors.ChalkGray,
+                title = { Text("Disconnect from Vault?", fontSize = 18.sp, color = VaultdropColors.CharcoalInk) },
+                text = { Text("Active transfers will be cancelled. Partial downloads may be incomplete.", fontSize = 14.sp, color = VaultdropColors.Graphite) },
+                confirmButton = { Button(onClick = { showDisconnect = false; viewModel.disconnect() }, colors = ButtonDefaults.buttonColors(containerColor = VaultdropColors.CoralSketch, contentColor = VaultdropColors.CharcoalInk)) { Text("Disconnect") } },
+                dismissButton = { TextButton(onClick = { showDisconnect = false }) { Text("Cancel", color = VaultdropColors.Graphite) } }
             )
         }
     }
@@ -570,7 +565,7 @@ private fun FlyingFileAnimation(isUpload: Boolean) {
     
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(Modifier.offset(y = yOffset.dp, x = ((Math.random() * 40) - 20).dp).alpha(alpha), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.InsertDriveFile, null, tint = VaultTheme.AccentBlue.copy(alpha = 0.8f), modifier = Modifier.size(24.dp))
+            Icon(Icons.Rounded.InsertDriveFile, null, tint = VaultdropColors.SkyCrayon.copy(alpha = 0.8f), modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -597,14 +592,14 @@ private fun AirdropFileCard(file: RemoteFile, isSelected: Boolean, onClick: () -
             Modifier
                 .size(72.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(if (isSelected) VaultTheme.AccentBlue.copy(alpha = 0.2f) else c.copy(alpha = 0.1f))
-                .border(if (isSelected) 2.dp else 0.dp, VaultTheme.AccentBlue, RoundedCornerShape(2.dp)),
+                .background(if (isSelected) VaultdropColors.SkyCrayon.copy(alpha = 0.2f) else c.copy(alpha = 0.1f))
+                .border(if (isSelected) 2.dp else 0.dp, VaultdropColors.SkyCrayon, RoundedCornerShape(2.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(fileIcon(file), null, tint = c, modifier = Modifier.size(36.dp))
             if (isSelected) {
-                Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(16.dp).clip(CircleShape).background(VaultTheme.AccentBlue), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(10.dp))
+                Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(16.dp).clip(RoundedCornerShape(2.dp)).background(VaultdropColors.SkyCrayon), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Check, null, tint = VaultdropColors.CharcoalInk, modifier = Modifier.size(10.dp))
                 }
             }
         }
@@ -612,7 +607,7 @@ private fun AirdropFileCard(file: RemoteFile, isSelected: Boolean, onClick: () -
         Text(
             text = file.name,
             fontSize = 12.sp,
-            color = Color.White,
+            color = VaultdropColors.CharcoalInk,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -633,17 +628,17 @@ private fun AirdropFileCard(file: RemoteFile, isSelected: Boolean, onClick: () -
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FileDetailSheet(file: RemoteFile, viewModel: RemoteVaultViewModel, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = VaultTheme.BgSurface, shape = RoundedCornerShape(2.dp)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = VaultdropColors.ChalkGray) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("====", color = VaultTheme.TextHint)
             Spacer(Modifier.height(16.dp))
             Icon(fileIcon(file), null, tint = fileColor(file), modifier = Modifier.size(56.dp))
             Spacer(Modifier.height(8.dp))
-            Text(file.name, fontSize = 18.sp, color = Color.White, textAlign = TextAlign.Center)
-            Text("${fmtSize(file.size)} · ${file.name.substringAfterLast(".", "").uppercase()} · ${fmtTime(file.lastModified)}", fontSize = 13.sp, color = VaultTheme.TextMuted, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
+            Text(file.name, fontSize = 18.sp, color = VaultdropColors.CharcoalInk, textAlign = TextAlign.Center)
+            Text("${fmtSize(file.size)} · ${file.name.substringAfterLast(".", "").uppercase()} · ${fmtTime(file.lastModified)}", fontSize = 13.sp, color = VaultdropColors.Graphite, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
             
             Spacer(Modifier.height(24.dp))
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = VaultTheme.BgCard), shape = RoundedCornerShape(2.dp)) {
+            EscCard(modifier = Modifier.fillMaxWidth(), elevation = 0) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     MetaRow("PATH", file.path)
                     MetaRow("SIZE", fmtSize(file.size))
@@ -666,15 +661,15 @@ private fun FileDetailSheet(file: RemoteFile, viewModel: RemoteVaultViewModel, o
 
             if (downloaded != null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { viewModel.openFile(downloaded.localFile) }, modifier = Modifier.weight(1f).height(52.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = VaultTheme.AccentGreen), border = BorderStroke(1.dp, VaultTheme.AccentGreen)) { Text("Preview") }
-                    OutlinedButton(onClick = { viewModel.shareFile(downloaded.localFile) }, modifier = Modifier.weight(1f).height(52.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = VaultTheme.AccentBlue), border = BorderStroke(1.dp, VaultTheme.AccentBlue)) { Text("Share") }
+                    OutlinedButton(onClick = { viewModel.openFile(downloaded.localFile) }, modifier = Modifier.weight(1f).height(52.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = VaultdropColors.MintSketch)) { Text("Preview") }
+                    OutlinedButton(onClick = { viewModel.shareFile(downloaded.localFile) }, modifier = Modifier.weight(1f).height(52.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = VaultdropColors.SkyCrayon)) { Text("Share") }
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { 
                         viewModel.downloadFile(file)
                         previewing = true 
-                    }, modifier = Modifier.weight(1f).height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = VaultTheme.AccentGreen)) {
+                    }, modifier = Modifier.weight(1f).height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = VaultdropColors.MintSketch, contentColor = VaultdropColors.CharcoalInk)) {
                         Icon(Icons.Rounded.Visibility, null)
                         Spacer(Modifier.width(8.dp))
                         Text("Preview")
@@ -682,7 +677,7 @@ private fun FileDetailSheet(file: RemoteFile, viewModel: RemoteVaultViewModel, o
                     Button(onClick = { 
                         viewModel.downloadFile(file)
                         onDismiss() 
-                    }, modifier = Modifier.weight(1f).height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = VaultTheme.AccentBlue)) {
+                    }, modifier = Modifier.weight(1f).height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = VaultdropColors.SkyCrayon, contentColor = VaultdropColors.CharcoalInk)) {
                         Icon(Icons.Rounded.Download, null)
                         Spacer(Modifier.width(8.dp))
                         Text("Download")
@@ -692,16 +687,16 @@ private fun FileDetailSheet(file: RemoteFile, viewModel: RemoteVaultViewModel, o
             
             Spacer(Modifier.height(8.dp))
             var confirmDel by remember { mutableStateOf(false) }
-            OutlinedButton(onClick = { confirmDel = true }, modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = VaultTheme.AccentRed), border = BorderStroke(1.dp, VaultTheme.AccentRed)) {
+            OutlinedButton(onClick = { confirmDel = true }, modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = VaultdropColors.CoralSketch)) {
                 Icon(Icons.Rounded.Delete, null)
                 Spacer(Modifier.width(8.dp))
                 Text("Delete from remote")
             }
             AnimatedVisibility(confirmDel, enter = expandVertically()) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Permanently delete?", color = Color.White, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { confirmDel = false }) { Text("Cancel", color = VaultTheme.TextMuted) }
-                    Button(onClick = { viewModel.deleteRemoteFile(file.path); onDismiss() }, colors = ButtonDefaults.buttonColors(containerColor = VaultTheme.AccentRed)) { Text("Confirm") }
+                    Text("Permanently delete?", color = VaultdropColors.CharcoalInk, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { confirmDel = false }) { Text("Cancel", color = VaultdropColors.Graphite) }
+                    Button(onClick = { viewModel.deleteRemoteFile(file.path); onDismiss() }, colors = ButtonDefaults.buttonColors(containerColor = VaultdropColors.CoralSketch, contentColor = VaultdropColors.CharcoalInk)) { Text("Confirm") }
                 }
             }
             Spacer(Modifier.height(32.dp))
@@ -713,7 +708,7 @@ private fun FileDetailSheet(file: RemoteFile, viewModel: RemoteVaultViewModel, o
 private fun MetaRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth()) {
         Text(label, fontSize = 11.sp, color = VaultTheme.TextHint, modifier = Modifier.weight(1f))
-        Text(value, fontSize = 13.sp, color = VaultTheme.TextPrimary, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
+        Text(value, fontSize = 13.sp, color = VaultdropColors.CharcoalInk, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
     }
 }
 
@@ -722,7 +717,7 @@ private fun AnimatedScaleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: androidx.compose.ui.graphics.Shape,
+    shape: androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp),
     colors: ButtonColors,
     content: @Composable RowScope.() -> Unit
 ) {
@@ -749,10 +744,10 @@ private fun fileIcon(f: RemoteFile): ImageVector = if (f.isDirectory) Icons.Roun
 }
 
 private fun fileColor(f: RemoteFile): Color = when (f.name.substringAfterLast(".", "").lowercase()) {
-    "jpg","jpeg","png","gif","webp","bmp","svg" -> Color(0xFF0284C7); "mp4","mkv","avi","mov","webm" -> Color(0xFFDB2777)
-    "mp3","wav","flac","aac","ogg","m4a" -> Color(0xFF7C3AED); "pdf" -> Color(0xFFDC2626)
-    "zip","tar","gz","rar","7z" -> Color(0xFFD97706); "doc","docx","txt","md" -> Color(0xFF2563EB)
-    "xls","xlsx","csv" -> Color(0xFF34D399); "apk" -> Color(0xFF16A34A); else -> VaultTheme.TextMuted
+    "jpg","jpeg","png","gif","webp","bmp","svg" -> VaultdropColors.LilacSketch; "mp4","mkv","avi","mov","webm" -> VaultdropColors.PeachSketch
+    "mp3","wav","flac","aac","ogg","m4a" -> VaultdropColors.SkyCrayon; "pdf" -> VaultdropColors.CoralSketch
+    "zip","tar","gz","rar","7z" -> VaultdropColors.CoralSketch; "doc","docx","txt","md" -> VaultdropColors.SkyCrayon
+    "xls","xlsx","csv" -> VaultdropColors.MintSketch; "apk" -> VaultdropColors.MintSketch; else -> VaultdropColors.Graphite
 }
 
 private fun fmtSize(bytes: Long): String {
@@ -806,14 +801,14 @@ private fun ShareQRCodeDialog(shareCode: String, username: String, password: Str
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = VaultTheme.BgSurface,
-        title = { Text("Your Connection Code", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+        containerColor = VaultdropColors.ChalkGray,
+        title = { Text("Your Connection Code", color = VaultdropColors.CharcoalInk, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Text("Scan this QR Code to connect instantly.", fontSize = 14.sp, color = VaultTheme.TextMuted, textAlign = TextAlign.Center)
+                Text("Scan this QR Code to connect instantly.", fontSize = 14.sp, color = VaultdropColors.Graphite, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(24.dp))
                 if (qrBitmap != null) {
-                    Box(modifier = Modifier.background(Color.White, RoundedCornerShape(2.dp)).padding(12.dp)) {
+                    Box(modifier = Modifier.background(VaultdropColors.CharcoalInk, RoundedCornerShape(2.dp)).padding(12.dp)) {
                         Image(
                             bitmap = qrBitmap!!,
                             contentDescription = "QR Code",
@@ -822,15 +817,15 @@ private fun ShareQRCodeDialog(shareCode: String, username: String, password: Str
                     }
                 } else {
                     Box(Modifier.size(240.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = VaultTheme.AccentBlue)
+                        CircularProgressIndicator(color = VaultdropColors.SkyCrayon)
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                Text(shareCode, fontSize = 28.sp, color = VaultTheme.AccentBlue, letterSpacing = 8.sp, fontWeight = FontWeight.Bold, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
+                Text(shareCode, fontSize = 28.sp, color = VaultdropColors.SkyCrayon, letterSpacing = 8.sp, fontWeight = FontWeight.Bold, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = VaultTheme.AccentBlue), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = VaultdropColors.SkyCrayon, contentColor = VaultdropColors.CharcoalInk), modifier = Modifier.fillMaxWidth()) {
                 Text("Close")
             }
         }

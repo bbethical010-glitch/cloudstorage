@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui.sharing
 
+import com.pratham.cloudstorage.designsystem.components.EscCard
+
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
@@ -59,7 +61,7 @@ fun ESCShareCard(
     val density = LocalDensity.current
     val minTouchSize = with(density) { 48.dp.roundToPx().toDp() }
 
-    Card(
+    EscCard(elevation = 1, 
         modifier = modifier
             .fillMaxWidth()
             .padding(Spacing.sm) // Changed from 8.dp
@@ -67,10 +69,7 @@ fun ESCShareCard(
                 this.role = Role.Button
                 onClick(label = null) { true }
                 this.stateDescription = "${share.name}, ${share.filePath}"
-            },
-        colors = CardDefaults.cardColors(
-            containerColor = Color.Surface
-        )
+            }
     ) {
         // Main content with padding
         Column(

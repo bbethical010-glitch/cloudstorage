@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui.filebrowser
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,7 +53,7 @@ fun ESCFileCard(
     val fileColor = when {
         isImage -> Color(0xFF0284C7) // Blue
         isVideo -> Color(0xFFDB2777) // Pink
-        isAudio -> Color(0xFF7C3AED) // Purple
+        isAudio -> VaultdropColors.SkyCrayon // Purple
         isPdf -> Color(0xFFDC2626) // Red
         else -> Color(0xFF6FC2FF) // Primary (Sky crayon)
     }
@@ -67,7 +69,7 @@ fun ESCFileCard(
     val borderColor = if (isSelected) {
         DesignColor.Primary
     } else {
-        Color(0xFF383838) // Border color from design system
+        VaultdropColors.CharcoalInk // Border color from design system
     }
 
     // Card content padding

@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui.filebrowser
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,12 +59,12 @@ fun ESCContextMenu(
                     .fillMaxWidth()
                     .height((56 * actions.size + 12).dp) // 56dp per item + 12dp padding
                     .background(
-                        color = Color.White,
+                        color = VaultdropColors.CharcoalInk,
                         shape = RoundedCornerShape(2.dp)
                     )
                     .border(
                         width = 1.dp,
-                        color = Color(0xFF383838),
+                        color = VaultdropColors.CharcoalInk,
                         shape = RoundedCornerShape(2.dp)
                     )
             ) {

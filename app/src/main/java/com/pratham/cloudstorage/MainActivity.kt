@@ -33,8 +33,7 @@ class MainActivity : ComponentActivity() {
         initializeRelayTunnelClient()
 
         setContent {
-            // We use a Surface to set the background color
-            Surface(color = Color.White) {
+            com.pratham.cloudstorage.ui.theme.VaultdropTheme {
                 AppNavigation()
             }
         }

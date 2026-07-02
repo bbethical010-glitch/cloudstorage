@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui.transfercenter
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,7 +45,7 @@ fun TransferProgressOverlay(
             modifier = Modifier
                 .width(320.dp)
                 .wrapContentHeight(),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = VaultdropColors.CharcoalInk),
             elevation = CardDefaults.cardElevation(8.dp)
         ) {
             Column(
@@ -176,7 +178,7 @@ private fun CircularProgressIndicator(
         val radius = (this.size.minDimension / 2 - strokeWidth.toPx())
 
         drawCircle(
-            color = Color(0xFFE0E0E0),
+            color = VaultdropColors.PencilGray,
             center = center,
             radius = radius
         )

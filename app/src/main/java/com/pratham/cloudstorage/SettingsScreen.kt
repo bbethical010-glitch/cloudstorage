@@ -1,5 +1,9 @@
 package com.pratham.cloudstorage
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
+import com.pratham.cloudstorage.designsystem.components.EscCard
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,7 +60,7 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
     ) {
         Text(
             text = "Settings",
-            color = VaultTheme.TextPrimary,
+            color = VaultdropColors.CharcoalInk,
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = InterFontFamily,
@@ -72,17 +76,17 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconBox(icon = Icons.Rounded.Wifi, color = VaultTheme.AccentBlue)
+                IconBox(icon = Icons.Rounded.Wifi, color = VaultdropColors.SkyCrayon)
                 Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Connection Endpoint", color = VaultTheme.TextPrimary, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFamily = InterFontFamily)
-                    Text("Secure gateway for global file access", color = VaultTheme.TextMuted, fontSize = 12.sp, fontFamily = InterFontFamily)
+                    Text("Connection Endpoint", color = VaultdropColors.CharcoalInk, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFamily = InterFontFamily)
+                    Text("Secure gateway for global file access", color = VaultdropColors.Graphite, fontSize = 12.sp, fontFamily = InterFontFamily)
                 }
                 TextButton(onClick = { 
                     endpointInput = relayBaseUrl
                     showEndpointEdit = true 
                 }) {
-                    Text("Change", color = VaultTheme.AccentBlue, fontWeight = FontWeight.SemiBold, fontFamily = InterFontFamily)
+                    Text("Change", color = VaultdropColors.SkyCrayon, fontWeight = FontWeight.SemiBold, fontFamily = InterFontFamily)
                 }
             }
             Divider(color = VaultTheme.BorderDefault)
@@ -95,7 +99,7 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
             ) {
                 Text(
                     text = relayBaseUrl,
-                    color = VaultTheme.AccentBlue,
+                    color = VaultdropColors.SkyCrayon,
                     fontSize = 12.sp,
                     fontFamily = InterFontFamily
                 )
@@ -107,13 +111,13 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
         // Node Health
         SectionHeader("NODE HEALTH")
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            HealthCard(title = "CPU Usage", value = cpuUsage, icon = Icons.Rounded.Speed, color = VaultTheme.AccentBlue, modifier = Modifier.weight(1f))
-            HealthCard(title = "Memory", value = memUsage, icon = Icons.Rounded.Memory, color = VaultTheme.AccentGreen, modifier = Modifier.weight(1f))
+            HealthCard(title = "CPU Usage", value = cpuUsage, icon = Icons.Rounded.Speed, color = VaultdropColors.SkyCrayon, modifier = Modifier.weight(1f))
+            HealthCard(title = "Memory", value = memUsage, icon = Icons.Rounded.Memory, color = VaultdropColors.MintSketch, modifier = Modifier.weight(1f))
         }
         Spacer(modifier = Modifier.height(12.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            HealthCard(title = "Network Ping", value = netLatency, icon = Icons.Rounded.Wifi, color = VaultTheme.AccentBlue, modifier = Modifier.weight(1f))
-            HealthCard(title = "Storage IO", value = storageIo, icon = Icons.Rounded.Storage, color = Color(0xFFFFDE00), modifier = Modifier.weight(1f))
+            HealthCard(title = "Network Ping", value = netLatency, icon = Icons.Rounded.Wifi, color = VaultdropColors.SkyCrayon, modifier = Modifier.weight(1f))
+            HealthCard(title = "Storage IO", value = storageIo, icon = Icons.Rounded.Storage, color = VaultdropColors.CanaryBanner, modifier = Modifier.weight(1f))
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -133,12 +137,12 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
             ) {
                 IconBox(
                     icon = if (guestAccess) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
-                    color = if (guestAccess) VaultTheme.AccentGreen else VaultTheme.TextMuted
+                    color = if (guestAccess) VaultdropColors.MintSketch else VaultdropColors.Graphite
                 )
                 Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Public Folder Access", color = VaultTheme.TextPrimary, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFamily = InterFontFamily)
-                    Text("Allow unauthenticated read-only access", color = VaultTheme.TextMuted, fontSize = 12.sp, fontFamily = InterFontFamily)
+                    Text("Public Folder Access", color = VaultdropColors.CharcoalInk, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFamily = InterFontFamily)
+                    Text("Allow unauthenticated read-only access", color = VaultdropColors.Graphite, fontSize = 12.sp, fontFamily = InterFontFamily)
                 }
                 Switch(
                     checked = guestAccess,
@@ -152,8 +156,8 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
                         ).show()
                     },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = VaultTheme.AccentGreen,
-                        checkedTrackColor = VaultTheme.AccentGreen.copy(alpha = 0.5f)
+                        checkedThumbColor = VaultdropColors.MintSketch,
+                        checkedTrackColor = VaultdropColors.MintSketch.copy(alpha = 0.5f)
                     )
                 )
             }
@@ -166,7 +170,7 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
         if (activeInvites.isEmpty()) {
             SettingsCard {
                 Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                    Text("No active invitations", color = VaultTheme.TextMuted, fontSize = 14.sp, fontFamily = InterFontFamily)
+                    Text("No active invitations", color = VaultdropColors.Graphite, fontSize = 14.sp, fontFamily = InterFontFamily)
                 }
             }
         } else {
@@ -184,16 +188,16 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
                                 .background(VaultTheme.BgDeep, RoundedCornerShape(2.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(invite.role.take(1), color = VaultTheme.TextPrimary, fontWeight = FontWeight.Bold, fontFamily = InterFontFamily)
+                            Text(invite.role.take(1), color = VaultdropColors.CharcoalInk, fontWeight = FontWeight.Bold, fontFamily = InterFontFamily)
                         }
                         Spacer(modifier = Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(invite.role, color = VaultTheme.TextPrimary, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFamily = InterFontFamily)
+                                Text(invite.role, color = VaultdropColors.CharcoalInk, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFamily = InterFontFamily)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(invite.code, color = VaultTheme.AccentBlue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = InterFontFamily)
+                                Text(invite.code, color = VaultdropColors.SkyCrayon, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = InterFontFamily)
                             }
-                            Text("Redeemed: ${invite.redemptionCount}/${invite.redemptionLimit}", color = VaultTheme.TextMuted, fontSize = 12.sp, fontFamily = InterFontFamily)
+                            Text("Redeemed: ${invite.redemptionCount}/${invite.redemptionLimit}", color = VaultdropColors.Graphite, fontSize = 12.sp, fontFamily = InterFontFamily)
                         }
                         TextButton(
                             onClick = {
@@ -202,7 +206,7 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
                                 android.widget.Toast.makeText(context, "Invite revoked", android.widget.Toast.LENGTH_SHORT).show()
                             }
                         ) {
-                            Text("Revoke", color = VaultTheme.AccentRed, fontWeight = FontWeight.SemiBold, fontFamily = InterFontFamily)
+                            Text("Revoke", color = VaultdropColors.CoralSketch, fontWeight = FontWeight.SemiBold, fontFamily = InterFontFamily)
                         }
                     }
                     if (index < activeInvites.size - 1) {
@@ -224,17 +228,17 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconBox(icon = Icons.Rounded.Palette, color = VaultTheme.AccentBlue)
+                IconBox(icon = Icons.Rounded.Palette, color = VaultdropColors.SkyCrayon)
                 Spacer(modifier = Modifier.width(16.dp))
-                Text("App Theme", color = VaultTheme.TextPrimary, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFamily = InterFontFamily, modifier = Modifier.weight(1f))
-                Text(if (VaultTheme.isDarkTheme) "Dark" else "Light", color = VaultTheme.TextMuted, fontSize = 12.sp, fontFamily = InterFontFamily)
+                Text("App Theme", color = VaultdropColors.CharcoalInk, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFamily = InterFontFamily, modifier = Modifier.weight(1f))
+                Text(if (VaultTheme.isDarkTheme) "Dark" else "Light", color = VaultdropColors.Graphite, fontSize = 12.sp, fontFamily = InterFontFamily)
                 Spacer(modifier = Modifier.width(8.dp))
                 Switch(
                     checked = VaultTheme.isDarkTheme,
                     onCheckedChange = { VaultTheme.isDarkTheme = it },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = VaultTheme.AccentBlue,
-                        checkedTrackColor = VaultTheme.AccentBlue.copy(alpha = 0.5f)
+                        checkedThumbColor = VaultdropColors.SkyCrayon,
+                        checkedTrackColor = VaultdropColors.SkyCrayon.copy(alpha = 0.5f)
                     )
                 )
             }
@@ -268,10 +272,10 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconBox(icon = Icons.Rounded.Lock, color = VaultTheme.AccentRed)
+                IconBox(icon = Icons.Rounded.Lock, color = VaultdropColors.CoralSketch)
                 Spacer(modifier = Modifier.width(16.dp))
-                Text("Reset Password", color = VaultTheme.TextPrimary, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFamily = InterFontFamily, modifier = Modifier.weight(1f))
-                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = VaultTheme.TextMuted, modifier = Modifier.size(20.dp))
+                Text("Reset Password", color = VaultdropColors.CharcoalInk, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFamily = InterFontFamily, modifier = Modifier.weight(1f))
+                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = VaultdropColors.Graphite, modifier = Modifier.size(20.dp))
             }
         }
         
@@ -283,19 +287,18 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = VaultTheme.AccentRed.copy(alpha = 0.12f)),
-            shape = RoundedCornerShape(2.dp)
+            colors = ButtonDefaults.buttonColors(containerColor = VaultdropColors.CoralSketch.copy(alpha = 0.12f))
         ) {
-            Icon(Icons.Rounded.Logout, contentDescription = null, tint = VaultTheme.AccentRed)
+            Icon(Icons.Rounded.Logout, contentDescription = null, tint = VaultdropColors.CoralSketch)
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Sign Out Node", color = VaultTheme.AccentRed, fontWeight = FontWeight.Bold, fontFamily = InterFontFamily)
+            Text("Sign Out Node", color = VaultdropColors.CoralSketch, fontWeight = FontWeight.Bold, fontFamily = InterFontFamily)
         }
         
         Spacer(modifier = Modifier.height(32.dp))
         
         Text(
             text = "EASY STORAGE CLOUD V1.0.0",
-            color = VaultTheme.TextMuted.copy(alpha = 0.5f),
+            color = VaultdropColors.Graphite.copy(alpha = 0.5f),
             fontSize = 10.sp,
             fontWeight = FontWeight.Medium,
             fontFamily = InterFontFamily,
@@ -311,13 +314,13 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
     if (showEndpointEdit) {
         AlertDialog(
             onDismissRequest = { showEndpointEdit = false },
-            containerColor = VaultTheme.BgSurface,
+            containerColor = VaultdropColors.ChalkGray,
             title = {
                 Text(
                     text = "Edit Connection Endpoint",
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
-                    color = VaultTheme.TextPrimary,
+                    color = VaultdropColors.CharcoalInk,
                     fontFamily = InterFontFamily
                 )
             },
@@ -326,7 +329,7 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
                     Text(
                         text = "Enter a secure gateway URL for global file access.",
                         fontSize = 12.sp,
-                        color = VaultTheme.TextMuted,
+                        color = VaultdropColors.Graphite,
                         fontFamily = InterFontFamily,
                         modifier = Modifier.padding(bottom = 12.dp)
                     )
@@ -334,15 +337,15 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
                         value = endpointInput,
                         onValueChange = { endpointInput = it },
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = TextStyle(fontFamily = InterFontFamily, color = VaultTheme.TextPrimary, fontSize = 14.sp),
+                        textStyle = TextStyle(fontFamily = InterFontFamily, color = VaultdropColors.CharcoalInk, fontSize = 14.sp),
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = VaultTheme.BgCard,
-                            unfocusedContainerColor = VaultTheme.BgCard,
-                            focusedBorderColor = VaultTheme.AccentBlue,
+                            focusedContainerColor = VaultdropColors.FrostWhite,
+                            unfocusedContainerColor = VaultdropColors.FrostWhite,
+                            focusedBorderColor = VaultdropColors.SkyCrayon,
                             unfocusedBorderColor = VaultTheme.BorderDefault,
-                            focusedTextColor = VaultTheme.TextPrimary,
-                            unfocusedTextColor = VaultTheme.TextPrimary
+                            focusedTextColor = VaultdropColors.CharcoalInk,
+                            unfocusedTextColor = VaultdropColors.CharcoalInk
                         )
                     )
                 }
@@ -360,14 +363,14 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
                             showEndpointEdit = false
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = VaultTheme.AccentBlue)
+                    colors = ButtonDefaults.buttonColors(containerColor = VaultdropColors.SkyCrayon, contentColor = VaultdropColors.CharcoalInk)
                 ) {
-                    Text("Save", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = InterFontFamily)
+                    Text("Save", color = VaultdropColors.CharcoalInk, fontWeight = FontWeight.Bold, fontFamily = InterFontFamily)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showEndpointEdit = false }) {
-                    Text("Cancel", color = VaultTheme.TextMuted, fontFamily = InterFontFamily)
+                    Text("Cancel", color = VaultdropColors.Graphite, fontFamily = InterFontFamily)
                 }
             }
         )
@@ -382,13 +385,13 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
 
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
-            containerColor = VaultTheme.BgSurface,
+            containerColor = VaultdropColors.ChalkGray,
             title = {
                 Text(
                     text = "Set New Node Credentials",
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
-                    color = VaultTheme.AccentBlue,
+                    color = VaultdropColors.SkyCrayon,
                     fontFamily = InterFontFamily
                 )
             },
@@ -397,7 +400,7 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
                     Text(
                         text = "This will overwrite your existing node credentials. Active sessions will be invalidated.",
                         fontSize = 12.sp,
-                        color = VaultTheme.TextMuted,
+                        color = VaultdropColors.Graphite,
                         lineHeight = 16.sp,
                         fontFamily = InterFontFamily,
                         modifier = Modifier.padding(bottom = 12.dp)
@@ -406,32 +409,32 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
                         value = newUsername,
                         onValueChange = { newUsername = it },
                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                        label = { Text("New Username", color = VaultTheme.TextMuted) },
-                        textStyle = TextStyle(fontFamily = InterFontFamily, color = VaultTheme.TextPrimary, fontSize = 14.sp),
+                        label = { Text("New Username", color = VaultdropColors.Graphite) },
+                        textStyle = TextStyle(fontFamily = InterFontFamily, color = VaultdropColors.CharcoalInk, fontSize = 14.sp),
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = VaultTheme.BgCard,
-                            unfocusedContainerColor = VaultTheme.BgCard,
-                            focusedBorderColor = VaultTheme.AccentBlue,
+                            focusedContainerColor = VaultdropColors.FrostWhite,
+                            unfocusedContainerColor = VaultdropColors.FrostWhite,
+                            focusedBorderColor = VaultdropColors.SkyCrayon,
                             unfocusedBorderColor = VaultTheme.BorderDefault,
-                            focusedTextColor = VaultTheme.TextPrimary,
-                            unfocusedTextColor = VaultTheme.TextPrimary
+                            focusedTextColor = VaultdropColors.CharcoalInk,
+                            unfocusedTextColor = VaultdropColors.CharcoalInk
                         )
                     )
                     OutlinedTextField(
                         value = newPassword,
                         onValueChange = { newPassword = it },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("New Password", color = VaultTheme.TextMuted) },
-                        textStyle = TextStyle(fontFamily = InterFontFamily, color = VaultTheme.TextPrimary, fontSize = 14.sp),
+                        label = { Text("New Password", color = VaultdropColors.Graphite) },
+                        textStyle = TextStyle(fontFamily = InterFontFamily, color = VaultdropColors.CharcoalInk, fontSize = 14.sp),
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = VaultTheme.BgCard,
-                            unfocusedContainerColor = VaultTheme.BgCard,
-                            focusedBorderColor = VaultTheme.AccentBlue,
+                            focusedContainerColor = VaultdropColors.FrostWhite,
+                            unfocusedContainerColor = VaultdropColors.FrostWhite,
+                            focusedBorderColor = VaultdropColors.SkyCrayon,
                             unfocusedBorderColor = VaultTheme.BorderDefault,
-                            focusedTextColor = VaultTheme.TextPrimary,
-                            unfocusedTextColor = VaultTheme.TextPrimary
+                            focusedTextColor = VaultdropColors.CharcoalInk,
+                            unfocusedTextColor = VaultdropColors.CharcoalInk
                         )
                     )
                 }
@@ -457,14 +460,14 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
                         showResetConfirm = false
                         viewModel.disconnect() // Force sign out so they use the new credentials
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = VaultTheme.AccentBlue)
+                    colors = ButtonDefaults.buttonColors(containerColor = VaultdropColors.SkyCrayon, contentColor = VaultdropColors.CharcoalInk)
                 ) {
-                    Text("Save Credentials", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = InterFontFamily)
+                    Text("Save Credentials", color = VaultdropColors.CharcoalInk, fontWeight = FontWeight.Bold, fontFamily = InterFontFamily)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showResetConfirm = false }) {
-                    Text("Cancel", color = VaultTheme.TextMuted, fontFamily = InterFontFamily)
+                    Text("Cancel", color = VaultdropColors.Graphite, fontFamily = InterFontFamily)
                 }
             }
         )
@@ -475,7 +478,7 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
 fun SectionHeader(title: String) {
     Text(
         text = title,
-        color = VaultTheme.TextMuted,
+        color = VaultdropColors.Graphite,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         fontFamily = InterFontFamily,
@@ -485,11 +488,8 @@ fun SectionHeader(title: String) {
 
 @Composable
 fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = VaultTheme.BgSurface),
-        shape = RoundedCornerShape(2.dp),
-        modifier = Modifier.fillMaxWidth(),
-        border = BorderStroke(1.dp, VaultTheme.BorderDefault)
+    EscCard(elevation = 0, 
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(content = content)
     }
@@ -509,19 +509,16 @@ fun IconBox(icon: ImageVector, color: Color) {
 
 @Composable
 fun HealthCard(title: String, value: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = VaultTheme.BgSurface),
-        shape = RoundedCornerShape(2.dp),
-        border = BorderStroke(1.dp, VaultTheme.BorderDefault),
+    EscCard(elevation = 0, 
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Text(title, color = VaultTheme.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium, fontFamily = InterFontFamily)
+                Text(title, color = VaultdropColors.Graphite, fontSize = 12.sp, fontWeight = FontWeight.Medium, fontFamily = InterFontFamily)
                 Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
             }
             Spacer(modifier = Modifier.height(8.dp))
-            Text(value, color = VaultTheme.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = InterFontFamily)
+            Text(value, color = VaultdropColors.CharcoalInk, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = InterFontFamily)
         }
     }
 }
@@ -535,11 +532,11 @@ fun SettingsListItem(icon: ImageVector, label: String, value: String? = null) {
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconBox(icon = icon, color = VaultTheme.AccentBlue)
+        IconBox(icon = icon, color = VaultdropColors.SkyCrayon)
         Spacer(modifier = Modifier.width(16.dp))
-        Text(label, color = VaultTheme.TextPrimary, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFamily = InterFontFamily, modifier = Modifier.weight(1f))
+        Text(label, color = VaultdropColors.CharcoalInk, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFamily = InterFontFamily, modifier = Modifier.weight(1f))
         if (value != null) {
-            Text(value, color = VaultTheme.TextMuted, fontSize = 12.sp, fontFamily = InterFontFamily)
+            Text(value, color = VaultdropColors.Graphite, fontSize = 12.sp, fontFamily = InterFontFamily)
             Spacer(modifier = Modifier.width(8.dp))
         }
         Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = VaultTheme.BorderDefault, modifier = Modifier.size(20.dp))

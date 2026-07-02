@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui.dashboard
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -86,7 +88,7 @@ fun DashboardScreen(
                             .weight(1f)
                             .height(8.dp)
                             .background(
-                                color = Color(0xFFE0E0E0), // Light gray background
+                                color = VaultdropColors.PencilGray, // Light gray background
                                 shape = RoundedCornerShape(2.dp)
                             )
                     ) {
@@ -95,7 +97,7 @@ fun DashboardScreen(
                                 .fillMaxWidth(0.62f) // 62% used for demo
                                 .height(8.dp)
                                 .background(
-                                    color = Color(0xFF4CAF50), // Green for used
+                                    color = VaultdropColors.MintSketch, // Green for used
                                     shape = RoundedCornerShape(2.dp)
                                 )
                         )
@@ -112,7 +114,7 @@ fun DashboardScreen(
                         Text(
                             text = "Free: 115.6 GB",
                             fontSize = Typography.textSM,
-                            color = Color(0xFF666666)
+                            color = VaultdropColors.Graphite
                         )
                     }
                 }
@@ -135,7 +137,7 @@ fun DashboardScreen(
 
                 // Divider
                 Divider(
-                    color = Color(0xFFEEEEEE),
+                    color = VaultdropColors.CharcoalInk,
                     thickness = 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -147,7 +149,7 @@ fun DashboardScreen(
                     device = DeviceStatus("Android Node", true, "Online", "2 min ago")
                 )
                 Divider(
-                    color = Color(0xFFEEEEEE),
+                    color = VaultdropColors.CharcoalInk,
                     thickness = 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -157,7 +159,7 @@ fun DashboardScreen(
                     device = DeviceStatus("Relay Server", true, "Connected", "5 min ago")
                 )
                 Divider(
-                    color = Color(0xFFEEEEEE),
+                    color = VaultdropColors.CharcoalInk,
                     thickness = 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -186,7 +188,7 @@ fun DashboardScreen(
 
                 // Divider
                 Divider(
-                    color = Color(0xFFEEEEEE),
+                    color = VaultdropColors.CharcoalInk,
                     thickness = 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -198,7 +200,7 @@ fun DashboardScreen(
                     transfer = TransferItem("Upload", "documents.pdf", 75, true)
                 )
                 Divider(
-                    color = Color(0xFFEEEEEE),
+                    color = VaultdropColors.CharcoalInk,
                     thickness = 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -208,7 +210,7 @@ fun DashboardScreen(
                     transfer = TransferItem("Download", "video.mp4", 50, false)
                 )
                 Divider(
-                    color = Color(0xFFEEEEEE),
+                    color = VaultdropColors.CharcoalInk,
                     thickness = 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -249,7 +251,7 @@ fun DashboardScreen(
 
                 // Divider
                 Divider(
-                    color = Color(0xFFEEEEEE),
+                    color = VaultdropColors.CharcoalInk,
                     thickness = 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -272,7 +274,7 @@ fun DashboardScreen(
                     ) { activity ->
                         ActivityItemItem(activity = activity)
                         Divider(
-                            color = Color(0xFFEEEEEE),
+                            color = VaultdropColors.CharcoalInk,
                             thickness = 1.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -310,7 +312,7 @@ fun DashboardScreen(
 
                 // Divider
                 Divider(
-                    color = Color(0xFFEEEEEE),
+                    color = VaultdropColors.CharcoalInk,
                     thickness = 1.dp,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -361,16 +363,16 @@ private fun DeviceStatusItem(device: DeviceStatus) {
             modifier = Modifier
                 .size(8.dp)
                 .background(
-                    color = if (device.isOnline) Color(0xFF4CAF50) else Color(0xFFBDBDBD),
+                    color = if (device.isOnline) VaultdropColors.MintSketch else VaultdropColors.PencilGray,
                     shape = RoundedCornerShape(2.dp)
                 )
         )
         Spacer(modifier = Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(text = device.name, fontSize = Typography.textSM)
-            Text(text = device.status, fontSize = Typography.textXS, color = Color(0xFF888888))
+            Text(text = device.status, fontSize = Typography.textXS, color = VaultdropColors.Graphite)
         }
-        Text(text = device.lastSeen, fontSize = Typography.textXS, color = Color(0xFFAAAAAA))
+        Text(text = device.lastSeen, fontSize = Typography.textXS, color = VaultdropColors.PencilGray)
     }
 }
 
@@ -384,10 +386,10 @@ private fun TransferItemItem(transfer: TransferItem) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(text = transfer.fileName, fontSize = Typography.textSM)
-            Text(text = "${transfer.type} • ${transfer.progress}%", fontSize = Typography.textXS, color = Color(0xFF888888))
+            Text(text = "${transfer.type} • ${transfer.progress}%", fontSize = Typography.textXS, color = VaultdropColors.Graphite)
         }
         if (transfer.isActive) {
-            Text(text = "Active", fontSize = Typography.textXS, color = Color(0xFF4CAF50))
+            Text(text = "Active", fontSize = Typography.textXS, color = VaultdropColors.MintSketch)
         }
     }
 }
@@ -402,9 +404,9 @@ private fun ActivityItemItem(activity: ActivityItem) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(text = activity.fileName, fontSize = Typography.textSM)
-            Text(text = activity.type, fontSize = Typography.textXS, color = Color(0xFF888888))
+            Text(text = activity.type, fontSize = Typography.textXS, color = VaultdropColors.Graphite)
         }
-        Text(text = activity.timeAgo, fontSize = Typography.textXS, color = Color(0xFFAAAAAA))
+        Text(text = activity.timeAgo, fontSize = Typography.textXS, color = VaultdropColors.PencilGray)
     }
 }
 

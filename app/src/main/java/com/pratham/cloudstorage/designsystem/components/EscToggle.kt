@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
-import com.pratham.cloudstorage.designsystem.Color as AppColor
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
 import com.pratham.cloudstorage.designsystem.EsctTheme
 import com.pratham.cloudstorage.designsystem.Radius
 import com.pratham.cloudstorage.designsystem.Spacing
@@ -32,49 +32,43 @@ fun EscSwitch(
     enabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    val trackColor = if (!enabled) {
-        AppColor.TextPrimary.copy(alpha = 0.12f)
-    } else if (checked) {
-        AppColor.Primary
+    val trackColor = if (checked) {
+        VaultdropColors.MintSketch
     } else {
-        AppColor.TextPrimary.copy(alpha = 0.38f)
+        VaultdropColors.FrostWhite
     }
-    val thumbColor = if (!enabled) {
-        AppColor.Surface.copy(alpha = 0.38f)
-    } else {
-        AppColor.Surface
-    }
-    val strokeColor = if (!enabled) {
-        AppColor.TextPrimary.copy(alpha = 0.38f)
-    } else if (checked) {
-        AppColor.Primary
-    } else {
-        AppColor.Border
-    }
+    
+    val thumbColor = VaultdropColors.CharcoalInk
+    val strokeColor = VaultdropColors.CharcoalInk
 
-    val trackHeight = 20.dp
-    val thumbSize = 24.dp
-    val thumbOffset = if (checked) 4.dp else -4.dp
+    val trackWidth = 44.dp
+    val trackHeight = 24.dp
+    val thumbSize = 20.dp // Padded 2.dp from track height (24 - 4 = 20)
+    
+    // offset ranges from 2.dp to trackWidth - thumbSize - 2.dp
+    val minOffset = 2.dp
+    val maxOffset = trackWidth - thumbSize - 2.dp
+    val thumbOffset = if (checked) maxOffset else minOffset
 
     // Container for switch
     Box(
         modifier = modifier
-            .size(44.dp, 24.dp) // Standard switch size
+            .size(trackWidth, trackHeight)
             .clickable { if (enabled) onCheckedChange(!checked) }
     ) {
         // Track
         Box(
             modifier = Modifier
-                .size(44.dp, 20.dp)
+                .size(trackWidth, trackHeight)
                 .align(alignment = Alignment.Center)
                 .background(
                     color = trackColor,
-                    shape = RoundedCornerShape(2.dp)
+                    shape = RoundedCornerShape(12.dp)
                 )
                 .border(
                     width = 1.dp,
                     color = strokeColor,
-                    shape = RoundedCornerShape(2.dp)
+                    shape = RoundedCornerShape(12.dp)
                 )
         ) {
             // Thumb
@@ -82,13 +76,9 @@ fun EscSwitch(
                 modifier = Modifier
                     .size(thumbSize)
                     .offset(x = thumbOffset)
+                    .align(Alignment.CenterStart)
                     .background(
                         color = thumbColor,
-                        shape = CircleShape
-                    )
-                    .border(
-                        width = 1.dp,
-                        color = strokeColor,
                         shape = CircleShape
                     )
             )
@@ -110,14 +100,14 @@ fun EscCheckbox(
     val size = 20.dp
     val checkSize = 12.dp
     val borderColor = if (!enabled) {
-        AppColor.TextPrimary.copy(alpha = 0.38f)
+        VaultdropColors.PencilGray.copy(alpha = 0.38f)
     } else if (checked) {
-        AppColor.Primary
+        VaultdropColors.SkyCrayon
     } else {
-        AppColor.Border
+        VaultdropColors.CharcoalInk
     }
-    val backgroundColor = if (checked) AppColor.Primary else AppColor.Surface
-    val iconColor = if (checked) AppColor.TextInverse else Color.Transparent
+    val backgroundColor = if (checked) VaultdropColors.SkyCrayon else VaultdropColors.FrostWhite
+    val iconColor = if (checked) VaultdropColors.CharcoalInk else Color.Transparent
     Box(
         modifier = modifier
             .size(size)
@@ -166,14 +156,14 @@ fun EscRadioButton(
     val size = 20.dp
     val innerSize = 12.dp
     val borderColor = if (!enabled) {
-        AppColor.TextPrimary.copy(alpha = 0.38f)
+        VaultdropColors.PencilGray.copy(alpha = 0.38f)
     } else if (selected) {
-        AppColor.Primary
+        VaultdropColors.SkyCrayon
     } else {
-        AppColor.Border
+        VaultdropColors.CharcoalInk
     }
-    val backgroundColor = if (selected) AppColor.Primary else AppColor.Surface
-    val innerColor = if (selected) AppColor.TextInverse else Color.Transparent
+    val backgroundColor = if (selected) VaultdropColors.SkyCrayon else VaultdropColors.FrostWhite
+    val innerColor = if (selected) VaultdropColors.CharcoalInk else Color.Transparent
 
     Box(
         modifier = modifier
@@ -184,14 +174,14 @@ fun EscRadioButton(
         Box(
             modifier = Modifier
                 .size(size)
-                .clip(CircleShape)
+                .clip(RoundedCornerShape(2.dp))
                 .background(
                     color = backgroundColor
                 )
                 .border(
                     width = 2.dp,
                     color = borderColor,
-                    shape = CircleShape
+                    shape = RoundedCornerShape(2.dp)
                 )
         ) {
             // Inner dot
@@ -256,7 +246,7 @@ private fun ToggleGroupContent(
             )
             Text(
                 text = option,
-                color = if (enabled) AppColor.TextPrimary else AppColor.TextSecondary,
+                color = if (enabled) VaultdropColors.CharcoalInk else VaultdropColors.Graphite,
                 fontSize = Typography.textBase,
                 fontWeight = if (option == selected) Typography.fontWeightMedium else Typography.fontWeightRegular,
                 modifier = Modifier

@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui.transfercenter
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,7 +21,7 @@ class TransferCenterActivity : ComponentActivity() {
             CloudStorageTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = Color.White
+                    color = VaultdropColors.CharcoalInk
                 ) {
                     TransferCenterScreen()
                 }

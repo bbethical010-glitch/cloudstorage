@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui.filebrowser
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,7 +45,7 @@ fun ESCFolderCard(
     val borderColor = if (isSelected) {
         DesignColor.Primary
     } else {
-        Color(0xFF383838) // Border color from design system
+        VaultdropColors.CharcoalInk // Border color from design system
     }
 
     // Card content padding

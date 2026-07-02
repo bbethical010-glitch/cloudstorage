@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui.onboarding
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -80,7 +82,7 @@ fun PermissionScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF4EFEA)) // cream-paper
+            .background(VaultdropColors.CreamPaper) // cream-paper
     ) {
         Column(
             modifier = Modifier
@@ -95,7 +97,7 @@ fun PermissionScreen(
                 text = if (allPermissionsGranted || permissionsGranted) "Permissions Granted" else "Permissions Required",
                 fontSize = 32.sp,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                color = Color(0xFF383838),
+                color = VaultdropColors.CharcoalInk,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
 
@@ -149,11 +151,11 @@ fun PermissionScreen(
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF6FC2FF)
                 ),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF383838))
+                border = androidx.compose.foundation.BorderStroke(1.dp, VaultdropColors.CharcoalInk)
             ) {
                 if (isRequesting) {
                     CircularProgressIndicator(
-                        color = Color.White,
+                        color = VaultdropColors.CharcoalInk,
                         modifier = Modifier.size(24.dp)
                     )
                 } else {
@@ -161,7 +163,7 @@ fun PermissionScreen(
                         text = if (allPermissionsGranted || permissionsGranted) "Continue" else "Request Permissions",
                         fontSize = 16.sp,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                        color = Color(0xFF383838)
+                        color = VaultdropColors.CharcoalInk
                     )
                 }
             }
@@ -195,8 +197,8 @@ fun PermissionCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFFFFFFFF), RoundedCornerShape(2.dp))
-            .border(1.dp, Color(0xFF383838), RoundedCornerShape(2.dp))
+            .background(VaultdropColors.FrostWhite, RoundedCornerShape(2.dp))
+            .border(1.dp, VaultdropColors.CharcoalInk, RoundedCornerShape(2.dp))
             .padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.Top
@@ -212,7 +214,7 @@ fun PermissionCard(
                 text = title,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF383838)
+                color = VaultdropColors.CharcoalInk
             )
             Text(
                 text = description,

@@ -13,6 +13,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+import com.pratham.cloudstorage.ui.theme.InterFamily
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -101,7 +108,15 @@ fun BottomNavigationBar(
         BottomNavigationItem("Nodes", Icons.Default.People, "nodes")
     )
 
-    NavigationBar {
+    NavigationBar(
+        containerColor = VaultdropColors.FrostWhite,
+        contentColor   = VaultdropColors.CharcoalInk,
+        modifier = Modifier.border(
+            width = 1.dp,
+            color = VaultdropColors.CharcoalInk,
+            shape = RectangleShape  // Top border only via custom modifier
+        )
+    ) {
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = navBackStackEntry?.destination?.route
         items.forEach { item ->
@@ -121,8 +136,15 @@ fun BottomNavigationBar(
                     )
                 },
                 label = {
-                    Text(text = item.label)
-                }
+                    Text(text = item.label, fontFamily = InterFamily, fontSize = 11.sp)
+                },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor       = VaultdropColors.CharcoalInk,
+                    selectedTextColor       = VaultdropColors.CharcoalInk,
+                    indicatorColor          = VaultdropColors.CanaryBanner,  // Yellow active indicator
+                    unselectedIconColor     = VaultdropColors.PencilGray,
+                    unselectedTextColor     = VaultdropColors.PencilGray,
+                )
             )
         }
     }

@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui.sharing
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -14,7 +16,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -185,7 +186,7 @@ fun ShareDashboardScreen(
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = null,
-                        tint = Color.White
+                        tint = VaultdropColors.CharcoalInk
                     )
                 }
             } else {
@@ -275,7 +276,7 @@ fun ShareDashboardScreen(
                                         onRegenerateLink = { handleRegenerateLink(share.id) }
                                     )
                                     Divider(
-                                        color = Color(0xFFEEEEEE),
+                                        color = VaultdropColors.CharcoalInk,
                                         modifier = Modifier
                                             .padding(horizontal = 16.dp)
                                     )
@@ -339,7 +340,7 @@ fun ShareDashboardScreen(
                                     onRegenerateLink = { handleRegenerateLink(share.id) }
                                 )
                                 Divider(
-                                    color = Color(0xFFEEEEEE),
+                                    color = VaultdropColors.CharcoalInk,
                                     modifier = Modifier
                                         .padding(horizontal = 16.dp)
                                 )
@@ -397,7 +398,7 @@ fun ShareDashboardScreen(
                                     onRegenerateLink = { handleRegenerateLink(share.id) }
                                 )
                                 Divider(
-                                    color = Color(0xFFEEEEEE),
+                                    color = VaultdropColors.CharcoalInk,
                                     modifier = Modifier
                                         .padding(horizontal = 16.dp)
                                 )
@@ -589,7 +590,7 @@ private fun EnhancedEmptyState(
         Icon(
             imageVector = icon,
             contentDescription = "Empty state",
-            tint = Color(0xFFBDBDBD),
+            tint = VaultdropColors.PencilGray,
             modifier = Modifier
                 .size(48.dp)
                 .padding(bottom = 12.dp)

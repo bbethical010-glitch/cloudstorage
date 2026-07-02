@@ -4,90 +4,79 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.pratham.cloudstorage.designsystem.Color as DesignColor
-import com.pratham.cloudstorage.designsystem.Borders
-import com.pratham.cloudstorage.designsystem.EsctTheme
-import com.pratham.cloudstorage.designsystem.Radius
 import com.pratham.cloudstorage.designsystem.Spacing
-import com.pratham.cloudstorage.designsystem.Typography
-import com.pratham.cloudstorage.designsystem.neoBrutalistShadow
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
 
-/**
- * ESC Card Component - Neo-Brutalist Style
- * Follows MotherDuck design system with solid surfaces and hard offset shadow
- */
 @Composable
 fun EscCard(
     modifier: Modifier = Modifier,
     elevation: Int = 1, // 0 is flat, > 0 gives neo-brutalist shadow
     contentPadding: Dp = Spacing.`4`,
     showDivider: Boolean = false,
-    dividerColor: Color = DesignColor.Border,
+    dividerColor: Color = VaultdropColors.CharcoalInk,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
-    val cardColor = DesignColor.Surface
-    val borderColor = DesignColor.Border
-
-    var baseModifier = modifier
-    
-    if (elevation > 0) {
-        baseModifier = baseModifier.neoBrutalistShadow()
-    }
-    
-    baseModifier = baseModifier
-        .background(
-            color = cardColor,
-            shape = RoundedCornerShape(Radius.MD)
-        )
-        .border(
-            width = 1.dp,
-            color = borderColor,
-            shape = RoundedCornerShape(Radius.MD)
-        )
-
-    // Handle clickable state
     val clickableModifier = if (onClick != null) {
-        baseModifier.clickable { onClick() }
+        Modifier.clickable { onClick() }
     } else {
-        baseModifier
+        Modifier
     }
 
-    val contentContainer = Column(
-        modifier = Modifier
-            .padding(contentPadding)
-    ) {
-        content()
+    val cardContent = @Composable {
+        Column(modifier = Modifier.padding(contentPadding)) {
+            content()
+        }
     }
 
-    // Add divider if requested
-    val contentWithDivider = if (showDivider) {
-        Column(modifier = Modifier) {
-            contentContainer
-            Divider(
-                color = dividerColor,
-                thickness = 1.dp,
+    if (elevation > 0) {
+        Box(modifier = modifier.then(clickableModifier)) {
+            // Shadow layer
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .offset(x = (-4).dp, y = 4.dp)
+                    .background(VaultdropColors.CharcoalInk, RoundedCornerShape(2.dp))
+            )
+            // Foreground card
+            Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = Spacing.`2`)
-            )
+                    .border(1.dp, VaultdropColors.CharcoalInk, RoundedCornerShape(2.dp)),
+                shape = RoundedCornerShape(2.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = VaultdropColors.FrostWhite
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                cardContent()
+            }
         }
     } else {
-        contentContainer
-    }
-
-    // Layout
-    Box(
-        modifier = clickableModifier
-    ) {
-        contentWithDivider
+        // Flat card without shadow wrapper
+        Card(
+            modifier = modifier
+                .then(clickableModifier)
+                .fillMaxWidth()
+                .border(1.dp, VaultdropColors.CharcoalInk, RoundedCornerShape(2.dp)),
+            shape = RoundedCornerShape(2.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = VaultdropColors.FrostWhite
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        ) {
+            cardContent()
+        }
     }
 }
 

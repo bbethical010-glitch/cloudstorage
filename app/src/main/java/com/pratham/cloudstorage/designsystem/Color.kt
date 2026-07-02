@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.designsystem
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
 import androidx.compose.ui.graphics.Color
 import com.pratham.cloudstorage.designsystem.Borders
 import com.pratham.cloudstorage.designsystem.EsctTheme
@@ -22,7 +24,7 @@ object Color {
 
     /* Canvas & Surfaces */
     val Canvas = Color(0xFFF4EFEA) /* Cream paper - base background */
-    val Surface = Color(0xFFFFFFFF) /* Frost white - cards, panels */
+    val Surface = VaultdropColors.FrostWhite /* Frost white - cards, panels */
     val SurfaceMuted = Color(0xFFF8F8F7) /* Chalk gray - subtle elevations */
     val SurfaceOverlay = Color(0xFFEBF9FF) /* Ice wash - overlays, highlights */
 
@@ -30,7 +32,7 @@ object Color {
     val TextPrimary = Color(0xFF383838) /* Charcoal ink - primary text */
     val TextSecondary = Color(0xFFA1A1A1) /* Pencil gray - secondary text */
     val TextMuted = Color(0xFF818181) /* Graphite - muted, hint text */
-    val TextInverse = Color(0xFFFFFFFF) /* Frost white - text on dark surfaces */
+    val TextInverse = VaultdropColors.FrostWhite /* Frost white - text on dark surfaces */
 
     /* Primary Actions */
     val Primary = Color(0xFF6FC2FF) /* Sky crayon - primary CTA, links, accent */
@@ -68,7 +70,7 @@ object Color {
     val ExpirationValidText = Color(0xFF388E3C)
 
     /* Neutral Spectrum */
-    val Neutral0 = Color(0xFFFFFFFF) /* Frost white */
+    val Neutral0 = VaultdropColors.FrostWhite /* Frost white */
     val Neutral50 = Color(0xFFF8F8F7) /* Chalk gray */
     val Neutral100 = Color(0xFFEBF9FF) /* Ice wash */
     val Neutral200 = Color(0xFFF9FBE7) /* Notebook pale */

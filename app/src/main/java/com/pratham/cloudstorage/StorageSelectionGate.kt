@@ -1,5 +1,10 @@
 package com.pratham.cloudstorage
 
+import com.pratham.cloudstorage.ui.theme.VaultdropColors
+
+
+import com.pratham.cloudstorage.designsystem.components.EscCard
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -34,16 +39,10 @@ fun StorageSelectionGate(
             .background(VaultTheme.BgDeep),
         contentAlignment = Alignment.Center
     ) {
-        Card(
+        EscCard(elevation = 0, 
             modifier = Modifier
                 .fillMaxWidth(0.88f)
-                .padding(16.dp),
-            shape = RoundedCornerShape(2.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = VaultTheme.BgSurface
-            ),
-            border = BorderStroke(1.dp, VaultTheme.BorderDefault),
-            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
+                .padding(16.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -56,7 +55,7 @@ fun StorageSelectionGate(
                     modifier = Modifier
                         .size(76.dp)
                         .background(
-                            VaultTheme.AccentBlue.copy(alpha = 0.12f),
+                            VaultdropColors.SkyCrayon.copy(alpha = 0.12f),
                             RoundedCornerShape(2.dp)
                         ),
                     contentAlignment = Alignment.Center
@@ -75,7 +74,7 @@ fun StorageSelectionGate(
                         fontFamily = InterFontFamily,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
-                        color = VaultTheme.TextPrimary
+                        color = VaultdropColors.CharcoalInk
                     ),
                     textAlign = TextAlign.Center
                 )
@@ -87,7 +86,7 @@ fun StorageSelectionGate(
                     style = TextStyle(
                         fontFamily = InterFontFamily,
                         fontSize = 13.sp,
-                        color = VaultTheme.TextMuted,
+                        color = VaultdropColors.Graphite,
                         lineHeight = 19.sp
                     ),
                     textAlign = TextAlign.Center
@@ -100,10 +99,9 @@ fun StorageSelectionGate(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
-                    shape = RoundedCornerShape(2.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = VaultTheme.AccentBlue,
-                        contentColor = androidx.compose.ui.graphics.Color.White
+                        containerColor = VaultdropColors.SkyCrayon,
+                        contentColor = VaultdropColors.CharcoalInk
                     )
                 ) {
                     Text(
@@ -123,7 +121,7 @@ fun StorageSelectionGate(
                     style = TextStyle(
                         fontFamily = InterFontFamily,
                         fontSize = 11.sp,
-                        color = VaultTheme.TextMuted.copy(alpha = 0.7f),
+                        color = VaultdropColors.Graphite.copy(alpha = 0.7f),
                         lineHeight = 16.sp
                     ),
                     textAlign = TextAlign.Center
