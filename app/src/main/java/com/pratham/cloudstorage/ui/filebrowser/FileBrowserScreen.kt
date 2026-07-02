@@ -82,7 +82,7 @@ fun FileBrowserScreen(
                 .padding(horizontal = 16.dp, vertical = 4.dp)
                 .background(
                     color = Color(0xFFF8F9FA),
-                    shape = RoundedCornerShape(4.dp)
+                    shape = RoundedCornerShape(2.dp)
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {

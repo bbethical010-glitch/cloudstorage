@@ -2,16 +2,19 @@ package com.pratham.cloudstorage.designsystem.components
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import com.pratham.cloudstorage.designsystem.Color as DesignColor
 import com.pratham.cloudstorage.designsystem.EsctTheme
+import com.pratham.cloudstorage.designsystem.Radius
+import com.pratham.cloudstorage.designsystem.neoBrutalistShadow
 
 /**
  * ESC Button Component - Neo-Brutalist Style
@@ -53,10 +56,24 @@ fun EscButton(
         else -> DesignColor.TextPrimary
     }
 
+    var buttonModifier = modifier
+    
+    // Add shadow and border for neo-brutalist style
+    if (variant != ButtonVariant.Ghost) {
+        buttonModifier = buttonModifier
+            .neoBrutalistShadow()
+            .border(
+                width = 1.dp,
+                color = DesignColor.Border,
+                shape = RoundedCornerShape(Radius.MD)
+            )
+    }
+
     Button(
         onClick = { if (enabled) onClick() },
         enabled = enabled,
-        modifier = modifier,
+        modifier = buttonModifier,
+        shape = RoundedCornerShape(Radius.MD),
         colors = ButtonDefaults.buttonColors(
             containerColor = backgroundColor,
             contentColor = contentColor

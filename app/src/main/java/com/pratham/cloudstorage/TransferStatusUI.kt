@@ -145,8 +145,8 @@ private fun NodeStartupSequence(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color(0xFF0A0C14), RoundedCornerShape(12.dp))
-            .border(1.dp, Color(0xFF1C2035), RoundedCornerShape(12.dp))
+            .background(Color(0xFF0A0C14), RoundedCornerShape(2.dp))
+            .border(1.dp, Color(0xFF1C2035), RoundedCornerShape(2.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -173,7 +173,7 @@ private fun NodeStartupSequence(
                     style = TextStyle(
                         fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                         fontSize = 9.sp,
-                        color = Color(0xFF22C55E),
+                        color = Color(0xFF38C1B0),
                         letterSpacing = 0.1.em
                     )
                 )
@@ -217,11 +217,11 @@ private fun BootStepRow(step: BootStep, state: BootStepState) {
                 .width(44.dp)
                 .background(
                     when (state) {
-                        BootStepState.DONE    -> Color(0xFF22C55E).copy(alpha = 0.12f)
-                        BootStepState.RUNNING -> Color(0xFF3B82F6).copy(alpha = 0.12f)
+                        BootStepState.DONE    -> Color(0xFF38C1B0).copy(alpha = 0.12f)
+                        BootStepState.RUNNING -> Color(0xFF6FC2FF).copy(alpha = 0.12f)
                         BootStepState.PENDING -> Color(0xFF1C2035)
                     },
-                    RoundedCornerShape(4.dp)
+                    RoundedCornerShape(2.dp)
                 )
                 .padding(horizontal = 4.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center
@@ -233,8 +233,8 @@ private fun BootStepRow(step: BootStep, state: BootStepState) {
                     fontSize = 8.sp,
                     fontWeight = FontWeight.Bold,
                     color = when (state) {
-                        BootStepState.DONE    -> Color(0xFF22C55E)
-                        BootStepState.RUNNING -> Color(0xFF3B82F6)
+                        BootStepState.DONE    -> Color(0xFF38C1B0)
+                        BootStepState.RUNNING -> Color(0xFF6FC2FF)
                         BootStepState.PENDING -> Color(0xFF3A3F58)
                     }
                 )
@@ -263,7 +263,7 @@ private fun BootStepRow(step: BootStep, state: BootStepState) {
                     text = "✓",
                     style = TextStyle(
                         fontSize = 11.sp,
-                        color = Color(0xFF22C55E),
+                        color = Color(0xFF38C1B0),
                         fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily
                     )
                 )
@@ -301,8 +301,8 @@ private fun ActiveNodeCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color(0xFF0A0C14), RoundedCornerShape(12.dp))
-            .border(1.dp, Color(0xFF1C2035), RoundedCornerShape(12.dp))
+            .background(Color(0xFF0A0C14), RoundedCornerShape(2.dp))
+            .border(1.dp, Color(0xFF1C2035), RoundedCornerShape(2.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -316,14 +316,14 @@ private fun ActiveNodeCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                PulsingDot(color = Color(0xFF22C55E))
+                PulsingDot(color = Color(0xFF38C1B0))
                 Text(
                     text = "NODE ACTIVE",
                     style = TextStyle(
                         fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF22C55E),
+                        color = Color(0xFF38C1B0),
                         letterSpacing = 0.14.em
                     )
                 )
@@ -344,7 +344,7 @@ private fun ActiveNodeCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             MetricChip(label = "PING", value = "42ms", color = Color(0xFF06B6D4))
-            MetricChip(label = "STATUS", value = "ROUTING", color = Color(0xFF22C55E))
+            MetricChip(label = "STATUS", value = "ROUTING", color = Color(0xFF38C1B0))
             MetricChip(label = "RELAY", value = "ACTIVE", color = Color(0xFF8B5CF6))
         }
 
@@ -441,7 +441,7 @@ private fun TransferProgressRow(state: TransferCardState.Active) {
                         fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF3B82F6)
+                        color = Color(0xFF6FC2FF)
                     )
                 )
             }
@@ -452,8 +452,8 @@ private fun TransferProgressRow(state: TransferCardState.Active) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(2.dp)
-                .clip(RoundedCornerShape(1.dp)),
-            color = Color(0xFF3B82F6),
+                .clip(RoundedCornerShape(2.dp)),
+            color = Color(0xFF6FC2FF),
             trackColor = Color(0xFF1C2035),
         )
 
@@ -517,7 +517,7 @@ private fun TransferExtractingRow(state: TransferCardState.Extracting) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(2.dp)
-                .clip(RoundedCornerShape(1.dp)),
+                .clip(RoundedCornerShape(2.dp)),
             color = Color(0xFF8B5CF6), // Purple color for extraction
             trackColor = Color(0xFF1C2035),
         )
@@ -550,7 +550,7 @@ private fun CompletionRow(state: TransferCardState.Completing) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = null,
-                    tint = Color(0xFF22C55E),
+                    tint = Color(0xFF38C1B0),
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
@@ -559,7 +559,7 @@ private fun CompletionRow(state: TransferCardState.Completing) {
                         fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF22C55E)
+                        color = Color(0xFF38C1B0)
                     )
                 )
             }
@@ -584,8 +584,8 @@ private fun ErrorCard(modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color(0xFF1A0A0A), RoundedCornerShape(12.dp))
-            .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+            .background(Color(0xFF1A0A0A), RoundedCornerShape(2.dp))
+            .border(1.dp, Color(0xFFF38E84).copy(alpha = 0.3f), RoundedCornerShape(2.dp))
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -593,7 +593,7 @@ private fun ErrorCard(modifier: Modifier = Modifier) {
         Box(
             modifier = Modifier
                 .size(8.dp)
-                .background(Color(0xFFEF4444), CircleShape)
+                .background(Color(0xFFF38E84), CircleShape)
         )
         Text(
             text = "NODE ERROR",
@@ -601,7 +601,7 @@ private fun ErrorCard(modifier: Modifier = Modifier) {
                 fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFEF4444),
+                color = Color(0xFFF38E84),
                 letterSpacing = 0.14.em
             )
         )
@@ -675,7 +675,7 @@ private fun AnimatedUploadIcon() {
     Icon(
         imageVector = Icons.Rounded.CloudUpload,
         contentDescription = "Uploading",
-        tint = Color(0xFF3B82F6).copy(alpha = alpha),
+        tint = Color(0xFF6FC2FF).copy(alpha = alpha),
         modifier = Modifier
             .size(14.dp)
             .offset(y = offsetY.dp)
@@ -721,7 +721,7 @@ private fun RunningDots() {
                 text = "·",
                 style = TextStyle(
                     fontSize = 14.sp,
-                    color = Color(0xFF3B82F6).copy(
+                    color = Color(0xFF6FC2FF).copy(
                         alpha = if (i.toFloat() < dotIndex) 1f else 0.25f
                     ),
                     fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily
@@ -748,7 +748,7 @@ private fun BlinkingCursor() {
         style = TextStyle(
             fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily,
             fontSize = 10.sp,
-            color = Color(0xFF22C55E).copy(alpha = visible)
+            color = Color(0xFF38C1B0).copy(alpha = visible)
         )
     )
 }

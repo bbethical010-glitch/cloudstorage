@@ -90,7 +90,7 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
-                    .background(VaultTheme.BgDeep, RoundedCornerShape(8.dp))
+                    .background(VaultTheme.BgDeep, RoundedCornerShape(2.dp))
                     .padding(12.dp)
             ) {
                 Text(
@@ -113,7 +113,7 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
         Spacer(modifier = Modifier.height(12.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             HealthCard(title = "Network Ping", value = netLatency, icon = Icons.Rounded.Wifi, color = VaultTheme.AccentBlue, modifier = Modifier.weight(1f))
-            HealthCard(title = "Storage IO", value = storageIo, icon = Icons.Rounded.Storage, color = Color(0xFFF59E0B), modifier = Modifier.weight(1f))
+            HealthCard(title = "Storage IO", value = storageIo, icon = Icons.Rounded.Storage, color = Color(0xFFFFDE00), modifier = Modifier.weight(1f))
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -181,7 +181,7 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
-                                .background(VaultTheme.BgDeep, RoundedCornerShape(10.dp)),
+                                .background(VaultTheme.BgDeep, RoundedCornerShape(2.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(invite.role.take(1), color = VaultTheme.TextPrimary, fontWeight = FontWeight.Bold, fontFamily = InterFontFamily)
@@ -284,7 +284,7 @@ fun SettingsScreen(viewModel: RemoteVaultViewModel) {
                 .fillMaxWidth()
                 .height(56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = VaultTheme.AccentRed.copy(alpha = 0.12f)),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(2.dp)
         ) {
             Icon(Icons.Rounded.Logout, contentDescription = null, tint = VaultTheme.AccentRed)
             Spacer(modifier = Modifier.width(8.dp))
@@ -487,7 +487,7 @@ fun SectionHeader(title: String) {
 fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = VaultTheme.BgSurface),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(2.dp),
         modifier = Modifier.fillMaxWidth(),
         border = BorderStroke(1.dp, VaultTheme.BorderDefault)
     ) {
@@ -500,7 +500,7 @@ fun IconBox(icon: ImageVector, color: Color) {
     Box(
         modifier = Modifier
             .size(40.dp)
-            .background(VaultTheme.BgDeep, RoundedCornerShape(10.dp)),
+            .background(VaultTheme.BgDeep, RoundedCornerShape(2.dp)),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
@@ -511,7 +511,7 @@ fun IconBox(icon: ImageVector, color: Color) {
 fun HealthCard(title: String, value: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
     Card(
         colors = CardDefaults.cardColors(containerColor = VaultTheme.BgSurface),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(2.dp),
         border = BorderStroke(1.dp, VaultTheme.BorderDefault),
         modifier = modifier
     ) {

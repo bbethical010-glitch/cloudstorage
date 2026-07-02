@@ -16,7 +16,7 @@ object Borders {
     val Width8 = 8.dp
 
     /** Border Colors */
-    val Color = Color(0xFFE2E8F0) /* Light gray for subtle borders */
+    val Color = Color(0xFF383838) /* Light gray for subtle borders */
     val ColorMuted = Color(0xFFCBD5E1) /* Muted border */
-    val ColorStrong = Color(0xFF64748B) /* Stronger border for emphasis */
+    val ColorStrong = Color(0xFF818181) /* Stronger border for emphasis */
 }

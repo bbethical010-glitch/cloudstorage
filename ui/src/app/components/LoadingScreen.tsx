@@ -23,7 +23,7 @@ export function LoadingScreen({ onComplete }: { onComplete: () => void }) {
   }, [onComplete]);
 
   return (
-    <div className="fixed inset-0 bg-[#0B1220] flex flex-col items-center justify-center z-[100]">
+    <div className="fixed inset-0 bg-[var(--surface-frost-white)] flex flex-col items-center justify-center z-[100]">
       {/* Folder Animation */}
       <div className="relative w-80 h-32 mb-16 flex items-center justify-between px-8">
         {/* Device 1 (Smartphone) */}

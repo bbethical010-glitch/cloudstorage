@@ -83,13 +83,13 @@ export function FileDetails({ file, onClose, onDownload, onShare, onDelete }: Fi
       transition={{ type: "spring", damping: 25, stiffness: 200 }}
       className="fixed inset-0 z-[60] flex items-end justify-center"
     >
-      <div className="absolute inset-0 bg-[#0B1220]/80 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-[var(--surface-frost-white)]/80 backdrop-blur-sm" onClick={onClose} />
       
-      <Card className="w-full max-w-lg bg-[#111827] border-[#374151] rounded-t-[2.5rem] p-8 shadow-2xl relative z-10 max-h-[90vh] overflow-y-auto">
+      <Card className="w-full max-w-lg bg-[var(--surface-frost-white)] border-[#374151] rounded-t-[2.5rem] p-8 shadow-2xl relative z-10 max-h-[90vh] overflow-y-auto">
         <div className="flex justify-between items-start mb-8">
           <div className="w-12 h-1.5 bg-[#1F2937] rounded-full absolute top-4 left-1/2 -translate-x-1/2" />
           <div className="flex items-center gap-4 min-w-0 pr-4">
-            <div className="w-12 h-12 rounded-xl bg-[#0B1220] border border-[#374151] flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-[var(--surface-frost-white)] border border-[#374151] flex items-center justify-center shrink-0">
               <FileText className="w-6 h-6 text-[#9CA3AF]" />
             </div>
             <div className="min-w-0 flex-1">
@@ -111,21 +111,21 @@ export function FileDetails({ file, onClose, onDownload, onShare, onDelete }: Fi
 
         {/* Media Preview Container */}
         {file.type !== "Folder" && (
-          <div className="w-full mb-6 bg-[#0B1220] rounded-[1.5rem] border border-[#374151] overflow-hidden flex items-center justify-center min-h-[220px] relative mt-2 group">
+          <div className="w-full mb-6 bg-[var(--surface-frost-white)] rounded-[1.5rem] border border-[#374151] overflow-hidden flex items-center justify-center min-h-[220px] relative mt-2 group">
              {renderPreview()}
           </div>
         )}
 
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4">
-             <div className="p-4 bg-[#0B1220]/50 border border-[#374151]/50 rounded-2xl">
+             <div className="p-4 bg-[var(--surface-frost-white)]/50 border border-[#374151]/50 rounded-2xl">
                <div className="flex items-center gap-2 text-[#9CA3AF] mb-1">
                  <Calendar className="w-3.5 h-3.5" />
                  <span className="text-[10px] font-bold uppercase tracking-wider">Modified</span>
                </div>
                <p className="text-sm font-medium">{file.modified || "Recently"}</p>
              </div>
-             <div className="p-4 bg-[#0B1220]/50 border border-[#374151]/50 rounded-2xl">
+             <div className="p-4 bg-[var(--surface-frost-white)]/50 border border-[#374151]/50 rounded-2xl">
                <div className="flex items-center gap-2 text-[#9CA3AF] mb-1">
                  <Database className="w-3.5 h-3.5" />
                  <span className="text-[10px] font-bold uppercase tracking-wider">Source</span>
@@ -148,7 +148,7 @@ export function FileDetails({ file, onClose, onDownload, onShare, onDelete }: Fi
                 <Button 
                   onClick={onShare}
                   variant="outline"
-                  className="h-14 border-[#374151] bg-[#111827] rounded-2xl font-bold flex gap-2 hover:bg-[#1F2937]"
+                  className="h-14 border-[#374151] bg-[var(--surface-frost-white)] rounded-2xl font-bold flex gap-2 hover:bg-[#1F2937]"
                 >
                   <Share2 className="w-4 h-4 text-[#A855F7]" />
                   Share
@@ -156,7 +156,7 @@ export function FileDetails({ file, onClose, onDownload, onShare, onDelete }: Fi
                 <Button 
                   onClick={onDelete}
                   variant="outline"
-                  className="h-14 border-[#374151] bg-[#111827] rounded-2xl font-bold flex gap-2 hover:bg-[#1F2937] text-red-500 hover:text-red-400"
+                  className="h-14 border-[#374151] bg-[var(--surface-frost-white)] rounded-2xl font-bold flex gap-2 hover:bg-[#1F2937] text-red-500 hover:text-red-400"
                 >
                   <Trash2 className="w-4 h-4" />
                   Delete

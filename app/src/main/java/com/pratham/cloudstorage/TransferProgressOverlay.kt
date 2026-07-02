@@ -53,7 +53,7 @@ fun TransferProgressOverlay(
 
         Card(
             modifier = Modifier.fillMaxWidth().animateContentSize(spring(stiffness = Spring.StiffnessMedium)),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(2.dp),
             colors = CardDefaults.cardColors(containerColor = VaultTheme.BgSurface),
             elevation = CardDefaults.cardElevation(8.dp)
         ) {

@@ -32,9 +32,9 @@ export function VaultScreen() {
   }
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-[#0B1220] p-4 text-[#E5E7EB]">
+    <div className="flex flex-col items-center justify-center min-h-screen bg-[var(--surface-frost-white)] p-4 text-[#E5E7EB]">
       {!acknowledged ? (
-        <Card className="w-full max-w-md p-8 bg-[#111827]/90 backdrop-blur-xl border-red-900/50 shadow-2xl shadow-red-900/20 rounded-3xl">
+        <Card className="w-full max-w-md p-8 bg-[var(--surface-frost-white)]/90 backdrop-blur-xl border-red-900/50 shadow-2xl shadow-red-900/20 rounded-3xl">
           <h2 className="text-2xl font-bold text-center text-red-500 mb-4 flex items-center justify-center gap-2">
             ⚠️ Critical Warning
           </h2>
@@ -53,7 +53,7 @@ export function VaultScreen() {
           </Button>
         </Card>
       ) : (
-        <Card className="w-full max-w-sm p-8 bg-[#111827]/80 backdrop-blur-xl border-[#1F2937] shadow-2xl rounded-3xl">
+        <Card className="w-full max-w-sm p-8 bg-[var(--surface-frost-white)]/80 backdrop-blur-xl border-[#1F2937] shadow-2xl rounded-3xl">
           <h2 className="text-2xl font-bold text-center text-white mb-2">Secure Vault</h2>
           <p className="text-xs text-[#9CA3AF] text-center mb-6">Enter your vault password to continue.</p>
           <form onSubmit={handleUnlock} className="space-y-4">
@@ -62,7 +62,7 @@ export function VaultScreen() {
               placeholder="Vault Password" 
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="bg-[#0B1220] border-[#374151] text-white h-12 rounded-xl"
+              className="bg-[var(--surface-frost-white)] border-[#374151] text-white h-12 rounded-xl"
             />
             <Button type="submit" className="w-full h-12 bg-blue-600 hover:bg-blue-700 font-bold rounded-xl text-white">
               Unlock Vault

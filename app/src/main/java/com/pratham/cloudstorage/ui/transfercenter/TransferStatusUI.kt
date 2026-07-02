@@ -34,7 +34,7 @@ fun TransferStatusUI(
             .padding(8.dp)
             .background(
                 if (isActive) Color(0xFFE3F2FD) else Color.Transparent,
-                RoundedCornerShape(8.dp)
+                RoundedCornerShape(2.dp)
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {

@@ -38,7 +38,7 @@ fun StorageSelectionGate(
             modifier = Modifier
                 .fillMaxWidth(0.88f)
                 .padding(16.dp),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(2.dp),
             colors = CardDefaults.cardColors(
                 containerColor = VaultTheme.BgSurface
             ),
@@ -57,7 +57,7 @@ fun StorageSelectionGate(
                         .size(76.dp)
                         .background(
                             VaultTheme.AccentBlue.copy(alpha = 0.12f),
-                            RoundedCornerShape(22.dp)
+                            RoundedCornerShape(2.dp)
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -100,7 +100,7 @@ fun StorageSelectionGate(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(2.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = VaultTheme.AccentBlue,
                         contentColor = androidx.compose.ui.graphics.Color.White

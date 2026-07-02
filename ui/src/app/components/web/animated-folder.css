@@ -33,7 +33,7 @@
   width: 100%;
   height: 100%;
   transform-origin: top;
-  border-radius: 4px;
+  border-radius: 2px;
   border-top-left-radius: 0;
   transition: all 0.3s ease;
   position: relative;
@@ -83,7 +83,7 @@
   background: linear-gradient(to top, var(--folder-color-dark), var(--folder-color));
   width: 100%;
   height: 98%;
-  border-radius: 4px;
+  border-radius: 2px;
   border-top-right-radius: 0;
   transition: all 0.3s ease;
   transform-origin: bottom;
@@ -117,7 +117,7 @@
 
 /* Hover Animations */
 .folder-3d-wrapper:hover .work-5 {
-  box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+  box-shadow: rgb(56, 56, 56) -6px 6px 0px 0px;
 }
 
 .folder-3d-wrapper:hover .work-4 { transform: rotateX(-20deg); }

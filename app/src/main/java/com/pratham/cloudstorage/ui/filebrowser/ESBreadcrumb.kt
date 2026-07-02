@@ -48,7 +48,7 @@ fun ESBreadcrumb(
                         .padding(vertical = 4.dp, horizontal = 8.dp)
                         .background(
                             color = Color(0xFFF8F9FA), // Light gray background
-                            shape = RoundedCornerShape(4.dp)
+                            shape = RoundedCornerShape(2.dp)
                         )
                 ) {
                     Text(

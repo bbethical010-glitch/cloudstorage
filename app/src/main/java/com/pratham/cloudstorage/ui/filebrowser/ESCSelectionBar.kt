@@ -53,7 +53,7 @@ fun ESCSelectionBar(
             )
             .border(
                 width = 1.dp,
-                color = Color(0xFFE2E8F0),
+                color = Color(0xFF383838),
                 shape = RectangleShape
             )
     ) {

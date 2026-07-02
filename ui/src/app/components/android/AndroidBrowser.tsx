@@ -280,7 +280,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
   const pathParts = currentPath ? currentPath.split('/') : [];
 
   return (
-    <div className="min-h-screen bg-[#0B1220] text-[#E5E7EB] pb-32">
+    <div className="min-h-screen bg-[var(--surface-frost-white)] text-[#E5E7EB] pb-32">
       {/* Header */}
       <div className="px-6 pt-10 pb-4">
         <div className="flex items-center justify-between mb-6">
@@ -340,14 +340,14 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
                 placeholder="Search files..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-12 bg-[#111827] border-[#374151] rounded-2xl px-5 focus:ring-[#2563EB]"
+                className="h-12 bg-[var(--surface-frost-white)] border-[#374151] rounded-2xl px-5 focus:ring-[#2563EB]"
               />
             </motion.div>
           )}
         </AnimatePresence>
 
         {/* Path Bar Component */}
-        <div className="flex items-center gap-2 px-4 py-3 bg-[#111827] border border-[#374151] rounded-2xl mb-2 overflow-x-auto scrollbar-hide">
+        <div className="flex items-center gap-2 px-4 py-3 bg-[var(--surface-frost-white)] border border-[#374151] rounded-2xl mb-2 overflow-x-auto scrollbar-hide">
           <HardDrive
             className="w-4 h-4 text-[#2563EB] shrink-0 cursor-pointer"
             onClick={() => setCurrentPath("/")}
@@ -381,7 +381,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
       <div className="px-6 space-y-3">
         {!isOnline && (
           <div className="py-20 flex flex-col items-center justify-center text-center px-10">
-            <div className="w-20 h-20 bg-[#111827] border border-[#374151] rounded-full flex items-center justify-center mb-6 shadow-inner">
+            <div className="w-20 h-20 bg-[var(--surface-frost-white)] border border-[#374151] rounded-full flex items-center justify-center mb-6 shadow-inner">
               <AlertCircle className="w-10 h-10 text-[#374151]" />
             </div>
             <h3 className="text-xl font-bold">Platform Disconnected</h3>
@@ -397,7 +397,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
         {isOnline && loading && files.length === 0 && (
           <div className="space-y-3 mt-4">
             {[1, 2, 3, 4, 5].map(i => (
-              <div key={i} className="bg-[#111827] border border-[#374151] p-4 flex items-center gap-4 rounded-2xl animate-pulse">
+              <div key={i} className="bg-[var(--surface-frost-white)] border border-[#374151] p-4 flex items-center gap-4 rounded-2xl animate-pulse">
                 <div className="w-14 h-14 rounded-2xl bg-[#1F2937]" />
                 <div className="flex-1 space-y-2">
                   <div className="h-4 bg-[#1F2937] rounded w-2/3" />
@@ -410,7 +410,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
 
         {isOnline && filteredFiles.length === 0 && !loading && (
           <div className="py-20 flex flex-col items-center justify-center text-center">
-            <div className="w-24 h-24 bg-[#111827] rounded-[2rem] flex items-center justify-center border border-[#374151] mb-6 shadow-inner">
+            <div className="w-24 h-24 bg-[var(--surface-frost-white)] rounded-[2rem] flex items-center justify-center border border-[#374151] mb-6 shadow-inner">
               <FolderOpen className="w-10 h-10 text-[#374151]" />
             </div>
             <h3 className="text-lg font-bold">This folder is empty</h3>
@@ -445,10 +445,10 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
                 exit={{ opacity: 0, y: 20, scale: 0.8 }}
                 className="flex flex-col gap-3 mb-4 items-end"
               >
-                <Button onClick={handleUploadFileClick} className="h-12 px-5 rounded-full bg-[#111827] border border-[#374151] shadow-xl text-sm font-medium hover:bg-[#1F2937] flex gap-3">
+                <Button onClick={handleUploadFileClick} className="h-12 px-5 rounded-full bg-[var(--surface-frost-white)] border border-[#374151] shadow-xl text-sm font-medium hover:bg-[#1F2937] flex gap-3">
                   Upload File <Upload className="w-4 h-4 text-[#2563EB]" />
                 </Button>
-                <Button onClick={handleCreateFolderClick} className="h-12 px-5 rounded-full bg-[#111827] border border-[#374151] shadow-xl text-sm font-medium hover:bg-[#1F2937] flex gap-3">
+                <Button onClick={handleCreateFolderClick} className="h-12 px-5 rounded-full bg-[var(--surface-frost-white)] border border-[#374151] shadow-xl text-sm font-medium hover:bg-[#1F2937] flex gap-3">
                   Create Folder <FolderPlus className="w-4 h-4 text-[#10B981]" />
                 </Button>
               </motion.div>
@@ -471,13 +471,13 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
             initial={{ opacity: 0, y: 50 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 50, scale: 0.9 }}
-            className="fixed bottom-32 left-6 right-6 z-50 p-4 bg-[#111827]/95 backdrop-blur-xl border border-[#374151] rounded-2xl shadow-2xl"
+            className="fixed bottom-32 left-6 right-6 z-50 p-4 bg-[var(--surface-frost-white)]/95 backdrop-blur-xl border border-[#374151] rounded-2xl shadow-2xl"
           >
             <div className="flex justify-between items-center mb-3">
               <span className="text-sm font-bold text-white truncate max-w-[200px]">{uploadProgress.fileName}</span>
               <span className="text-xs text-[#2563EB] font-bold">{uploadProgress.progress}%</span>
             </div>
-            <div className="h-2 w-full bg-[#0B1220] rounded-full overflow-hidden">
+            <div className="h-2 w-full bg-[var(--surface-frost-white)] rounded-full overflow-hidden">
               <motion.div
                 className="h-full bg-gradient-to-r from-[#2563EB] to-[#A855F7]"
                 initial={{ width: 0 }}
@@ -516,7 +516,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
       {/* Create Folder Modal */}
       {showCreateFolder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <Card className="w-full max-w-sm bg-[#111827] border-[#374151] p-6 shadow-2xl">
+          <Card className="w-full max-w-sm bg-[var(--surface-frost-white)] border-[#374151] p-6 shadow-2xl">
             <h3 className="text-xl font-bold text-white mb-4">Create Folder</h3>
             <Input
               value={newFolderName}
@@ -525,7 +525,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
                 setFolderError("");
               }}
               placeholder="Folder name"
-              className="bg-[#0B1220] border-[#374151] text-white"
+              className="bg-[var(--surface-frost-white)] border-[#374151] text-white"
               autoFocus
             />
             {folderError && <p className="text-red-400 text-xs mt-2">{folderError}</p>}

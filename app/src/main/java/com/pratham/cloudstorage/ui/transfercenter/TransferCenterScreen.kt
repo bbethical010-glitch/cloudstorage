@@ -121,7 +121,7 @@ private fun TransferCenterTabs(
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
-            .background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp))
+            .background(Color(0xFFF5F5F5), RoundedCornerShape(2.dp))
     ) {
         TabButton(
             text = "Uploads",
@@ -159,7 +159,7 @@ private fun RowScope.TabButton(
             .clickable { onClick() }
             .background(
                 if (selected) Color(0xFFE3F2FD) else Color.Transparent,
-                RoundedCornerShape(8.dp)
+                RoundedCornerShape(2.dp)
             )
     ) {
         Row(

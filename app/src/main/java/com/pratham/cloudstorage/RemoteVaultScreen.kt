@@ -150,7 +150,7 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
                     modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
                     colors = CardDefaults.cardColors(containerColor = VaultTheme.AccentBlue.copy(alpha = 0.1f)),
                     border = BorderStroke(1.dp, VaultTheme.AccentBlue.copy(alpha = 0.3f)),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(2.dp)
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp).fillMaxWidth(),
@@ -184,7 +184,7 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = VaultTheme.BgSurface),
                 border = BorderStroke(1.dp, VaultTheme.BorderDefault),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(2.dp)
             ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     // SHARE CODE
@@ -291,7 +291,7 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
             AnimatedScaleButton(
                 onClick = { viewModel.connect() },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(2.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = VaultTheme.AccentBlue),
                 enabled = !isConnecting
             ) {
@@ -373,7 +373,7 @@ private fun ConnectScreen(viewModel: RemoteVaultViewModel, state: ConnectionStat
 
 @Composable
 private fun ConnectionStepsCard(activeStep: ConnectionStep) {
-    Card(Modifier.fillMaxWidth().padding(top = 24.dp), colors = CardDefaults.cardColors(containerColor = VaultTheme.BgSurface), shape = RoundedCornerShape(12.dp)) {
+    Card(Modifier.fillMaxWidth().padding(top = 24.dp), colors = CardDefaults.cardColors(containerColor = VaultTheme.BgSurface), shape = RoundedCornerShape(2.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ConnectionStepRow("Signaling", ConnectionStep.SIGNALING, activeStep)
             ConnectionStepRow("ICE Negotiation", ConnectionStep.ICE_NEGOTIATION, activeStep)
@@ -496,7 +496,7 @@ private fun FileExplorerScreen(viewModel: RemoteVaultViewModel, peerInfo: VaultP
             Surface(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 color = VaultTheme.BgSurface,
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                shape = RoundedCornerShape(2.dp),
                 shadowElevation = 8.dp
             ) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -596,9 +596,9 @@ private fun AirdropFileCard(file: RemoteFile, isSelected: Boolean, onClick: () -
         Box(
             Modifier
                 .size(72.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(2.dp))
                 .background(if (isSelected) VaultTheme.AccentBlue.copy(alpha = 0.2f) else c.copy(alpha = 0.1f))
-                .border(if (isSelected) 2.dp else 0.dp, VaultTheme.AccentBlue, RoundedCornerShape(16.dp)),
+                .border(if (isSelected) 2.dp else 0.dp, VaultTheme.AccentBlue, RoundedCornerShape(2.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(fileIcon(file), null, tint = c, modifier = Modifier.size(36.dp))
@@ -633,7 +633,7 @@ private fun AirdropFileCard(file: RemoteFile, isSelected: Boolean, onClick: () -
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FileDetailSheet(file: RemoteFile, viewModel: RemoteVaultViewModel, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = VaultTheme.BgSurface, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = VaultTheme.BgSurface, shape = RoundedCornerShape(2.dp)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("====", color = VaultTheme.TextHint)
             Spacer(Modifier.height(16.dp))
@@ -643,7 +643,7 @@ private fun FileDetailSheet(file: RemoteFile, viewModel: RemoteVaultViewModel, o
             Text("${fmtSize(file.size)} · ${file.name.substringAfterLast(".", "").uppercase()} · ${fmtTime(file.lastModified)}", fontSize = 13.sp, color = VaultTheme.TextMuted, fontFamily = com.pratham.cloudstorage.ui.theme.InterFontFamily)
             
             Spacer(Modifier.height(24.dp))
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = VaultTheme.BgCard), shape = RoundedCornerShape(8.dp)) {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = VaultTheme.BgCard), shape = RoundedCornerShape(2.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     MetaRow("PATH", file.path)
                     MetaRow("SIZE", fmtSize(file.size))
@@ -813,7 +813,7 @@ private fun ShareQRCodeDialog(shareCode: String, username: String, password: Str
                 Text("Scan this QR Code to connect instantly.", fontSize = 14.sp, color = VaultTheme.TextMuted, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(24.dp))
                 if (qrBitmap != null) {
-                    Box(modifier = Modifier.background(Color.White, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                    Box(modifier = Modifier.background(Color.White, RoundedCornerShape(2.dp)).padding(12.dp)) {
                         Image(
                             bitmap = qrBitmap!!,
                             contentDescription = "QR Code",

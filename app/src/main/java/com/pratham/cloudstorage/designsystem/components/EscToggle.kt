@@ -69,12 +69,12 @@ fun EscSwitch(
                 .align(alignment = Alignment.Center)
                 .background(
                     color = trackColor,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(2.dp)
                 )
                 .border(
                     width = 1.dp,
                     color = strokeColor,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(2.dp)
                 )
         ) {
             // Thumb
@@ -129,12 +129,12 @@ fun EscCheckbox(
                 .size(size)
                 .background(
                     color = backgroundColor,
-                    shape = RoundedCornerShape(4.dp)
+                    shape = RoundedCornerShape(2.dp)
                 )
                 .border(
                     width = 1.dp,
                     color = borderColor,
-                    shape = RoundedCornerShape(4.dp)
+                    shape = RoundedCornerShape(2.dp)
                 )
         ) {
             // Checkmark icon

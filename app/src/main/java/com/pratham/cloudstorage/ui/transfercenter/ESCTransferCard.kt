@@ -61,7 +61,7 @@ fun ESCTransferCard(
     val borderColor = if (isSelected) {
         DesignColor.Primary
     } else {
-        Color(0xFFE2E8F0) // Border color from design system
+        Color(0xFF383838) // Border color from design system
     }
 
     // Card content padding
@@ -73,12 +73,12 @@ fun ESCTransferCard(
             .padding(horizontal = contentPadding, vertical = (if (isSelected) Spacing.`1` else 0.dp))
             .background(
                 color = cardColor,
-                shape = RoundedCornerShape(4.dp)
+                shape = RoundedCornerShape(2.dp)
             )
             .border(
                 width = if (isSelected) 2.dp else 0.dp,
                 color = borderColor,
-                shape = RoundedCornerShape(4.dp)
+                shape = RoundedCornerShape(2.dp)
             )
             .clickable { onDetailClick() },
         elevation = 0, // Neo-brutalist: no elevation, use border and shadow instead
@@ -96,7 +96,7 @@ fun ESCTransferCard(
                     .size(48.dp)
                     .background(
                         color = Color(0xFF6FC2FF).copy(alpha = 0.1f), // Primary tint, very light
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(2.dp)
                     )
             ) {
                 Icon(
@@ -149,7 +149,7 @@ fun ESCTransferCard(
                             .height(2.dp)
                             .background(
                             color = Color(0xFFE0E0E0),
-                            shape = RoundedCornerShape(1.dp)
+                            shape = RoundedCornerShape(2.dp)
                         )
                     ) {
                         // Progress fill
@@ -159,7 +159,7 @@ fun ESCTransferCard(
                                 .height(2.dp)
                                 .background(
                                     color = if (isUpload) Color(0xFF2196F3) else Color(0xFF4CAF50),
-                                    shape = RoundedCornerShape(1.dp)
+                                    shape = RoundedCornerShape(2.dp)
                                 )
                         )
                     }
@@ -302,12 +302,12 @@ fun ESCTransferHistoryItem(
             .padding(vertical = Spacing.`2`, horizontal = 0.dp)
             .background(
                 color = bgColor,
-                shape = RoundedCornerShape(4.dp)
+                shape = RoundedCornerShape(2.dp)
             )
             .border(
                 width = 1.dp,
                 color = borderColor,
-                shape = RoundedCornerShape(4.dp)
+                shape = RoundedCornerShape(2.dp)
             ),
         elevation = 0
     ) {

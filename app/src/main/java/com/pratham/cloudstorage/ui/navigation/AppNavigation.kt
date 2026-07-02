@@ -45,7 +45,19 @@ fun AppNavigation(
         // Onboarding flow
         composable("welcome") { WelcomeScreen(onNavigateTo = { navController.navigate("storage_selection") }) }
         composable("storage_selection") { StorageSelectionScreen(onStorageSelected = { navController.navigate("permissions") }) }
-        composable("permissions") { PermissionScreen(onPermissionsGranted = { navController.navigate("relay_setup") }) }
+        composable("permissions") { 
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val prefs = context.getSharedPreferences("app_config", android.content.Context.MODE_PRIVATE)
+            PermissionScreen(
+                onPermissionsGranted = { navController.navigate("relay_setup") },
+                onSkip = {
+                    prefs.edit().putBoolean("permissions_skipped", true).apply()
+                    navController.navigate("relay_setup") {
+                        popUpTo("permissions") { inclusive = true }
+                    }
+                }
+            ) 
+        }
         composable("relay_setup") { RelaySetupScreen(onSetupComplete = { navController.navigate("main") }) }
 
         // Main app (after onboarding is complete)

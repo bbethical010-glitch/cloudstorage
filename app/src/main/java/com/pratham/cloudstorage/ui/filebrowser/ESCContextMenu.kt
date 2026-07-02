@@ -58,12 +58,12 @@ fun ESCContextMenu(
                     .height((56 * actions.size + 12).dp) // 56dp per item + 12dp padding
                     .background(
                         color = Color.White,
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(2.dp)
                     )
                     .border(
                         width = 1.dp,
-                        color = Color(0xFFE2E8F0),
-                        shape = RoundedCornerShape(8.dp)
+                        color = Color(0xFF383838),
+                        shape = RoundedCornerShape(2.dp)
                     )
             ) {
                 LazyColumn(

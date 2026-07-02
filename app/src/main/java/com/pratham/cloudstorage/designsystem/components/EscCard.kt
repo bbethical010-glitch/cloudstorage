@@ -17,6 +17,7 @@ import com.pratham.cloudstorage.designsystem.EsctTheme
 import com.pratham.cloudstorage.designsystem.Radius
 import com.pratham.cloudstorage.designsystem.Spacing
 import com.pratham.cloudstorage.designsystem.Typography
+import com.pratham.cloudstorage.designsystem.neoBrutalistShadow
 
 /**
  * ESC Card Component - Neo-Brutalist Style
@@ -25,7 +26,7 @@ import com.pratham.cloudstorage.designsystem.Typography
 @Composable
 fun EscCard(
     modifier: Modifier = Modifier,
-    elevation: Int = 1, // 0-4, where 0 is flat, 4 is highest elevation (ignored for now)
+    elevation: Int = 1, // 0 is flat, > 0 gives neo-brutalist shadow
     contentPadding: Dp = Spacing.`4`,
     showDivider: Boolean = false,
     dividerColor: Color = DesignColor.Border,
@@ -35,9 +36,13 @@ fun EscCard(
     val cardColor = DesignColor.Surface
     val borderColor = DesignColor.Border
 
-    // For simplicity, we'll just use the background and border for now
-    // TODO: Implement proper neo-brutalist offset shadow later
-    val cardModifier = modifier
+    var baseModifier = modifier
+    
+    if (elevation > 0) {
+        baseModifier = baseModifier.neoBrutalistShadow()
+    }
+    
+    baseModifier = baseModifier
         .background(
             color = cardColor,
             shape = RoundedCornerShape(Radius.MD)
@@ -50,9 +55,9 @@ fun EscCard(
 
     // Handle clickable state
     val clickableModifier = if (onClick != null) {
-        modifier.clickable { onClick() }
+        baseModifier.clickable { onClick() }
     } else {
-        modifier
+        baseModifier
     }
 
     val contentContainer = Column(

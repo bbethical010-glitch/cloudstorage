@@ -8,8 +8,8 @@ import com.pratham.cloudstorage.VaultTheme
 
 // Colors that maintain backward compatibility with existing usage
 // but now derive from our design system tokens
-val DarkBackground get() = if (VaultTheme.isDarkTheme) Color(0xFF0B1220) else DesignColor.Canvas
-val DarkSurface get() = if (VaultTheme.isDarkTheme) Color(0xFF111827) else DesignColor.Surface
+val DarkBackground get() = if (VaultTheme.isDarkTheme) Color(0xFFF4EFEA) else DesignColor.Canvas
+val DarkSurface get() = if (VaultTheme.isDarkTheme) Color(0xFFFFFFFF) else DesignColor.Surface
 val DarkPanel get() = if (VaultTheme.isDarkTheme) Color(0xFF1F2937) else DesignColor.SurfaceMuted
 val DarkDivider get() = if (VaultTheme.isDarkTheme) Color(0xFF374151) else Borders.Color
 

@@ -72,7 +72,7 @@ export function FileTable({
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <input
                 type="checkbox"
-                className="h-3 w-3 rounded border-[#374151] bg-[#0B1220]"
+                className="h-3 w-3 rounded border-[#374151] bg-[var(--surface-frost-white)]"
                 checked={selectedFiles.size > 0 && files.length > 0 && files.every(f => selectedFiles.has(f.id))}
                 onChange={(e) => {
                   if (e.target.checked) {
@@ -124,7 +124,7 @@ export function FileTable({
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <input
                       type="checkbox"
-                      className="h-3 w-3 rounded border-[#374151] bg-[#0B1220]"
+                      className="h-3 w-3 rounded border-[#374151] bg-[var(--surface-frost-white)]"
                       checked={selectedFiles.has(file.id)}
                       onChange={(e) => {
                         const fakeEvent = {
@@ -175,7 +175,7 @@ export function FileTable({
                         <MoreVertical className="w-3.5 h-3.5 text-[#6B7280]" />
                       </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="bg-[#111827] border-[#1F2937] text-[#E5E7EB] w-52" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
+                    <DropdownMenuContent align="end" className="bg-[var(--surface-frost-white)] border-[#1F2937] text-[#E5E7EB] w-52" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                       <DropdownMenuItem className="gap-2 text-xs" onClick={(e: React.MouseEvent) => { e.stopPropagation(); setSelectedFile(file); }}>
                         <Eye className="w-3.5 h-3.5" /> Preview
                       </DropdownMenuItem>

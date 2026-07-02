@@ -1,7 +1,23 @@
 package com.pratham.cloudstorage.designsystem
 
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+fun Modifier.neoBrutalistShadow(
+    offsetX: Dp = (-4).dp,
+    offsetY: Dp = 4.dp,
+    color: Color = Color(0xFF383838)
+): Modifier = this.then(
+    drawBehind {
+        translate(left = offsetX.toPx(), top = offsetY.toPx()) {
+            drawRect(color = color, size = size)
+        }
+    }
+)
 
 /**
  * Easy Storage Cloud Design System Shadows / Elevation

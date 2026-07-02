@@ -23,6 +23,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat.checkSelfPermission
 
 /**
@@ -67,86 +77,79 @@ fun PermissionScreen(
         }
     }
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .background(Color(0xFFF4EFEA)) // cream-paper
     ) {
-        if (allPermissionsGranted || permissionsGranted) {
-            // Permissions already granted
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 32.dp)
+                .align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(32.dp)
+        ) {
+            // Heading
             Text(
-                text = "Permissions Granted",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary
+                text = if (allPermissionsGranted || permissionsGranted) "Permissions Granted" else "Permissions Required",
+                fontSize = 32.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                color = Color(0xFF383838),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
-
+            // Subtitle
             Text(
-                text = "All necessary permissions have been granted. You can now use the app.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                text = if (allPermissionsGranted || permissionsGranted) 
+                    "All necessary permissions have been granted. You can now use the app." 
+                else 
+                    "To access your files and provide the best experience, we need the following permissions:",
+                fontSize = 16.sp,
+                color = Color(0xFF818181),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                lineHeight = 26.sp
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Button(
-                onClick = { onPermissionsGranted() },
-                modifier = Modifier
-                    .width(200.dp)
-                    .height(48.dp)
-            ) {
-                Text(text = "Continue")
-            }
-        } else {
-            // Show permission request UI
-            Text(
-                text = "Permissions Required",
-                style = MaterialTheme.typography.headlineMedium
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = "To access your files and provide the best experience, we need the following permissions:",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Permission explanations
-            Column(
-                modifier = Modifier
-                    .width(280.dp)
-                    .align(Alignment.Start)
-            ) {
-                Text(
-                    text = "• Storage Access: Read and write files to your selected storage location",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Text(
-                    text = "• Notifications: Receive alerts about file transfers and app updates",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            if (!allPermissionsGranted && !permissionsGranted) {
+                // Permission cards — INSIDE this column
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    PermissionCard(
+                        icon = androidx.compose.material.icons.Icons.Rounded.Folder,
+                        title = "Storage Access",
+                        description = "Read and write files to your selected storage location"
+                    )
+                    PermissionCard(
+                        icon = androidx.compose.material.icons.Icons.Rounded.Notifications,
+                        title = "Notifications",
+                        description = "Receive alerts about file transfers and app updates"
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
-
+            // Request button
             Button(
                 onClick = {
-                    isRequesting = true
-                    requestPermissionLauncher.launch(requiredPermissions)
+                    if (allPermissionsGranted || permissionsGranted) {
+                        onPermissionsGranted()
+                    } else {
+                        isRequesting = true
+                        requestPermissionLauncher.launch(requiredPermissions)
+                    }
                 },
                 enabled = !isRequesting,
                 modifier = Modifier
-                    .width(200.dp)
-                    .height(48.dp)
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .offset(x = (-3).dp, y = 3.dp), // hard shadow offset
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF6FC2FF)
+                ),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF383838))
             ) {
                 if (isRequesting) {
                     CircularProgressIndicator(
@@ -155,20 +158,68 @@ fun PermissionScreen(
                     )
                 } else {
                     Text(
-                        text = "Request Permissions",
-                        style = MaterialTheme.typography.labelLarge
+                        text = if (allPermissionsGranted || permissionsGranted) "Continue" else "Request Permissions",
+                        fontSize = 16.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        color = Color(0xFF383838)
                     )
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
+        if (!allPermissionsGranted && !permissionsGranted) {
+            // Skip — bottom center, not bottom-right
             TextButton(
                 onClick = onSkip,
-                modifier = Modifier.align(Alignment.End)
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 32.dp)
             ) {
-                Text(text = "Skip for now")
+                Text(
+                    text = "Skip for now",
+                    fontSize = 14.sp,
+                    color = Color(0xFF6FC2FF),
+                    textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
+                )
             }
+        }
+    }
+}
+
+@Composable
+fun PermissionCard(
+    icon: ImageVector,
+    title: String,
+    description: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFFFFFFFF), RoundedCornerShape(2.dp))
+            .border(1.dp, Color(0xFF383838), RoundedCornerShape(2.dp))
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color(0xFF6FC2FF),
+            modifier = Modifier.size(24.dp)
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF383838)
+            )
+            Text(
+                text = description,
+                fontSize = 13.sp,
+                color = Color(0xFF818181),
+                lineHeight = 20.sp
+            )
         }
     }
 }

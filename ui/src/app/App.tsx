@@ -629,12 +629,12 @@ function Main() {
         )}
 
         {step === "auth" && (
-          <div className="h-full w-full bg-[#0B1220] flex flex-col items-center justify-center p-6 text-[#E5E7EB] relative overflow-hidden">
+          <div className="h-full w-full bg-[var(--surface-frost-white)] flex flex-col items-center justify-center p-6 text-[#E5E7EB] relative overflow-hidden">
             <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-[#2563EB]/20 blur-[120px] rounded-full pointer-events-none" />
             <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-[#A855F7]/20 blur-[120px] rounded-full pointer-events-none" />
             
             <div className="z-10 w-full max-w-sm">
-              <Card className="bg-[#111827]/80 backdrop-blur-xl border-[#1F2937] p-8 shadow-2xl rounded-3xl mx-auto">
+              <Card className="bg-[var(--surface-frost-white)]/80 backdrop-blur-xl border-[#1F2937] p-8 shadow-2xl rounded-3xl mx-auto">
                 <div className="flex justify-center mb-6">
                   <div className="w-16 h-16 bg-[#2563EB] rounded-2xl flex items-center justify-center">
                     <Cloud className="w-8 h-8 text-white" />
@@ -655,7 +655,7 @@ function Main() {
                     placeholder="Username" 
                     value={authUsername} 
                     onChange={e => setAuthUsername(e.target.value)}
-                    className="bg-[#0B1220] border-[#374151] text-white h-12 rounded-xl" 
+                    className="bg-[var(--surface-frost-white)] border-[#374151] text-white h-12 rounded-xl" 
                   />
                   <Input 
                     type="password" 
@@ -663,7 +663,7 @@ function Main() {
                     placeholder="Password" 
                     value={authPassword} 
                     onChange={e => setAuthPassword(e.target.value)}
-                    className="bg-[#0B1220] border-[#374151] text-white h-12 rounded-xl" 
+                    className="bg-[var(--surface-frost-white)] border-[#374151] text-white h-12 rounded-xl" 
                   />
                   {authError && <div className="text-red-400 text-xs font-medium text-center">{authError}</div>}
                   <Button type="submit" className="w-full h-12 bg-[#2563EB] hover:bg-[#1d4ed8] text-white font-bold rounded-xl">

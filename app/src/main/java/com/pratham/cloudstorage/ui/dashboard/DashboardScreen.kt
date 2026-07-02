@@ -87,7 +87,7 @@ fun DashboardScreen(
                             .height(8.dp)
                             .background(
                                 color = Color(0xFFE0E0E0), // Light gray background
-                                shape = RoundedCornerShape(4.dp)
+                                shape = RoundedCornerShape(2.dp)
                             )
                     ) {
                         Box(
@@ -96,7 +96,7 @@ fun DashboardScreen(
                                 .height(8.dp)
                                 .background(
                                     color = Color(0xFF4CAF50), // Green for used
-                                    shape = RoundedCornerShape(4.dp)
+                                    shape = RoundedCornerShape(2.dp)
                                 )
                         )
                     }
@@ -362,7 +362,7 @@ private fun DeviceStatusItem(device: DeviceStatus) {
                 .size(8.dp)
                 .background(
                     color = if (device.isOnline) Color(0xFF4CAF50) else Color(0xFFBDBDBD),
-                    shape = RoundedCornerShape(4.dp)
+                    shape = RoundedCornerShape(2.dp)
                 )
         )
         Spacer(modifier = Modifier.width(8.dp))

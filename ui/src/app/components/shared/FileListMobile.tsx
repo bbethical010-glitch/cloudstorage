@@ -34,9 +34,9 @@ export function FileListMobile({
           whileTap={{ scale: 0.96 }}
           onClick={() => file.isDirectory ? onNavigateFolder(file.name) : onSelectFile(file)}
         >
-          <div className="bg-[#111827] border border-[#374151] p-3.5 flex items-center justify-between rounded-2xl active:bg-[#1F2937] transition-colors shadow-sm mb-3">
+          <div className="bg-[var(--surface-frost-white)] border border-[#374151] p-3.5 flex items-center justify-between rounded-2xl active:bg-[#1F2937] transition-colors shadow-sm mb-3">
             <div className="flex items-center gap-4 w-full min-w-0">
-              <div className="w-14 h-14 shrink-0 rounded-2xl bg-[#0B1220] flex items-center justify-center border border-[#374151]/50 shadow-inner">
+              <div className="w-14 h-14 shrink-0 rounded-2xl bg-[var(--surface-frost-white)] flex items-center justify-center border border-[#374151]/50 shadow-inner">
                 {getFileIcon(file)}
               </div>
               <div className="min-w-0 flex-1">

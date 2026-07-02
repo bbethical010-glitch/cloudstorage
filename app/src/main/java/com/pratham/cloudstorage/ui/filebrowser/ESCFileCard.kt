@@ -67,7 +67,7 @@ fun ESCFileCard(
     val borderColor = if (isSelected) {
         DesignColor.Primary
     } else {
-        Color(0xFFE2E8F0) // Border color from design system
+        Color(0xFF383838) // Border color from design system
     }
 
     // Card content padding
@@ -78,12 +78,12 @@ fun ESCFileCard(
             .padding(horizontal = contentPadding, vertical = (if (isSelected) Spacing.`1` else 0.dp))
             .background(
                 color = cardColor,
-                shape = RoundedCornerShape(4.dp)
+                shape = RoundedCornerShape(2.dp)
             )
             .border(
                 width = if (isSelected) 2.dp else 0.dp,
                 color = borderColor,
-                shape = RoundedCornerShape(4.dp)
+                shape = RoundedCornerShape(2.dp)
             )
             .clickable { onClick() },
         elevation = 0, // Neo-brutalist: no elevation, use border and shadow instead
@@ -101,7 +101,7 @@ fun ESCFileCard(
                     .size(48.dp)
                     .background(
                         color = fileColor.copy(alpha = 0.1f),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(2.dp)
                     )
             ) {
                 Icon(
