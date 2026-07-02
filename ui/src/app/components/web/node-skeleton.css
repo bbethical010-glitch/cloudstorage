@@ -52,7 +52,7 @@
 .node-carousel-card svg {
   width: 40px;
   height: 40px;
-  color: #2563EB;
+  color: #6fc2ff;
 }
 
 .node-carousel-card .node-label {
@@ -87,7 +87,7 @@
 .card-accent-border {
   position: absolute;
   inset: 0px;
-  border: 2px solid #2563EB;
+  border: 2px solid #6fc2ff;
   opacity: 0;
   transform: rotate(5deg);
   transition: all 0.5s ease-in-out;
@@ -108,7 +108,7 @@
   font-size: 7px;
   font-weight: 800;
   text-transform: uppercase;
-  color: #2563EB;
+  color: #6fc2ff;
   letter-spacing: 4px;
   opacity: 0.8;
 }
@@ -121,7 +121,7 @@
   font-size: 8px;
   text-transform: uppercase;
   padding: 2px 10px;
-  color: #2563EB;
+  color: #6fc2ff;
   background: #ffffff;
   opacity: 0;
   letter-spacing: 6px;
@@ -145,7 +145,7 @@
 .main-logo-icon {
   width: 48px;
   height: 48px;
-  color: #2563EB;
+  color: #6fc2ff;
   filter: drop-shadow(0 0 10px rgba(37, 99, 235, 0.4));
   transition: all 1s ease-in-out;
 }
@@ -155,7 +155,7 @@
 }
 
 .status-detail-text {
-  color: #2563EB;
+  color: #6fc2ff;
   font-size: 11px;
   font-weight: 600;
   opacity: 0;
@@ -174,8 +174,8 @@
   position: absolute;
   width: 60px;
   height: 60px;
-  border: 2px solid #2563EB;
-  border-radius: 50%;
+  border: 2px solid #6fc2ff;
+  border-radius: 2px;
   opacity: 0;
   animation: logo-pulse 2s infinite ease-out;
 }

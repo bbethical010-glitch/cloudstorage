@@ -66,7 +66,7 @@
 .work-4, .work-3, .work-2 {
   position: absolute;
   inset: 1px;
-  border-radius: 3px;
+  border-radius: 2px;
   transition: all 0.3s ease;
   transform-origin: bottom;
   pointer-events: none;

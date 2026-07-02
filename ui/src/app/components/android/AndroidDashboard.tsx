@@ -291,7 +291,7 @@ export function AndroidDashboard() {
               {(appState?.node?.connectedPeers?.length || 0) > 0 ? (
                 <div className="flex flex-col gap-3">
                   {appState?.node?.connectedPeers?.map((peer, index) => {
-                    const colors = ['#3B82F6', '#A855F7', '#10B981', '#F59E0B', '#EF4444', '#EC4899'];
+                    const colors = ['#6fc2ff', '#A855F7', '#38c1b0', '#ffde00', '#f38e84', '#EC4899'];
                     const avatarColor = colors[index % colors.length];
                     const connectedMs = Date.now() - peer.connectedAt;
                     const connectedMin = Math.floor(connectedMs / 60000);

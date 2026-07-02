@@ -139,7 +139,7 @@ export function FileDetails({ file, onClose, onDownload, onShare, onDelete }: Fi
           <div className="space-y-3">
              <Button 
                onClick={onDownload}
-               className="w-full h-14 bg-[#2563EB] hover:bg-[#1d4ed8] rounded-2xl text-lg font-bold flex gap-3"
+               className="w-full h-14 bg-[#6fc2ff] hover:bg-[#1d4ed8] rounded-2xl text-lg font-bold flex gap-3"
              >
                <Download className="w-5 h-5" />
                Download File

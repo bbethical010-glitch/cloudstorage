@@ -163,7 +163,7 @@ export function FileTable({
                           setDeleteCandidate(file);
                         }}
                       >
-                        <Trash2 className="w-3.5 h-3.5 text-[#EF4444]" />
+                        <Trash2 className="w-3.5 h-3.5 text-[#f38e84]" />
                       </button>
                     )}
                   </div>
@@ -206,7 +206,7 @@ export function FileTable({
 
                           {/* Delete */}
                           <DropdownMenuItem
-                            className="gap-2 text-xs text-[#EF4444]"
+                            className="gap-2 text-xs text-[#f38e84]"
                             onClick={(e: React.MouseEvent) => {
                               e.stopPropagation();
                               setDeleteCandidate(file);

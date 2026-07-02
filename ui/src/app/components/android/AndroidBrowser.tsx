@@ -115,7 +115,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
   const files: FileNode[] = filesData || [];
 
   const getFileIcon = (file: any) => {
-    if (file.isDirectory) return <Folder className="w-6 h-6 text-[#2563EB]" />;
+    if (file.isDirectory) return <Folder className="w-6 h-6 text-[#6fc2ff]" />;
     const ext = file.name.split('.').pop()?.toLowerCase();
 
     if (['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext))
@@ -302,8 +302,8 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
             )}
             {isOnline && (
               <div className="flex items-center gap-1 justify-center mt-0.5">
-                <div className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
-                <span className="text-[10px] text-[#22C55E] font-bold uppercase tracking-widest">Connected</span>
+                <div className="w-1.5 h-1.5 rounded-full bg-[#38c1b0]" />
+                <span className="text-[10px] text-[#38c1b0] font-bold uppercase tracking-widest">Connected</span>
               </div>
             )}
           </div>
@@ -321,7 +321,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
               variant="ghost"
               size="icon"
               onClick={() => setShowSearch(!showSearch)}
-              className={`rounded-full hover:bg-[#1F2937] ${showSearch ? 'text-[#2563EB]' : ''}`}
+              className={`rounded-full hover:bg-[#1F2937] ${showSearch ? 'text-[#6fc2ff]' : ''}`}
             >
               <Search className="w-5 h-5" />
             </Button>
@@ -340,7 +340,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
                 placeholder="Search files..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-12 bg-[var(--surface-frost-white)] border-[#374151] rounded-2xl px-5 focus:ring-[#2563EB]"
+                className="h-12 bg-[var(--surface-frost-white)] border-[#374151] rounded-2xl px-5 focus:ring-[#6fc2ff]"
               />
             </motion.div>
           )}
@@ -349,7 +349,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
         {/* Path Bar Component */}
         <div className="flex items-center gap-2 px-4 py-3 bg-[var(--surface-frost-white)] border border-[#374151] rounded-2xl mb-2 overflow-x-auto scrollbar-hide">
           <HardDrive
-            className="w-4 h-4 text-[#2563EB] shrink-0 cursor-pointer"
+            className="w-4 h-4 text-[#6fc2ff] shrink-0 cursor-pointer"
             onClick={() => setCurrentPath("/")}
           />
           <div className="flex items-center gap-1 text-[11px] font-bold text-[#9CA3AF] whitespace-nowrap">
@@ -363,7 +363,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
               <React.Fragment key={idx}>
                 <ChevronRight className="w-3 h-3 text-[#4B5563] shrink-0" />
                 <span
-                  className={`cursor-pointer hover:text-white transition-colors ${idx === pathParts.length - 1 ? 'text-[#2563EB]' : ''}`}
+                  className={`cursor-pointer hover:text-white transition-colors ${idx === pathParts.length - 1 ? 'text-[#6fc2ff]' : ''}`}
                   onClick={() => {
                     const newPath = pathParts.slice(0, idx + 1).join('/');
                     setCurrentPath(newPath);
@@ -446,10 +446,10 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
                 className="flex flex-col gap-3 mb-4 items-end"
               >
                 <Button onClick={handleUploadFileClick} className="h-12 px-5 rounded-full bg-[var(--surface-frost-white)] border border-[#374151] shadow-xl text-sm font-medium hover:bg-[#1F2937] flex gap-3">
-                  Upload File <Upload className="w-4 h-4 text-[#2563EB]" />
+                  Upload File <Upload className="w-4 h-4 text-[#6fc2ff]" />
                 </Button>
                 <Button onClick={handleCreateFolderClick} className="h-12 px-5 rounded-full bg-[var(--surface-frost-white)] border border-[#374151] shadow-xl text-sm font-medium hover:bg-[#1F2937] flex gap-3">
-                  Create Folder <FolderPlus className="w-4 h-4 text-[#10B981]" />
+                  Create Folder <FolderPlus className="w-4 h-4 text-[#38c1b0]" />
                 </Button>
               </motion.div>
             )}
@@ -457,7 +457,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
 
           <Button
             onClick={() => setIsFabOpen(!isFabOpen)}
-            className={`w-16 h-16 rounded-[2rem] shadow-2xl shadow-blue-500/30 text-white flex items-center justify-center active:scale-95 transition-all duration-200 ${isFabOpen ? 'bg-[#1F2937] rotate-45' : 'bg-gradient-to-br from-[#2563EB] to-[#A855F7]'}`}
+            className={`w-16 h-16 rounded-[2rem] shadow-2xl shadow-blue-500/30 text-white flex items-center justify-center active:scale-95 transition-all duration-200 ${isFabOpen ? 'bg-[#1F2937] rotate-45' : 'bg-gradient-to-br from-[#6fc2ff] to-[#A855F7]'}`}
           >
             <Plus className="w-8 h-8" />
           </Button>
@@ -475,11 +475,11 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
           >
             <div className="flex justify-between items-center mb-3">
               <span className="text-sm font-bold text-white truncate max-w-[200px]">{uploadProgress.fileName}</span>
-              <span className="text-xs text-[#2563EB] font-bold">{uploadProgress.progress}%</span>
+              <span className="text-xs text-[#6fc2ff] font-bold">{uploadProgress.progress}%</span>
             </div>
             <div className="h-2 w-full bg-[var(--surface-frost-white)] rounded-full overflow-hidden">
               <motion.div
-                className="h-full bg-gradient-to-r from-[#2563EB] to-[#A855F7]"
+                className="h-full bg-gradient-to-r from-[#6fc2ff] to-[#A855F7]"
                 initial={{ width: 0 }}
                 animate={{ width: `${uploadProgress.progress}%` }}
               />

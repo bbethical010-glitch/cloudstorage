@@ -912,7 +912,7 @@
   align-items: center;
   gap: var(--spacing-6);
   padding: var(--spacing-6) var(--spacing-12);
-  border-radius: 999px;
+  border-radius: 2px;
   border: var(--spacing-1) solid transparent;
   font-size: var(--text-10);
   font-weight: 700;
@@ -925,7 +925,7 @@
 .node-status-indicator .status-dot {
   width: var(--spacing-6);
   height: var(--spacing-6);
-  border-radius: 999px;
+  border-radius: 2px;
   background: currentColor;
 }
 
@@ -992,7 +992,7 @@
   inset: 0;
   z-index: 50;
   background: rgba(111, 194, 255, 0.08);
-  backdrop-filter: blur(var(--spacing-4));
+  
   border: var(--spacing-2) dashed var(--color-sky-crayon);
   margin: var(--spacing-12);
   border-radius: var(--spacing-16);
@@ -1012,7 +1012,7 @@
   inset: 0;
   z-index: 60;
   background: rgba(11, 14, 22, 0.95);
-  backdrop-filter: blur(var(--spacing-12));
+  
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1168,7 +1168,7 @@
   inset: 0;
   z-index: 90;
   background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(var(--spacing-4));
+  
 }
 
 .mobile-menu-drawer {
