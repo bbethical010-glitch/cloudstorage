@@ -56,11 +56,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Transfer Center Activity -->
-        <activity
-            android:name=".ui.transfercenter.TransferCenterActivity"
-            android:exported="false"
-            android:theme="@style/Theme.AndroidCloudStorage" />
 
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"

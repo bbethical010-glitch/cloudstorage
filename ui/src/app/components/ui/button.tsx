@@ -9,7 +9,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-[var(--color-sky-crayon)] text-[var(--color-frost-white)] hover:bg-[var(--color-sky-crayon)]/90 focus-visible:border-[var(--color-charcoal-ink)] focus-visible:ring-[var(--color-charcoal-ink)]/20",
+        default: "bg-[var(--color-sky-crayon)] text-[var(--color-charcoal-ink)] font-bold hover:bg-[var(--color-sky-crayon)]/90 focus-visible:border-[var(--color-charcoal-ink)] focus-visible:ring-[var(--color-charcoal-ink)]/20",
         destructive:
           "bg-[var(--color-coral-sketch)] text-[var(--color-frost-white)] hover:bg-[var(--color-coral-sketch)]/90 focus-visible:ring-[var(--color-coral-sketch)]/20",
         outline:

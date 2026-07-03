@@ -589,7 +589,7 @@ export function PreviewModal({
 
             <div className="pt-8 space-y-3 pb-4">
               <Button
-                className="w-full bg-[var(--color-sky-crayon)] hover:bg-[var(--color-sky-crayon)]/80 h-11 rounded-xl gap-2 font-bold text-[var(--color-frost-white)] shadow-lg shadow-[var(--color-sky-crayon)]/10 active:scale-95 transition-all"
+                className="w-full bg-[var(--color-sky-crayon)] hover:bg-[var(--color-sky-crayon)]/80 h-11 rounded-xl gap-2 font-bold text-[var(--color-charcoal-ink)] shadow-lg shadow-[var(--color-sky-crayon)]/10 active:scale-95 transition-all"
                 onClick={handleDownload}
               >
                 <Download className="w-4 h-4" /> Download

@@ -498,8 +498,8 @@
 }
 
 .col-name { width: auto; padding-left: var(--spacing-5); text-align: left; }
-.col-size { width: var(--spacing-112) !important; text-align: right !important; }
-.col-modified { width: var(--spacing-176) !important; text-align: right !important; padding-right: var(--spacing-5) !important; }
+.col-size { width: 120px !important; text-align: right !important; }
+.col-modified { width: 160px !important; text-align: right !important; padding-right: var(--spacing-5) !important; }
 
 /* File rows */
 .file-row {
@@ -530,8 +530,8 @@
 }
 
 .file-row td.col-size {
-  width: var(--spacing-100);
-  text-align: right;
+  width: 120px !important;
+  text-align: right !important;
   white-space: nowrap;
   font-size: var(--text-caption);
   font-family: 'SF Mono', 'Fira Code', monospace;
@@ -539,13 +539,13 @@
 }
 
 .file-row td.col-modified {
-  width: var(--spacing-144);
-  text-align: right;
+  width: 160px !important;
+  text-align: right !important;
   white-space: nowrap;
   font-size: var(--text-caption);
   font-family: 'SF Mono', 'Fira Code', monospace;
   color: var(--color-pencil-gray);
-  padding-right: var(--spacing-7);
+  padding-right: var(--spacing-5) !important;
 }
 
 .file-name-cell {
@@ -642,6 +642,7 @@
 }
 
 .file-grid-item {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1398,10 +1399,15 @@
   padding: var(--spacing-14) var(--spacing-16);
   border-radius: var(--spacing-12);
   box-shadow: 0 var(--spacing-20) var(--spacing-50) rgba(0, 0, 0, 0.5);
-  z-index: 100;
+  z-index: 120;
   display: flex;
   align-items: center;
   gap: var(--spacing-12);
+  transition: bottom 0.2s ease-in-out;
+}
+
+.web-console-root.has-bulk-selection .upload-toast {
+  bottom: 88px;
 }
 
 .upload-toast.success { border-color: rgba(16, 185, 129, 0.4); }

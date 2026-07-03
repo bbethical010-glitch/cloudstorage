@@ -35,7 +35,7 @@ export function NodeOfflineOverlay({ onRetry, statusState }: NodeOfflineOverlayP
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[200] flex flex-col items-center justify-center bg-black/95 backdrop-blur-xl p-6"
+      className="fixed inset-0 z-[200] flex flex-col items-center justify-center bg-[var(--color-cream-paper)] backdrop-blur-xl p-6 overflow-y-auto max-w-full"
     >
       <div className="relative flex items-center justify-center mb-8">
         <div className="absolute inset-0 bg-[var(--color-coral-sketch)]/20 blur-3xl rounded-full" />
@@ -48,7 +48,7 @@ export function NodeOfflineOverlay({ onRetry, statusState }: NodeOfflineOverlayP
         {title}
       </h1>
 
-      <p className="text-[var(--color-pencil-gray)] text-center max-w-md leading-relaxed mb-8">
+      <p className="text-[var(--color-charcoal-ink)]/80 text-center max-w-md leading-relaxed mb-8">
         {message}
       </p>
 

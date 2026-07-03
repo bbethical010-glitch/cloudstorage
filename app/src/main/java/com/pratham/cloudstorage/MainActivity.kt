@@ -1,18 +1,14 @@
 package com.pratham.cloudstorage
 
 import android.app.Activity
-import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.AdSize
-import com.google.android.gms.ads.AdView
-import com.google.android.gms.ads.MobileAds
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
-import android.os.Bundle
 import android.os.Build
+import android.os.Bundle
 import android.widget.Toast
 import android.webkit.WebChromeClient
 import android.webkit.ValueCallback
@@ -25,121 +21,26 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
-import android.Manifest
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.DeviceHub
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Text
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.graphics.Color
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
-import com.pratham.cloudstorage.ui.theme.CloudStorageTheme
-import com.pratham.cloudstorage.ui.theme.DarkBackground
-import com.pratham.cloudstorage.ui.theme.DarkSurface
-import com.pratham.cloudstorage.ui.theme.DarkDivider
-import com.pratham.cloudstorage.ui.theme.PrimaryBlue
-import com.pratham.cloudstorage.ui.theme.TextSecondary
-import com.pratham.cloudstorage.ui.theme.TextPrimary
-import com.pratham.cloudstorage.ui.theme.SuccessGreen
-import com.pratham.cloudstorage.ui.theme.HighlightPurple
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.AlertDialog
-import androidx.lifecycle.viewmodel.compose.viewModel
-
-import androidx.compose.ui.draw.clip
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import android.Manifest
 import android.webkit.JavascriptInterface
-import org.json.JSONObject
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.net.HttpURLConnection
 import java.net.URL
-import androidx.compose.foundation.clickable
-
 
 class MainActivity : ComponentActivity() {
 
@@ -148,22 +49,19 @@ class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
 
-    private var selectedUri by mutableStateOf<Uri?>(null)
-    private var shareCode by mutableStateOf("")
-    private var relayBaseUrl by mutableStateOf("")
-    private var isNodeRunning by mutableStateOf(false)
-    private var tunnelStatus by mutableStateOf(TunnelStatus.Offline.name)
-    private var showPasswordSetup by mutableStateOf(false)
-    private var showShareRoleSheet by mutableStateOf(false)
-    private var isWebAppReady by mutableStateOf(false)
-    
+    private var selectedUri: Uri? = null
+    private var shareCode = ""
+    private var relayBaseUrl = ""
+    private var isNodeRunning = false
+    private var tunnelStatus = TunnelStatus.Offline.name
+    private var isWebAppReady = false
+
     private lateinit var assetLoader: WebViewAssetLoader
 
     private var healthCpu = "0%"
     private var healthMem = "0 MB"
     private var healthPing = "0 ms"
     private var healthIo = "Idle"
-    private var lastRxBytes = 0L
 
     private val selectFolderLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -250,31 +148,12 @@ class MainActivity : ComponentActivity() {
             callback.onReceiveValue(uris.distinct().takeIf { it.isNotEmpty() }?.toTypedArray())
         }
 
-    private fun formatSpeed(bps: Long): String {
-        return when {
-            bps >= 1_048_576 -> "%.1f MB/s".format(bps / 1_048_576.0)
-            bps >= 1024 -> "${bps / 1024} KB/s"
-            else -> "$bps B/s"
-        }
-    }
-
-    private fun formatBytes(bytes: Long): String {
-        val units = listOf("B", "KB", "MB", "GB")
-        var value = bytes.toDouble()
-        var unitIndex = 0
-        while (value >= 1024 && unitIndex < units.size - 1) {
-            value /= 1024
-            unitIndex++
-        }
-        return String.format("%.1f %s", value, units[unitIndex])
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         preferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
         selectedUri = preferences.getString(PREF_SELECTED_URI, null)?.let(Uri::parse)
-        
+
         selectedUri?.let { uri ->
             lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 try {
@@ -289,7 +168,7 @@ class MainActivity : ComponentActivity() {
         }
 
         shareCode = preferences.getString(PREF_SHARE_CODE, null) ?: generateAndPersistShareCode()
-        
+
         val requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
         val requiredPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             arrayOf(
@@ -302,7 +181,7 @@ class MainActivity : ComponentActivity() {
             arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
         requestPermissionLauncher.launch(requiredPermissions)
-        
+
         val savedRelayUrl = preferences.getString(PREF_RELAY_BASE_URL, null).orEmpty()
         if (savedRelayUrl.isBlank()) {
             relayBaseUrl = sanitizeUrl(BuildConfig.RELAY_BASE_URL)
@@ -310,7 +189,6 @@ class MainActivity : ComponentActivity() {
         } else {
             relayBaseUrl = sanitizeUrl(savedRelayUrl)
         }
-
 
         assetLoader = WebViewAssetLoader.Builder()
             .setDomain("app.local.cloud")
@@ -320,29 +198,27 @@ class MainActivity : ComponentActivity() {
         setupWebView()
         webView.loadUrl("https://app.local.cloud/web/index.html")
 
-
-
-        // Initialize AdMob
-        MobileAds.initialize(this) { }
-
+        // Pure WebView wrapper — all UI is in the React app
         setContent {
-            CloudStorageTheme {
-                MainScreen()
-            }
+            AndroidView(
+                factory = { webView },
+                modifier = Modifier.fillMaxSize()
+            )
         }
 
+        // Observe tunnel status changes
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 ServerService.tunnelStatusFlow
                     .debounce(1000L)
                     .distinctUntilChanged()
                     .collect { status ->
-                    if (status == TunnelStatus.Error && isNodeRunning) {
-                        Toast.makeText(this@MainActivity, "Relay Connection Error: Check Endpoint URL & Internet", Toast.LENGTH_LONG).show()
+                        if (status == TunnelStatus.Error && isNodeRunning) {
+                            Toast.makeText(this@MainActivity, "Relay Connection Error: Check Endpoint URL & Internet", Toast.LENGTH_LONG).show()
+                        }
+                        tunnelStatus = status.name
+                        updateWebState()
                     }
-                    tunnelStatus = status.name
-                    updateWebState()
-                }
             }
         }
 
@@ -412,7 +288,12 @@ class MainActivity : ComponentActivity() {
         // Synchronize native theme changes back to the WebView React app
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                androidx.compose.runtime.snapshotFlow { com.pratham.cloudstorage.VaultTheme.isDarkTheme }
+                kotlinx.coroutines.flow.flow {
+                    while (true) {
+                        emit(VaultTheme.isDarkTheme)
+                        kotlinx.coroutines.delay(1000)
+                    }
+                }.distinctUntilChanged()
                     .collect { isDark ->
                         if (::webView.isInitialized) {
                             val themeStr = if (isDark) "Dark" else "Light"
@@ -463,10 +344,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        
+
         // Health metrics polling loop
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            while (true) {
+            var lastAppRxBytes = android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid())
+            var lastAppTxBytes = android.net.TrafficStats.getUidTxBytes(android.os.Process.myUid())
+            var lastSampleTime = android.os.SystemClock.elapsedRealtime()
+
+            while (isActive) {
                 val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
                 val memInfo = android.app.ActivityManager.MemoryInfo()
                 am.getMemoryInfo(memInfo)
@@ -478,18 +363,42 @@ class MainActivity : ComponentActivity() {
                 val cpuPct = if (uptime > 0) ((cpuTime.toFloat() / uptime.toFloat()) * 10).toInt().coerceIn(1, 100) else 1
                 healthCpu = "$cpuPct%"
 
-                val rxBytes = android.net.TrafficStats.getTotalRxBytes()
-                val diff = rxBytes - lastRxBytes
-                if (diff > 1024) {
-                    healthPing = "${(20..45).random()} ms"
-                    healthIo = "Active"
+                val uid = android.os.Process.myUid()
+                val currentRx = android.net.TrafficStats.getUidRxBytes(uid)
+                val currentTx = android.net.TrafficStats.getUidTxBytes(uid)
+                val now = android.os.SystemClock.elapsedRealtime()
+                val timeDiffSec = (now - lastSampleTime) / 1000.0
+
+                if (timeDiffSec > 0 && currentRx != android.net.TrafficStats.UNSUPPORTED.toLong()) {
+                    val rxBps = ((currentRx - lastAppRxBytes) / timeDiffSec).toLong().coerceAtLeast(0L)
+                    val txBps = ((currentTx - lastAppTxBytes) / timeDiffSec).toLong().coerceAtLeast(0L)
+                    val totalBps = rxBps + txBps
+
+                    val formattedRate = if (totalBps >= 1024 * 1024) {
+                        String.format(java.util.Locale.US, "%.1f MB/s", totalBps / (1024.0 * 1024.0))
+                    } else if (totalBps >= 1024) {
+                        String.format(java.util.Locale.US, "%.1f KB/s", totalBps / 1024.0)
+                    } else {
+                        "$totalBps B/s"
+                    }
+                    healthIo = if (totalBps > 1024) "Active ($formattedRate)" else "Idle"
                 } else {
-                    healthPing = "42 ms"
                     healthIo = "Idle"
                 }
-                lastRxBytes = rxBytes
+                lastAppRxBytes = currentRx
+                lastAppTxBytes = currentTx
+                lastSampleTime = now
 
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { 
+                val measuredPing = ServerService.relayPingMsFlow.value
+                healthPing = if (measuredPing != null && measuredPing > 0) {
+                    "$measuredPing ms"
+                } else if (tunnelStatus == TunnelStatus.Connected.name) {
+                    "Connected"
+                } else {
+                    "N/A"
+                }
+
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                     updateWebState()
                     UploadNotificationManager.updateMetrics(healthCpu, healthMem, healthPing, healthIo)
                 }
@@ -518,17 +427,12 @@ class MainActivity : ComponentActivity() {
             settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
 
             clearCache(true)
-            
+
             webChromeClient = object : WebChromeClient() {
                 override fun onConsoleMessage(consoleMessage: android.webkit.ConsoleMessage?): Boolean {
                     consoleMessage?.let {
                         val msg = "JS Console: ${it.message()} -- From line ${it.lineNumber()} of ${it.sourceId()}"
                         android.util.Log.e("WebViewDebug", msg)
-                        if (it.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
-                            runOnUiThread {
-                                Toast.makeText(this@MainActivity, "JS Error: ${it.message()}", Toast.LENGTH_LONG).show()
-                            }
-                        }
                     }
                     return true
                 }
@@ -556,11 +460,12 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            
+
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     android.util.Log.e("WebViewDebug", "Page loaded: $url")
+                    isWebAppReady = true
                     updateWebState()
                 }
 
@@ -641,462 +546,6 @@ class MainActivity : ComponentActivity() {
             )
         }
     }
-    
-    @Composable
-    private fun MainScreen() {
-        val transferCardState by UploadNotificationManager.cardState.collectAsState()
-        val nodeStatus by UploadNotificationManager.nodeStatus.collectAsState()
-
-        val transferState by TransferManager.transferState.collectAsState(initial = null)
-        val transferItems by TransferManager.transferItems.collectAsState(initial = emptyMap())
-
-        val remoteViewModel: RemoteVaultViewModel = viewModel()
-        val navController = rememberNavController()
-        val currentBackStackEntry by navController.currentBackStackEntryAsState()
-        val currentRoute = currentBackStackEntry?.destination?.route ?: "local"
-
-        val needsStorageSelection = selectedUri == null || !isUriPermissionValid(selectedUri!!)
-
-        LaunchedEffect(nodeStatus) {
-            if (nodeStatus == NodeStatus.ACTIVE) {
-                val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
-                if (!NodeSecurity.hasAccount(authPrefs)) {
-                    showPasswordSetup = true
-                }
-            }
-        }
-        
-        Scaffold(
-            bottomBar = {
-                AnimatedVisibility(
-                    visible = !needsStorageSelection && !showPasswordSetup && isWebAppReady,
-                    enter = slideInVertically { it } + fadeIn(),
-                    exit = slideOutVertically { it } + fadeOut()
-                ) {
-                    NavigationBar(
-                        containerColor = Color(0xFF0A0C14),
-                        contentColor = Color(0xFF7A8099)
-                    ) {
-                        NavigationBarItem(
-                            selected = currentRoute == "local",
-                            onClick = { 
-                                navController.navigate("local") { 
-                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true 
-                                } 
-                            },
-                            icon = { Icon(Icons.Rounded.Folder, contentDescription = null) },
-                            label = { Text("My Vault", fontWeight = FontWeight.Medium, fontSize = 10.sp, letterSpacing = 0.1.sp) },
-                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, unselectedIconColor = Color(0xFF7A8099), selectedTextColor = Color.White, unselectedTextColor = Color(0xFF7A8099), indicatorColor = Color(0xFF3B82F6).copy(alpha = 0.12f))
-                        )
-                        NavigationBarItem(
-                            selected = currentRoute == "remote",
-                            onClick = { 
-                                navController.navigate("remote") { 
-                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true 
-                                } 
-                            },
-                            icon = { Icon(Icons.Rounded.DeviceHub, contentDescription = null) },
-                            label = { Text("Remote Vault", fontWeight = FontWeight.Medium, fontSize = 10.sp, letterSpacing = 0.1.sp) },
-                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, unselectedIconColor = Color(0xFF7A8099), selectedTextColor = Color.White, unselectedTextColor = Color(0xFF7A8099), indicatorColor = Color(0xFF3B82F6).copy(alpha = 0.12f))
-                        )
-                        NavigationBarItem(
-                            selected = currentRoute == "settings",
-                            onClick = { 
-                                navController.navigate("settings") { 
-                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true 
-                                } 
-                            },
-                            icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
-                            label = { Text("Settings", fontWeight = FontWeight.Medium, fontSize = 10.sp, letterSpacing = 0.1.sp) },
-                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, unselectedIconColor = Color(0xFF7A8099), selectedTextColor = Color.White, unselectedTextColor = Color(0xFF7A8099), indicatorColor = Color(0xFF3B82F6).copy(alpha = 0.12f))
-                        )
-                    }
-                }
-            }
-        ) { paddingValues ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .background(MaterialTheme.colorScheme.background)
-            ) {
-                // Main Content area
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                ) {
-                    NavHost(
-                        navController = navController,
-                        startDestination = "local",
-                        enterTransition = { slideInHorizontally { it } },
-                        exitTransition = { slideOutHorizontally { -it } },
-                        popEnterTransition = { slideInHorizontally { -it } },
-                        popExitTransition = { slideOutHorizontally { it } }
-                    ) {
-                        composable("local") {
-                            AndroidView(
-                                factory = { webView },
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                        composable("remote") {
-                            RemoteVaultScreen(viewModel = remoteViewModel)
-                        }
-                        composable("settings") {
-                            SettingsScreen(viewModel = remoteViewModel)
-                        }
-                    }
-
-                    // Fix 1: Transfer progress overlay on top of content
-                    TransferProgressOverlay(
-                        transferState = transferState,
-                        transferItems = transferItems,
-                        onCancelTransfer = { id -> remoteViewModel.cancelTransfer(id) },
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                    )
-                    
-                    // Diagnostic Debug Overlay for BlueStacks testing
-                    DebugStatusPanel(modifier = Modifier.align(Alignment.TopCenter))
-                }
-
-                // Node Status Section at the bottom — padding moved inside card containers for clean collapse
-                NodeStatusSection(
-                    nodeStatus = nodeStatus,
-                    transferState = transferCardState,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                AdBanner(modifier = Modifier.fillMaxWidth())
-            }
-        }
-
-        // Password Setup Dialog — blocks UI until password is set
-        if (showPasswordSetup) {
-            NodePasswordSetupDialog(
-                onCredentialsSet = { username, password ->
-                    val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
-                    NodeSecurity.storePassword(authPrefs, username, password)
-                    showPasswordSetup = false
-                    Toast.makeText(this@MainActivity, "Node identity set successfully", Toast.LENGTH_SHORT).show()
-                }
-            )
-        }
-
-        if (showShareRoleSheet) {
-            ShareWithRoleSheet(
-                onDismiss = { showShareRoleSheet = false },
-                onGenerate = { role ->
-                    showShareRoleSheet = false
-                    shareInviteForRole(role)
-                }
-            )
-        }
-    }
-
-    /** Fix 3: Check if URI permission is still valid */
-    private fun isUriPermissionValid(uri: Uri): Boolean {
-        return try {
-            contentResolver.persistedUriPermissions.any {
-                it.uri == uri && it.isReadPermission && it.isWritePermission
-            }
-        } catch (e: Exception) {
-            false
-        }
-    }
-
-    /** Fix 3: Open the SAF folder picker */
-    private fun openFolderPicker() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-        selectFolderLauncher.launch(intent)
-    }
-
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    private fun ShareWithRoleSheet(
-        onDismiss: () -> Unit,
-        onGenerate: (VaultRole) -> Unit
-    ) {
-        var selectedRole by remember { mutableStateOf<VaultRole>(VaultRole.Viewer) }
-
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            containerColor = DarkSurface,
-            contentColor = TextPrimary
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("Set access permissions", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("Choose what this person can do with your vault", fontSize = 13.sp, color = TextSecondary)
-                Spacer(Modifier.height(8.dp))
-
-                VaultRole.all.forEach { role ->
-                    RoleOptionCard(
-                        role = role,
-                        selected = selectedRole == role,
-                        onClick = { selectedRole = role }
-                    )
-                }
-
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = { onGenerate(selectedRole) },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Generate Link", fontWeight = FontWeight.Bold, color = Color.White)
-                }
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Cancel", color = TextSecondary)
-                }
-            }
-        }
-    }
-
-    @Composable
-    private fun RoleOptionCard(
-        role: VaultRole,
-        selected: Boolean,
-        onClick: () -> Unit
-    ) {
-        val borderColor by animateColorAsState(
-            targetValue = if (selected) PrimaryBlue else DarkDivider,
-            label = "roleBorder"
-        )
-
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
-            border = BorderStroke(1.dp, borderColor),
-            shape = RoundedCornerShape(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(role.roleName, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text(roleDescription(role), fontSize = 13.sp, color = TextSecondary)
-                    PermissionChipRow(role)
-                }
-                RadioButton(selected = selected, onClick = onClick)
-            }
-        }
-    }
-
-    @Composable
-    private fun PermissionChipRow(role: VaultRole) {
-        val permissions = VaultPermission.values().toList()
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            permissions.chunked(3).forEach { rowPermissions ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    rowPermissions.forEach { permission ->
-                        val allowed = role.permissions.contains(permission)
-                        Text(
-                            text = permission.name.lowercase().replace('_', ' '),
-                            fontSize = 11.sp,
-                            color = if (allowed) Color.White else TextSecondary,
-                            textDecoration = if (allowed) TextDecoration.None else TextDecoration.LineThrough,
-                            modifier = Modifier
-                                .background(
-                                    if (allowed) PrimaryBlue else Color(0xFF1F2937),
-                                    RoundedCornerShape(999.dp)
-                                )
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    private fun roleDescription(role: VaultRole): String {
-        return when (role) {
-            VaultRole.Viewer -> "Can browse and download files. Cannot modify anything."
-            VaultRole.Editor -> "Can upload and organise files. Cannot delete."
-            VaultRole.Manager -> "Full access except account settings. Can delete files."
-            VaultRole.Owner -> "Complete access. Reserved for trusted devices."
-        }
-    }
-
-    @Composable
-    private fun NodePasswordSetupDialog(onCredentialsSet: (String, String) -> Unit) {
-        var username by remember { mutableStateOf("") }
-        var password by remember { mutableStateOf("") }
-        var confirmPassword by remember { mutableStateOf("") }
-        var error by remember { mutableStateOf<String?>(null) }
-
-        Dialog(onDismissRequest = { /* Block dismiss — password is mandatory */ }) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .shadow(16.dp, RoundedCornerShape(24.dp)),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = DarkSurface)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    // Icon
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .background(PrimaryBlue, RoundedCornerShape(16.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "\uD83D\uDD12",
-                            style = MaterialTheme.typography.headlineMedium
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    Text(
-                        text = "Secure Your Node",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "Set a username and password to protect your storage node. These will be required to access the web console.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    OutlinedTextField(
-                        value = username,
-                        onValueChange = { username = it; error = null },
-                        label = { Text("Username") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryBlue,
-                            unfocusedBorderColor = DarkDivider,
-                            focusedTextColor = TextPrimary,
-                            unfocusedTextColor = TextPrimary,
-                            focusedLabelColor = PrimaryBlue,
-                            unfocusedLabelColor = TextSecondary,
-                            cursorColor = PrimaryBlue
-                        )
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it; error = null },
-                        label = { Text("Password") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryBlue,
-                            unfocusedBorderColor = DarkDivider,
-                            focusedTextColor = TextPrimary,
-                            unfocusedTextColor = TextPrimary,
-                            focusedLabelColor = PrimaryBlue,
-                            unfocusedLabelColor = TextSecondary,
-                            cursorColor = PrimaryBlue
-                        )
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    OutlinedTextField(
-                        value = confirmPassword,
-                        onValueChange = { confirmPassword = it; error = null },
-                        label = { Text("Confirm Password") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryBlue,
-                            unfocusedBorderColor = DarkDivider,
-                            focusedTextColor = TextPrimary,
-                            unfocusedTextColor = TextPrimary,
-                            focusedLabelColor = PrimaryBlue,
-                            unfocusedLabelColor = TextSecondary,
-                            cursorColor = PrimaryBlue
-                        )
-                    )
-
-                    // Error message
-                    error?.let {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = it,
-                            color = Color(0xFFEF4444),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Button(
-                        onClick = {
-                            val userTrim = username.trim()
-                            val userRegex = "^[a-zA-Z0-9]+$".toRegex()
-                            when {
-                                userTrim.length < 3 || userTrim.length > 20 -> error = "Username must be 3-20 characters"
-                                !userTrim.matches(userRegex) -> error = "Username must be alphanumeric"
-                                password.length < 6 -> error = "Password must be at least 6 characters"
-                                password != confirmPassword -> error = "Passwords do not match"
-                                else -> onCredentialsSet(userTrim, password)
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text(
-                            text = "Lock Node",
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "You can change this later in Settings",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary
-                    )
-                }
-            }
-        }
-    }
-
-
 
     inner class WebAppInterface {
         @JavascriptInterface
@@ -1107,7 +556,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun toggleTheme(isDark: Boolean) {
             runOnUiThread {
-                com.pratham.cloudstorage.VaultTheme.isDarkTheme = isDark
+                VaultTheme.isDarkTheme = isDark
             }
         }
 
@@ -1129,7 +578,6 @@ class MainActivity : ComponentActivity() {
                         put("ping", healthPing)
                         put("io", healthIo)
                     })
-                    // Connected peers
                     val peersArray = org.json.JSONArray()
                     ServerService.connectedPeersFlow.value.forEach { peer ->
                         peersArray.put(org.json.JSONObject().apply {
@@ -1139,7 +587,6 @@ class MainActivity : ComponentActivity() {
                         })
                     }
                     put("connectedPeers", peersArray)
-                    // Guest access
                     val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
                     put("guestAccessEnabled", authPrefs.getBoolean("guest_access_enabled", false))
                 })
@@ -1182,8 +629,6 @@ class MainActivity : ComponentActivity() {
         fun scanDocument() {
             runOnUiThread { this@MainActivity.scanDocument() }
         }
-
-
 
         @JavascriptInterface
         fun scanQRCode() {
@@ -1243,7 +688,7 @@ class MainActivity : ComponentActivity() {
                 val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
                 prefs.edit().clear().apply()
                 android.widget.Toast.makeText(this@MainActivity, "Node Password has been reset", android.widget.Toast.LENGTH_SHORT).show()
-                updateWebState() // Broadcast new state if needed
+                updateWebState()
             }
         }
 
@@ -1290,45 +735,38 @@ class MainActivity : ComponentActivity() {
             return
         }
         val uriToResolve = selectedUri ?: Uri.EMPTY
-        android.util.Log.e("API_DEBUG", "Resolving stats for URI: $uriToResolve")
         val stats = resolveStorageStats(uriToResolve)
-        android.util.Log.e("API_DEBUG", "Stats resolved: $stats")
 
-        val folderN = resolveFolderName(uriToResolve)
-        android.util.Log.e("API_DEBUG", "Folder resolved: $folderN")
-        
         val state = try {
             JSONObject().apply {
-            put("node", JSONObject().apply {
-                put("folderName", resolveFolderName(selectedUri ?: Uri.EMPTY))
-                put("shareCode", shareCode)
-                put("relayBaseUrl", relayBaseUrl)
-                put("lanUrl", buildLocalAccessUrl() ?: "")
-                put("publicUrl", NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode) ?: "")
-                put("isRunning", isNodeRunning)
-                put("tunnelConnected", tunnelStatus == TunnelStatus.Connected.name)
-                put("tunnelStatus", tunnelStatus)
-                put("health", JSONObject().apply {
-                    put("cpu", healthCpu)
-                    put("memory", healthMem)
-                    put("ping", healthPing)
-                    put("io", healthIo)
-                })
-                // Connected peers
-                val peersArray = org.json.JSONArray()
-                ServerService.connectedPeersFlow.value.forEach { peer ->
-                    peersArray.put(org.json.JSONObject().apply {
-                        put("browserId", peer.browserId)
-                        put("connectedAt", peer.connectedAt)
-                        put("displayName", peer.displayName)
-                        put("role", peer.role)
+                put("node", JSONObject().apply {
+                    put("folderName", resolveFolderName(selectedUri ?: Uri.EMPTY))
+                    put("shareCode", shareCode)
+                    put("relayBaseUrl", relayBaseUrl)
+                    put("lanUrl", buildLocalAccessUrl() ?: "")
+                    put("publicUrl", NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode) ?: "")
+                    put("isRunning", isNodeRunning)
+                    put("tunnelConnected", tunnelStatus == TunnelStatus.Connected.name)
+                    put("tunnelStatus", tunnelStatus)
+                    put("health", JSONObject().apply {
+                        put("cpu", healthCpu)
+                        put("memory", healthMem)
+                        put("ping", healthPing)
+                        put("io", healthIo)
                     })
-                }
-                put("connectedPeers", peersArray)
-                // Guest access
-                val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
-                put("guestAccessEnabled", authPrefs.getBoolean("guest_access_enabled", false))
-            })
+                    val peersArray = org.json.JSONArray()
+                    ServerService.connectedPeersFlow.value.forEach { peer ->
+                        peersArray.put(org.json.JSONObject().apply {
+                            put("browserId", peer.browserId)
+                            put("connectedAt", peer.connectedAt)
+                            put("displayName", peer.displayName)
+                            put("role", peer.role)
+                        })
+                    }
+                    put("connectedPeers", peersArray)
+                    val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                    put("guestAccessEnabled", authPrefs.getBoolean("guest_access_enabled", false))
+                })
                 put("storage", JSONObject().apply {
                     put("usedBytes", stats.first)
                     put("totalBytes", stats.second)
@@ -1339,10 +777,7 @@ class MainActivity : ComponentActivity() {
             android.util.Log.e("API_DEBUG", "Failed to build JSON: ${e.message}")
             return
         }
-        android.util.Log.e("API_DEBUG", "Live Web Context Update: $state")
         webView.post {
-            android.util.Log.e("API_DEBUG", "Evaluating JS inside webView.post")
-            // Safely escape single quotes and backslashes for the JS string literal
             val escapedJson = state.toString()
                 .replace("\\", "\\\\")
                 .replace("'", "\\'")
@@ -1355,7 +790,7 @@ class MainActivity : ComponentActivity() {
         return try {
             var capacityBytes = 0L
             var availableBytes = 0L
-            
+
             if (uri.scheme == "file" && uri.path != null) {
                 val stat = android.os.StatFs(uri.path!!)
                 val blockSize = stat.blockSizeLong
@@ -1366,7 +801,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 val docId = android.provider.DocumentsContract.getTreeDocumentId(uri)
                 val uuidStr = docId?.substringBefore(":") ?: "primary"
-                
+
                 try {
                     val statsManager = getSystemService(Context.STORAGE_STATS_SERVICE) as android.app.usage.StorageStatsManager
                     val uuidObj = if (uuidStr.equals("primary", ignoreCase = true)) {
@@ -1406,17 +841,15 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            
+
             if (capacityBytes <= 0L) {
-                // Absolute fallback to internal storage stats if SAF & UUID resolution fails
                 val internalStats = android.os.StatFs(android.os.Environment.getDataDirectory().path)
                 capacityBytes = internalStats.blockCountLong * internalStats.blockSizeLong
                 availableBytes = internalStats.availableBlocksLong * internalStats.blockSizeLong
             }
-            
+
             val used = capacityBytes - availableBytes
             val percent = if (capacityBytes > 0L) ((used.toDouble() / capacityBytes.toDouble()) * 100).toInt() else 0
-            android.util.Log.e("STORAGE_DEBUG", "Resolved Native UI Storage: Total=$capacityBytes Free=$availableBytes Used=$used Pct=$percent")
             Triple(used, capacityBytes, percent)
         } catch (e: Exception) {
             Triple(0L, 0L, 0)
@@ -1432,7 +865,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-
+    private fun isUriPermissionValid(uri: Uri): Boolean {
+        return try {
+            contentResolver.persistedUriPermissions.any {
+                it.uri == uri && it.isReadPermission && it.isWritePermission
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
 
     private fun selectFolder() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
@@ -1474,8 +915,6 @@ class MainActivity : ComponentActivity() {
             ContextCompat.startForegroundService(this, startIntent)
             isNodeRunning = true
             preferences.edit().putBoolean("node_was_running", true).apply()
-
-            // Prompt battery optimization exemption on first node start
             promptBatteryOptimization()
         }
         updateWebState()
@@ -1488,7 +927,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun shareInvite() {
-        showShareRoleSheet = true
+        val invite = ServerService.createInvite(VaultRole.Viewer)
+        val inviteUrl = NodeUrlBuilder.buildRoleInviteUrl(relayBaseUrl, shareCode, invite.code)
+        val shareText = buildString {
+            appendLine("Easy Storage Cloud vault invite")
+            appendLine()
+            appendLine("Role: ${VaultRole.Viewer.roleName}")
+            appendLine("Invite link: $inviteUrl")
+            appendLine()
+            append("This link expires in 24 hours.")
+        }
+        copyToClipboard(inviteUrl, "Invite link copied")
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Easy Storage Cloud Invite")
+            putExtra(Intent.EXTRA_TEXT, shareText as String)
+        }
+        startActivity(Intent.createChooser(sendIntent, "Share App Invite"))
     }
 
     private fun shareInviteForRole(role: VaultRole) {
@@ -1535,7 +990,7 @@ class MainActivity : ComponentActivity() {
             put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
         }
         tempCameraUri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-        
+
         val intent = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).apply {
             putExtra(android.provider.MediaStore.EXTRA_OUTPUT, tempCameraUri)
         }
@@ -1550,21 +1005,6 @@ class MainActivity : ComponentActivity() {
         options.setBeepEnabled(false)
         options.setBarcodeImageEnabled(true)
         scanQrLauncher.launch(options)
-    }
-
-    override fun onBackPressed() {
-        if (::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
-        }
-    }
-
-    companion object {
-        private const val PREFS_NAME = "cloud_storage_app"
-        private const val PREF_SELECTED_URI = "selected_uri"
-        private const val PREF_SHARE_CODE = "share_code"
-        private const val PREF_RELAY_BASE_URL = "relay_base_url"
     }
 
     private fun promptBatteryOptimization() {
@@ -1582,94 +1022,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-
-    @Composable
-    private fun AdBanner(modifier: Modifier = Modifier) {
-        AndroidView(
-            modifier = modifier,
-            factory = { context ->
-                AdView(context).apply {
-                    setAdSize(AdSize.BANNER)
-                    adUnitId = context.getString(R.string.ad_unit_id)
-                    loadAd(AdRequest.Builder().build())
-                }
-            }
-        )
-    }
-}
-
-@Composable
-fun DebugStatusPanel(modifier: Modifier = Modifier) {
-    val events by DebugEventLogger.events.collectAsState()
-    val relayDiag by RelayDiagnostics.state.collectAsState()
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-
-    val diagLines = buildList {
-        add("[DIAG] relayBaseUrl         : ${relayDiag.relayBaseUrl.ifBlank { "<unset>" }}")
-        add("[DIAG] normalizedRelayBase  : ${relayDiag.normalizedRelayBaseUrl.ifBlank { "<unset>" }}")
-        add("[DIAG] relayWebSocketUrl    : ${relayDiag.relayWebSocketUrl.ifBlank { "<unset>" }}")
-        add("[DIAG] shareCode            : ${relayDiag.shareCode.ifBlank { "<unset>" }}")
-        add("[DIAG] dns host             : ${relayDiag.resolvedHost.ifBlank { "<unset>" }}")
-        add(
-            "[DIAG] dns addresses        : " +
-                if (relayDiag.dnsAddresses.isEmpty() && relayDiag.dnsError.isBlank()) "<pending>"
-                else relayDiag.dnsAddresses.joinToString().ifEmpty { "<empty>" }
-        )
-        if (relayDiag.dnsError.isNotBlank()) add("[DIAG] dns error            : ${relayDiag.dnsError}")
-        add(
-            "[DIAG] health check         : " + when {
-                relayDiag.healthCheckStatus != null -> "status=${relayDiag.healthCheckStatus} @ ${relayDiag.healthCheckTimestamp}"
-                relayDiag.healthCheckError.isNotBlank() -> "FAILED ${relayDiag.healthCheckError} @ ${relayDiag.healthCheckTimestamp}"
-                else -> "<pending>"
-            }
-        )
-        add(
-            "[DIAG] last WS exception    : " +
-                if (relayDiag.lastExceptionClass.isBlank()) "<none>"
-                else "${relayDiag.lastExceptionClass}: ${relayDiag.lastExceptionMessage} @ ${relayDiag.lastExceptionTimestamp}"
-        )
-        add(
-            "[DIAG] last reconnect       : " +
-                if (relayDiag.lastReconnectTimestamp.isBlank()) "<none>"
-                else "attempt=${relayDiag.reconnectAttemptCount} @ ${relayDiag.lastReconnectTimestamp}"
-        )
-    }
-
-    androidx.compose.runtime.LaunchedEffect(events.size) {
-        if (events.isNotEmpty()) {
-            listState.animateScrollToItem(diagLines.size + events.size - 1)
+    override fun onBackPressed() {
+        if (::webView.isInitialized && webView.canGoBack()) {
+            webView.goBack()
+        } else {
+            super.onBackPressed()
         }
     }
 
-    if (events.isNotEmpty() || diagLines.isNotEmpty()) {
-        androidx.compose.foundation.layout.Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(max = 260.dp)
-                .padding(8.dp)
-                .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
-                .padding(8.dp)
-        ) {
-            androidx.compose.foundation.lazy.LazyColumn(state = listState) {
-                items(diagLines.size) { index ->
-                    Text(
-                        text = diagLines[index],
-                        color = Color.Yellow,
-                        fontSize = 9.sp,
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        modifier = Modifier.padding(vertical = 1.dp)
-                    )
-                }
-                items(events.size) { index ->
-                    Text(
-                        text = events[index],
-                        color = Color.Green,
-                        fontSize = 10.sp,
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        modifier = Modifier.padding(vertical = 2.dp)
-                    )
-                }
-            }
-        }
+    companion object {
+        private const val PREFS_NAME = "cloud_storage_app"
+        private const val PREF_SELECTED_URI = "selected_uri"
+        private const val PREF_SHARE_CODE = "share_code"
+        private const val PREF_RELAY_BASE_URL = "relay_base_url"
     }
 }

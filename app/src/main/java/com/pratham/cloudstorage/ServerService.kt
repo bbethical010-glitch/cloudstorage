@@ -211,6 +211,7 @@ class ServerService : Service() {
 
 
         val tunnelStatusFlow = kotlinx.coroutines.flow.MutableStateFlow(TunnelStatus.Offline)
+        val relayPingMsFlow = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
 
         /**
          * Shared flow for extraction results, consumed by the WebRTC signaling layer.

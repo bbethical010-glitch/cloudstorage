@@ -136,8 +136,6 @@
   * {
     border-color: var(--color-border);
     outline-color: var(--color-charcoal-ink);
-    outline-width: 1px;
-    outline-style: solid;
     box-sizing: border-box;
   }
 

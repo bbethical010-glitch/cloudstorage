@@ -29,6 +29,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.TimeUnit
 import java.util.UUID
 import java.nio.ByteBuffer
@@ -72,6 +75,9 @@ class RelayTunnelClient(
     private val normalizedShareCode = shareCode.uppercase().trim()
     private val normalizedRelayBaseUrl = normalizeRelayBaseUrl(relayBaseUrl)
     private val relayWebSocketUrl = relayBaseUrl.toWebSocketUrl(normalizedShareCode)
+
+    private val _relayPingMs = MutableStateFlow<Long?>(null)
+    val relayPingMs: StateFlow<Long?> = _relayPingMs.asStateFlow()
 
     init {
         DebugEventLogger.log("Raw RELAY_BASE_URL: $relayBaseUrl")
@@ -574,14 +580,25 @@ class RelayTunnelClient(
     private suspend fun runRelayHealthCheck() {
         val healthUrl = "$normalizedRelayBaseUrl/health"
         try {
+            val startTime = android.os.SystemClock.elapsedRealtime()
             val response: HttpResponse = withTimeout(8_000) {
                 relayClient.get(healthUrl)
             }
+            val latency = android.os.SystemClock.elapsedRealtime() - startTime
             val status = response.status.value
-            Log.i(TAG, "HEALTH_CHECK_SUCCESS url=$healthUrl status=$status")
-            DebugEventLogger.log("HEALTH_CHECK_SUCCESS url=$healthUrl status=$status")
+            if (status == 200) {
+                _relayPingMs.value = latency
+                ServerService.relayPingMsFlow.value = latency
+            } else {
+                _relayPingMs.value = null
+                ServerService.relayPingMsFlow.value = null
+            }
+            Log.i(TAG, "HEALTH_CHECK_SUCCESS url=$healthUrl status=$status latency=${latency}ms")
+            DebugEventLogger.log("HEALTH_CHECK_SUCCESS url=$healthUrl status=$status latency=${latency}ms")
             RelayDiagnostics.recordHealthCheck(status, null)
         } catch (e: Throwable) {
+            _relayPingMs.value = null
+            ServerService.relayPingMsFlow.value = null
             val cls = e.javaClass.name
             val msg = e.message.orEmpty()
             Log.e(TAG, "HEALTH_CHECK_FAILED url=$healthUrl class=$cls message=$msg", e)

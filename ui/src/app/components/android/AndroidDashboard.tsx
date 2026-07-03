@@ -1,502 +1,506 @@
-import { Link } from "react-router";
-import { motion, AnimatePresence } from "motion/react";
-import {
-  Server,
-  Link2,
-  FolderOpen,
-  Power,
-  QrCode,
-  Users,
-  Circle,
-  Activity,
-  Upload,
-  Trash2,
-  Pencil,
-  FolderPlus,
-  ChevronDown,
-  Shield,
-  ShieldCheck,
-  ShieldAlert,
-  Cloud,
-  Globe
-} from "lucide-react";
-import { Card } from "../ui/card";
-import { Button } from "../ui/button";
-import { Badge } from "../ui/badge";
-import { Switch } from "../ui/switch";
-import { useContext, useState } from "react";
-import { toast } from "sonner";
-import { AppStateContext, ActivityFeedContext } from "../../contexts";
-import { androidBridge } from "../../bridge";
-import { ShareQRDialog } from "./ShareQRDialog";
-import { EmptyState } from "../ui/empty-state";
-import "../../../styles/node-switch.css";
+/**
+ * AndroidDashboard.tsx — Minimal Testing Harness
+ *
+ * Zero design system. No Tailwind. No animations. No Radix. No custom components.
+ * Pure React + inline styles. Black text on white background. System font.
+ * Every feature is exposed. Every state is visible. Every action is triggerable.
+ */
 
-export function AndroidDashboard() {
-  const ctx = useContext(AppStateContext);
-  const appState = ctx?.state;
-  const activityFeed = useContext(ActivityFeedContext);
-  const [isRemoteAccessEnabled, setIsRemoteAccessEnabled] = useState(false);
-  const [showShareQR, setShowShareQR] = useState(false);
-  const [roleDropdownPeerId, setRoleDropdownPeerId] = useState<string | null>(null);
-  const [hasAcceptedBackup, setHasAcceptedBackup] = useState(() => {
-    return localStorage.getItem('hasAcceptedBackup') === 'true';
-  });
+import React, { useState, useEffect, useRef, useCallback } from "react";
 
-  const isOnline = appState?.node?.isRunning ?? false;
-  const folderName = appState?.node?.folderName;
-  const storageTotal = appState?.storage?.totalBytes;
-  const storageUsed = appState?.storage?.usedBytes;
-  
-  const displayStorageTotalGB = storageTotal !== undefined ? (storageTotal / Math.pow(1024, 3)).toFixed(2) : "0.00";
-  const displayStorageUsedGB = storageUsed !== undefined ? (storageUsed / Math.pow(1024, 3)).toFixed(2) : "0.00";
-  const displayStorageFreeGB = storageTotal !== undefined && storageUsed !== undefined ? Math.max(0, (storageTotal - storageUsed) / Math.pow(1024, 3)).toFixed(2) : "0.00";
-  const displayUsagePercent = storageTotal && storageTotal > 0 && storageUsed ? (storageUsed / storageTotal) * 100 : 0;
+// ─── Types ────────────────────────────────────────────────────────────────────
 
-  const handleToggleAccess = () => {
-    if (!hasAcceptedBackup && !isOnline) {
-      toast.error("Please acknowledge the backup disclosure before starting access.");
-      return;
-    }
-    if (!folderName || folderName === "No storage selected") {
-      toast.error("Please select a storage folder first");
-      androidBridge.selectFolder();
-      return;
-    }
-    androidBridge.toggleNode();
-    toast.info(isOnline ? "Stopping access..." : "Starting access...");
-    
-    const appSet = JSON.parse(localStorage.getItem('appSettings') || '{}');
-    if (appSet.notifications !== 'None') {
-       androidBridge.showNotification("Access Control", isOnline ? "Access Stopped" : "Access Started");
-    }
+interface NodeState {
+  shareCode?: string;
+  relayBaseUrl?: string;
+  publicUrl?: string;
+  lanUrl?: string;
+  isRunning?: boolean;
+  tunnelConnected?: boolean;
+  tunnelStatus?: string;
+  folderName?: string;
+  health?: { cpu: string; memory: string; ping: string; io: string };
+  connectedPeers?: Array<{ browserId: string; displayName: string; connectedAt: number; role?: string }>;
+  guestAccessEnabled?: boolean;
+}
+
+interface StorageState {
+  usedBytes?: number;
+  totalBytes?: number;
+  freeBytes?: number;
+}
+
+interface TransferItem {
+  state: string;
+  fileName?: string;
+  progressPercent?: number;
+  bytesWritten?: number;
+  totalBytes?: number;
+  speedBps?: number;
+  activeCount?: number;
+}
+
+interface ActivityEvent {
+  action: string;
+  fileName: string;
+  actor: string;
+  timestamp: number;
+  details: string;
+}
+
+interface PeerEvent {
+  type: "joined" | "left";
+  browserId: string;
+  displayName: string;
+}
+
+// ─── Android Bridge ───────────────────────────────────────────────────────────
+
+const bridge = (window as any).Android;
+
+function callBridge(method: string, ...args: unknown[]) {
+  if (bridge && typeof bridge[method] === "function") {
+    return bridge[method](...args);
+  }
+  console.warn(`[Bridge] Android.${method} not available`);
+  return null;
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function fmtBytes(bytes?: number): string {
+  if (!bytes || bytes === 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let v = bytes;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+  return `${v.toFixed(1)} ${units[i]}`;
+}
+
+function fmtTime(ms?: number): string {
+  if (!ms) return "—";
+  return new Date(ms).toLocaleTimeString();
+}
+
+function truncate(s: string, n = 8): string {
+  return s.length > n ? s.slice(0, n) + "…" : s;
+}
+
+// ─── Styles ───────────────────────────────────────────────────────────────────
+
+const S = {
+  page: {
+    fontFamily: "system-ui, sans-serif",
+    fontSize: 14,
+    color: "#000",
+    background: "#fff",
+    padding: 16,
+    maxWidth: 720,
+    margin: "0 auto",
+  } as React.CSSProperties,
+  section: {
+    border: "1px solid #999",
+    padding: 12,
+    marginBottom: 16,
+  } as React.CSSProperties,
+  h2: {
+    margin: "0 0 10px",
+    fontSize: 16,
+    fontWeight: "bold",
+    borderBottom: "1px solid #ccc",
+    paddingBottom: 4,
+  } as React.CSSProperties,
+  row: {
+    display: "flex",
+    gap: 8,
+    alignItems: "center",
+    marginBottom: 6,
+  } as React.CSSProperties,
+  btn: {
+    padding: "4px 10px",
+    border: "1px solid #555",
+    background: "#fff",
+    cursor: "pointer",
+    fontFamily: "inherit",
+    fontSize: 13,
+  } as React.CSSProperties,
+  mono: {
+    fontFamily: "monospace",
+    fontSize: 13,
+    wordBreak: "break-all",
+  } as React.CSSProperties,
+  label: {
+    color: "#555",
+    minWidth: 80,
+    display: "inline-block",
+  } as React.CSSProperties,
+  logBox: {
+    height: 200,
+    overflowY: "auto",
+    border: "1px solid #ccc",
+    padding: 6,
+    fontFamily: "monospace",
+    fontSize: 12,
+    background: "#fafafa",
+  } as React.CSSProperties,
+  statusBig: (running: boolean): React.CSSProperties => ({
+    fontSize: 28,
+    fontWeight: "bold",
+    color: running ? "#006600" : "#cc0000",
+    marginBottom: 8,
+    fontFamily: "monospace",
+  }),
+};
+
+// ─── Main Component ───────────────────────────────────────────────────────────
+
+const AndroidDashboard: React.FC = () => {
+  const [node, setNode] = useState<NodeState>({});
+  const [storage, setStorage] = useState<StorageState>({});
+  const [transfer, setTransfer] = useState<TransferItem | null>(null);
+  const [activityLog, setActivityLog] = useState<ActivityEvent[]>([]);
+  const [peerLog, setPeerLog] = useState<string[]>([]);
+  const [relayUrlInput, setRelayUrlInput] = useState("");
+  const [debugJson, setDebugJson] = useState("");
+  const [tunnelEnabled, setTunnelEnabled] = useState(false);
+  const logEndRef = useRef<HTMLDivElement>(null);
+
+  // ── Register global callbacks ──────────────────────────────────────────────
+
+  useEffect(() => {
+    // Called by Android bridge whenever state changes
+    (window as any).updateWebState = (rawJson: string) => {
+      try {
+        const parsed = JSON.parse(rawJson);
+        if (parsed.node) setNode(parsed.node);
+        if (parsed.storage) setStorage(parsed.storage);
+        if (parsed.node?.tunnelConnected !== undefined) {
+          setTunnelEnabled(parsed.node.tunnelConnected);
+        }
+      } catch (e) {
+        console.error("[updateWebState] parse error", e);
+      }
+    };
+
+    (window as any).onTransferProgress = (rawJson: string) => {
+      try {
+        const t = JSON.parse(rawJson) as TransferItem;
+        setTransfer(t.state === "idle" ? null : t);
+      } catch {}
+    };
+
+    (window as any).onActivityEvent = (rawJson: string) => {
+      try {
+        const ev = JSON.parse(rawJson) as ActivityEvent;
+        setActivityLog((prev) => [ev, ...prev].slice(0, 50));
+      } catch {}
+    };
+
+    (window as any).onPeerEvent = (rawJson: string) => {
+      try {
+        const ev = JSON.parse(rawJson) as PeerEvent;
+        const line = `${ev.type === "joined" ? "+" : "-"} ${ev.displayName} (${truncate(ev.browserId)}) @ ${new Date().toLocaleTimeString()}`;
+        setPeerLog((prev) => [line, ...prev].slice(0, 30));
+      } catch {}
+    };
+
+    // Request initial state from bridge
+    try {
+      const raw = callBridge("getInitialState");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.node) setNode(parsed.node);
+        if (parsed.storage) setStorage(parsed.storage);
+        if (parsed.node?.tunnelConnected !== undefined) {
+          setTunnelEnabled(parsed.node.tunnelConnected);
+        }
+      }
+    } catch {}
+
+    return () => {
+      delete (window as any).updateWebState;
+      delete (window as any).onTransferProgress;
+      delete (window as any).onActivityEvent;
+      delete (window as any).onPeerEvent;
+    };
+  }, []);
+
+  // Scroll log to top on new events
+  useEffect(() => {
+    logEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [activityLog]);
+
+  // ── Status helpers ──────────────────────────────────────────────────────────
+
+  const isRunning = !!node.isRunning;
+  const serverStatus = isRunning ? "ONLINE" : "OFFLINE";
+  const nodeId = node.shareCode || "—";
+  const relayUrl = node.publicUrl || "";
+  const lanUrl = node.lanUrl || "";
+  const tunnelStatus = node.tunnelConnected ? "ACTIVE" : "DISCONNECTED";
+  const peers = node.connectedPeers || [];
+  const usedPct = storage.totalBytes && storage.totalBytes > 0
+    ? Math.round(((storage.usedBytes || 0) / storage.totalBytes) * 100)
+    : 0;
+
+  // ── Actions ─────────────────────────────────────────────────────────────────
+
+  const handleToggleNode = () => callBridge("toggleNode");
+  const handleSelectFolder = () => callBridge("selectFolder");
+  const handleCopy = (text: string, label = "Copied") => callBridge("copyToClipboard", text, label);
+  const handleShareUrl = (url: string) => callBridge("shareLink", url);
+  const handleUpdateRelay = () => {
+    if (relayUrlInput.trim()) callBridge("updateRelayBaseUrl", relayUrlInput.trim());
   };
+  const handleForceReconnect = () => {
+    callBridge("toggleNode");
+    setTimeout(() => callBridge("toggleNode"), 1500);
+  };
+  const handleDumpState = () => {
+    const dump = JSON.stringify({ node, storage, transfer, peers }, null, 2);
+    setDebugJson(dump);
+  };
+  const handleTestUpload = () => {
+    // Trigger a test upload via the bridge share invite (exercises invite creation pipeline)
+    callBridge("shareInvite");
+  };
+  const handleScanQR = () => callBridge("scanQRCode");
+  const handleScanDoc = () => callBridge("scanDocument");
+  const handleResetPassword = () => callBridge("resetNodePassword");
+  const handleToggleGuest = () => callBridge("toggleGuestAccess", !node.guestAccessEnabled);
+  const handleBatterySettings = () => callBridge("openBatterySettings");
 
-  const shareCode = appState?.node?.shareCode || "----";
+  // ─── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-background text-foreground pb-24 font-sans selection:bg-primary/30">
-      <div className="max-w-3xl mx-auto w-full">
-        {/* Top Header Section */}
-        <div className="px-6 pt-10 pb-6">
-          <Card className="bg-card border-border p-8 flex flex-col items-center text-center overflow-hidden relative shadow-2xl shadow-black/20">
-            {/* Background Glow */}
-            <div className={`absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-md h-32 blur-[100px] pointer-events-none transition-colors duration-1000 ${isOnline ? 'bg-success/20' : 'bg-primary/10'}`} />
+    <div style={S.page}>
+      <h1 style={{ fontSize: 20, fontWeight: "bold", marginBottom: 16, fontFamily: "monospace" }}>
+        Easy Storage — Debug Dashboard
+      </h1>
 
-            {/* Backup Disclosure */}
-            {!hasAcceptedBackup && !isOnline && (
-              <div className="mb-6 p-4 bg-warning/10 border border-warning/20 rounded-xl max-w-sm text-left relative z-10">
-                <p className="text-sm text-warning-foreground mb-3 leading-relaxed">
-                  <strong className="text-warning block mb-1">Backup Disclosure</strong>
-                  Your files remain on your device. We recommend keeping a separate backup of important data.
-                </p>
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input 
-                    type="checkbox" 
-                    className="w-5 h-5 rounded border-border bg-background text-primary focus:ring-primary focus:ring-offset-0"
-                    checked={hasAcceptedBackup}
-                    onChange={(e) => {
-                      setHasAcceptedBackup(e.target.checked);
-                      if (e.target.checked) {
-                        localStorage.setItem('hasAcceptedBackup', 'true');
-                      }
-                    }}
-                  />
-                  <span className="text-sm font-medium text-foreground">I understand</span>
-                </label>
-              </div>
-            )}
-
-            <div className="node-switch-container mb-8 relative z-10">
-              <input 
-                type="checkbox" 
-                id="checkbox"
-                checked={isOnline}
-                onChange={handleToggleAccess}
-              />
-              <label htmlFor="checkbox" className="switch">
-                {isOnline ? (
-                  <Cloud className="w-5 h-5 text-white" />
-                ) : (
-                  <Power className="w-5 h-5 text-white" />
-                )}
-                <span>{isOnline ? "Active" : "Start"}</span>
-              </label>
-            </div>
-
-            <div className="flex flex-col items-center gap-2 w-full max-w-md mx-auto relative z-10">
-              <Badge variant="outline" className={`px-3 py-1 text-[10px] font-bold rounded-full tracking-widest uppercase ${isOnline ? 'border-success/50 text-success bg-success/10' : 'border-muted text-muted-foreground bg-muted/20'}`}>
-                {isOnline ? "PLATFORM ACTIVE" : "PLATFORM OFFLINE"}
-              </Badge>
-              <h2 className="text-3xl font-bold text-foreground tracking-tight mt-2">
-                {folderName || "No Storage"}
-              </h2>
-              <span className="text-sm font-medium text-muted-foreground">
-                {displayStorageTotalGB} GB Total Capacity
-              </span>
-            </div>
-
-            <div className="mt-8 grid grid-cols-2 gap-4 w-full max-w-md mx-auto relative z-10">
-              <Button 
-                onClick={() => {
-                  if (!isOnline) {
-                    toast.error("Start access first.");
-                    return;
-                  }
-                  setShowShareQR(true);
-                }} 
-                variant="outline"
-                className={`w-full border-transparent rounded-xl h-12 text-sm font-semibold flex gap-2 justify-center px-4 transition-all shadow-sm ${isOnline ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-muted opacity-60 text-muted-foreground'}`}
-              >
-                <QrCode className="w-4 h-4 shrink-0" />
-                <span>Share Access</span>
-              </Button>
-              <Button 
-                onClick={() => {
-                  const url = appState?.node?.publicUrl || `https://${appState?.node?.relayBaseUrl}/node/${shareCode}`;
-                  androidBridge.copyToClipboard(url, "Link Copied");
-                }} 
-                variant="outline"
-                className="w-full bg-secondary hover:bg-secondary/80 border-transparent rounded-xl h-12 text-sm font-semibold flex justify-center gap-2 text-foreground transition-all shadow-sm"
-              >
-                <Link2 className="w-4 h-4 text-primary" />
-                Copy Link
-              </Button>
-            </div>
-          </Card>
+      {/* ── Section 1: Server Control ─────────────────────────────────────── */}
+      <div style={S.section}>
+        <h2 style={S.h2}>1. Server Control</h2>
+        <div style={S.statusBig(isRunning)}>{serverStatus}</div>
+        <div style={S.row}>
+          <button style={S.btn} onClick={handleToggleNode}>
+            {isRunning ? "Stop Server" : "Start Server"}
+          </button>
         </div>
+        <div style={S.row}>
+          <span style={S.label}>Node ID:</span>
+          <code style={S.mono}>{nodeId}</code>
+          <button style={S.btn} onClick={() => handleCopy(nodeId, "Node ID copied")}>Copy</button>
+        </div>
+        <div style={S.row}>
+          <span style={S.label}>Tunnel:</span>
+          <span style={{ fontFamily: "monospace", color: node.tunnelConnected ? "#006600" : "#cc0000" }}>
+            {tunnelStatus}
+          </span>
+        </div>
+        {node.health && (
+          <div style={{ marginTop: 8, fontFamily: "monospace", fontSize: 12, color: "#444" }}>
+            CPU: {node.health.cpu} | MEM: {node.health.memory} | PING: {node.health.ping} | I/O: {node.health.io}
+          </div>
+        )}
+      </div>
 
-        <div className="px-6 flex flex-col gap-6 max-w-2xl mx-auto">
-          {/* Storage Health & Capacity */}
-          <Card className="bg-card border-border p-6 lg:p-8">
-            <div className="flex items-center justify-between mb-8">
-              <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Storage Capacity</h3>
-              <Badge variant="outline" className="px-2 py-0.5 text-[10px] font-bold border-success text-success bg-success/10 rounded-full tracking-wider">
-                HEALTHY
-              </Badge>
-            </div>
-            
-            <div className="flex items-center gap-8">
-               <div className="relative w-24 h-24 md:w-32 md:h-32 flex items-center justify-center shrink-0 mx-auto">
-                 <svg className="w-full h-full -rotate-90">
-                  <circle cx="50%" cy="50%" r="42%" fill="transparent" stroke="var(--border)" strokeWidth="8" />
-                  <motion.circle
-                    cx="50%" cy="50%" r="42%" fill="transparent" stroke="var(--primary)" strokeWidth="8"
-                    strokeDasharray={264}
-                    initial={{ strokeDashoffset: 264 }}
-                    animate={{ strokeDashoffset: 264 * (1 - displayUsagePercent / 100) }}
-                    transition={{ duration: 1.5, ease: "easeOut" }}
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-lg font-bold text-foreground">{Math.round(displayUsagePercent)}%</span>
-                  <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">Used</span>
-                </div>
-              </div>
-              
-              <div className="flex-1 min-w-0 flex flex-col items-start">
-                <div className="flex items-baseline gap-2 shrink-0">
-                  <span className="text-3xl font-bold text-foreground tracking-tight">{displayStorageUsedGB}</span>
-                  <span className="text-sm font-medium text-muted-foreground">GB Used</span>
-                </div>
-                <div className="text-xs font-bold text-success mt-1 mb-4 flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-success" />
-                  {displayStorageFreeGB} GB AVAILABLE
-                </div>
-                <Button onClick={() => androidBridge.selectFolder()} variant="outline" className="w-full bg-background hover:bg-muted border-border rounded-xl h-10 text-xs font-medium flex justify-between px-4 transition-colors">
-                  <div className="flex items-center gap-2 truncate">
-                    <FolderOpen className="w-4 h-4 text-primary" />
-                    <span className="truncate text-foreground font-semibold">{folderName || "Select Location"}</span>
-                  </div>
-                  <span className="text-muted-foreground ml-2">Change</span>
-                </Button>
-              </div>
-            </div>
-          </Card>
-
-          {/* Remote Access Card */}
-          <Card className="bg-card border-border p-6 lg:p-8">
-            <div className="flex items-start justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-foreground tracking-wider flex items-center gap-2">
-                  <Globe className="w-4 h-4 text-highlight" />
-                  GLOBAL ACCESS
-                </h3>
-                <p className="text-xs text-muted-foreground mt-1">Enable secure access from anywhere.</p>
-              </div>
-              <Switch 
-                checked={isRemoteAccessEnabled} 
-                onCheckedChange={setIsRemoteAccessEnabled}
-                disabled={appState?.node?.tunnelStatus !== 'Connected'}
-              />
-            </div>
-            <AnimatePresence>
-              {isRemoteAccessEnabled && appState?.node?.tunnelStatus === 'Connected' && (
-                <motion.div 
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="overflow-hidden mt-5 border-t border-border pt-5"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 rounded-full bg-success animate-pulse" />
-                      <span className="text-xs text-success font-bold tracking-wide">Connection Active</span>
-                    </div>
-                    <Button 
-                      onClick={() => setShowShareQR(true)}
-                      variant="ghost"
-                      className="h-8 px-3 rounded-lg text-xs font-bold text-highlight hover:bg-highlight/10"
-                    >
-                      <QrCode className="w-4 h-4 mr-2" /> View Sharing Options
-                    </Button>
-                  </div>
-                  <div className="mt-3 bg-background border border-border rounded-xl p-3 flex items-center justify-between group">
-                    <p className="text-xs font-mono text-muted-foreground truncate">
-                      {appState?.node?.publicUrl || `https://${appState?.node?.relayBaseUrl}/node/${shareCode}`}
-                    </p>
-                    <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-foreground shrink-0" onClick={() => androidBridge.copyToClipboard(appState?.node?.publicUrl || "", "Link Copied")}>
-                      <Link2 className="w-3.5 h-3.5" />
-                    </Button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </Card>
-
-          {/* Connected Users Card */}
-          <Card className="bg-card border-border p-6 lg:p-8">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-sm font-bold text-foreground tracking-wider flex items-center gap-2">
-                <Users className="w-4 h-4 text-primary" />
-                ACTIVE SESSIONS
-              </h3>
-              <Badge 
-                variant="outline" 
-                className={`px-3 py-1 text-[10px] font-bold rounded-full tracking-wider ${
-                  (appState?.node?.connectedPeers?.length || 0) > 0
-                    ? 'border-primary/50 text-primary bg-primary/10'
-                    : 'border-border text-muted-foreground bg-muted/20'
-                }`}
-              >
-                {(appState?.node?.connectedPeers?.length || 0) > 0
-                  ? `${appState?.node?.connectedPeers?.length} ONLINE`
-                  : 'NO USERS'
-                }
-              </Badge>
-            </div>
-
-            <AnimatePresence mode="popLayout">
-              {(appState?.node?.connectedPeers?.length || 0) > 0 ? (
-                <div className="flex flex-col gap-3">
-                  {appState?.node?.connectedPeers?.map((peer, index) => {
-                    const colors = ['#6fc2ff', '#A855F7', '#38c1b0', '#ffde00', '#f38e84', '#EC4899'];
-                    const avatarColor = colors[index % colors.length];
-                    const connectedMs = Date.now() - peer.connectedAt;
-                    const connectedMin = Math.floor(connectedMs / 60000);
-                    const durationText = connectedMin < 1 ? 'Just now' : connectedMin < 60 ? `${connectedMin}m ago` : `${Math.floor(connectedMin / 60)}h ago`;
-
-                    const roleColors: Record<string, string> = {
-                      viewer: 'border-border text-muted-foreground bg-muted/30',
-                      contributor: 'border-primary/30 text-primary bg-primary/10',
-                      manager: 'border-highlight/30 text-highlight bg-highlight/10',
-                      admin: 'border-success/30 text-success bg-success/10',
-                    };
-                    const roleIcons: Record<string, React.ReactNode> = {
-                      viewer: <Shield className="w-3.5 h-3.5" />,
-                      contributor: <ShieldCheck className="w-3.5 h-3.5" />,
-                      manager: <ShieldAlert className="w-3.5 h-3.5" />,
-                      admin: <ShieldCheck className="w-3.5 h-3.5" />,
-                    };
-                    const peerRole = peer.role || 'viewer';
-                    const isDropdownOpen = roleDropdownPeerId === peer.browserId;
-
-                    return (
-                      <motion.div
-                        key={peer.browserId}
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: 20 }}
-                        transition={{ duration: 0.3 }}
-                        className="bg-background rounded-2xl px-5 py-4 border border-border shadow-sm"
-                      >
-                        <div className="flex items-center gap-4">
-                          <div
-                            className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold shrink-0 shadow-inner"
-                            style={{ backgroundColor: avatarColor }}
-                          >
-                            {peer.displayName.charAt(peer.displayName.length - 1)}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <span className="text-sm font-bold text-foreground block truncate">{peer.displayName}</span>
-                            <span className="text-xs text-muted-foreground block truncate font-mono mt-0.5">{peer.browserId.slice(0, 8)}...</span>
-                          </div>
-                          <div className="flex flex-col items-end gap-1.5 shrink-0">
-                             <div className="flex items-center gap-1.5">
-                               <Circle className="w-2 h-2 text-success fill-success animate-pulse" />
-                               <span className="text-xs text-muted-foreground font-medium">{durationText}</span>
-                             </div>
-                             {/* Role selector */}
-                             <div className="relative">
-                               <button
-                                 onClick={() => setRoleDropdownPeerId(isDropdownOpen ? null : peer.browserId)}
-                                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${roleColors[peerRole] || roleColors.viewer}`}
-                               >
-                                 {roleIcons[peerRole]}
-                                 {peerRole.charAt(0).toUpperCase() + peerRole.slice(1)}
-                                 <ChevronDown className={`w-3 h-3 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
-                               </button>
-                               <AnimatePresence>
-                                 {isDropdownOpen && (
-                                   <motion.div
-                                     initial={{ opacity: 0, y: -8 }}
-                                     animate={{ opacity: 1, y: 0 }}
-                                     exit={{ opacity: 0, y: -8 }}
-                                     transition={{ duration: 0.15 }}
-                                     className="absolute right-0 top-full mt-2 w-40 z-20 bg-popover border border-border rounded-xl overflow-hidden shadow-2xl"
-                                   >
-                                     {(['viewer', 'contributor', 'manager'] as const).map(role => (
-                                       <button
-                                         key={role}
-                                         onClick={() => {
-                                           androidBridge.changePeerRole(peer.browserId, role);
-                                           setRoleDropdownPeerId(null);
-                                           toast.success(`${peer.displayName} → ${role.charAt(0).toUpperCase() + role.slice(1)}`);
-                                         }}
-                                         className={`flex items-center gap-3 w-full px-4 py-3 text-xs font-semibold transition-colors hover:bg-muted ${
-                                           peerRole === role ? 'text-primary bg-primary/5' : 'text-foreground'
-                                         }`}
-                                       >
-                                         {roleIcons[role]}
-                                         <span>{role.charAt(0).toUpperCase() + role.slice(1)}</span>
-                                         {peerRole === role && <span className="ml-auto text-primary">✓</span>}
-                                       </button>
-                                     ))}
-                                   </motion.div>
-                                 )}
-                               </AnimatePresence>
-                             </div>
-                          </div>
-                        </div>
-                      </motion.div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                >
-                  <EmptyState 
-                    icon={<Users className="w-8 h-8 opacity-50" />}
-                    title="No active sessions"
-                    description="Users will appear here when they connect"
-                  />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </Card>
-
-          {/* Activity Preview Card */}
-          <Card className="bg-card border-border p-6 lg:p-8">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-sm font-bold text-foreground tracking-wider flex items-center gap-2">
-                <Activity className="w-4 h-4 text-success" />
-                RECENT ACTIVITY
-              </h3>
-              <Badge
-                variant="outline"
-                className={`px-3 py-1 text-[10px] font-bold rounded-full tracking-wider ${
-                  activityFeed.length > 0
-                    ? 'border-success/50 text-success bg-success/10'
-                    : 'border-border text-muted-foreground bg-muted/20'
-                }`}
-              >
-                {activityFeed.length > 0 ? 'LIVE FEED' : 'IDLE'}
-              </Badge>
-            </div>
-
-            <AnimatePresence mode="popLayout">
-              {activityFeed.length > 0 ? (
-                <div className="flex flex-col gap-2 max-h-[320px] overflow-y-auto scrollbar-thin pr-1">
-                  {activityFeed.slice(0, 10).map((event, i) => {
-                    const actionIcons: Record<string, React.ReactNode> = {
-                      upload: <Upload className="w-4 h-4 text-primary" />,
-                      delete: <Trash2 className="w-4 h-4 text-destructive" />,
-                      rename: <Pencil className="w-4 h-4 text-warning" />,
-                      create_folder: <FolderPlus className="w-4 h-4 text-success" />,
-                      bulk_delete: <Trash2 className="w-4 h-4 text-destructive" />,
-                      bulk_move: <FolderOpen className="w-4 h-4 text-highlight" />,
-                      role_change: <Shield className="w-4 h-4 text-highlight" />,
-                    };
-                    const actionLabels: Record<string, string> = {
-                      upload: 'uploaded',
-                      delete: 'deleted',
-                      rename: 'renamed',
-                      create_folder: 'created folder',
-                      bulk_delete: 'bulk deleted',
-                      bulk_move: 'moved',
-                      role_change: 'changed role of',
-                    };
-                    const elapsed = Date.now() - event.timestamp;
-                    const secs = Math.floor(elapsed / 1000);
-                    const timeText = secs < 60 ? `${secs}s ago` : secs < 3600 ? `${Math.floor(secs / 60)}m ago` : `${Math.floor(secs / 3600)}h ago`;
-
-                    return (
-                      <motion.div
-                        key={`${event.timestamp}-${i}`}
-                        initial={{ opacity: 0, y: -10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.2, delay: i * 0.03 }}
-                        className="flex items-center gap-4 bg-background rounded-xl px-4 py-3 border border-border hover:border-muted transition-colors"
-                      >
-                        <div className="w-10 h-10 rounded-xl bg-muted/30 flex items-center justify-center shrink-0 border border-border/50">
-                          {actionIcons[event.action] || <Activity className="w-4 h-4 text-muted-foreground" />}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm text-foreground truncate">
-                            <span className="font-bold">{event.actor}</span>
-                            {' '}<span className="text-muted-foreground">{actionLabels[event.action] || event.action}</span>{' '}
-                            <span className="text-primary font-semibold">{event.fileName}</span>
-                          </div>
-                          {event.details && (
-                            <span className="text-xs text-muted-foreground block truncate mt-0.5">{event.details}</span>
-                          )}
-                        </div>
-                        <span className="text-xs text-muted-foreground font-semibold shrink-0 bg-muted/20 px-2 py-1 rounded-md">{timeText}</span>
-                      </motion.div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                >
-                  <EmptyState 
-                    icon={<Activity className="w-8 h-8 opacity-50" />}
-                    title="No recent activity"
-                    description="File operations will appear here in real-time"
-                  />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </Card>
-
+      {/* ── Section 2: Storage ────────────────────────────────────────────── */}
+      <div style={S.section}>
+        <h2 style={S.h2}>2. Storage</h2>
+        <div style={S.row}>
+          <span style={S.label}>Folder:</span>
+          <span style={S.mono}>{node.folderName || "(none selected)"}</span>
+        </div>
+        <div style={S.row}>
+          <button style={S.btn} onClick={handleSelectFolder}>Select Storage Folder</button>
+        </div>
+        <div style={{ fontFamily: "monospace", fontSize: 13, lineHeight: 2 }}>
+          <div>Used:  {fmtBytes(storage.usedBytes)}</div>
+          <div>Total: {fmtBytes(storage.totalBytes)}</div>
+          <div>Free:  {fmtBytes(storage.freeBytes)}</div>
+          <div>Usage: {usedPct}%</div>
         </div>
       </div>
 
-      <ShareQRDialog
-        open={showShareQR}
-        onClose={() => setShowShareQR(false)}
-        relayBaseUrl={appState?.node?.relayBaseUrl || ""}
-        shareCode={shareCode}
-        lanUrl={appState?.node?.lanUrl}
-        tunnelConnected={appState?.node?.tunnelStatus === 'Connected'}
-      />
+      {/* ── Section 3: Relay Tunnel ───────────────────────────────────────── */}
+      <div style={S.section}>
+        <h2 style={S.h2}>3. Relay Tunnel</h2>
+        <div style={S.row}>
+          <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={tunnelEnabled}
+              onChange={() => {}}
+              readOnly
+              style={{ width: 16, height: 16 }}
+            />
+            Enable Remote Tunnel (controlled via Start/Stop Server)
+          </label>
+        </div>
+        <div style={S.row}>
+          <span style={S.label}>Relay URL:</span>
+          <code style={{ ...S.mono, flex: 1 }}>{node.relayBaseUrl || "(not set)"}</code>
+        </div>
+        {relayUrl && (
+          <>
+            <div style={S.row}>
+              <span style={S.label}>Public URL:</span>
+              <code style={{ ...S.mono, flex: 1 }}>{relayUrl}</code>
+            </div>
+            <div style={S.row}>
+              <button style={S.btn} onClick={() => handleCopy(relayUrl, "URL copied")}>Copy URL</button>
+              <button style={S.btn} onClick={() => handleShareUrl(relayUrl)}>Share</button>
+            </div>
+          </>
+        )}
+        {lanUrl && (
+          <div style={S.row}>
+            <span style={S.label}>LAN URL:</span>
+            <code style={{ ...S.mono, flex: 1 }}>{lanUrl}</code>
+            <button style={S.btn} onClick={() => handleCopy(lanUrl, "LAN URL copied")}>Copy</button>
+          </div>
+        )}
+        <div style={S.row}>
+          <span style={S.label}>Status:</span>
+          <span style={{ fontFamily: "monospace", color: node.tunnelConnected ? "#006600" : "#999" }}>
+            {tunnelStatus}
+          </span>
+        </div>
+        <div style={{ marginTop: 8 }}>
+          <div style={S.row}>
+            <input
+              type="text"
+              value={relayUrlInput}
+              onChange={(e) => setRelayUrlInput(e.target.value)}
+              placeholder="New relay endpoint URL..."
+              style={{ flex: 1, padding: "4px 8px", fontFamily: "monospace", fontSize: 13, border: "1px solid #999" }}
+            />
+            <button style={S.btn} onClick={handleUpdateRelay}>Update Relay</button>
+          </div>
+        </div>
+      </div>
 
+      {/* ── Section 4: Connected Users ────────────────────────────────────── */}
+      <div style={S.section}>
+        <h2 style={S.h2}>4. Connected Users ({peers.length})</h2>
+        {peers.length === 0 ? (
+          <p style={{ color: "#888", margin: 0 }}>No active sessions.</p>
+        ) : (
+          <ul style={{ margin: 0, padding: "0 0 0 20px", fontFamily: "monospace", fontSize: 13, lineHeight: 2 }}>
+            {peers.map((p) => (
+              <li key={p.browserId}>
+                <strong>{truncate(p.browserId, 8)}</strong>
+                {" · "}
+                {p.displayName || "Unknown"}
+                {" · "}
+                Role: <strong>{p.role || "viewer"}</strong>
+                {" · "}
+                Connected: {fmtTime(p.connectedAt)}
+              </li>
+            ))}
+          </ul>
+        )}
+        {peerLog.length > 0 && (
+          <div style={{ marginTop: 8 }}>
+            <div style={{ fontSize: 12, color: "#666", marginBottom: 4 }}>Recent peer events:</div>
+            {peerLog.slice(0, 5).map((line, i) => (
+              <div key={i} style={{ fontFamily: "monospace", fontSize: 12 }}>{line}</div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ── Section 5: Active Transfers ───────────────────────────────────── */}
+      <div style={S.section}>
+        <h2 style={S.h2}>5. Active Transfers</h2>
+        {!transfer || transfer.state === "idle" ? (
+          <p style={{ color: "#888", margin: 0 }}>No active transfers.</p>
+        ) : (
+          <ul style={{ margin: 0, padding: "0 0 0 20px", fontFamily: "monospace", fontSize: 13 }}>
+            <li>
+              <strong>{transfer.fileName || "Unknown file"}</strong>
+              {transfer.state === "active" && (
+                <>
+                  {" · "}
+                  {fmtBytes(transfer.bytesWritten)} / {fmtBytes(transfer.totalBytes)}
+                  {" · "}
+                  {transfer.progressPercent ?? 0}%
+                  {transfer.speedBps != null && ` · ${fmtBytes(transfer.speedBps)}/s`}
+                  {transfer.activeCount != null && transfer.activeCount > 1 && ` · (${transfer.activeCount} active)`}
+                </>
+              )}
+              {transfer.state === "extracting" && ` · Extracting… (${fmtBytes(transfer.totalBytes)})`}
+              {transfer.state === "completing" && ` · Completing… (${fmtBytes(transfer.totalBytes)})`}
+            </li>
+          </ul>
+        )}
+      </div>
+
+      {/* ── Section 6: Activity Log ───────────────────────────────────────── */}
+      <div style={S.section}>
+        <h2 style={S.h2}>6. Activity Log ({activityLog.length})</h2>
+        <div style={S.logBox}>
+          {activityLog.length === 0 && (
+            <span style={{ color: "#888" }}>No activity yet. Start server and connect a browser.</span>
+          )}
+          {activityLog.map((ev, i) => (
+            <div key={i} style={{ marginBottom: 2 }}>
+              <span style={{ color: "#555" }}>{fmtTime(ev.timestamp)}</span>
+              {" "}
+              <span style={{ color: "#006" }}>[{ev.action}]</span>
+              {" "}
+              {ev.fileName}
+              {ev.actor && ` (by ${ev.actor})`}
+              {ev.details && ` — ${ev.details}`}
+            </div>
+          ))}
+          <div ref={logEndRef} />
+        </div>
+        <div style={{ marginTop: 4 }}>
+          <button style={S.btn} onClick={() => setActivityLog([])}>Clear Log</button>
+        </div>
+      </div>
+
+      {/* ── Section 7: Debug Controls ─────────────────────────────────────── */}
+      <div style={S.section}>
+        <h2 style={S.h2}>7. Debug Controls</h2>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+          <button style={S.btn} onClick={handleForceReconnect}>Force Relay Reconnect</button>
+          <button style={S.btn} onClick={handleResetPassword}>Reset Node Password</button>
+          <button style={S.btn} onClick={handleDumpState}>Dump State JSON</button>
+          <button style={S.btn} onClick={handleTestUpload}>Test Upload (Share Invite)</button>
+          <button style={S.btn} onClick={handleScanQR}>Scan QR Code</button>
+          <button style={S.btn} onClick={handleScanDoc}>Scan Document (Camera)</button>
+          <button style={S.btn} onClick={handleBatterySettings}>Battery Settings</button>
+          <button style={S.btn} onClick={handleToggleGuest}>
+            Guest Access: {node.guestAccessEnabled ? "ON" : "OFF"}
+          </button>
+        </div>
+
+        {debugJson && (
+          <>
+            <div style={{ fontSize: 12, color: "#555", marginBottom: 4 }}>Server State Dump:</div>
+            <textarea
+              value={debugJson}
+              readOnly
+              rows={14}
+              style={{
+                width: "100%",
+                fontFamily: "monospace",
+                fontSize: 11,
+                border: "1px solid #ccc",
+                padding: 6,
+                resize: "vertical",
+                boxSizing: "border-box",
+              }}
+            />
+          </>
+        )}
+      </div>
     </div>
   );
-}
+};
+
+export { AndroidDashboard };
+export default AndroidDashboard;

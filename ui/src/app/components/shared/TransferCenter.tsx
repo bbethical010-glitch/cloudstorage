@@ -112,7 +112,7 @@ export function TransferCenter() {
                       <motion.div 
                         className="h-full bg-primary"
                         initial={{ width: 0 }}
-                        animate={{ width: \`\${uploadState.uploadProgress}%\` }}
+                        animate={{ width: `${uploadState.uploadProgress}%` }}
                         transition={{ ease: "linear" }}
                       />
                     </div>

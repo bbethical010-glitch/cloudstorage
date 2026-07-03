@@ -1,4 +1,4 @@
-import { Upload, Folder, Plus, HardDrive, Clock, Share2, Trash2 } from "lucide-react";
+import { Upload, Folder, Plus, HardDrive, Clock, Share2, Trash2, RefreshCw, Activity } from "lucide-react";
 
 // formatSize helper extracted inline for simplicity or imported if exported from ConsoleUtils
 function formatSize(bytes?: number): string {
@@ -18,7 +18,8 @@ export interface SideNavProps {
   activeTab: string;
   setActiveTab: (v: string) => void;
   setCurrentPath: (v: string) => void;
-  driveHealthStatus: string;
+  driveHealthStatus?: string;
+  driveStatus?: string;
   driveHealthError: string | null;
   storageStats: { total: number; used: number; free: number };
 }
@@ -93,6 +94,8 @@ export function SideNav({
           { label: "Recent", icon: Clock },
           { label: "Shared", icon: Share2 },
           { label: "Trash", icon: Trash2 },
+          { label: "Transfers", icon: RefreshCw },
+          { label: "Diagnostics", icon: Activity },
         ].map((item) => (
           <button
             key={item.label}

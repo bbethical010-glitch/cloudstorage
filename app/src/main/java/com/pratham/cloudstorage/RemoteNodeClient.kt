@@ -59,6 +59,10 @@ class RemoteNodeClient(
 
     private val _storageStats = MutableStateFlow<StorageStats?>(null)
 
+    private val _p2pPingMs = MutableStateFlow<Long?>(null)
+    val p2pPingMs = _p2pPingMs.asStateFlow()
+    private val requestSendTimes = ConcurrentHashMap<String, Long>()
+
     interface UploadListener {
         fun onUploadStarted(transferId: String, fileName: String, totalBytes: Long)
         fun onUploadProgress(transferId: String, uploadedBytes: Long)
@@ -341,6 +345,11 @@ class RemoteNodeClient(
             val id = msg["id"] as? String ?: return
             val status = (msg["status"] as? Double)?.toInt() ?: 200
 
+            val sendTime = requestSendTimes.remove(id)
+            if (sendTime != null) {
+                _p2pPingMs.value = System.currentTimeMillis() - sendTime
+            }
+
             when (type) {
                 "res" -> {
                     val reqType = pendingRequests.remove(id)
@@ -588,6 +597,7 @@ class RemoteNodeClient(
         }
 
         pendingRequests[requestId] = type
+        requestSendTimes[requestId] = System.currentTimeMillis()
 
         // Inject session token and actor name into headers
         val authHeaders = headers.toMutableMap()

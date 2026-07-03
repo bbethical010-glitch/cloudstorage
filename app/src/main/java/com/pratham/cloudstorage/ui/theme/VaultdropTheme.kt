@@ -13,13 +13,13 @@ import androidx.compose.ui.unit.sp
 
 // ── Color Tokens ─────────────────────────────────────────────────
 object VaultdropColors {
-    val CreamPaper    = Color(0xFFF4EFEA)
-    val FrostWhite    = Color(0xFFFFFFFF)
-    val ChalkGray     = Color(0xFFF8F8F7)
-    val CharcoalInk   = Color(0xFF383838)
-    val PencilGray    = Color(0xFFA1A1A1)
-    val Graphite      = Color(0xFF818181)
-    val SoftSilver    = Color(0xFFC0C0C0)
+    val CreamPaper    = Color(0xFFFAF8F5)
+    val FrostWhite    = Color(0xFFF2EFE9)
+    val ChalkGray     = Color(0xFFFAF8F5)
+    val CharcoalInk   = Color(0xFF2C2825)
+    val PencilGray    = Color(0xFF8C857B)
+    val Graphite      = Color(0xFF8C857B)
+    val SoftSilver    = Color(0xFFE5E0D8)
     val SkyCrayon     = Color(0xFF6FC2FF)
     val CanaryBanner  = Color(0xFFFFDE00)
     val CoralSketch   = Color(0xFFF38E84)

@@ -92,11 +92,11 @@ export function TopBar({
 
         <div className="topbar-actions-section">
           {role && (
-            <div className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest ${
+            <div className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest border border-[var(--color-charcoal-ink)] ${
               role === 'VIEWER' ? 'bg-[var(--color-chalk-gray)] text-[var(--color-charcoal-ink)]' :
-              role === 'EDITOR' ? 'bg-[var(--color-sky-crayon)] text-[var(--color-sky-crayon)]' :
-              role === 'MANAGER' ? 'bg-[var(--color-duck-bill-orange)] text-[var(--color-duck-bill-orange)]' :
-              'bg-[var(--color-mint-sketch)] text-[var(--color-mint-sketch)]'
+              role === 'EDITOR' ? 'bg-[var(--color-sky-crayon)] text-[var(--color-charcoal-ink)]' :
+              role === 'MANAGER' ? 'bg-[var(--color-duck-bill-orange)] text-[var(--color-charcoal-ink)]' :
+              'bg-[var(--color-mint-sketch)] text-[var(--color-charcoal-ink)]'
             }`}>
               {role}
             </div>
