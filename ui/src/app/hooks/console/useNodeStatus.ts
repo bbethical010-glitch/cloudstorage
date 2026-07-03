@@ -13,6 +13,7 @@ export function useNodeStatus(shareCode: string) {
   const [lastCheck, setLastCheck] = useState(Date.now());
   const relayFailureCount = useRef(0);
   const statusRef = useRef<NodeStatusState>('CONNECTING');
+  const lastWsStatusTime = useRef(0);
   
   // Dynamic polling interval (fast when normal, slow backoff when relay is down)
   const pollingIntervalMs = statusRef.current === 'RELAY_DOWN' ? 30000 : 5000;
@@ -37,8 +38,10 @@ export function useNodeStatus(shareCode: string) {
           relayFailureCount.current = 0;
           if (err.status === 404) nextStatus = 'NODE_OFFLINE';
           else if (err.status === 504) nextStatus = 'NODE_UNREACHABLE';
-          else if (err.status === 410) nextStatus = 'SESSION_EXPIRED';
-          else if (err.status === 401) nextStatus = 'AUTH_FAILED';
+          else if (err.status === 410 || err.status === 401) {
+            nextStatus = err.status === 410 ? 'SESSION_EXPIRED' : 'AUTH_FAILED';
+            window.dispatchEvent(new CustomEvent('session-expired'));
+          }
           else nextStatus = 'NODE_OFFLINE';
         }
       } else {
@@ -48,6 +51,11 @@ export function useNodeStatus(shareCode: string) {
           nextStatus = 'RELAY_DOWN';
         }
       }
+    }
+
+    // Suppress status flicker if fresh WS status event was received within 10 seconds
+    if (nextStatus !== 'ONLINE' && checkedAt - lastWsStatusTime.current < 10000) {
+      nextStatus = 'ONLINE';
     }
 
     if (nextStatus !== statusRef.current) {
@@ -77,6 +85,7 @@ export function useNodeStatus(shareCode: string) {
         }
 
         if (nextOnline) {
+          lastWsStatusTime.current = Date.now();
           statusRef.current = 'ONLINE';
           setStatusState('ONLINE');
           relayFailureCount.current = 0;

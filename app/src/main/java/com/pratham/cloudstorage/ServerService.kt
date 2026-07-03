@@ -152,10 +152,45 @@ class ServerService : Service() {
     private val extractionDispatcher = newSingleThreadContext("ExtractionWorker")
     private val extractionScope = CoroutineScope(extractionDispatcher + SupervisorJob())
     private val authAttempts = ConcurrentHashMap<String, ArrayDeque<Long>>()
+    private val archiveChunks = ConcurrentHashMap<String, MutableList<Pair<Int, ByteArray>>>()
+    private val archiveChunkTimestamps = ConcurrentHashMap<String, Long>()
+    private val initializedUploads = ConcurrentHashMap.newKeySet<String>()
 
     private fun isAuthAttemptAllowed(ip: String): Boolean {
-        // Temporarily always allow to get the build working
-        return true
+        val clientIp = ip.ifBlank { "unknown" }
+        val now = System.currentTimeMillis()
+        
+        authAttempts.entries.removeIf { entry ->
+            val attempts = entry.value
+            synchronized(attempts) {
+                while (attempts.isNotEmpty() && now - attempts.first() > 60_000) {
+                    attempts.removeFirst()
+                }
+                attempts.isEmpty()
+            }
+        }
+
+        val attempts = authAttempts.getOrPut(clientIp) { ArrayDeque() }
+        synchronized(attempts) {
+            while (attempts.isNotEmpty() && now - attempts.first() > 60_000) {
+                attempts.removeFirst()
+            }
+            if (attempts.size >= 10) {
+                return false
+            }
+            attempts.addLast(now)
+            return true
+        }
+    }
+
+    private fun cleanExpiredArchiveChunks() {
+        val now = System.currentTimeMillis()
+        archiveChunkTimestamps.forEach { (batchId, timestamp) ->
+            if (now - timestamp > 1800_000L) { // 30 mins TTL
+                archiveChunks.remove(batchId)
+                archiveChunkTimestamps.remove(batchId)
+            }
+        }
     }
 
     private var wakeLock: PowerManager.WakeLock? = null
@@ -335,7 +370,6 @@ class ServerService : Service() {
     }
 
     private val activeSanitizationMap = java.util.concurrent.ConcurrentHashMap<String, String>()
-    private val archiveChunks = ConcurrentHashMap<String, MutableList<Pair<Int, ByteArray>>>()
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         loadSessionsFromPrefs(this)
         when (intent?.action) {
@@ -655,7 +689,10 @@ class ServerService : Service() {
                             }
 
                             post("/signup") {
-                                if (!isAuthAttemptAllowed("0.0.0.0")) {
+                                val clientIp = call.request.headers["X-Forwarded-For"]?.split(",")?.firstOrNull()?.trim()
+                                    ?: call.request.headers["X-Real-IP"]
+                                    ?: call.request.local.remoteHost
+                                if (!isAuthAttemptAllowed(clientIp)) {
                                     call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many authentication attempts"))
                                     return@post
                                 }
@@ -684,7 +721,10 @@ class ServerService : Service() {
                             }
 
                             post("/login") {
-                                if (!isAuthAttemptAllowed("0.0.0.0")) {
+                                val clientIp = call.request.headers["X-Forwarded-For"]?.split(",")?.firstOrNull()?.trim()
+                                    ?: call.request.headers["X-Real-IP"]
+                                    ?: call.request.local.remoteHost
+                                if (!isAuthAttemptAllowed(clientIp)) {
                                     call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many authentication attempts"))
                                     return@post
                                 }
@@ -719,7 +759,10 @@ class ServerService : Service() {
                             }
 
                             post("/verify") {
-                                if (!isAuthAttemptAllowed("0.0.0.0")) {
+                                val clientIp = call.request.headers["X-Forwarded-For"]?.split(",")?.firstOrNull()?.trim()
+                                    ?: call.request.headers["X-Real-IP"]
+                                    ?: call.request.local.remoteHost
+                                if (!isAuthAttemptAllowed(clientIp)) {
                                     call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many authentication attempts"))
                                     return@post
                                 }
@@ -2207,11 +2250,15 @@ class ServerService : Service() {
                             
                             val chunkBytes = call.receive<ByteArray>()
                             
+                            cleanExpiredArchiveChunks()
+                            archiveChunkTimestamps[batchId] = System.currentTimeMillis()
+
                             // Store this chunk
                             archiveChunks.getOrPut(batchId) { mutableListOf() }
                                 .add(Pair(chunkIndex, chunkBytes))
                             
                             if (isFinal || archiveChunks[batchId]?.size == totalChunks) {
+                                archiveChunkTimestamps.remove(batchId)
                                 // All chunks received — reassemble and extract
                                 val chunks = archiveChunks.remove(batchId)
                                     ?.sortedBy { it.first }
@@ -2274,10 +2321,13 @@ class ServerService : Service() {
                                 }
                             } else {
                                 // Chunk received, waiting for more
-                                call.respond(HttpStatusCode.Accepted, mapOf(
-                                    "received" to chunkIndex,
-                                    "waiting" to (totalChunks - (archiveChunks[batchId]?.size ?: 0))
-                                ))
+                                call.respondJson(
+                                    true,
+                                    data = mapOf(
+                                        "received" to chunkIndex,
+                                        "waiting" to (totalChunks - (archiveChunks[batchId]?.size ?: 0))
+                                    )
+                                )
                             }
                         }
 
@@ -2301,14 +2351,11 @@ class ServerService : Service() {
                                 val chunkSize = call.request.queryParameters["chunkSize"]?.toLongOrNull() ?: (5 * 1024 * 1024L) // Fallback to 5MB
                                 transferId = "${fileName}_${totalSize}"
 
-
-
                                 val combinedPath = if (!relativePath.isNullOrBlank()) {
                                     if (path.isNotBlank()) "$path/$relativePath" else relativePath
                                 } else {
                                     path
                                 }
-
 
                                 val root = DocumentFile.fromTreeUri(applicationContext, rootUri)
                                     ?: return@post call.respondJson(false, "Storage not mounted", "STORAGE_OFFLINE")
@@ -2345,7 +2392,7 @@ class ServerService : Service() {
                                 }
 
                                 // Check if this is the first chunk we're seeing for this upload
-                                val isFirstChunk = uploadNotificationManager?.hasActiveUpload(transferId) == false
+                                val isFirstChunk = initializedUploads.add(transferId)
 
                                 if (isFirstChunk) {
                                     // Start upload notification for first chunk
@@ -2400,9 +2447,8 @@ class ServerService : Service() {
                                 synchronized(fileLocks.getOrPut(lockKey) { Any() }) {
                                     contentResolver.openFileDescriptor(fileUri, "rw")?.use { pfd ->
                                         java.io.FileOutputStream(pfd.fileDescriptor).channel.use { channel ->
-                                            // Only truncate on chunk 0 AND if this is the first chunk we've seen
-                                            // This prevents truncating after other chunks have been written
-                                            if (chunkIndex == 0 && isFirstChunk) {
+                                            // Truncate ONLY when initializing the transfer session
+                                            if (isFirstChunk) {
                                                 channel.truncate(0)
                                             }
                                             channel.position(chunkIndex.toLong() * chunkSize)

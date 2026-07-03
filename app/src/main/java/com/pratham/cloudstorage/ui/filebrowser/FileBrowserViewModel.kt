@@ -65,25 +65,26 @@ class FileBrowserViewModel(application: Application) : AndroidViewModel(applicat
     )
 
     init {
-        // Load initial data (mock data for now)
-        loadMockData()
+        loadFiles(_currentPath.value)
     }
 
     fun onNavigateTo(path: String) {
-        _currentPath.value = if (path.endsWith("/")) path else "$path/"
+        val nextPath = if (path.endsWith("/")) path else "$path/"
+        _currentPath.value = nextPath
         _selectedFiles.value = emptySet()
         _isSelectionMode.value = false
-        loadMockData() // In real impl, this would load actual data
+        loadFiles(nextPath)
     }
 
     fun onNavigateUp() {
         val current = _currentPath.value
         if (current != "/") {
-            val parent = current.substringBeforeLast("/") ?: "/"
-            _currentPath.value = if (parent.endsWith("/")) parent else "$parent/"
+            val parent = current.trimEnd('/').substringBeforeLast("/", "")
+            val nextPath = if (parent.isBlank()) "/" else "$parent/"
+            _currentPath.value = nextPath
             _selectedFiles.value = emptySet()
             _isSelectionMode.value = false
-            loadMockData()
+            loadFiles(nextPath)
         }
     }
 
@@ -104,7 +105,6 @@ class FileBrowserViewModel(application: Application) : AndroidViewModel(applicat
             onNavigateTo("${_currentPath.value}${file.name}/")
         } else {
             // Open file with appropriate intent
-            // TODO: Implement actual file opening
         }
     }
 
@@ -160,74 +160,38 @@ class FileBrowserViewModel(application: Application) : AndroidViewModel(applicat
         _selectedFiles.value = emptySet()
     }
 
-    // Mock data for demonstration
-    private fun loadMockData() {
-        viewModelScope.launch {
-            // Simulate loading delay
-            // delay(500)
+    // Connects to actual storage files
+    private fun loadFiles(path: String) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val app = getApplication<Application>()
+                val baseDir = java.io.File(app.getExternalFilesDir(null) ?: app.filesDir, "EasyStorage")
+                if (!baseDir.exists()) {
+                    baseDir.mkdirs()
+                }
 
-            // Mock data - in real implementation, this would come from actual file system
-            val mockFiles = listOf(
-                FileItem(
-                    name = "Documents",
-                    isDirectory = true,
-                    size = 0,
-                    lastModified = System.currentTimeMillis() - 86400000,
-                    mimeType = "application/vnd.google-apps.folder"
-                ),
-                FileItem(
-                    name = "Photos",
-                    isDirectory = true,
-                    size = 0,
-                    lastModified = System.currentTimeMillis() - 172800000,
-                    mimeType = "application/vnd.google-apps.folder"
-                ),
-                FileItem(
-                    name = "vacation_photo.jpg",
-                    isDirectory = false,
-                    size = 2457600,
-                    lastModified = System.currentTimeMillis() - 3600000,
-                    mimeType = "image/jpeg"
-                ),
-                FileItem(
-                    name = "project_proposal.pdf",
-                    isDirectory = false,
-                    size = 1024000,
-                    lastModified = System.currentTimeMillis() - 7200000,
-                    mimeType = "application/pdf"
-                ),
-                FileItem(
-                    name = "notes.txt",
-                    isDirectory = false,
-                    size = 2048,
-                    lastModified = System.currentTimeMillis() - 1800000,
-                    mimeType = "text/plain"
-                ),
-                FileItem(
-                    name = "spreadsheet.xlsx",
-                    isDirectory = false,
-                    size = 512000,
-                    lastModified = System.currentTimeMillis() - 14400000,
-                    mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                ),
-                FileItem(
-                    name = "presentation.pptx",
-                    isDirectory = false,
-                    size = 2048000,
-                    lastModified = System.currentTimeMillis() - 28800000,
-                    mimeType = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-                ),
-                FileItem(
-                    name = "archive.zip",
-                    isDirectory = false,
-                    size = 10240000,
-                    lastModified = System.currentTimeMillis() - 43200000,
-                    mimeType = "application/zip"
-                )
-            )
+                val relativePath = path.trim('/').removePrefix("storage/emulated/0/").trim('/')
+                val targetDir = if (relativePath.isBlank()) baseDir else java.io.File(baseDir, relativePath)
 
-            _files.value = mockFiles
-            _currentPath.value = "/storage/emulated/0/"
+                if (targetDir.exists() && targetDir.isDirectory) {
+                    val realFiles = targetDir.listFiles()?.map { file ->
+                        val mimeType = if (file.isDirectory) "application/vnd.google-apps.folder"
+                        else android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension) ?: "application/octet-stream"
+                        FileItem(
+                            name = file.name,
+                            isDirectory = file.isDirectory,
+                            size = if (file.isDirectory) 0L else file.length(),
+                            lastModified = file.lastModified(),
+                            mimeType = mimeType
+                        )
+                    } ?: emptyList()
+                    _files.value = realFiles
+                } else {
+                    _files.value = emptyList()
+                }
+            } catch (e: Exception) {
+                _files.value = emptyList()
+            }
         }
     }
 

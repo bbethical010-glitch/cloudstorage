@@ -159,7 +159,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
         let chunkData: Blob | Uint8Array = chunkSlice;
 
         if (currentPath && currentPath.includes('SecureVault')) {
-          const key = getVaultKey();
+          const key = await getVaultKey();
           if (key) {
             const buffer = await chunkSlice.arrayBuffer();
             chunkData = await encryptChunk(key, new Uint8Array(buffer));

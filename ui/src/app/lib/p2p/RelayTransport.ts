@@ -155,7 +155,7 @@ export class RelayTransport {
 
     const id = crypto.randomUUID();
     const idBytes = uuidToBytes(id);
-    const timeoutMs = 120000;
+    const timeoutMs = 300000; // 5 minutes for archive extractions
 
     return new Promise((resolve, reject) => {
       const cleanupAckWait = () => {
@@ -256,6 +256,11 @@ export class RelayTransport {
     if (typeof data === 'string') {
       try {
         const msg = JSON.parse(data);
+        if (msg.type === 'push') {
+          window.dispatchEvent(new CustomEvent('p2p-push', { detail: msg }));
+          return;
+        }
+
         const req = this.pending.get(msg.requestId);
         if (!req) return;
 

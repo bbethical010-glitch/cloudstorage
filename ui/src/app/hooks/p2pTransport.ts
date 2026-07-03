@@ -140,11 +140,25 @@ export class P2PFileReceiver {
         this.onComplete();
       } else {
         const blob = new Blob(this.chunks, { type: 'application/octet-stream' });
-        this.chunks = []; // free memory
+        this.chunks = []; // free memory immediately
         
         if (receivedSha256 && blob.size <= 150 * 1024 * 1024) {
-          const buffer = await blob.arrayBuffer();
-          const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+          const stream = blob.stream();
+          const reader = stream.getReader();
+          const parts: Uint8Array[] = [];
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value) parts.push(value);
+          }
+          const totalLen = parts.reduce((acc, p) => acc + p.length, 0);
+          const combinedBytes = new Uint8Array(totalLen);
+          let cur = 0;
+          for (const p of parts) {
+            combinedBytes.set(p, cur);
+            cur += p.length;
+          }
+          const hashBuffer = await crypto.subtle.digest('SHA-256', combinedBytes.buffer);
           const hashArray = Array.from(new Uint8Array(hashBuffer));
           const calculatedSha256 = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
           
@@ -398,7 +412,7 @@ export class P2PTransport {
           const isSecureVault = path.includes('/SecureVault') || query.includes('SecureVault');
           let safeFileName = options.fileName || options.displayName || 'upload.tar';
           if (isSecureVault) {
-            const key = getVaultKey();
+            const key = await getVaultKey();
             if (key) {
                safeFileName = await encryptFilename(key, safeFileName);
             }
@@ -434,7 +448,7 @@ export class P2PTransport {
                 let chunkSlice = data.slice(offset, offset + chunkLen);
                 
                 if (isSecureVault) {
-                  const key = getVaultKey();
+                  const key = await getVaultKey();
                   if (key) {
                     chunkSlice = await encryptChunk(key, chunkSlice);
                   }
@@ -473,7 +487,7 @@ export class P2PTransport {
                 this.pending.delete(id);
                 reject(new Error('Upload sent but confirmation not received. Check your Drive to see if the file arrived.'));
               }
-            }, 120000);
+            }, 300000);
 
             if (req) {
               req.ackTimeout = ackTimeout;
@@ -599,13 +613,10 @@ export class P2PTransport {
   private handleDownloadComplete(msg: any) {
     if (this.activeReceiver && this.activeReceiver.transferId === msg.transferId) {
       console.log(`[P2P] Received download_complete from host. Received ${this.activeReceiver.offset} / ${this.activeReceiver.fileSize} bytes`);
-      // Cross-channel race fix: binary data chunks on the files channel may still
-      // be queued in the event loop even though download_complete arrived on the
-      // control channel. Only complete if we have ALL bytes.
-      if (this.activeReceiver.fileSize > 0 && this.activeReceiver.offset < this.activeReceiver.fileSize) {
-        console.log('[P2P] Deferring completion — still waiting for binary chunks to arrive');
+      // Defer completion if fileSize is dynamic (<=0) or offset < fileSize
+      if (this.activeReceiver.fileSize <= 0 || this.activeReceiver.offset < this.activeReceiver.fileSize) {
+        console.log('[P2P] Deferring completion — waiting for binary chunks to complete stream');
         this.pendingCompletion = { transferId: msg.transferId, sha256: msg.sha256 };
-        // Safety timeout: if chunks never arrive, complete with whatever we have after 30s
         setTimeout(() => {
           if (this.pendingCompletion && this.pendingCompletion.transferId === msg.transferId) {
             console.warn('[P2P] Completion timeout — completing with partial data');
@@ -630,14 +641,14 @@ export class P2PTransport {
   }
 
   private handleFilesBinaryChunk(data: ArrayBuffer) {
-    if (data.byteLength < 21) return;
+    if (data.byteLength < 17) return;
     
     const bytes = new Uint8Array(data);
     const idBytes = bytes.slice(0, 16);
     const transferId = bytesToUuid(idBytes);
     const msgType = bytes[16];
 
-    if (msgType === MSG_TYPE_ACK || msgType === MSG_TYPE_ERROR) {
+    if (msgType === MSG_TYPE_ACK || msgType === MSG_TYPE_ERROR || msgType === MSG_TYPE_END) {
       const payloadBytes = new Uint8Array(data, 21);
       const req = this.pending.get(transferId);
       if (req) {
@@ -646,7 +657,7 @@ export class P2PTransport {
         this.pending.delete(transferId);
         
         const payloadText = new TextDecoder().decode(payloadBytes);
-        if (msgType === MSG_TYPE_ACK) {
+        if (msgType === MSG_TYPE_ACK || msgType === MSG_TYPE_END) {
           try {
             const body = new TextEncoder().encode(payloadText);
             req.resolve(createP2PResponse(200, { 'Content-Type': 'application/json' }, body));
@@ -660,22 +671,36 @@ export class P2PTransport {
       return;
     }
 
-    if (data.byteLength < 24) return;
-    const view = new DataView(data, 16, 8);
-    const chunkOffset = Number(view.getBigUint64(0, false));
-    
-    const payload = new Uint8Array(data, 24);
+    let chunkOffset = 0;
+    let payload: Uint8Array;
+
+    if (msgType === MSG_TYPE_DATA) {
+      // 25-byte header: 16B UUID + 1B Type + 8B Offset + Payload
+      if (data.byteLength < 25) return;
+      const view = new DataView(data, 17, 8);
+      chunkOffset = Number(view.getBigUint64(0, false));
+      payload = new Uint8Array(data, 25);
+    } else {
+      // Legacy 24-byte header: 16B UUID + 8B Offset + Payload
+      if (data.byteLength < 24) return;
+      const view = new DataView(data, 16, 8);
+      chunkOffset = Number(view.getBigUint64(0, false));
+      payload = new Uint8Array(data, 24);
+    }
 
     if (this.activeReceiver && this.activeReceiver.transferId === transferId) {
       if (this.activeReceiver.isSecureVault) {
-        const key = getVaultKey();
-        if (!key) {
-          this.activeReceiver.abort(new Error("Vault key missing"));
-          this.activeReceiver = null;
-          return;
-        }
-        decryptChunk(key, payload).then((decryptedPayload) => {
-          this.processDecryptedChunk(transferId, chunkOffset, decryptedPayload);
+        getVaultKey().then(key => {
+          if (!key) {
+            this.activeReceiver?.abort(new Error("Vault key missing"));
+            this.activeReceiver = null;
+            return;
+          }
+          return decryptChunk(key, payload);
+        }).then((decryptedPayload) => {
+          if (decryptedPayload) {
+            this.processDecryptedChunk(transferId, chunkOffset, decryptedPayload);
+          }
         }).catch(err => {
           this.activeReceiver?.abort(err);
           this.activeReceiver = null;
@@ -702,8 +727,7 @@ export class P2PTransport {
         if (this.pendingCompletion &&
             this.pendingCompletion.transferId === transferId &&
             this.activeReceiver &&
-            this.activeReceiver.fileSize > 0 &&
-            this.activeReceiver.offset >= this.activeReceiver.fileSize) {
+            (this.activeReceiver.fileSize <= 0 || this.activeReceiver.offset >= this.activeReceiver.fileSize)) {
           console.log('[P2P] All bytes received — executing deferred completion');
           const sha256 = this.pendingCompletion.sha256;
           this.pendingCompletion = null;

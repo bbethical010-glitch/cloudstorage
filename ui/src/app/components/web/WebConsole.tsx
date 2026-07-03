@@ -823,6 +823,9 @@ export function WebConsole() {
             writable: true
           });
           resolve([file]);
+        }, (err: any) => {
+          console.warn("Failed to read file entry:", path + item.name, err);
+          resolve([]);
         });
       } else if (item.isDirectory) {
         const dirReader = item.createReader();
@@ -838,6 +841,9 @@ export function WebConsole() {
               entries.push(...results);
               readEntries();
             }
+          }, (err: any) => {
+            console.warn("Failed to read directory entry:", path + item.name, err);
+            resolve([]);
           });
         };
         readEntries();

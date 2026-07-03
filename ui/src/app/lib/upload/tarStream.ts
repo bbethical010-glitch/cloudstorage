@@ -161,6 +161,7 @@ async function* generateTar(
     yield createHeader(entry.path, entry.size, Math.floor(entry.lastModified / 1000), '0');
 
     const reader = entry.stream().getReader();
+    let bytesReadForEntry = 0;
     try {
       while (true) {
         const { done, value } = await reader.read();
@@ -168,11 +169,28 @@ async function* generateTar(
           break;
         }
         if (value && value.byteLength > 0) {
-          yield value;
+          let chunk = value;
+          if (bytesReadForEntry + chunk.byteLength > entry.size) {
+            const allowed = Math.max(0, entry.size - bytesReadForEntry);
+            if (allowed > 0) {
+              chunk = chunk.subarray(0, allowed);
+              bytesReadForEntry += allowed;
+              yield chunk;
+            }
+            break;
+          } else {
+            bytesReadForEntry += chunk.byteLength;
+            yield chunk;
+          }
         }
       }
     } finally {
       reader.releaseLock();
+    }
+
+    if (bytesReadForEntry < entry.size) {
+      const missing = entry.size - bytesReadForEntry;
+      yield new Uint8Array(missing);
     }
 
     const padding = getTarPadding(entry.size);

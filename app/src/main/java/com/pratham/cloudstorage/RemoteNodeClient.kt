@@ -84,6 +84,7 @@ class RemoteNodeClient(
     private val accumulatedBytes = ConcurrentHashMap<String, Long>()
     private val totalBytesMap = ConcurrentHashMap<String, Long>()
     private val cancelledUploads = ConcurrentHashMap.newKeySet<String>()
+    private val is25ByteHeaderMap = ConcurrentHashMap<String, Boolean>()
 
     private val iceServers = listOf(
         PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
@@ -398,8 +399,17 @@ class RemoteNodeClient(
                     }
                     if (status !in 200..299) {
                         Log.w(TAG, "Request $id returned error status: $status")
-                        // Don't crash, just skip processing
+                        if (reqType?.startsWith("upload_complete:") == true) {
+                            val transferId = reqType.substringAfter("upload_complete:")
+                            uploadListener?.onUploadFailed(transferId, "Upload completion rejected with status $status")
+                        }
                         return
+                    }
+
+                    // --- Upload complete response ---
+                    if (reqType?.startsWith("upload_complete:") == true) {
+                        val transferId = reqType.substringAfter("upload_complete:")
+                        uploadListener?.onUploadCompleted(transferId)
                     }
 
                     // --- Successful files response ---
@@ -452,6 +462,7 @@ class RemoteNodeClient(
                         
                         totalBytesMap[id] = size
                         accumulatedBytes[id] = 0L
+                        is25ByteHeaderMap[id] = true
                         val file = File(context.cacheDir, "remote_dl_${id}_${fileName}")
                         streamFiles[id] = file
                         activeStreams[id] = FileOutputStream(file)
@@ -459,8 +470,9 @@ class RemoteNodeClient(
                         downloadListener?.onDownloadStarted(id, fileName, size)
                     }
                 }
-                "res-end" -> {
+                "res-end", "download_complete" -> {
                     pendingRequests.remove(id)
+                    is25ByteHeaderMap.remove(id)
                     activeStreams.remove(id)?.close()
                     streamFiles.remove(id)?.let { file ->
                         downloadListener?.onDownloadCompleted(id, file)
@@ -478,24 +490,40 @@ class RemoteNodeClient(
             val msb = data.long
             val lsb = data.long
             val type = data.get().toInt()
-            val seq = data.int
             
-            if (type in 0..2) {
+            if (type in 0..4) {
                 val id = java.util.UUID(msb, lsb).toString()
                 if (type == 2) { // MSG_TYPE_END
+                    val seq = data.int
                     pendingRequests.remove(id)
+                    is25ByteHeaderMap.remove(id)
                     activeStreams.remove(id)?.close()
                     streamFiles.remove(id)?.let { file ->
                         downloadListener?.onDownloadCompleted(id, file)
                     }
                     return
                 } else if (type == 0) { // MSG_TYPE_DATA
+                    val is25Byte = is25ByteHeaderMap[id] == true
+                    var chunkOffset: Long? = null
+                    if (is25Byte && mark + 25 <= data.limit()) {
+                        chunkOffset = data.long // consume 8-byte offset if 25-byte header
+                    } else if (mark + 21 <= data.limit()) {
+                        val seq = data.int // consume 4-byte seq if 21-byte header
+                    }
+                    
                     val fos = activeStreams[id]
                     if (fos != null) {
                         val remaining = data.remaining()
                         val chunk = ByteArray(remaining)
                         data.get(chunk)
-                        fos.write(chunk)
+                        synchronized(fos) {
+                            if (chunkOffset != null) {
+                                fos.channel.position(chunkOffset)
+                                fos.channel.write(ByteBuffer.wrap(chunk))
+                            } else {
+                                fos.write(chunk)
+                            }
+                        }
                         
                         val current = (accumulatedBytes[id] ?: 0L) + remaining
                         accumulatedBytes[id] = current
@@ -504,7 +532,7 @@ class RemoteNodeClient(
                     return
                 }
             }
-            data.position(mark) // Revert if not standard 21-byte header
+            data.position(mark) // Revert if not recognized standard header
         }
         
         if (data.remaining() < 36) return // Legacy 36-byte header
@@ -555,6 +583,7 @@ class RemoteNodeClient(
         // 1MB backpressure limit
         if (dc.bufferedAmount() > 1024 * 1024) {
             Log.w(TAG, "DataChannel buffer full (${dc.bufferedAmount()} bytes), dropping request: $path")
+            _error.value = "DataChannel buffer full, request dropped: $path"
             return
         }
 
@@ -587,7 +616,7 @@ class RemoteNodeClient(
      * Disconnects and cleans up resources.
      */
     fun disconnect() {
-        scope.cancel()
+        scope.coroutineContext.cancelChildren()
         signalingJob?.cancel()
         signalingWs?.close()
         dataChannel?.unregisterObserver()
@@ -617,7 +646,7 @@ class RemoteNodeClient(
         val transferId = "${fileName}_${totalSize}"
         uploadListener?.onUploadStarted(transferId, fileName, totalSize)
         
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+        scope.launch {
             try {
                 java.io.FileInputStream(fileDescriptor.fileDescriptor).use { fis ->
                     val buffer = ByteArray(chunkSize.toInt())
@@ -675,18 +704,19 @@ class RemoteNodeClient(
                     }
                 }
                 
-                // Call complete endpoint
+                // Call complete endpoint and register callback expectation
                 val completeQuery = "filename=${android.net.Uri.encode(fileName)}&totalSize=$totalSize" +
                                 if (targetPath.isNotBlank()) "&path=${android.net.Uri.encode(targetPath)}" else ""
+                val reqId = UUID.randomUUID().toString()
                 sendRequest(
                     path = "/api/upload_complete?$completeQuery",
                     method = "POST",
-                    type = "upload_complete"
+                    type = "upload_complete:$transferId",
+                    requestId = reqId
                 )
-                
-                uploadListener?.onUploadCompleted(transferId)
             } catch (e: Exception) {
                 Log.e(TAG, "Upload failed", e)
+                uploadListener?.onUploadFailed(transferId, e.message ?: "Upload failed")
             } finally {
                 fileDescriptor.close()
             }

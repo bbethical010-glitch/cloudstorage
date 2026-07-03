@@ -1020,10 +1020,12 @@ class StreamingDownloadSession(
                         // Update SHA-256 on the fly
                         digest.update(readBuffer, 0, bytesRead)
 
-                        val packet = ByteBuffer.allocate(24 + bytesRead)
+                        val packet = ByteBuffer.allocate(25 + bytesRead)
                         // Put transfer ID (16 bytes)
                         packet.putLong(transferId.mostSignificantBits)
                         packet.putLong(transferId.leastSignificantBits)
+                        // Put frame type (1 byte: 0 = MSG_TYPE_DATA)
+                        packet.put(0.toByte())
                         // Put offset (8 bytes)
                         packet.putLong(currentOffset)
                         // Put payload

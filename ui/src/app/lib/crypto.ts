@@ -2,9 +2,34 @@ export let vaultKey: CryptoKey | null = null;
 
 export function setVaultKey(key: CryptoKey | null) {
   vaultKey = key;
+  if (key) {
+    window.crypto.subtle.exportKey('raw', key).then(rawBuffer => {
+      const b64 = bytesToBase64Url(new Uint8Array(rawBuffer));
+      sessionStorage.setItem('vault_raw_key', b64);
+    }).catch(() => {});
+  } else {
+    sessionStorage.removeItem('vault_raw_key');
+  }
 }
 
-export function getVaultKey(): CryptoKey | null {
+export async function getVaultKey(): Promise<CryptoKey | null> {
+  if (vaultKey) return vaultKey;
+  const storedB64 = sessionStorage.getItem('vault_raw_key');
+  if (storedB64) {
+    try {
+      const rawBytes = base64UrlToBytes(storedB64);
+      vaultKey = await window.crypto.subtle.importKey(
+        'raw',
+        rawBytes,
+        { name: 'AES-GCM', length: 256 },
+        true,
+        ['encrypt', 'decrypt']
+      );
+      return vaultKey;
+    } catch (e) {
+      return null;
+    }
+  }
   return vaultKey;
 }
 
@@ -20,7 +45,7 @@ export async function deriveKey(password: string): Promise<CryptoKey> {
 
   const salt = enc.encode('SecureVault-Salt-1234');
 
-  return await window.crypto.subtle.deriveKey(
+  const derived = await window.crypto.subtle.deriveKey(
     {
       name: 'PBKDF2',
       salt: salt,
@@ -32,6 +57,8 @@ export async function deriveKey(password: string): Promise<CryptoKey> {
     true,
     ['encrypt', 'decrypt']
   );
+  setVaultKey(derived);
+  return derived;
 }
 
 export async function encryptChunk(key: CryptoKey, data: Uint8Array): Promise<Uint8Array> {
@@ -93,16 +120,11 @@ export async function encryptFilename(key: CryptoKey, filename: string): Promise
 }
 
 export async function decryptFilename(key: CryptoKey, encryptedFilename: string): Promise<string> {
-  try {
-    if (!encryptedFilename.endsWith('.vault')) return encryptedFilename;
-    const base64 = encryptedFilename.slice(0, -6);
-    const encrypted = base64UrlToBytes(base64);
-    const decrypted = await decryptChunk(key, encrypted);
-    const dec = new TextDecoder();
-    return dec.decode(decrypted);
-  } catch (e) {
-    console.error("Failed to decrypt filename:", encryptedFilename);
-    return encryptedFilename;
-  }
+  if (!encryptedFilename.endsWith('.vault')) return encryptedFilename;
+  const base64 = encryptedFilename.slice(0, -6);
+  const encrypted = base64UrlToBytes(base64);
+  const decrypted = await decryptChunk(key, encrypted);
+  const dec = new TextDecoder();
+  return dec.decode(decrypted);
 }
 
