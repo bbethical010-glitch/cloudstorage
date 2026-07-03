@@ -49,11 +49,15 @@ const mockWindow: any = {
   }
 };
 
+Object.defineProperty(globalThis, 'navigator', {
+  value: { userAgent: 'Node.js Test Runner' },
+  writable: true,
+  configurable: true
+});
 (globalThis as any).window = mockWindow;
 (globalThis as any).sessionStorage = mockWindow.sessionStorage;
 (globalThis as any).localStorage = mockWindow.localStorage;
 (globalThis as any).CustomEvent = MockCustomEvent;
-(globalThis as any).navigator = { userAgent: 'Node.js Test Runner' };
 
 // Now dynamically import the modules under test
 async function runStressTests() {

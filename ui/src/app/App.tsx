@@ -142,7 +142,7 @@ function Main() {
           let nodeId = new URLSearchParams(hashString).get('nodeId') || new URLSearchParams(hashString).get('code') || new URLSearchParams(hashString).get('shareCode') || '';
           
           if (!nodeId) {
-            const match = window.location.hash.match(/\/(?:console|node|admin|viewer|manager|contributor)\/([^/?#]+)/);
+            const match = window.location.hash.match(/\/(?:console|node|admin|viewer|manager|contractor|owner|editor)\/([^/?#]+)/i);
             if (match) {
               nodeId = match[1];
             }
@@ -487,7 +487,7 @@ function Main() {
         const hashString = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
         nodeId = new URLSearchParams(hashString).get('nodeId') || '';
         if (!nodeId) {
-          const match = window.location.hash.match(/\/(?:console|node|admin|viewer|manager|contributor)\/([^/?#]+)/);
+          const match = window.location.hash.match(/\/(?:console|node|admin|viewer|manager|contractor|owner|editor)\/([^/?#]+)/i);
           if (match) {
             nodeId = match[1];
           }
@@ -591,85 +591,94 @@ function Main() {
                 <p className="text-xs text-muted-foreground text-center mb-6">
                   Enter a Node ID or Share Link to connect to your storage.
                 </p>
-                <form onSubmit={(e) => {
-                  e.preventDefault();
-                  const formData = new FormData(e.currentTarget);
-                  let code = formData.get("code")?.toString().trim();
-                  if (code) {
-                    if (code.includes('http')) {
-                      try {
-                        const url = new URL(code);
-                        window.location.href = url.href;
-                        window.location.reload();
-                        return;
-                      } catch(err) {}
-                    }
-                    const match = code.match(/\/(?:console|node)\/([^/?#]+)/);
-                    if (match) {
-                      code = match[1];
-                    }
-                    window.location.hash = `/console/${encodeURIComponent(code)}`;
-                    window.location.reload();
-                  }
-                }} className="space-y-4">
+                <div className="space-y-4">
                   <Input 
                     name="code"
                     type="text" 
-                    required 
+                    id="connect-code-input"
                     placeholder="E.g. 1A2B-3C4D" 
                     className="bg-input-background border-input text-foreground h-12 rounded-xl text-center font-mono tracking-widest" 
                   />
-                  <Button type="submit" className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl">
+                  <Button 
+                    onClick={() => {
+                      const input = document.getElementById("connect-code-input") as HTMLInputElement;
+                      let code = input?.value?.trim();
+                      if (!code) {
+                        toast.error("Please enter a Node ID or Share Link");
+                        return;
+                      }
+                      if (code.includes('http')) {
+                        try {
+                          const url = new URL(code);
+                          window.location.href = url.href;
+                          window.location.reload();
+                          return;
+                        } catch(err) {}
+                      }
+                      const match = code.match(/\/(?:console|node)\/([^/?#]+)/);
+                      if (match) {
+                        code = match[1];
+                      }
+                      window.location.hash = `/console/${encodeURIComponent(code)}`;
+                      window.location.reload();
+                    }}
+                    className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl"
+                  >
                     Connect Device
                   </Button>
-                </form>
+                </div>
               </Card>
             </div>
           </div>
         )}
 
         {step === "auth" && (
-          <div className="h-full w-full bg-[var(--surface-frost-white)] flex flex-col items-center justify-center p-6 text-[#E5E7EB] relative overflow-hidden">
-            <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-[#6fc2ff]/20 blur-[120px] rounded-full pointer-events-none" />
-            <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-[#A855F7]/20 blur-[120px] rounded-full pointer-events-none" />
+          <div className="h-full w-full bg-background flex flex-col items-center justify-center p-6 text-foreground relative overflow-hidden">
             
             <div className="z-10 w-full max-w-sm">
-              <Card className="bg-[var(--surface-frost-white)]/80 backdrop-blur-xl border-[#1F2937] p-8 shadow-2xl rounded-3xl mx-auto">
+              <Card className="bg-card border-border p-8 shadow-2xl rounded-none border-[3px] mx-auto shadow-[8px_8px_0px_0px_rgba(23,23,23,1)]">
                 <div className="flex justify-center mb-6">
-                  <div className="w-16 h-16 bg-[#6fc2ff] rounded-2xl flex items-center justify-center">
-                    <Cloud className="w-8 h-8 text-white" />
+                  <div className="w-16 h-16 bg-primary rounded-none border-2 border-border flex items-center justify-center shadow-[4px_4px_0px_0px_rgba(23,23,23,1)]">
+                    <Cloud className="w-8 h-8 text-primary-foreground" />
                   </div>
                 </div>
-                <h2 className="text-2xl font-bold text-center text-white mb-2">
+                <h2 className="text-2xl font-bold text-center text-foreground mb-2">
                   {authMode === 'signup' ? 'Secure Your Node' : 'Node Locked'}
                 </h2>
-                <p className="text-xs text-[#9CA3AF] text-center mb-6">
+                <p className="text-sm font-medium text-muted-foreground text-center mb-6">
                   {authMode === 'signup' 
                     ? 'Create a password to protect your storage node.' 
                     : 'Enter your node password to continue.'}
                 </p>
-                <form onSubmit={performAuth} className="space-y-4">
+                <div className="space-y-4">
                   <Input 
                     type="text" 
-                    required 
                     placeholder="Username" 
                     value={authUsername} 
                     onChange={e => setAuthUsername(e.target.value)}
-                    className="bg-[var(--surface-frost-white)] border-[#374151] text-white h-12 rounded-xl" 
+                    className="bg-background border-border border-2 text-foreground h-12 rounded-none shadow-[4px_4px_0px_0px_rgba(23,23,23,1)] focus:translate-x-[2px] focus:translate-y-[2px] focus:shadow-[2px_2px_0px_0px_rgba(23,23,23,1)] transition-all font-bold" 
                   />
                   <Input 
                     type="password" 
-                    required 
                     placeholder="Password" 
                     value={authPassword} 
                     onChange={e => setAuthPassword(e.target.value)}
-                    className="bg-[var(--surface-frost-white)] border-[#374151] text-white h-12 rounded-xl" 
+                    className="bg-background border-border border-2 text-foreground h-12 rounded-none shadow-[4px_4px_0px_0px_rgba(23,23,23,1)] focus:translate-x-[2px] focus:translate-y-[2px] focus:shadow-[2px_2px_0px_0px_rgba(23,23,23,1)] transition-all font-bold" 
                   />
-                  {authError && <div className="text-red-400 text-xs font-medium text-center">{authError}</div>}
-                  <Button type="submit" className="w-full h-12 bg-[#6fc2ff] hover:bg-[#1d4ed8] text-white font-bold rounded-xl">
-                    {authMode === 'signup' ? 'Set Password' : 'Unlock Node'}
+                  {authError && <div className="text-destructive text-sm font-bold text-center">{authError}</div>}
+                  <Button 
+                    onClick={(e) => {
+                      if (!authUsername || !authPassword) {
+                        toast.error("Please fill in both username and password");
+                        return;
+                      }
+                      performAuth(e as any);
+                    }}
+                    className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold border-2 border-border rounded-none shadow-[4px_4px_0px_0px_rgba(23,23,23,1)] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-all"
+                  >
+                    {authMode === 'signup' ? 'Set Password' : 'Unlock Node Bridge'}
                   </Button>
-                </form>
+                </div>
               </Card>
             </div>
           </div>

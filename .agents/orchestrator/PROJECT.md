@@ -8,14 +8,14 @@ Easy Storage Cloud consists of:
 
 ## Code Layout
 - Android: `app/src/main/java/...` or `android/`
-- Web Console: `src/...`
-- Build configs: `build.gradle.kts`, `package.json`, `settings.gradle.kts`
+- Web Console: `ui/src/...`
+- Build configs: `build.gradle.kts`, `ui/package.json`, `settings.gradle.kts`
 
 ## Milestones
 | # | Name | Scope | Dependencies | Status |
 |---|------|-------|-------------|--------|
-| 1 | Core Logic Fixes | Fix file transfer, synchronization, and vault connection logic | None | IN_PROGRESS |
-| 2 | Screen & Workflow Consolidation | Streamline Android Compose screens and Web Console routes, reducing total screen count while retaining access to all required actions | M1 | PLANNED |
+| 1 | Core Logic Fixes | Fix file transfer, synchronization, and vault connection logic | None | DONE |
+| 2 | Screen & Workflow Consolidation | Streamline Android Compose screens and Web Console routes, reducing total screen count while retaining access to all required actions | M1 | IN_PROGRESS |
 | 3 | UI Polish & Cream Paper Redesign | Fix layout bugs, overlapping elements, floating controls, Cream Paper theme styling; ensure build verification passes | M1, M2 | PLANNED |
 
 ## Interface Contracts

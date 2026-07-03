@@ -613,8 +613,12 @@ export class P2PTransport {
   private handleDownloadComplete(msg: any) {
     if (this.activeReceiver && this.activeReceiver.transferId === msg.transferId) {
       console.log(`[P2P] Received download_complete from host. Received ${this.activeReceiver.offset} / ${this.activeReceiver.fileSize} bytes`);
-      // Defer completion if fileSize is dynamic (<=0) or offset < fileSize
-      if (this.activeReceiver.fileSize <= 0 || this.activeReceiver.offset < this.activeReceiver.fileSize) {
+      // Defer completion if offset < fileSize (for known fileSize) or if offset === 0 for dynamic streams
+      const shouldDefer = this.activeReceiver.fileSize > 0
+        ? this.activeReceiver.offset < this.activeReceiver.fileSize
+        : this.activeReceiver.offset === 0;
+
+      if (shouldDefer) {
         console.log('[P2P] Deferring completion — waiting for binary chunks to complete stream');
         this.pendingCompletion = { transferId: msg.transferId, sha256: msg.sha256 };
         setTimeout(() => {

@@ -89,7 +89,7 @@ import { TopBar } from "./layout/TopBar";
 import { SideNav } from "./layout/SideNav";
 import { AnimatedFolder, SquareLoader } from "../shared/UIUtils";
 import { FileTable } from "./console/FileTable";
-import { FileGrid } from "./console/FileGrid";
+import { FileGrid } from "../shared/FileGrid";
 import { Skeleton } from "../ui/skeleton";
 import { FileNode } from "./console/types";
 import "../../../styles/console.css";
@@ -2142,27 +2142,27 @@ export function WebConsole() {
 
       <AnimatePresence>
         {showShareModal && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-[var(--spacing-16)] bg-[var(--color-charcoal-ink)/60]">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-charcoal-ink/60">
             <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}>
-              <div className="w-full max-w-sm bg-[var(--surface-frost-white)] border-[var(--muted)] p-[var(--spacing-16)]">
-                <h3 className="text-[var(--text-heading-sm)] font-[var(--font-weight-bold)] text-[var(--color-frost-white)] mb-[var(--spacing-8)]">Share Link</h3>
-                <p className="text-[var(--text-body)] text-[var(--muted-foreground)] mb-[var(--spacing-6)]">Configure access controls for this link.</p>
-                <div className="space-y-[var(--spacing-6)] mb-[var(--spacing-6)]">
+              <div className="w-full max-w-sm bg-background border-2 border-border p-6 rounded-[2px] shadow-[8px_8px_0px_0px_rgba(23,23,23,1)]">
+                <h3 className="text-xl font-bold text-foreground mb-2">Share Link</h3>
+                <p className="text-sm font-medium text-muted-foreground mb-6">Configure access controls for this link.</p>
+                <div className="space-y-6 mb-6">
                   <div className="flex items-center justify-between">
-                    <span className="text-[var(--text-body)] font-[var(--font-weight-medium)] text-[var(--color-frost-white)]">Read-Only</span>
+                    <span className="text-sm font-bold text-foreground">Read-Only</span>
                     <button
                       onClick={() => setShareConfig({ ...shareConfig, readOnly: !shareConfig.readOnly })}
-                      className={`w-11 h-11 rounded-full transition-colors ${shareConfig.readOnly ? "bg-[var(--color-sky-crayon)]" : "bg-[var(--muted)]"} relative`}
+                      className={`w-11 h-6 rounded-full transition-colors border-2 border-border ${shareConfig.readOnly ? "bg-primary" : "bg-muted"} relative shadow-[2px_2px_0px_0px_rgba(23,23,23,1)]`}
                     >
-                      <span className={`absolute top-2.5 left-2.5 w-6 h-6 bg-[var(--color-frost-white)] rounded-full transition-all ${shareConfig.readOnly ? "left-5.5" : "left-2.5"}`} />
+                      <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-background border-2 border-border rounded-full transition-all ${shareConfig.readOnly ? "translate-x-5" : "translate-x-0"}`} />
                     </button>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[var(--text-body)] font-[var(--font-weight-medium)] text-[var(--color-frost-white)]">Link Expiry</span>
+                    <span className="text-sm font-bold text-foreground">Link Expiry</span>
                     <select
                       value={shareConfig.expiry}
                       onChange={(e) => setShareConfig({ ...shareConfig, expiry: e.target.value })}
-                      className="bg-[var(--surface-cream-paper)] border border-[var(--muted)] rounded-lg text-[var(--text-body)] text-[var(--color-frost-white)] px-[var(--spacing-3)] py-[var(--spacing-1.5)] outline-none"
+                      className="bg-background border-2 border-border rounded-[2px] text-sm font-bold text-foreground px-3 py-1.5 outline-none shadow-[2px_2px_0px_0px_rgba(23,23,23,1)] focus:translate-x-[2px] focus:translate-y-[2px] focus:shadow-none transition-all"
                     >
                       <option value="1h">1 Hour</option>
                       <option value="24h">24 Hours</option>
@@ -2171,12 +2171,12 @@ export function WebConsole() {
                     </select>
                   </div>
                 </div>
-                <div className="flex justify-end gap-[var(--spacing-3)] mt-[var(--spacing-6)]">
-                  <Button variant="ghost" className="text-[var(--color-pencil-gray)] hover:text-[var(--color-frost-white)]" onClick={() => setShowShareModal(false)}>
+                <div className="flex justify-end gap-3 mt-6">
+                  <Button variant="ghost" className="text-muted-foreground hover:text-foreground font-bold rounded-none" onClick={() => setShowShareModal(false)}>
                     Cancel
                   </Button>
                   <Button
-                    className="bg-[var(--color-sky-crayon)] hover:bg-[var(--color-sky-crayon)/80] text-[var(--color-frost-white)]"
+                    className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold border-2 border-border rounded-[2px] shadow-[4px_4px_0px_0px_rgba(23,23,23,1)] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-all px-6"
                     onClick={() => {
                       setShowShareModal(false);
                       toast.success("Share link copied!");

@@ -1,33 +1,56 @@
-# BRIEFING — 2026-07-03T02:02:22+05:30
+# BRIEFING — 2026-07-03T12:58:30Z
 
 ## Mission
-Stress-test Web Console compilation & transport stream integrity for Milestone 1 Remediation.
+Adversarial testing and verification on remediated Web Console Core Logic (crypto.ts, StorageAdapter.ts, p2pTransport.ts) for Milestone 1 in ui/.
 
 ## 🔒 My Identity
-- Archetype: empirical challenger
+- Archetype: EMPIRICAL CHALLENGER
 - Roles: critic, specialist
 - Working directory: /Users/prathampandey/Desktop/AndroidCloudStorageApp/.agents/teamwork_preview_challenger_core_logic_4
-- Original parent: a43649fe-1aa1-4e87-94c8-a7d5d36739bf
-- Milestone: Milestone 1 Remediation
-- Instance: 2 of 2
+- Original parent: 0d6662ef-4b3e-4f57-a565-f42ba30bac5c
+- Milestone: Milestone 1
+- Instance: 1 of 1
 
 ## 🔒 Key Constraints
-- Review-only — do NOT modify implementation code
-- Run empirical tests to verify claims
-- Output handoff.md in working directory
-- Message parent with final verdict
+- Review-only — do NOT modify implementation code in ui/ (except creating tests or stress harnesses to verify)
+- Run npm run build in ui/
+- Write handoff report to /Users/prathampandey/Desktop/AndroidCloudStorageApp/.agents/teamwork_preview_challenger_core_logic_4/handoff.md
+- Communicate via send_message to parent
 
 ## Current Parent
-- Conversation ID: a43649fe-1aa1-4e87-94c8-a7d5d36739bf
-- Updated: 2026-07-03T02:02:22+05:30
+- Conversation ID: 0d6662ef-4b3e-4f57-a565-f42ba30bac5c
+- Updated: 2026-07-03T12:58:30Z
 
 ## Review Scope
-- **Files to review**: `ui/` Web Console source, Worker 2 changes, transport stream, key loading, routing hash matching, P2P framing, ACK timeouts.
-- **Worker Handoff**: `/Users/prathampandey/Desktop/AndroidCloudStorageApp/.agents/teamwork_preview_worker_core_logic_2/handoff.md`
+- **Files to review**:
+  - `ui/src/app/lib/crypto.ts` (`getVaultKey()`)
+  - `ui/src/app/lib/StorageAdapter.ts` (`getNodeIdFromHash()`)
+  - `ui/src/app/hooks/p2pTransport.ts` (`fileSize <= 0` stream completion & ACK timeout 300s)
+- **Review criteria**:
+  - Empirical verification via running test suites / stress scripts
+  - Edge cases, race conditions, parameter validation, error handling
+
+## Attack Surface
+- **Hypotheses tested**:
+  1. `crypto.ts` async key restoration & concurrent reload requests — PASSED
+  2. `crypto.ts` race condition on `setVaultKey(key)` -> `setVaultKey(null)` — FOUND CRITICAL LEAK (exportKey.then writes key to sessionStorage after lock)
+  3. `crypto.ts` race condition on in-flight `getVaultKey()` during `setVaultKey(null)` — FOUND CRITICAL UNLOCK (in-flight importKey overwrites vaultKey back to key after lock)
+  4. `StorageAdapter.ts` route matching for `/owner/` and `/editor/` prefixed routes — PASSED
+  5. `p2pTransport.ts` ACK timeout config (300s) and handler cleanup — PASSED
+  6. `p2pTransport.ts` dynamic stream completion when `fileSize <= 0` — FOUND CRITICAL BUGS (30s hang when chunks arrive before control msg; premature stream termination & truncation when control msg arrives before chunks)
+- **Vulnerabilities found**:
+  - 2 Race conditions in `crypto.ts` key lifecycle management
+  - 2 Stream completion failure modes in `p2pTransport.ts` when `fileSize <= 0`
+- **Untested angles**: None within specified core logic scope.
+
+## Loaded Skills
+- [None explicitly loaded]
 
 ## Key Decisions Made
-- Initializing briefing and starting empirical investigation.
+- Built and executed empirical test harness (`empirical_challenger_test.ts`) covering 44 assertions.
+- Verified build via `npm run build` in `ui/`.
 
 ## Artifact Index
-- ORIGINAL_REQUEST.md — original task instructions
-- BRIEFING.md — working briefing
+- ORIGINAL_REQUEST.md — Initial request log
+- progress.md — Liveness & progress heartbeat
+- handoff.md — 5-component handoff report
