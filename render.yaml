@@ -8,3 +8,8 @@ services:
     region: singapore
     plan: free
     autoDeployTrigger: commit
+    env:
+      - key: METERED_APP_NAME
+        value: your-metered-app-name  # Replace with actual Metered app name
+      - key: METERED_API_KEY
+        value: your-metered-api-key   # Replace with actual Metered API key

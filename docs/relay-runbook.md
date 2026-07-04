@@ -67,6 +67,22 @@ The relay exposes:
 
 `/agents` returns the currently connected share codes.
 
+## TURN Server Configuration
+
+For reliable peer-to-peer connections across all network types (especially symmetric NATs and corporate firewalls), configure TURN credentials:
+
+### Using Metered (Recommended)
+1. Sign up at https://metered.net
+2. Create a new application to get your `APP_NAME` and `API_KEY`
+3. Set these as environment variables:
+   - `METERED_APP_NAME`: Your Metered app name
+   - `METERED_API_KEY`: Your Metered API key
+
+The relay will automatically fetch TURN credentials from Metered and distribute them to clients.
+
+### Manual Configuration
+If you prefer to manually configure TURN servers (e.g., self-hosted coturn), modify the relay server's `/api/turn-credentials` endpoint in `RelayServer.kt` to return your custom TURN configuration instead of calling the Metered API.
+
 ## Current Status & Gaps
 
 The relay is now highly efficient, but operates within free-tier constraints:
@@ -77,6 +93,6 @@ The relay is now highly efficient, but operates within free-tier constraints:
 
 ## Production Hardening Path
 
-1. **Dedicated STUN/TURN Infra**: Integrate standard TURN servers so WebRTC works across extreme institutional firewall environments.
+1. **STUN/TURN Infra Integrated**: TURN servers configured via Metered or self-hosted solution for WebRTC connectivity across extreme firewall environments.
 2. **Stateless Session Storage**: Store routing mappings inside a Redis cache, allowing the relay to scale horizontally across multi-region Docker deployments.
 3. **Centralized Analytics**: Add structured logging telemetry to map bandwidth metrics and route usages.
