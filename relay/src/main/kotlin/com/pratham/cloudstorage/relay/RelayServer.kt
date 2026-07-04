@@ -277,7 +277,7 @@ fun Application.relayModule() {
 
             // TURN credentials endpoint
             get("/turn-credentials") {
-                val sessionToken = call.headers["X-Session-Token"]?.trim() ?: ""
+                val sessionToken = call.request.headers["X-Session-Token"]?.trim() ?: ""
                 if (sessionToken.isBlank()) {
                     call.respondJson(mapOf("error" to "invalid token"), HttpStatusCode.Unauthorized)
                     return@get
@@ -311,28 +311,22 @@ fun Application.relayModule() {
                 val meteredUrl = "https://$meteredAppName.metered.live/api/v1/turn/credentials?apiKey=$meteredApiKey"
 
                 try {
-                    // Use the existing HttpClient from the proxyApiRequest pattern
-                    val client = io.ktor.client.HttpClient(io.ktor.client.engine.okhttp.OkHttp) {
-                        expectSuccess = false
-                    }
-                    try {
-                        val response = client.get(meteredUrl) {
-                            header("Accept", "application/json")
-                        }
+                    // Use java.net.URL — the relay module does not have Ktor client dependencies
+                    val conn = java.net.URL(meteredUrl).openConnection() as java.net.HttpURLConnection
+                    conn.requestMethod = "GET"
+                    conn.setRequestProperty("Accept", "application/json")
+                    conn.connectTimeout = 10_000
+                    conn.readTimeout = 10_000
 
-                        when (response.status.value) {
-                            200 -> {
-                                val responseBody = response.bodyAsText()
-                                call.respondText(responseBody, ContentType.Application.Json)
-                            }
-                            else -> {
-                                println("TURN CREDENTIALS FAILED: Status ${response.status.value}")
-                                call.respondJson(mapOf("error" to "failed to fetch TURN credentials from provider"), HttpStatusCode.BadGateway)
-                            }
-                        }
-                    } finally {
-                        client.close()
+                    val statusCode = conn.responseCode
+                    if (statusCode == 200) {
+                        val responseBody = conn.inputStream.bufferedReader().use { it.readText() }
+                        call.respondText(responseBody, ContentType.Application.Json)
+                    } else {
+                        println("TURN CREDENTIALS FAILED: Status $statusCode")
+                        call.respondJson(mapOf("error" to "failed to fetch TURN credentials from provider"), HttpStatusCode.BadGateway)
                     }
+                    conn.disconnect()
                 } catch (e: Exception) {
                     println("TURN CREDENTIALS EXCEPTION: ${e.message}")
                     call.respondJson(mapOf("error" to "failed to fetch TURN credentials from provider"), HttpStatusCode.InternalServerError)
