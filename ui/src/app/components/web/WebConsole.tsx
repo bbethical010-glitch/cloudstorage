@@ -7,6 +7,7 @@
  */
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { useParams } from "react-router";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -72,9 +73,16 @@ function clearToken() {
   sessionStorage.removeItem(SESSION_KEY);
 }
 
+// Module-level nodeId set once by the root WebConsole component.
+// Every API call includes this as X-Node-Id so the relay can route to the correct node.
+let _currentNodeId = "";
+
 function getHeaders(extra: Record<string, string> = {}): Record<string, string> {
   const token = getToken();
-  return token ? { Authorization: `Bearer ${token}`, ...extra } : extra;
+  const base: Record<string, string> = { ...extra };
+  if (token) base["Authorization"] = `Bearer ${token}`;
+  if (_currentNodeId) base["X-Node-Id"] = _currentNodeId;
+  return base;
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
@@ -817,20 +825,22 @@ const WebConsole: React.FC = () => {
   const [nodeId, setNodeId] = useState("");
   const [inviteCode, setInviteCode] = useState<string | undefined>();
 
+  // Use react-router params to get shareCode from hash route (e.g. #/console/ABC123)
+  const { shareCode: routeShareCode, subview: routeSubview } = useParams<{ shareCode?: string; subview?: string }>();
+
   useEffect(() => {
     // Determine baseUrl from current URL
-    const { origin, pathname } = window.location;
+    const { origin } = window.location;
     const base = origin; // For relay: full origin
     setBaseUrl(base);
 
-    // Extract node ID and invite code from URL
+    // Extract node ID from react-router params (hash route) or query string fallback
     const params = new URLSearchParams(window.location.search);
-    const pathParts = pathname.split("/").filter(Boolean);
-    // URL pattern: /console/{nodeId}?invite={code}  or  /console/{nodeId}/{inviteCode}
-    const nodeIdFromPath = params.get("nodeId") || pathParts[1] || "";
-    const inviteFromPath = params.get("invite") || pathParts[2] || undefined;
-    setNodeId(nodeIdFromPath);
-    setInviteCode(inviteFromPath);
+    const resolvedNodeId = (routeShareCode || params.get("nodeId") || "").trim().toUpperCase();
+    const inviteFromQuery = params.get("invite") || routeSubview || undefined;
+    setNodeId(resolvedNodeId);
+    _currentNodeId = resolvedNodeId; // Set module-level for getHeaders()
+    setInviteCode(inviteFromQuery);
 
     // Check if already logged in
     const token = getToken();

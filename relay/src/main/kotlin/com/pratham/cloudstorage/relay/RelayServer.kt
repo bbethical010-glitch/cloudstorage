@@ -255,12 +255,12 @@ fun Application.relayModule() {
         }
 
         // ── 2. Explicit API Routes ──────────────────────────────────────────────
-        
+
         route("/api") {
             get("/node/{shareCode}/status") {
                 val sc = call.parameters["shareCode"]?.trim()?.uppercase() ?: ""
                 val isOnline = registry.isAgentHealthy(sc)
-                // Log only on changes or if offline to avoid too much spam, but enough to debug 
+                // Log only on changes or if offline to avoid too much spam, but enough to debug
                 if (!isOnline) {
                     println("Relay Status: Node $sc is OFFLINE. Active nodes: ${registry.connectedShareCodes()}")
                 }
@@ -273,6 +273,70 @@ fun Application.relayModule() {
                     "total" to registry.connectedAgentCount(),
                     "timestamp" to System.currentTimeMillis()
                 ))
+            }
+
+            // TURN credentials endpoint
+            get("/turn-credentials") {
+                val sessionToken = call.headers["X-Session-Token"]?.trim() ?: ""
+                if (sessionToken.isBlank()) {
+                    call.respondJson(mapOf("error" to "invalid token"), HttpStatusCode.Unauthorized)
+                    return@get
+                }
+
+                // Reuse existing token validation from proxyApiRequest logic
+                val nodeId = sessionToken.takeIf { it.isNotBlank() }?.uppercase()
+                if (nodeId == null || nodeId.isBlank()) {
+                    call.respondJson(mapOf("error" to "invalid token"), HttpStatusCode.Unauthorized)
+                    return@get
+                }
+
+                val agent = registry.getAgent(nodeId)
+                if (agent == null) {
+                    val record = DurableRegistry.getRecord(nodeId)
+                    val errorStatus = if (record != null) HttpStatusCode.GatewayTimeout else HttpStatusCode.NotFound
+                    val errorMsg = if (record != null) "NODE_UNREACHABLE" else "NODE_NOT_FOUND"
+                    call.respondJson(mapOf("error" to errorMsg), errorStatus)
+                    return@get
+                }
+
+                // Token is valid, proceed to fetch TURN credentials
+                val meteredAppName = System.getenv("METERED_APP_NAME")
+                val meteredApiKey = System.getenv("METERED_API_KEY")
+
+                if (meteredAppName.isNullOrBlank() || meteredApiKey.isNullOrBlank()) {
+                    call.respondJson(mapOf("error" to "TURN credentials not configured"), HttpStatusCode.ServiceUnavailable)
+                    return@get
+                }
+
+                val meteredUrl = "https://$meteredAppName.metered.live/api/v1/turn/credentials?apiKey=$meteredApiKey"
+
+                try {
+                    // Use the existing HttpClient from the proxyApiRequest pattern
+                    val client = io.ktor.client.HttpClient(io.ktor.client.engine.okhttp.OkHttp) {
+                        expectSuccess = false
+                    }
+                    try {
+                        val response = client.get(meteredUrl) {
+                            header("Accept", "application/json")
+                        }
+
+                        when (response.status.value) {
+                            200 -> {
+                                val responseBody = response.bodyAsText()
+                                call.respondText(responseBody, ContentType.Application.Json)
+                            }
+                            else -> {
+                                println("TURN CREDENTIALS FAILED: Status ${response.status.value}")
+                                call.respondJson(mapOf("error" to "failed to fetch TURN credentials from provider"), HttpStatusCode.BadGateway)
+                            }
+                        }
+                    } finally {
+                        client.close()
+                    }
+                } catch (e: Exception) {
+                    println("TURN CREDENTIALS EXCEPTION: ${e.message}")
+                    call.respondJson(mapOf("error" to "failed to fetch TURN credentials from provider"), HttpStatusCode.InternalServerError)
+                }
             }
 
             route("{...}") {

@@ -47,7 +47,9 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
 
   const iceServersRef = useRef<RTCIceServer[]>([]);
 
-  
+  // Module-level variable to cache fetched ICE servers
+  const cachedIceServersRef = useRef<RTCIceServer[]>([{ urls: 'stun:stun.l.google.com:19302' }]);
+
   const transportRef = useRef<P2PTransport>(new P2PTransport());
   const relayTransportRef = useRef<RelayTransport>(new RelayTransport());
   const pcRef = useRef<RTCPeerConnection | null>(null);
@@ -62,19 +64,55 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
   const reconnectBackoffRef = useRef(1000);
   const reconnectRef = useRef<number>(0);
   const connectionStateRef = useRef<P2PConnectionState>(connectionState);
-  
+
   // Strict Stage Timeouts
   const sessionStartedRef = useRef(false);
   const initTimeoutRef = useRef<any | null>(null);
   const offerTimeoutRef = useRef<any | null>(null);
   const iceTimeoutRef = useRef<any | null>(null);
   const dcTimeoutRef = useRef<any | null>(null);
-  
+
   const iceCandidateQueueRef = useRef<RTCIceCandidateInit[]>([]);
 
   useEffect(() => {
     connectionStateRef.current = connectionState;
   }, [connectionState]);
+
+  // Fetch ICE servers from the relay server using the session token
+  const fetchIceServers = useCallback(async (): Promise<RTCIceServer[]> => {
+    try {
+      const sessionToken = sessionStorage.getItem('node_session_token');
+      if (!sessionToken) {
+        console.warn('[ICE_DEBUG] No session token available, using fallback STUN servers');
+        return cachedIceServersRef.current;
+      }
+
+      const response = await fetch(`${relayUrl.replace(/\/$/, '')}/api/turn-credentials`, {
+        method: 'GET',
+        headers: {
+          'X-Session-Token': sessionToken
+        }
+      });
+
+      if (!response.ok) {
+        console.warn('[ICE_DEBUG] TURN credential fetch failed:', response.status);
+        return cachedIceServersRef.current;
+      }
+
+      const iceServers = await response.json();
+      if (Array.isArray(iceServers) && iceServers.length > 0) {
+        console.log('[ICE_DEBUG] Successfully fetched TURN servers:', iceServers.length);
+        cachedIceServersRef.current = iceServers;
+        return iceServers;
+      } else {
+        console.warn('[ICE_DEBUG] Invalid TURN servers response, using fallback');
+        return cachedIceServersRef.current;
+      }
+    } catch (error) {
+      console.warn('[ICE_DEBUG] Error fetching TURN credentials:', error);
+      return cachedIceServersRef.current;
+    }
+  }, [relayUrl]);
 
   const clearAllTimeouts = useCallback(() => {
     if (initTimeoutRef.current) { clearTimeout(initTimeoutRef.current); initTimeoutRef.current = null; }
@@ -214,6 +252,13 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
                 if (!sessionStartedRef.current) {
                   sessionStartedRef.current = true;
                   void startNewSession(ws, attemptId);
+
+                  // Fetch TURN credentials after successful authentication
+                  // This is where we transition to authenticated state after auth verify
+                  void fetchIceServers().then(servers => {
+                    // Update the global iceServersRef used in peer connection creation
+                    iceServersRef.current = servers;
+                  });
                 }
               } else {
                 // Agent offline: wait in signaling state
@@ -279,10 +324,10 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     await new Promise(r => setTimeout(r, 200));
     if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
 
-    // Phase 4: Use the dynamically provided servers from Relay (iceServersRef)
-    // Fallback to basic STUN if the relay handshake hasn't completed yet
-    const serversToUse = iceServersRef.current.length > 0 ? iceServersRef.current : [{ urls: 'stun:stun.l.google.com:19302' }];
-    const pc = new RTCPeerConnection({ iceServers: serversToUse });
+    // Phase 4: Use the cached ICE servers from TURN credentials (with fallback)
+    // Fallback to basic STUN if we haven't fetched credentials yet
+    const serversToUse = cachedIceServersRef.current.length > 0 ? cachedIceServersRef.current : [{ urls: 'stun:stun.l.google.com:19302' }];
+    const pc = new RTCPeerConnection({ iceServers: serversToUse, iceCandidatePoolSize: 10 });
     pcRef.current = pc;
     iceCandidateQueueRef.current = [];
 
