@@ -226,21 +226,6 @@ const AuthGate: React.FC<{
   const [loading, setLoading] = useState(false);
   const [phase, setPhase] = useState<"login" | "create">("login");
 
-  // Check if account exists
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await fetch(`${baseUrl}/api/auth/status`);
-        if (res.ok) {
-          const data = await res.json();
-          if (!data.hasAccount) setPhase("create");
-        }
-      } catch (e) {
-        // ignore — server may not be available yet
-      }
-    })();
-  }, [baseUrl]);
-
   // If invite code — try to redeem first
   useEffect(() => {
     if (!inviteCode) return;
@@ -282,28 +267,6 @@ const AuthGate: React.FC<{
     }
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    if (!newPassword || newPassword.length < 4) { setError("Password must be at least 4 characters"); return; }
-    setLoading(true);
-    try {
-      const res = await fetch(`${baseUrl}/api/auth/setup`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password: newPassword }),
-      });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error || `Setup failed (${res.status})`); setLoading(false); return; }
-      setToken(data.token);
-      onSuccess(data.role || "owner", data.permissions || []);
-    } catch (err) {
-      setError("Connection failed: " + String(err));
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <div style={{ maxWidth: 360, margin: "80px auto", padding: 24, border: "1px solid #999" }}>
       <h1 style={{ fontSize: 20, fontWeight: "bold", marginBottom: 4, fontFamily: "monospace" }}>
@@ -313,67 +276,33 @@ const AuthGate: React.FC<{
         Node: {nodeId || "(unknown)"}
       </p>
 
-      {phase === "create" ? (
-        <>
-          <h2 style={{ fontSize: 16, fontWeight: "bold", marginBottom: 12 }}>First Run — Create Account</h2>
-          <form onSubmit={handleCreate}>
-            <div style={{ marginBottom: 8 }}>
-              <div style={{ marginBottom: 4 }}>Username:</div>
-              <input
-                style={{ ...S.input, width: "100%", boxSizing: "border-box" }}
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                autoFocus
-                required
-              />
-            </div>
-            <div style={{ marginBottom: 12 }}>
-              <div style={{ marginBottom: 4 }}>Password:</div>
-              <input
-                type="password"
-                style={{ ...S.input, width: "100%", boxSizing: "border-box" }}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-              />
-            </div>
-            {error && <div style={S.errorBox}>{error}</div>}
-            <button type="submit" style={{ ...S.btnPrimary, width: "100%", marginTop: 12 }} disabled={loading}>
-              {loading ? "Creating…" : "Create Account"}
-            </button>
-          </form>
-        </>
-      ) : (
-        <>
-          <h2 style={{ fontSize: 16, fontWeight: "bold", marginBottom: 12 }}>Sign In</h2>
-          <form onSubmit={handleLogin}>
-            <div style={{ marginBottom: 8 }}>
-              <div style={{ marginBottom: 4 }}>Username:</div>
-              <input
-                style={{ ...S.input, width: "100%", boxSizing: "border-box" }}
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                autoFocus
-                required
-              />
-            </div>
-            <div style={{ marginBottom: 12 }}>
-              <div style={{ marginBottom: 4 }}>Password:</div>
-              <input
-                type="password"
-                style={{ ...S.input, width: "100%", boxSizing: "border-box" }}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
-            {error && <div style={S.errorBox}>{error}</div>}
-            <button type="submit" style={{ ...S.btnPrimary, width: "100%", marginTop: 12 }} disabled={loading}>
-              {loading ? "Signing in…" : "Sign In"}
-            </button>
-          </form>
-        </>
-      )}
+      <h2 style={{ fontSize: 16, fontWeight: "bold", marginBottom: 12 }}>Sign In</h2>
+      <form onSubmit={handleLogin}>
+        <div style={{ marginBottom: 8 }}>
+          <div style={{ marginBottom: 4 }}>Username:</div>
+          <input
+            style={{ ...S.input, width: "100%", boxSizing: "border-box" }}
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoFocus
+            required
+          />
+        </div>
+        <div style={{ marginBottom: 12 }}>
+          <div style={{ marginBottom: 4 }}>Password:</div>
+          <input
+            type="password"
+            style={{ ...S.input, width: "100%", boxSizing: "border-box" }}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </div>
+        {error && <div style={S.errorBox}>{error}</div>}
+        <button type="submit" style={{ ...S.btnPrimary, width: "100%", marginTop: 12 }} disabled={loading}>
+          {loading ? "Signing in…" : "Sign In"}
+        </button>
+      </form>
     </div>
   );
 };
@@ -408,7 +337,7 @@ const FileBrowser: React.FC<{
       if (!res.ok) { setError(`Failed to list files (${res.status})`); setFiles([]); }
       else {
         const data = await res.json();
-        setFiles(data.entries || data.files || data || []);
+        setFiles(Array.isArray(data) ? data : (data.entries || data.files || []));
         setPath(p);
       }
     } catch (e) {
@@ -849,7 +778,7 @@ const WebConsole: React.FC = () => {
       (async () => {
         try {
           const res = await fetch(`${base}/api/auth/me`, {
-            headers: { Authorization: `Bearer ${token}` },
+            headers: getHeaders(),
           });
           if (res.ok) {
             const data = await res.json();
