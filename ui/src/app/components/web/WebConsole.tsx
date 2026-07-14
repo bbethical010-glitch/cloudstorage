@@ -39,7 +39,7 @@ interface UserInfo {
   permissions?: string[];
 }
 
-type AuthPhase = "loading" | "check_account" | "login" | "console";
+type AuthPhase = "loading" | "need_node_id" | "login" | "console";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -221,17 +221,17 @@ const AuthGate: React.FC<{
 }> = ({ baseUrl, nodeId, inviteCode, onSuccess }) => {
   const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [phase, setPhase] = useState<"login" | "create">("login");
 
   // If invite code — try to redeem first
   useEffect(() => {
     if (!inviteCode) return;
     (async () => {
       try {
-        const res = await fetch(`${baseUrl}/api/auth/invite/${encodeURIComponent(inviteCode)}`);
+        const res = await fetch(`${baseUrl}/api/auth/invite/${encodeURIComponent(inviteCode)}`, {
+          headers: getHeaders(),
+        });
         if (!res.ok) { setError(`Invite invalid or expired (${res.status})`); return; }
         const data = await res.json();
         if (data.token) {
@@ -251,7 +251,7 @@ const AuthGate: React.FC<{
     try {
       const res = await fetch(`${baseUrl}/api/auth/verify?nodeId=${encodeURIComponent(nodeId)}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { ...getHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
       });
       const data = await res.json();
@@ -277,6 +277,9 @@ const AuthGate: React.FC<{
       </p>
 
       <h2 style={{ fontSize: 16, fontWeight: "bold", marginBottom: 12 }}>Sign In</h2>
+      <p style={{ fontSize: 11, color: "#888", marginBottom: 12 }}>
+        Use the credentials configured in the Android app.
+      </p>
       <form onSubmit={handleLogin}>
         <div style={{ marginBottom: 8 }}>
           <div style={{ marginBottom: 4 }}>Username:</div>
@@ -337,7 +340,8 @@ const FileBrowser: React.FC<{
       if (!res.ok) { setError(`Failed to list files (${res.status})`); setFiles([]); }
       else {
         const data = await res.json();
-        setFiles(Array.isArray(data) ? data : (data.entries || data.files || []));
+        const fileList = data.entries || data.files || (Array.isArray(data) ? data : []);
+        setFiles(Array.isArray(fileList) ? fileList : []);
         setPath(p);
       }
     } catch (e) {
@@ -745,6 +749,48 @@ const WebConsoleMain: React.FC<{
   );
 };
 
+// ─── Node ID Entry (when no shareCode in URL) ──────────────────────────────────────────
+
+const NodeIdEntry: React.FC<{ onSubmit: (id: string) => void }> = ({ onSubmit }) => {
+  const [inputId, setInputId] = useState("");
+  const [error, setError] = useState("");
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = inputId.trim();
+    if (!trimmed) { setError("Node ID is required"); return; }
+    onSubmit(trimmed);
+  };
+
+  return (
+    <div style={{ maxWidth: 360, margin: "80px auto", padding: 24, border: "1px solid #999" }}>
+      <h1 style={{ fontSize: 20, fontWeight: "bold", marginBottom: 4, fontFamily: "monospace" }}>
+        Easy Storage Cloud
+      </h1>
+      <p style={{ fontSize: 12, color: "#666", marginBottom: 16 }}>
+        Enter the Node ID from your Android app to connect.
+      </p>
+      <form onSubmit={handleSubmit}>
+        <div style={{ marginBottom: 12 }}>
+          <div style={{ marginBottom: 4 }}>Node ID:</div>
+          <input
+            style={{ ...S.input, width: "100%", boxSizing: "border-box", textTransform: "uppercase", letterSpacing: 2, fontFamily: "monospace", fontSize: 16 }}
+            value={inputId}
+            onChange={(e) => setInputId(e.target.value)}
+            placeholder="e.g. 35E2110E7E"
+            autoFocus
+            required
+          />
+        </div>
+        {error && <div style={S.errorBox}>{error}</div>}
+        <button type="submit" style={{ ...S.btnPrimary, width: "100%", marginTop: 8 }}>
+          Connect
+        </button>
+      </form>
+    </div>
+  );
+};
+
 // ─── Root ──────────────────────────────────────────────────────────────────────
 
 const WebConsole: React.FC = () => {
@@ -771,6 +817,12 @@ const WebConsole: React.FC = () => {
     _currentNodeId = resolvedNodeId; // Set module-level for getHeaders()
     setInviteCode(inviteFromQuery);
 
+    // If no nodeId is available, show the Node ID entry screen
+    if (!resolvedNodeId) {
+      setPhase("need_node_id");
+      return;
+    }
+
     // Check if already logged in
     const token = getToken();
     if (token) {
@@ -778,7 +830,7 @@ const WebConsole: React.FC = () => {
       (async () => {
         try {
           const res = await fetch(`${base}/api/auth/me`, {
-            headers: getHeaders(),
+            headers: getHeaders({ Authorization: `Bearer ${token}` }),
           });
           if (res.ok) {
             const data = await res.json();
@@ -796,7 +848,7 @@ const WebConsole: React.FC = () => {
     } else {
       setPhase("login");
     }
-  }, []);
+  }, [routeShareCode, routeSubview]);
 
   const handleAuthSuccess = (role: string, permissions: string[]) => {
     setUserInfo({ role, permissions });
@@ -813,6 +865,15 @@ const WebConsole: React.FC = () => {
         Connecting…
       </div>
     );
+  }
+
+  if (phase === "need_node_id") {
+    return <NodeIdEntry onSubmit={(id) => {
+      const upper = id.trim().toUpperCase();
+      setNodeId(upper);
+      _currentNodeId = upper;
+      setPhase("login");
+    }} />;
   }
 
   if (phase === "login") {
