@@ -703,11 +703,11 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
     )
 
     // Determine if this request/response should use streaming
-    val isLargeDownload = request.path().matches(Regex(".*/(download|download_folder|download_bulk|file-content).*", RegexOption.IGNORE_CASE))
-    val isArchiveUpload = request.path().endsWith("/upload/archive", ignoreCase = true)
-    val shouldStream = isLargeDownload || isArchiveUpload
+    val isStreamingUpload = request.path().matches(Regex(".*/(upload_chunk|upload/archive|upload/archive/chunk).*", RegexOption.IGNORE_CASE))
+    val isLargeDownload = request.path().matches(Regex(".*/(download|download_folder|download_bulk|file-content|stream).*", RegexOption.IGNORE_CASE))
+    val shouldStream = isLargeDownload || isStreamingUpload
 
-    val relayResponse = if (isArchiveUpload) {
+    val relayResponse = if (isStreamingUpload) {
         // Upload streaming (already implemented)
         registry.forwardStreamingEnvelope(
             agent,
