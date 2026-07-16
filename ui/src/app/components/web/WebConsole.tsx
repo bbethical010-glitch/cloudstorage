@@ -435,23 +435,48 @@ const FileBrowser: React.FC<{
       const file = fs[i];
       setUploadName(file.name);
       setUploadPct(0);
-      const formData = new FormData();
-      formData.append("file", file);
-      const uploadPath = path === "/" ? `/${file.name}` : `${path}/${file.name}`;
-      formData.append("path", uploadPath);
+      const CHUNK_SIZE = 5 * 1024 * 1024; // 5MB chunks
+      const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
+      const uploadPath = path === "/" ? "" : path;
+      let uploadOk = true;
       try {
-        const res = await fetch(`${baseUrl}/api/storage/upload`, {
-          method: "POST",
-          headers: getHeaders(),
-          body: formData,
-        });
-        if (!res.ok) {
-          onTransferLog(`Upload failed: ${file.name} (${res.status})`);
-        } else {
-          onTransferLog(`Uploaded: ${file.name}`);
+        for (let chunkIdx = 0; chunkIdx < totalChunks; chunkIdx++) {
+          const start = chunkIdx * CHUNK_SIZE;
+          const end = Math.min(start + CHUNK_SIZE, file.size);
+          const chunk = file.slice(start, end);
+          const chunkBytes = await chunk.arrayBuffer();
+          const params = new URLSearchParams({
+            filename: file.name,
+            path: uploadPath,
+            chunkIndex: String(chunkIdx),
+            totalChunks: String(totalChunks),
+            totalSize: String(file.size),
+            chunkSize: String(CHUNK_SIZE),
+          });
+          const res = await fetch(`${baseUrl}/api/upload_chunk?${params.toString()}`, {
+            method: "POST",
+            headers: { ...getHeaders(), "Content-Type": "application/octet-stream" },
+            body: chunkBytes,
+          });
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            onTransferLog(`Upload failed: ${file.name} chunk ${chunkIdx}/${totalChunks} (${res.status}) ${errData.error || ""}`);
+            uploadOk = false;
+            break;
+          }
+          setUploadPct(Math.round(((chunkIdx + 1) / totalChunks) * 100));
         }
-      } catch (e) {
-        onTransferLog(`Upload error: ${file.name} — ${String(e)}`);
+        if (uploadOk) {
+          // Signal upload complete
+          await fetch(`${baseUrl}/api/upload_complete`, {
+            method: "POST",
+            headers: { ...getHeaders(), "Content-Type": "application/json" },
+            body: JSON.stringify({ filename: file.name, path: uploadPath }),
+          });
+          onTransferLog(`Uploaded: ${file.name} (${fmtBytes(file.size)})`);
+        }
+      } catch (err) {
+        onTransferLog(`Upload error: ${file.name} — ${String(err)}`);
       } finally {
         setUploadPct(null);
         setUploadName("");
