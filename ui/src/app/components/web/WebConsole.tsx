@@ -80,7 +80,10 @@ let _currentNodeId = "";
 function getHeaders(extra: Record<string, string> = {}): Record<string, string> {
   const token = getToken();
   const base: Record<string, string> = { ...extra };
-  if (token) base["Authorization"] = `Bearer ${token}`;
+  if (token) {
+    base["Authorization"] = `Bearer ${token}`;
+    base["X-Session-Token"] = token;
+  }
   if (_currentNodeId) base["X-Node-Id"] = _currentNodeId;
   return base;
 }
@@ -315,7 +318,8 @@ const AuthGate: React.FC<{
 const FileBrowser: React.FC<{
   baseUrl: string;
   onTransferLog: (msg: string) => void;
-}> = ({ baseUrl, onTransferLog }) => {
+  onActiveTransfer: (name: string, pct: number | null, transferred?: number, total?: number) => void;
+}> = ({ baseUrl, onTransferLog, onActiveTransfer }) => {
   const [path, setPath] = useState("/");
   const [files, setFiles] = useState<FileEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -324,6 +328,7 @@ const FileBrowser: React.FC<{
   const [renaming, setRenaming] = useState<FileEntry | null>(null);
   const [renameTo, setRenameTo] = useState("");
   const [uploadPct, setUploadPct] = useState<number | null>(null);
+  const [uploadBytes, setUploadBytes] = useState<{ transferred: number, total: number } | null>(null);
   const [uploadName, setUploadName] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dirInputRef = useRef<HTMLInputElement>(null);
@@ -352,6 +357,9 @@ const FileBrowser: React.FC<{
   }, [baseUrl]);
 
   useEffect(() => { loadFiles("/"); }, [loadFiles]);
+  useEffect(() => { 
+    onActiveTransfer(uploadName, uploadPct, uploadBytes?.transferred, uploadBytes?.total); 
+  }, [uploadPct, uploadName, uploadBytes, onActiveTransfer]);
 
   const navigate = (p: string) => loadFiles(p);
 
@@ -435,10 +443,12 @@ const FileBrowser: React.FC<{
       const file = fs[i];
       setUploadName(file.name);
       setUploadPct(0);
+      setUploadBytes({ transferred: 0, total: file.size });
       const CHUNK_SIZE = 5 * 1024 * 1024; // 5MB chunks
       const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
       const uploadPath = path === "/" ? "" : path;
       let uploadOk = true;
+      let bytesTransferred = 0;
       try {
         for (let chunkIdx = 0; chunkIdx < totalChunks; chunkIdx++) {
           const start = chunkIdx * CHUNK_SIZE;
@@ -464,7 +474,9 @@ const FileBrowser: React.FC<{
             uploadOk = false;
             break;
           }
-          setUploadPct(Math.round(((chunkIdx + 1) / totalChunks) * 100));
+          bytesTransferred += chunk.size;
+          setUploadPct(Math.round((bytesTransferred / file.size) * 100));
+          setUploadBytes({ transferred: bytesTransferred, total: file.size });
         }
         if (uploadOk) {
           // Signal upload complete
@@ -682,6 +694,19 @@ const WebConsoleMain: React.FC<{
   const [conn, setConn] = useState<ConnectionState>({ mode: "relay", status: "connected", nodeId });
   const [storage, setStorage] = useState<StorageStats>({});
   const [transferLog, setTransferLog] = useState<string[]>([]);
+  const [activeTransferName, setActiveTransferName] = useState("");
+  const [activeTransferPct, setActiveTransferPct] = useState<number | null>(null);
+  const [activeTransferBytes, setActiveTransferBytes] = useState<{ transferred: number, total: number } | null>(null);
+
+  const handleActiveTransfer = useCallback((name: string, pct: number | null, transferred?: number, total?: number) => {
+    setActiveTransferName(name);
+    setActiveTransferPct(pct);
+    if (transferred !== undefined && total !== undefined) {
+      setActiveTransferBytes({ transferred, total });
+    } else {
+      setActiveTransferBytes(null);
+    }
+  }, []);
 
   // Load storage stats on mount
   useEffect(() => {
@@ -752,14 +777,20 @@ const WebConsoleMain: React.FC<{
       {/* ── File Browser ──────────────────────────────────────────────────── */}
       <div style={S.section}>
         <h2 style={S.h2}>File Browser</h2>
-        <FileBrowser baseUrl={baseUrl} onTransferLog={addTransferLog} />
+        <FileBrowser baseUrl={baseUrl} onTransferLog={addTransferLog} onActiveTransfer={handleActiveTransfer} />
       </div>
 
       {/* ── Transfer Log ──────────────────────────────────────────────────── */}
       <div style={S.section}>
         <h2 style={S.h2}>Transfer Log ({transferLog.length})</h2>
         <div style={S.logBox}>
-          {transferLog.length === 0 && (
+          {activeTransferPct !== null && (
+            <div style={{ color: "blue", fontWeight: "bold" }}>
+              [Active] {activeTransferName}: {activeTransferPct}% 
+              {activeTransferBytes && ` (${fmtBytes(activeTransferBytes.transferred)} / ${fmtBytes(activeTransferBytes.total)})`}
+            </div>
+          )}
+          {transferLog.length === 0 && activeTransferPct === null && (
             <span style={{ color: "#888" }}>No transfers yet.</span>
           )}
           {transferLog.map((line, i) => (

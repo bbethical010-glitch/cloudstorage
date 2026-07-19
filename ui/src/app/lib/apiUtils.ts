@@ -8,11 +8,16 @@ export class ApiError extends Error {
 }
 
 export async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const headers = {
-    ...options.headers,
+  const token = sessionStorage.getItem('node_session_token');
+  const headers: Record<string, string> = {
+    ...options.headers as Record<string, string>,
     'Accept': 'application/json',
     'X-Requested-With': 'XMLHttpRequest'
   };
+  
+  if (token) {
+    headers['X-Session-Token'] = token;
+  }
 
   const response = await fetch(url, { ...options, headers });
 

@@ -67,7 +67,7 @@ function Main() {
      if (!window.Android || !appStateRaw?.node?.isRunning) return;
      try {
        const pwd = new URLSearchParams(window.location.hash.split('?')[1]).get('pwd') || appStateRaw?.node.shareCode || '';
-       const res = await fetch(localNodeApi(`/api/storage?t=${Date.now()}`), { headers: { Authorization: `Bearer ${pwd}` }, cache: 'no-store' });
+       const res = await fetch(localNodeApi(`/api/storage?t=${Date.now()}`), { headers: { Authorization: `Bearer ${pwd}`, 'X-Session-Token': pwd }, cache: 'no-store' });
        if (res.ok) {
           const data = await res.json();
           setAppState(prev => prev ? { ...prev, storage: { totalBytes: data.total || data.totalBytes, freeBytes: data.free || data.freeBytes, usedBytes: data.used || data.usedBytes } } : prev);
@@ -79,7 +79,7 @@ function Main() {
      if (!window.Android || !appStateRaw?.node?.isRunning) return;
      try {
        const pwd = new URLSearchParams(window.location.hash.split('?')[1]).get('pwd') || appStateRaw?.node.shareCode || '';
-       const res = await fetch(localNodeApi(`/api/activity?t=${Date.now()}`), { headers: { Authorization: `Bearer ${pwd}` }, cache: 'no-store' });
+       const res = await fetch(localNodeApi(`/api/activity?t=${Date.now()}`), { headers: { Authorization: `Bearer ${pwd}`, 'X-Session-Token': pwd }, cache: 'no-store' });
        if (res.ok) {
           const data = await res.json();
           setActivityFeed(Array.isArray(data) ? data : (data.events || []));
@@ -95,7 +95,7 @@ function Main() {
      if (!window.Android) return;
      try {
        const pwd = new URLSearchParams(window.location.hash.split('?')[1]).get('pwd') || appStateRaw?.node.shareCode || '';
-       const res = await fetch(localNodeApi(`/api/status?t=${Date.now()}`), { headers: { Authorization: `Bearer ${pwd}` }, cache: 'no-store' });
+       const res = await fetch(localNodeApi(`/api/status?t=${Date.now()}`), { headers: { Authorization: `Bearer ${pwd}`, 'X-Session-Token': pwd }, cache: 'no-store' });
        if (res.ok) {
          // Only confirm "online" — never force offline from here.
          // The native side handles offline transitions via updateWebState.
@@ -113,7 +113,7 @@ function Main() {
      try {
        const token = localStorage.getItem('cloud_storage_android_token') || '';
        const res = await fetch(localNodeApi(`/api/files?path=${encodeURIComponent(path)}&t=${Date.now()}`), { 
-         headers: { Authorization: `Bearer ${token}`, 'Cache-Control': 'no-store' } 
+         headers: { Authorization: `Bearer ${token}`, 'X-Session-Token': token, 'Cache-Control': 'no-store' } 
        });
        if (res.ok) {
          const items = await res.json();
@@ -480,7 +480,7 @@ function Main() {
     try {
       const isRemote = !window.Android;
       const baseUrl = isRemote ? '' : 'http://127.0.0.1:8080';
-      const endpoint = authMode === 'signup' ? '/api/auth/signup' : '/api/auth/login';
+      const endpoint = authMode === 'signup' ? '/api/auth/signup' : '/api/auth/verify';
       
       let nodeId = '';
       if (isRemote) {

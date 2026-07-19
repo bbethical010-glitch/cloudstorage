@@ -61,7 +61,10 @@ export const StorageAdapter = {
     } else {
       const token = getAuthToken();
       const res = await fetch(endpoint, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { 
+            Authorization: `Bearer ${token}`,
+            'X-Session-Token': token
+        }
       });
       if (!res.ok) throw new Error("Failed to fetch files");
       const data = await res.json();
@@ -97,7 +100,10 @@ export const StorageAdapter = {
     } else {
         const token = getAuthToken();
         const res = await fetch(endpoint, {
-            headers: { Authorization: `Bearer ${token}` }
+            headers: { 
+            Authorization: `Bearer ${token}`,
+            'X-Session-Token': token
+        }
         });
         if (!res.ok) throw new Error("Failed to get storage stats");
         return await res.json();
@@ -127,7 +133,10 @@ export const StorageAdapter = {
       const token = getAuthToken();
       const res = await fetch(fullEndpoint, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { 
+            Authorization: `Bearer ${token}`,
+            'X-Session-Token': token
+        }
       });
       if (!res.ok) throw new Error("Failed to delete item");
       return await res.json();
