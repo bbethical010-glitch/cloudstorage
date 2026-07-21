@@ -1216,7 +1216,8 @@ class ServerService : Service() {
                                         val size = if (sizeIdx != -1) cursor.getLong(sizeIdx) else 0L
                                         val mod = if (modIdx != -1) cursor.getLong(modIdx) else 0L
 
-                                        val itemPath = if (path.isNullOrBlank()) name else "$path/$name"
+                                        val basePath = path.trimEnd('/')
+                                        val itemPath = "$basePath/$name"
                                         fileList.add(
                                             mapOf(
                                                 "id" to uri.toString(),

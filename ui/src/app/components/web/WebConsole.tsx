@@ -88,6 +88,11 @@ function getHeaders(extra: Record<string, string> = {}): Record<string, string> 
   return base;
 }
 
+/** Normalize paths — collapse multiple slashes into one */
+function cleanPath(p: string): string {
+  return p.replace(/\/\/+/g, '/');
+}
+
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const S = {
@@ -395,7 +400,7 @@ const FileBrowser: React.FC<{
   };
 
   const handleDownload = async (file: FileEntry) => {
-    const url = `${baseUrl}/api/storage/download?path=${encodeURIComponent(file.path)}`;
+    const url = `${baseUrl}/api/storage/download?path=${encodeURIComponent(cleanPath(file.path))}`;
     const a = document.createElement("a");
     a.href = url;
     a.download = file.name;
@@ -406,7 +411,7 @@ const FileBrowser: React.FC<{
   const handleDelete = async (file: FileEntry) => {
     if (!confirm(`Delete "${file.name}"?`)) return;
     try {
-      const res = await fetch(`${baseUrl}/api/storage/delete?path=${encodeURIComponent(file.path)}`, {
+      const res = await fetch(`${baseUrl}/api/storage/delete?path=${encodeURIComponent(cleanPath(file.path))}`, {
         method: "DELETE",
         headers: getHeaders(),
       });
@@ -523,7 +528,7 @@ const FileBrowser: React.FC<{
   };
 
   const handlePreview = (file: FileEntry) => {
-    const url = `${baseUrl}/api/storage/download?path=${encodeURIComponent(file.path)}`;
+    const url = `${baseUrl}/api/storage/download?path=${encodeURIComponent(cleanPath(file.path))}`;
     setPreviewUrl(url);
     setPreviewName(file.name);
   };
@@ -624,7 +629,7 @@ const FileBrowser: React.FC<{
                 {file.isDirectory ? (
                   <a
                     href="#"
-                    onClick={(e) => { e.preventDefault(); navigate(file.path); }}
+                    onClick={(e) => { e.preventDefault(); navigate(cleanPath(file.path)); }}
                     style={{ color: "#0000cc", textDecoration: "underline" }}
                   >
                     📁 {file.name}
