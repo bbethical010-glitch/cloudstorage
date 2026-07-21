@@ -192,9 +192,10 @@ function Main() {
             setAuthChecked(true);
             setStep('auth');
           } else {
-            // Auth endpoint not available, show app anyway
+            // Auth endpoint not available — require login rather than bypassing
             setAuthChecked(true);
-            setStep('app');
+            setAuthMode('login');
+            setStep('auth');
           }
         } catch (e) {
           console.error('[AUTH] Remote auth check failed', e);
@@ -514,7 +515,16 @@ function Main() {
           password: authPassword 
         })
       });
-      const data = await res.json();
+
+      // Handle non-JSON error responses gracefully
+      let data: any = {};
+      try {
+        data = await res.json();
+      } catch {
+        // Response body was empty or not JSON
+        data = {};
+      }
+
       if (res.ok && data.token) {
         if (isRemote) {
           sessionStorage.setItem('node_session_token', data.token);
@@ -534,11 +544,17 @@ function Main() {
           const hasTut = localStorage.getItem("hasSeenTutorial");
           setStep(hasTut ? "app" : "welcome");
         }
+      } else if (res.status === 500) {
+        setAuthError(data.details || data.error || "Server error during authentication. Check that your Android app is running and try again.");
+      } else if (res.status === 401) {
+        setAuthError("Incorrect username or password.");
+      } else if (res.status === 404) {
+        setAuthError("No account configured on this node. Set up credentials in the Android app first.");
       } else {
-        setAuthError(data.error || "Authentication failed");
+        setAuthError(data.error || `Authentication failed (${res.status})`);
       }
     } catch {
-      setAuthError("Network error. Is the node online?");
+      setAuthError("Cannot reach the node. Check your connection.");
     }
   };
 
@@ -562,7 +578,11 @@ function Main() {
         {step === "loading" && (
           <LoadingScreen onComplete={() => {
             if (!window.Android) {
-              setStep("app");
+              // Web console: checkRemoteAuth handles all step transitions.
+              // Do NOT override to 'app' here — that causes a race condition
+              // where the loading animation fires after checkRemoteAuth set
+              // step to 'auth', bypassing authentication entirely.
+              return;
             } else {
               if (authMode !== 'none') return;
               const hasSeenTutorial = localStorage.getItem("hasSeenTutorial");

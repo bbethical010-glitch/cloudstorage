@@ -257,14 +257,34 @@ const AuthGate: React.FC<{
         headers: { ...getHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
       });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error || `Auth failed (${res.status})`); setLoading(false); return; }
+
+      // Safely parse JSON response
+      let data: any = {};
+      try {
+        data = await res.json();
+      } catch {
+        data = {};
+      }
+
+      if (!res.ok) {
+        if (res.status === 500) {
+          setError(data.details || data.error || "Server error during authentication. Check that your Android app is running.");
+        } else if (res.status === 401) {
+          setError("Incorrect username or password.");
+        } else if (res.status === 404) {
+          setError("No account configured on this node.");
+        } else {
+          setError(data.error || `Auth failed (${res.status})`);
+        }
+        setLoading(false);
+        return;
+      }
       setToken(data.token);
       const roleRes = await fetch(`${baseUrl}/api/auth/me`, { headers: getHeaders() });
       const roleData = roleRes.ok ? await roleRes.json() : {};
       onSuccess(roleData.role || data.role || "viewer", roleData.permissions || data.permissions || []);
     } catch (err) {
-      setError("Connection failed: " + String(err));
+      setError("Cannot reach the node. Check your connection.");
     } finally {
       setLoading(false);
     }
@@ -339,13 +359,13 @@ const FileBrowser: React.FC<{
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`${baseUrl}/api/storage?path=${encodeURIComponent(p)}`, {
+      const res = await fetch(`${baseUrl}/api/files?path=${encodeURIComponent(p)}`, {
         headers: getHeaders(),
       });
       if (!res.ok) { setError(`Failed to list files (${res.status})`); setFiles([]); }
       else {
         const data = await res.json();
-        const fileList = data.entries || data.files || (Array.isArray(data) ? data : []);
+        const fileList = Array.isArray(data) ? data : (data.entries || data.files || []);
         setFiles(Array.isArray(fileList) ? fileList : []);
         setPath(p);
       }
@@ -455,14 +475,18 @@ const FileBrowser: React.FC<{
           const end = Math.min(start + CHUNK_SIZE, file.size);
           const chunk = file.slice(start, end);
           const chunkBytes = await chunk.arrayBuffer();
-          const params = new URLSearchParams({
+          const paramObj: Record<string, string> = {
             filename: file.name,
-            path: uploadPath,
             chunkIndex: String(chunkIdx),
             totalChunks: String(totalChunks),
             totalSize: String(file.size),
             chunkSize: String(CHUNK_SIZE),
-          });
+          };
+          // Only include path when non-empty to avoid sending path= with empty value
+          if (uploadPath) {
+            paramObj.path = uploadPath;
+          }
+          const params = new URLSearchParams(paramObj);
           const res = await fetch(`${baseUrl}/api/upload_chunk?${params.toString()}`, {
             method: "POST",
             headers: { ...getHeaders(), "Content-Type": "application/octet-stream" },

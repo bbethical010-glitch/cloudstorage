@@ -760,33 +760,41 @@ class ServerService : Service() {
                             }
 
                             post("/verify") {
-                                val clientIp = call.request.headers["X-Forwarded-For"]?.split(",")?.firstOrNull()?.trim()
-                                    ?: call.request.headers["X-Real-IP"]
-                                    ?: call.request.local.remoteHost
-                                if (!isAuthAttemptAllowed(clientIp)) {
-                                    call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many authentication attempts"))
-                                    return@post
-                                }
-                                val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                                try {
+                                    val clientIp = call.request.headers["X-Forwarded-For"]?.split(",")?.firstOrNull()?.trim()
+                                        ?: call.request.headers["X-Real-IP"]
+                                        ?: call.request.local.remoteHost
+                                    if (!isAuthAttemptAllowed(clientIp)) {
+                                        call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many authentication attempts"))
+                                        return@post
+                                    }
+                                    val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
 
-                                if (!NodeSecurity.hasAccount(prefs) || prefs.getString("username", null) == null) {
-                                    return@post call.respond(HttpStatusCode.NotFound, "{\"error\": \"No account\"}")
-                                }
+                                    if (!NodeSecurity.hasAccount(prefs) || prefs.getString("username", null) == null) {
+                                        return@post call.respond(HttpStatusCode.NotFound, "{\"error\": \"No account\"}")
+                                    }
 
-                                val jsonStr = call.receiveText()
-                                if (jsonStr.isBlank()) return@post call.respond(HttpStatusCode.BadRequest)
+                                    val jsonStr = call.receiveText()
+                                    if (jsonStr.isBlank()) return@post call.respond(HttpStatusCode.BadRequest, "{\"error\": \"Empty request body\"}")
 
-                                val obj = org.json.JSONObject(jsonStr)
-                                val username = obj.optString("username", "").trim().lowercase()
-                                val password = obj.optString("password", "")
+                                    val obj = org.json.JSONObject(jsonStr)
+                                    val username = obj.optString("username", "").trim().lowercase()
+                                    val password = obj.optString("password", "")
 
-                                if (NodeSecurity.verifyPasswordAndUpgradeIfNeeded(prefs, username, password)) {
-                                    val token = NodeSecurity.issueSessionToken(prefs)
-                                    issueRoleSession(VaultRole.Owner, username, token, this@ServerService)
-                                    call.response.header("X-Vault-Role", VaultRole.Owner.roleName)
-                                    call.respond(mapOf("token" to token, "role" to VaultRole.Owner.roleName))
-                                } else {
-                                    call.respond(HttpStatusCode.Unauthorized, "{\"error\": \"Invalid credentials\"}")
+                                    if (NodeSecurity.verifyPasswordAndUpgradeIfNeeded(prefs, username, password)) {
+                                        val token = NodeSecurity.issueSessionToken(prefs)
+                                        issueRoleSession(VaultRole.Owner, username, token, this@ServerService)
+                                        call.response.header("X-Vault-Role", VaultRole.Owner.roleName)
+                                        call.respond(mapOf("token" to token, "role" to VaultRole.Owner.roleName))
+                                    } else {
+                                        call.respond(HttpStatusCode.Unauthorized, "{\"error\": \"Invalid credentials\"}")
+                                    }
+                                } catch (e: Exception) {
+                                    android.util.Log.e("AUTH", "Exception in /api/auth/verify: ${e.message}", e)
+                                    call.respond(HttpStatusCode.InternalServerError, mapOf(
+                                        "error" to "auth_error",
+                                        "details" to (e.message ?: "Unknown error in verify handler")
+                                    ))
                                 }
                             }
 
