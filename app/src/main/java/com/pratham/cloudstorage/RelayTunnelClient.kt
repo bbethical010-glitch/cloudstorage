@@ -345,8 +345,36 @@ class RelayTunnelClient(
             headers = headers,
             contentLength = contentLength,
             tempFile = tempFile,
-            onResponse = { _, _, _ -> streamSessions.remove(requestId) },
-            onFailure = { streamSessions.remove(requestId) },
+            onResponse = { status, responseHeaders, body -> 
+                streamSessions.remove(requestId)
+                val respEnvelope = RelayEnvelope(
+                    type = "response",
+                    requestId = requestId.toString(),
+                    status = status,
+                    headers = responseHeaders,
+                    bodyBase64 = body.encodeBase64()
+                )
+                scope.launch {
+                    outgoingMutex.withLock {
+                        outgoing.send(textWrapper(relayGson.toJson(respEnvelope)))
+                    }
+                }
+            },
+            onFailure = { error ->
+                streamSessions.remove(requestId)
+                val errEnvelope = RelayEnvelope(
+                    type = "response",
+                    requestId = requestId.toString(),
+                    status = 500,
+                    headers = mapOf(io.ktor.http.HttpHeaders.ContentType to "application/json"),
+                    bodyBase64 = "{\"error\":\"${error.message ?: "Unknown error"}\"}".toByteArray().encodeBase64()
+                )
+                scope.launch {
+                    outgoingMutex.withLock {
+                        outgoing.send(textWrapper(relayGson.toJson(errEnvelope)))
+                    }
+                }
+            },
             onSignal = { ackType, ackPayload ->
                 val packet = ByteArray(16 + 1 + 4 + ackPayload.size)
                 val bb = ByteBuffer.wrap(packet)
