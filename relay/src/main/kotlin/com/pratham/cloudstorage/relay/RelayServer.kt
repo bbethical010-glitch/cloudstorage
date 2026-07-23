@@ -725,7 +725,7 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
         )
     } else {
         // Standard request with Base64 body (small payloads only)
-        val requestBody = receiveStream().readBytes()
+        val requestBody = call.receive<ByteArray>()
         registry.forwardEnvelope(agent, relayRequest.copy(bodyBase64 = requestBody.encodeBase64()))
     }
 
