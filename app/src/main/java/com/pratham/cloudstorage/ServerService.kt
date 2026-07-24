@@ -2346,7 +2346,16 @@ class ServerService : Service() {
                             var relativePath: String? = null
                             var chunkIndex: Int = 0
                             var transferId = ""
+                            var chunkIndex = 0
+                            var relativePath: String? = null
                             try {
+                                val rootUriStr = prefs.getString("selected_root_uri", null)
+                                    ?: run {
+                                        call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Storage root not configured"))
+                                        return@post
+                                    }
+                                val rootUri = android.net.Uri.parse(rootUriStr)
+                                
                                 val path = call.request.queryParameters["path"]?.takeIf { it.isNotBlank() } ?: ""
                                 val fileName = call.request.queryParameters["filename"]?.takeIf { it.isNotBlank() }
                                     ?: call.request.queryParameters["fileName"]?.takeIf { it.isNotBlank() }
@@ -2361,14 +2370,11 @@ class ServerService : Service() {
                                 val chunkSize = call.request.queryParameters["chunkSize"]?.toLongOrNull() ?: (5 * 1024 * 1024L) // Fallback to 5MB
                                 transferId = "${fileName}_${totalSize}"
 
-                                val combinedPath = if (!relativePath.isNullOrBlank()) {
-                                    if (path.isNotBlank()) "$path/$relativePath" else relativePath
-                                } else {
-                                    path
-                                }
-
                                 val root = DocumentFile.fromTreeUri(applicationContext, rootUri)
-                                    ?: return@post call.respondJson(false, "Storage not mounted", "STORAGE_OFFLINE")
+                                    ?: run {
+                                        call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Storage not mounted"))
+                                        return@post
+                                    }
 
                                 var targetDir: DocumentFile = root
                                 val finalFileName: String
@@ -2386,18 +2392,30 @@ class ServerService : Service() {
                                         }
                                         val segments = fullDirPath.split("/").filter { it.isNotBlank() }
                                         for (segment in segments) {
-                                            targetDir = resolveOrCreateDirectory(targetDir, segment)
+                                            val resolved = resolveOrCreateDirectory(targetDir, segment)
+                                            if (resolved == null) {
+                                                call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Failed to resolve directory segment", "segment" to segment, "path" to relativePath))
+                                                return@post
+                                            }
+                                            targetDir = resolved
                                         }
                                     } catch (e: SecurityException) {
-                                        return@post call.respondJson(false, e.message ?: "Invalid path traversal detected", "INVALID_PATH")
+                                        call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid path traversal detected"))
+                                        return@post
                                     } catch (e: Exception) {
-                                        return@post call.respondJson(false, "Directory resolution failed: ${e.message}", "DIR_ERROR")
+                                        call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Directory resolution failed: ${e.message}"))
+                                        return@post
                                     }
                                 } else {
                                     finalFileName = sanitizeFilename(fileName)
                                     val segments = path.split("/").filter { it.isNotBlank() }
                                     for (segment in segments) {
-                                        targetDir = resolveOrCreateDirectory(targetDir, segment)
+                                        val resolved = resolveOrCreateDirectory(targetDir, segment)
+                                        if (resolved == null) {
+                                            call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Failed to resolve directory segment", "segment" to segment, "path" to path))
+                                            return@post
+                                        }
+                                        targetDir = resolved
                                     }
                                 }
 
@@ -2426,26 +2444,25 @@ class ServerService : Service() {
                                             }
 
                                         if (createdDoc == null) {
-                                            throw Exception("Failed to create file")
+                                            call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Failed to create DocumentFile for chunk 0", "path" to finalFileName))
+                                            return@post
                                         }
                                     }
                                 }
 
                                 if (!targetDir.canWrite()) {
-                                    return@post call.respondJson(false, "Storage not writable", "STORAGE_READONLY")
+                                    call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Storage not writable"))
+                                    return@post
                                 }
 
                                 val existingDoc = findFileReliable(targetDir, finalFileName)
                                 if (existingDoc != null && existingDoc.isDirectory) {
-                                    return@post call.respondJson(false, "Path conflict: '$finalFileName' is a directory", "PATH_CONFLICT")
+                                    call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Path conflict: '$finalFileName' is a directory"))
+                                    return@post
                                 }
 
-                                val mimeType = android.webkit.MimeTypeMap.getSingleton()
-                                    .getMimeTypeFromExtension(finalFileName.substringAfterLast('.', ""))
-                                    ?: "application/octet-stream"
-
                                 val fileUri = existingDoc?.uri ?: run {
-                                    call.respond(HttpStatusCode.BadRequest, mapOf("error" to "File not found"))
+                                    call.respond(HttpStatusCode.BadRequest, mapOf("error" to "File not found or was deleted during upload"))
                                     return@post
                                 }
 
@@ -2468,10 +2485,6 @@ class ServerService : Service() {
                                     } ?: throw Exception("Failed to open file descriptor for writing")
                                 }
 
-
-
-
-
                                 if (chunkIndex == totalChunks - 1) {
                                     uploadNotificationManager?.onUploadComplete(transferId)
                                 } else {
@@ -2481,12 +2494,14 @@ class ServerService : Service() {
 
                                 call.respondJson(true)
                             } catch (e: Exception) {
-
                                 if (transferId.isNotBlank()) {
                                     uploadNotificationManager?.onUploadFailed(transferId, e.message ?: "Chunk $chunkIndex failed")
                                 }
                                 android.util.Log.e("UploadChunk", "Error in upload_chunk for $relativePath", e)
-                                call.respondJson(false, e.message ?: "Unknown upload error", "UPLOAD_FAILED")
+                                call.respond(HttpStatusCode.InternalServerError, mapOf(
+                                    "error" to (e::class.simpleName ?: "UnknownException"),
+                                    "message" to (e.message ?: "Upload chunk handler crashed")
+                                ))
                             }
                         }
 

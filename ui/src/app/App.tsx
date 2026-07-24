@@ -64,6 +64,8 @@ function Main() {
   }, []);
 
   const refreshStorage = useCallback(async () => {
+     const token = sessionStorage.getItem('node_session_token');
+     if (step !== 'app' || !token || token.trim() === '') return;
      if (!window.Android || !appStateRaw?.node?.isRunning) return;
      try {
        const pwd = new URLSearchParams(window.location.hash.split('?')[1]).get('pwd') || appStateRaw?.node.shareCode || '';
@@ -172,13 +174,17 @@ function Main() {
             
             if (hasAccount && storedToken) {
               // Verify the stored token is still valid
-              const verify = await fetch(`/api/storage?nodeId=${encodeURIComponent(nodeId)}`, { 
-                headers: { 
-                  Authorization: `Bearer ${storedToken}`,
-                  'X-Node-Id': nodeId
-                } 
-              });
-              if (verify.ok || verify.status === 503 || verify.status === 502) {
+              let verify: Response | null = null;
+              const currentToken = sessionStorage.getItem('node_session_token');
+              if (step === 'app' && currentToken && currentToken.trim() !== '') {
+                verify = await fetch(`/api/storage?nodeId=${encodeURIComponent(nodeId)}`, { 
+                  headers: { 
+                    Authorization: `Bearer ${storedToken}`,
+                    'X-Node-Id': nodeId
+                  } 
+                });
+              }
+              if (verify && (verify.ok || verify.status === 503 || verify.status === 502)) {
                 setIsAuthenticated(true);
                 setAuthMode('none');
                 setAuthChecked(true);
