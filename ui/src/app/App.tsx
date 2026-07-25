@@ -175,9 +175,8 @@ function Main() {
             if (hasAccount && storedToken) {
               // Verify the stored token is still valid
               let verify: Response | null = null;
-              const currentToken = sessionStorage.getItem('node_session_token');
-              if (step === 'app' && currentToken && currentToken.trim() !== '') {
-                verify = await fetch(`/api/storage?nodeId=${encodeURIComponent(nodeId)}`, { 
+              if (storedToken) {
+                verify = await fetch(`/api/auth/verify?nodeId=${encodeURIComponent(nodeId)}`, { 
                   headers: { 
                     Authorization: `Bearer ${storedToken}`,
                     'X-Node-Id': nodeId

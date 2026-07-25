@@ -510,7 +510,7 @@ private class SignalingRegistry {
         return try {
             agent.sendEnvelope(request)
             val buffer = ByteArray(64 * 1024)
-            var seqNum = 1
+            var seqNum = 0
             while (true) {
                 val bytesRead = bodyChannel.readAvailable(buffer, 0, buffer.size)
                 if (bytesRead == -1) break
