@@ -256,6 +256,20 @@ class MainActivity : ComponentActivity() {
                             webView.evaluateJavascript(
                                 "if(window.onPeerEvent) window.onPeerEvent('$escaped');", null
                             )
+                            // Also push the full updated peer list for real-time UI refresh
+                            val peersJson = org.json.JSONArray()
+                            ServerService.connectedPeersFlow.value.forEach { p ->
+                                peersJson.put(org.json.JSONObject().apply {
+                                    put("browserId", p.browserId)
+                                    put("connectedAt", p.connectedAt)
+                                    put("displayName", p.displayName)
+                                    put("role", p.role ?: "viewer")
+                                })
+                            }
+                            val peersEscaped = peersJson.toString().replace("\\", "\\\\").replace("'", "\\'")
+                            webView.evaluateJavascript(
+                                "if(window.onPeersUpdated) window.onPeersUpdated('$peersEscaped');", null
+                            )
                         }
                     }
                 }
@@ -589,6 +603,7 @@ class MainActivity : ComponentActivity() {
                     put("connectedPeers", peersArray)
                     val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
                     put("guestAccessEnabled", authPrefs.getBoolean("guest_access_enabled", false))
+                    put("memoryMode", authPrefs.getString("memory_mode", "Balanced"))
                 })
                 put("storage", JSONObject().apply {
                     put("usedBytes", stats.first)
@@ -700,6 +715,20 @@ class MainActivity : ComponentActivity() {
                 android.widget.Toast.makeText(
                     this@MainActivity,
                     if (enabled) "Guest Access Enabled" else "Guest Access Disabled",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+                updateWebState()
+            }
+        }
+
+        @JavascriptInterface
+        fun setMemoryMode(mode: String) {
+            runOnUiThread {
+                val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                prefs.edit().putString("memory_mode", mode).apply()
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    "Memory Mode: $mode",
                     android.widget.Toast.LENGTH_SHORT
                 ).show()
                 updateWebState()

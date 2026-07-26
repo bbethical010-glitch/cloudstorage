@@ -21,7 +21,8 @@ import {
   Eye,
   EyeOff,
   Lock,
-  Key
+  Key,
+  Cpu
 } from "lucide-react";
 import { Switch } from "../ui/switch";
 import { Card } from "../ui/card";
@@ -61,7 +62,8 @@ export function AndroidSettings() {
       theme: 'Dark',
       language: 'English',
       bgMode: 'Optimized',
-      notifications: 'All Alerts'
+      notifications: 'All Alerts',
+      memoryMode: 'Balanced'
     };
   });
 
@@ -114,6 +116,13 @@ export function AndroidSettings() {
         { icon: Bell, label: "Alerts & Notifications", value: settings.notifications, onClick: () => {
           toggleSetting('notifications', ['All Alerts', 'None']);
           androidBridge.openNotificationSettings();
+        }},
+        { icon: Cpu, label: "Memory Mode", value: settings.memoryMode, onClick: () => {
+          toggleSetting('memoryMode', ['Balanced', 'Optimized', 'Restricted']);
+          const modes = ['Balanced', 'Optimized', 'Restricted'];
+          const idx = modes.indexOf(settings.memoryMode);
+          const next = modes[(idx + 1) % modes.length];
+          androidBridge.setMemoryMode(next);
         }},
       ]
     },

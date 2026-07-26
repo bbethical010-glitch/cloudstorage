@@ -71,10 +71,12 @@ declare global {
       toggleTheme?(isDark: boolean): void;
       openBatterySettings?(): void;
       openNotificationSettings?(): void;
+      setMemoryMode?(mode: string): void;
     };
     updateWebState?: (stateJson: string) => void;
     onPeerEvent?: (eventJson: string) => void;
     onActivityEvent?: (eventJson: string) => void;
+    onPeersUpdated?: (peersJson: string) => void;
     setAppTheme?: (theme: 'Dark' | 'Light') => void;
   }
 }
@@ -164,5 +166,9 @@ export const androidBridge = {
 
   openNotificationSettings: () => {
     if (window.Android?.openNotificationSettings) window.Android.openNotificationSettings();
+  },
+
+  setMemoryMode: (mode: string) => {
+    if (window.Android?.setMemoryMode) window.Android.setMemoryMode(mode);
   }
 };

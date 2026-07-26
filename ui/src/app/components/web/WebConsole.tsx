@@ -411,7 +411,7 @@ const FileBrowser: React.FC<{
   const handleDelete = async (file: FileEntry) => {
     if (!confirm(`Delete "${file.name}"?`)) return;
     try {
-      const res = await fetch(`${baseUrl}/api/storage/delete?path=${encodeURIComponent(cleanPath(file.path))}`, {
+      const res = await fetch(`${baseUrl}/api/delete?path=${encodeURIComponent(cleanPath(file.path))}`, {
         method: "DELETE",
         headers: getHeaders(),
       });
@@ -428,10 +428,13 @@ const FileBrowser: React.FC<{
     if (!name) return;
     const fullPath = path === "/" ? `/${name}` : `${path}/${name}`;
     try {
-      const res = await fetch(`${baseUrl}/api/storage/mkdir`, {
+      const params = new URLSearchParams();
+      params.append("path", path === "/" ? "" : path);
+      params.append("name", name);
+      const res = await fetch(`${baseUrl}/api/mkdir`, {
         method: "POST",
-        headers: { ...getHeaders(), "Content-Type": "application/json" },
-        body: JSON.stringify({ path: fullPath }),
+        headers: { ...getHeaders(), "Content-Type": "application/x-www-form-urlencoded" },
+        body: params.toString(),
       });
       if (!res.ok) { alert(`Create folder failed (${res.status})`); return; }
       setNewFolderName("");
@@ -446,10 +449,14 @@ const FileBrowser: React.FC<{
     if (!renaming || !renameTo.trim()) return;
     const newPath = path === "/" ? `/${renameTo.trim()}` : `${path}/${renameTo.trim()}`;
     try {
-      const res = await fetch(`${baseUrl}/api/storage/rename`, {
+      const params = new URLSearchParams();
+      params.append("path", path === "/" ? "" : path);
+      params.append("oldName", renaming.name);
+      params.append("newName", renameTo.trim());
+      const res = await fetch(`${baseUrl}/api/rename`, {
         method: "POST",
-        headers: { ...getHeaders(), "Content-Type": "application/json" },
-        body: JSON.stringify({ path: renaming.path, newPath }),
+        headers: { ...getHeaders(), "Content-Type": "application/x-www-form-urlencoded" },
+        body: params.toString(),
       });
       if (!res.ok) { alert(`Rename failed (${res.status})`); return; }
       onTransferLog(`Renamed: ${renaming.name} → ${renameTo.trim()}`);
@@ -464,6 +471,40 @@ const FileBrowser: React.FC<{
   const handleUploadFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const fs = e.target.files;
     if (!fs || fs.length === 0) return;
+
+    // ── Fix 2: Pre-create folder hierarchy for folder uploads ──
+    const isFolderUpload = Array.from(fs).some(f => (f as any).webkitRelativePath);
+    if (isFolderUpload) {
+      const dirSet = new Set<string>();
+      for (let i = 0; i < fs.length; i++) {
+        const rel = (fs[i] as any).webkitRelativePath as string;
+        if (rel) {
+          const parts = rel.split('/');
+          // Build each ancestor path: e.g., "A", "A/B", "A/B/C"
+          for (let d = 1; d < parts.length; d++) {
+            dirSet.add(parts.slice(0, d).join('/'));
+          }
+        }
+      }
+      if (dirSet.size > 0) {
+        const sortedDirs = Array.from(dirSet).sort((a, b) => a.split('/').length - b.split('/').length);
+        const manifestBody = JSON.stringify(sortedDirs.map(p => ({ path: p })));
+        const manifestPath = path === '/' ? '' : path;
+        try {
+          const mres = await fetch(`${baseUrl}/api/folder_manifest?path=${encodeURIComponent(manifestPath)}`, {
+            method: 'POST',
+            headers: { ...getHeaders(), 'Content-Type': 'application/json' },
+            body: manifestBody,
+          });
+          if (!mres.ok) {
+            onTransferLog(`Folder manifest creation failed (${mres.status})`);
+          }
+        } catch (err) {
+          onTransferLog(`Folder manifest error: ${String(err)}`);
+        }
+      }
+    }
+
     for (let i = 0; i < fs.length; i++) {
       const file = fs[i];
       setUploadName(file.name);
@@ -471,7 +512,15 @@ const FileBrowser: React.FC<{
       setUploadBytes({ transferred: 0, total: file.size });
       const CHUNK_SIZE = 5 * 1024 * 1024; // 5MB chunks
       const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
-      const uploadPath = path === "/" ? "" : path;
+      // For folder uploads, use relative directory path; otherwise use current path
+      let uploadPath: string;
+      const relPath = (file as any).webkitRelativePath as string | undefined;
+      if (relPath) {
+        const relDir = relPath.substring(0, relPath.lastIndexOf('/'));
+        uploadPath = path === '/' ? `/${relDir}` : `${path}/${relDir}`;
+      } else {
+        uploadPath = path === '/' ? '' : path;
+      }
       let uploadOk = true;
       let bytesTransferred = 0;
       try {

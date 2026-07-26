@@ -213,6 +213,15 @@ class ServerService : Service() {
         val tunnelStatusFlow = kotlinx.coroutines.flow.MutableStateFlow(TunnelStatus.Offline)
         val relayPingMsFlow = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
 
+        fun getBufferSize(context: android.content.Context): Int {
+            val prefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+            return when (prefs.getString("memory_mode", "Balanced")) {
+                "Optimized" -> 131072  // 128KB - fast local networks
+                "Restricted" -> 16384  // 16KB - minimal RAM footprint
+                else -> 65536          // 64KB - balanced default
+            }
+        }
+
         /**
          * Shared flow for extraction results, consumed by the WebRTC signaling layer.
          */
@@ -1322,7 +1331,7 @@ class ServerService : Service() {
                                         status = HttpStatusCode.OK
                                     ) {
                                         contentResolver.openInputStream(targetFile.uri)?.use { input ->
-                                            val buffer = ByteArray(65536)
+                                            val buffer = ByteArray(getBufferSize(this@ServerService))
                                             var bytesRead: Int
                                             while (input.read(buffer).also { bytesRead = it } != -1) {
                                                 write(buffer, 0, bytesRead)
@@ -2159,7 +2168,7 @@ class ServerService : Service() {
                                 withContext(Dispatchers.IO) {
                                     tempFile.outputStream().buffered(65536).use { output ->
                                         val channel = call.receiveChannel()
-                                        val buffer = ByteArray(65536)
+                                        val buffer = ByteArray(getBufferSize(this@ServerService))
                                         
                                         while (!channel.isClosedForRead) {
                                             val bytesRead = channel.readAvailable(buffer)
@@ -2346,16 +2355,7 @@ class ServerService : Service() {
                             var relativePath: String? = null
                             var chunkIndex: Int = 0
                             var transferId = ""
-                            var chunkIndex = 0
-                            var relativePath: String? = null
                             try {
-                                val rootUriStr = prefs.getString("selected_root_uri", null)
-                                    ?: run {
-                                        call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Storage root not configured"))
-                                        return@post
-                                    }
-                                val rootUri = android.net.Uri.parse(rootUriStr)
-                                
                                 val path = call.request.queryParameters["path"]?.takeIf { it.isNotBlank() } ?: ""
                                 val fileName = call.request.queryParameters["filename"]?.takeIf { it.isNotBlank() }
                                     ?: call.request.queryParameters["fileName"]?.takeIf { it.isNotBlank() }
@@ -2985,7 +2985,7 @@ class ServerService : Service() {
                 }
 
                 var remaining = contentLength
-                val buffer = ByteArray(65536)
+                val buffer = ByteArray(getBufferSize(this@ServerService))
                 while (remaining > 0) {
                     val toRead = minOf(buffer.size.toLong(), remaining).toInt()
                     val bytesRead = input.read(buffer, 0, toRead)
@@ -3014,7 +3014,7 @@ class ServerService : Service() {
             } else {
                 zip.putNextEntry(ZipEntry(entryName))
                 contentResolver.openInputStream(child.uri)?.use { input ->
-                    val buffer = ByteArray(65536)
+                    val buffer = ByteArray(getBufferSize(this@ServerService))
                     var bytesRead: Int
                     while (input.read(buffer).also { bytesRead = it } != -1) {
                         zip.write(buffer, 0, bytesRead)
@@ -3086,7 +3086,7 @@ class ServerService : Service() {
                                 val newFile = destDir.createFile(mimeType, fileName)
                                 if (newFile != null) {
                                     contentResolver.openOutputStream(newFile.uri)?.use { out ->
-                                        val buffer = ByteArray(65536)
+                                        val buffer = ByteArray(getBufferSize(this@ServerService))
                                         var bytesRead: Int
                                         while (tais.read(buffer).also { bytesRead = it } != -1) {
                                             out.write(buffer, 0, bytesRead)

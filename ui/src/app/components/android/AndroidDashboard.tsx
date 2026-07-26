@@ -204,6 +204,15 @@ const AndroidDashboard: React.FC = () => {
       } catch {}
     };
 
+    (window as any).onPeersUpdated = (rawJson: string) => {
+      try {
+        const peers = JSON.parse(rawJson);
+        if (Array.isArray(peers)) {
+          setNode((prev: any) => prev ? { ...prev, connectedPeers: peers } : prev);
+        }
+      } catch {}
+    };
+
     // Request initial state from bridge
     try {
       const raw = callBridge("getInitialState");
@@ -222,6 +231,7 @@ const AndroidDashboard: React.FC = () => {
       delete (window as any).onTransferProgress;
       delete (window as any).onActivityEvent;
       delete (window as any).onPeerEvent;
+      delete (window as any).onPeersUpdated;
     };
   }, []);
 
