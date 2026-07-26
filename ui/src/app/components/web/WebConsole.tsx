@@ -358,7 +358,24 @@ const FileBrowser: React.FC<{
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dirInputRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewDownloadUrl, setPreviewDownloadUrl] = useState<string | null>(null);
   const [previewName, setPreviewName] = useState("");
+
+  const buildFileUrl = (file: FileEntry, isDownload: boolean = false): string => {
+    const token = getToken() || 
+      localStorage.getItem("cloud_storage_token") || 
+      localStorage.getItem("cloud_storage_android_token") || 
+      sessionStorage.getItem("node_session_token") || "";
+      
+    const params = new URLSearchParams({
+      path: cleanPath(file.path),
+    });
+    if (token) params.set("token", token);
+    if (_currentNodeId) params.set("nodeId", _currentNodeId);
+    if (isDownload) params.set("download", "true");
+    
+    return `${baseUrl}/api/file-content?${params.toString()}`;
+  };
 
   const loadFiles = useCallback(async (p: string) => {
     setLoading(true);
@@ -400,7 +417,7 @@ const FileBrowser: React.FC<{
   };
 
   const handleDownload = async (file: FileEntry) => {
-    const url = `${baseUrl}/api/storage/download?path=${encodeURIComponent(cleanPath(file.path))}`;
+    const url = buildFileUrl(file, true);
     const a = document.createElement("a");
     a.href = url;
     a.download = file.name;
@@ -577,8 +594,9 @@ const FileBrowser: React.FC<{
   };
 
   const handlePreview = (file: FileEntry) => {
-    const url = `${baseUrl}/api/storage/download?path=${encodeURIComponent(cleanPath(file.path))}`;
+    const url = buildFileUrl(file, false);
     setPreviewUrl(url);
+    setPreviewDownloadUrl(buildFileUrl(file, true));
     setPreviewName(file.name);
   };
 
@@ -746,8 +764,8 @@ const FileBrowser: React.FC<{
           }}>
             <div style={{ ...S.row, marginBottom: 8 }}>
               <strong style={{ fontFamily: "monospace" }}>{previewName}</strong>
-              <a href={previewUrl} download={previewName} style={{ ...S.btn, textDecoration: "none" }}>Download</a>
-              <button style={S.btn} onClick={() => setPreviewUrl(null)}>Close</button>
+              <a href={previewDownloadUrl || previewUrl} download={previewName} style={{ ...S.btn, textDecoration: "none" }}>Download</a>
+              <button style={S.btn} onClick={() => { setPreviewUrl(null); setPreviewDownloadUrl(null); }}>Close</button>
             </div>
             <iframe
               src={previewUrl}
