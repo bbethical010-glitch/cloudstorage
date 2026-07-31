@@ -2,7 +2,7 @@ import React from 'react';
 import { CollapsibleSidebar } from './CollapsibleSidebar';
 import { FileExplorerPanel } from './FileExplorerPanel';
 import { PreviewPanel } from './PreviewPanel';
-import { UploadManager } from '../UploadManager';
+import { UploadManager } from '../ui/upload-manager';
 
 interface MainLayoutProps {
   children: React.ReactNode;

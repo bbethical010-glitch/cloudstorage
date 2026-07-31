@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Upload, Check, Loader2, Trash2, ClipboardList } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
+import { Button } from './button';
+import { Progress } from '@/app/components/ui/progress';
 
 interface UploadItem {
   id: string;
@@ -153,8 +153,8 @@ export const UploadManager = ({
               </div>
             ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

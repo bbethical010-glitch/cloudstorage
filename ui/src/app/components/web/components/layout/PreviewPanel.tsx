@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button } from '../ui/button';
 
 interface PreviewPanelProps {
   className?: string;
@@ -79,7 +79,7 @@ export const PreviewPanel = ({
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
             <p className="mt-2 text-sm text-muted-foreground">Loading preview...</p>
           </div>
-        ) : (!previewFile ? (
+        ) : !previewFile ? (
           <div className="flex flex-col items-center justify-center h-full text-center py-12">
             <div className="h-12 w-12 flex items-center justify-center bg-muted/50 rounded-lg">
               <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">

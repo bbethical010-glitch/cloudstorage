@@ -611,7 +611,7 @@ const FileBrowserInterface: React.FC<{
                   className="btn btn-sm btn-ghost mt-2"
                 >
                   Download
-                </button>
+                </a>
                 <button
                   onClick={() => { setPreviewUrl(null); setPreviewDownloadUrl(null); }}
                   className="btn btn-sm btn-ghost ml-2"
@@ -695,18 +695,7 @@ const WebConsoleMain: React.FC<{
         />
       </div>
 
-      {/* Preview Panel */}
-      <PreviewPanel
-        file={{
-          name: previewName || "",
-          type: "",
-          size: 0,
-          modifiedAt: 0,
-          previewUrl: previewUrl,
-          content: ""
-        }} || null
-        onClose={() => setPreviewUrl(null)}
-      />
+
 
       {/* Transfer Log Panel */}
       <div className="flex-shrink-0 border-l border-divider w-[3 w-[280px]">
