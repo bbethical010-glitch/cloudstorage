@@ -9,6 +9,7 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.forwardedheaders.ForwardedHeaders
 import io.ktor.server.plugins.forwardedheaders.XForwardedHeaders
+import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.util.flattenEntries
 import io.ktor.server.routing.*
 import io.ktor.server.request.*
@@ -52,6 +53,26 @@ fun Application.relayModule() {
     install(IgnoreTrailingSlash)
     install(ForwardedHeaders)
     install(XForwardedHeaders)
+    install(StatusPages) {
+        exception<Throwable> { call, cause ->
+            println("EXCEPTION: ${cause::class.simpleName}: ${cause.message}")
+            val status = HttpStatusCode.InternalServerError
+            call.respond(
+                status,
+                mapOf(
+                    "error" to (cause::class.simpleName ?: "UnknownError"),
+                    "message" to (cause.message ?: "An unexpected error occurred"),
+                    "path" to call.request.uri
+                )
+            )
+        }
+        status(HttpStatusCode.NotFound) { call, status ->
+            call.respond(status, mapOf("error" to "not_found"))
+        }
+        status(HttpStatusCode.MethodNotAllowed) { call, status ->
+            call.respond(status, mapOf("error" to "method_not_allowed"))
+        }
+    }
     install(CORS) {
         allowMethod(HttpMethod.Options)
         allowMethod(HttpMethod.Get)
@@ -692,6 +713,7 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
                 isHopByHopHeader(key)
         }
         .associate { (key, value) -> key to value }
+        .plus("X-Forwarded-For" to request.local.remoteHost)
 
     val relayRequest = RelayEnvelope(
         type = "request",
