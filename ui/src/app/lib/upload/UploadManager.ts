@@ -6,16 +6,43 @@ export interface UploadBatch {
   id: string;
   files: File[];
   archiveLabel: string;
+  targetPath: string;
+  sessionToken: string | null;
+  relayBaseUrl: string;
+  callbacks: UploadCallbacks;
+  headers: Record<string, string>;
 }
 
 export type ProgressCallback = (sent: number, total: number, status: UploadStatus, errorMessage?: string) => void;
+
+export interface UploadResult {
+  success: boolean;
+  uploadId: string;
+  archiveName: string;
+  status?: string;
+  response?: unknown;
+  error?: string;
+}
+
+export interface UploadCallbacks {
+  onProgress?: ProgressCallback;
+  onComplete?: (result: UploadResult) => void;
+  onError?: (error: Error) => void;
+}
 
 class UploadManager {
   private queue: UploadBatch[] = [];
   private isProcessing = false;
   private currentBatchId: string | null = null;
 
-  async enqueue(files: File[], onProgress: ProgressCallback, uploadArchiveViaBestPath: any) {
+  async enqueue(
+    files: File[],
+    targetPath: string,
+    sessionToken: string | null,
+    relayBaseUrl: string,
+    callbacks: UploadCallbacks = {},
+    headers: Record<string, string> = {},
+  ) {
     const archiveEntries = filesToArchiveEntries(files);
     const rootNames = new Set(
       archiveEntries
@@ -25,30 +52,36 @@ class UploadManager {
     const archiveLabel = rootNames.size === 1
       ? `${[...rootNames][0]}.tar`
       : `upload-${new Date().getTime()}.tar`;
-    
+
     const batch: UploadBatch = {
       id: crypto.randomUUID(),
       files,
-      archiveLabel
+      archiveLabel,
+      targetPath,
+      sessionToken,
+      relayBaseUrl,
+      callbacks,
+      headers,
     };
 
     this.queue.push(batch);
     if (!this.isProcessing) {
-      await this.processQueue(onProgress, uploadArchiveViaBestPath);
+      await this.processQueue();
     }
   }
 
-  private async processQueue(onProgress: ProgressCallback, uploadArchiveViaBestPath: any) {
+  private async processQueue() {
     this.isProcessing = true;
 
     for (const batch of this.queue) {
       this.currentBatchId = batch.id;
       try {
-        await this.uploadBatch(batch, onProgress, uploadArchiveViaBestPath);
+        const result = await this.uploadBatch(batch);
+        batch.callbacks.onComplete?.(result);
       } catch (error) {
-        console.error(`Failed to upload batch ${batch.id}:`, error);
-        // We continue to next batch or stop based on requirements. 
-        // Strict sequence usually means we continue but mark error.
+        const normalizedError = error instanceof Error ? error : new Error(String(error));
+        console.error(`Failed to upload batch ${batch.id}:`, normalizedError);
+        batch.callbacks.onError?.(normalizedError);
       }
     }
 
@@ -57,41 +90,37 @@ class UploadManager {
     this.currentBatchId = null;
   }
 
-  private async uploadBatch(batch: UploadBatch, onProgress: ProgressCallback, uploadArchiveViaBestPath: any) {
+  private async uploadBatch(batch: UploadBatch): Promise<UploadResult> {
     const archiveEntries = filesToArchiveEntries(batch.files);
+    const archive = createTarArchiveStream(archiveEntries);
     const uploadId = batch.id;
-    
+    const onProgress = batch.callbacks.onProgress ?? (() => {});
     let lastError: Error | null = null;
-
-    // Retry logic is preserved here if needed, but the loop MUST block.
-    const totalSize = createTarArchiveStream(archiveEntries).byteLength;
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-
-        // CRITICAL: We AWAIT the full response (including ACK) before returning.
-        const result = await uploadArchiveViaBestPath(
-          batch.archiveLabel,
+        const result = await this.uploadArchiveViaRelay(
+          batch,
           uploadId,
-          totalSize,
+          archive.byteLength,
           () => createTarArchiveStream(archiveEntries).stream,
           attempt,
           (sent: number) => {
-            const status: UploadStatus = sent >= totalSize ? 'extracting' : 'uploading';
-            onProgress(sent, totalSize, status);
+            const status: UploadStatus = sent >= archive.byteLength ? 'extracting' : 'uploading';
+            onProgress(sent, archive.byteLength, status);
           }
         );
 
         if (result.success) {
-          onProgress(totalSize, totalSize, 'success');
+          onProgress(archive.byteLength, archive.byteLength, 'success');
           return result;
-        } else {
-          throw new Error(result.error || 'Upload failed');
         }
+
+        throw new Error(result.error || 'Upload failed');
       } catch (error) {
         lastError = error instanceof Error ? error : new Error(String(error));
         if (lastError.message.includes('Upload sent but confirmation not received')) {
-          onProgress(totalSize, totalSize, 'partial', lastError.message);
+          onProgress(archive.byteLength, archive.byteLength, 'partial', lastError.message);
           throw lastError;
         }
         if (attempt === 0) {
@@ -103,6 +132,125 @@ class UploadManager {
     onProgress(0, 0, 'error', lastError?.message);
     throw lastError || new Error('Upload failed after retries');
   }
+
+  private async uploadArchiveViaRelay(
+    batch: UploadBatch,
+    uploadId: string,
+    totalBytes: number,
+    streamFactory: () => ReadableStream<Uint8Array>,
+    attempt: number,
+    onProgress: (sent: number) => void,
+  ): Promise<UploadResult> {
+    const normalizedBaseUrl = batch.relayBaseUrl.replace(/\/+$/, '');
+    const targetPath = normalizeTargetPath(batch.targetPath);
+    const params = new URLSearchParams();
+    if (targetPath) {
+      params.set('targetPath', targetPath);
+    }
+
+    const uploadUrl = `${normalizedBaseUrl}/api/upload/archive${params.toString() ? `?${params.toString()}` : ''}`;
+    const headers: Record<string, string> = {
+      ...batch.headers,
+      'Content-Type': 'application/x-tar',
+      'X-Archive-Name': batch.archiveLabel,
+      'X-Upload-Id': uploadId,
+      'X-Batch-Id': uploadId,
+      'X-Target-Path': targetPath,
+    };
+
+    if (batch.sessionToken) {
+      headers.Authorization = headers.Authorization || `Bearer ${batch.sessionToken}`;
+      headers['X-Session-Token'] = headers['X-Session-Token'] || batch.sessionToken;
+    }
+
+    const body = this.withProgress(streamFactory(), totalBytes, onProgress);
+    const response = await fetch(uploadUrl, {
+      method: 'POST',
+      headers,
+      body,
+      duplex: 'half',
+    } as RequestInit & { duplex: 'half' });
+
+    const responsePayload = await parseResponsePayload(response);
+    if (!response.ok) {
+      const message = extractErrorMessage(responsePayload) || `Archive upload failed (${response.status})`;
+      throw new Error(attempt > 0 ? `${message} after retry` : message);
+    }
+
+    return {
+      success: true,
+      uploadId,
+      archiveName: batch.archiveLabel,
+      status: typeof responsePayload === 'object' && responsePayload && 'status' in responsePayload
+        ? String((responsePayload as { status?: unknown }).status)
+        : undefined,
+      response: responsePayload,
+    };
+  }
+
+  private withProgress(
+    stream: ReadableStream<Uint8Array>,
+    totalBytes: number,
+    onProgress: (sent: number) => void,
+  ): ReadableStream<Uint8Array> {
+    const reader = stream.getReader();
+    let sent = 0;
+
+    return new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        const { done, value } = await reader.read();
+        if (done) {
+          controller.close();
+          return;
+        }
+
+        if (value && value.byteLength > 0) {
+          sent += value.byteLength;
+          onProgress(Math.min(sent, totalBytes));
+          controller.enqueue(value);
+        }
+      },
+      async cancel(reason) {
+        await reader.cancel(reason);
+      },
+    });
+  }
+}
+
+function normalizeTargetPath(path: string): string {
+  const trimmed = path.trim();
+  if (!trimmed || trimmed === '/') {
+    return '';
+  }
+  return trimmed.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '').replace(/\/+/g, '/');
+}
+
+async function parseResponsePayload(response: Response): Promise<unknown> {
+  const text = await response.text().catch(() => '');
+  if (!text) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+function extractErrorMessage(payload: unknown): string | null {
+  if (!payload) {
+    return null;
+  }
+  if (typeof payload === 'string') {
+    return payload;
+  }
+  if (typeof payload === 'object') {
+    const maybePayload = payload as { error?: unknown; message?: unknown; details?: unknown };
+    return [maybePayload.message, maybePayload.error, maybePayload.details]
+      .find((value): value is string => typeof value === 'string' && value.trim().length > 0) ?? null;
+  }
+  return null;
 }
 
 export const uploadManager = new UploadManager();

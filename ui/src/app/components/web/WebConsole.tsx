@@ -4,7 +4,8 @@ import { MainLayout } from "./components/layout/MainLayout";
 import { FileExplorerPanel } from "./components/layout/FileExplorerPanel";
 import { PreviewPanel } from "./components/ui/preview-panel.tsx";
 import { useAuth } from "./components/web/hooks/useAuth";
-import { toast } from "@/components/ui/use-toast";
+import { uploadManager } from "../../lib/upload/UploadManager";
+import { createTarArchiveStream, filesToArchiveEntries, type ArchiveSourceFile } from "../../lib/upload/tarStream";
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
@@ -87,6 +88,78 @@ function getHeaders(extra: Record<string, string> = {}): Record<string, string> 
 /** Normalize paths — collapse multiple slashes into one */
 function cleanPath(p: string): string {
   return p.replace(/\/\/+/g, '/');
+}
+
+type BrowserFile = File & { webkitRelativePath?: string };
+
+function getWebkitRelativePath(file: File): string {
+  return ((file as BrowserFile).webkitRelativePath || '').replace(/\\/g, '/').replace(/^\/+/, '');
+}
+
+function getUploadDisplayName(files: File[], isFolderUpload: boolean): string {
+  if (isFolderUpload) {
+    const firstRoot = getWebkitRelativePath(files[0]!)
+      .split('/')
+      .filter(Boolean)[0];
+    return firstRoot || `${files.length} folder files`;
+  }
+  return files.length === 1 ? files[0]!.name : `${files.length} files`;
+}
+
+function validateFolderArchiveEntries(paths: string[]) {
+  if (paths.length === 0) {
+    throw new Error('Folder upload contains no files.');
+  }
+
+  for (const relativePath of paths) {
+    const segments = relativePath.split('/').filter(Boolean);
+    if (segments.length < 2) {
+      throw new Error(`Folder upload path is missing its top-level folder: ${relativePath}`);
+    }
+  }
+}
+
+async function postFolderManifest(baseUrl: string, currentPath: string, entries: ArchiveSourceFile[]) {
+  const normalizedBaseUrl = baseUrl.replace(/\/+$/, '');
+  const manifestPath = currentPath === '/' ? '' : currentPath;
+  const body = JSON.stringify(entries.map((entry) => ({
+    relativePath: entry.path,
+    size: entry.size,
+    lastModified: entry.lastModified,
+  })));
+
+  const res = await fetch(`${normalizedBaseUrl}/api/folder_manifest?path=${encodeURIComponent(manifestPath)}`, {
+    method: 'POST',
+    headers: { ...getHeaders(), 'Content-Type': 'application/json' },
+    body,
+  });
+
+  const payload = await parseUploadJson(res);
+  if (res.status !== 200) {
+    throw new Error(`Folder manifest failed (${res.status}): ${extractUploadError(payload) || res.statusText || 'manifest was not accepted'}`);
+  }
+  if (typeof payload === 'object' && payload && 'success' in payload && (payload as { success?: unknown }).success === false) {
+    throw new Error(`Folder manifest rejected: ${extractUploadError(payload) || 'Android node could not create the folder tree'}`);
+  }
+}
+
+async function parseUploadJson(response: Response): Promise<unknown> {
+  const text = await response.text().catch(() => '');
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+function extractUploadError(payload: unknown): string | null {
+  if (!payload) return null;
+  if (typeof payload === 'string') return payload;
+  if (typeof payload !== 'object') return null;
+  const maybePayload = payload as { error?: unknown; message?: unknown; details?: unknown; code?: unknown };
+  return [maybePayload.message, maybePayload.error, maybePayload.details, maybePayload.code]
+    .find((value): value is string => typeof value === 'string' && value.trim().length > 0) ?? null;
 }
 
 // ─── Auth Gate ────────────────────────────────………………………………
@@ -225,6 +298,7 @@ const FileBrowserInterface: React.FC<{
   const [renaming, setRenaming] = useState<FileEntry | null>(null);
   const [renameTo, setRenameTo] = useState("");
   const [uploadPct, setUploadPct] = useState<number | null>(null);
+  const [uploadBytes, setUploadBytes] = useState<{ transferred: number; total: number } | null>(null);
   const [uploadName, setUploadName] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dirInputRef = useRef<HTMLInputElement>(null);
@@ -271,8 +345,8 @@ const FileBrowserInterface: React.FC<{
 
   useEffect(() => { loadFiles("/"); }, [loadFiles]);
   useEffect(() => {
-    onActiveTransfer(uploadName, uploadPct, 0, 0); // Simplified for now
-  }, [uploadPct, uploadName, onActiveTransfer]);
+    onActiveTransfer(uploadName, uploadPct, uploadBytes?.transferred, uploadBytes?.total);
+  }, [uploadPct, uploadName, uploadBytes, onActiveTransfer]);
 
   const navigate = (p: string) => loadFiles(p);
 
@@ -360,25 +434,73 @@ const FileBrowserInterface: React.FC<{
     const fs = e.target.files;
     if (!fs || fs.length === 0) return;
 
-    // Simplified upload simulation
-    setUploadName(fs[0].name);
+    const selectedFiles = Array.from(fs);
+    const isFolderUpload = selectedFiles.some((file) => getWebkitRelativePath(file).length > 0);
+    const displayName = getUploadDisplayName(selectedFiles, isFolderUpload);
+
+    setError("");
+    setUploadName(displayName);
     setUploadPct(0);
+    setUploadBytes({ transferred: 0, total: selectedFiles.reduce((sum, file) => sum + file.size, 0) });
 
-    // Simulate upload progress
-    const interval = setInterval(() => {
-      setUploadPct(prev => {
-        if (prev === null || prev >= 100) {
-          clearInterval(interval);
-          setUploadName("");
-          onTransferLog(`Uploaded: ${fs[0].name} (${formatBytes(fs[0].size)})`);
-          loadFiles(path);
-          return null;
-        }
-        return prev + 10;
-      });
-    }, 200);
+    try {
+      if (isFolderUpload) {
+        const archiveEntries = filesToArchiveEntries(selectedFiles);
+        validateFolderArchiveEntries(archiveEntries.map((entry) => entry.path));
+        const archive = createTarArchiveStream(archiveEntries);
+        setUploadBytes({ transferred: 0, total: archive.byteLength });
+        await postFolderManifest(baseUrl, path, archiveEntries);
+        onTransferLog(`Folder manifest accepted: ${displayName}`);
+      }
 
-    e.target.value = "";
+      await uploadManager.enqueue(
+        selectedFiles,
+        path,
+        sessionStorage.getItem(SESSION_KEY),
+        baseUrl,
+        {
+          onProgress: (sent, total, status, errorMessage) => {
+            if (status === 'error' || status === 'partial') {
+              const message = errorMessage || `Upload failed for ${displayName}`;
+              setError(message);
+              onTransferLog(message);
+              return;
+            }
+
+            const pct = total > 0 ? Math.min(100, Math.round((sent / total) * 100)) : 0;
+            setUploadPct(pct);
+            setUploadBytes({ transferred: sent, total });
+          },
+          onComplete: () => {
+            setUploadPct(null);
+            setUploadBytes(null);
+            setUploadName("");
+            onTransferLog(`Uploaded: ${displayName}`);
+            loadFiles(path);
+          },
+          onError: (uploadError) => {
+            const message = `Upload failed for ${displayName}: ${uploadError.message}`;
+            setError(message);
+            setUploadPct(null);
+            setUploadBytes(null);
+            setUploadName("");
+            onTransferLog(message);
+          },
+        },
+        getHeaders(),
+      );
+    } catch (uploadError) {
+      const message = uploadError instanceof Error
+        ? uploadError.message
+        : `Upload failed for ${displayName}: ${String(uploadError)}`;
+      setError(message);
+      setUploadPct(null);
+      setUploadBytes(null);
+      setUploadName("");
+      onTransferLog(message);
+    } finally {
+      e.target.value = "";
+    }
   };
 
   const handlePreview = (file: FileEntry) => {
