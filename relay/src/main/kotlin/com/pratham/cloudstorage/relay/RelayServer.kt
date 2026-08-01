@@ -304,10 +304,9 @@ fun Application.relayModule() {
                     return@get
                 }
 
-                // Reuse existing token validation from proxyApiRequest logic
-                val nodeId = sessionToken.takeIf { it.isNotBlank() }?.uppercase()
-                if (nodeId == null || nodeId.isBlank()) {
-                    call.respondJson(mapOf("error" to "invalid token"), HttpStatusCode.Unauthorized)
+                val nodeId = call.request.headers["X-Node-Id"]?.trim()?.uppercase()
+                if (nodeId.isNullOrBlank()) {
+                    call.respondJson(mapOf("error" to "missing node id"), HttpStatusCode.BadRequest)
                     return@get
                 }
 
@@ -317,6 +316,21 @@ fun Application.relayModule() {
                     val errorStatus = if (record != null) HttpStatusCode.GatewayTimeout else HttpStatusCode.NotFound
                     val errorMsg = if (record != null) "NODE_UNREACHABLE" else "NODE_NOT_FOUND"
                     call.respondJson(mapOf("error" to errorMsg), errorStatus)
+                    return@get
+                }
+
+                // Verify session token against Android node's /api/auth/status endpoint
+                val relayRequest = RelayEnvelope(
+                    type = "request",
+                    requestId = UUID.randomUUID().toString(),
+                    method = "GET",
+                    path = "/api/auth/status",
+                    headers = mapOf("X-Session-Token" to sessionToken)
+                )
+
+                val relayResponse = registry.forwardEnvelope(agent, relayRequest)
+                if (relayResponse == null || relayResponse.status != 200) {
+                    call.respondJson(mapOf("error" to "invalid session token"), HttpStatusCode.Unauthorized)
                     return@get
                 }
 

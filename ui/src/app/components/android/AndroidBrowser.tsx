@@ -33,6 +33,7 @@ import { androidBridge } from "../../bridge";
 import { getVaultKey, encryptChunk } from '../../lib/crypto';
 import { FileNode } from "../web/console/types";
 import { FileListMobile } from "../shared/FileListMobile";
+import { consoleFetch } from "../../lib/apiUtils";
 
 export function formatSize(bytes: number) {
   if (bytes === 0) return "0 B";
@@ -208,7 +209,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
 
       const completeParams = new URLSearchParams({ filename: file.name });
       if (currentPath) completeParams.set("path", currentPath);
-      const completeRes = await fetch(`http://127.0.0.1:8080/api/upload_complete?${completeParams.toString()}`, {
+      const completeRes = await consoleFetch(`http://127.0.0.1:8080/api/upload_complete?${completeParams.toString()}`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`

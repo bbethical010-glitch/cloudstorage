@@ -1,4 +1,5 @@
 import { createTarArchiveStream, filesToArchiveEntries } from "./tarStream";
+import { consoleFetch } from "../../lib/apiUtils";
 
 export type UploadStatus = 'idle' | 'uploading' | 'finalizing' | 'extracting' | 'success' | 'error' | 'partial';
 
@@ -164,7 +165,7 @@ class UploadManager {
     }
 
     const body = this.withProgress(streamFactory(), totalBytes, onProgress);
-    const response = await fetch(uploadUrl, {
+    const response = await consoleFetch(uploadUrl, {
       method: 'POST',
       headers,
       body,

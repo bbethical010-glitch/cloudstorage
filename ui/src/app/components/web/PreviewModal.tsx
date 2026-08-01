@@ -18,6 +18,7 @@ import {
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
 import { toast } from "sonner";
+import { consoleFetch } from "../../lib/apiUtils";
 import {
   fetchFileBlob,
   SUPPORTED_PREVIEW_TYPES,
@@ -108,7 +109,7 @@ function PreviewText({ contentUrl }: { contentUrl: string }) {
   const [text, setText] = useState<string>("Loading content...");
 
   useEffect(() => {
-    fetch(contentUrl)
+    consoleFetch(contentUrl)
       .then(res => res.text())
       .then(setText)
       .catch(() => setText("Failed to load text preview."));

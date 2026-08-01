@@ -60,6 +60,7 @@ import kotlinx.coroutines.newSingleThreadContext
 import io.ktor.server.plugins.contentnegotiation.*
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.serialization.gson.*
+import java.security.MessageDigest
 import android.webkit.MimeTypeMap
 import android.util.Log
 import java.util.concurrent.ConcurrentHashMap
@@ -157,7 +158,13 @@ class ServerService : Service() {
     private val archiveChunkTimestamps = ConcurrentHashMap<String, Long>()
     private val initializedUploads = ConcurrentHashMap.newKeySet<String>()
 
-    private fun isAuthAttemptAllowed(ip: String): Boolean {
+    private fun isAuthAttemptAllowed(call: io.ktor.server.application.ApplicationCall): Boolean {
+        val forwarded = call.request.headers["X-Forwarded-For"]
+        val ip = if (!forwarded.isNullOrBlank()) {
+            forwarded.split(",").first().trim()
+        } else {
+            call.request.local.remoteHost
+        }
         val clientIp = ip.ifBlank { "unknown" }
         val now = System.currentTimeMillis()
         
@@ -602,9 +609,12 @@ class ServerService : Service() {
                             return SessionStatus.Valid(record)
                         }
 
-                        if (!consolePassword.isNullOrBlank() && providedToken == consolePassword) {
+                        // Emergency fallback for console password access - TODO: Remove before production deployment
+                        // This is a timing-attack-vulnerable comparison that exists solely for emergency access
+                        // Use constant-time comparison to prevent timing attacks
+                        if (!consolePassword.isNullOrBlank() && MessageDigest.isEqual((providedToken ?: "").toByteArray(), consolePassword.toByteArray())) {
                             val record = SessionRecord(
-                                tokenHash = NodeSecurity.hashToken(providedToken),
+                                tokenHash = NodeSecurity.hashToken(providedToken ?: ""),
                                 role = VaultRole.Owner.roleName,
                                 createdAt = System.currentTimeMillis(),
                                 expiresAt = System.currentTimeMillis() + 24L * 60L * 60L * 1000L,
@@ -616,7 +626,7 @@ class ServerService : Service() {
 
                         // Fail closed until the mandatory node account exists.
                         return SessionStatus.Invalid
-                    }
+                }
 
                     fun io.ktor.server.application.ApplicationCall.hasValidAuth(): Boolean {
                         return getSessionStatus() is SessionStatus.Valid
@@ -701,10 +711,7 @@ class ServerService : Service() {
                             }
 
                             post("/signup") {
-                                val clientIp = call.request.headers["X-Forwarded-For"]?.split(",")?.firstOrNull()?.trim()
-                                    ?: call.request.headers["X-Real-IP"]
-                                    ?: call.request.local.remoteHost
-                                if (!isAuthAttemptAllowed(clientIp)) {
+                                if (!isAuthAttemptAllowed(call)) {
                                     call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many authentication attempts"))
                                     return@post
                                 }
@@ -733,10 +740,7 @@ class ServerService : Service() {
                             }
 
                             post("/login") {
-                                val clientIp = call.request.headers["X-Forwarded-For"]?.split(",")?.firstOrNull()?.trim()
-                                    ?: call.request.headers["X-Real-IP"]
-                                    ?: call.request.local.remoteHost
-                                if (!isAuthAttemptAllowed(clientIp)) {
+                                if (!isAuthAttemptAllowed(call)) {
                                     call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many authentication attempts"))
                                     return@post
                                 }
@@ -772,11 +776,8 @@ class ServerService : Service() {
 
                             post("/verify") {
                                 try {
-                                    val clientIp = call.request.headers["X-Forwarded-For"]?.split(",")?.firstOrNull()?.trim()
-                                        ?: call.request.headers["X-Real-IP"]
-                                        ?: call.request.local.remoteHost
-                                    if (!isAuthAttemptAllowed(clientIp)) {
-                                        call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many authentication attempts"))
+                                    if (!isAuthAttemptAllowed(call)) {
+                                        call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many attempts"))
                                         return@post
                                     }
                                     val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
@@ -791,8 +792,15 @@ class ServerService : Service() {
                                     val obj = org.json.JSONObject(jsonStr)
                                     val username = obj.optString("username", "").trim().lowercase()
                                     val password = obj.optString("password", "")
+                                    val tokenAttempt = obj.optString("token", "")
 
-                                    if (NodeSecurity.verifyPasswordAndUpgradeIfNeeded(prefs, username, password)) {
+                                    val isValid = if (tokenAttempt.isNotBlank()) {
+                                        NodeSecurity.isValidSessionToken(prefs, tokenAttempt)
+                                    } else {
+                                        NodeSecurity.verifyPasswordAndUpgradeIfNeeded(prefs, username, password)
+                                    }
+
+                                    if (isValid) {
                                         val token = NodeSecurity.issueSessionToken(prefs)
                                         issueRoleSession(VaultRole.Owner, username, token, this@ServerService)
                                         call.response.header("X-Vault-Role", VaultRole.Owner.roleName)
@@ -851,6 +859,12 @@ class ServerService : Service() {
                             }
 
                             post("/redeem-invite") {
+                                if (!isAuthAttemptAllowed(call)) {
+                                    return@post call.respond(HttpStatusCode.TooManyRequests, mapOf(
+                                        "error" to "too_many_attempts",
+                                        "retryAfterSeconds" to 60
+                                    ))
+                                }
                                 val jsonStr = call.receiveText()
                                 if (jsonStr.isBlank()) return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_body"))
                                 val obj = org.json.JSONObject(jsonStr)
@@ -1173,13 +1187,14 @@ class ServerService : Service() {
 
                         get("/files") {
                             if (!call.requirePermission(VaultPermission.BROWSE)) return@get
-                            val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: 1000
+                            val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: 100
                             val offset = call.request.queryParameters["offset"]?.toIntOrNull() ?: 0
                             val rawPath = call.request.queryParameters["path"]
                             val path = rawPath?.takeIf { it.isNotBlank() } ?: "/"
+                            val q = call.request.queryParameters["q"]?.takeIf { it.isNotBlank() }
                             
-                            android.util.Log.d("API_FILES_DEBUG", "GET /files: path=$path (rawPath=$rawPath), limit=$limit, offset=$offset")
-                            println("API_FILES_DEBUG: GET /files: path=$path (rawPath=$rawPath), limit=$limit, offset=$offset")
+                            android.util.Log.d("API_FILES_DEBUG", "GET /files: path=$path (rawPath=$rawPath), limit=$limit, offset=$offset, q=$q")
+                            println("API_FILES_DEBUG: GET /files: path=$path (rawPath=$rawPath), limit=$limit, offset=$offset, q=$q")
 
                             val targetDocId = resolveSafeDocIdFast(rootUri, path)
                             if (targetDocId == null) {
@@ -1189,7 +1204,7 @@ class ServerService : Service() {
 
                             val childrenUri = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(rootUri, targetDocId)
 
-                            val fileList = mutableListOf<Map<String, Any>>()
+                            val allItems = mutableListOf<Map<String, Any>>()
                             var currentIndex = 0
 
                             try {
@@ -1213,12 +1228,7 @@ class ServerService : Service() {
                                     while (cursor.moveToNext()) {
                                         val name = if (nameIdx != -1) cursor.getString(nameIdx) else continue
                                         if (name?.startsWith(".Trash") == true) continue
-
-                                        if (currentIndex < offset) {
-                                            currentIndex++
-                                            continue
-                                        }
-                                        if (fileList.size >= limit) break
+                                        if (q != null && !name.contains(q, ignoreCase = true)) continue
 
                                         val id = if (idIdx != -1) cursor.getString(idIdx) else ""
                                         val uri = android.provider.DocumentsContract.buildDocumentUriUsingTree(rootUri, id)
@@ -1229,7 +1239,7 @@ class ServerService : Service() {
 
                                         val basePath = path.trimEnd('/')
                                         val itemPath = "$basePath/$name"
-                                        fileList.add(
+                                        allItems.add(
                                             mapOf(
                                                 "id" to uri.toString(),
                                                 "name" to name,
@@ -1240,10 +1250,31 @@ class ServerService : Service() {
                                                 "lastModified" to mod
                                             )
                                         )
-                                        currentIndex++
                                     }
                                 }
-                                call.respond(fileList)
+                                
+                                val paginatedItems = allItems.drop(offset).take(limit)
+                                val hasMore = offset + limit < allItems.size
+                                
+                                val responseMap = mutableMapOf<String, Any>(
+                                    "items" to paginatedItems,
+                                    "total" to allItems.size,
+                                    "offset" to offset,
+                                    "hasMore" to hasMore
+                                )
+
+                                val availableBytes = getAvailableBytesForSafRoot(rootUri)
+                                val totalBytes = getTotalBytesForSafRoot(rootUri)
+                                if (availableBytes != null && totalBytes != null && totalBytes > 0) {
+                                    val ratio = availableBytes.toDouble() / totalBytes.toDouble()
+                                    if (ratio < 0.1) {
+                                        responseMap["warning"] = "storage_low"
+                                        responseMap["percentage"] = (ratio * 100).toInt()
+                                        responseMap["remainingBytes"] = availableBytes
+                                    }
+                                }
+
+                                call.respond(responseMap)
                             } catch (e: Exception) {
                                 android.util.Log.e("ServerService", "Error reading files", e)
                                 call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "read_failed", "details" to e.message))
@@ -3109,6 +3140,16 @@ class ServerService : Service() {
             StatFs(statPath).availableBytes
         } catch (e: Exception) {
             android.util.Log.w("UploadChunk", "Unable to read available bytes with StatFs for path=$statPath", e)
+            null
+        }
+    }
+
+    private fun getTotalBytesForSafRoot(storageRootUri: Uri): Long? {
+        val statPath = resolveStatFsPathForSafRoot(storageRootUri) ?: return null
+        return try {
+            StatFs(statPath).totalBytes
+        } catch (e: Exception) {
+            android.util.Log.w("UploadChunk", "Unable to read total bytes with StatFs for path=$statPath", e)
             null
         }
     }

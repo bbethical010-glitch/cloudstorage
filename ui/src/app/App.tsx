@@ -20,6 +20,7 @@ import { androidBridge, AppState, GlobalContextType } from "./bridge";
 const queryClient = new QueryClient();
 
 import { ActivityEvent, AppStateContext, ActivityFeedContext } from "./contexts";
+import { consoleFetch } from "./lib/apiUtils";
 
 const LOCAL_NODE_ORIGIN = "http://127.0.0.1:8080";
 
@@ -41,6 +42,17 @@ function Main() {
   const [authPassword, setAuthPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authChecked, setAuthChecked] = useState(false);
+
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      setIsAuthenticated(false);
+      setAuthChecked(true);
+      setAuthMode('login');
+      setStep('auth');
+    };
+    window.addEventListener('session-expired', handleSessionExpired);
+    return () => window.removeEventListener('session-expired', handleSessionExpired);
+  }, []);
 
   const setAppState = useCallback((newState: Partial<AppState> | ((prev: AppState | null) => AppState | null)) => {
     setAppStateRaw(prev => {
@@ -69,7 +81,7 @@ function Main() {
      if (!window.Android || !appStateRaw?.node?.isRunning) return;
      try {
        const pwd = new URLSearchParams(window.location.hash.split('?')[1]).get('pwd') || appStateRaw?.node.shareCode || '';
-       const res = await fetch(localNodeApi(`/api/storage?t=${Date.now()}`), { headers: { Authorization: `Bearer ${pwd}`, 'X-Session-Token': pwd }, cache: 'no-store' });
+       const res = await consoleFetch(localNodeApi(`/api/storage?t=${Date.now()}`), { headers: { Authorization: `Bearer ${pwd}`, 'X-Session-Token': pwd }, cache: 'no-store' });
        if (res.ok) {
           const data = await res.json();
           setAppState(prev => prev ? { ...prev, storage: { totalBytes: data.total || data.totalBytes, freeBytes: data.free || data.freeBytes, usedBytes: data.used || data.usedBytes } } : prev);
@@ -81,7 +93,7 @@ function Main() {
      if (!window.Android || !appStateRaw?.node?.isRunning) return;
      try {
        const pwd = new URLSearchParams(window.location.hash.split('?')[1]).get('pwd') || appStateRaw?.node.shareCode || '';
-       const res = await fetch(localNodeApi(`/api/activity?t=${Date.now()}`), { headers: { Authorization: `Bearer ${pwd}`, 'X-Session-Token': pwd }, cache: 'no-store' });
+       const res = await consoleFetch(localNodeApi(`/api/activity?t=${Date.now()}`), { headers: { Authorization: `Bearer ${pwd}`, 'X-Session-Token': pwd }, cache: 'no-store' });
        if (res.ok) {
           const data = await res.json();
           setActivityFeed(Array.isArray(data) ? data : (data.events || []));
@@ -97,7 +109,7 @@ function Main() {
      if (!window.Android) return;
      try {
        const pwd = new URLSearchParams(window.location.hash.split('?')[1]).get('pwd') || appStateRaw?.node.shareCode || '';
-       const res = await fetch(localNodeApi(`/api/status?t=${Date.now()}`), { headers: { Authorization: `Bearer ${pwd}`, 'X-Session-Token': pwd }, cache: 'no-store' });
+       const res = await consoleFetch(localNodeApi(`/api/status?t=${Date.now()}`), { headers: { Authorization: `Bearer ${pwd}`, 'X-Session-Token': pwd }, cache: 'no-store' });
        if (res.ok) {
          // Only confirm "online" — never force offline from here.
          // The native side handles offline transitions via updateWebState.
@@ -114,7 +126,7 @@ function Main() {
      if (!window.Android || !appStateRaw?.node?.isRunning) return;
      try {
        const token = localStorage.getItem('cloud_storage_android_token') || '';
-       const res = await fetch(localNodeApi(`/api/files?path=${encodeURIComponent(path)}&t=${Date.now()}`), { 
+       const res = await consoleFetch(localNodeApi(`/api/files?path=${encodeURIComponent(path)}&t=${Date.now()}`), { 
          headers: { Authorization: `Bearer ${token}`, 'X-Session-Token': token, 'Cache-Control': 'no-store' } 
        });
        if (res.ok) {
@@ -166,7 +178,7 @@ function Main() {
           }
 
           // Check auth status from the node
-          const authRes = await fetch(`/api/auth/status?nodeId=${encodeURIComponent(nodeId)}&t=${Date.now()}`, {
+          const authRes = await consoleFetch(`/api/auth/status?nodeId=${encodeURIComponent(nodeId)}&t=${Date.now()}`, {
             headers: { 'X-Node-Id': nodeId }
           });
           if (authRes.ok) {
@@ -176,7 +188,7 @@ function Main() {
               // Verify the stored token is still valid
               let verify: Response | null = null;
               if (storedToken) {
-                verify = await fetch(`/api/auth/verify?nodeId=${encodeURIComponent(nodeId)}`, { 
+                verify = await consoleFetch(`/api/auth/verify?nodeId=${encodeURIComponent(nodeId)}`, { 
                   headers: { 
                     Authorization: `Bearer ${storedToken}`,
                     'X-Node-Id': nodeId
@@ -301,7 +313,7 @@ function Main() {
         
         const nodeId = appStateRaw?.node.shareCode || '';
         if (!nodeId) return;
-        const authStat = await fetch(localNodeApi(`/api/auth/status?nodeId=${encodeURIComponent(nodeId)}&t=${Date.now()}`));
+        const authStat = await consoleFetch(localNodeApi(`/api/auth/status?nodeId=${encodeURIComponent(nodeId)}&t=${Date.now()}`));
         if (authStat.ok) {
            const { hasAccount } = await authStat.json();
            
@@ -512,7 +524,7 @@ function Main() {
         ? `${endpoint}?nodeId=${encodeURIComponent(nodeId)}` 
         : `${baseUrl}${endpoint}`;
 
-      const res = await fetch(url, {
+      const res = await consoleFetch(url, {
         method: 'POST',
         headers: headers,
         body: JSON.stringify({ 
@@ -536,7 +548,8 @@ function Main() {
           localStorage.setItem('cloud_storage_token', data.token);
           // Store credentials for relay re-authentication
           sessionStorage.setItem('node_username', authUsername.trim().toLowerCase());
-          sessionStorage.setItem('node_password_temp', authPassword);
+          sessionStorage.setItem('can_reauth', 'true');
+          sessionStorage.removeItem('node_password_temp');
         } else {
           localStorage.setItem('cloud_storage_android_token', data.token);
         }

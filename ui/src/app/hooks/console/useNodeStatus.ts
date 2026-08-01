@@ -24,7 +24,8 @@ export function useNodeStatus(shareCode: string) {
     let nextStatus: NodeStatusState = statusRef.current;
 
     try {
-      const data = await fetchJson<{ online?: boolean }>(`/api/node/${shareCode}/status`);
+      const response = await consoleFetch(localNodeApi(`/api/node/${shareCode}/status`));
+      if (!response.ok) throw new ApiError(response.statusText, response.status);
       relayFailureCount.current = 0;
       nextStatus = 'ONLINE';
     } catch (err: any) {

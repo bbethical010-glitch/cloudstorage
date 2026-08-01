@@ -20,6 +20,7 @@ import { useEffect, useRef, useCallback, useMemo } from 'react';
 import { P2PTransport } from './p2pTransport';
 import { RelayTransport } from '../lib/p2p/RelayTransport';
 import { useWebRTCStore } from '../stores/useWebRTCStore';
+import { consoleFetch } from "../lib/apiUtils";
 
 export type P2PConnectionState = 'disconnected' | 'connecting' | 'signaling' | 'ice-gathering' | 'dc-opening' | 'connected' | 'fallback' | 'failed';
 
@@ -87,10 +88,11 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
         return cachedIceServersRef.current;
       }
 
-      const response = await fetch(`${relayUrl.replace(/\/$/, '')}/api/turn-credentials`, {
+      const response = await consoleFetch(`${relayUrl.replace(/\/$/, '')}/api/turn-credentials`, {
         method: 'GET',
         headers: {
-          'X-Session-Token': sessionToken
+          'X-Session-Token': sessionToken,
+          'X-Node-Id': shareCode
         }
       });
 
@@ -352,6 +354,33 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
         setConnectionState('connected');
         setIsReady(true);
         setIsDataChannelReady(true);
+
+        // Re-authentication
+        const canReauth = sessionStorage.getItem('can_reauth') === 'true';
+        const nodeUsername = sessionStorage.getItem('node_username');
+        const sessionToken = sessionStorage.getItem('node_session_token');
+        if (canReauth && nodeUsername && sessionToken) {
+          consoleFetch('/api/auth/verify', {
+            method: 'POST',
+            body: JSON.stringify({ username: nodeUsername, token: sessionToken }),
+          })
+            .then(async (res) => {
+              if (res.ok) {
+                const data = await res.json();
+                if (data.token) {
+                  sessionStorage.setItem('node_session_token', data.token);
+                  window.dispatchEvent(new CustomEvent('refresh-files'));
+                }
+              } else {
+                sessionStorage.clear();
+                window.dispatchEvent(new CustomEvent('session-expired'));
+              }
+            })
+            .catch(() => {
+              sessionStorage.clear();
+              window.dispatchEvent(new CustomEvent('session-expired'));
+            });
+        }
       }
     };
 

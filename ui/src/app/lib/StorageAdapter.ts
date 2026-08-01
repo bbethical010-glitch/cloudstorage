@@ -1,4 +1,5 @@
 import { decryptFilename, encryptFilename, getVaultKey } from "./crypto";
+import { consoleFetch } from "../lib/apiUtils";
 
 export function getAuthToken(): string {
   return (
@@ -60,7 +61,7 @@ export const StorageAdapter = {
       items = Array.isArray(data) ? data : (data.items || []);
     } else {
       const token = getAuthToken();
-      const res = await fetch(endpoint, {
+      const res = await consoleFetch(endpoint, {
         headers: { 
             Authorization: `Bearer ${token}`,
             'X-Session-Token': token
@@ -99,7 +100,7 @@ export const StorageAdapter = {
         return await res.json();
     } else {
         const token = getAuthToken();
-        const res = await fetch(endpoint, {
+        const res = await consoleFetch(endpoint, {
             headers: { 
             Authorization: `Bearer ${token}`,
             'X-Session-Token': token
@@ -131,7 +132,7 @@ export const StorageAdapter = {
       return await res.json();
     } else {
       const token = getAuthToken();
-      const res = await fetch(fullEndpoint, {
+      const res = await consoleFetch(fullEndpoint, {
         method: "DELETE",
         headers: { 
             Authorization: `Bearer ${token}`,
@@ -170,7 +171,7 @@ export const StorageAdapter = {
         return await res.json();
     } else {
         const token = getAuthToken();
-        const res = await fetch(endpoint, {
+        const res = await consoleFetch(endpoint, {
             method: "POST",
             headers: { 
                 "Content-Type": "application/x-www-form-urlencoded",
@@ -207,7 +208,7 @@ export const StorageAdapter = {
         return await res.json();
     } else {
         const token = getAuthToken();
-        const res = await fetch(endpoint, {
+        const res = await consoleFetch(endpoint, {
             method: "POST",
             headers: { 
                 "Content-Type": "application/x-www-form-urlencoded",
@@ -231,7 +232,7 @@ export const StorageAdapter = {
         return await res.json();
     } else {
         const token = getAuthToken();
-        const res = await fetch(endpoint, {
+        const res = await consoleFetch(endpoint, {
             method: "POST",
             headers: { 
                 "Content-Type": "application/json",
