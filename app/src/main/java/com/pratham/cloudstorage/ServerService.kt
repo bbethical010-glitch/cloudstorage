@@ -27,6 +27,7 @@ import io.ktor.server.request.receiveChannel
 import io.ktor.server.request.receiveMultipart
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondOutputStream
+import io.ktor.server.response.respondBytesWriter
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.response.respondText
 import io.ktor.server.response.header
@@ -1359,15 +1360,16 @@ class ServerService : Service() {
                                         "$disposition; filename=\"${targetFile.name ?: "file"}\""
                                     )
 
-                                    call.respondOutputStream(
+                                    call.respondBytesWriter(
                                         contentType = ContentType.parse(mimeType),
-                                        status = HttpStatusCode.OK
+                                        status = HttpStatusCode.OK,
+                                        contentLength = fileSize
                                     ) {
                                         contentResolver.openInputStream(targetFile.uri)?.use { input ->
                                             val buffer = ByteArray(getBufferSize(this@ServerService))
                                             var bytesRead: Int
                                             while (input.read(buffer).also { bytesRead = it } != -1) {
-                                                write(buffer, 0, bytesRead)
+                                                writeFully(buffer, 0, bytesRead)
                                             }
                                         }
                                     }
@@ -2198,6 +2200,9 @@ class ServerService : Service() {
                                 var bytesReceived = 0L
                                 val startTime = System.currentTimeMillis()
                                 
+                                val contentLength = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: 0L
+                                uploadNotificationManager?.onUploadStarted(batchId, archiveName, contentLength)
+
                                 withContext(Dispatchers.IO) {
                                     tempFile.outputStream().buffered(65536).use { output ->
                                         val channel = call.receiveChannel()
@@ -2208,6 +2213,8 @@ class ServerService : Service() {
                                             if (bytesRead <= 0) break
                                             output.write(buffer, 0, bytesRead)
                                             bytesReceived += bytesRead
+                                            
+                                            uploadNotificationManager?.onProgressUpdate(batchId, bytesReceived)
                                             
                                             // Log progress every 10MB
                                             if (bytesReceived % (10 * 1024 * 1024) < 65536) {
