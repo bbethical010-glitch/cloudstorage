@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.StatFs
 import androidx.core.app.NotificationCompat
 import androidx.documentfile.provider.DocumentFile
 import io.ktor.http.ContentType
@@ -208,6 +209,7 @@ class ServerService : Service() {
         const val EXTRA_RELAY_BASE_URL = "EXTRA_RELAY_BASE_URL"
         const val EXTRA_CONSOLE_PASSWORD = "EXTRA_CONSOLE_PASSWORD"
         private const val CHANNEL_ID = "ServerChannelId"
+        private const val UPLOAD_STORAGE_SAFETY_BUFFER_BYTES = 100L * 1024L * 1024L
 
 
         val tunnelStatusFlow = kotlinx.coroutines.flow.MutableStateFlow(TunnelStatus.Offline)
@@ -2370,6 +2372,26 @@ class ServerService : Service() {
                                 val chunkSize = call.request.queryParameters["chunkSize"]?.toLongOrNull() ?: (5 * 1024 * 1024L) // Fallback to 5MB
                                 transferId = "${fileName}_${totalSize}"
 
+                                if (chunkIndex == 0) {
+                                    val requiredBytes = totalSize + UPLOAD_STORAGE_SAFETY_BUFFER_BYTES
+                                    getAvailableBytesForSafRoot(rootUri)?.let { availableBytes ->
+                                        if (availableBytes < requiredBytes) {
+                                            call.respond(
+                                                HttpStatusCode(507, "Insufficient Storage"),
+                                                mapOf(
+                                                    "error" to "insufficient_storage",
+                                                    "available" to availableBytes,
+                                                    "availableBytes" to availableBytes,
+                                                    "required" to requiredBytes,
+                                                    "requiredBytes" to requiredBytes,
+                                                    "message" to "Not enough storage space on the device. ${formatBytes(availableBytes)} available, ${formatBytes(requiredBytes)} required."
+                                                )
+                                            )
+                                            return@post
+                                        }
+                                    }
+                                }
+
                                 val root = DocumentFile.fromTreeUri(applicationContext, rootUri)
                                     ?: run {
                                         call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Storage not mounted"))
@@ -2425,28 +2447,35 @@ class ServerService : Service() {
                                 if (isFirstChunk) {
                                     // Start upload notification for first chunk
                                     uploadNotificationManager?.onUploadStarted(transferId, fileName, totalSize)
+                                }
 
-                                    // Create file if it doesn't exist (for first chunk)
-                                    val existingDoc = findFileReliable(targetDir, finalFileName)
-                                    if (existingDoc == null) {
+                                val tempFileName = "$finalFileName.tmp"
+
+                                if (chunkIndex == 0) {
+                                    // Create temp file if it doesn't exist (for first chunk)
+                                    val existingTempDoc = findFileReliable(targetDir, tempFileName)
+                                    if (existingTempDoc == null) {
                                         val mimeType = android.webkit.MimeTypeMap.getSingleton()
                                             .getMimeTypeFromExtension(finalFileName.substringAfterLast('.', ""))
                                             ?: "application/octet-stream"
 
-                                        val createdDoc = targetDir.createFile(mimeType, finalFileName)
+                                        val createdDoc = targetDir.createFile(mimeType, tempFileName)
                                             ?: android.provider.DocumentsContract.createDocument(
                                                 contentResolver,
                                                 targetDir.uri,
                                                 mimeType,
-                                                finalFileName
+                                                tempFileName
                                             )?.let { createdUri ->
                                                 DocumentFile.fromSingleUri(applicationContext, createdUri)
                                             }
 
                                         if (createdDoc == null) {
-                                            call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Failed to create DocumentFile for chunk 0", "path" to finalFileName))
+                                            call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Failed to create temporary DocumentFile for chunk 0", "path" to tempFileName))
                                             return@post
                                         }
+                                    } else if (existingTempDoc.isDirectory) {
+                                        call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Path conflict: '$tempFileName' is a directory"))
+                                        return@post
                                     }
                                 }
 
@@ -2455,34 +2484,72 @@ class ServerService : Service() {
                                     return@post
                                 }
 
-                                val existingDoc = findFileReliable(targetDir, finalFileName)
-                                if (existingDoc != null && existingDoc.isDirectory) {
+                                val existingFinalDoc = findFileReliable(targetDir, finalFileName)
+                                if (existingFinalDoc != null && existingFinalDoc.isDirectory) {
                                     call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Path conflict: '$finalFileName' is a directory"))
                                     return@post
                                 }
-
-                                val fileUri = existingDoc?.uri ?: run {
-                                    call.respond(HttpStatusCode.BadRequest, mapOf("error" to "File not found or was deleted during upload"))
+                                val existingTempDoc = findFileReliable(targetDir, tempFileName)
+                                if (existingTempDoc != null && existingTempDoc.isDirectory) {
+                                    call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Path conflict: '$tempFileName' is a directory"))
                                     return@post
                                 }
+
+                                val tempDoc = existingTempDoc ?: run {
+                                    call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Temporary file not found or was deleted during upload", "path" to tempFileName))
+                                    return@post
+                                }
+                                val fileUri = tempDoc.uri
 
                                 // 3. Read the chunk bytes into memory (chunkSize is ~5MB)
                                 val byteArray = call.receive<ByteArray>()
 
                                 // Idempotent thread-safe write using locking and FileChannel seeking
                                 val lockKey = fileUri.toString()
-                                synchronized(fileLocks.getOrPut(lockKey) { Any() }) {
-                                    contentResolver.openFileDescriptor(fileUri, "rw")?.use { pfd ->
-                                        java.io.FileOutputStream(pfd.fileDescriptor).channel.use { channel ->
-                                            // Truncate ONLY when initializing the transfer session
-                                            if (isFirstChunk) {
-                                                channel.truncate(0)
+                                var writeException: Throwable? = null
+                                try {
+                                    synchronized(fileLocks.getOrPut(lockKey) { Any() }) {
+                                        contentResolver.openFileDescriptor(fileUri, "rw")?.use { pfd ->
+                                            java.io.FileOutputStream(pfd.fileDescriptor).channel.use { channel ->
+                                                // Truncate ONLY when writing the first upload chunk
+                                                if (chunkIndex == 0) {
+                                                    channel.truncate(0)
+                                                }
+                                                channel.position(chunkIndex.toLong() * chunkSize)
+                                                channel.write(java.nio.ByteBuffer.wrap(byteArray))
+                                                channel.force(true)
                                             }
-                                            channel.position(chunkIndex.toLong() * chunkSize)
-                                            channel.write(java.nio.ByteBuffer.wrap(byteArray))
-                                            channel.force(true)
+                                        } ?: throw Exception("Failed to open file descriptor for writing")
+
+                                        if (chunkIndex == totalChunks - 1) {
+                                            val finalDocBeforeRename = findFileReliable(targetDir, finalFileName)
+                                            if (finalDocBeforeRename != null && finalDocBeforeRename.uri != fileUri) {
+                                                if (finalDocBeforeRename.isDirectory) {
+                                                    throw IllegalStateException("Path conflict: '$finalFileName' is a directory")
+                                                }
+                                                if (!finalDocBeforeRename.delete()) {
+                                                    throw IllegalStateException("Failed to replace existing file '$finalFileName'")
+                                                }
+                                            }
+
+                                            android.provider.DocumentsContract.renameDocument(
+                                                contentResolver,
+                                                fileUri,
+                                                finalFileName
+                                            ) ?: throw IllegalStateException("Failed to rename temporary upload '$tempFileName' to '$finalFileName'")
                                         }
-                                    } ?: throw Exception("Failed to open file descriptor for writing")
+                                    }
+                                } catch (writeError: Throwable) {
+                                    writeException = writeError
+                                    throw writeError
+                                } finally {
+                                    if (writeException != null && chunkIndex == 0) {
+                                        try {
+                                            findFileReliable(targetDir, tempFileName)?.takeIf { !it.isDirectory }?.delete()
+                                        } catch (cleanupError: Exception) {
+                                            android.util.Log.w("UploadChunk", "Failed to cleanup partial temp file '$tempFileName'", cleanupError)
+                                        }
+                                    }
                                 }
 
                                 if (chunkIndex == totalChunks - 1) {
@@ -3033,6 +3100,60 @@ class ServerService : Service() {
             bytes >= 1_048_576L -> String.format("%.1f MB", bytes / 1_048_576.0)
             bytes >= 1_024L -> String.format("%.1f KB", bytes / 1_024.0)
             else -> "$bytes B"
+        }
+    }
+
+    private fun getAvailableBytesForSafRoot(storageRootUri: Uri): Long? {
+        val statPath = resolveStatFsPathForSafRoot(storageRootUri) ?: return null
+        return try {
+            StatFs(statPath).availableBytes
+        } catch (e: Exception) {
+            android.util.Log.w("UploadChunk", "Unable to read available bytes with StatFs for path=$statPath", e)
+            null
+        }
+    }
+
+    private fun resolveStatFsPathForSafRoot(storageRootUri: Uri): String? {
+        val treeDocumentId = try {
+            android.provider.DocumentsContract.getTreeDocumentId(storageRootUri)
+        } catch (e: Exception) {
+            null
+        }
+
+        if (!treeDocumentId.isNullOrBlank()) {
+            val volumeId = treeDocumentId.substringBefore(":", "primary")
+            val relativePath = treeDocumentId.substringAfter(":", "")
+                .trim('/')
+
+            resolveStorageVolumeRoot(volumeId)?.let { root ->
+                return if (relativePath.isBlank()) root.absolutePath else File(root, relativePath).absolutePath
+            }
+        }
+
+        return storageRootUri.path?.takeIf { it.isNotBlank() }
+    }
+
+    private fun resolveStorageVolumeRoot(volumeId: String): File? {
+        if (volumeId.equals("primary", ignoreCase = true)) {
+            return android.os.Environment.getExternalStorageDirectory()
+        }
+
+        return try {
+            val storageManager = getSystemService(Context.STORAGE_SERVICE) as android.os.storage.StorageManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                storageManager.storageVolumes.firstNotNullOfOrNull { volume ->
+                    if (volume.uuid.equals(volumeId, ignoreCase = true) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        volume.directory
+                    } else {
+                        null
+                    }
+                }
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("UploadChunk", "Unable to resolve storage volume root for $volumeId", e)
+            null
         }
     }
 
