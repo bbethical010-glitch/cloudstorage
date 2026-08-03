@@ -319,16 +319,11 @@ const FileBrowserInterface: React.FC<{
   const isFetchingRef = useRef(false);
   const observerRef = useRef<IntersectionObserver | null>(null);
 
-  const buildFileUrl = (file: FileEntry, isDownload: boolean = false): string => {
-    const token = getToken() ||
-      localStorage.getItem("cloud_storage_token") ||
-      localStorage.getItem("cloud_storage_android_token") ||
-      sessionStorage.getItem("node_session_token") || "";
-
+  const buildFileUrl = (file: FileEntry, isDownload: boolean = false, mediaToken?: string): string => {
     const params = new URLSearchParams({
       path: cleanPath(file.path),
     });
-    if (token) params.set("token", token);
+    if (mediaToken) params.set("token", mediaToken);
     if (_currentNodeId) params.set("nodeId", _currentNodeId);
     if (isDownload) params.set("download", "true");
 
@@ -436,7 +431,15 @@ const FileBrowserInterface: React.FC<{
   };
 
   const handleDownload = async (file: FileEntry) => {
-    const url = buildFileUrl(file, true);
+    let mediaToken = "";
+    try {
+      const res = await consoleFetch(`/api/media/token?path=${encodeURIComponent(cleanPath(file.path))}`);
+      if (res.ok) {
+        const data = await res.json();
+        mediaToken = data.token;
+      }
+    } catch(e) {}
+    const url = buildFileUrl(file, true, mediaToken);
     onTransferLog(`Download started: ${file.name}`);
     
     setDownloadName(file.name);
@@ -622,10 +625,18 @@ const FileBrowserInterface: React.FC<{
     }
   };
 
-  const handlePreview = (file: FileEntry) => {
-    const url = buildFileUrl(file, false);
+  const handlePreview = async (file: FileEntry) => {
+    let mediaToken = "";
+    try {
+      const res = await consoleFetch(`/api/media/token?path=${encodeURIComponent(cleanPath(file.path))}`);
+      if (res.ok) {
+        const data = await res.json();
+        mediaToken = data.token;
+      }
+    } catch(e) {}
+    const url = buildFileUrl(file, false, mediaToken);
     setPreviewUrl(url);
-    setPreviewDownloadUrl(buildFileUrl(file, true));
+    setPreviewDownloadUrl(buildFileUrl(file, true, mediaToken));
     setPreviewName(file.name);
   };
 

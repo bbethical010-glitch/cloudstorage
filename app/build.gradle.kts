@@ -96,6 +96,7 @@ dependencies {
     implementation("io.ktor:ktor-server-core:2.2.4")
     implementation("io.ktor:ktor-server-netty:2.2.4")
     implementation("io.ktor:ktor-server-cors:2.2.4")
+    implementation("io.ktor:ktor-server-double-receive:2.2.4")
     implementation("io.ktor:ktor-server-status-pages:2.2.4")
     implementation("io.ktor:ktor-server-content-negotiation:2.2.4")
     implementation("io.ktor:ktor-serialization-gson:2.2.4")

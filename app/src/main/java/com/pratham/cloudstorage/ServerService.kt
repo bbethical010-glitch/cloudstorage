@@ -16,6 +16,10 @@ import androidx.documentfile.provider.DocumentFile
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.HttpMethod
+import io.ktor.server.plugins.cors.routing.CORS
+import io.ktor.server.plugins.doublereceive.DoubleReceive
+import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.http.content.PartData
 import io.ktor.http.content.forEachPart
 import io.ktor.server.application.call
@@ -527,7 +531,7 @@ class ServerService : Service() {
 
         UploadNotificationManager.updateNodeStatus(NodeStatus.STARTING)
         scope.launch {
-            server = embeddedServer(Netty, host = "0.0.0.0", port = DEFAULT_PORT, configure = {
+            server = embeddedServer(Netty, host = "127.0.0.1", port = DEFAULT_PORT, configure = {
                 // Request read timeout — time to read the full request body
                 // Set to -1 to disable timeout for large archive uploads
                 requestReadTimeoutSeconds = -1
@@ -535,19 +539,35 @@ class ServerService : Service() {
                 // Response write timeout
                 responseWriteTimeoutSeconds = 600 // 10 minutes
             }) {
-                // Enforce CORS universally, including error responses that can
-                // otherwise bypass the CORS plugin and surface as WebView JS errors.
-                intercept(io.ktor.server.application.ApplicationCallPipeline.Plugins) {
-                    val origin = call.request.headers[HttpHeaders.Origin] ?: "*"
-                    call.response.header("Access-Control-Allow-Origin", origin)
-                    call.response.header("Vary", "Origin")
-                    call.response.header("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,PATCH,OPTIONS")
-                    call.response.header(
-                        "Access-Control-Allow-Headers",
-                        "Authorization,Content-Type,Range,Accept-Ranges,Accept,X-Node-Id,X-Requested-With,pwd,Cache-Control,X-Archive-Name,X-Upload-Id,X-Upload-Restart,X-Target-Path,X-Batch-Id,X-Peer-Id,X-Actor-Name"
-                    )
-                    call.response.header("Access-Control-Expose-Headers", "Content-Length,Content-Range,Accept-Ranges,X-Vault-Role")
+                install(CORS) {
+                    allowHost("easy-storage-relay.onrender.com", schemes = listOf("https"))
+                    allowHost("appassets.androidplatform.net", schemes = listOf("https"))
+                    allowHost("127.0.0.1:8080", schemes = listOf("http"))
+                    allowHost("localhost:8080", schemes = listOf("http"))
+                    allowHost("127.0.0.1", schemes = listOf("http"))
+                    allowHeader(HttpHeaders.ContentType)
+                    allowHeader("X-Session-Token")
+                    allowHeader("Authorization")
+                    allowHeader("X-Requested-With")
+                    allowHeader("X-Node-Id")
+                    allowHeader("pwd")
+                    allowHeader("Cache-Control")
+                    allowHeader("X-Archive-Name")
+                    allowHeader("X-Upload-Id")
+                    allowHeader("X-Upload-Restart")
+                    allowHeader("X-Target-Path")
+                    allowHeader("X-Batch-Id")
+                    allowHeader("X-Peer-Id")
+                    allowHeader("X-Actor-Name")
+                    allowMethod(HttpMethod.Get)
+                    allowMethod(HttpMethod.Post)
+                    allowMethod(HttpMethod.Delete)
+                    allowMethod(HttpMethod.Options)
+                    allowMethod(HttpMethod.Put)
+                    allowMethod(HttpMethod.Patch)
                 }
+                
+                install(DoubleReceive)
  
                 install(StatusPages) {
                     exception<Throwable> { call, cause ->
@@ -578,11 +598,8 @@ class ServerService : Service() {
 
                     fun io.ktor.server.application.ApplicationCall.extractSessionToken(): String? {
                         val headerToken = request.headers["Authorization"]?.removePrefix("Bearer ")?.trim()
-                        val queryToken = request.queryParameters["pwd"]
-                            ?: request.queryParameters["token"]
-                            ?: request.queryParameters["node_session_token"]
+                            ?: request.headers["X-Session-Token"]?.trim()
                         return headerToken?.takeIf { it.isNotBlank() }
-                            ?: queryToken?.takeIf { it.isNotBlank() }
                     }
 
                     fun io.ktor.server.application.ApplicationCall.getSessionStatus(): SessionStatus {
@@ -701,6 +718,78 @@ class ServerService : Service() {
 
                         // Default to Admin
                         return "Admin"
+                    }
+
+                    val routePermissions = mapOf(
+                        Pair(HttpMethod.Get,    "/api/media/token")     to VaultPermission.DOWNLOAD,
+                        Pair(HttpMethod.Get,    "/api/status")          to VaultPermission.BROWSE,
+                        Pair(HttpMethod.Get,    "/api/peers")           to VaultPermission.BROWSE,
+                        Pair(HttpMethod.Get,    "/api/activity")        to VaultPermission.BROWSE,
+                        Pair(HttpMethod.Get,    "/api/storage")         to VaultPermission.BROWSE,
+                        Pair(HttpMethod.Get,    "/api/files")           to VaultPermission.BROWSE,
+                        Pair(HttpMethod.Get,    "/api/file-content")    to VaultPermission.DOWNLOAD,
+                        Pair(HttpMethod.Get,    "/api/trash")           to VaultPermission.BROWSE,
+                        Pair(HttpMethod.Post,   "/api/folder")          to VaultPermission.CREATE_FOLDER,
+                        Pair(HttpMethod.Post,   "/api/mkdir")           to VaultPermission.CREATE_FOLDER,
+                        Pair(HttpMethod.Post,   "/api/rename")          to VaultPermission.RENAME,
+                        Pair(HttpMethod.Post,   "/api/delete")          to VaultPermission.DELETE,
+                        Pair(HttpMethod.Delete, "/api/delete")          to VaultPermission.DELETE,
+                        Pair(HttpMethod.Post,   "/api/folder_delete")   to VaultPermission.DELETE,
+                        Pair(HttpMethod.Get,    "/api/download")        to VaultPermission.DOWNLOAD,
+                        Pair(HttpMethod.Get,    "/api/download-folder") to VaultPermission.DOWNLOAD,
+                        Pair(HttpMethod.Get,    "/api/download_folder") to VaultPermission.DOWNLOAD,
+                        Pair(HttpMethod.Get,    "/api/download_bulk")   to VaultPermission.DOWNLOAD,
+                        Pair(HttpMethod.Post,   "/api/folder_manifest") to VaultPermission.UPLOAD,
+                        Pair(HttpMethod.Post,   "/api/folder_complete") to VaultPermission.UPLOAD,
+                        Pair(HttpMethod.Post,   "/api/upload/archive")  to VaultPermission.UPLOAD,
+                        Pair(HttpMethod.Post,   "/api/upload/archive/chunk") to VaultPermission.UPLOAD,
+                        Pair(HttpMethod.Post,   "/api/upload_chunk")    to VaultPermission.UPLOAD,
+                        Pair(HttpMethod.Post,   "/api/upload_complete") to VaultPermission.UPLOAD
+                    )
+
+                    intercept(ApplicationCallPipeline.Call) {
+                        val path = call.request.path()
+                        if (path.startsWith("/api/auth/verify") || 
+                            path.startsWith("/api/auth/redeem-invite") || 
+                            path.startsWith("/api/auth/login") ||
+                            path.startsWith("/api/auth/signup") ||
+                            path.startsWith("/api/auth/status") ||
+                            path == "/api/status" || 
+                            path == "/api/health") {
+                            return@intercept
+                        }
+
+                        // mediaToken bypass for /api/file-content
+                        if (path == "/api/file-content") {
+                            val token = call.request.queryParameters["token"]
+                            val requestedPath = call.request.queryParameters["path"] ?: call.request.queryParameters["relativePath"]
+                            if (!token.isNullOrBlank() && !requestedPath.isNullOrBlank()) {
+                                val mediaToken = mediaTokens[token]
+                                if (mediaToken != null && System.currentTimeMillis() < mediaToken.expiresAt && mediaToken.path == requestedPath) {
+                                    return@intercept // Valid media token, bypass permission check
+                                }
+                            }
+                        }
+
+                        var requiredPermission: VaultPermission? = routePermissions[Pair(call.request.local.method, path)]
+
+                        if (path == "/api/bulk_action" && call.request.local.method == HttpMethod.Post) {
+                            try {
+                                val jsonStr = call.receiveText()
+                                val json = org.json.JSONObject(jsonStr)
+                                val action = json.optString("action")
+                                requiredPermission = if (action == "delete") VaultPermission.DELETE else VaultPermission.RENAME
+                            } catch (e: Exception) {
+                                call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid JSON"))
+                                return@intercept finish()
+                            }
+                        }
+
+                        if (requiredPermission != null) {
+                            if (!call.requirePermission(requiredPermission)) {
+                                return@intercept finish()
+                            }
+                        }
                     }
 
                     route("/api") {
@@ -871,23 +960,45 @@ class ServerService : Service() {
                                 val obj = org.json.JSONObject(jsonStr)
                                 val code = obj.optString("inviteCode", obj.optString("invite", "")).trim()
                                 val displayName = obj.optString("displayName", obj.optString("name", "Guest")).trim().ifBlank { "Guest" }
-                                val invite = inviteRecords[code]
-                                    ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "INVITE_NOT_FOUND"))
-
-                                val now = System.currentTimeMillis()
-                                if (invite.expiresAt <= now) {
-                                    revokeInvite(code)
-                                    return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "INVITE_EXPIRED"))
+                                val inviteResult: InviteRecord?
+                                var token = ""
+                                var errorStatus: io.ktor.http.HttpStatusCode? = null
+                                var errorMsg = ""
+                                
+                                synchronized(inviteRecords) {
+                                    val currentInvite = inviteRecords[code]
+                                    if (currentInvite == null) {
+                                        errorStatus = HttpStatusCode.Unauthorized
+                                        errorMsg = "INVITE_NOT_FOUND"
+                                        inviteResult = null
+                                    } else {
+                                        val now = System.currentTimeMillis()
+                                        if (currentInvite.expiresAt <= now) {
+                                            errorStatus = HttpStatusCode.Unauthorized
+                                            errorMsg = "INVITE_EXPIRED"
+                                            inviteResult = currentInvite
+                                        } else if (currentInvite.redemptionCount >= currentInvite.redemptionLimit) {
+                                            errorStatus = HttpStatusCode.Unauthorized
+                                            errorMsg = "INVITE_ALREADY_USED"
+                                            inviteResult = currentInvite
+                                        } else {
+                                            token = issueRoleSession(VaultRole.fromName(currentInvite.role), displayName, null, this@ServerService)
+                                            currentInvite.redemptionCount += 1
+                                            if (currentInvite.redemptionCount >= currentInvite.redemptionLimit) {
+                                                inviteRecords[code] = currentInvite
+                                            }
+                                            inviteResult = currentInvite
+                                        }
+                                    }
                                 }
-                                if (invite.redemptionCount >= invite.redemptionLimit) {
-                                    return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "INVITE_ALREADY_USED"))
+                                
+                                if (errorStatus != null) {
+                                    if (errorMsg == "INVITE_EXPIRED") {
+                                        revokeInvite(code)
+                                    }
+                                    return@post call.respond(errorStatus!!, mapOf("error" to errorMsg))
                                 }
-
-                                val token = issueRoleSession(VaultRole.fromName(invite.role), displayName, null, this@ServerService)
-                                invite.redemptionCount += 1
-                                if (invite.redemptionCount >= invite.redemptionLimit) {
-                                    inviteRecords[code] = invite
-                                }
+                                val invite = inviteResult!!
                                 emitActivity("invite_redeemed", invite.role, displayName)
                                 call.response.header("X-Vault-Role", invite.role)
                                 call.respond(mapOf(
@@ -949,7 +1060,6 @@ class ServerService : Service() {
                         }
 
                         get("/media/token") {
-                            if (!call.requirePermission(VaultPermission.DOWNLOAD)) return@get
                             val path = call.request.queryParameters["path"]
                             if (path.isNullOrBlank()) {
                                 return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_path"))
@@ -967,7 +1077,6 @@ class ServerService : Service() {
                         }
 
                         get("/status") {
-                            if (!call.requirePermission(VaultPermission.BROWSE)) return@get
                             val root = DocumentFile.fromTreeUri(this@ServerService, rootUri)
                             if (root != null && root.canRead()) {
                                 call.respondText("{\"status\":\"online\"}", ContentType.Application.Json)
@@ -978,7 +1087,6 @@ class ServerService : Service() {
 
                         // ── Connected Peers Endpoint ─────────────────────────
                         get("/peers") {
-                            if (!call.requirePermission(VaultPermission.BROWSE)) return@get
                             val peers = connectedPeersFlow.value.map { peer ->
                                 mapOf(
                                     "browserId" to peer.browserId,
@@ -1034,7 +1142,6 @@ class ServerService : Service() {
 
                         // ── Activity Feed Endpoint ───────────────────────────
                         get("/activity") {
-                            if (!call.requirePermission(VaultPermission.BROWSE)) return@get
                             val events = activityHistory.getAll().map { event ->
                                 mapOf(
                                     "action" to event.action,
@@ -1083,7 +1190,6 @@ class ServerService : Service() {
                         }
 
                         get("/storage") {
-                            if (!call.requirePermission(VaultPermission.BROWSE)) return@get
                             try {
                                 val rootDoc = DocumentFile.fromTreeUri(this@ServerService, rootUri)
                                 var availableBytes = 0L
@@ -1187,7 +1293,6 @@ class ServerService : Service() {
 
 
                         get("/files") {
-                            if (!call.requirePermission(VaultPermission.BROWSE)) return@get
                             val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: 100
                             val offset = call.request.queryParameters["offset"]?.toIntOrNull() ?: 0
                             val rawPath = call.request.queryParameters["path"]
@@ -1283,22 +1388,8 @@ class ServerService : Service() {
                         }
 
                         get("/file-content") {
-                            var isTokenValid = false
-                            val token = call.request.queryParameters["token"]
                             var requestedPath = call.request.queryParameters["path"] ?: call.request.queryParameters["relativePath"]
                             
-                            if (!token.isNullOrBlank() && !requestedPath.isNullOrBlank()) {
-                                val mediaToken = mediaTokens[token]
-                                if (mediaToken != null && System.currentTimeMillis() < mediaToken.expiresAt) {
-                                    if (mediaToken.path == requestedPath) {
-                                        isTokenValid = true
-                                    }
-                                }
-                            }
-
-                            if (!isTokenValid && !call.requirePermission(VaultPermission.DOWNLOAD)) {
-                                return@get
-                            }
                             try {
                                 if (requestedPath == null) {
                                         call.respond(
@@ -1384,7 +1475,6 @@ class ServerService : Service() {
                         }
 
                         get("/trash") {
-                            if (!call.requirePermission(VaultPermission.BROWSE)) return@get
                             val trashDocId = resolveSafeDocIdFast(rootUri, ".Trash")
                             if (trashDocId == null) {
                                 call.respondText("[]", ContentType.Application.Json)
@@ -1442,7 +1532,6 @@ class ServerService : Service() {
                         }
 
                         post("/folder") {
-                            if (!call.requirePermission(VaultPermission.CREATE_FOLDER)) return@post
                             val actor = call.getActorName()
                             val params = call.receiveParameters()
                             val path = params["path"]?.takeIf { it.isNotBlank() } ?: "/"
@@ -1459,7 +1548,6 @@ class ServerService : Service() {
                         }
 
                         post("/mkdir") {
-                            if (!call.requirePermission(VaultPermission.CREATE_FOLDER)) return@post
                             val actor = call.getActorName()
                             val params = call.receiveParameters()
                             val path = params["path"]?.takeIf { it.isNotBlank() } ?: "/"
@@ -1475,7 +1563,6 @@ class ServerService : Service() {
                         }
 
                         post("/rename") {
-                            if (!call.requirePermission(VaultPermission.RENAME)) return@post
                             val actor = call.getActorName()
                             val params = call.receiveParameters()
                             val path = params["path"]?.takeIf { it.isNotBlank() } ?: "/"
@@ -1543,7 +1630,6 @@ class ServerService : Service() {
                         }
 
                         post("/delete") {
-                            if (!call.requirePermission(VaultPermission.DELETE)) return@post
                             val actor = call.getActorName()
                             try {
                                 val queryPath = call.request.queryParameters["path"]
@@ -1567,7 +1653,6 @@ class ServerService : Service() {
                         }
 
                         delete("/delete") {
-                            if (!call.requirePermission(VaultPermission.DELETE)) return@delete
                             val actor = call.getActorName()
                             try {
                                 val rawPath = call.request.queryParameters["path"]
@@ -1586,7 +1671,6 @@ class ServerService : Service() {
 
                         // ── Recursive Folder Delete ─────────────────────────────────
                         post("/folder_delete") {
-                            if (!call.requirePermission(VaultPermission.DELETE)) return@post
                             val folderDeleteActor = call.getActorName()
                             try {
                                 val params = call.receiveParameters()
@@ -1652,7 +1736,6 @@ class ServerService : Service() {
                                 val json = org.json.JSONObject(jsonStr)
                                 val action = json.optString("action")
                                 val requiredPermission = if (action == "delete") VaultPermission.DELETE else VaultPermission.RENAME
-                                if (!call.requirePermission(requiredPermission)) return@post
                                 val items = json.optJSONArray("items") ?: org.json.JSONArray()
                                 val destPath = json.optString("destinationPath", "")
 
@@ -1699,7 +1782,6 @@ class ServerService : Service() {
                         }
 
                         get("/download") {
-                            if (!call.requirePermission(VaultPermission.DOWNLOAD)) return@get
                             val path = call.request.queryParameters["path"]
                             val fileName = call.request.queryParameters["file"] ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing file")
 
@@ -1759,7 +1841,6 @@ class ServerService : Service() {
                         }
 
                         get("/download-folder") {
-                            if (!call.requirePermission(VaultPermission.DOWNLOAD)) return@get
                             try {
                                 val rawPath = call.request.queryParameters["path"]
                                 val path = rawPath?.takeIf { it.isNotBlank() } ?: "/"
@@ -1805,7 +1886,6 @@ class ServerService : Service() {
                         }
 
                         get("/download_folder") {
-                            if (!call.requirePermission(VaultPermission.DOWNLOAD)) return@get
                             val rawPath = call.request.queryParameters["path"]
                             val path = rawPath?.takeIf { it.isNotBlank() } ?: "/"
                             val folderName = call.request.queryParameters["folder"] ?: return@get call.respond(HttpStatusCode.BadRequest)
@@ -1857,7 +1937,6 @@ class ServerService : Service() {
                         }
 
                         get("/download_bulk") {
-                            if (!call.requirePermission(VaultPermission.DOWNLOAD)) return@get
                             val itemsJsonStr = call.request.queryParameters["items"] ?: return@get call.respond(HttpStatusCode.BadRequest)
                             val items = org.json.JSONArray(itemsJsonStr)
 
@@ -1909,7 +1988,6 @@ class ServerService : Service() {
                             // already committed), we log and eat it.
                             // ═══════════════════════════════════════════════════════════
                             try {
-                                if (!call.requirePermission(VaultPermission.UPLOAD)) return@post
 
                                 // ── Parse request inputs safely ──────────────────────
                                 val basePath: String
@@ -2114,7 +2192,6 @@ class ServerService : Service() {
                         }
 
                         post("/folder_complete") {
-                            if (!call.requirePermission(VaultPermission.UPLOAD)) return@post
                             try {
                                 val basePath = call.request.queryParameters["path"] ?: ""
                                 val folderName = call.request.queryParameters["folder"] ?: ""
@@ -2178,7 +2255,6 @@ class ServerService : Service() {
                         }
 
                         post("/upload/archive") {
-                            if (!call.requirePermission(VaultPermission.UPLOAD)) return@post
                             
                             val batchId = call.request.headers["X-Batch-Id"]
                                 ?: call.request.queryParameters["batchId"]
@@ -2300,7 +2376,6 @@ class ServerService : Service() {
                         }
 
                         post("/upload/archive/chunk") {
-                            if (!call.requirePermission(VaultPermission.UPLOAD)) return@post
                             val batchId     = call.request.queryParameters["batchId"] ?: return@post
                             val chunkIndex  = call.request.queryParameters["chunkIndex"]?.toIntOrNull() ?: 0
                             val totalChunks = call.request.queryParameters["totalChunks"]?.toIntOrNull() ?: 1
@@ -2391,7 +2466,6 @@ class ServerService : Service() {
                         }
 
                         post("/upload_chunk") {
-                            if (!call.requirePermission(VaultPermission.UPLOAD)) return@post
                             var relativePath: String? = null
                             var chunkIndex: Int = 0
                             var transferId = ""
@@ -2408,6 +2482,15 @@ class ServerService : Service() {
                                 val totalChunks = call.request.queryParameters["totalChunks"]?.toIntOrNull() ?: 1
                                 val totalSize = call.request.queryParameters["totalSize"]?.toLongOrNull() ?: 0L
                                 val chunkSize = call.request.queryParameters["chunkSize"]?.toLongOrNull() ?: (5 * 1024 * 1024L) // Fallback to 5MB
+                                
+                                if (totalSize > 50L * 1024 * 1024 * 1024) { // 50GB limit
+                                    call.respond(HttpStatusCode.PayloadTooLarge, mapOf("error" to "total_size_exceeds_limit"))
+                                    return@post
+                                }
+                                if (chunkSize > 50L * 1024 * 1024) { // 50MB limit per chunk
+                                    call.respond(HttpStatusCode.PayloadTooLarge, mapOf("error" to "chunk_size_exceeds_limit"))
+                                    return@post
+                                } // Fallback to 5MB
                                 transferId = "${fileName}_${totalSize}"
 
                                 if (chunkIndex == 0) {
@@ -2611,7 +2694,6 @@ class ServerService : Service() {
                         }
 
                         post("/upload_complete") {
-                            if (!call.requirePermission(VaultPermission.UPLOAD)) return@post
                             val uploadActor = call.getActorName()
                             emitActivity("upload", "file", uploadActor)
                             call.respondJson(true)

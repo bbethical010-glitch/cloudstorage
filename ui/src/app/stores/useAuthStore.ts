@@ -35,8 +35,8 @@ export const useAuthStore = create<AuthState>()(
       setUsername: (username) => set({ username }, false, 'Auth/setUsername'),
       logout: () => {
         // Clear tokens from storage
-        localStorage.removeItem('cloud_storage_token');
-        localStorage.removeItem('cloud_storage_android_token');
+        sessionStorage.removeItem("cloud_storage_token");
+        sessionStorage.removeItem("cloud_storage_android_token");
         sessionStorage.removeItem('node_session_token');
         sessionStorage.removeItem('node_vault_role');
         sessionStorage.removeItem('node_username');

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "security-audit": {
+      "source": "netresearch/security-audit-skill",
+      "sourceType": "github",
+      "skillPath": "skills/security-audit/SKILL.md",
+      "computedHash": "3d4eb648b91d0e0687be483724f71ff5cca81462ab7434be4a064b43491d6a87"
+    }
+  }
+}

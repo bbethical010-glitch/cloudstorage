@@ -146,7 +146,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const token = localStorage.getItem('cloud_storage_android_token') || '';
+    const token = sessionStorage.getItem("cloud_storage_android_token") || '';
     const CHUNK_SIZE = 5 * 1024 * 1024;
     const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
 

@@ -47,7 +47,7 @@ export function FileDetails({ file, onClose, onDownload, onShare, onDelete }: Fi
       setPreviewUrl(url);
       return () => URL.revokeObjectURL(url);
     } else {
-      const token = localStorage.getItem('cloud_storage_android_token') || '';
+      const token = sessionStorage.getItem("cloud_storage_android_token") || '';
       const path = encodeURIComponent(file.path || file.name);
       const baseUrl = window.Android ? '' : 'http://127.0.0.1:8080';
       setPreviewUrl(`${baseUrl}/api/file-content?path=${path}&token=${encodeURIComponent(token)}`);

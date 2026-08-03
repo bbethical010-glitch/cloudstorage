@@ -202,8 +202,8 @@ export function PreviewModal({
         try {
           if (connectionMode === 'p2p' && getP2pBlob) {
             let endpoint = buildFileContentEndpoint(file);
-            const token = localStorage.getItem('cloud_storage_token') ||
-              localStorage.getItem('cloud_storage_android_token') ||
+            const token = sessionStorage.getItem("cloud_storage_token") ||
+              sessionStorage.getItem("cloud_storage_android_token") ||
               sessionStorage.getItem('node_session_token') || '';
             endpoint = `${endpoint}&token=${encodeURIComponent(token)}`;
             blob = await getP2pBlob(`${endpoint}&download=true`, file.name);
@@ -358,8 +358,8 @@ export function PreviewModal({
       if (getAuthUrlRef.current) {
         downloadUrl = getAuthUrlRef.current(downloadUrl);
       } else {
-        const token = localStorage.getItem('cloud_storage_token') ||
-          localStorage.getItem('cloud_storage_android_token') ||
+        const token = sessionStorage.getItem("cloud_storage_token") ||
+          sessionStorage.getItem("cloud_storage_android_token") ||
           sessionStorage.getItem('node_session_token') || '';
         downloadUrl += `${downloadUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
       }

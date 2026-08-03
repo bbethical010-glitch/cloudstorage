@@ -125,7 +125,7 @@ function Main() {
   const refreshFiles = useCallback(async (path: string) => {
      if (!window.Android || !appStateRaw?.node?.isRunning) return;
      try {
-       const token = localStorage.getItem('cloud_storage_android_token') || '';
+       const token = sessionStorage.getItem("cloud_storage_android_token") || '';
        const res = await consoleFetch(localNodeApi(`/api/files?path=${encodeURIComponent(path)}&t=${Date.now()}`), { 
          headers: { Authorization: `Bearer ${token}`, 'X-Session-Token': token, 'Cache-Control': 'no-store' } 
        });
@@ -149,8 +149,8 @@ function Main() {
         try {
           // Check if we have a stored session token
           const storedToken = sessionStorage.getItem('node_session_token') || 
-                              localStorage.getItem('cloud_storage_token') || 
-                              localStorage.getItem('cloud_storage_android_token') || '';
+                              sessionStorage.getItem("cloud_storage_token") || 
+                              sessionStorage.getItem("cloud_storage_android_token") || '';
           // Get nodeId from URL hash if present
           const hashString = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
           let nodeId = new URLSearchParams(hashString).get('nodeId') || new URLSearchParams(hashString).get('code') || new URLSearchParams(hashString).get('shareCode') || '';
@@ -309,7 +309,7 @@ function Main() {
     const checkAuth = async () => {
       try {
         const pwd = new URLSearchParams(window.location.hash.split('?')[1]).get('pwd') || appStateRaw?.node.shareCode || '';
-        const token = localStorage.getItem('cloud_storage_android_token') || pwd;
+        const token = sessionStorage.getItem("cloud_storage_android_token") || pwd;
         
         const nodeId = appStateRaw?.node.shareCode || '';
         if (!nodeId) return;
@@ -545,13 +545,13 @@ function Main() {
       if (res.ok && data.token) {
         if (isRemote) {
           sessionStorage.setItem('node_session_token', data.token);
-          localStorage.setItem('cloud_storage_token', data.token);
+          sessionStorage.setItem("cloud_storage_token", data.token);
           // Store credentials for relay re-authentication
           sessionStorage.setItem('node_username', authUsername.trim().toLowerCase());
           sessionStorage.setItem('can_reauth', 'true');
           sessionStorage.removeItem('node_password_temp');
         } else {
-          localStorage.setItem('cloud_storage_android_token', data.token);
+          sessionStorage.setItem("cloud_storage_android_token", data.token);
         }
         setIsAuthenticated(true);
         setAuthMode('none');

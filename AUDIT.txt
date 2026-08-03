@@ -1,0 +1,85 @@
+Security Audit Report: Easy Storage Cloud
+Executive Summary
+The Easy Storage Cloud application implements a strong foundation with PBKDF2 hashing and centralized session management, but suffers from several critical architectural vulnerabilities. Critical flaws include permissive CORS policies, plaintext HTTP on the local network, and missing centralized authorization middleware, which expose the system to cross-origin attacks, local network sniffing, and privilege escalation. Remediating these issues requires immediate attention to secure the transport layer and enforce consistent access controls across all node and relay endpoints.
+Total findings: 3 Critical, 2 High, 2 Medium, 2 Low.
+
+Critical Findings
+1. Missing Centralized Authorization Middleware
+	•	Vulnerability: Authorization Bypass (CWE-285)
+	•	File: ServerService.kt, lines 2303, 2394 (and across other handlers)
+	•	Proof of Concept: The Ktor server uses manual permission checks (e.g., if (!call.requirePermission(VaultPermission.UPLOAD)) return@post) at the beginning of each route handler instead of a global interceptor in the ApplicationCallPipeline. If a developer forgets to add this single line to a new endpoint, it becomes accessible to unauthenticated users or those with insufficient privileges.
+	•	Business Impact: Complete privilege escalation. An attacker could bypass RBAC controls on newly added or missed endpoints to upload, delete, or exfiltrate files.
+	•	Remediation Steps: Remove manual requirePermission checks from individual routes. Implement a Ktor RouteScopedPlugin or intercept the pipeline to enforce role-based access control based on route paths or annotations centrally.
+2. Permissive CORS Policy Allowing Arbitrary Origins
+	•	Vulnerability: Cross-Origin Resource Sharing Bypass (CWE-942)
+	•	File: ServerService.kt, lines 541-542
+	•	Proof of Concept: The CORS configuration reflects the Origin header dynamically (val origin = call.request.headers[HttpHeaders.Origin] ?: "*"). If a user visits a malicious website while running the Android node, the malicious site can send JavaScript fetch requests to http://localhost:8080/api/files or /api/upload. Because the CORS policy allows the malicious origin, the browser will allow the request and read the response.
+	•	Business Impact: Data exfiltration and remote code execution. Attackers can read sensitive files or upload malicious payloads by tricking the user into visiting a malicious webpage.
+	•	Remediation Steps: Restrict the Access-Control-Allow-Origin header to a strict whitelist of known web console domains (e.g., the relay server URL) and 127.0.0.1. Do not reflect arbitrary origins.
+3. Plaintext HTTP on Local Network Interface
+	•	Vulnerability: Cleartext Transmission of Sensitive Information (CWE-319)
+	•	File: ServerService.kt, line 530
+	•	Proof of Concept: The embedded Ktor server binds to 0.0.0.0 over plain HTTP (embeddedServer(Netty, host = "0.0.0.0", port = DEFAULT_PORT)). Session tokens and file contents are transmitted in plaintext over the local network.
+	•	Business Impact: Data interception. Any user or compromised device on the same local network (e.g., public Wi-Fi) can sniff traffic using tools like Wireshark to steal session tokens, passwords, and file contents.
+	•	Remediation Steps: Bind the Ktor server to 127.0.0.1 instead of 0.0.0.0 to restrict access to localhost only, forcing external traffic through the encrypted WebRTC relay tunnel. If local network access is strictly required, implement TLS/HTTPS with self-signed certificates.
+
+High Findings
+1. Time-of-Check to Time-of-Use (TOCTOU) in Invite Redemption
+	•	Vulnerability: Race Condition (CWE-362)
+	•	File: ServerService.kt, lines 882-888
+	•	Proof of Concept: The /redeem-invite endpoint checks if invite.redemptionCount >= invite.redemptionLimit, issues a token, and then increments the count. In a concurrent scenario, two requests using a single-use invite code could both pass the check before either increments the counter, resulting in multiple tokens being issued.
+	•	Business Impact: Unauthorized access. Attackers can duplicate single-use invites to grant access to multiple unauthorized users.
+	•	Remediation Steps: Wrap the check and increment logic inside a synchronized block or use a Mutex lock keyed by the invite code to ensure atomic redemption.
+2. Unauthenticated TURN Credentials Endpoint
+	•	Vulnerability: Missing Authentication for Critical Function (CWE-306)
+	•	File: RelayServer.kt and useWebRTC.ts, line 91
+	•	Proof of Concept: The relay server's /api/turn-credentials endpoint returns Metered.ca TURN credentials to any requester without validating a session token.
+	•	Business Impact: Resource exhaustion and financial cost. Attackers can scrape the TURN credentials and consume the application's Metered.ca bandwidth quota for their own WebRTC traffic.
+	•	Remediation Steps: Update the relay server to extract the X-Session-Token header and forward it to the Android node's /api/auth/status or /api/auth/verify endpoint to ensure the requester is authenticated before issuing credentials.
+
+Medium Findings
+1. Session Tokens Transmitted in URL Query Parameters
+	•	Vulnerability: Information Exposure Through Query Strings (CWE-598)
+	•	File: App.tsx, lines 84, 129; ServerService.kt, line 581
+	•	Proof of Concept: The Android node extracts session tokens from query parameters (pwd, token, node_session_token), and the React app sends tokens in the URL (e.g., /api/files?path=...&t=...&pwd=...).
+	•	Business Impact: Session hijacking. URLs are routinely logged by proxy servers, relay servers, and stored in browser history, exposing active session tokens to unauthorized parties.
+	•	Remediation Steps: Remove token extraction from query parameters in ServerService.kt. Ensure all web console API requests transmit the session token exclusively in the Authorization or X-Session-Token HTTP headers.
+2. Sensitive Session Tokens Stored in LocalStorage
+	•	Vulnerability: Sensitive Data in LocalStorage (CWE-312)
+	•	File: useAuthStore.ts, lines 38-39; App.tsx, lines 548, 554
+	•	Proof of Concept: The web console stores cloud_storage_token and cloud_storage_android_token in localStorage.
+	•	Business Impact: Session hijacking. LocalStorage persists indefinitely across browser sessions and is easily accessible via JavaScript. Any Cross-Site Scripting (XSS) vulnerability would allow attackers to easily exfiltrate these long-lived tokens.
+	•	Remediation Steps: Migrate token storage strictly to sessionStorage or HTTP-only cookies, ensuring tokens are cleared when the browser tab is closed.
+
+Low Findings
+1. Unnecessary allowFileAccess in WebView
+	•	File: MainActivity.kt, line 437
+	•	Recommendation: Set settings.allowFileAccess = false. Since the WebView communicates over HTTP to the local Ktor server (or via WebRTC), it should not need direct file scheme access (file://) for local file execution.
+	•	Rationale: Disabling direct file access prevents potential file-based cross-site scripting (XSS) attacks if the WebView is ever tricked into loading a malicious local file.
+2. Missing Absolute Maximum Upload Size Limits
+	•	File: ServerService.kt, lines 2409-2431
+	•	Recommendation: Enforce a hardcoded absolute maximum upload size limit (e.g., 50GB) in addition to the available storage check.
+	•	Rationale: Prevents a malicious user with an active session from completely filling up the Android device's storage by passing a massive totalSize value that equals the exact available bytes, which could crash the host OS or severely degrade performance.
+
+Informational
+	•	Cryptography Implementation: The custom implementation of PBKDF2 in NodeSecurity.kt is robust. The iteration count of 120,000 exceeds standard minimums, and salt generation properly uses SecureRandom.
+	•	String Comparison: The emergency console password fallback correctly uses MessageDigest.isEqual, providing constant-time comparison to prevent timing attacks, despite a code comment suggesting otherwise.
+	•	Data Extractor Safety: The TAR archive extraction (ArchiveStreamExtractor.kt) properly utilizes validateArchiveTarget to thoroughly check for .. segments, successfully preventing Zip-Slip path traversal attacks.
+	•	Dependency Posture: An initial survey of package.json reveals a modern web stack (React 18, Vite). Integrating an automated SCA tool (e.g., npm audit or Dependabot) is highly recommended for continuous monitoring, as manual validation is insufficient long-term.
+
+Positive Findings
+	•	Authentication Lifecycle: Session tokens correctly enforce TTL expiry natively during validation within NodeSecurity.kt, ensuring tokens expire server-side regardless of client behavior.
+	•	Directory Resolution: Path validation in folder creation and uploads reliably relies on Android's DocumentFile traversal, neutralizing typical relative path traversal bypasses.
+	•	Secret Hash Storage: The NodeSecurity system intelligently stores the SHA-256 hash of the active session token rather than the plaintext token itself, minimizing impact if the SharedPreferences file is compromised.
+	•	Rate Limiting Context: The /login and /redeem-invite authentication endpoints accurately trace and throttle based on the client IP retrieved from the X-Forwarded-For header rather than the direct proxy IP.
+
+Remediation Priority List
+	1	Critical: Bind Android Ktor server to 127.0.0.1 to stop plain HTTP network leakage. (Effort: 5 minutes)
+	2	Critical: Lock down CORS policy to whitelist strictly required origins. (Effort: 10 minutes)
+	3	Critical: Implement centralized Ktor authorization middleware to replace manual requirePermission checks. (Effort: 1-2 hours)
+	4	High: Secure the relay TURN credentials endpoint to validate the X-Session-Token. (Effort: 30 minutes)
+	5	High: Wrap invite redemption counter logic in a synchronized block to prevent TOCTOU. (Effort: 10 minutes)
+	6	Medium: Transition web console from localStorage to sessionStorage for auth tokens. (Effort: 15 minutes)
+	7	Medium: Remove query parameter token acceptance and migrate all web requests to headers. (Effort: 45 minutes)
+	8	Low: Disable allowFileAccess in Android WebView. (Effort: 2 minutes)
+	9	Low: Add hardcoded upper bounds to upload sizes. (Effort: 10 minutes)

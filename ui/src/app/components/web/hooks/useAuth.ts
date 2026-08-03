@@ -17,7 +17,7 @@ export const useAuth = () => {
       try {
         // In a real app, this would check auth state with your backend
         // For now, we'll simulate checking localStorage or sessionStorage
-        const token = localStorage.getItem("authToken") || sessionStorage.getItem("authToken");
+        const token = sessionStorage.getItem("authToken") || sessionStorage.getItem("authToken");
         if (token) {
           // Decode JWT or call API to get user info
           // This is a simplified version - in reality you'd decode the JWT or call /api/auth/me
@@ -52,7 +52,7 @@ export const useAuth = () => {
           username,
           permissions: ["read", "write", "delete", "share"]
         };
-        localStorage.setItem("authToken", "mock-jwt-token");
+        sessionStorage.setItem("authToken", "mock-jwt-token");
         setUser(userInfo);
         resolve();
       }, 1000);
@@ -60,7 +60,7 @@ export const useAuth = () => {
   };
 
   const logout = () => {
-    localStorage.removeItem("authToken");
+    sessionStorage.removeItem("authToken");
     sessionStorage.removeItem("authToken");
     setUser(null);
     // Redirect to login page

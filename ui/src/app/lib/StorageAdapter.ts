@@ -4,8 +4,8 @@ import { consoleFetch } from "../lib/apiUtils";
 export function getAuthToken(): string {
   return (
     sessionStorage.getItem('node_session_token') ||
-    localStorage.getItem('cloud_storage_token') ||
-    localStorage.getItem('cloud_storage_android_token') ||
+    sessionStorage.getItem("cloud_storage_token") ||
+    sessionStorage.getItem("cloud_storage_android_token") ||
     ''
   );
 }

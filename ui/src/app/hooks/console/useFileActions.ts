@@ -207,7 +207,15 @@ export function useFileActions({
     }
 
     if (buildApiUrl) {
-      const url = buildApiUrl(endpoint);
+        let url = buildApiUrl(endpoint);
+        try {
+          const res = await consoleFetch(`/api/media/token?path=${encodeURIComponent(file.path || file.originalName || file.name)}`);
+          if (res.ok) {
+            const data = await res.json();
+            const char = url.includes("?") ? "&" : "?";
+            url = `${url}${char}token=${data.token}`;
+          }
+        } catch(e) {}
       const a = document.createElement("a");
       a.href = url;
       a.download = `archive-${Date.now()}.zip`;
@@ -225,8 +233,17 @@ export function useFileActions({
         ? `/api/download-folder?path=${encodeURIComponent(file.path || file.originalName || file.name)}`
         : `/api/file-content?path=${encodeURIComponent(file.path || file.originalName || file.name)}&download=true`;
 
-      const triggerRelayDownload = () => {
-        const url = getAuthenticatedUrl(endpoint);
+      const triggerRelayDownload = async () => {
+        let url = getAuthenticatedUrl(endpoint);
+        try {
+          const res = await consoleFetch(`/api/media/token?path=${encodeURIComponent(file.path || file.originalName || file.name)}`);
+          if (res.ok) {
+            const data = await res.json();
+            // Replace the query param or append it
+            const char = url.includes("?") ? "&" : "?";
+            url = `${url}${char}token=${data.token}`;
+          }
+        } catch(e) {}
         const a = document.createElement("a");
         a.href = url;
         a.download = file.isDirectory ? `${file.name}.zip` : file.name;
@@ -256,12 +273,12 @@ export function useFileActions({
         } catch (err) {
           console.error('[Download] P2P failed, falling back to relay:', err);
           toast.warning("P2P download failed, trying relay...");
-          triggerRelayDownload();
+          await triggerRelayDownload();
         }
         return;
       }
 
-      triggerRelayDownload();
+      await triggerRelayDownload();
     },
     [webrtc, isLocalSession, getAuthenticatedUrl]
   );
