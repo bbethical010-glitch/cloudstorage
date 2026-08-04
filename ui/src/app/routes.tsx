@@ -2,6 +2,9 @@ import { createHashRouter, Navigate, useRouteError } from "react-router";
 import { Root } from "./components/Root";
 import { AndroidDashboard } from "./components/android/AndroidDashboard";
 import { AndroidSettings } from "./components/android/AndroidSettings";
+import { AndroidBrowser } from "./components/android/AndroidBrowser";
+import { AndroidOnboarding } from "./components/android/AndroidOnboarding";
+import { WelcomeScreen } from "./components/android/WelcomeScreen";
 import { WebConsole } from "./components/web/WebConsole";
 
 function ErrorBoundary() {
@@ -17,6 +20,10 @@ export const router = createHashRouter([
     errorElement: <ErrorBoundary />,
     children: [
       { index: true, Component: AndroidDashboard },
+      { path: "browser", Component: AndroidBrowser },
+      { path: "settings", Component: AndroidSettings },
+      { path: "onboarding", Component: AndroidOnboarding },
+      { path: "welcome", Component: WelcomeScreen },
       { path: "console", Component: WebConsole },
       { path: "console/:shareCode", Component: WebConsole },
       { path: "console/:shareCode/:subview", Component: WebConsole },
@@ -32,7 +39,6 @@ export const router = createHashRouter([
       { path: "node/:shareCode/:subview", Component: WebConsole },
       { path: "share/:shareCode", Component: WebConsole },
       { path: "share/:shareCode/:subview", Component: WebConsole },
-      { path: "settings", Component: AndroidSettings },
       { path: "*", element: <Navigate to="/" replace /> },
     ],
   },

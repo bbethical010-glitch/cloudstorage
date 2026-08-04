@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Folder, Globe, QrCode, Shield, ShieldAlert } from "lucide-react";
+import { Folder, Globe, QrCode, Shield, ShieldAlert, ChevronRight, Check } from "lucide-react";
 import { Button } from "../ui/button";
 
 const onboardingSteps = [
@@ -63,7 +63,7 @@ export function AndroidOnboarding({ onComplete }: AndroidOnboardingProps) {
     if (currentStep < onboardingSteps.length - 1) {
       setCurrentStep(currentStep + 1);
     } else {
-      if (!hasAcceptedBackup) return; // Prevent completion if not accepted
+      if (!hasAcceptedBackup) return; 
       localStorage.setItem("hasAcceptedBackup", "true");
       handleComplete();
     }
@@ -75,70 +75,83 @@ export function AndroidOnboarding({ onComplete }: AndroidOnboardingProps) {
 
   const step = onboardingSteps[currentStep];
   const Icon = step.icon;
+  const isLast = currentStep === onboardingSteps.length - 1;
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-between p-6">
-      <div className="w-full flex justify-end z-50">
+    <div className="min-h-screen bg-background flex flex-col items-center justify-between p-6 overflow-hidden relative">
+      <div className="absolute inset-0 bg-gradient-to-br from-background via-background to-muted/20 pointer-events-none" />
+      <div className={`absolute top-1/4 -left-32 w-96 h-96 blur-[120px] rounded-full pointer-events-none transition-colors duration-700 ${step.bgColor.replace('/10', '/20')}`} />
+
+      <div className="w-full flex justify-end z-50 pt-4">
         <Button 
           variant="ghost" 
           onClick={handleSkip}
-          className="text-muted-foreground font-mono text-xs tracking-widest hover:text-foreground hover:bg-muted/50"
+          className="text-muted-foreground font-medium hover:text-foreground glass-panel backdrop-blur-md rounded-full px-5 py-2 border border-white/10 dark:border-white/5"
         >
-          SKIP
+          Skip
         </Button>
       </div>
 
-      <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm relative z-10">
+      <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm relative z-10 -mt-10">
         <AnimatePresence mode="wait">
           <motion.div
             key={currentStep}
-            initial={{ opacity: 0, x: 50 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -50 }}
-            transition={{ duration: 0.3 }}
+            initial={{ opacity: 0, scale: 0.95, x: 20 }}
+            animate={{ opacity: 1, scale: 1, x: 0 }}
+            exit={{ opacity: 0, scale: 0.95, x: -20 }}
+            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
             className="w-full text-center"
           >
-            <div className={`inline-flex p-8 rounded-[32px] ${step.bgColor} mb-12 relative`}>
-              <Icon className={`w-16 h-16 ${step.color}`} />
-              <motion.div 
-                className="absolute inset-0 rounded-[32px] bg-foreground/5"
-                animate={{ scale: [1, 1.1, 1], opacity: [0, 0.5, 0] }}
-                transition={{ duration: 3, repeat: Infinity }}
-              />
+            <div className={`w-32 h-32 mx-auto glass-panel backdrop-blur-xl border border-white/20 dark:border-white/10 rounded-[2.5rem] flex items-center justify-center shadow-2xl mb-10 relative overflow-hidden group`}>
+              <div className={`absolute inset-0 ${step.bgColor} group-hover:scale-110 transition-transform duration-500`} />
+              <Icon className={`w-14 h-14 ${step.color} relative z-10 drop-shadow-md`} />
             </div>
 
-            <h2 className="text-3xl font-bold text-foreground mb-4 tracking-tight">
+            <h2 className="text-3xl font-extrabold text-foreground mb-4 tracking-tight">
               {step.title}
             </h2>
-            <p className="text-muted-foreground text-base leading-relaxed px-4">
+            <p className="text-muted-foreground text-lg leading-relaxed px-4 font-medium">
               {step.description}
             </p>
 
             {step.isDisclosure && (
-              <div className="mt-8 mx-4 p-5 bg-destructive/10 border border-destructive/20 rounded-xl text-left">
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input 
-                    type="checkbox" 
-                    className="w-6 h-6 rounded  bg-background text-destructive focus:ring-destructive focus:ring-offset-0"
-                    checked={hasAcceptedBackup}
-                    onChange={(e) => setHasAcceptedBackup(e.target.checked)}
-                  />
-                  <span className="text-base font-medium text-foreground">I understand</span>
+              <motion.div 
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 }}
+                className="mt-10 mx-2 p-5 glass-panel backdrop-blur-lg border border-destructive/20 rounded-3xl text-left shadow-lg shadow-destructive/5"
+              >
+                <label className="flex items-start gap-4 cursor-pointer group">
+                  <div className="relative flex items-center justify-center mt-1">
+                    <input 
+                      type="checkbox" 
+                      className="peer sr-only"
+                      checked={hasAcceptedBackup}
+                      onChange={(e) => setHasAcceptedBackup(e.target.checked)}
+                    />
+                    <div className="w-6 h-6 rounded-md border-2 border-destructive/50 peer-checked:bg-destructive peer-checked:border-destructive transition-all duration-200 flex items-center justify-center group-hover:border-destructive">
+                      <Check className="w-4 h-4 text-destructive-foreground opacity-0 peer-checked:opacity-100 transition-opacity duration-200" strokeWidth={3} />
+                    </div>
+                  </div>
+                  <span className="text-base font-medium text-foreground leading-snug">
+                    I understand that Easy Storage Cloud does not back up my files automatically.
+                  </span>
                 </label>
-              </div>
+              </motion.div>
             )}
           </motion.div>
         </AnimatePresence>
       </div>
 
-      <div className="w-full max-w-sm flex flex-col items-center gap-8 pb-8 z-10">
-        {/* Progress Dots */}
-        <div className="flex gap-3">
+      <div className="w-full max-w-sm flex flex-col items-center gap-8 pb-10 z-10">
+        <div className="flex gap-2.5">
           {onboardingSteps.map((_, i) => (
             <div 
               key={i}
-              className={`h-2 rounded-full transition-all duration-300 ${
-                i === currentStep ? "w-10 bg-primary" : "w-2 bg-muted"
+              className={`h-2 rounded-full transition-all duration-500 ease-[0.16,1,0.3,1] ${
+                i === currentStep 
+                  ? "w-10 bg-foreground shadow-[0_0_10px_rgba(var(--foreground),0.3)]" 
+                  : "w-2 bg-muted-foreground/30 hover:bg-muted-foreground/50"
               }`}
             />
           ))}
@@ -146,10 +159,15 @@ export function AndroidOnboarding({ onComplete }: AndroidOnboardingProps) {
 
         <Button 
           onClick={handleNext}
-          disabled={currentStep === onboardingSteps.length - 1 && !hasAcceptedBackup}
-          className="w-full h-14 bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl text-lg font-bold shadow-xl shadow-primary/20 text-primary-foreground"
+          disabled={isLast && !hasAcceptedBackup}
+          className={`w-full h-16 rounded-full text-lg font-bold group shadow-xl transition-all duration-300 ${
+            isLast
+              ? "bg-foreground hover:bg-foreground/90 text-background shadow-foreground/20 hover:shadow-foreground/30"
+              : "bg-primary hover:bg-primary/90 text-primary-foreground shadow-primary/20 hover:shadow-[0_0_40px_rgba(var(--primary),0.4)]"
+          }`}
         >
-          {currentStep === onboardingSteps.length - 1 ? "Finish" : "Continue"}
+          {isLast ? "Enter Cloud" : "Continue"}
+          {!isLast && <ChevronRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform duration-300" />}
         </Button>
       </div>
     </div>

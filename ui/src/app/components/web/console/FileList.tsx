@@ -74,11 +74,11 @@ export function FileList(props: FileListProps) {
 
   if (viewMode === 'grid') {
     return (
-      <div className="file-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 p-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 p-4">
         {filteredAndSortedFiles.map((file, index) => (
           <div
             key={file.id}
-            className={`file-grid-item relative flex flex-col items-center justify-center p-4 border rounded-lg cursor-pointer transition-colors ${selectedFile?.id === file.id ? "border-primary bg-primary/10" : "border-divider bg-surface"} ${selectedFiles.has(file.id) ? "ring-2 ring-primary" : ""}`}
+            className={`group relative flex flex-col items-center justify-center p-4 border rounded-xl cursor-pointer transition-all duration-300 ${selectedFile?.id === file.id ? "border-primary bg-primary/5 shadow-md shadow-primary/10" : "border-border bg-glass backdrop-blur-md hover:bg-surface-hover hover:shadow-md"} ${selectedFiles.has(file.id) ? "ring-2 ring-primary ring-offset-1 ring-offset-background" : ""}`}
             onClick={(e) => {
               if (e.ctrlKey || e.metaKey) {
                 toggleSelection(e, file.id, index);
@@ -92,7 +92,7 @@ export function FileList(props: FileListProps) {
             <div style={{ position: "absolute", top: 8, right: 8, zIndex: 10 }}>
               <input
                 type="checkbox"
-                className="h-4 w-4 rounded border-charcoal-ink bg-frost-white"
+                className="h-4 w-4 rounded border-border bg-surface text-primary focus:ring-primary"
                 checked={selectedFiles.has(file.id)}
                 onChange={(e) => {
                   const fakeEvent = {
@@ -106,11 +106,11 @@ export function FileList(props: FileListProps) {
                 onClick={(e) => e.stopPropagation()}
               />
             </div>
-            <div className="file-grid-icon mb-2">
-              {file.isDirectory ? <AnimatedFolder size="large" /> : getFileIcon(file.name, file.isDirectory, "w-10 h-10")}
+            <div className="mb-3 transition-transform duration-300 group-hover:scale-110">
+              {file.isDirectory ? <AnimatedFolder size="large" /> : getFileIcon(file.name, file.isDirectory, "w-12 h-12")}
             </div>
-            <span className="file-grid-name text-sm font-medium text-center truncate w-full">{file.name}</span>
-            <span className="file-grid-meta text-xs text-muted-foreground mt-1">{file.isDirectory ? "—" : formatSize(file.size)}</span>
+            <span className="text-sm font-medium text-center truncate w-full text-foreground">{file.name}</span>
+            <span className="text-xs text-muted-foreground mt-1 font-mono">{file.isDirectory ? "—" : formatSize(file.size)}</span>
           </div>
         ))}
       </div>
@@ -118,19 +118,18 @@ export function FileList(props: FileListProps) {
   }
 
   return (
-    <div className="table-container rounded-md border border-charcoal-ink bg-frost-white/50 overflow-hidden shadow-[var(--color-charcoal-ink)_-6px_6px_0px_0px]">
+    <div className="glass-panel overflow-hidden">
       <table className="file-table w-full">
         <thead>
-          <tr style={{ borderBottom: "1px solid var(--color-charcoal-ink)" }}>
+          <tr className="border-b border-border bg-surface/30">
             <th
-              className="col-name p-2 text-left"
-              style={{ fontSize: "11px", letterSpacing: "0.12em", color: "var(--color-charcoal-ink)", fontFamily: "JetBrains Mono, monospace", textTransform: "uppercase", fontWeight: 400 }}
+              className="p-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider cursor-pointer hover:text-foreground transition-colors"
               onClick={() => toggleSort("name")}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <div className="flex items-center gap-3">
                 <input
                   type="checkbox"
-                  className="h-3 w-3 rounded border-charcoal-ink bg-frost-white"
+                  className="h-3.5 w-3.5 rounded border-border bg-surface text-primary focus:ring-primary"
                   checked={selectedFiles.size > 0 && filteredAndSortedFiles.every(f => selectedFiles.has(f.id))}
                   onChange={(e) => {
                     if (e.target.checked) {
@@ -145,15 +144,13 @@ export function FileList(props: FileListProps) {
               </div>
             </th>
             <th
-              className="col-size p-2"
-              style={{ fontSize: "11px", letterSpacing: "0.12em", color: "var(--color-charcoal-ink)", fontFamily: "JetBrains Mono, monospace", textTransform: "uppercase", fontWeight: 400 }}
+              className="p-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider cursor-pointer hover:text-foreground transition-colors"
               onClick={() => toggleSort("size")}
             >
               SIZE {sortField === "size" && (sortDirection === "asc" ? "↑" : "↓")}
             </th>
             <th
-              className="col-modified p-2"
-              style={{ fontSize: "11px", letterSpacing: "0.12em", color: "var(--color-charcoal-ink)", fontFamily: "JetBrains Mono, monospace", textTransform: "uppercase", fontWeight: 400 }}
+              className="p-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider cursor-pointer hover:text-foreground transition-colors"
               onClick={() => toggleSort("lastModified")}
             >
               MODIFIED {sortField === "lastModified" && (sortDirection === "asc" ? "↑" : "↓")}
@@ -168,7 +165,7 @@ export function FileList(props: FileListProps) {
             return (
               <tr
                 key={file.id}
-                className={`file-row border-b border-divider hover:bg-muted/30 cursor-pointer ${selectedFile?.id === file.id ? "bg-primary/5" : ""} ${selectedFiles.has(file.id) ? "bg-primary/10" : ""} ${isPreviewable ? "cursor-zoom-in" : ""}`}
+                className={`group border-b border-border hover:bg-surface-hover cursor-pointer transition-colors ${selectedFile?.id === file.id ? "bg-primary/5" : ""} ${selectedFiles.has(file.id) ? "bg-primary/10" : ""} ${isPreviewable ? "cursor-zoom-in" : ""}`}
                 onClick={(e) => {
                   if (e.ctrlKey || e.metaKey) {
                     toggleSelection(e, file.id, index);
@@ -183,12 +180,13 @@ export function FileList(props: FileListProps) {
                   else setSelectedFile(file);
                 }}
               >
-                <td className="col-name p-2">
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <td className="p-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3">
                       <input
                         type="checkbox"
-                        className="h-3 w-3 rounded border-charcoal-ink bg-frost-white"
+                        className="h-3.5 w-3.5 rounded border-border bg-surface text-primary focus:ring-primary opacity-0 group-hover:opacity-100 transition-opacity"
+                        style={{ opacity: selectedFiles.has(file.id) ? 1 : undefined }}
                         checked={selectedFiles.has(file.id)}
                         onChange={(e) => {
                           const fakeEvent = {
@@ -201,45 +199,45 @@ export function FileList(props: FileListProps) {
                         }}
                         onClick={(e) => e.stopPropagation()}
                       />
-                      <div className={`file-icon-wrap ${file.isDirectory ? "folder-icon" : ""}`}>
-                        {file.isDirectory ? <AnimatedFolder size="small" /> : getFileIcon(file.name, file.isDirectory, "w-4 h-4")}
+                      <div className="flex-shrink-0">
+                        {file.isDirectory ? <AnimatedFolder size="small" /> : getFileIcon(file.name, file.isDirectory, "w-5 h-5")}
                       </div>
                     </div>
-                    <span style={{ fontSize: "13px", color: "var(--color-charcoal-ink)", flex: 1 }}>{file.name}</span>
-                    <span className={`file-type-badge ${getFileBadgeCategory(file)} ml-2 text-xs text-muted-foreground`}>{getFileKindLabel(file)}</span>
+                    <span className="text-sm font-medium text-foreground truncate max-w-[200px] md:max-w-xs">{file.name}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wider ${getFileBadgeCategory(file)} hidden sm:inline-block`}>{getFileKindLabel(file)}</span>
                     
-                    <div className="row-actions flex gap-1 ml-auto">
+                    <div className="flex gap-1 ml-auto opacity-0 group-hover:opacity-100 transition-opacity">
                       <button
-                        className="p-1 rounded hover:bg-charcoal-ink/10 transition-colors"
+                        className="p-1.5 rounded-md hover:bg-surface transition-colors text-muted-foreground hover:text-primary"
                         title={file.isDirectory ? "Download folder as ZIP" : "Download file"}
                         onClick={(e: React.MouseEvent) => {
                           e.stopPropagation();
                           handleDownload(file);
                         }}
                       >
-                        <Download className="w-3.5 h-3.5 text-[var(--color-sky-crayon)]" />
+                        <Download className="w-4 h-4" />
                       </button>
                       {canDelete && (
                         <button
-                          className="p-1 rounded hover:bg-charcoal-ink/10 transition-colors"
+                          className="p-1.5 rounded-md hover:bg-destructive/10 transition-colors text-muted-foreground hover:text-destructive"
                           title={file.isDirectory ? "Delete folder" : "Delete file"}
                           onClick={(e: React.MouseEvent) => {
                             e.stopPropagation();
                             setDeleteCandidate(file);
                           }}
                         >
-                          <Trash2 className="w-3.5 h-3.5 text-[var(--color-coral-sketch)]" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       )}
                     </div>
 
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild onClick={(e: React.MouseEvent) => e.stopPropagation()}>
-                        <button className="p-1 rounded hover:bg-charcoal-ink/10 transition-colors" style={{ marginLeft: 4 }}>
-                          <MoreVertical className="w-3.5 h-3.5 text-[var(--color-pencil-gray)]" />
+                        <button className="p-1.5 rounded-md hover:bg-surface transition-colors ml-1 text-muted-foreground hover:text-foreground">
+                          <MoreVertical className="w-4 h-4" />
                         </button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="bg-frost-white border-charcoal-ink text-charcoal-ink w-52" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
+                      <DropdownMenuContent align="end" className="bg-glass border-border text-foreground w-48 shadow-lg backdrop-blur-md" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                         <DropdownMenuItem className="gap-2 text-xs" onClick={(e: React.MouseEvent) => { e.stopPropagation(); setSelectedFile(file); }}>
                           <Eye className="w-3.5 h-3.5" /> Preview
                         </DropdownMenuItem>
@@ -263,9 +261,9 @@ export function FileList(props: FileListProps) {
                             }}>
                             <Move className="w-3.5 h-3.5" /> Move
                             </DropdownMenuItem>
-                            <DropdownMenuSeparator className="bg-charcoal-ink" />
+                            <DropdownMenuSeparator className="bg-border" />
                             <DropdownMenuItem
-                              className="gap-2 text-xs text-[var(--color-coral-sketch)]"
+                              className="gap-2 text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
                               onClick={(e: React.MouseEvent) => {
                                 e.stopPropagation();
                                 setDeleteCandidate(file);
@@ -280,8 +278,8 @@ export function FileList(props: FileListProps) {
                     </DropdownMenu>
                   </div>
                 </td>
-                <td className="col-size p-2">{file.isDirectory ? "—" : formatSize(file.size)}</td>
-                <td className="col-modified p-2">{formatDate(file.lastModified)}</td>
+                <td className="p-3 text-sm text-muted-foreground font-mono">{file.isDirectory ? "—" : formatSize(file.size)}</td>
+                <td className="p-3 text-sm text-muted-foreground">{formatDate(file.lastModified)}</td>
               </tr>
             );
           })}

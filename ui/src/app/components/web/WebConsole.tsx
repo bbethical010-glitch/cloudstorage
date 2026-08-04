@@ -830,20 +830,50 @@ const FileBrowserInterface: React.FC<{
         </div>
       </div>
 
-      {/* Upload controls */}
-      <div className="flex flex-wrap gap-2 mb-4">
+      {/* Action Bar */}
+      <div className="flex flex-wrap items-center gap-3 mb-6 bg-surface p-3 rounded-xl border border-glass-border shadow-sm">
         <button
           onClick={() => fileInputRef.current?.click()}
-          className="btn btn-ghost hover:bg-primary/10"
+          className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg font-medium text-sm hover:bg-primary/90 transition-colors shadow-sm"
         >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
           Upload Files
         </button>
         <button
           onClick={() => dirInputRef.current?.click()}
-          className="btn btn-ghost hover:bg-primary/10"
+          className="flex items-center gap-2 px-4 py-2 bg-surface-hover text-foreground border border-border rounded-lg font-medium text-sm hover:bg-surface transition-colors"
         >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
           Upload Folder
         </button>
+        <div className="h-6 w-px bg-glass-border mx-1"></div>
+        <div className="flex-1 min-w-[200px] flex items-center gap-2">
+          <div className="relative flex-1">
+            <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
+            <input
+              className="w-full bg-surface border border-border focus:border-primary rounded-lg pl-9 pr-4 py-2 text-sm outline-none transition-all"
+              placeholder="New folder name…"
+              value={newFolderName}
+              onChange={(e) => setNewFolderName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") handleCreateFolder(); }}
+            />
+          </div>
+          <button
+            onClick={handleCreateFolder}
+            disabled={!newFolderName.trim()}
+            className="px-4 py-2 bg-surface-hover text-foreground border border-border rounded-lg font-medium text-sm hover:bg-surface transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Create
+          </button>
+        </div>
+        <button
+          onClick={() => loadFiles(path)}
+          className="p-2 text-muted-foreground hover:text-foreground hover:bg-surface rounded-lg transition-colors ml-auto"
+          title="Refresh"
+        >
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+        </button>
+        
         <input
           ref={fileInputRef}
           type="file"
@@ -859,34 +889,6 @@ const FileBrowserInterface: React.FC<{
           className="hidden"
           onChange={handleUploadFiles}
         />
-        {uploadPct !== null && (
-          <span className="text-sm text-muted">
-            Uploading {uploadName}…
-          </span>
-        )}
-        <button
-          onClick={() => loadFiles(path)}
-          className="btn btn-ghost hover:bg-primary/10"
-        >
-          Refresh
-        </button>
-      </div>
-
-      {/* Create folder */}
-      <div className="flex gap-2 mb-4">
-        <input
-          className="flex-1 input input-bordered w-full"
-          placeholder="New folder name…"
-          value={newFolderName}
-          onChange={(e) => setNewFolderName(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") handleCreateFolder(); }}
-        />
-        <button
-          onClick={handleCreateFolder}
-          className="btn btn-primary"
-        >
-          Create Folder
-        </button>
       </div>
 
       {error && (
@@ -901,92 +903,109 @@ const FileBrowserInterface: React.FC<{
       )}
 
       {/* File table */}
-      <div className="overflow-x-auto">
-        <table className="table w-full">
+      <div className="glass-panel overflow-x-auto rounded-xl shadow-sm mb-6">
+        <table className="w-full text-left border-collapse">
           <thead>
-            <tr>
-              <th>Name</th>
-              <th>Type</th>
-              <th>Size</th>
-              <th>Modified</th>
-              <th>Actions</th>
+            <tr className="bg-surface-hover border-b border-glass-border">
+              <th className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Name</th>
+              <th className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden sm:table-cell">Type</th>
+              <th className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Size</th>
+              <th className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Modified</th>
+              <th className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
             {path !== "/" && (
-              <tr>
-                <td colSpan={5}>
-                  <a
-                    href="#"
+              <tr className="border-b border-glass-border hover:bg-surface-hover/50 transition-colors">
+                <td colSpan={5} className="py-2 px-4">
+                  <button
                     onClick={(e) => { e.preventDefault(); const parent = path.substring(0, path.lastIndexOf("/")) || "/"; navigate(parent); }}
-                    className="text-primary hover:underline"
+                    className="flex items-center gap-2 text-primary hover:text-primary/80 transition-colors font-medium text-sm"
                   >
-                    .. (up)
-                  </a>
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 17l-5-5m0 0l5-5m-5 5h12" /></svg>
+                    Back (up)
+                  </button>
                 </td>
               </tr>
             )}
             {files.length === 0 && !loading && (
               <tr>
-                <td colSpan={5} className="text-center py-4 text-muted">
-                  Empty directory
+                <td colSpan={5} className="text-center py-12 text-muted-foreground bg-surface/30">
+                  <div className="flex flex-col items-center justify-center">
+                    <svg className="w-12 h-12 text-muted-foreground/30 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" /></svg>
+                    <span>This folder is empty</span>
+                  </div>
                 </td>
               </tr>
             )}
             {files.map((file) => (
-              <tr key={file.path}>
-                <td>
+              <tr key={file.path} className="border-b border-glass-border/50 hover:bg-surface-hover transition-colors group">
+                <td className="py-3 px-4">
                   {file.isDirectory ? (
-                    <a
-                      href="#"
+                    <button
                       onClick={(e) => { e.preventDefault(); navigate(cleanPath(file.path)); }}
-                      className="text-primary hover:underline"
+                      className="flex items-center gap-3 text-foreground hover:text-primary transition-colors text-sm font-medium w-full text-left"
                     >
-                      📁 {file.name}
-                    </a>
+                      <svg className="w-5 h-5 text-accent shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" /></svg>
+                      <span className="truncate">{file.name}</span>
+                    </button>
                   ) : (
-                    <span>📄 {file.name}</span>
+                    <div className="flex items-center gap-3 text-sm font-medium text-foreground">
+                      <svg className="w-5 h-5 text-muted-foreground shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                      <span className="truncate">{file.name}</span>
+                    </div>
                   )}
                 </td>
-                <td>{file.isDirectory ? "folder" : (file.mimeType || "file")}</td>
-                <td>{file.isDirectory ? "—" : formatBytes(file.size)}</td>
-                <td>{formatDate(file.modifiedAt)}</td>
-                <td className="flex gap-2">
-                  {!file.isDirectory && (
-                    <>
-                      <button
-                        onClick={() => handleDownload(file)}
-                        className="btn btn-sm btn-ghost hover:bg-primary/10"
-                      >
-                        Download
-                      </button>
-                      <button
-                        onClick={() => handlePreview(file)}
-                        className="btn btn-sm btn-ghost hover:bg-primary/10"
-                      >
-                        Preview
-                      </button>
-                    </>
-                  )}
-                  <button
-                    onClick={() => { setRenaming(file); setRenameTo(file.name); }}
-                    className="btn btn-sm btn-ghost hover:bg-primary/10"
-                  >
-                    Rename
-                  </button>
-                  <button
-                    onClick={() => handleDelete(file)}
-                    className="btn btn-sm btn-destructive hover:bg-destructive/10"
-                  >
-                    Delete
-                  </button>
+                <td className="py-3 px-4 text-sm text-muted-foreground hidden sm:table-cell">
+                  {file.isDirectory ? <span className="px-2 py-0.5 rounded-full bg-surface text-[10px] font-semibold tracking-wider border border-border">DIR</span> : <span className="px-2 py-0.5 rounded-full bg-primary/10 text-[10px] font-semibold tracking-wider text-primary border border-primary/20 truncate max-w-[100px] inline-block">{file.mimeType || "FILE"}</span>}
+                </td>
+                <td className="py-3 px-4 text-sm font-mono text-muted-foreground">{file.isDirectory ? "—" : formatBytes(file.size)}</td>
+                <td className="py-3 px-4 text-sm text-muted-foreground hidden md:table-cell">{formatDate(file.modifiedAt)}</td>
+                <td className="py-2 px-4 text-right">
+                  <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    {!file.isDirectory && (
+                      <>
+                        <button
+                          onClick={() => handleDownload(file)}
+                          className="p-1.5 rounded-md text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                          title="Download"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                        </button>
+                        <button
+                          onClick={() => handlePreview(file)}
+                          className="p-1.5 rounded-md text-muted-foreground hover:text-accent hover:bg-accent/10 transition-colors"
+                          title="Preview"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                        </button>
+                      </>
+                    )}
+                    <button
+                      onClick={() => { setRenaming(file); setRenameTo(file.name); }}
+                      className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface transition-colors"
+                      title="Rename"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                    </button>
+                    <button
+                      onClick={() => handleDelete(file)}
+                      className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                      title="Delete"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
             {hasMore && (
               <tr ref={lastElementRef}>
-                <td colSpan={5} className="text-center py-4 text-muted">
-                  Loading more...
+                <td colSpan={5} className="text-center py-6 text-muted-foreground">
+                  <div className="flex items-center justify-center gap-2">
+                    <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
+                    <span>Loading more...</span>
+                  </div>
                 </td>
               </tr>
             )}
@@ -1098,8 +1117,8 @@ const ConnectedUsersPanel: React.FC<{ baseUrl: string }> = ({ baseUrl }) => {
   };
 
   return (
-    <div className="flex h-1/2 flex-col overflow-hidden border-b border-divider">
-      <div className="flex items-center px-4 py-2 border-b border-divider shrink-0">
+    <div className="flex h-1/2 flex-col overflow-hidden glass-panel mb-4 mx-4">
+      <div className="flex items-center px-4 py-3 border-b border-glass-border bg-surface-hover shrink-0">
         <h3 className="text-sm font-medium text-muted-foreground">
           Connected Users ({peers.length})
         </h3>
@@ -1169,8 +1188,8 @@ const ActivityFeedPanel: React.FC<{ baseUrl: string }> = ({ baseUrl }) => {
   };
 
   return (
-    <div className="flex h-1/2 flex-col overflow-hidden">
-      <div className="flex items-center px-4 py-2 border-b border-divider shrink-0">
+    <div className="flex h-1/2 flex-col overflow-hidden glass-panel mx-4 mb-4">
+      <div className="flex items-center px-4 py-3 border-b border-glass-border bg-surface-hover shrink-0">
         <h3 className="text-sm font-medium text-muted-foreground">
           Activity Feed
         </h3>
@@ -1240,23 +1259,35 @@ const WebConsoleMain: React.FC<{
   };
 
   return (
-    <div className="flex h-screen w-full flex-col bg-background text-foreground">
-      <header className="flex h-14 items-center justify-between border-b border-divider px-4 bg-surface">
-         <div className="flex items-center gap-2">
-           <h1 className="font-semibold text-lg">Easy Storage Cloud</h1>
-           <span className="text-xs px-2 py-0.5 rounded bg-primary/10 text-primary font-mono tracking-wider">NODE: {nodeId}</span>
+    <div className="flex h-screen w-full flex-col bg-background text-foreground bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/5 via-background to-background">
+      <header className="glass-header flex h-16 items-center justify-between px-6 z-10">
+         <div className="flex items-center gap-3">
+           <div className="bg-primary/10 p-1.5 rounded-lg border border-primary/20 shadow-sm">
+             <svg className="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" /></svg>
+           </div>
+           <h1 className="font-bold text-lg tracking-tight hidden sm:block text-foreground">Easy Storage Cloud</h1>
+           <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-hover border border-glass-border font-mono tracking-widest uppercase ml-2 text-muted-foreground shadow-sm">NODE: {nodeId}</span>
          </div>
-         <div className="flex items-center gap-4 text-sm">
+         <div className="flex items-center gap-5 text-sm">
            {storage && (
-             <span className="text-muted-foreground hidden sm:inline-block">
-               {storage.free} GB free of {storage.total} GB
-             </span>
+             <div className="hidden md:flex items-center gap-2">
+                <div className="w-24 h-1.5 bg-muted rounded-full overflow-hidden">
+                  <div className="h-full bg-accent transition-all" style={{ width: `${storage.total ? (storage.used || 0) / storage.total * 100 : 0}%` }} />
+                </div>
+                <span className="text-muted-foreground text-xs font-medium">
+                  {storage.free} GB free
+                </span>
+             </div>
            )}
-           <span className="font-medium text-foreground">{userInfo?.username}</span>
-           <button onClick={handleLogout} className="text-primary hover:underline transition-all">Logout</button>
+           <div className="h-4 w-px bg-glass-border hidden sm:block"></div>
+           <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-surface-hover border border-glass-border shadow-sm">
+             <div className="w-2 h-2 rounded-full bg-primary animate-pulse"></div>
+             <span className="font-semibold text-xs">{userInfo?.username}</span>
+           </div>
+           <button onClick={handleLogout} className="text-muted-foreground hover:text-destructive text-sm font-medium transition-colors">Logout</button>
          </div>
       </header>
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 overflow-hidden pt-4 pb-0">
         <div className="flex-1 overflow-hidden flex flex-col">
           <FileBrowserInterface
             baseUrl={baseUrl}
@@ -1266,13 +1297,16 @@ const WebConsoleMain: React.FC<{
         </div>
 
         {/* Side Panels */}
-        <div className="flex-shrink-0 border-l border-divider w-[280px] flex flex-col h-full bg-surface/50">
+        <div className="flex-shrink-0 w-[300px] flex flex-col h-full overflow-hidden">
           {activeTransferPct !== null && (
-            <div className="p-2 border-b border-divider shrink-0">
-              <div className="flex items-center gap-2 text-xs px-2 py-2 bg-primary/10 rounded border border-primary/20">
-                <span className="text-primary font-bold tracking-wider uppercase shrink-0">Active</span>
-                <span className="truncate flex-1" title={activeTransferName}>{activeTransferName}</span>
-                <span className="shrink-0 font-mono font-medium">{activeTransferPct}%</span>
+            <div className="px-4 mb-4 shrink-0">
+              <div className="glass-panel p-3 border-l-2 border-l-primary flex items-center gap-3 relative overflow-hidden group">
+                <div className="absolute top-0 left-0 h-full bg-primary/10 transition-all duration-300" style={{ width: `${activeTransferPct}%` }}></div>
+                <div className="relative flex-1 flex flex-col min-w-0">
+                  <span className="text-[10px] font-bold text-primary tracking-wider uppercase mb-0.5">Active Transfer</span>
+                  <span className="text-sm font-medium truncate w-full text-foreground" title={activeTransferName}>{activeTransferName}</span>
+                </div>
+                <span className="relative text-xs font-mono font-bold bg-background/50 px-2 py-1 rounded-md">{activeTransferPct}%</span>
               </div>
             </div>
           )}

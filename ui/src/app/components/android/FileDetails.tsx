@@ -36,7 +36,7 @@ export function FileDetails({ file, onClose, onDownload, onShare, onDelete }: Fi
     if (['mp3', 'wav', 'flac'].includes(ext))
       return <Music className="w-16 h-16 text-pink-400" />;
     
-    return <FileText className="w-16 h-16 text-[#9CA3AF]" />;
+    return <FileText className="w-16 h-16 text-muted-foreground" />;
   };
 
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
@@ -68,7 +68,7 @@ export function FileDetails({ file, onClose, onDownload, onShare, onDelete }: Fi
     }
 
     return (
-      <div className="flex flex-col items-center justify-center w-full h-48 text-[#9CA3AF]">
+      <div className="flex flex-col items-center justify-center w-full h-48 text-muted-foreground">
          {getFileIconLarge(file)}
          <span className="text-xs font-bold mt-4 text-center tracking-widest uppercase">Preview Unavailable</span>
       </div>
@@ -83,18 +83,18 @@ export function FileDetails({ file, onClose, onDownload, onShare, onDelete }: Fi
       transition={{ type: "spring", damping: 25, stiffness: 200 }}
       className="fixed inset-0 z-[60] flex items-end justify-center"
     >
-      <div className="absolute inset-0 bg-[var(--surface-frost-white)]/80 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 glass-panel backdrop-blur-md/80 backdrop-blur-sm" onClick={onClose} />
       
-      <Card className="w-full max-w-lg bg-[var(--surface-frost-white)] border-[#374151] rounded-t-[2.5rem] p-8 shadow-2xl relative z-10 max-h-[90vh] overflow-y-auto">
+      <Card className="w-full max-w-lg glass-panel backdrop-blur-md border-white/10 dark:border-white/5 rounded-t-[2.5rem] p-8 shadow-2xl relative z-10 max-h-[90vh] overflow-y-auto">
         <div className="flex justify-between items-start mb-8">
-          <div className="w-12 h-1.5 bg-[#1F2937] rounded-full absolute top-4 left-1/2 -translate-x-1/2" />
+          <div className="w-12 h-1.5 bg-secondary rounded-full absolute top-4 left-1/2 -translate-x-1/2" />
           <div className="flex items-center gap-4 min-w-0 pr-4">
-            <div className="w-12 h-12 rounded-xl bg-[var(--surface-frost-white)] border border-[#374151] flex items-center justify-center shrink-0">
-              <FileText className="w-6 h-6 text-[#9CA3AF]" />
+            <div className="w-12 h-12 rounded-xl glass-panel backdrop-blur-md border border-white/10 dark:border-white/5 flex items-center justify-center shrink-0">
+              <FileText className="w-6 h-6 text-muted-foreground" />
             </div>
             <div className="min-w-0 flex-1">
               <h2 className="text-xl font-bold truncate">{file.name}</h2>
-              <p className="text-xs text-[#9CA3AF] uppercase tracking-widest font-mono mt-1 truncate">
+              <p className="text-xs text-muted-foreground uppercase tracking-widest font-mono mt-1 truncate">
                 {file.size} • {file.type}
               </p>
             </div>
@@ -103,30 +103,30 @@ export function FileDetails({ file, onClose, onDownload, onShare, onDelete }: Fi
             variant="ghost" 
             size="icon" 
             onClick={onClose}
-            className="rounded-full bg-[#1F2937] hover:bg-[#374151] shrink-0"
+            className="rounded-full bg-secondary hover:bg-secondary/80 shrink-0"
           >
-            <X className="w-5 h-5 text-[#E5E7EB]" />
+            <X className="w-5 h-5 text-foreground" />
           </Button>
         </div>
 
         {/* Media Preview Container */}
         {file.type !== "Folder" && (
-          <div className="w-full mb-6 bg-[var(--surface-frost-white)] rounded-[1.5rem] border border-[#374151] overflow-hidden flex items-center justify-center min-h-[220px] relative mt-2 group">
+          <div className="w-full mb-6 glass-panel backdrop-blur-md rounded-[1.5rem] border border-white/10 dark:border-white/5 overflow-hidden flex items-center justify-center min-h-[220px] relative mt-2 group">
              {renderPreview()}
           </div>
         )}
 
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4">
-             <div className="p-4 bg-[var(--surface-frost-white)]/50 border border-[#374151]/50 rounded-2xl">
-               <div className="flex items-center gap-2 text-[#9CA3AF] mb-1">
+             <div className="p-4 glass-panel backdrop-blur-md/50 border border-white/10 dark:border-white/5/50 rounded-2xl">
+               <div className="flex items-center gap-2 text-muted-foreground mb-1">
                  <Calendar className="w-3.5 h-3.5" />
                  <span className="text-[10px] font-bold uppercase tracking-wider">Modified</span>
                </div>
                <p className="text-sm font-medium">{file.modified || "Recently"}</p>
              </div>
-             <div className="p-4 bg-[var(--surface-frost-white)]/50 border border-[#374151]/50 rounded-2xl">
-               <div className="flex items-center gap-2 text-[#9CA3AF] mb-1">
+             <div className="p-4 glass-panel backdrop-blur-md/50 border border-white/10 dark:border-white/5/50 rounded-2xl">
+               <div className="flex items-center gap-2 text-muted-foreground mb-1">
                  <Database className="w-3.5 h-3.5" />
                  <span className="text-[10px] font-bold uppercase tracking-wider">Source</span>
                </div>
@@ -134,12 +134,12 @@ export function FileDetails({ file, onClose, onDownload, onShare, onDelete }: Fi
              </div>
           </div>
 
-          <Separator className="bg-[#1F2937]" />
+          <Separator className="bg-secondary" />
 
           <div className="space-y-3">
              <Button 
                onClick={onDownload}
-               className="w-full h-14 bg-[#6fc2ff] hover:bg-[#1d4ed8] rounded-2xl text-lg font-bold flex gap-3"
+               className="w-full h-14 bg-primary hover:bg-[#1d4ed8] rounded-2xl text-lg font-bold flex gap-3"
              >
                <Download className="w-5 h-5" />
                Download File
@@ -148,7 +148,7 @@ export function FileDetails({ file, onClose, onDownload, onShare, onDelete }: Fi
                 <Button 
                   onClick={onShare}
                   variant="outline"
-                  className="h-14 border-[#374151] bg-[var(--surface-frost-white)] rounded-2xl font-bold flex gap-2 hover:bg-[#1F2937]"
+                  className="h-14 border-white/10 dark:border-white/5 glass-panel backdrop-blur-md rounded-2xl font-bold flex gap-2 hover:bg-secondary"
                 >
                   <Share2 className="w-4 h-4 text-[#A855F7]" />
                   Share
@@ -156,7 +156,7 @@ export function FileDetails({ file, onClose, onDownload, onShare, onDelete }: Fi
                 <Button 
                   onClick={onDelete}
                   variant="outline"
-                  className="h-14 border-[#374151] bg-[var(--surface-frost-white)] rounded-2xl font-bold flex gap-2 hover:bg-[#1F2937] text-red-500 hover:text-red-400"
+                  className="h-14 border-white/10 dark:border-white/5 glass-panel backdrop-blur-md rounded-2xl font-bold flex gap-2 hover:bg-secondary text-destructive hover:text-red-400"
                 >
                   <Trash2 className="w-4 h-4" />
                   Delete
@@ -165,7 +165,7 @@ export function FileDetails({ file, onClose, onDownload, onShare, onDelete }: Fi
           </div>
 
           <div className="pt-4 flex justify-center">
-             <button className="flex items-center gap-2 text-[10px] font-bold text-[#9CA3AF] hover:text-[#E5E7EB] uppercase tracking-[0.2em] transition-colors">
+             <button className="flex items-center gap-2 text-[10px] font-bold text-muted-foreground hover:text-foreground uppercase tracking-[0.2em] transition-colors">
                <Info className="w-3.5 h-3.5" />
                Raw Metadata
              </button>

@@ -173,7 +173,7 @@ export function AndroidSettings() {
         {/* Global Gateway Card */}
         <section className="space-y-3">
           <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest px-1">Global Connectivity</h3>
-          <Card className="glass-panel  p-5 shadow-md">
+          <Card className="glass-panel backdrop-blur-md border border-white/10 dark:border-white/5 glass-panel  p-5 shadow-md">
             <div className="flex items-center gap-4 mb-4">
               <div className="w-12 h-12 rounded-xl bg-accent/10 flex items-center justify-center text-accent border border-accent/20">
                 <Globe className="w-6 h-6" />
@@ -230,7 +230,7 @@ export function AndroidSettings() {
         {/* Security Center: Public Access */}
         <section className="space-y-3">
           <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest px-1">Security Center</h3>
-          <Card className="glass-panel  p-5 shadow-md">
+          <Card className="glass-panel backdrop-blur-md border border-white/10 dark:border-white/5 glass-panel  p-5 shadow-md">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-4">
                 <div className={`w-12 h-12 rounded-xl flex items-center justify-center border ${guestAccessEnabled ? 'bg-warning/10 text-warning border-warning/20' : 'bg-muted/50 text-muted-foreground '}`}>
@@ -271,7 +271,7 @@ export function AndroidSettings() {
         {sections.map((section: SettingsSection, idx) => (
           <section key={idx} className="space-y-3">
             <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest px-1">{section.title}</h3>
-            <Card className="glass-panel  overflow-hidden shadow-md">
+            <Card className="glass-panel backdrop-blur-md border border-white/10 dark:border-white/5 glass-panel  overflow-hidden shadow-md">
               <div className="divide-y divide-border">
                 {section.items.map((item: SettingsItem, i) => (
                   <button 

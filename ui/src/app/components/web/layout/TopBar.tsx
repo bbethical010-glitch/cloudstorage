@@ -35,93 +35,110 @@ export function TopBar({
   const getNodeStatusStyle = () => {
     switch (nodeStatus.className) {
       case 'is-online':
-        return { backgroundColor: 'var(--color-mint-sketch)', color: 'var(--color-mint-sketch)' };
+        return 'bg-green-500/10 text-green-600 border-green-500/20';
       case 'is-offline':
-        return { backgroundColor: 'var(--color-coral-sketch)/20', color: 'var(--color-coral-sketch)' };
+        return 'bg-destructive/10 text-destructive border-destructive/20';
       case 'is-relay':
-        return { backgroundColor: 'var(--color-duck-bill-orange)', color: 'var(--color-duck-bill-orange)' };
+        return 'bg-orange-500/10 text-orange-600 border-orange-500/20';
       default:
-        return { backgroundColor: 'var(--color-chalk-gray)', color: 'var(--color-charcoal-ink)' };
+        return 'bg-muted text-muted-foreground border-border';
+    }
+  };
+
+  const getStatusDotStyle = () => {
+    switch (nodeStatus.className) {
+      case 'is-online': return 'bg-green-500';
+      case 'is-offline': return 'bg-destructive';
+      case 'is-relay': return 'bg-orange-500';
+      default: return 'bg-muted-foreground';
     }
   };
 
   return (
-      <header className="topbar">
-        <div className="topbar-logo-section">
-          <button className="mobile-menu-btn md:hidden" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}>
-            <Menu className="w-5 h-5" />
-          </button>
-          <button className="mobile-menu-btn hidden md:flex" onClick={() => {
+    <header className="glass-header flex items-center justify-between px-4 py-3 sticky top-0 z-40 w-full h-16">
+      <div className="flex items-center gap-4 flex-1">
+        <button 
+          className="md:hidden p-2 rounded-md hover:bg-surface-hover text-foreground transition-colors" 
+          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+        <button 
+          className="hidden md:flex p-2 rounded-md hover:bg-surface-hover text-foreground transition-colors" 
+          onClick={() => {
             const panel = sidebarPanelRef.current;
             if (panel) {
               if (panel.isExpanded()) panel.collapse();
               else panel.expand();
             }
-          }}>
-            <Menu className="w-5 h-5" />
-          </button>
-          <div className="topbar-logo">
-            <Cloud className="w-[18px] h-[18px] text-[var(--color-charcoal-ink)]" />
+          }}
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+        
+        <div className="flex items-center gap-2 px-2">
+          <div className="bg-primary/10 p-1.5 rounded-lg">
+            <Cloud className="w-5 h-5 text-primary" />
           </div>
-          <span style={{ fontSize: "15px", fontWeight: 600, color: "var(--color-charcoal-ink)" }}>
+          <span className="text-lg font-semibold text-foreground tracking-tight hidden sm:block">
             Easy Storage
           </span>
         </div>
+      </div>
 
-        <div className="topbar-search-section">
-          <div style={{ position: "relative", width: "100%", maxWidth: "400px" }}>
-            <Search
-              style={{
-                position: "absolute",
-                left: "12px",
-                top: "50%",
-                transform: "translateY(-50%)",
-                color: "var(--color-pencil-gray)",
-                width: "20px",
-                height: "20px",
-              }}
-            />
-            <input
-              className="topbar-search-input"
-              placeholder="Search files..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
+      <div className="flex-1 max-w-xl px-4 hidden md:block">
+        <div className="relative group">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+          <input
+            className="w-full bg-surface/50 border border-border hover:border-primary/50 focus:border-primary rounded-full pl-10 pr-4 py-1.5 text-sm outline-none transition-all focus:ring-2 focus:ring-primary/20 placeholder:text-muted-foreground"
+            placeholder="Search commands, files... (Cmd+K)"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="flex items-center justify-end gap-3 flex-1">
+        {role && (
+          <div className={`hidden sm:flex px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+            role === 'VIEWER' ? 'bg-muted border-border text-muted-foreground' :
+            role === 'EDITOR' ? 'bg-blue-500/10 border-blue-500/20 text-blue-600' :
+            role === 'MANAGER' ? 'bg-accent/10 border-accent/20 text-accent' :
+            'bg-primary/10 border-primary/20 text-primary'
+          }`}>
+            {role}
           </div>
+        )}
+        
+        <div className={`hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-medium ${getNodeStatusStyle()}`}>
+          <span className={`w-2 h-2 rounded-full ${getStatusDotStyle()}`} />
+          <span>{nodeStatus.label}</span>
         </div>
 
-        <div className="topbar-actions-section">
-          {role && (
-            <div className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest border border-[var(--color-charcoal-ink)] ${
-              role === 'VIEWER' ? 'bg-[var(--color-chalk-gray)] text-[var(--color-charcoal-ink)]' :
-              role === 'EDITOR' ? 'bg-[var(--color-sky-crayon)] text-[var(--color-charcoal-ink)]' :
-              role === 'MANAGER' ? 'bg-[var(--color-duck-bill-orange)] text-[var(--color-charcoal-ink)]' :
-              'bg-[var(--color-mint-sketch)] text-[var(--color-charcoal-ink)]'
-            }`}>
-              {role}
+        <button 
+          className="p-2 rounded-full hover:bg-surface-hover text-muted-foreground hover:text-foreground transition-colors" 
+          onClick={toggleTheme}
+        >
+          {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+        </button>
+        
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 transition-colors">
+              <User className="w-4 h-4" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="bg-glass border-border text-foreground w-48 shadow-lg backdrop-blur-md">
+            <div className="px-3 py-2.5 border-b border-border mb-1">
+              <p className="text-sm font-medium">Account</p>
+              <p className="text-xs text-muted-foreground truncate">{role} Session</p>
             </div>
-          )}
-          <div className="node-status-indicator" style={getNodeStatusStyle()}>
-            <span className="status-dot" style={{ backgroundColor: 'var(--color-charcoal-ink)' }} />
-            <span>{nodeStatus.label}</span>
-          </div>
-          <button className="topbar-icon-btn" onClick={toggleTheme}>
-            {theme === "dark" ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-          </button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <div className="topbar-avatar">
-                <User className="w-5 h-5" />
-              </div>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="bg-[var(--color-frost-white)] border-[var(--color-charcoal-ink)] text-[var(--color-charcoal-ink)] w-48">
-              <div className="px-3 py-2 text-xs font-mono border-b  mb-1">{"Admin Session"}</div>
-              <DropdownMenuItem className="gap-2 text-[var(--color-coral-sketch)]" onClick={handleLogoutClick}>
-                <Trash2 className="w-4 h-4" /> Disconnect
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </header>
+            <DropdownMenuItem className="gap-2 text-destructive focus:bg-destructive/10 focus:text-destructive cursor-pointer m-1 rounded-md" onClick={handleLogoutClick}>
+              <Trash2 className="w-4 h-4" /> Disconnect
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </header>
   );
 }

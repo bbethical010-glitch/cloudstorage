@@ -5,26 +5,27 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "./utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-buttons)] text-sm font-medium transition-all duration-300 ease-in-out cursor-pointer disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2",
   {
     variants: {
       variant: {
-        default: "bg-[var(--color-sky-crayon)] text-[var(--color-charcoal-ink)] font-bold hover:bg-[var(--color-sky-crayon)]/90 focus-visible:border-[var(--color-charcoal-ink)] focus-visible:ring-[var(--color-charcoal-ink)]/20",
+        default: "bg-[var(--color-primary)] text-white hover:bg-[var(--color-secondary)] shadow-[var(--shadow-subtle)]",
         destructive:
-          "bg-[var(--color-coral-sketch)] text-[var(--color-frost-white)] hover:bg-[var(--color-coral-sketch)]/90 focus-visible:ring-[var(--color-coral-sketch)]/20",
+          "bg-red-500 text-white hover:bg-red-600 shadow-[var(--shadow-subtle)]",
         outline:
-          "border-[var(--color-charcoal-ink)] border-transparent text-[var(--color-charcoal-ink)] hover:bg-[var(--color-chalk-gray)] hover:text-[var(--color-charcoal-ink)]",
+          "border border-[var(--color-glass-border)] bg-[var(--color-glass)] text-[var(--color-text)] hover:bg-[var(--color-glass-hover)] backdrop-blur-md",
         secondary:
-          "bg-transparent text-[var(--color-charcoal-ink)] hover:bg-[var(--color-chalk-gray)] hover:text-[var(--color-charcoal-ink)]",
+          "bg-[var(--color-secondary)] text-white hover:bg-[var(--color-primary)]",
         ghost:
-          "hover:bg-[var(--color-chalk-gray)] hover:text-[var(--color-charcoal-ink)]",
-        link: "text-[var(--color-sky-crayon)] underline-offset-4 hover:underline",
+          "hover:bg-[var(--color-glass)] hover:text-[var(--color-text)]",
+        link: "text-[var(--color-accent)] underline-offset-4 hover:underline",
+        accent: "bg-[var(--color-accent)] text-white hover:brightness-110 shadow-[var(--shadow-subtle)]",
       },
       size: {
-        default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        sm: "h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5",
-        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
-        icon: "size-9 rounded-md",
+        default: "h-10 px-5 py-2",
+        sm: "h-8 rounded-md px-3 text-xs",
+        lg: "h-12 rounded-lg px-8 text-base",
+        icon: "size-10 rounded-full",
       },
     },
     defaultVariants: {

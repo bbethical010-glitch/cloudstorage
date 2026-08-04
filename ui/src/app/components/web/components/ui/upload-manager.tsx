@@ -39,7 +39,7 @@ export const UploadManager = ({
   const completedFiles = files.filter(f => f.status === 'success' || f.status === 'error');
 
   return (
-    <div className="border-t border-divider bg-background/50 backdrop-blur-sm">
+    <div className="glass-panel border-t-0 rounded-b-none shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)] w-full max-w-md ml-auto mr-4 mb-0 overflow-hidden transform transition-all duration-300">
       {files.length > 0 && (
         <div className="px-4 py-3">
           {/* Header */}
@@ -48,7 +48,7 @@ export const UploadManager = ({
             {completedFiles.length > 0 && (
               <button
                 onClick={onClearCompleted}
-                className="text-xs text-muted-foreground hover:text-primary transition-colors p-1 rounded hover:bg-muted/50"
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded-md hover:bg-surface"
               >
                 Clear Completed
               </button>
@@ -64,9 +64,9 @@ export const UploadManager = ({
                   activeFiles.reduce((sum, f) => sum + f.progress, 0) / activeFiles.length
                 )}%</span>
               </div>
-              <div className="w-full h-2 bg-muted/50 rounded overflow-hidden">
+              <div className="w-full h-1.5 bg-surface rounded-full overflow-hidden border border-glass-border">
                 <div
-                  className="h-full bg-primary transition-width duration-500"
+                  className="h-full bg-accent transition-all duration-500 ease-out"
                   style={{ width: `${Math.round(
                     activeFiles.reduce((sum, f) => sum + f.progress, 0) / activeFiles.length
                   )}%` }}
@@ -95,9 +95,11 @@ export const UploadManager = ({
                           <p className="text-xs text-muted-foreground truncate">{formatFileSize(file.size)}</p>
                         </div>
                         {file.status === 'uploading' && (
-                          <div className="flex items-center space-x-2">
-                            <Progress value={file.progress} className="h-1.5 w-24" />
-                            <span className="text-xs">{file.progress}%</span>
+                          <div className="flex flex-col items-end space-y-1">
+                            <span className="text-[10px] font-mono text-primary font-bold">{file.progress}%</span>
+                            <div className="w-24 h-1 bg-surface rounded-full overflow-hidden">
+                              <div className="h-full bg-primary transition-all duration-300" style={{ width: `${file.progress}%` }}></div>
+                            </div>
                           </div>
                         )}
                         {file.status === 'success' && (
