@@ -31,6 +31,33 @@ export interface UploadCallbacks {
   onError?: (error: Error) => void;
 }
 
+async function streamToBlob(stream: ReadableStream<Uint8Array>): Promise<Blob> {
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) chunks.push(value);
+  }
+  
+  return new Blob(chunks, { type: 'application/octet-stream' });
+}
+
+async function supportsRequestStreaming(): Promise<boolean> {
+  try {
+    const request = new Request('', {
+      body: new ReadableStream(),
+      method: 'POST',
+      // @ts-ignore
+      duplex: 'half'
+    });
+    return request.body instanceof ReadableStream;
+  } catch {
+    return false;
+  }
+}
+
 class UploadManager {
   private queue: UploadBatch[] = [];
   private isProcessing = false;
@@ -164,13 +191,46 @@ class UploadManager {
       headers['X-Session-Token'] = headers['X-Session-Token'] || batch.sessionToken;
     }
 
-    const body = this.withProgress(streamFactory(), totalBytes, onProgress);
-    const response = await consoleFetch(uploadUrl, {
-      method: 'POST',
-      headers,
-      body,
-      duplex: 'half',
-    } as RequestInit & { duplex: 'half' });
+    let response: Response;
+    let fallbackUsed = false;
+    const stream = this.withProgress(streamFactory(), totalBytes, onProgress);
+
+    try {
+      const streamingSupported = await supportsRequestStreaming();
+      
+      if (streamingSupported) {
+        response = await consoleFetch(uploadUrl, {
+          method: 'POST',
+          headers,
+          body: stream,
+          // @ts-ignore
+          duplex: 'half',
+        } as RequestInit & { duplex: 'half' });
+      } else {
+        throw new Error('ReadableStream uploading is not supported');
+      }
+    } catch (error: any) {
+      if (
+        error?.message?.includes('ReadableStream') || 
+        error?.message?.includes('not supported') ||
+        error?.name === 'TypeError'
+      ) {
+        console.warn('[Upload] Stream upload not supported, retrying with blob');
+        fallbackUsed = true;
+        const freshStream = this.withProgress(streamFactory(), totalBytes, onProgress);
+        const blob = await streamToBlob(freshStream);
+        
+        headers['Content-Length'] = String(blob.size);
+        
+        response = await consoleFetch(uploadUrl, {
+          method: 'POST',
+          headers,
+          body: blob,
+        });
+      } else {
+        throw error;
+      }
+    }
 
     const responsePayload = await parseResponsePayload(response);
     if (!response.ok) {
