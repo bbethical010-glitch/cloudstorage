@@ -210,6 +210,7 @@ class ServerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        isServiceRunning = true
         uploadNotificationManager = UploadNotificationManager(this)
     }
 
@@ -224,6 +225,7 @@ class ServerService : Service() {
         private const val UPLOAD_STORAGE_SAFETY_BUFFER_BYTES = 100L * 1024L * 1024L
 
 
+        var isServiceRunning = false
         val tunnelStatusFlow = kotlinx.coroutines.flow.MutableStateFlow(TunnelStatus.Offline)
         val relayPingMsFlow = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
 
@@ -459,7 +461,6 @@ class ServerService : Service() {
 
                 startForegroundNode(uri, shareCode, relayBaseUrl, consolePassword)
             }
-
             ACTION_STOP_SERVER -> stopServer()
         }
         return START_STICKY
@@ -2756,7 +2757,6 @@ class ServerService : Service() {
             UploadNotificationManager.updateNodeStatus(NodeStatus.ACTIVE)
         }
     }
-
     private fun stopServer() {
         NodeSecurity.clearSession(getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE))
         UploadNotificationManager.updateNodeStatus(NodeStatus.STOPPED)
@@ -2835,6 +2835,7 @@ class ServerService : Service() {
 
     override fun onDestroy() {
         stopServer()
+        isServiceRunning = false
         extractionDispatcher.close()
         super.onDestroy()
         uploadNotificationManager?.cancelAll()
