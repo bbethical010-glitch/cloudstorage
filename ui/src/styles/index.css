@@ -1,141 +1,70 @@
 @import './fonts.css';
 @import './tailwind.css';
 
-/* MotherDuck Design System - Neo-brutalist Technical-Playful */
+/* Minimal Glassmorphism Design System - Easy Storage Cloud */
 
-/* Colors */
 :root {
-  /* Core Colors from MotherDuck Design System */
-  --color-cream-paper: #f4efea;           /* Page canvas */
-  --color-frost-white: #ffffff;           /* Card surfaces */
-  --color-chalk-gray: #f8f8f7;            /* Secondary surfaces */
-  --color-ice-wash: #ebf9ff;              /* Highlight surfaces */
-  --color-notebook-pale: #f9fbe7;         /* Selected/tagged surfaces */
-  --color-charcoal-ink: #383838;          /* Primary text, borders */
-  --color-border: #383838;                /* Border color (same as charcoal-ink for now) */
-  --color-pencil-gray: #a1a1a1;           /* Muted helper text */
-  --color-graphite: #818181;              /* Tertiary borders */
-  --color-soft-silver: #c0c0c0;           /* Icon strokes */
-  --color-sky-crayon: #6fc2ff;            /* Primary actions */
-  --color-canary-banner: #ffde00;         /* Highlight backgrounds */
-  --color-duck-bill-orange: #ff9538;      /* Illustration accent */
-  --color-coral-sketch: #f38e84;          /* Rainbow border variant */
-  --color-peach-sketch: #f5b161;          /* Rainbow border variant */
-  --color-mint-sketch: #38c1b0;           /* Rainbow border variant */
-  --color-lilac-sketch: #b291de;          /* Rainbow border variant */
-  --color-lime-sketch: #b3c419;           /* Rainbow border variant */
-  --color-periwinkle-sketch: #7597ee;     /* Rainbow border variant */
-  --color-slate-sketch: #84a6bc;          /* Rainbow border variant */
-  --color-marigold-sketch: #e1c427;       /* Rainbow border variant */
-  --color-wet-cement: #54b4de;            /* Illustration stroke */
-  --color-peach-blush: #fdedda;           /* Illustrated section bg */
+  /* Core Colors */
+  --color-background: #F8FAFC;            /* Slate 50 */
+  --color-surface: rgba(255, 255, 255, 0.7); /* Glass */
+  --color-surface-hover: rgba(255, 255, 255, 0.9);
+  --color-primary: #0F172A;               /* Slate 900 */
+  --color-primary-foreground: #FFFFFF;
+  --color-secondary: #F1F5F9;             /* Slate 100 */
+  --color-secondary-foreground: #0F172A;
+  --color-accent: #3B82F6;                /* Blue 500 */
+  --color-accent-foreground: #FFFFFF;
+  --color-border: rgba(15, 23, 42, 0.1);  /* Subtle border */
+  --color-text: #0F172A;
+  --color-text-muted: #64748B;            /* Slate 500 */
 
-  /* Typography - Font Families */
-  --font-aeonik-mono: 'Aeonik Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-inter: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-
-  /* Typography - Scale */
-  --text-caption: 11px;
-  --leading-caption: 1.4;
-  --tracking-caption: 0.22px;
-  --text-body: 14px;
-  --leading-body: 1.6;
-  --tracking-body: 0.28px;
-  --text-body-lg: 16px;
-  --leading-body-lg: 1.6;
-  --tracking-body-lg: 0.32px;
-  --text-subheading: 18px;
-  --leading-subheading: 1.4;
-  --tracking-subheading: 0.36px;
-  --text-heading-sm: 24px;
-  --leading-heading-sm: 1.3;
-  --tracking-heading-sm: 0.48px;
-  --text-heading: 32px;
-  --leading-heading: 1.2;
-  --tracking-heading: 0.64px;
-  --text-heading-lg: 40px;
-  --leading-heading-lg: 1.2;
-  --tracking-heading-lg: 0.8px;
-  --text-display: 56px;
-  --leading-display: 1;
-  --tracking-display: 1.12px;
-
-  /* Typography - Weights */
-  --font-weight-light: 300;
-  --font-weight-regular: 400;
-  --font-weight-medium: 500;
-  --font-weight-semibold: 600;
-  --font-weight-bold: 700;
+  /* Typography */
+  --font-inter: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
 
   /* Spacing */
   --spacing-unit: 4px;
-  --spacing-2: 2px;
-  --spacing-4: 4px;
-  --spacing-6: 6px;
-  --spacing-8: 8px;
-  --spacing-10: 10px;
-  --spacing-12: 12px;
-  --spacing-14: 14px;
-  --spacing-16: 16px;
-  --spacing-20: 20px;
-  --spacing-24: 24px;
-  --spacing-28: 28px;
-  --spacing-32: 32px;
-  --spacing-36: 36px;
-  --spacing-40: 40px;
-  --spacing-48: 48px;
-  --spacing-56: 56px;
-  --spacing-64: 64px;
-  --spacing-72: 72px;
-  --spacing-80: 80px;
-  --spacing-96: 96px;
-  --spacing-112: 112px;
-  --spacing-128: 128px;
 
   /* Layout */
   --page-max-width: 1200px;
-  --section-gap: 80px;
-  --card-padding: 40px;
-  --element-gap: 8px;
+  
+  /* Border Radius */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
 
-  /* Border Radius - 2px everywhere as per MotherDuck */
-  --radius-xs: 2px;
-  --radius-sm: 2px;
-  --radius-md: 2px;
-  --radius-lg: 2px;
-  --radius-xl: 2px;
-  --radius-2xl: 2px;
-  --radius-3xl: 2px;
-  --radius-full: 2px; /* For consistency, though typically 50% for pills */
+  /* Named Radii */
+  --radius-nav: var(--radius-lg);
+  --radius-tags: var(--radius-full);
+  --radius-cards: var(--radius-xl);
+  --radius-inputs: var(--radius-md);
+  --radius-buttons: var(--radius-md);
 
-  /* Named Radii - all 2px */
-  --radius-nav: 2px;
-  --radius-tags: 2px;
-  --radius-cards: 2px;
-  --radius-inputs: 2px;
-  --radius-buttons: 2px;
-
-  /* Shadow - Hard offset shadow as per MotherDuck */
-  --shadow-subtle: rgb(56, 56, 56) -6px 6px 0px 0px;
-
-  /* Surfaces */
-  --surface-cream-paper: #f4efea;
-  --surface-frost-white: #ffffff;
-  --surface-chalk-gray: #f8f8f7;
-  --surface-ice-wash: #ebf9ff;
-  --surface-notebook-pale: #f9fbe7;
-  --surface-canary-banner: #ffde00;
+  /* Shadows & Effects */
+  --shadow-subtle: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+  --shadow-glass: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.02);
+  --blur-glass: blur(12px);
 }
 
-/* Dark mode overrides - though MotherDuck is primarily light theme */
 .dark {
-  /* We'll keep the light theme as primary since that's what MotherDuck specifies */
+  /* Minimal Dark Mode */
+  --color-background: #0F172A;            /* Slate 900 */
+  --color-surface: rgba(30, 41, 59, 0.7); /* Glass */
+  --color-surface-hover: rgba(30, 41, 59, 0.9);
+  --color-primary: #FFFFFF;
+  --color-primary-foreground: #0F172A;
+  --color-secondary: #1E293B;             /* Slate 800 */
+  --color-secondary-foreground: #FFFFFF;
+  --color-border: rgba(255, 255, 255, 0.1);
+  --color-text: #F8FAFC;
+  --color-text-muted: #94A3B8;            /* Slate 400 */
 }
 
 @layer base {
   * {
     border-color: var(--color-border);
-    outline-color: var(--color-charcoal-ink);
+    outline-color: var(--color-accent);
     box-sizing: border-box;
   }
 
@@ -144,20 +73,29 @@
     height: 100%;
     min-height: 100%;
     min-height: 100dvh;
+    font-size: 16px;
   }
 
   body {
-    background-color: var(--color-cream-paper);
-    color: var(--color-charcoal-ink);
-    font-family: var(--font-aeonik-mono);
+    background-color: var(--color-background);
+    color: var(--color-text);
+    font-family: var(--font-inter);
     width: 100%;
     height: 100%;
     min-height: 100%;
     min-height: 100dvh;
     margin: 0;
     padding: 0;
-    background-color: var(--color-cream-paper);
-    color: var(--color-charcoal-ink);
+    background-image: 
+      radial-gradient(at 0% 0%, hsla(210, 100%, 95%, 0.4) 0px, transparent 50%),
+      radial-gradient(at 100% 0%, hsla(210, 100%, 92%, 0.4) 0px, transparent 50%);
+    background-attachment: fixed;
+  }
+
+  .dark body {
+    background-image: 
+      radial-gradient(at 0% 0%, hsla(217, 33%, 25%, 0.4) 0px, transparent 50%),
+      radial-gradient(at 100% 0%, hsla(217, 33%, 20%, 0.4) 0px, transparent 50%);
   }
 
   #root {
@@ -165,49 +103,42 @@
     height: 100%;
     min-height: 100%;
     min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
   }
 
-  .font-mono {
-    font-family: var(--font-aeonik-mono);
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-inter);
+    color: var(--color-text);
+    margin: 0;
   }
 
-  /* Reset typography for HTML elements */
-  html {
-    font-size: var(--spacing-unit); /* 4px base */
-  }
-
-  h1 {
-    font-size: var(--text-display);
-    font-weight: var(--font-weight-light);
-    line-height: var(--leading-display);
-    letter-spacing: var(--tracking-display);
-  }
-
-  h2 {
-    font-size: var(--text-heading-lg);
-    font-weight: var(--font-weight-light);
-    line-height: var(--leading-heading-lg);
-    letter-spacing: var(--tracking-heading-lg);
-  }
-
-  h3 {
-    font-size: var(--text-heading);
-    font-weight: var(--font-weight-light);
-    line-height: var(--leading-heading);
-    letter-spacing: var(--tracking-heading);
-  }
-
-  h4 {
-    font-size: var(--text-heading-sm);
-    font-weight: var(--font-weight-medium);
-    line-height: var(--leading-heading-sm);
-    letter-spacing: var(--tracking-heading-sm);
-  }
-
+  h1 { font-size: 2.5rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; }
+  h2 { font-size: 2rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; }
+  h3 { font-size: 1.5rem; font-weight: 600; line-height: 1.3; }
+  h4 { font-size: 1.25rem; font-weight: 500; line-height: 1.4; }
+  
   p, label, input, button, select, textarea {
-    font-size: var(--text-body);
-    font-weight: var(--font-weight-regular);
-    line-height: var(--leading-body);
-    letter-spacing: var(--tracking-body);
+    font-family: var(--font-inter);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+}
+
+@layer utilities {
+  .glass-panel {
+    background-color: var(--color-surface);
+    backdrop-filter: var(--blur-glass);
+    -webkit-backdrop-filter: var(--blur-glass);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-cards);
+    box-shadow: var(--shadow-glass);
+  }
+  
+  .glass-header {
+    background-color: var(--color-surface);
+    backdrop-filter: var(--blur-glass);
+    -webkit-backdrop-filter: var(--blur-glass);
+    border-bottom: 1px solid var(--color-border);
   }
 }

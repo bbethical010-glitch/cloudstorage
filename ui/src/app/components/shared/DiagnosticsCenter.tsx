@@ -110,21 +110,21 @@ export function DiagnosticsCenter() {
       </div>
 
       <div className="grid grid-cols-3 gap-4">
-        <Card className={`p-4 border ${activeTest === 'Storage IO' ? 'border-primary bg-primary/5' : 'border-border bg-card'}`}>
+        <Card className={`p-4 border ${activeTest === 'Storage IO' ? 'border-primary bg-primary/5' : ' glass-panel'}`}>
            <div className="flex flex-col items-center justify-center text-center">
              <HardDrive className={`w-8 h-8 mb-2 ${activeTest === 'Storage IO' ? 'text-primary animate-pulse' : 'text-muted-foreground'}`} />
              <h3 className="text-xs font-bold text-foreground">Storage IO</h3>
              <span className="text-[10px] text-muted-foreground">R/W Operations</span>
            </div>
         </Card>
-        <Card className={`p-4 border ${activeTest === 'Network Connectivity' ? 'border-primary bg-primary/5' : 'border-border bg-card'}`}>
+        <Card className={`p-4 border ${activeTest === 'Network Connectivity' ? 'border-primary bg-primary/5' : ' glass-panel'}`}>
            <div className="flex flex-col items-center justify-center text-center">
              <Wifi className={`w-8 h-8 mb-2 ${activeTest === 'Network Connectivity' ? 'text-primary animate-pulse' : 'text-muted-foreground'}`} />
              <h3 className="text-xs font-bold text-foreground">Network</h3>
              <span className="text-[10px] text-muted-foreground">Relay Latency</span>
            </div>
         </Card>
-        <Card className={`p-4 border ${activeTest === 'System Resources' ? 'border-primary bg-primary/5' : 'border-border bg-card'}`}>
+        <Card className={`p-4 border ${activeTest === 'System Resources' ? 'border-primary bg-primary/5' : ' glass-panel'}`}>
            <div className="flex flex-col items-center justify-center text-center">
              <Cpu className={`w-8 h-8 mb-2 ${activeTest === 'System Resources' ? 'text-primary animate-pulse' : 'text-muted-foreground'}`} />
              <h3 className="text-xs font-bold text-foreground">Resources</h3>
@@ -133,8 +133,8 @@ export function DiagnosticsCenter() {
         </Card>
       </div>
 
-      <Card className="bg-[var(--surface-frost-white)] border-border overflow-hidden">
-        <div className="bg-[var(--surface-frost-white)] px-4 py-2 border-b border-border flex items-center justify-between">
+      <Card className="glass-panel  overflow-hidden">
+        <div className="glass-panel px-4 py-2 border-b  flex items-center justify-between">
           <span className="text-xs font-mono text-muted-foreground">diagnostic_output.log</span>
           {isRunning && <span className="text-[10px] font-mono text-primary animate-pulse">Processing... {progress}%</span>}
         </div>

@@ -115,7 +115,7 @@ export function TopBar({
               </div>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="bg-[var(--color-frost-white)] border-[var(--color-charcoal-ink)] text-[var(--color-charcoal-ink)] w-48">
-              <div className="px-3 py-2 text-xs font-mono border-b border-border mb-1">{"Admin Session"}</div>
+              <div className="px-3 py-2 text-xs font-mono border-b  mb-1">{"Admin Session"}</div>
               <DropdownMenuItem className="gap-2 text-[var(--color-coral-sketch)]" onClick={handleLogoutClick}>
                 <Trash2 className="w-4 h-4" /> Disconnect
               </DropdownMenuItem>

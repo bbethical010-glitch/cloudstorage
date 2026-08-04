@@ -157,7 +157,7 @@ export function AndroidSettings() {
   return (
     <div className="min-h-screen bg-background text-foreground pb-32">
       {/* Header */}
-      <div className="px-6 pt-10 pb-6 flex items-center gap-4 bg-card border-b border-border shadow-sm">
+      <div className="px-6 pt-10 pb-6 flex items-center gap-4 glass-panel border-b  shadow-sm">
         <Button 
           variant="ghost" 
           size="icon" 
@@ -173,9 +173,9 @@ export function AndroidSettings() {
         {/* Global Gateway Card */}
         <section className="space-y-3">
           <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest px-1">Global Connectivity</h3>
-          <Card className="bg-card border-border p-5 shadow-md">
+          <Card className="glass-panel  p-5 shadow-md">
             <div className="flex items-center gap-4 mb-4">
-              <div className="w-12 h-12 rounded-xl bg-highlight/10 flex items-center justify-center text-highlight border border-highlight/20">
+              <div className="w-12 h-12 rounded-xl bg-accent/10 flex items-center justify-center text-accent border border-accent/20">
                 <Globe className="w-6 h-6" />
               </div>
               <div className="flex-1">
@@ -186,7 +186,7 @@ export function AndroidSettings() {
                 variant="outline" 
                 size="sm" 
                 onClick={() => setEditingRelay(!editingRelay)}
-                className="text-highlight hover:text-highlight border-border hover:bg-highlight/10 font-bold"
+                className="text-accent hover:text-accent  hover:bg-accent/10 font-bold"
               >
                 {editingRelay ? "Cancel" : "Configure"}
               </Button>
@@ -204,12 +204,12 @@ export function AndroidSettings() {
                     value={relayInput}
                     onChange={(e) => setRelayInput(e.target.value)}
                     placeholder="https://relay.example.com"
-                    className="bg-background border-border h-12 rounded-xl text-sm font-mono focus:border-highlight focus:ring-1 focus:ring-highlight"
+                    className="bg-background  h-12 rounded-xl text-sm font-mono focus:border-accent focus:ring-1 focus:ring-accent"
                   />
                   <div className="flex gap-3">
                     <Button 
                       onClick={handleUpdateRelay}
-                      className="flex-1 bg-highlight hover:bg-highlight/90 text-background rounded-xl h-12 text-sm font-bold shadow-lg shadow-highlight/20"
+                      className="flex-1 bg-accent hover:bg-accent/90 text-background rounded-xl h-12 text-sm font-bold shadow-lg shadow-accent/20"
                     >
                       <Save className="w-4 h-4 mr-2" />
                       Apply Configuration
@@ -217,8 +217,8 @@ export function AndroidSettings() {
                   </div>
                 </motion.div>
               ) : (
-                <div className="bg-background border border-border rounded-xl p-3 overflow-x-auto whitespace-nowrap scrollbar-hide">
-                  <span className="text-xs font-mono text-muted-foreground selection:bg-highlight/30">
+                <div className="bg-background border  rounded-xl p-3 overflow-x-auto whitespace-nowrap scrollbar-hide">
+                  <span className="text-xs font-mono text-muted-foreground selection:bg-accent/30">
                     {appState?.node?.relayBaseUrl || "No gateway configured"}
                   </span>
                 </div>
@@ -230,10 +230,10 @@ export function AndroidSettings() {
         {/* Security Center: Public Access */}
         <section className="space-y-3">
           <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest px-1">Security Center</h3>
-          <Card className="bg-card border-border p-5 shadow-md">
+          <Card className="glass-panel  p-5 shadow-md">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-4">
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center border ${guestAccessEnabled ? 'bg-warning/10 text-warning border-warning/20' : 'bg-muted/50 text-muted-foreground border-border'}`}>
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center border ${guestAccessEnabled ? 'bg-warning/10 text-warning border-warning/20' : 'bg-muted/50 text-muted-foreground '}`}>
                   {guestAccessEnabled ? <Globe className="w-6 h-6" /> : <Lock className="w-6 h-6" />}
                 </div>
                 <div>
@@ -271,7 +271,7 @@ export function AndroidSettings() {
         {sections.map((section: SettingsSection, idx) => (
           <section key={idx} className="space-y-3">
             <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest px-1">{section.title}</h3>
-            <Card className="bg-card border-border overflow-hidden shadow-md">
+            <Card className="glass-panel  overflow-hidden shadow-md">
               <div className="divide-y divide-border">
                 {section.items.map((item: SettingsItem, i) => (
                   <button 
@@ -280,13 +280,13 @@ export function AndroidSettings() {
                     className="w-full flex items-center justify-between p-4 hover:bg-muted/50 transition-colors text-left group"
                   >
                     <div className="flex items-center gap-4">
-                      <div className={`w-10 h-10 rounded-xl bg-background flex items-center justify-center border border-border group-hover:bg-card transition-colors ${item.danger ? 'text-destructive' : 'text-primary'}`}>
+                      <div className={`w-10 h-10 rounded-xl bg-background flex items-center justify-center border  group-hover:glass-panel transition-colors ${item.danger ? 'text-destructive' : 'text-primary'}`}>
                         <item.icon className="w-5 h-5" />
                       </div>
                       <span className={`text-sm font-semibold ${item.danger ? 'text-destructive' : 'text-foreground'}`}>{item.label}</span>
                     </div>
                     <div className="flex items-center gap-3">
-                      {('value' in item) && <span className="text-xs text-muted-foreground font-medium bg-background px-2 py-1 rounded-md border border-border">{item.value as string}</span>}
+                      {('value' in item) && <span className="text-xs text-muted-foreground font-medium bg-background px-2 py-1 rounded-md border ">{item.value as string}</span>}
                       <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
                     </div>
                   </button>

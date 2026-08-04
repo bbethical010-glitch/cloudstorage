@@ -26,13 +26,13 @@ export function WelcomeScreen({ onStart, onSkip }: WelcomeScreenProps) {
         transition={{ duration: 0.35, ease: "easeOut" }}
         className="mb-12 z-10"
       >
-        <div className="w-24 h-24 bg-gradient-to-br from-primary to-highlight rounded-[2rem] flex items-center justify-center shadow-2xl shadow-primary/20 mb-8 mx-auto relative group">
+        <div className="w-24 h-24 bg-gradient-to-br from-primary to-accent rounded-[2rem] flex items-center justify-center shadow-2xl shadow-primary/20 mb-8 mx-auto relative group">
           <Cloud className="w-12 h-12 text-primary-foreground group-hover:scale-110 transition-transform duration-250" />
         </div>
         
         <h1 className="text-4xl md:text-5xl font-extrabold text-foreground mb-4 tracking-tight">
           Welcome to <br />
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-highlight">
+          <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent">
             Easy Storage Cloud
           </span>
         </h1>
@@ -59,7 +59,7 @@ export function WelcomeScreen({ onStart, onSkip }: WelcomeScreenProps) {
 
       {/* Decorative background elements */}
       <div className="absolute top-1/4 -left-20 w-64 h-64 bg-primary/10 blur-[100px] rounded-full pointer-events-none" />
-      <div className="absolute bottom-1/4 -right-20 w-64 h-64 bg-highlight/10 blur-[100px] rounded-full pointer-events-none" />
+      <div className="absolute bottom-1/4 -right-20 w-64 h-64 bg-accent/10 blur-[100px] rounded-full pointer-events-none" />
     </div>
   );
 }

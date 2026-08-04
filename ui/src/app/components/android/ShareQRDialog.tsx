@@ -29,7 +29,7 @@ interface ShareQRDialogProps {
 
 const TABS: { id: Tab; label: string; icon: React.ReactNode; color: string; recommended?: boolean }[] = [
   { id: "lan", label: "Local", icon: <Wifi className="w-4 h-4" />, color: "var(--success)", recommended: true },
-  { id: "relay", label: "Global", icon: <Globe className="w-4 h-4" />, color: "var(--highlight)" },
+  { id: "relay", label: "Global", icon: <Globe className="w-4 h-4" />, color: "var(--accent)" },
   { id: "permissions", label: "Settings", icon: <Settings className="w-4 h-4" />, color: "var(--primary)" },
 ];
 
@@ -113,7 +113,7 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", damping: 28, stiffness: 300 }}
-            className="w-full max-w-md bg-card border-t border-border rounded-t-[32px] overflow-hidden shadow-2xl"
+            className="w-full max-w-md glass-panel border-t  rounded-t-[32px] overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Handle Bar */}
@@ -148,7 +148,7 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
                     onClick={() => isAvail && setActiveTab(tab.id)}
                     className={`flex-1 relative flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold transition-all duration-200 border ${
                       isActive
-                        ? "text-foreground shadow-md bg-background border-border"
+                        ? "text-foreground shadow-md bg-background "
                         : isAvail
                         ? "bg-background/50 text-muted-foreground border-transparent hover:text-foreground hover:bg-muted/50"
                         : "bg-muted/30 text-muted-foreground/50 border-transparent cursor-not-allowed"
@@ -182,26 +182,26 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
                   animate={{ opacity: 1, scale: 1 }}
                   className="space-y-4"
                 >
-                  <div className="bg-background rounded-2xl p-4 border border-border">
+                  <div className="bg-background rounded-2xl p-4 border ">
                     <div className="flex items-center gap-3 mb-2">
                       <Shield className="w-5 h-5 text-primary" />
                       <h3 className="font-semibold text-sm text-foreground">Default Role</h3>
                     </div>
                     <p className="text-xs text-muted-foreground mb-4">New connections via share links will be assigned this role.</p>
-                    <select className="w-full bg-card border border-border text-sm text-foreground rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-primary focus:border-transparent appearance-none">
+                    <select className="w-full glass-panel border  text-sm text-foreground rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-primary focus:border-transparent appearance-none">
                       <option value="viewer">Viewer (Read Only)</option>
                       <option value="contributor">Contributor (Upload)</option>
                       <option value="manager">Manager (Edit & Delete)</option>
                     </select>
                   </div>
                   
-                  <div className="bg-background rounded-2xl p-4 border border-border">
+                  <div className="bg-background rounded-2xl p-4 border ">
                     <div className="flex items-center gap-3 mb-2">
                       <Clock className="w-5 h-5 text-warning" />
                       <h3 className="font-semibold text-sm text-foreground">Link Expiration</h3>
                     </div>
                     <p className="text-xs text-muted-foreground mb-4">Automatically invalidate links after a duration.</p>
-                    <select className="w-full bg-card border border-border text-sm text-foreground rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-primary focus:border-transparent appearance-none">
+                    <select className="w-full glass-panel border  text-sm text-foreground rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-primary focus:border-transparent appearance-none">
                       <option value="never">Never Expire (Device Lifecycle)</option>
                       <option value="1hr">1 Hour</option>
                       <option value="24hr">24 Hours</option>
@@ -219,7 +219,7 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
                       transition={{ duration: 0.25 }}
                       className="flex justify-center mb-6"
                     >
-                      <div className="bg-card p-5 rounded-[2rem] shadow-2xl shadow-primary/5 border border-border">
+                      <div className="glass-panel p-5 rounded-[2rem] shadow-2xl shadow-primary/5 border ">
                         <QRCode
                           value={qrValue}
                           size={180}
@@ -231,7 +231,7 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
                       </div>
                     </motion.div>
                   ) : (
-                    <div className="flex flex-col items-center justify-center py-12 mb-6 bg-muted/20 rounded-[2rem] border border-border border-dashed">
+                    <div className="flex flex-col items-center justify-center py-12 mb-6 bg-muted/20 rounded-[2rem] border  border-dashed">
                       <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
                         {activeTab === "relay" ? (
                           <Globe className="w-8 h-8 text-muted-foreground" />
@@ -250,7 +250,7 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
 
                   {/* URL Display */}
                   {available && qrValue && (
-                    <div className="bg-background border border-border rounded-xl p-4 mb-6 flex items-center gap-3">
+                    <div className="bg-background border  rounded-xl p-4 mb-6 flex items-center gap-3">
                       <ExternalLink className="w-4 h-4 text-muted-foreground shrink-0" />
                       <span className="text-xs font-mono text-muted-foreground break-all flex-1 leading-relaxed selection:bg-primary/30">
                         {getDisplayUrl()}
@@ -284,7 +284,7 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
               )}
 
               {/* Host Dependency Notice */}
-              <div className="mt-8 text-center pt-6 border-t border-border">
+              <div className="mt-8 text-center pt-6 border-t ">
                 <p className="text-xs font-medium text-muted-foreground">
                   Shared access is granted only while this device remains online.
                 </p>

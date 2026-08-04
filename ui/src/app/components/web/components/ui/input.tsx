@@ -9,7 +9,7 @@ const inputVariants = cva(
       variant: {
         default: '',
         destructive: 'border-destructive/50 text-destructive placeholder-destructive/50',
-        outline: 'border-border',
+        outline: '',
         secondary: 'border-secondary/50 bg-secondary/20 placeholder-secondary/40',
         ghost: 'border-background/30 hover:border-accent/50',
       },

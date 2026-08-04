@@ -32,8 +32,8 @@ export function TransferCenter() {
   ];
 
   return (
-    <div className="flex flex-col h-full bg-background border border-border rounded-xl shadow-xl overflow-hidden max-w-md w-full">
-      <div className="p-4 border-b border-border bg-card flex justify-between items-center">
+    <div className="flex flex-col h-full bg-background border  rounded-xl shadow-xl overflow-hidden max-w-md w-full">
+      <div className="p-4 border-b  glass-panel flex justify-between items-center">
         <h3 className="font-bold text-foreground flex items-center gap-2">
           <UploadCloud className="w-5 h-5 text-primary" />
           Transfer Center
@@ -43,7 +43,7 @@ export function TransferCenter() {
         </Badge>
       </div>
       
-      <div className="flex px-2 border-b border-border bg-card/50 overflow-x-auto scrollbar-none">
+      <div className="flex px-2 border-b  glass-panel/50 overflow-x-auto scrollbar-none">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -77,7 +77,7 @@ export function TransferCenter() {
               className="space-y-3"
             >
               {uploadState.isUploading ? (
-                <Card className="p-4 border-border bg-card">
+                <Card className="p-4  glass-panel">
                   <div className="flex justify-between items-start mb-3">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center border border-primary/20">

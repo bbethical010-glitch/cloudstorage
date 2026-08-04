@@ -22,8 +22,8 @@ const onboardingSteps = [
     title: "Share securely",
     description: "Generate secure links and QR codes to share files with others.",
     icon: QrCode,
-    color: "text-highlight",
-    bgColor: "bg-highlight/10",
+    color: "text-accent",
+    bgColor: "bg-accent/10",
   },
   {
     title: "No cloud copy required",
@@ -119,7 +119,7 @@ export function AndroidOnboarding({ onComplete }: AndroidOnboardingProps) {
                 <label className="flex items-center gap-3 cursor-pointer">
                   <input 
                     type="checkbox" 
-                    className="w-6 h-6 rounded border-border bg-background text-destructive focus:ring-destructive focus:ring-offset-0"
+                    className="w-6 h-6 rounded  bg-background text-destructive focus:ring-destructive focus:ring-offset-0"
                     checked={hasAcceptedBackup}
                     onChange={(e) => setHasAcceptedBackup(e.target.checked)}
                   />

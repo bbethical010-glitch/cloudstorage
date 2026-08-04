@@ -1,12 +1,12 @@
 /**
- * AndroidDashboard.tsx — Minimal Testing Harness
+ * AndroidDashboard.tsx — Testing Harness (Glassmorphism Minimal UI)
  *
- * Zero design system. No Tailwind. No animations. No Radix. No custom components.
- * Pure React + inline styles. Black text on white background. System font.
+ * Restyled with Tailwind CSS and glassmorphism.
  * Every feature is exposed. Every state is visible. Every action is triggerable.
  */
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { Button } from "../ui/button";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -86,75 +86,9 @@ function truncate(s: string, n = 8): string {
   return s.length > n ? s.slice(0, n) + "…" : s;
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-const S = {
-  page: {
-    fontFamily: "system-ui, sans-serif",
-    fontSize: 14,
-    color: "#000",
-    background: "#fff",
-    padding: 16,
-    maxWidth: 720,
-    margin: "0 auto",
-  } as React.CSSProperties,
-  section: {
-    border: "1px solid #999",
-    padding: 12,
-    marginBottom: 16,
-  } as React.CSSProperties,
-  h2: {
-    margin: "0 0 10px",
-    fontSize: 16,
-    fontWeight: "bold",
-    borderBottom: "1px solid #ccc",
-    paddingBottom: 4,
-  } as React.CSSProperties,
-  row: {
-    display: "flex",
-    gap: 8,
-    alignItems: "center",
-    marginBottom: 6,
-  } as React.CSSProperties,
-  btn: {
-    padding: "4px 10px",
-    border: "1px solid #555",
-    background: "#fff",
-    cursor: "pointer",
-    fontFamily: "inherit",
-    fontSize: 13,
-  } as React.CSSProperties,
-  mono: {
-    fontFamily: "monospace",
-    fontSize: 13,
-    wordBreak: "break-all",
-  } as React.CSSProperties,
-  label: {
-    color: "#555",
-    minWidth: 80,
-    display: "inline-block",
-  } as React.CSSProperties,
-  logBox: {
-    height: 200,
-    overflowY: "auto",
-    border: "1px solid #ccc",
-    padding: 6,
-    fontFamily: "monospace",
-    fontSize: 12,
-    background: "#fafafa",
-  } as React.CSSProperties,
-  statusBig: (running: boolean): React.CSSProperties => ({
-    fontSize: 28,
-    fontWeight: "bold",
-    color: running ? "#006600" : "#cc0000",
-    marginBottom: 8,
-    fontFamily: "monospace",
-  }),
-};
-
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-const AndroidDashboard: React.FC = () => {
+export function AndroidDashboard() {
   const [node, setNode] = useState<NodeState>({});
   const [storage, setStorage] = useState<StorageState>({});
   const [transfer, setTransfer] = useState<TransferItem | null>(null);
@@ -165,10 +99,7 @@ const AndroidDashboard: React.FC = () => {
   const [tunnelEnabled, setTunnelEnabled] = useState(false);
   const logEndRef = useRef<HTMLDivElement>(null);
 
-  // ── Register global callbacks ──────────────────────────────────────────────
-
   useEffect(() => {
-    // Called by Android bridge whenever state changes
     (window as any).updateWebState = (rawJson: string) => {
       try {
         const parsed = JSON.parse(rawJson);
@@ -213,7 +144,6 @@ const AndroidDashboard: React.FC = () => {
       } catch {}
     };
 
-    // Request initial state from bridge
     try {
       const raw = callBridge("getInitialState");
       if (raw) {
@@ -235,12 +165,9 @@ const AndroidDashboard: React.FC = () => {
     };
   }, []);
 
-  // Scroll log to top on new events
   useEffect(() => {
     logEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activityLog]);
-
-  // ── Status helpers ──────────────────────────────────────────────────────────
 
   const isRunning = !!node.isRunning;
   const serverStatus = isRunning ? "ONLINE" : "OFFLINE";
@@ -252,8 +179,6 @@ const AndroidDashboard: React.FC = () => {
   const usedPct = storage.totalBytes && storage.totalBytes > 0
     ? Math.round(((storage.usedBytes || 0) / storage.totalBytes) * 100)
     : 0;
-
-  // ── Actions ─────────────────────────────────────────────────────────────────
 
   const handleToggleNode = () => callBridge("toggleNode");
   const handleSelectFolder = () => callBridge("selectFolder");
@@ -270,247 +195,221 @@ const AndroidDashboard: React.FC = () => {
     const dump = JSON.stringify({ node, storage, transfer, peers }, null, 2);
     setDebugJson(dump);
   };
-  const handleTestUpload = () => {
-    // Trigger a test upload via the bridge share invite (exercises invite creation pipeline)
-    callBridge("shareInvite");
-  };
+  const handleTestUpload = () => callBridge("shareInvite");
   const handleScanQR = () => callBridge("scanQRCode");
   const handleScanDoc = () => callBridge("scanDocument");
   const handleResetPassword = () => callBridge("resetNodePassword");
   const handleToggleGuest = () => callBridge("toggleGuestAccess", !node.guestAccessEnabled);
   const handleBatterySettings = () => callBridge("openBatterySettings");
 
-  // ─── Render ─────────────────────────────────────────────────────────────────
-
   return (
-    <div style={S.page}>
-      <h1 style={{ fontSize: 20, fontWeight: "bold", marginBottom: 16, fontFamily: "monospace" }}>
-        Easy Storage — Debug Dashboard
+    <div className="min-h-screen bg-background p-4 md:p-8 space-y-6 max-w-4xl mx-auto">
+      <h1 className="text-3xl font-bold tracking-tight text-primary mb-8">
+        Easy Storage
       </h1>
 
       {/* ── Section 1: Server Control ─────────────────────────────────────── */}
-      <div style={S.section}>
-        <h2 style={S.h2}>1. Server Control</h2>
-        <div style={S.statusBig(isRunning)}>{serverStatus}</div>
-        <div style={S.row}>
-          <button style={S.btn} onClick={handleToggleNode}>
+      <div className="glass-panel p-6 space-y-4">
+        <h2 className="text-xl font-semibold border-b pb-2">1. Server Control</h2>
+        <div className={`text-4xl font-mono font-bold ${isRunning ? "text-green-600" : "text-red-600"}`}>
+          {serverStatus}
+        </div>
+        <div className="flex items-center gap-4">
+          <Button onClick={handleToggleNode} variant={isRunning ? "destructive" : "default"}>
             {isRunning ? "Stop Server" : "Start Server"}
-          </button>
+          </Button>
         </div>
-        <div style={S.row}>
-          <span style={S.label}>Node ID:</span>
-          <code style={S.mono}>{nodeId}</code>
-          <button style={S.btn} onClick={() => handleCopy(nodeId, "Node ID copied")}>Copy</button>
+        <div className="flex items-center gap-2 mt-4 text-sm">
+          <span className="font-medium text-muted-foreground w-20">Node ID:</span>
+          <code className="bg-secondary px-2 py-1 rounded">{nodeId}</code>
+          <Button variant="outline" size="sm" onClick={() => handleCopy(nodeId)}>Copy</Button>
         </div>
-        <div style={S.row}>
-          <span style={S.label}>Tunnel:</span>
-          <span style={{ fontFamily: "monospace", color: node.tunnelConnected ? "#006600" : "#cc0000" }}>
+        <div className="flex items-center gap-2 text-sm">
+          <span className="font-medium text-muted-foreground w-20">Tunnel:</span>
+          <span className={`font-mono ${node.tunnelConnected ? "text-green-600" : "text-red-600"}`}>
             {tunnelStatus}
           </span>
         </div>
         {node.health && (
-          <div style={{ marginTop: 8, fontFamily: "monospace", fontSize: 12, color: "#444" }}>
+          <div className="text-xs text-muted-foreground font-mono mt-2 bg-secondary p-2 rounded">
             CPU: {node.health.cpu} | MEM: {node.health.memory} | PING: {node.health.ping} | I/O: {node.health.io}
           </div>
         )}
       </div>
 
       {/* ── Section 2: Storage ────────────────────────────────────────────── */}
-      <div style={S.section}>
-        <h2 style={S.h2}>2. Storage</h2>
-        <div style={S.row}>
-          <span style={S.label}>Folder:</span>
-          <span style={S.mono}>{node.folderName || "(none selected)"}</span>
+      <div className="glass-panel p-6 space-y-4">
+        <h2 className="text-xl font-semibold border-b pb-2">2. Storage</h2>
+        <div className="flex items-center gap-2 text-sm">
+          <span className="font-medium text-muted-foreground w-20">Folder:</span>
+          <code className="bg-secondary px-2 py-1 rounded flex-1">{node.folderName || "(none selected)"}</code>
         </div>
-        <div style={S.row}>
-          <button style={S.btn} onClick={handleSelectFolder}>Select Storage Folder</button>
+        <div>
+          <Button variant="outline" onClick={handleSelectFolder}>Select Storage Folder</Button>
         </div>
-        <div style={{ fontFamily: "monospace", fontSize: 13, lineHeight: 2 }}>
-          <div>Used:  {fmtBytes(storage.usedBytes)}</div>
-          <div>Total: {fmtBytes(storage.totalBytes)}</div>
-          <div>Free:  {fmtBytes(storage.freeBytes)}</div>
-          <div>Usage: {usedPct}%</div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4 font-mono text-sm bg-secondary p-4 rounded">
+          <div><span className="text-muted-foreground block">Used</span>{fmtBytes(storage.usedBytes)}</div>
+          <div><span className="text-muted-foreground block">Total</span>{fmtBytes(storage.totalBytes)}</div>
+          <div><span className="text-muted-foreground block">Free</span>{fmtBytes(storage.freeBytes)}</div>
+          <div><span className="text-muted-foreground block">Usage</span>{usedPct}%</div>
         </div>
       </div>
 
       {/* ── Section 3: Relay Tunnel ───────────────────────────────────────── */}
-      <div style={S.section}>
-        <h2 style={S.h2}>3. Relay Tunnel</h2>
-        <div style={S.row}>
-          <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-            <input
-              type="checkbox"
-              checked={tunnelEnabled}
-              onChange={() => {}}
-              readOnly
-              style={{ width: 16, height: 16 }}
-            />
-            Enable Remote Tunnel (controlled via Start/Stop Server)
-          </label>
+      <div className="glass-panel p-6 space-y-4">
+        <h2 className="text-xl font-semibold border-b pb-2">3. Relay Tunnel</h2>
+        <label className="flex items-center gap-2 cursor-pointer text-sm">
+          <input type="checkbox" checked={tunnelEnabled} readOnly className="w-4 h-4" />
+          Enable Remote Tunnel (controlled via Start/Stop Server)
+        </label>
+        
+        <div className="flex items-center gap-2 text-sm overflow-hidden">
+          <span className="font-medium text-muted-foreground w-24 shrink-0">Relay URL:</span>
+          <code className="bg-secondary px-2 py-1 rounded truncate flex-1">{node.relayBaseUrl || "(not set)"}</code>
         </div>
-        <div style={S.row}>
-          <span style={S.label}>Relay URL:</span>
-          <code style={{ ...S.mono, flex: 1 }}>{node.relayBaseUrl || "(not set)"}</code>
-        </div>
+        
         {relayUrl && (
           <>
-            <div style={S.row}>
-              <span style={S.label}>Public URL:</span>
-              <code style={{ ...S.mono, flex: 1 }}>{relayUrl}</code>
+            <div className="flex items-center gap-2 text-sm overflow-hidden">
+              <span className="font-medium text-muted-foreground w-24 shrink-0">Public URL:</span>
+              <code className="bg-secondary px-2 py-1 rounded truncate flex-1">{relayUrl}</code>
             </div>
-            <div style={S.row}>
-              <button style={S.btn} onClick={() => handleCopy(relayUrl, "URL copied")}>Copy URL</button>
-              <button style={S.btn} onClick={() => handleShareUrl(relayUrl)}>Share</button>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => handleCopy(relayUrl)}>Copy URL</Button>
+              <Button variant="default" size="sm" onClick={() => handleShareUrl(relayUrl)}>Share</Button>
             </div>
           </>
         )}
+        
         {lanUrl && (
-          <div style={S.row}>
-            <span style={S.label}>LAN URL:</span>
-            <code style={{ ...S.mono, flex: 1 }}>{lanUrl}</code>
-            <button style={S.btn} onClick={() => handleCopy(lanUrl, "LAN URL copied")}>Copy</button>
+          <div className="flex items-center gap-2 text-sm overflow-hidden mt-2">
+            <span className="font-medium text-muted-foreground w-24 shrink-0">LAN URL:</span>
+            <code className="bg-secondary px-2 py-1 rounded truncate flex-1">{lanUrl}</code>
+            <Button variant="outline" size="sm" onClick={() => handleCopy(lanUrl)}>Copy</Button>
           </div>
         )}
-        <div style={S.row}>
-          <span style={S.label}>Status:</span>
-          <span style={{ fontFamily: "monospace", color: node.tunnelConnected ? "#006600" : "#999" }}>
-            {tunnelStatus}
-          </span>
-        </div>
-        <div style={{ marginTop: 8 }}>
-          <div style={S.row}>
-            <input
-              type="text"
-              value={relayUrlInput}
-              onChange={(e) => setRelayUrlInput(e.target.value)}
-              placeholder="New relay endpoint URL..."
-              style={{ flex: 1, padding: "4px 8px", fontFamily: "monospace", fontSize: 13, border: "1px solid #999" }}
-            />
-            <button style={S.btn} onClick={handleUpdateRelay}>Update Relay</button>
-          </div>
+
+        <div className="flex gap-2 mt-4 pt-4 border-t">
+          <input
+            type="text"
+            value={relayUrlInput}
+            onChange={(e) => setRelayUrlInput(e.target.value)}
+            placeholder="New relay endpoint URL..."
+            className="flex-1 px-3 py-2 bg-background border rounded text-sm font-mono focus:outline-none focus:border-accent"
+          />
+          <Button variant="secondary" onClick={handleUpdateRelay}>Update Relay</Button>
         </div>
       </div>
 
       {/* ── Section 4: Connected Users ────────────────────────────────────── */}
-      <div style={S.section}>
-        <h2 style={S.h2}>4. Connected Users ({peers.length})</h2>
+      <div className="glass-panel p-6 space-y-4">
+        <h2 className="text-xl font-semibold border-b pb-2">4. Connected Users ({peers.length})</h2>
         {peers.length === 0 ? (
-          <p style={{ color: "#888", margin: 0 }}>No active sessions.</p>
+          <p className="text-muted-foreground text-sm">No active sessions.</p>
         ) : (
-          <ul style={{ margin: 0, padding: "0 0 0 20px", fontFamily: "monospace", fontSize: 13, lineHeight: 2 }}>
+          <ul className="space-y-2 text-sm font-mono bg-secondary p-4 rounded">
             {peers.map((p) => (
-              <li key={p.browserId}>
+              <li key={p.browserId} className="flex flex-wrap gap-x-2">
                 <strong>{truncate(p.browserId, 8)}</strong>
-                {" · "}
+                <span className="text-muted-foreground">·</span>
                 {p.displayName || "Unknown"}
-                {" · "}
-                Role: <strong>{p.role || "viewer"}</strong>
-                {" · "}
+                <span className="text-muted-foreground">·</span>
+                Role: <strong className="text-accent">{p.role || "viewer"}</strong>
+                <span className="text-muted-foreground">·</span>
                 Connected: {fmtTime(p.connectedAt)}
               </li>
             ))}
           </ul>
         )}
         {peerLog.length > 0 && (
-          <div style={{ marginTop: 8 }}>
-            <div style={{ fontSize: 12, color: "#666", marginBottom: 4 }}>Recent peer events:</div>
-            {peerLog.slice(0, 5).map((line, i) => (
-              <div key={i} style={{ fontFamily: "monospace", fontSize: 12 }}>{line}</div>
-            ))}
+          <div className="mt-4">
+            <div className="text-xs text-muted-foreground mb-2">Recent peer events:</div>
+            <div className="bg-background border p-3 rounded font-mono text-xs space-y-1">
+              {peerLog.slice(0, 5).map((line, i) => (
+                <div key={i}>{line}</div>
+              ))}
+            </div>
           </div>
         )}
       </div>
 
       {/* ── Section 5: Active Transfers ───────────────────────────────────── */}
-      <div style={S.section}>
-        <h2 style={S.h2}>5. Active Transfers</h2>
+      <div className="glass-panel p-6 space-y-4">
+        <h2 className="text-xl font-semibold border-b pb-2">5. Active Transfers</h2>
         {!transfer || transfer.state === "idle" ? (
-          <p style={{ color: "#888", margin: 0 }}>No active transfers.</p>
+          <p className="text-muted-foreground text-sm">No active transfers.</p>
         ) : (
-          <ul style={{ margin: 0, padding: "0 0 0 20px", fontFamily: "monospace", fontSize: 13 }}>
-            <li>
-              <strong>{transfer.fileName || "Unknown file"}</strong>
-              {transfer.state === "active" && (
-                <>
-                  {" · "}
-                  {fmtBytes(transfer.bytesWritten)} / {fmtBytes(transfer.totalBytes)}
-                  {" · "}
-                  {transfer.progressPercent ?? 0}%
-                  {transfer.speedBps != null && ` · ${fmtBytes(transfer.speedBps)}/s`}
-                  {transfer.activeCount != null && transfer.activeCount > 1 && ` · (${transfer.activeCount} active)`}
-                </>
-              )}
-              {transfer.state === "extracting" && ` · Extracting… (${fmtBytes(transfer.totalBytes)})`}
-              {transfer.state === "completing" && ` · Completing… (${fmtBytes(transfer.totalBytes)})`}
-            </li>
-          </ul>
+          <div className="bg-secondary p-4 rounded text-sm font-mono">
+            <strong>{transfer.fileName || "Unknown file"}</strong>
+            {transfer.state === "active" && (
+              <div className="mt-2 flex flex-wrap gap-x-4 text-muted-foreground">
+                <span>{fmtBytes(transfer.bytesWritten)} / {fmtBytes(transfer.totalBytes)}</span>
+                <span>{transfer.progressPercent ?? 0}%</span>
+                {transfer.speedBps != null && <span>{fmtBytes(transfer.speedBps)}/s</span>}
+                {transfer.activeCount != null && transfer.activeCount > 1 && <span>({transfer.activeCount} active)</span>}
+              </div>
+            )}
+            {transfer.state === "extracting" && <div className="mt-2 text-accent">Extracting… ({fmtBytes(transfer.totalBytes)})</div>}
+            {transfer.state === "completing" && <div className="mt-2 text-accent">Completing… ({fmtBytes(transfer.totalBytes)})</div>}
+          </div>
         )}
       </div>
 
       {/* ── Section 6: Activity Log ───────────────────────────────────────── */}
-      <div style={S.section}>
-        <h2 style={S.h2}>6. Activity Log ({activityLog.length})</h2>
-        <div style={S.logBox}>
+      <div className="glass-panel p-6 space-y-4">
+        <h2 className="text-xl font-semibold border-b pb-2">6. Activity Log ({activityLog.length})</h2>
+        <div className="h-48 overflow-y-auto bg-secondary border rounded p-3 font-mono text-xs space-y-2">
           {activityLog.length === 0 && (
-            <span style={{ color: "#888" }}>No activity yet. Start server and connect a browser.</span>
+            <span className="text-muted-foreground">No activity yet. Start server and connect a browser.</span>
           )}
           {activityLog.map((ev, i) => (
-            <div key={i} style={{ marginBottom: 2 }}>
-              <span style={{ color: "#555" }}>{fmtTime(ev.timestamp)}</span>
+            <div key={i}>
+              <span className="text-muted-foreground">{fmtTime(ev.timestamp)}</span>
               {" "}
-              <span style={{ color: "#006" }}>[{ev.action}]</span>
+              <span className="text-accent font-semibold">[{ev.action}]</span>
               {" "}
               {ev.fileName}
-              {ev.actor && ` (by ${ev.actor})`}
+              {ev.actor && <span className="italic text-muted-foreground"> (by {ev.actor})</span>}
               {ev.details && ` — ${ev.details}`}
             </div>
           ))}
           <div ref={logEndRef} />
         </div>
-        <div style={{ marginTop: 4 }}>
-          <button style={S.btn} onClick={() => setActivityLog([])}>Clear Log</button>
+        <div>
+          <Button variant="outline" size="sm" onClick={() => setActivityLog([])}>Clear Log</Button>
         </div>
       </div>
 
       {/* ── Section 7: Debug Controls ─────────────────────────────────────── */}
-      <div style={S.section}>
-        <h2 style={S.h2}>7. Debug Controls</h2>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
-          <button style={S.btn} onClick={handleForceReconnect}>Force Relay Reconnect</button>
-          <button style={S.btn} onClick={handleResetPassword}>Reset Node Password</button>
-          <button style={S.btn} onClick={handleDumpState}>Dump State JSON</button>
-          <button style={S.btn} onClick={handleTestUpload}>Test Upload (Share Invite)</button>
-          <button style={S.btn} onClick={handleScanQR}>Scan QR Code</button>
-          <button style={S.btn} onClick={handleScanDoc}>Scan Document (Camera)</button>
-          <button style={S.btn} onClick={handleBatterySettings}>Battery Settings</button>
-          <button style={S.btn} onClick={handleToggleGuest}>
+      <div className="glass-panel p-6 space-y-4">
+        <h2 className="text-xl font-semibold border-b pb-2">7. Debug Controls</h2>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={handleForceReconnect}>Force Relay Reconnect</Button>
+          <Button variant="outline" size="sm" onClick={handleResetPassword}>Reset Node Password</Button>
+          <Button variant="outline" size="sm" onClick={handleDumpState}>Dump State JSON</Button>
+          <Button variant="outline" size="sm" onClick={handleTestUpload}>Test Upload (Share Invite)</Button>
+          <Button variant="outline" size="sm" onClick={handleScanQR}>Scan QR Code</Button>
+          <Button variant="outline" size="sm" onClick={handleScanDoc}>Scan Document (Camera)</Button>
+          <Button variant="outline" size="sm" onClick={handleBatterySettings}>Battery Settings</Button>
+          <Button variant={node.guestAccessEnabled ? "default" : "outline"} size="sm" onClick={handleToggleGuest}>
             Guest Access: {node.guestAccessEnabled ? "ON" : "OFF"}
-          </button>
+          </Button>
         </div>
 
         {debugJson && (
-          <>
-            <div style={{ fontSize: 12, color: "#555", marginBottom: 4 }}>Server State Dump:</div>
+          <div className="mt-4">
+            <div className="text-xs text-muted-foreground mb-2">Server State Dump:</div>
             <textarea
               value={debugJson}
               readOnly
               rows={14}
-              style={{
-                width: "100%",
-                fontFamily: "monospace",
-                fontSize: 11,
-                border: "1px solid #ccc",
-                padding: 6,
-                resize: "vertical",
-                boxSizing: "border-box",
-              }}
+              className="w-full bg-secondary border rounded p-3 font-mono text-xs focus:outline-none"
             />
-          </>
+          </div>
         )}
       </div>
     </div>
   );
-};
+}
 
-export { AndroidDashboard };
 export default AndroidDashboard;

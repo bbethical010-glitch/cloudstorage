@@ -35,9 +35,9 @@ export function ShareLinkScreen() {
       </div>
 
       <div className="space-y-6">
-        <Card className="bg-card border-border p-6 shadow-xl shadow-black/10">
+        <Card className="glass-panel  p-6 shadow-xl shadow-black/10">
           <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-4">Your Platform Link</p>
-          <div className="flex items-center gap-3 bg-background p-4 rounded-xl border border-border mb-6">
+          <div className="flex items-center gap-3 bg-background p-4 rounded-xl border  mb-6">
             <span className="flex-1 text-sm font-medium truncate text-muted-foreground selection:bg-primary/30">{shareUrl}</span>
             <Button variant="ghost" size="icon" onClick={copyUrl} className="text-primary hover:text-primary hover:bg-primary/10">
               <Copy className="w-4 h-4" />
@@ -49,14 +49,14 @@ export function ShareLinkScreen() {
               <Share2 className="w-4 h-4" />
               Share Link
             </Button>
-            <Button variant="outline" className="h-12 border-border bg-transparent hover:bg-muted text-foreground rounded-xl font-bold flex gap-2">
+            <Button variant="outline" className="h-12  bg-transparent hover:bg-muted text-foreground rounded-xl font-bold flex gap-2">
               <QrCode className="w-4 h-4" />
               QR Code
             </Button>
           </div>
         </Card>
 
-        <Card className="bg-card border-border p-6 space-y-6 shadow-xl shadow-black/10">
+        <Card className="glass-panel  p-6 space-y-6 shadow-xl shadow-black/10">
           <h3 className="text-xs font-bold tracking-widest text-muted-foreground uppercase">Security Settings</h3>
           
           <div className="flex items-center justify-between">
@@ -74,15 +74,15 @@ export function ShareLinkScreen() {
 
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <div className="w-10 h-10 rounded-xl bg-highlight/10 border border-highlight/20 flex items-center justify-center">
-                <Calendar className="w-5 h-5 text-highlight" />
+              <div className="w-10 h-10 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center">
+                <Calendar className="w-5 h-5 text-accent" />
               </div>
               <div>
                 <p className="text-sm font-bold text-foreground">Link Expiration</p>
                 <p className="text-xs text-muted-foreground mt-0.5">Link expires in 24 hours</p>
               </div>
             </div>
-            <Button variant="ghost" size="sm" className="text-highlight text-xs font-bold hover:bg-highlight/10 px-3">CHANGE</Button>
+            <Button variant="ghost" size="sm" className="text-accent text-xs font-bold hover:bg-accent/10 px-3">CHANGE</Button>
           </div>
         </Card>
       </div>

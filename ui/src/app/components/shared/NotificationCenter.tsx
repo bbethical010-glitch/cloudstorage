@@ -63,8 +63,8 @@ export function NotificationCenter() {
   };
 
   return (
-    <div className="w-full max-w-md bg-background border border-border rounded-2xl shadow-2xl overflow-hidden flex flex-col h-[500px]">
-      <div className="p-4 bg-card border-b border-border flex items-center justify-between z-10">
+    <div className="w-full max-w-md bg-background border  rounded-2xl shadow-2xl overflow-hidden flex flex-col h-[500px]">
+      <div className="p-4 glass-panel border-b  flex items-center justify-between z-10">
         <div className="flex items-center gap-2">
           <Bell className="w-5 h-5 text-foreground" />
           <h2 className="font-bold text-foreground">Notifications</h2>
@@ -93,11 +93,11 @@ export function NotificationCenter() {
                 exit={{ opacity: 0, scale: 0.95, x: -20 }}
                 transition={{ duration: 0.2 }}
               >
-                <Card className="p-4 bg-card border-border shadow-sm flex items-start gap-4 relative group">
+                <Card className="p-4 glass-panel  shadow-sm flex items-start gap-4 relative group">
                   <div className={`p-2 rounded-xl border shrink-0 ${
                     notification.type === 'warn' ? 'bg-warning/10 border-warning/20' : 
                     notification.type === 'info' ? 'bg-primary/10 border-primary/20' : 
-                    'bg-muted border-border'
+                    'bg-muted '
                   }`}>
                     {getIcon(notification.type)}
                   </div>
@@ -127,7 +127,7 @@ export function NotificationCenter() {
               animate={{ opacity: 1 }}
               className="flex flex-col items-center justify-center h-full text-center py-12"
             >
-              <div className="w-16 h-16 rounded-2xl bg-muted/50 flex items-center justify-center mb-4 border border-border/50">
+              <div className="w-16 h-16 rounded-2xl bg-muted/50 flex items-center justify-center mb-4 border /50">
                 <Check className="w-8 h-8 text-muted-foreground" />
               </div>
               <h3 className="font-bold text-foreground text-sm">All caught up!</h3>

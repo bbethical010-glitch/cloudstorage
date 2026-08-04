@@ -63,7 +63,7 @@ export function CommandPalette() {
   const allItems: CommandItem[] = [
     { id: 'dash', title: 'Dashboard', subtitle: 'Go to main overview', icon: <Activity className="w-4 h-4 text-primary" />, category: 'Navigation', action: () => { navigate('/'); setIsOpen(false); } },
     { id: 'settings', title: 'Platform Settings', subtitle: 'Manage preferences & relay', icon: <Settings className="w-4 h-4 text-muted-foreground" />, category: 'Navigation', action: () => { navigate('/settings'); setIsOpen(false); } },
-    { id: 'share', title: 'Share Center', subtitle: 'Generate share links', icon: <Globe className="w-4 h-4 text-highlight" />, category: 'Navigation', action: () => { navigate('/share'); setIsOpen(false); } },
+    { id: 'share', title: 'Share Center', subtitle: 'Generate share links', icon: <Globe className="w-4 h-4 text-accent" />, category: 'Navigation', action: () => { navigate('/share'); setIsOpen(false); } },
     { id: 'browser', title: 'File Browser', subtitle: 'Browse local vault', icon: <HardDrive className="w-4 h-4 text-warning" />, category: 'Navigation', action: () => { navigate('/browser'); setIsOpen(false); } },
     
     { id: 'toggle-node', title: ctx?.state?.node?.isRunning ? 'Stop Platform Instance' : 'Start Platform Instance', icon: <Terminal className="w-4 h-4 text-destructive" />, category: 'Actions', action: () => { androidBridge.toggleNode(); setIsOpen(false); } },
@@ -120,9 +120,9 @@ export function CommandPalette() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: -20 }}
             transition={{ duration: 0.2 }}
-            className="fixed top-[15%] left-1/2 -translate-x-1/2 z-[1000] w-[90%] max-w-2xl bg-card border border-border shadow-2xl rounded-2xl overflow-hidden flex flex-col"
+            className="fixed top-[15%] left-1/2 -translate-x-1/2 z-[1000] w-[90%] max-w-2xl glass-panel border  shadow-2xl rounded-2xl overflow-hidden flex flex-col"
           >
-            <div className="flex items-center px-4 py-4 border-b border-border gap-3">
+            <div className="flex items-center px-4 py-4 border-b  gap-3">
               <Search className="w-5 h-5 text-muted-foreground" />
               <input
                 ref={inputRef}
@@ -135,7 +135,7 @@ export function CommandPalette() {
                 aria-controls="command-palette-list"
                 className="flex-1 bg-transparent border-none outline-none text-foreground text-lg placeholder:text-muted-foreground/60"
               />
-              <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-muted text-[10px] text-muted-foreground font-mono font-bold tracking-widest border border-border">
+              <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-muted text-[10px] text-muted-foreground font-mono font-bold tracking-widest border ">
                 <Command className="w-3 h-3" /> K
               </div>
             </div>
@@ -174,7 +174,7 @@ export function CommandPalette() {
                               }`}
                             >
                               <div className="flex items-center gap-3">
-                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${isSelected ? 'bg-background' : 'bg-background border border-border'}`}>
+                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${isSelected ? 'bg-background' : 'bg-background border '}`}>
                                   {item.icon}
                                 </div>
                                 <div className="text-left">
@@ -196,10 +196,10 @@ export function CommandPalette() {
                 })
               )}
             </div>
-            <div className="px-4 py-3 bg-muted/30 border-t border-border flex items-center justify-between text-[10px] text-muted-foreground">
+            <div className="px-4 py-3 bg-muted/30 border-t  flex items-center justify-between text-[10px] text-muted-foreground">
               <div className="flex items-center gap-3">
-                <span className="flex items-center gap-1"><kbd className="px-1.5 py-0.5 rounded bg-background border border-border">↑</kbd><kbd className="px-1.5 py-0.5 rounded bg-background border border-border">↓</kbd> to navigate</span>
-                <span className="flex items-center gap-1"><kbd className="px-1.5 py-0.5 rounded bg-background border border-border">Enter</kbd> to select</span>
+                <span className="flex items-center gap-1"><kbd className="px-1.5 py-0.5 rounded bg-background border ">↑</kbd><kbd className="px-1.5 py-0.5 rounded bg-background border ">↓</kbd> to navigate</span>
+                <span className="flex items-center gap-1"><kbd className="px-1.5 py-0.5 rounded bg-background border ">Enter</kbd> to select</span>
               </div>
               <span>Easy Storage Cloud</span>
             </div>

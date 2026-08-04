@@ -85,7 +85,7 @@ export function HealthCenter() {
       case 'pass': return 'text-success bg-success/10 border-success/30';
       case 'warn': return 'text-warning bg-warning/10 border-warning/30';
       case 'fail': return 'text-destructive bg-destructive/10 border-destructive/30';
-      default: return 'text-muted-foreground bg-muted border-border';
+      default: return 'text-muted-foreground bg-muted ';
     }
   };
 
@@ -110,7 +110,7 @@ export function HealthCenter() {
 
   return (
     <div className="w-full max-w-2xl mx-auto space-y-6">
-      <Card className="bg-card border-border overflow-hidden relative p-8">
+      <Card className="glass-panel  overflow-hidden relative p-8">
         <div className={`absolute top-0 left-0 w-full h-1 bg-gradient-to-r ${
           healthScore >= 80 ? 'from-success to-success/50' : 
           healthScore >= 50 ? 'from-warning to-warning/50' : 
