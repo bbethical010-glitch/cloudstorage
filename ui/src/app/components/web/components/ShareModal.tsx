@@ -14,7 +14,17 @@ export const ShareModal: React.FC<{ baseUrl: string; path: string; onClose: () =
       const res = await consoleFetch(`${baseUrl}/api/shares`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(getHeaders ? getHeaders() : {}) }, body });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      setResult({ token: data.token, shareUrl: data.shareUrl, expiresAt: data.expiresAt, permission: data.permission });
+      // Sanitize server-provided shareUrl in case the origin header was malformed or contained template literals.
+      let finalShareUrl = data.shareUrl;
+      try {
+        if (!finalShareUrl || typeof finalShareUrl !== 'string' || finalShareUrl.includes('${')) {
+          // Fallback to constructing from window.location.origin and server token — this preserves the correct token but fixes broken base URL construction.
+          finalShareUrl = `${window.location.origin}/#/share/${data.token}`;
+        }
+      } catch (e) {
+        finalShareUrl = `${window.location.origin}/#/share/${data.token}`;
+      }
+      setResult({ token: data.token, shareUrl: finalShareUrl, expiresAt: data.expiresAt, permission: data.permission });
     } catch (e) {
       alert('Create failed: ' + String(e));
     } finally { setCreating(false); }
