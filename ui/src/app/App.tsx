@@ -545,23 +545,28 @@ function Main() {
       if (res.ok && data.token) {
         if (isRemote) {
           sessionStorage.setItem('node_session_token', data.token);
-          sessionStorage.setItem("cloud_storage_token", data.token);
-          // Store credentials for relay re-authentication
-          sessionStorage.setItem('node_username', authUsername.trim().toLowerCase());
-          sessionStorage.setItem('can_reauth', 'true');
-          sessionStorage.removeItem('node_password_temp');
-        } else {
-          sessionStorage.setItem("cloud_storage_android_token", data.token);
-        }
-        setIsAuthenticated(true);
-        setAuthMode('none');
-        toast.success("Identity Secured");
-        if (isRemote) {
-          setStep('app');
-        } else {
-          const hasTut = localStorage.getItem("hasSeenTutorial");
-          setStep(hasTut ? "app" : "welcome");
-        }
+        // Also set a canonical login timestamp used by components for transient-401 handling
+        try { sessionStorage.setItem('node_login_timestamp', String(Date.now())); } catch(e) {}
+        sessionStorage.setItem("cloud_storage_token", data.token);
+        // Store credentials for relay re-authentication
+        sessionStorage.setItem('node_username', authUsername.trim().toLowerCase());
+        sessionStorage.setItem('can_reauth', 'true');
+        sessionStorage.removeItem('node_password_temp');
+      } else {
+        sessionStorage.setItem("cloud_storage_android_token", data.token);
+        try { sessionStorage.setItem('node_login_timestamp', String(Date.now())); } catch(e) {}
+      }
+      // Ensure token is persisted before causing re-render transitions
+      // (sessionStorage.setItem is synchronous, but we maintain explicit order)
+      setIsAuthenticated(true);
+      setAuthMode('none');
+      toast.success("Identity Secured");
+      if (isRemote) {
+        setStep('app');
+      } else {
+        const hasTut = localStorage.getItem("hasSeenTutorial");
+        setStep(hasTut ? "app" : "welcome");
+      }
       } else if (res.status === 500) {
         setAuthError(data.details || data.error || "Server error during authentication. Check that your Android app is running and try again.");
       } else if (res.status === 401) {

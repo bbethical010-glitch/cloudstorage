@@ -45,7 +45,7 @@ type AuthPhase = "loading" | "need_node_id" | "login" | "console";
 
 // ─── Constants ────────────────────────────────────────────────────────────
 
-const SESSION_KEY = "web_console_session_token";
+const SESSION_KEY = "node_session_token";
 
 // ─── Helpers ────────………………………………………………………………
 
@@ -68,10 +68,13 @@ function getToken(): string | null {
 
 function setToken(t: string) {
   sessionStorage.setItem(SESSION_KEY, t);
+  // Record login timestamp to help transient 401 handling elsewhere
+  try { sessionStorage.setItem('node_login_timestamp', String(Date.now())); } catch(e) {}
 }
 
 function clearToken() {
   sessionStorage.removeItem(SESSION_KEY);
+  try { sessionStorage.removeItem('node_login_timestamp'); } catch(e) {}
 }
 
 // Module-level nodeId set once by the root WebConsole component.
@@ -339,11 +342,26 @@ const FileBrowserInterface: React.FC<{
     return `${baseUrl}/api/file-content?${params.toString()}`;
   };
 
-  const loadFiles = useCallback(async (p: string, loadMore: boolean = false) => {
+  const loadFiles = useCallback(async (p: string, loadMore: boolean = false, retries: number = 3) => {
     if (isFetchingRef.current) return;
     isFetchingRef.current = true;
     if (!loadMore) setLoading(true);
     setError("");
+    const token = getToken();
+    if (!token) {
+      // Token missing — possibly race after login. Retry a few times with delay instead of firing unauthenticated request.
+      if (retries > 0) {
+        console.warn(`[FileBrowser] loadFiles called without token, retrying in 300ms (retries left=${retries})`);
+        setTimeout(() => { isFetchingRef.current = false; loadFiles(p, loadMore, retries - 1); }, 300);
+        return;
+      } else {
+        console.warn('[FileBrowser] loadFiles: no token available, aborting file load');
+        setLoading(false);
+        isFetchingRef.current = false;
+        return;
+      }
+    }
+
     const limit = 100;
     const offset = loadMore ? currentOffsetRef.current : 0;
     try {

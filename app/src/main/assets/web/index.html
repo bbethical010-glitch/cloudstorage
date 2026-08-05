@@ -5,23 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
   <title>Easy Storage Cloud UI</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <script>
-    // Error overlay for WebView: show JS errors directly in the page for easier debugging
-    (function(){
-      function showError(msg) {
-        try {
-          document.body.style.background = '#fff';
-          document.body.innerHTML = '<div style="padding:24px;font-family:monospace;color:#b00020;background:#fff;">\n            <h2>App failed to load</h2>\n            <pre style="white-space:pre-wrap;color:#b00020;">' + msg + '</pre>\n            </div>';
-        } catch(e) { /* ignore */ }
-        console.error('WebAppLoadError:', msg);
-      }
-      window.addEventListener('error', function(ev){ showError((ev && ev.message) || String(ev)); });
-      window.addEventListener('unhandledrejection', function(ev){ showError((ev && ev.reason && ev.reason.message) || JSON.stringify(ev)); });
-      // Timeout fallback if app doesn't bootstrap within 4s
-      setTimeout(function(){ if (!window.__app_bootstrapped) showError('App did not bootstrap (timeout) — check console for details.'); }, 4000);
-    })();
-  </script>
-  <script type="module" src="./assets/index-BK64Zngs.js"></script>
+  <script type="module" src="./assets/index-DdulnSeX.js"></script>
   <link rel="stylesheet" href="./assets/index-OtszmcDX.css">
 </head>
 
