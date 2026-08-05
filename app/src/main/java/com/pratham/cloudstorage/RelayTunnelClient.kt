@@ -119,6 +119,9 @@ class RelayTunnelClient(
     private val outgoingMutex = Mutex()
     private val streamSessions = ConcurrentHashMap<UUID, StreamingUploadProxySession>()
 
+    // External sender set when WebSocket connection is active; allows ServerService to push heartbeat stats
+    private var externalSender: (suspend (String) -> Unit)? = null
+
     private var peerManager: PeerManager? = null
         private set
 
@@ -190,6 +193,9 @@ class RelayTunnelClient(
                         Log.d("RelayDebug", "REGISTER_SENT")
                         DebugEventLogger.log("REGISTER_SENT")
                         outgoing.send(Frame.Text(payload))
+
+                        // Expose a safe sender to other components while connection is active
+                        externalSender = sendTextSafely
 
                         val keepaliveJob = launch {
                             while (isActive) {
@@ -292,6 +298,8 @@ class RelayTunnelClient(
                         } finally {
                             Log.d("RelayDebug", "RELAY_DISCONNECTED")
                             DebugEventLogger.log("RELAY_DISCONNECTED")
+                            // Clear external sender when disconnected
+                            externalSender = null
                             keepaliveJob.cancel()
                             streamSessions.values.forEach { it.cancel() }
                             streamSessions.clear()
@@ -398,6 +406,27 @@ class RelayTunnelClient(
         peerManager?.destroy()
         peerManager = null
         scope.cancel()
+    }
+
+    /**
+     * Send heartbeat stats to the relay if the WebSocket is connected. This is used by ServerService
+     * to inform the relay about storage usage and public visibility changes.
+     */
+    suspend fun sendHeartbeatStats(storageUsedBytes: Long, storageTotalBytes: Long, isPublic: Boolean) {
+        val sender = externalSender ?: return
+        try {
+            val payload = relayGson.toJson(mapOf(
+                "type" to "heartbeat",
+                "storageUsedBytes" to storageUsedBytes,
+                "storageTotalBytes" to storageTotalBytes,
+                "isPublic" to isPublic
+            ))
+            sender(payload)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to send heartbeat stats: ${e.message}")
+        }
+    }
+
         relayClient.close()
         localNodeClient.close()
     }

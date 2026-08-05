@@ -1,4 +1,5 @@
 import React from "react";
+import { useSyncStatus } from "../hooks/useSyncStatus";
 import { motion } from "motion/react";
 import { MoreVertical } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -23,6 +24,8 @@ export function FileListMobile({
   onSelectFile,
   onMoreClick
 }: FileListMobileProps) {
+  const { entriesMap } = useSyncStatus('');
+
   return (
     <>
       {files.map((file, i) => (
@@ -40,7 +43,15 @@ export function FileListMobile({
                 {getFileIcon(file)}
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="text-sm font-bold truncate text-foreground">{file.name}</h3>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-bold truncate text-foreground">{file.name}</h3>
+                  {file.isDirectory && entriesMap[file.path] && (
+                    <span
+                      title={entriesMap[file.path].lastSyncTimestamp ? new Date(entriesMap[file.path].lastSyncTimestamp).toLocaleString() : ''}
+                      className={`inline-block h-2 w-2 rounded-full ${entriesMap[file.path].status === 'SYNCED' ? 'bg-green-500' : entriesMap[file.path].status === 'SYNCING' ? 'bg-blue-500 animate-spin' : entriesMap[file.path].status === 'ERROR' ? 'bg-red-500' : 'bg-gray-400'}`}
+                    />
+                  )}
+                </div>
                 <div className="flex items-center gap-1.5 mt-1">
                   <span className="text-[10px] text-muted-foreground font-medium">{file.isDirectory ? "Folder" : formatSize(file.size)}</span>
                   <span className="w-1 h-1 rounded-full bg-[#4B5563]" />

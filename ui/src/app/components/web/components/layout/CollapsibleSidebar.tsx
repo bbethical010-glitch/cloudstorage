@@ -88,6 +88,15 @@ export const CollapsibleSidebar = ({
                 </span>
                 <span className="ml-3 hidden md:inline">Shares</span>
               </a>
+
+              <a href="#nodes" className="flex items-center px-3 py-2 rounded-md text-sm font-medium hover:bg-muted hover:text-foreground">
+                <span className="flex-shrink-0 h-6 w-6 flex items-center justify-center">
+                  <span className="block h-4 w-4 bg-emerald-200/20 rounded">
+                    <span className="text-xs text-emerald-400 flex items-center justify-center">N</span>
+                  </span>
+                </span>
+                <span className="ml-3 hidden md:inline">Nodes</span>
+              </a>
             </nav>
 
             {/* Storage Info */}

@@ -4,6 +4,12 @@ import { useAuth } from "./components/web/hooks/useAuth";
 import { uploadManager } from "../../lib/upload/UploadManager";
 import { createTarArchiveStream, filesToArchiveEntries, type ArchiveSourceFile } from "../../lib/upload/tarStream";
 import { consoleFetch } from "../../lib/apiUtils";
+import SyncDashboard from "./components/SyncDashboard";
+import AdvancedSearch from "./AdvancedSearch";
+import { useSyncStatus } from "../hooks/useSyncStatus";
+import ShareModal from "./components/ShareModal";
+import NodesPanel from "./NodesPanel";
+import ShareManager from "./components/ShareManager";
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
@@ -311,6 +317,9 @@ const FileBrowserInterface: React.FC<{
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dirInputRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [shareModalOpen, setShareModalOpen] = React.useState(false);
+  const [shareTarget, setShareTarget] = React.useState<string>("");
+  const { entriesMap, refresh: refreshSync } = useSyncStatus(baseUrl, getHeaders as any);
   const [previewDownloadUrl, setPreviewDownloadUrl] = useState<string | null>(null);
   const [previewName, setPreviewName] = useState("");
   const [hasMore, setHasMore] = useState(false);
@@ -784,6 +793,26 @@ const FileBrowserInterface: React.FC<{
       )}
       
       {/* Search Input */}
+      <div className="mb-4">
+        <AdvancedSearch baseUrl={baseUrl} tokenHeaders={getHeaders()} onResults={(items, total, hasMore, offset) => {
+          // Replace listing with flat search results when items present
+          if (items && items.length > 0) {
+            setFiles(items.map((it:any) => ({ name: it.name, path: it.path, isDirectory: false, size: it.size, modifiedAt: it.modifiedAt, mimeType: it.mimeType })));
+            setTotalFilteredCount(total);
+            setHasMore(hasMore);
+            setCurrentOffset(offset);
+            currentOffsetRef.current = offset;
+          } else {
+            // if empty and no query, restore folder listing
+            if (!searchQueryRef.current) loadFiles(path, false);
+            else {
+              setFiles([]);
+              setTotalFilteredCount(total);
+              setHasMore(hasMore);
+            }
+          }
+        }} />
+      </div>
       <div className="mb-4 relative max-w-md">
         <input 
           type="text" 
@@ -948,6 +977,9 @@ const FileBrowserInterface: React.FC<{
                     >
                       <svg className="w-5 h-5 text-accent shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" /></svg>
                       <span className="truncate">{file.name}</span>
+                      {file.isDirectory && entriesMap && entriesMap[file.path] && (
+                        <span title={entriesMap[file.path].lastSyncTimestamp ? new Date(entriesMap[file.path].lastSyncTimestamp).toLocaleString() : ''} className={`ml-2 inline-block h-2 w-2 rounded-full ${entriesMap[file.path].status === 'SYNCED' ? 'bg-green-500' : entriesMap[file.path].status === 'SYNCING' ? 'bg-blue-500 animate-spin' : entriesMap[file.path].status === 'ERROR' ? 'bg-red-500' : 'bg-gray-400'}`}></span>
+                      )}
                     </button>
                   ) : (
                     <div className="flex items-center gap-3 text-sm font-medium text-foreground">
@@ -987,6 +1019,13 @@ const FileBrowserInterface: React.FC<{
                       title="Rename"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                    </button>
+                    <button
+                      onClick={() => { setShareTarget(file.path); setShareModalOpen(true); }}
+                      className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface transition-colors"
+                      title="Share"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8v8M17 8v8M7 8h10" /></svg>
                     </button>
                     <button
                       onClick={() => handleDelete(file)}
@@ -1041,6 +1080,11 @@ const FileBrowserInterface: React.FC<{
             </div>
           </div>
         </div>
+      )}
+
+      {/* Share modal */}
+      {shareModalOpen && (
+        <ShareModal baseUrl={baseUrl} path={shareTarget} onClose={() => { setShareModalOpen(false); setShareTarget(""); }} getHeaders={(getHeaders as any)} />
       )}
 
       {/* Preview modal */}
@@ -1311,6 +1355,9 @@ const WebConsoleMain: React.FC<{
             </div>
           )}
           <ConnectedUsersPanel baseUrl={baseUrl} />
+          <SyncDashboard baseUrl={baseUrl} getHeaders={(getHeaders as any)} />
+          <ShareManager baseUrl={baseUrl} getHeaders={(getHeaders as any)} />
+          <NodesPanel />
           <ActivityFeedPanel baseUrl={baseUrl} />
         </div>
       </div>

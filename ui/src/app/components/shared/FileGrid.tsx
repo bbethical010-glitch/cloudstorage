@@ -1,4 +1,5 @@
 import React from "react";
+import { useSyncStatus } from "../hooks/useSyncStatus";
 import { FileNode } from "../web/console/types";
 import { AnimatedFolder } from "./UIUtils";
 
@@ -23,6 +24,8 @@ export function FileGrid({
   getFileIcon,
   formatSize,
 }: FileGridProps) {
+  const { entriesMap } = useSyncStatus('');
+
   return (
     <div className="file-grid">
       {files.map((file, index) => (
@@ -57,7 +60,11 @@ export function FileGrid({
           <div className="file-grid-icon">
             {file.isDirectory ? <AnimatedFolder size="large" /> : getFileIcon(file.name, file.isDirectory, "w-6 h-6")}
           </div>
-          <span className="file-grid-name">{file.name}</span>
+          {file.isDirectory && entriesMap[file.path] && (
+            <div style={{ position: 'absolute', top: 8, left: 8 }} title={entriesMap[file.path].lastSyncTimestamp ? new Date(entriesMap[file.path].lastSyncTimestamp).toLocaleString() : ''}>
+              <span className={`h-3 w-3 rounded-full block ${entriesMap[file.path].status === 'SYNCED' ? 'bg-green-500' : entriesMap[file.path].status === 'SYNCING' ? 'bg-blue-500 animate-spin' : entriesMap[file.path].status === 'ERROR' ? 'bg-red-500' : 'bg-gray-400'}`} />
+            </div>
+          )}          <span className="file-grid-name">{file.name}</span>
           <span className="file-grid-meta">{file.isDirectory ? "Folder" : formatSize(file.size)}</span>
         </div>
       ))}

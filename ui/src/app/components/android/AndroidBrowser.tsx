@@ -34,6 +34,7 @@ import { getVaultKey, encryptChunk } from '../../lib/crypto';
 import { FileNode } from "../web/console/types";
 import { FileListMobile } from "../shared/FileListMobile";
 import { consoleFetch } from "../../lib/apiUtils";
+import ResumableUploadManager from "../../lib/upload/ResumableUploadManager";
 
 export function formatSize(bytes: number) {
   if (bytes === 0) return "0 B";
@@ -94,13 +95,14 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
 
   const [currentPath, setCurrentPath] = useState(initialPath);
   const [isFabOpen, setIsFabOpen] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<{ fileName: string, progress: number } | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<any | null>(null);
 
   const [showCreateFolder, setShowCreateFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const [folderError, setFolderError] = useState("");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const resumableControllerRef = useRef<any | null>(null);
 
   const isOnline = appState?.node?.isRunning ?? false;
 
@@ -276,6 +278,55 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
   const handleImportDevice = () => {
     setIsFabOpen(false);
     androidBridge.selectFolder();
+  };
+
+  // New resumable upload handler (large files >10MB)
+  const handleFileChange2 = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const LARGE_THRESHOLD = 10 * 1024 * 1024; // 10MB
+
+    if (file.size > LARGE_THRESHOLD) {
+      const manager = new ResumableUploadManager();
+      setUploadProgress({ fileName: `Uploading ${file.name}...`, progress: 0, state: 'uploading' });
+
+      const controller = await manager.upload(file, currentPath || '', {
+        onProgress: (percent: number) => {
+          setUploadProgress((prev: any) => ({ ...(prev || {}), fileName: `Uploading ${file.name}...`, progress: percent, state: 'uploading' }));
+        },
+        onState: (state) => {
+          setUploadProgress((prev: any) => ({ ...(prev || {}), state }));
+          if (state === 'completed') {
+            setUploadProgress(null);
+            refetch();
+            const appSet = JSON.parse(localStorage.getItem('appSettings') || '{}');
+            if (appSet.notifications !== 'None') androidBridge.showNotification('Upload Complete', file.name);
+          }
+        },
+        onPaused: () => {
+          setUploadProgress((prev: any) => ({ ...(prev || {}), state: 'paused' }));
+        }
+      }, async (chunk: Blob) => {
+        if (currentPath && currentPath.includes('SecureVault')) {
+          const key = await getVaultKey();
+          if (key) {
+            const buffer = await chunk.arrayBuffer();
+            return await encryptChunk(key, new Uint8Array(buffer));
+          }
+        }
+        return chunk;
+      });
+
+      resumableControllerRef.current = controller;
+
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
+    // Fallback to existing small-file uploader
+    // Reuse existing handler to avoid duplication
+    return handleFileChange(e as any);
   };
 
   const pathParts = currentPath ? currentPath.split('/') : [];
@@ -485,6 +536,17 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
                 animate={{ width: `${uploadProgress.progress}%` }}
               />
             </div>
+            <div className="mt-3 flex gap-2 justify-end">
+              {uploadProgress.state === 'paused' && (
+                <>
+                  <Button size="sm" onClick={() => { resumableControllerRef.current?.resume?.(); setUploadProgress((p: any) => ({ ...(p || {}), state: 'uploading' })); }}>Resume</Button>
+                  <Button variant="ghost" size="sm" onClick={async () => { await resumableControllerRef.current?.cancel?.(); setUploadProgress(null); }}>Cancel</Button>
+                </>
+              )}
+              {uploadProgress.state === 'failed' && (
+                <Button size="sm" onClick={() => { resumableControllerRef.current?.resume?.(); setUploadProgress((p: any) => ({ ...(p || {}), state: 'uploading' })); }}>Retry</Button>
+              )}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -512,7 +574,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
           />
         )}
       </AnimatePresence>
-      <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" />
+      <input type="file" ref={fileInputRef} onChange={handleFileChange2} className="hidden" />
 
       {/* Create Folder Modal */}
       {showCreateFolder && (

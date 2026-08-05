@@ -213,10 +213,19 @@ fun Application.relayModule() {
                                 }
                                 "heartbeat" -> {
                                     println("HEARTBEAT_RECEIVED shareCode=$shareCode")
-                                    DurableRegistry.updateHeartbeat(shareCode)
+                                    // Parse optional stats from heartbeat payload
+                                    val used = (msg["storageUsedBytes"] as? Number)?.toLong()
+                                    val total = (msg["storageTotalBytes"] as? Number)?.toLong()
+                                    val isPublicFlag = when (val v = msg["isPublic"]) {
+                                        is Boolean -> v
+                                        is String -> v.equals("true", ignoreCase = true)
+                                        else -> null
+                                    }
+                                    DurableRegistry.updateHeartbeat(shareCode, used, total, isPublicFlag)
                                 }
                                 "connected", "register" -> {
                                     println("REGISTER_RECEIVED shareCode=$shareCode")
+                                    // register without stats
                                     DurableRegistry.updateHeartbeat(shareCode)
                                 }
                             }
@@ -368,6 +377,57 @@ fun Application.relayModule() {
                 }
             }
 
+            // Admin: list nodes + wake
+            get("/nodes") {
+                val adminToken = System.getenv("ADMIN_TOKEN") ?: ""
+                val provided = call.request.headers["X-Admin-Token"]?.trim() ?: ""
+                if (adminToken.isBlank() || provided != adminToken) {
+                    call.respondJson(mapOf("error" to "unauthorized"), HttpStatusCode.Unauthorized)
+                    return@get
+                }
+
+                val records = DurableRegistry.getAllRecords()
+                val now = System.currentTimeMillis()
+                val items = records.map { r ->
+                    val isOnline = (now - r.lastHeartbeat) <= 30_000 || registry.isAgentHealthy(r.nodeId)
+                    mapOf(
+                        "id" to r.nodeId,
+                        "lastSeen" to r.lastHeartbeat,
+                        "storageUsedBytes" to r.storageUsedBytes,
+                        "storageTotalBytes" to r.storageTotalBytes,
+                        "isPublic" to r.isPublic,
+                        "isOnline" to isOnline
+                    )
+                }
+                call.respondJson(mapOf("nodes" to items))
+            }
+
+            post("/nodes/{nodeId}/wake") {
+                val adminToken = System.getenv("ADMIN_TOKEN") ?: ""
+                val provided = call.request.headers["X-Admin-Token"]?.trim() ?: ""
+                if (adminToken.isBlank() || provided != adminToken) {
+                    call.respondJson(mapOf("error" to "unauthorized"), HttpStatusCode.Unauthorized)
+                    return@post
+                }
+                val nodeId = call.parameters["nodeId"]?.trim()?.uppercase() ?: ""
+                if (nodeId.isBlank()) {
+                    call.respondJson(mapOf("error" to "missing_node_id"), HttpStatusCode.BadRequest)
+                    return@post
+                }
+                val agent = registry.getAgent(nodeId)
+                if (agent == null) {
+                    call.respondJson(mapOf("error" to "node_not_found"), HttpStatusCode.NotFound)
+                    return@post
+                }
+                try {
+                    val payload = mapOf("type" to "wake", "timestamp" to System.currentTimeMillis())
+                    agent.sendText(gson.toJson(payload))
+                    call.respondJson(mapOf("sent" to true))
+                } catch (e: Exception) {
+                    call.respondJson(mapOf("error" to "failed_to_send"), HttpStatusCode.InternalServerError)
+                }
+            }
+
             route("{...}") {
                 get { call.proxyApiRequest(registry) }
                 post { call.proxyApiRequest(registry) }
@@ -408,7 +468,10 @@ fun Application.relayModule() {
 
 private data class NodeRecord(
     val nodeId: String,
-    val lastHeartbeat: Long
+    var lastHeartbeat: Long,
+    var storageUsedBytes: Long = 0L,
+    var storageTotalBytes: Long = 0L,
+    var isPublic: Boolean = true
 )
 
 private object DurableRegistry {
@@ -446,10 +509,20 @@ private object DurableRegistry {
         }
     }
     
-    fun updateHeartbeat(nodeId: String) {
+    fun updateHeartbeat(nodeId: String, storageUsedBytes: Long? = null, storageTotalBytes: Long? = null, isPublic: Boolean? = null) {
         println("DURABLE_REGISTRY_UPDATED shareCode=$nodeId")
-        records[nodeId] = NodeRecord(nodeId, System.currentTimeMillis())
         val now = System.currentTimeMillis()
+        val existing = records[nodeId]
+        if (existing == null) {
+            records[nodeId] = NodeRecord(nodeId, now, storageUsedBytes ?: 0L, storageTotalBytes ?: 0L, isPublic ?: true)
+        } else {
+            existing.lastHeartbeat = now
+            storageUsedBytes?.let { existing.storageUsedBytes = it }
+            storageTotalBytes?.let { existing.storageTotalBytes = it }
+            isPublic?.let { existing.isPublic = it }
+            records[nodeId] = existing
+        }
+
         if (now - lastSave > 10000) { // Save at most every 10s
             save()
             lastSave = now
@@ -458,6 +531,7 @@ private object DurableRegistry {
     
     fun getRecord(nodeId: String): NodeRecord? = records[nodeId]
     fun getActiveNodeIds(): Set<String> = records.keys
+    fun getAllRecords(): List<NodeRecord> = records.values.toList()
 }
 
 private class SignalingRegistry {
