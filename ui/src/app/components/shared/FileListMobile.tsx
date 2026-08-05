@@ -1,5 +1,5 @@
 import React from "react";
-import { useSyncStatus } from "../hooks/useSyncStatus";
+import { useSyncStatus } from "../../hooks/useSyncStatus";
 import { motion } from "motion/react";
 import { MoreVertical } from "lucide-react";
 import { Button } from "../../components/ui/button";

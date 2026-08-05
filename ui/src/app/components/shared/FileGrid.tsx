@@ -1,5 +1,5 @@
 import React from "react";
-import { useSyncStatus } from "../hooks/useSyncStatus";
+import { useSyncStatus } from "../../hooks/useSyncStatus";
 import { FileNode } from "../web/console/types";
 import { AnimatedFolder } from "./UIUtils";
 

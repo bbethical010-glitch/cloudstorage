@@ -6,7 +6,7 @@ import { createTarArchiveStream, filesToArchiveEntries, type ArchiveSourceFile }
 import { consoleFetch } from "../../lib/apiUtils";
 import SyncDashboard from "./components/SyncDashboard";
 import AdvancedSearch from "./AdvancedSearch";
-import { useSyncStatus } from "../hooks/useSyncStatus";
+import { useSyncStatus } from "../../hooks/useSyncStatus";
 import ShareModal from "./components/ShareModal";
 import NodesPanel from "./NodesPanel";
 import ShareManager from "./components/ShareManager";
