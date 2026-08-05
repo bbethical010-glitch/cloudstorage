@@ -17,16 +17,31 @@ const NodesPanel: React.FC = () => {
   const [nodes, setNodes] = useState<NodeItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [adminToken, setAdminToken] = useState<string>(() => sessionStorage.getItem('relay_admin_token') || '');
+  const [nodesError, setNodesError] = useState<string | null>(null);
 
   const fetchNodes = async () => {
     setLoading(true);
+    setNodesError(null);
     try {
       const headers: Record<string,string> = {};
+      // Prefer using the user's session token (node_session_token). If not present, optional admin token may be used.
+      const sessionToken = sessionStorage.getItem('node_session_token') || sessionStorage.getItem('cloud_storage_token') || '';
+      if (sessionToken) headers['X-Session-Token'] = sessionToken;
       if (adminToken) headers['X-Admin-Token'] = adminToken;
+
       const res = await consoleFetch(`/api/nodes`, { headers });
+
+      if (res.status === 401) {
+        // Not authorized to list nodes via this token — show a non-destructive message
+        setNodesError('Node list requires elevated access');
+        setNodes([]);
+        return;
+      }
+
       if (!res.ok) {
         console.warn('nodes fetch failed', res.status);
         setNodes([]);
+        setNodesError(`Failed to load nodes: ${res.status}`);
       } else {
         const data = await res.json();
         setNodes((data.nodes || []).map((n:any) => ({
@@ -41,6 +56,7 @@ const NodesPanel: React.FC = () => {
     } catch (e) {
       console.error('nodes error', e);
       setNodes([]);
+      setNodesError('Could not reach relay server');
     } finally { setLoading(false); }
   };
 
@@ -84,7 +100,8 @@ const NodesPanel: React.FC = () => {
 
       <div className="space-y-2">
         {loading && <div className="text-sm text-muted">Loading…</div>}
-        {!loading && nodes.length === 0 && <div className="text-sm text-muted">No registered nodes</div>}
+        {!loading && nodesError && <div className="text-sm text-muted text-destructive">{nodesError}</div>}
+        {!loading && !nodesError && nodes.length === 0 && <div className="text-sm text-muted">No registered nodes</div>}
         {nodes.map(n => (
           <div key={n.id} className="p-2 border rounded bg-surface">
             <div className="flex items-center justify-between">

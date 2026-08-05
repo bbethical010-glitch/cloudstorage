@@ -7,21 +7,45 @@ export class ApiError extends Error {
   }
 }
 
+const SESSION_CRITICAL_ENDPOINTS = [
+  '/api/auth/verify',
+  '/api/files',
+  '/api/storage',
+  '/api/status'
+]
+
 export async function consoleFetch(url: string, options: RequestInit = {}): Promise<Response> {
   const token = sessionStorage.getItem('node_session_token');
-  const headers: Record<string, string> = {
-    ...(options.headers as Record<string, string> || {})
-  };
-  
+  const headers = new Headers(options.headers as Record<string, string> || {});
+
   if (token && token.trim().length > 0) {
-    headers['X-Session-Token'] = token;
+    headers.set('X-Session-Token', token);
   }
 
-  const response = await fetch(url, { ...options, headers });
+  const response = await fetch(url, { ...options, headers: Object.fromEntries(headers.entries()) });
 
-  if (response.status === 401 || response.status === 410) {
+  if (response.status === 410) {
+    // Gone — force session expiry immediately
     sessionStorage.clear();
     window.dispatchEvent(new CustomEvent('session-expired'));
+    return response;
+  }
+
+  if (response.status === 401) {
+    // Only trigger a global session expiry for session-critical endpoints
+    const isSessionCritical = SESSION_CRITICAL_ENDPOINTS.some(path => url.includes(path));
+    if (isSessionCritical) {
+      const loginTimestamp = Number(sessionStorage.getItem('node_login_timestamp') || '0');
+      const timeSinceLogin = Date.now() - loginTimestamp;
+      if (timeSinceLogin > 3000) {
+        sessionStorage.clear();
+        window.dispatchEvent(new CustomEvent('session-expired'));
+      } else {
+        // Within grace period after login — do not force logout
+        console.warn('[consoleFetch] 401 on critical endpoint within grace period; not logging out');
+      }
+    }
+    // For non-critical endpoints, return the response and let callers handle it gracefully
   } else if (response.status === 507) {
     throw new Error('INSUFFICIENT_STORAGE');
   }

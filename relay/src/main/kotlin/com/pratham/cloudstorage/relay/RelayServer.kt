@@ -95,6 +95,8 @@ fun Application.relayModule() {
     }
 
     val registry = SignalingRegistry()
+    // Cache for validated session tokens: token -> (nodeId, expiryMs)
+    val tokenValidationCache = ConcurrentHashMap<String, Pair<String, Long>>()
 
     routing {
         // 1. HEALTH CHECK MUST BE AT THE VERY TOP
@@ -377,17 +379,56 @@ fun Application.relayModule() {
                 }
             }
 
-            // Admin: list nodes + wake
+            // Admin-style list nodes route — updated to accept Android session tokens
             get("/nodes") {
-                val adminToken = System.getenv("ADMIN_TOKEN") ?: ""
-                val provided = call.request.headers["X-Admin-Token"]?.trim() ?: ""
-                if (adminToken.isBlank() || provided != adminToken) {
-                    call.respondJson(mapOf("error" to "unauthorized"), HttpStatusCode.Unauthorized)
+                val sessionToken = call.request.headers["X-Session-Token"]?.trim() ?: run {
+                    call.respondJson(mapOf("error" to "missing_session_token"), HttpStatusCode.Unauthorized)
+                    return@get
+                }
+
+                // Simple in-memory cache for token -> (nodeId, expiryMs)
+                // Stores token validation results to avoid validating on every request
+                val now = System.currentTimeMillis()
+                val cached = tokenValidationCache[sessionToken]
+                var ownerNodeId: String? = null
+                if (cached != null && cached.second > now) {
+                    ownerNodeId = cached.first
+                } else {
+                    // Validate by forwarding to connected agents' /api/auth/status
+                    val records = DurableRegistry.getAllRecords()
+                    for (r in records) {
+                        val agent = registry.getAgent(r.nodeId)
+                        if (agent == null) continue
+
+                        val relayRequest = RelayEnvelope(
+                            type = "request",
+                            requestId = java.util.UUID.randomUUID().toString(),
+                            method = "GET",
+                            path = "/api/auth/status",
+                            headers = mapOf("X-Session-Token" to sessionToken)
+                        )
+
+                        val relayResponse = try {
+                            registry.forwardEnvelope(agent, relayRequest)
+                        } catch (e: Exception) {
+                            null
+                        }
+
+                        if (relayResponse != null && relayResponse.status == 200) {
+                            ownerNodeId = r.nodeId
+                            // Cache success for 60s
+                            tokenValidationCache[sessionToken] = Pair(r.nodeId, now + 60_000L)
+                            break
+                        }
+                    }
+                }
+
+                if (ownerNodeId == null) {
+                    call.respondJson(mapOf("error" to "invalid_session_token"), HttpStatusCode.Unauthorized)
                     return@get
                 }
 
                 val records = DurableRegistry.getAllRecords()
-                val now = System.currentTimeMillis()
                 val items = records.map { r ->
                     val isOnline = (now - r.lastHeartbeat) <= 30_000 || registry.isAgentHealthy(r.nodeId)
                     mapOf(
@@ -399,6 +440,7 @@ fun Application.relayModule() {
                         "isOnline" to isOnline
                     )
                 }
+
                 call.respondJson(mapOf("nodes" to items))
             }
 
