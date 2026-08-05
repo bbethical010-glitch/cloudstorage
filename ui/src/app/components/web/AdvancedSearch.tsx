@@ -3,7 +3,7 @@ import { consoleFetch } from '../../lib/apiUtils';
 
 type Props = {
   baseUrl: string;
-  onResults: (items: any[], total: number, hasMore: boolean, offset: number) => void;
+  onResults: (items: any[], total: number, hasMore: boolean, offset: number, queryStr: string) => void;
   tokenHeaders: Record<string, string>;
 }
 
@@ -36,11 +36,12 @@ const AdvancedSearch: React.FC<Props> = ({ baseUrl, onResults, tokenHeaders }) =
   useEffect(() => { setOffset(0); }, [q, extensions, minSizeMb, maxSizeMb, modifiedAfter, modifiedBefore]);
 
   const runSearch = async (more: boolean = false) => {
+    const queryTerm = q.trim();
     setLoading(true);
     const off = more ? offset : 0;
     const exts = mapChipsToExts();
     const params = new URLSearchParams();
-    if (q.trim()) params.set('q', q.trim());
+    if (queryTerm) params.set('q', queryTerm);
     if (exts.length) params.set('ext', exts.join(','));
     if (minSizeMb) params.set('minSize', String(Math.floor(Number(minSizeMb) * MB)));
     if (maxSizeMb) params.set('maxSize', String(Math.floor(Number(maxSizeMb) * MB)));
@@ -58,62 +59,131 @@ const AdvancedSearch: React.FC<Props> = ({ baseUrl, onResults, tokenHeaders }) =
       }
       const data = await res.json();
       const items = data.items || [];
-      const total = data.total || 0;
+      const total = data.total || items.length;
       const hasMore = !!data.hasMore;
-      onResults(items, total, hasMore, off + items.length);
+      onResults(items, total, hasMore, off + items.length, queryTerm);
       if (!more) setOffset(items.length);
       else setOffset(prev => prev + items.length);
     } catch (e) {
       console.error('search error', e);
-    } finally { setLoading(false); }
-  }
+    } finally { 
+      setLoading(false); 
+    }
+  };
+
+  const handleClear = () => {
+    setQ('');
+    setExtensions({ images: false, videos: false, documents: false, audio: false, archives: false });
+    setMinSizeMb('');
+    setMaxSizeMb('');
+    setModifiedAfter('');
+    setModifiedBefore('');
+    onResults([], 0, false, 0, '');
+  };
 
   return (
-    <div className="p-3 bg-surface rounded border border-divider">
-      <div className="flex items-center gap-2 mb-2">
-        <div className="flex-1">
-          <input value={q} onChange={(e) => setQ(e.target.value)} className="input input-bordered w-full" placeholder="Search files by name..." />
+    <div className="p-3 bg-surface rounded-xl border border-border shadow-sm mb-4">
+      <div className="flex items-center gap-2">
+        <div className="flex-1 relative">
+          <input 
+            value={q} 
+            onChange={(e) => setQ(e.target.value)} 
+            onKeyDown={(e) => { if (e.key === 'Enter') runSearch(false); }}
+            className="w-full px-3 py-2 border border-border rounded-lg bg-surface-hover/50 text-sm text-foreground focus:outline-none focus:border-primary placeholder:text-muted-foreground" 
+            placeholder="Search files by name…" 
+          />
         </div>
-        <div className="flex gap-2">
-          <button onClick={() => setMode(mode === 'simple' ? 'advanced' : 'simple')} className="btn">{mode === 'simple' ? 'Advanced' : 'Simple'}</button>
-          <button onClick={() => runSearch(false)} className="btn btn-primary">Search</button>
-          <button onClick={() => { setQ(''); setExtensions({images:false,videos:false,documents:false,audio:false,archives:false}); setMinSizeMb(''); setMaxSizeMb(''); setModifiedAfter(''); setModifiedBefore(''); onResults([],0,false,0); }} className="btn">Clear</button>
+        <div className="flex gap-2 shrink-0">
+          <button 
+            onClick={() => setMode(mode === 'simple' ? 'advanced' : 'simple')} 
+            className={`px-3 py-2 text-xs font-medium border border-border rounded-lg transition-colors ${mode === 'advanced' ? 'bg-primary/10 text-primary border-primary/30' : 'bg-surface hover:bg-surface-hover text-foreground'}`}
+          >
+            {mode === 'simple' ? 'Advanced' : 'Simple'}
+          </button>
+          <button 
+            onClick={() => runSearch(false)} 
+            disabled={loading}
+            className="px-4 py-2 bg-primary text-primary-foreground text-xs font-semibold rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50"
+          >
+            {loading ? 'Searching…' : 'Search'}
+          </button>
+          <button 
+            onClick={handleClear} 
+            className="px-3 py-2 text-xs font-medium border border-border rounded-lg hover:bg-surface-hover text-muted-foreground hover:text-foreground transition-colors"
+          >
+            Clear
+          </button>
         </div>
       </div>
+
       {mode === 'advanced' && (
-        <div>
-          <div className="mb-2">
-            <div className="text-xs text-muted mb-1">File types</div>
-            <div className="flex gap-2">
-              {['images','videos','documents','audio','archives'].map(k => (
-                <button key={k} onClick={() => setExtensions(prev => ({...prev, [k]: !prev[k]}))} className={`px-3 py-1 rounded ${extensions[k] ? 'bg-primary text-white' : 'bg-surface'}`}>{k}</button>
+        <div className="mt-3 pt-3 border-t border-border space-y-3">
+          <div>
+            <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">File Types</div>
+            <div className="flex flex-wrap gap-2">
+              {['images', 'videos', 'documents', 'audio', 'archives'].map(k => (
+                <button 
+                  key={k} 
+                  onClick={() => setExtensions(prev => ({ ...prev, [k]: !prev[k] }))} 
+                  className={`px-3 py-1 rounded-md text-xs font-medium capitalize border transition-colors ${
+                    extensions[k] 
+                      ? 'bg-primary text-primary-foreground border-primary' 
+                      : 'bg-surface border-border text-foreground hover:bg-surface-hover'
+                  }`}
+                >
+                  {k}
+                </button>
               ))}
             </div>
           </div>
-          <div className="mb-2 grid grid-cols-2 gap-2">
+
+          <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs text-muted">Min size (MB)</label>
-              <input type="number" value={minSizeMb} onChange={(e) => setMinSizeMb(e.target.value)} className="input input-bordered w-full" />
+              <label className="block text-xs text-muted-foreground mb-1">Min Size (MB)</label>
+              <input 
+                type="number" 
+                value={minSizeMb} 
+                onChange={(e) => setMinSizeMb(e.target.value)} 
+                className="w-full px-2.5 py-1.5 border border-border rounded bg-surface text-xs text-foreground focus:outline-none focus:border-primary" 
+                placeholder="0"
+              />
             </div>
             <div>
-              <label className="text-xs text-muted">Max size (MB)</label>
-              <input type="number" value={maxSizeMb} onChange={(e) => setMaxSizeMb(e.target.value)} className="input input-bordered w-full" />
+              <label className="block text-xs text-muted-foreground mb-1">Max Size (MB)</label>
+              <input 
+                type="number" 
+                value={maxSizeMb} 
+                onChange={(e) => setMaxSizeMb(e.target.value)} 
+                className="w-full px-2.5 py-1.5 border border-border rounded bg-surface text-xs text-foreground focus:outline-none focus:border-primary" 
+                placeholder="Unlimited"
+              />
             </div>
           </div>
-          <div className="mb-2 grid grid-cols-2 gap-2">
+
+          <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs text-muted">Modified after</label>
-              <input type="date" value={modifiedAfter} onChange={(e) => setModifiedAfter(e.target.value)} className="input input-bordered w-full" />
+              <label className="block text-xs text-muted-foreground mb-1">Modified After</label>
+              <input 
+                type="date" 
+                value={modifiedAfter} 
+                onChange={(e) => setModifiedAfter(e.target.value)} 
+                className="w-full px-2.5 py-1.5 border border-border rounded bg-surface text-xs text-foreground focus:outline-none focus:border-primary" 
+              />
             </div>
             <div>
-              <label className="text-xs text-muted">Modified before</label>
-              <input type="date" value={modifiedBefore} onChange={(e) => setModifiedBefore(e.target.value)} className="input input-bordered w-full" />
+              <label className="block text-xs text-muted-foreground mb-1">Modified Before</label>
+              <input 
+                type="date" 
+                value={modifiedBefore} 
+                onChange={(e) => setModifiedBefore(e.target.value)} 
+                className="w-full px-2.5 py-1.5 border border-border rounded bg-surface text-xs text-foreground focus:outline-none focus:border-primary" 
+              />
             </div>
           </div>
         </div>
       )}
     </div>
   );
-}
+};
 
 export default AdvancedSearch;

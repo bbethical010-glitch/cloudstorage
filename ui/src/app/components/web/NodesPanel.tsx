@@ -10,13 +10,19 @@ type NodeItem = {
   isOnline: boolean;
 }
 
-const formatDate = (ms: number) => new Date(ms).toLocaleString();
-const pct = (used: number, total: number) => total > 0 ? Math.round((used / total) * 100) : 0;
+const relativeTime = (ms: number) => {
+  if (!ms) return 'never';
+  const diff = Math.floor((Date.now() - ms) / 1000);
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
+  return `${Math.floor(diff / 3600)} hr ago`;
+};
+
+const pct = (used: number, total: number) => total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
 
 const NodesPanel: React.FC = () => {
   const [nodes, setNodes] = useState<NodeItem[]>([]);
   const [loading, setLoading] = useState(false);
-  const [adminToken, setAdminToken] = useState<string>(() => sessionStorage.getItem('relay_admin_token') || '');
   const [nodesError, setNodesError] = useState<string | null>(null);
 
   const fetchNodes = async () => {
@@ -24,24 +30,20 @@ const NodesPanel: React.FC = () => {
     setNodesError(null);
     try {
       const headers: Record<string,string> = {};
-      // Prefer using the user's session token (node_session_token). If not present, optional admin token may be used.
       const sessionToken = sessionStorage.getItem('node_session_token') || sessionStorage.getItem('cloud_storage_token') || '';
       if (sessionToken) headers['X-Session-Token'] = sessionToken;
-      if (adminToken) headers['X-Admin-Token'] = adminToken;
 
       const res = await consoleFetch(`/api/nodes`, { headers });
 
       if (res.status === 401) {
-        // Not authorized to list nodes via this token — show a non-destructive message
-        setNodesError('Node list requires elevated access');
+        setNodesError('Node status requires authentication');
         setNodes([]);
         return;
       }
 
       if (!res.ok) {
-        console.warn('nodes fetch failed', res.status);
         setNodes([]);
-        setNodesError(`Failed to load nodes: ${res.status}`);
+        setNodesError(`Node query returned ${res.status}`);
       } else {
         const data = await res.json();
         setNodes((data.nodes || []).map((n:any) => ({
@@ -54,78 +56,111 @@ const NodesPanel: React.FC = () => {
         })));
       }
     } catch (e) {
-      console.error('nodes error', e);
       setNodes([]);
       setNodesError('Could not reach relay server');
-    } finally { setLoading(false); }
+    } finally { 
+      setLoading(false); 
+    }
   };
 
   useEffect(() => {
     fetchNodes();
     const id = setInterval(fetchNodes, 10000);
     return () => clearInterval(id);
-  }, [adminToken]);
+  }, []);
 
   const sendWake = async (nodeId: string) => {
     try {
-      const headers: Record<string,string> = {};
-      if (adminToken) headers['X-Admin-Token'] = adminToken;
-      const res = await consoleFetch(`/api/nodes/${encodeURIComponent(nodeId)}/wake`, { method: 'POST', headers });
+      const res = await consoleFetch(`/api/nodes/${encodeURIComponent(nodeId)}/wake`, { method: 'POST' });
       if (res.ok) alert('Wake signal sent'); else alert('Wake failed: ' + res.status);
     } catch (e) { alert('Wake error: ' + String(e)); }
   };
 
   const togglePublic = async (nodeId: string, enable: boolean) => {
-    if (!window.confirm(`Set node ${nodeId} public=${enable}?`)) return;
+    if (!window.confirm(`Set node ${nodeId.slice(0, 8)} public=${enable}?`)) return;
     try {
-      // Proxy to the node via relay by including nodeId query parameter
       const res = await consoleFetch(`/api/node/public?nodeId=${encodeURIComponent(nodeId)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isPublic: enable })
       });
       if (!res.ok) { alert('Toggle failed: ' + res.status); return; }
-      alert('Toggled');
+      alert('Node public state updated');
       fetchNodes();
     } catch (e) { alert('Toggle error: ' + String(e)); }
   };
 
   return (
-    <div className="p-3">
-      <div className="mb-2 text-xs text-muted">Relay Admin Token (stored in session for this tab)</div>
-      <div className="flex gap-2 mb-4">
-        <input className="input input-bordered flex-1" value={adminToken} onChange={(e) => { setAdminToken(e.target.value); sessionStorage.setItem('relay_admin_token', e.target.value); }} placeholder="X-Admin-Token" />
-        <button className="btn" onClick={fetchNodes}>Refresh</button>
+    <div className="bg-surface rounded-xl p-3 border border-[#e0e0e0] shadow-sm mb-2">
+      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
+        <h3 className="text-sm font-semibold text-foreground">Node Status</h3>
+        <button 
+          onClick={fetchNodes}
+          className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+        >
+          Refresh
+        </button>
       </div>
 
-      <div className="space-y-2">
-        {loading && <div className="text-sm text-muted">Loading…</div>}
-        {!loading && nodesError && <div className="text-sm text-muted text-destructive">{nodesError}</div>}
-        {!loading && !nodesError && nodes.length === 0 && <div className="text-sm text-muted">No registered nodes</div>}
-        {nodes.map(n => (
-          <div key={n.id} className="p-2 border rounded bg-surface">
-            <div className="flex items-center justify-between">
+      <div className="space-y-3">
+        {loading && nodes.length === 0 && <div className="text-xs text-muted-foreground">Loading node status…</div>}
+        {!loading && nodesError && <div className="text-xs text-destructive">{nodesError}</div>}
+        {!loading && !nodesError && nodes.length === 0 && <div className="text-xs text-muted-foreground">No registered nodes</div>}
+        
+        {nodes.map(n => {
+          const usedPct = pct(n.storageUsedBytes, n.storageTotalBytes);
+          return (
+            <div key={n.id} className="p-2.5 rounded-lg border border-border bg-surface-hover/30 space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className={`w-2 h-2 rounded-full ${n.isOnline ? 'bg-green-500 animate-pulse' : 'bg-gray-400'}`} />
+                  <span className="font-mono text-xs font-semibold text-foreground">{n.id.substring(0, 8)}</span>
+                </div>
+                <span className="text-[10px] text-muted-foreground">
+                  Last seen: {relativeTime(n.lastSeen)}
+                </span>
+              </div>
+
+              {/* Storage Bar */}
               <div>
-                <div className="font-mono text-sm">{n.id.slice(0,8)}</div>
-                <div className="text-xs text-muted">Last seen: {formatDate(n.lastSeen)}</div>
+                <div className="flex justify-between items-center text-[10px] text-muted-foreground mb-1">
+                  <span>Storage Used</span>
+                  <span className="font-semibold text-foreground">{usedPct}%</span>
+                </div>
+                <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-primary transition-all duration-300" 
+                    style={{ width: `${usedPct}%` }}
+                  />
+                </div>
               </div>
-              <div className="text-right">
-                <div className="text-xs text-muted">{n.isOnline ? <span className="text-green-500">● Online</span> : <span className="text-gray-400">● Offline</span>}</div>
-                <div className="text-xs text-muted">{pct(n.storageUsedBytes, n.storageTotalBytes)}%</div>
+
+              {/* Action Buttons */}
+              <div className="flex gap-2 pt-1">
+                <button 
+                  onClick={() => sendWake(n.id)} 
+                  disabled={n.isOnline}
+                  className="px-2.5 py-1 text-xs font-medium border border-border rounded-md hover:bg-surface text-foreground transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  Wake
+                </button>
+                <button 
+                  onClick={() => togglePublic(n.id, !n.isPublic)}
+                  className={`px-2.5 py-1 text-xs font-medium border rounded-md transition-colors ${
+                    n.isPublic 
+                      ? 'bg-primary/10 border-primary/30 text-primary hover:bg-primary/20' 
+                      : 'border-border text-foreground hover:bg-surface'
+                  }`}
+                >
+                  {n.isPublic ? 'Public: ON' : 'Make Public'}
+                </button>
               </div>
             </div>
-            <div className="h-2 bg-muted rounded mt-2 overflow-hidden">
-              <div className="h-full bg-primary" style={{ width: `${pct(n.storageUsedBytes, n.storageTotalBytes)}%` }}></div>
-            </div>
-            <div className="flex gap-2 mt-3">
-              <button className="btn btn-sm" onClick={() => sendWake(n.id)} disabled={n.isOnline}>Wake</button>
-              <button className="btn btn-sm" onClick={() => togglePublic(n.id, !n.isPublic)}>Toggle Public</button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
-}
+};
 
 export default NodesPanel;

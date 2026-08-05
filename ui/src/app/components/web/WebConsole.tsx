@@ -26,6 +26,9 @@ interface StorageStats {
   usedBytes?: number;
   freeBytes?: number;
   totalBytes?: number;
+  free?: number | string;
+  used?: number;
+  total?: number;
 }
 
 interface ConnectionState {
@@ -38,6 +41,7 @@ interface ConnectionState {
 interface UserInfo {
   role?: string;
   username?: string;
+  displayName?: string;
   permissions?: string[];
 }
 
@@ -47,7 +51,7 @@ type AuthPhase = "loading" | "need_node_id" | "login" | "console";
 
 const SESSION_KEY = "node_session_token";
 
-// ─── Helpers ────────………………………………………………………………
+// ─── Helpers ──────────────────────────────────────────────────────────────
 
 function formatBytes(bytes?: number): string {
   if (!bytes || bytes === 0) return "0 B";
@@ -62,13 +66,20 @@ function formatDate(ms?: number): string {
   return new Date(ms).toLocaleString();
 }
 
+function relativeTime(ts?: number): string {
+  if (!ts) return 'never';
+  const diff = Math.floor((Date.now() - ts) / 1000);
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
+  return `${Math.floor(diff / 3600)} hr ago`;
+}
+
 function getToken(): string | null {
   return sessionStorage.getItem(SESSION_KEY);
 }
 
 function setToken(t: string) {
   sessionStorage.setItem(SESSION_KEY, t);
-  // Record login timestamp to help transient 401 handling elsewhere
   try { sessionStorage.setItem('node_login_timestamp', String(Date.now())); } catch(e) {}
 }
 
@@ -77,8 +88,6 @@ function clearToken() {
   try { sessionStorage.removeItem('node_login_timestamp'); } catch(e) {}
 }
 
-// Module-level nodeId set once by the root WebConsole component.
-// Every API call includes this as X-Node-Id so the relay can route to the correct node.
 let _currentNodeId = "";
 
 function getHeaders(extra: Record<string, string> = {}): Record<string, string> {
@@ -92,7 +101,6 @@ function getHeaders(extra: Record<string, string> = {}): Record<string, string> 
   return base;
 }
 
-/** Normalize paths — collapse multiple slashes into one */
 function cleanPath(p: string): string {
   return p.replace(/\/\/+/g, '/');
 }
@@ -169,7 +177,7 @@ function extractUploadError(payload: unknown): string | null {
     .find((value): value is string => typeof value === 'string' && value.trim().length > 0) ?? null;
 }
 
-// ─── Auth Gate ────────────────────────────────………………………………
+// ─── Auth Gate ────────────────────────────────────────────────────────────
 
 const AuthGate: React.FC<{
   baseUrl: string;
@@ -182,7 +190,6 @@ const AuthGate: React.FC<{
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // If invite code — try to redeem first
   useEffect(() => {
     if (!inviteCode) return;
     (async () => {
@@ -213,7 +220,6 @@ const AuthGate: React.FC<{
         body: JSON.stringify({ username, password }),
       });
 
-      // Safely parse JSON response
       let data: any = {};
       try {
         data = await res.json();
@@ -223,7 +229,7 @@ const AuthGate: React.FC<{
 
       if (!res.ok) {
         if (res.status === 500) {
-          setError(data.details || data.error || "Server error during authentication. Check that your Android app is running.");
+          setError(data.details || data.error || "Server error during authentication.");
         } else if (res.status === 401) {
           setError("Incorrect username or password.");
         } else if (res.status === 404) {
@@ -290,7 +296,7 @@ const AuthGate: React.FC<{
   );
 };
 
-// ─── File Browser Interface ────────────────………………………………
+// ─── File Browser Interface ───────────────────────────────────────────────
 
 const FileBrowserInterface: React.FC<{
   baseUrl: string;
@@ -311,10 +317,9 @@ const FileBrowserInterface: React.FC<{
   const [downloadBytes, setDownloadBytes] = useState<{ transferred: number; total: number } | null>(null);
   const [downloadName, setDownloadName] = useState("");
   const [isDragging, setIsDragging] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
+  const [isSearchActive, setIsSearchActive] = useState(false);
+  const [activeSearchQuery, setActiveSearchQuery] = useState("");
   const [totalFilteredCount, setTotalFilteredCount] = useState<number | null>(null);
-  const searchQueryRef = useRef("");
   const [storageWarning, setStorageWarning] = useState<{ percentage: number, remainingBytes: number } | null>(null);
   const [isWarningDismissed, setIsWarningDismissed] = useState(() => sessionStorage.getItem("storage_warning_dismissed") === "true");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -326,7 +331,6 @@ const FileBrowserInterface: React.FC<{
   const [previewDownloadUrl, setPreviewDownloadUrl] = useState<string | null>(null);
   const [previewName, setPreviewName] = useState("");
   const [hasMore, setHasMore] = useState(false);
-  const [currentOffset, setCurrentOffset] = useState(0);
   const currentOffsetRef = useRef(0);
   const isFetchingRef = useRef(false);
   const observerRef = useRef<IntersectionObserver | null>(null);
@@ -349,13 +353,10 @@ const FileBrowserInterface: React.FC<{
     setError("");
     const token = getToken();
     if (!token) {
-      // Token missing — possibly race after login. Retry a few times with delay instead of firing unauthenticated request.
       if (retries > 0) {
-        console.warn(`[FileBrowser] loadFiles called without token, retrying in 300ms (retries left=${retries})`);
         setTimeout(() => { isFetchingRef.current = false; loadFiles(p, loadMore, retries - 1); }, 300);
         return;
       } else {
-        console.warn('[FileBrowser] loadFiles: no token available, aborting file load');
         setLoading(false);
         isFetchingRef.current = false;
         return;
@@ -365,8 +366,7 @@ const FileBrowserInterface: React.FC<{
     const limit = 100;
     const offset = loadMore ? currentOffsetRef.current : 0;
     try {
-      const qParam = searchQueryRef.current ? `&q=${encodeURIComponent(searchQueryRef.current)}` : "";
-      const res = await consoleFetch(`${baseUrl}/api/files?path=${encodeURIComponent(p)}&limit=${limit}&offset=${offset}${qParam}`, {
+      const res = await consoleFetch(`${baseUrl}/api/files?path=${encodeURIComponent(p)}&limit=${limit}&offset=${offset}`, {
         headers: getHeaders(),
       });
       if (!res.ok) { setError(`Failed to list files (${res.status})`); if (!loadMore) setFiles([]); }
@@ -390,7 +390,6 @@ const FileBrowserInterface: React.FC<{
         }
         setHasMore(!!data.hasMore);
         const newOffset = offset + fileList.length;
-        setCurrentOffset(newOffset);
         currentOffsetRef.current = newOffset;
       }
     } catch (e) {
@@ -415,36 +414,12 @@ const FileBrowserInterface: React.FC<{
   }, [hasMore, loadFiles, path]);
 
   useEffect(() => { loadFiles("/"); }, [loadFiles]);
-  
-  useEffect(() => {
-    const handleRefresh = () => loadFiles(path, false);
-    window.addEventListener('refresh-files', handleRefresh);
-    return () => window.removeEventListener('refresh-files', handleRefresh);
-  }, [loadFiles, path]);
 
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedSearchQuery(searchQuery);
-    }, 300);
-    return () => clearTimeout(handler);
-  }, [searchQuery]);
-
-  useEffect(() => {
-    searchQueryRef.current = debouncedSearchQuery;
-    loadFiles(path, false);
-  }, [debouncedSearchQuery]);
-
-  useEffect(() => {
-    if (uploadPct !== null) {
-      onActiveTransfer(uploadName, uploadPct, uploadBytes?.transferred, uploadBytes?.total);
-    } else if (downloadPct !== null) {
-      onActiveTransfer(downloadName, downloadPct, downloadBytes?.transferred, downloadBytes?.total);
-    } else {
-      onActiveTransfer("", null);
-    }
-  }, [uploadPct, uploadName, uploadBytes, downloadPct, downloadName, downloadBytes, onActiveTransfer]);
-
-  const navigate = (p: string) => loadFiles(p);
+  const navigate = (p: string) => {
+    setIsSearchActive(false);
+    setActiveSearchQuery("");
+    loadFiles(p);
+  };
 
   const breadcrumbs = () => {
     const parts = path.split("/").filter(Boolean);
@@ -534,6 +509,34 @@ const FileBrowserInterface: React.FC<{
     }
   };
 
+  const handleToggleFolderSync = async (folderPath: string) => {
+    const isSynced = !!entriesMap?.[folderPath];
+    if (isSynced) {
+      if (!window.confirm(`Disable sync for "${folderPath}"?`)) return;
+      try {
+        const res = await consoleFetch(`${baseUrl}/api/sync/folders?path=${encodeURIComponent(folderPath)}`, {
+          method: "DELETE",
+          headers: getHeaders(),
+        });
+        if (res.ok) refreshSync();
+      } catch (e) {
+        alert("Disable sync failed: " + String(e));
+      }
+    } else {
+      try {
+        const body = JSON.stringify({ path: folderPath, intervalHours: 24 });
+        const res = await consoleFetch(`${baseUrl}/api/sync/folders`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...getHeaders() },
+          body,
+        });
+        if (res.ok) refreshSync();
+      } catch (e) {
+        alert("Enable sync failed: " + String(e));
+      }
+    }
+  };
+
   const handleCreateFolder = async () => {
     const name = newFolderName.trim();
     if (!name) return;
@@ -558,7 +561,6 @@ const FileBrowserInterface: React.FC<{
 
   const handleRename = async () => {
     if (!renaming || !renameTo.trim()) return;
-    const newPath = path === "/" ? `/${renameTo.trim()}` : `${path}/${renameTo.trim()}`;
     try {
       const params = new URLSearchParams();
       params.append("path", path === "/" ? "" : path);
@@ -667,221 +669,90 @@ const FileBrowserInterface: React.FC<{
     setPreviewName(file.name);
   };
 
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-      setIsDragging(false);
-    }
-  };
-
-  const handleDrop = async (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const items = e.dataTransfer.items;
-    if (!items || items.length === 0) return;
-
-    const filesToUpload: File[] = [];
-
-    const traverseFileTree = async (item: any, prefix: string) => {
-      if (item.isFile) {
-        return new Promise<void>((resolve) => {
-          item.file((file: File) => {
-            Object.defineProperty(file, 'webkitRelativePath', {
-              value: prefix + file.name,
-              writable: false
-            });
-            filesToUpload.push(file);
-            resolve();
-          });
-        });
-      } else if (item.isDirectory) {
-        const dirReader = item.createReader();
-        return new Promise<void>((resolve) => {
-          dirReader.readEntries(async (entries: any[]) => {
-            for (const entry of entries) {
-              await traverseFileTree(entry, prefix + item.name + '/');
-            }
-            resolve();
-          });
-        });
-      }
-    };
-
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i].webkitGetAsEntry();
-      if (item) {
-        await traverseFileTree(item, '');
-      }
-    }
-
-    if (filesToUpload.length === 0) return;
-    const isFolderUpload = filesToUpload.some((file) => getWebkitRelativePath(file).length > 0);
-    const displayName = getUploadDisplayName(filesToUpload, isFolderUpload);
-
-    setError("");
-    setUploadName(displayName);
-    setUploadPct(0);
-    setUploadBytes({ transferred: 0, total: 0 });
-
-    try {
-      await uploadManager.enqueue(
-        filesToUpload,
-        path,
-        sessionStorage.getItem("node_session_token"),
-        baseUrl,
-        {
-          onProgress: (sent, total, status, errorMessage) => {
-            if (status === 'error' || status === 'partial') {
-              const message = errorMessage || `Upload failed for ${displayName}`;
-              setError(message);
-              onTransferLog(message);
-              return;
-            }
-            const pct = total > 0 ? Math.min(100, Math.round((sent / total) * 100)) : 0;
-            setUploadPct(pct);
-            setUploadBytes({ transferred: sent, total });
-          },
-          onComplete: () => {
-            setUploadPct(null);
-            setUploadBytes(null);
-            setUploadName("");
-            onTransferLog(`Uploaded: ${displayName}`);
-            loadFiles(path);
-          },
-          onError: (uploadError) => {
-            const message = `Upload failed for ${displayName}: ${uploadError.message}`;
-            setError(message);
-            setUploadPct(null);
-            setUploadBytes(null);
-            setUploadName("");
-            onTransferLog(message);
-          },
-        },
-        getHeaders(),
-      );
-    } catch (uploadError) {
-      const message = uploadError instanceof Error
-        ? uploadError.message
-        : `Upload failed for ${displayName}: ${String(uploadError)}`;
-      setError(message);
-      setUploadPct(null);
-      setUploadBytes(null);
-      setUploadName("");
-      onTransferLog(message);
-    }
-  };
-
   return (
-    <div
-      className={`relative min-h-[50vh] ${isDragging ? "bg-primary/5 rounded-xl border-2 border-dashed border-primary" : ""}`}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
-    >
-      {isDragging && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/50 backdrop-blur-sm rounded-xl pointer-events-none">
-          <div className="flex flex-col items-center text-primary">
-            <svg className="w-12 h-12 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16v4a2 2 0 002 2h6a2 2 0 002-2v-4m-8-4V4a2 2 0 012-2h4a2 2 0 012 2v6m-8 0L10 6 6 10" />
-            </svg>
-            <span className="text-xl font-medium">Drop files to upload</span>
-          </div>
-        </div>
-      )}
-
+    <div className="relative min-h-[50vh] p-4 flex-1 overflow-auto">
       {/* Storage Warning Banner */}
       {storageWarning && !isWarningDismissed && (
-        <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-md text-red-500 flex justify-between items-center text-sm shadow-sm" style={{ color: "var(--color-coral-sketch, #ff6b6b)", borderColor: "var(--color-coral-sketch, #ff6b6b)", backgroundColor: "color-mix(in srgb, var(--color-coral-sketch, #ff6b6b) 15%, transparent)" }}>
+        <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-md text-red-500 flex justify-between items-center text-sm shadow-sm">
           <span>
-            <strong>Warning:</strong> Device storage is nearly full — {formatBytes(storageWarning.remainingBytes)} remaining. Uploads may fail soon.
+            <strong>Warning:</strong> Device storage is nearly full — {formatBytes(storageWarning.remainingBytes)} remaining.
           </span>
           <button 
             onClick={() => { setIsWarningDismissed(true); sessionStorage.setItem("storage_warning_dismissed", "true"); }} 
             className="p-1 hover:bg-black/10 rounded ml-4 transition-colors"
-            title="Dismiss for this session"
           >
             ✕
           </button>
         </div>
       )}
       
-      {/* Search Input */}
+      {/* Search Bar Component (Fix 6: Duplicate search bar removed) */}
       <div className="mb-4">
-        <AdvancedSearch baseUrl={baseUrl} tokenHeaders={getHeaders()} onResults={(items, total, hasMore, offset) => {
-          // Replace listing with flat search results when items present
-          if (items && items.length > 0) {
-            setFiles(items.map((it:any) => ({ name: it.name, path: it.path, isDirectory: false, size: it.size, modifiedAt: it.modifiedAt, mimeType: it.mimeType })));
-            setTotalFilteredCount(total);
-            setHasMore(hasMore);
-            setCurrentOffset(offset);
-            currentOffsetRef.current = offset;
-          } else {
-            // if empty and no query, restore folder listing
-            if (!searchQueryRef.current) loadFiles(path, false);
-            else {
-              setFiles([]);
+        <AdvancedSearch 
+          baseUrl={baseUrl} 
+          tokenHeaders={getHeaders()} 
+          onResults={(items, total, hasMore, offset, queryStr) => {
+            if (queryStr) {
+              setIsSearchActive(true);
+              setActiveSearchQuery(queryStr);
+              setFiles(items.map((it:any) => ({ name: it.name, path: it.path, isDirectory: false, size: it.size, modifiedAt: it.modifiedAt, mimeType: it.mimeType })));
               setTotalFilteredCount(total);
               setHasMore(hasMore);
+              currentOffsetRef.current = offset;
+            } else {
+              setIsSearchActive(false);
+              setActiveSearchQuery("");
+              loadFiles(path, false);
             }
-          }
-        }} />
-      </div>
-      <div className="mb-4 relative max-w-md">
-        <input 
-          type="text" 
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search files..."
-          className="w-full input input-bordered bg-surface/50 border-divider pr-10"
+          }} 
         />
-        {searchQuery && (
-          <button 
-            onClick={() => setSearchQuery("")} 
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-            title="Clear search"
-          >
-            ✕
-          </button>
-        )}
       </div>
 
-      {debouncedSearchQuery && (
-        <div className="mb-4 text-sm text-muted-foreground">
-          Found {totalFilteredCount ?? 0} results for "{debouncedSearchQuery}"
+      {/* Advanced Search Results Header (Fix 7) */}
+      {isSearchActive && (
+        <div className="mb-4 p-3 bg-surface border border-border rounded-xl flex items-center justify-between shadow-xs">
+          <span className="text-sm font-semibold text-foreground">
+            Search results for "{activeSearchQuery}" — {totalFilteredCount ?? files.length} files found
+          </span>
+          <button
+            onClick={() => {
+              setIsSearchActive(false);
+              setActiveSearchQuery("");
+              loadFiles(path, false);
+            }}
+            className="px-3 py-1 bg-surface-hover text-foreground border border-border rounded-lg text-xs font-medium hover:bg-surface transition-colors"
+          >
+            Clear Search
+          </button>
         </div>
       )}
 
       {/* Breadcrumb */}
-      <div className="mb-2">
-        <div className="flex items-center gap-1 text-sm text-muted">
-          <span>Path:</span>
-          {breadcrumbs().map((crumb, i, arr) => (
-            <>
-              <span key={crumb.path}>
+      {!isSearchActive && (
+        <div className="mb-3">
+          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <span className="font-semibold text-foreground">Path:</span>
+            {breadcrumbs().map((crumb, i, arr) => (
+              <React.Fragment key={crumb.path}>
                 <a
                   href="#"
                   onClick={(e) => { e.preventDefault(); navigate(crumb.path); }}
-                  className="text-primary hover:underline"
+                  className="text-primary font-medium hover:underline"
                 >
                   {crumb.label}
                 </a>
                 {i < arr.length - 1 && <span>/</span>}
-              </span>
-            </>
-          ))}
+              </React.Fragment>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Action Bar */}
-      <div className="flex flex-wrap items-center gap-3 mb-6 bg-surface p-3 rounded-xl border border-glass-border shadow-sm">
+      <div className="flex flex-wrap items-center gap-3 mb-4 bg-surface p-3 rounded-xl border border-border shadow-xs">
         <button
           onClick={() => fileInputRef.current?.click()}
-          className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg font-medium text-sm hover:bg-primary/90 transition-colors shadow-sm"
+          className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg font-medium text-sm hover:bg-primary/90 transition-colors shadow-xs"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
           Upload Files
@@ -893,7 +764,7 @@ const FileBrowserInterface: React.FC<{
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
           Upload Folder
         </button>
-        <div className="h-6 w-px bg-glass-border mx-1"></div>
+        <div className="h-6 w-px bg-border mx-1"></div>
         <div className="flex-1 min-w-[200px] flex items-center gap-2">
           <div className="relative flex-1">
             <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
@@ -915,45 +786,28 @@ const FileBrowserInterface: React.FC<{
         </div>
         <button
           onClick={() => loadFiles(path)}
-          className="p-2 text-muted-foreground hover:text-foreground hover:bg-surface rounded-lg transition-colors ml-auto"
+          className="p-2 text-muted-foreground hover:text-foreground hover:bg-surface-hover rounded-lg transition-colors ml-auto"
           title="Refresh"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
         </button>
         
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          className="hidden"
-          onChange={handleUploadFiles}
-        />
-        <input
-          ref={dirInputRef}
-          type="file"
-          multiple
-          webkitdirectory
-          className="hidden"
-          onChange={handleUploadFiles}
-        />
+        <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleUploadFiles} />
+        <input ref={dirInputRef} type="file" multiple webkitdirectory="" className="hidden" onChange={handleUploadFiles} />
       </div>
 
       {error && (
-        <div className="mb-4 p-3 bg-destructive/10 border border-destructive/20 rounded-md text-destructive">
+        <div className="mb-4 p-3 bg-destructive/10 border border-destructive/20 rounded-md text-destructive text-sm">
           {error}
         </div>
       )}
-      {loading && (
-        <div className="mb-4 text-sm text-muted">
-          Loading…
-        </div>
-      )}
+      {loading && <div className="mb-4 text-sm text-muted-foreground">Loading…</div>}
 
-      {/* File table */}
-      <div className="glass-panel overflow-x-auto rounded-xl shadow-sm mb-6">
+      {/* File Table (Fix 2 & Fix 5 & Fix 7) */}
+      <div className="bg-surface border border-border overflow-x-auto rounded-xl shadow-xs mb-6">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-surface-hover border-b border-glass-border">
+            <tr className="bg-surface-hover/50 border-b border-border">
               <th className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Name</th>
               <th className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden sm:table-cell">Type</th>
               <th className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Size</th>
@@ -962,8 +816,8 @@ const FileBrowserInterface: React.FC<{
             </tr>
           </thead>
           <tbody>
-            {path !== "/" && (
-              <tr className="border-b border-glass-border hover:bg-surface-hover/50 transition-colors">
+            {path !== "/" && !isSearchActive && (
+              <tr className="border-b border-border hover:bg-surface-hover/50 transition-colors">
                 <td colSpan={5} className="py-2 px-4">
                   <button
                     onClick={(e) => { e.preventDefault(); const parent = path.substring(0, path.lastIndexOf("/")) || "/"; navigate(parent); }}
@@ -979,83 +833,146 @@ const FileBrowserInterface: React.FC<{
               <tr>
                 <td colSpan={5} className="text-center py-12 text-muted-foreground bg-surface/30">
                   <div className="flex flex-col items-center justify-center">
-                    <svg className="w-12 h-12 text-muted-foreground/30 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" /></svg>
-                    <span>This folder is empty</span>
+                    <svg className="w-12 h-12 text-muted-foreground/30 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                    <span className="text-base font-semibold text-foreground mb-1">
+                      {isSearchActive ? "No files match your search" : "This folder is empty"}
+                    </span>
+                    {isSearchActive && (
+                      <button
+                        onClick={() => {
+                          setIsSearchActive(false);
+                          setActiveSearchQuery("");
+                          loadFiles(path, false);
+                        }}
+                        className="mt-3 px-4 py-1.5 bg-primary text-primary-foreground text-xs font-medium rounded-lg hover:bg-primary/90 transition-colors"
+                      >
+                        Clear Filters
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>
             )}
-            {files.map((file) => (
-              <tr key={file.path} className="border-b border-glass-border/50 hover:bg-surface-hover transition-colors group">
-                <td className="py-3 px-4">
-                  {file.isDirectory ? (
-                    <button
-                      onClick={(e) => { e.preventDefault(); navigate(cleanPath(file.path)); }}
-                      className="flex items-center gap-3 text-foreground hover:text-primary transition-colors text-sm font-medium w-full text-left"
-                    >
-                      <svg className="w-5 h-5 text-accent shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" /></svg>
-                      <span className="truncate">{file.name}</span>
-                      {file.isDirectory && entriesMap && entriesMap[file.path] && (
-                        <span title={entriesMap[file.path].lastSyncTimestamp ? new Date(entriesMap[file.path].lastSyncTimestamp).toLocaleString() : ''} className={`ml-2 inline-block h-2 w-2 rounded-full ${entriesMap[file.path].status === 'SYNCED' ? 'bg-green-500' : entriesMap[file.path].status === 'SYNCING' ? 'bg-blue-500 animate-spin' : entriesMap[file.path].status === 'ERROR' ? 'bg-red-500' : 'bg-gray-400'}`}></span>
-                      )}
-                    </button>
-                  ) : (
-                    <div className="flex items-center gap-3 text-sm font-medium text-foreground">
-                      <svg className="w-5 h-5 text-muted-foreground shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
-                      <span className="truncate">{file.name}</span>
-                    </div>
-                  )}
-                </td>
-                <td className="py-3 px-4 text-sm text-muted-foreground hidden sm:table-cell">
-                  {file.isDirectory ? <span className="px-2 py-0.5 rounded-full bg-surface text-[10px] font-semibold tracking-wider border border-border">DIR</span> : <span className="px-2 py-0.5 rounded-full bg-primary/10 text-[10px] font-semibold tracking-wider text-primary border border-primary/20 truncate max-w-[100px] inline-block">{file.mimeType || "FILE"}</span>}
-                </td>
-                <td className="py-3 px-4 text-sm font-mono text-muted-foreground">{file.isDirectory ? "—" : formatBytes(file.size)}</td>
-                <td className="py-3 px-4 text-sm text-muted-foreground hidden md:table-cell">{formatDate(file.modifiedAt)}</td>
-                <td className="py-2 px-4 text-right">
-                  <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    {!file.isDirectory && (
-                      <>
-                        <button
-                          onClick={() => handleDownload(file)}
-                          className="p-1.5 rounded-md text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
-                          title="Download"
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-                        </button>
-                        <button
-                          onClick={() => handlePreview(file)}
-                          className="p-1.5 rounded-md text-muted-foreground hover:text-accent hover:bg-accent/10 transition-colors"
-                          title="Preview"
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                        </button>
-                      </>
+            {files.map((file) => {
+              const syncInfo = entriesMap?.[file.path];
+              return (
+                <tr key={file.path} className="border-b border-border/50 hover:bg-surface-hover/60 transition-colors group">
+                  <td className="py-3 px-4">
+                    {file.isDirectory ? (
+                      <button
+                        onClick={(e) => { e.preventDefault(); navigate(cleanPath(file.path)); }}
+                        className="flex items-center gap-3 text-foreground hover:text-primary transition-colors text-sm font-medium w-full text-left"
+                      >
+                        <svg className="w-5 h-5 text-accent shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" /></svg>
+                        <div className="flex flex-col min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate">{file.name}</span>
+                            {/* Fix 5: Sync Status Badge */}
+                            {syncInfo && (
+                              <span 
+                                title={`Last sync: ${syncInfo.lastSyncTimestamp ? relativeTime(syncInfo.lastSyncTimestamp) : 'never'}`} 
+                                className={`ml-2 inline-block h-2.5 w-2.5 rounded-full shrink-0 cursor-help ${
+                                  syncInfo.status === 'SYNCED' ? 'bg-green-500' : 
+                                  syncInfo.status === 'SYNCING' ? 'bg-blue-500 animate-spin' : 
+                                  syncInfo.status === 'ERROR' ? 'bg-red-500' : 'bg-gray-400'
+                                }`}
+                              />
+                            )}
+                          </div>
+                          {isSearchActive && (
+                            <span className="text-[11px] text-muted-foreground font-mono block truncate">{file.path}</span>
+                          )}
+                        </div>
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-3 text-sm font-medium text-foreground">
+                        <svg className="w-5 h-5 text-muted-foreground shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                        <div className="flex flex-col min-w-0">
+                          <span className="truncate">{file.name}</span>
+                          {isSearchActive && (
+                            <span className="text-[11px] text-muted-foreground font-mono block truncate">{file.path}</span>
+                          )}
+                        </div>
+                      </div>
                     )}
-                    <button
-                      onClick={() => { setRenaming(file); setRenameTo(file.name); }}
-                      className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface transition-colors"
-                      title="Rename"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                    </button>
-                    <button
-                      onClick={() => { setShareTarget(file.path); setShareModalOpen(true); }}
-                      className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface transition-colors"
-                      title="Share"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8v8M17 8v8M7 8h10" /></svg>
-                    </button>
-                    <button
-                      onClick={() => handleDelete(file)}
-                      className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                      title="Delete"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+                  </td>
+                  <td className="py-3 px-4 text-sm text-muted-foreground hidden sm:table-cell">
+                    {file.isDirectory ? <span className="px-2 py-0.5 rounded-full bg-surface text-[10px] font-semibold tracking-wider border border-border">DIR</span> : <span className="px-2 py-0.5 rounded-full bg-primary/10 text-[10px] font-semibold tracking-wider text-primary border border-primary/20 truncate max-w-[100px] inline-block">{file.mimeType || "FILE"}</span>}
+                  </td>
+                  <td className="py-3 px-4 text-sm font-mono text-muted-foreground">{file.isDirectory ? "—" : formatBytes(file.size)}</td>
+                  <td className="py-3 px-4 text-sm text-muted-foreground hidden md:table-cell">{formatDate(file.modifiedAt)}</td>
+                  
+                  {/* Fix 2: Action buttons ALWAYS visible on every row */}
+                  <td className="py-2 px-4 text-right">
+                    <div className="flex justify-end items-center gap-1">
+                      {file.isDirectory ? (
+                        <>
+                          <button
+                            onClick={() => navigate(cleanPath(file.path))}
+                            className="p-1.5 rounded-md text-muted-foreground hover:text-primary hover:bg-surface-hover transition-colors"
+                            title="Open folder"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
+                          </button>
+                          <button
+                            onClick={() => { setShareTarget(file.path); setShareModalOpen(true); }}
+                            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
+                            title="Share link"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
+                          </button>
+                          <button
+                            onClick={() => handleToggleFolderSync(file.path)}
+                            className={`p-1.5 rounded-md transition-colors ${syncInfo ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:bg-surface-hover hover:text-foreground'}`}
+                            title={syncInfo ? "Disable sync" : "Enable folder sync"}
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                          </button>
+                          <button
+                            onClick={() => handleDelete(file)}
+                            className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                            title="Delete"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            onClick={() => handleDownload(file)}
+                            className="p-1.5 rounded-md text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                            title="Download"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                          </button>
+                          <button
+                            onClick={() => handlePreview(file)}
+                            className="p-1.5 rounded-md text-muted-foreground hover:text-accent hover:bg-accent/10 transition-colors"
+                            title="Preview"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                          </button>
+                          <button
+                            onClick={() => { setShareTarget(file.path); setShareModalOpen(true); }}
+                            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
+                            title="Share link"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
+                          </button>
+                          <button
+                            onClick={() => handleDelete(file)}
+                            className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                            title="Delete"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
             {hasMore && (
               <tr ref={lastElementRef}>
                 <td colSpan={5} className="text-center py-6 text-muted-foreground">
@@ -1073,27 +990,21 @@ const FileBrowserInterface: React.FC<{
       {/* Rename modal */}
       {renaming && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-surface/90 backdrop-blur-md rounded-xl p-6 w-full max-w-xs border border-divider">
-            <h3 className="mb-4 text-lg font-semibold">Rename "{renaming.name}"</h3>
+          <div className="bg-surface rounded-xl p-6 w-full max-w-xs border border-border shadow-lg">
+            <h3 className="mb-4 text-lg font-semibold text-foreground">Rename "{renaming.name}"</h3>
             <input
-              className="mb-4 input input-bordered w-full"
+              className="mb-4 px-3 py-2 border border-border rounded-lg bg-surface-hover w-full text-sm text-foreground focus:outline-none focus:border-primary"
               value={renameTo}
               onChange={(e) => setRenameTo(e.target.value)}
               autoFocus
               onKeyDown={(e) => { if (e.key === "Enter") handleRename(); if (e.key === "Escape") setRenaming(null); }}
             />
             <div className="flex justify-end gap-2">
-              <button
-                onClick={handleRename}
-                className="btn btn-primary"
-              >
-                Rename
-              </button>
-              <button
-                onClick={() => setRenaming(null)}
-                className="btn btn-ghost hover:bg-primary/10"
-              >
+              <button onClick={() => setRenaming(null)} className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground">
                 Cancel
+              </button>
+              <button onClick={handleRename} className="px-4 py-2 text-sm font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90">
+                Rename
               </button>
             </div>
           </div>
@@ -1102,26 +1013,31 @@ const FileBrowserInterface: React.FC<{
 
       {/* Share modal */}
       {shareModalOpen && (
-        <ShareModal baseUrl={baseUrl} path={shareTarget} onClose={() => { setShareModalOpen(false); setShareTarget(""); }} getHeaders={(getHeaders as any)} />
+        <ShareModal 
+          baseUrl={baseUrl} 
+          path={shareTarget} 
+          onClose={() => { setShareModalOpen(false); setShareTarget(""); }} 
+          getHeaders={getHeaders as any} 
+        />
       )}
 
       {/* Preview modal */}
       {previewUrl && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-surface/90 backdrop-blur-md rounded-xl p-4 max-w-[90vw] max-h-[90vh] overflow-auto">
-            <div className="flex justify-between items-start mb-4">
-              <div>
-                <strong className="block text-lg font-semibold">{previewName}</strong>
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-surface rounded-xl p-4 max-w-[90vw] max-h-[90vh] overflow-auto border border-border shadow-xl">
+            <div className="flex justify-between items-center mb-4 border-b border-border pb-3">
+              <strong className="block text-base font-semibold text-foreground truncate max-w-md">{previewName}</strong>
+              <div className="flex gap-2">
                 <a
                   href={previewDownloadUrl || previewUrl}
                   download={previewName}
-                  className="btn btn-sm btn-ghost mt-2"
+                  className="px-3 py-1.5 text-xs font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
                 >
                   Download
                 </a>
                 <button
                   onClick={() => { setPreviewUrl(null); setPreviewDownloadUrl(null); }}
-                  className="btn btn-sm btn-ghost ml-2"
+                  className="px-3 py-1.5 text-xs font-medium bg-surface-hover text-foreground border border-border rounded-lg hover:bg-surface transition-colors"
                 >
                   Close
                 </button>
@@ -1129,7 +1045,7 @@ const FileBrowserInterface: React.FC<{
             </div>
             <iframe
               src={previewUrl}
-              className="w-full h-[70vh] border border-divider rounded-md"
+              className="w-full h-[70vh] border border-border rounded-lg bg-surface/50"
               title="Preview"
             />
           </div>
@@ -1139,7 +1055,7 @@ const FileBrowserInterface: React.FC<{
   );
 };
 
-// ─── Connected Users Panel ───────────────────────────────────────────────────
+// ─── Connected Users Panel (Fix 3) ──────────────────────────────────────────
 
 const ConnectedUsersPanel: React.FC<{ baseUrl: string }> = ({ baseUrl }) => {
   const [peers, setPeers] = useState<any[]>([]);
@@ -1171,31 +1087,24 @@ const ConnectedUsersPanel: React.FC<{ baseUrl: string }> = ({ baseUrl }) => {
     return () => window.removeEventListener('p2p-push', handlePush);
   }, [fetchPeers]);
 
-  const relativeTime = (ts: number) => {
-    const diff = Math.floor((Date.now() - ts) / 1000);
-    if (diff < 60) return 'just now';
-    if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
-    return `${Math.floor(diff / 3600)} hr ago`;
-  };
-
   return (
-    <div className="flex h-1/2 flex-col overflow-hidden glass-panel mb-4 mx-4">
-      <div className="flex items-center px-4 py-3 border-b border-glass-border bg-surface-hover shrink-0">
-        <h3 className="text-sm font-medium text-muted-foreground">
+    <div className="bg-surface rounded-xl p-3 border border-[#e0e0e0] shadow-sm mb-2">
+      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
+        <h3 className="text-sm font-semibold text-foreground">
           Connected Users ({peers.length})
         </h3>
       </div>
-      <div className="flex-1 overflow-auto p-2 space-y-2">
-        {peers.length === 0 && <p className="text-xs text-muted px-2 py-2">No connected users.</p>}
+      <div className="space-y-2 text-xs">
+        {peers.length === 0 && <p className="text-xs text-muted-foreground py-2 text-center">No users connected</p>}
         {peers.map((p, i) => (
-          <div key={i} className="flex justify-between items-center text-xs px-2 py-1.5 bg-surface/50 rounded border border-divider/50">
-            <div>
-              <span className="font-mono font-medium">{p.browserId.substring(0, 8)}</span>
-              <span className="ml-2 px-1.5 py-0.5 bg-primary/20 text-primary rounded-sm text-[10px] uppercase font-semibold">
-                {p.role}
+          <div key={i} className="flex justify-between items-center text-xs p-2 bg-surface-hover/30 rounded-lg border border-border">
+            <div className="flex items-center gap-2">
+              <span className="font-mono font-medium text-foreground">{(p.browserId || p.id || 'User').substring(0, 8)}</span>
+              <span className="px-1.5 py-0.5 bg-primary/10 text-primary border border-primary/20 rounded text-[10px] uppercase font-bold">
+                {p.role || 'GUEST'}
               </span>
             </div>
-            <span className="text-muted text-[10px] whitespace-nowrap ml-2">{relativeTime(p.connectedAt)}</span>
+            <span className="text-muted-foreground text-[10px] shrink-0 ml-2">{relativeTime(p.connectedAt)}</span>
           </div>
         ))}
       </div>
@@ -1203,10 +1112,11 @@ const ConnectedUsersPanel: React.FC<{ baseUrl: string }> = ({ baseUrl }) => {
   );
 };
 
-// ─── Activity Feed Panel ─────────────────────────────────────────────────────
+// ─── Activity Feed Panel (Fix 3) ─────────────────────────────────────────────
 
 const ActivityFeedPanel: React.FC<{ baseUrl: string }> = ({ baseUrl }) => {
   const [events, setEvents] = useState<any[]>([]);
+  const [expanded, setExpanded] = useState(false);
 
   const fetchActivity = useCallback(async () => {
     try {
@@ -1245,37 +1155,47 @@ const ActivityFeedPanel: React.FC<{ baseUrl: string }> = ({ baseUrl }) => {
       case 'delete': return '🗑️';
       case 'rename': return '✏️';
       case 'create_folder': return '📁';
-      default: return '➡️';
+      default: return '📄';
     }
   };
 
+  const displayedEvents = expanded ? events : events.slice(0, 10);
+
   return (
-    <div className="flex h-1/2 flex-col overflow-hidden glass-panel mx-4 mb-4">
-      <div className="flex items-center px-4 py-3 border-b border-glass-border bg-surface-hover shrink-0">
-        <h3 className="text-sm font-medium text-muted-foreground">
+    <div className="bg-surface rounded-xl p-3 border border-[#e0e0e0] shadow-sm mb-2">
+      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
+        <h3 className="text-sm font-semibold text-foreground">
           Activity Feed
         </h3>
       </div>
-      <div className="flex-1 overflow-auto p-2 space-y-2">
-        {events.length === 0 && <p className="text-xs text-muted px-2 py-2">No activity yet.</p>}
-        {events.map((ev, i) => (
-          <div key={i} className="flex gap-2 text-xs px-2 py-1 items-start bg-surface/30 rounded border border-divider/30">
-            <span className="shrink-0 leading-5">{getActionIcon(ev.action)}</span>
+      <div className="space-y-2 text-xs">
+        {events.length === 0 && <p className="text-xs text-muted-foreground py-2 text-center">No activity yet</p>}
+        {displayedEvents.map((ev, i) => (
+          <div key={i} className="flex gap-2 text-xs p-2 items-start bg-surface-hover/30 rounded-lg border border-border">
+            <span className="shrink-0 leading-4">{getActionIcon(ev.action)}</span>
             <div className="flex flex-col min-w-0 flex-1">
-              <span className="truncate leading-5 font-medium" title={ev.fileName}>{ev.fileName || 'Unknown File'}</span>
-              <div className="flex justify-between items-center mt-0.5">
-                <span className="text-[10px] text-muted truncate pr-2">{ev.actor || 'Unknown'}</span>
-                <span className="text-[10px] text-muted shrink-0">{new Date(ev.timestamp).toLocaleTimeString()}</span>
+              <span className="truncate leading-4 font-medium text-foreground" title={ev.fileName}>{ev.fileName || 'Unknown File'}</span>
+              <div className="flex justify-between items-center mt-1 text-[10px] text-muted-foreground">
+                <span className="truncate pr-2">{ev.actor || 'System'}</span>
+                <span className="shrink-0">{new Date(ev.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
               </div>
             </div>
           </div>
         ))}
+        {events.length > 10 && (
+          <button 
+            onClick={() => setExpanded(!expanded)}
+            className="w-full mt-1 text-center text-xs font-medium text-primary hover:underline py-1"
+          >
+            {expanded ? 'Show Less' : `View All (${events.length})`}
+          </button>
+        )}
       </div>
     </div>
   );
 };
 
-// ─── Main Console ────────────────…………………………………………
+// ─── Main Console ─────────────────────────────────────────────────────────
 
 const WebConsoleMain: React.FC<{
   baseUrl: string;
@@ -1283,8 +1203,8 @@ const WebConsoleMain: React.FC<{
   userInfo: UserInfo;
   onLogout: () => void;
 }> = ({ baseUrl, nodeId, userInfo, onLogout }) => {
-  const [conn, setConn] = useState<ConnectionState>({ mode: "relay", status: "connected", nodeId });
   const [storage, setStorage] = useState<StorageStats>({});
+  const [isNodePublic, setIsNodePublic] = useState(false);
   const [transferLog, setTransferLog] = useState<string[]>([]);
   const [activeTransferName, setActiveTransferName] = useState("");
   const [activeTransferPct, setActiveTransferPct] = useState<number | null>(null);
@@ -1294,18 +1214,36 @@ const WebConsoleMain: React.FC<{
     setActiveTransferPct(pct);
   }, []);
 
-  // Load storage stats on mount
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await consoleFetch(`${baseUrl}/api/status`, { headers: getHeaders() });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.storage) setStorage(data.storage);
-        }
-      } catch {}
-    })();
+  const fetchStatus = useCallback(async () => {
+    try {
+      const res = await consoleFetch(`${baseUrl}/api/status`, { headers: getHeaders() });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.storage) setStorage(data.storage);
+        if (data.node?.isPublic !== undefined) setIsNodePublic(!!data.node.isPublic);
+      }
+    } catch {}
   }, [baseUrl]);
+
+  useEffect(() => {
+    fetchStatus();
+    const interval = setInterval(fetchStatus, 10000);
+    return () => clearInterval(interval);
+  }, [fetchStatus]);
+
+  const toggleNodePublic = async () => {
+    const nextState = !isNodePublic;
+    try {
+      const res = await consoleFetch(`${baseUrl}/api/node/public?nodeId=${encodeURIComponent(nodeId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...getHeaders() },
+        body: JSON.stringify({ isPublic: nextState })
+      });
+      if (res.ok) {
+        setIsNodePublic(nextState);
+      }
+    } catch (e) {}
+  };
 
   const addTransferLog = useCallback((msg: string) => {
     const line = `[${new Date().toLocaleTimeString()}] ${msg}`;
@@ -1320,36 +1258,73 @@ const WebConsoleMain: React.FC<{
     onLogout();
   };
 
+  // Storage calculation (Fix 1: Formatted to 1 decimal place followed by GB free)
+  const freeGB = storage.freeBytes !== undefined 
+    ? (storage.freeBytes / (1024 * 1024 * 1024)).toFixed(1) 
+    : storage.free !== undefined 
+      ? Number(storage.free).toFixed(1) 
+      : "0.0";
+
+  const usedPct = storage.totalBytes && storage.usedBytes 
+    ? Math.min(100, Math.round((storage.usedBytes / storage.totalBytes) * 100))
+    : storage.total && storage.used 
+      ? Math.min(100, Math.round((storage.used / storage.total) * 100))
+      : 0;
+
   return (
-    <div className="flex h-screen w-full flex-col bg-background text-foreground bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/5 via-background to-background">
-      <header className="glass-header flex h-16 items-center justify-between px-6 z-10">
+    <div className="flex h-screen w-full flex-col bg-background text-foreground">
+      {/* Header (Fix 1 & Fix 8) */}
+      <header className="glass-header flex h-16 items-center justify-between px-6 z-10 border-b border-border shrink-0">
          <div className="flex items-center gap-3">
-           <div className="bg-primary/10 p-1.5 rounded-lg border border-primary/20 shadow-sm">
+           <div className="bg-primary/10 p-1.5 rounded-lg border border-primary/20 shadow-xs">
              <svg className="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" /></svg>
            </div>
            <h1 className="font-bold text-lg tracking-tight hidden sm:block text-foreground">Easy Storage Cloud</h1>
-           <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-hover border border-glass-border font-mono tracking-widest uppercase ml-2 text-muted-foreground shadow-sm">NODE: {nodeId}</span>
+           <span className="text-[10px] px-2.5 py-1 rounded-full bg-surface border border-border font-mono tracking-widest uppercase ml-1 text-muted-foreground shadow-xs">
+             NODE: {nodeId.substring(0, 8)}
+           </span>
          </div>
-         <div className="flex items-center gap-5 text-sm">
-           {storage && (
-             <div className="hidden md:flex items-center gap-2">
-                <div className="w-24 h-1.5 bg-muted rounded-full overflow-hidden">
-                  <div className="h-full bg-accent transition-all" style={{ width: `${storage.total ? (storage.used || 0) / storage.total * 100 : 0}%` }} />
-                </div>
-                <span className="text-muted-foreground text-xs font-medium">
-                  {storage.free} GB free
-                </span>
-             </div>
-           )}
-           <div className="h-4 w-px bg-glass-border hidden sm:block"></div>
-           <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-surface-hover border border-glass-border shadow-sm">
-             <div className="w-2 h-2 rounded-full bg-primary animate-pulse"></div>
-             <span className="font-semibold text-xs">{userInfo?.username}</span>
+
+         <div className="flex items-center gap-4 text-sm">
+           {/* Fix 8: Multi-Profile Indicator */}
+           <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold shadow-xs">
+             <span>{userInfo?.username || userInfo?.displayName || 'Admin'}</span>
+             <span className="text-[10px] uppercase font-bold px-1.5 py-0.2 rounded bg-primary/20">
+               {userInfo?.role || 'OWNER'}
+             </span>
            </div>
-           <button onClick={handleLogout} className="text-muted-foreground hover:text-destructive text-sm font-medium transition-colors">Logout</button>
+
+           {/* Fix 1: Topbar Storage Display */}
+           <div className="hidden md:flex items-center gap-2">
+             <div className="w-20 h-1.5 bg-muted rounded-full overflow-hidden">
+               <div className="h-full bg-accent transition-all duration-300" style={{ width: `${usedPct}%` }} />
+             </div>
+             <span className="text-muted-foreground text-xs font-medium">
+               {freeGB} GB free
+             </span>
+           </div>
+
+           {/* Fix 1: Labelled Public Toggle */}
+           <div className="h-4 w-px bg-border hidden sm:block" />
+           <label className="hidden lg:flex items-center gap-2 cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
+             <span className="font-semibold text-foreground">Public</span>
+             <input 
+               type="checkbox" 
+               checked={isNodePublic} 
+               onChange={toggleNodePublic} 
+               className="toggle toggle-xs border-border" 
+             />
+           </label>
+
+           <div className="h-4 w-px bg-border hidden sm:block" />
+           <button onClick={handleLogout} className="text-muted-foreground hover:text-destructive text-sm font-medium transition-colors">
+             Logout
+           </button>
          </div>
       </header>
-      <div className="flex flex-1 overflow-hidden pt-4 pb-0">
+
+      <div className="flex flex-1 overflow-hidden">
+        {/* Main File Browser Area */}
         <div className="flex-1 overflow-hidden flex flex-col">
           <FileBrowserInterface
             baseUrl={baseUrl}
@@ -1358,23 +1333,24 @@ const WebConsoleMain: React.FC<{
           />
         </div>
 
-        {/* Side Panels */}
-        <div className="flex-shrink-0 w-[300px] flex flex-col h-full overflow-hidden">
+        {/* Right Side Panels (Fix 3: Redesigned Card Layout with 8px gaps) */}
+        <div className="w-[320px] shrink-0 border-l border-border bg-surface/30 p-3 overflow-y-auto space-y-2 flex flex-col h-full">
           {activeTransferPct !== null && (
-            <div className="px-4 mb-4 shrink-0">
-              <div className="glass-panel p-3 border-l-2 border-l-primary flex items-center gap-3 relative overflow-hidden group">
-                <div className="absolute top-0 left-0 h-full bg-primary/10 transition-all duration-300" style={{ width: `${activeTransferPct}%` }}></div>
-                <div className="relative flex-1 flex flex-col min-w-0">
-                  <span className="text-[10px] font-bold text-primary tracking-wider uppercase mb-0.5">Active Transfer</span>
-                  <span className="text-sm font-medium truncate w-full text-foreground" title={activeTransferName}>{activeTransferName}</span>
+            <div className="bg-surface rounded-xl p-3 border border-primary/40 shadow-xs relative overflow-hidden shrink-0">
+              <div className="absolute top-0 left-0 h-full bg-primary/10 transition-all duration-300" style={{ width: `${activeTransferPct}%` }} />
+              <div className="relative flex justify-between items-center">
+                <div className="min-w-0 flex-1 pr-2">
+                  <span className="text-[10px] font-bold text-primary tracking-wider uppercase block">Active Transfer</span>
+                  <span className="text-xs font-medium truncate block text-foreground">{activeTransferName}</span>
                 </div>
-                <span className="relative text-xs font-mono font-bold bg-background/50 px-2 py-1 rounded-md">{activeTransferPct}%</span>
+                <span className="text-xs font-mono font-bold bg-background/50 px-2 py-1 rounded border border-border">{activeTransferPct}%</span>
               </div>
             </div>
           )}
+          
           <ConnectedUsersPanel baseUrl={baseUrl} />
-          <SyncDashboard baseUrl={baseUrl} getHeaders={(getHeaders as any)} />
-          <ShareManager baseUrl={baseUrl} getHeaders={(getHeaders as any)} />
+          <SyncDashboard baseUrl={baseUrl} getHeaders={getHeaders as any} />
+          <ShareManager baseUrl={baseUrl} getHeaders={getHeaders as any} />
           <NodesPanel />
           <ActivityFeedPanel baseUrl={baseUrl} />
         </div>
@@ -1383,7 +1359,7 @@ const WebConsoleMain: React.FC<{
   );
 };
 
-// ─── Node ID Entry (when no shareCode in URL) ──────────────────────────────────────────
+// ─── Node ID Entry ────────────────────────────────────────────────────────
 
 const NodeIdEntry: React.FC<{ onSubmit: (id: string) => void }> = ({ onSubmit }) => {
   const [inputId, setInputId] = useState("");
@@ -1430,7 +1406,7 @@ const NodeIdEntry: React.FC<{ onSubmit: (id: string) => void }> = ({ onSubmit })
   );
 };
 
-// ─── Root ────────────────……………………………………………………
+// ─── Root ─────────────────────────────────────────────────────────────────
 
 const WebConsole: React.FC = () => {
   const [phase, setPhase] = useState<AuthPhase>("loading");
@@ -1439,33 +1415,27 @@ const WebConsole: React.FC = () => {
   const [nodeId, setNodeId] = useState("");
   const [inviteCode, setInviteCode] = useState<string | undefined>();
 
-  // Use react-router params to get shareCode from hash route (e.g. #/console/ABC123)
   const { shareCode: routeShareCode, subview: routeSubview } = useParams<{ shareCode?: string; subview?: string }>();
 
   useEffect(() => {
-    // Determine baseUrl from current URL
     const { origin } = window.location;
-    const base = origin; // For relay: full origin
+    const base = origin;
     setBaseUrl(base);
 
-    // Extract node ID from react-router params (hash route) or query string fallback
     const params = new URLSearchParams(window.location.search);
     const resolvedNodeId = (routeShareCode || params.get("nodeId") || "").trim().toUpperCase();
     const inviteFromQuery = params.get("invite") || routeSubview || undefined;
     setNodeId(resolvedNodeId);
-    _currentNodeId = resolvedNodeId; // Set module-level for getHeaders()
+    _currentNodeId = resolvedNodeId;
     setInviteCode(inviteFromQuery);
 
-    // If no nodeId is available, show the Node ID entry screen
     if (!resolvedNodeId) {
       setPhase("need_node_id");
       return;
     }
 
-    // Check if already logged in
     const token = getToken();
     if (token) {
-      // Try to validate token
       (async () => {
         try {
           const res = await consoleFetch(`${base}/api/auth/me`, {
@@ -1476,6 +1446,7 @@ const WebConsole: React.FC = () => {
             setUserInfo({
               role: data.role,
               username: data.username,
+              displayName: data.displayName,
               permissions: data.permissions
             });
             setPhase("console");
