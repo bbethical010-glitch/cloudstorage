@@ -427,10 +427,6 @@ class RelayTunnelClient(
         }
     }
 
-        relayClient.close()
-        localNodeClient.close()
-    }
-
     /**
      * Returns the current PeerManager instance, if a relay session is active.
      * Used by ServerService to observe connected peers.
