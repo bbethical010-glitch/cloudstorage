@@ -2,6 +2,8 @@ package com.pratham.cloudstorage
 
 import java.util.UUID
 import java.util.ArrayDeque
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 enum class AuditAction {
     FILE_UPLOAD,
@@ -37,6 +39,9 @@ object AuditLogger {
     private val ringBuffer = ArrayDeque<AuditEvent>(MAX_EVENTS)
     private val lock = Any()
 
+    private val _eventsFlow = MutableSharedFlow<AuditEvent>(extraBufferCapacity = 50)
+    val eventsFlow = _eventsFlow.asSharedFlow()
+
     fun emit(event: AuditEvent) {
         synchronized(lock) {
             if (ringBuffer.size >= MAX_EVENTS) {
@@ -44,6 +49,7 @@ object AuditLogger {
             }
             ringBuffer.addLast(event)
         }
+        _eventsFlow.tryEmit(event)
     }
 
     fun query(from: Long?, to: Long?, action: String?, limit: Int?): List<AuditEvent> {

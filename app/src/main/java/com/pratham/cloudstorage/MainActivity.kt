@@ -18,8 +18,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
@@ -53,6 +57,8 @@ class MainActivity : ComponentActivity() {
 
     private var guestAccessEnabledState = mutableStateOf(false)
     private var memoryModeState = mutableStateOf("Balanced")
+
+    private val recentEventsState = mutableStateListOf<AuditEvent>()
 
     private var tempCameraUri: Uri? = null
 
@@ -177,137 +183,216 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun MainScreen() {
         val scrollState = rememberScrollState()
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text("Easy Storage Cloud - Native UI", style = MaterialTheme.typography.headlineMedium)
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Node Status", style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("Running: ${isNodeRunningState.value}")
-                    Text("Tunnel: ${tunnelStatusState.value}")
-                    Text("Share Code: ${shareCodeState.value}")
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("CPU: ${healthCpuState.value} | Mem: ${healthMemState.value}")
-                    Text("Ping: ${healthPingState.value} | I/O: ${healthIoState.value}")
-                }
-            }
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Node Controls", style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = { selectFolder() }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (selectedUriState.value == null) "Select Storage Folder" else "Change Storage Folder")
-                    }
-                    Button(onClick = { toggleNode() }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (isNodeRunningState.value) "Stop Node" else "Start Node")
-                    }
-                    Button(onClick = { resetNodePassword() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Reset Node Password")
-                    }
-                }
-            }
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Configuration", style = MaterialTheme.typography.titleMedium)
-                    
-                    OutlinedTextField(
-                        value = relayBaseUrlState.value,
-                        onValueChange = { relayBaseUrlState.value = it },
-                        label = { Text("Relay Base URL") },
-                        modifier = Modifier.fillMaxWidth()
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text("Easy Storage Cloud", fontWeight = FontWeight.Bold) },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimary
                     )
-                    Button(onClick = { updateRelayBaseUrl(relayBaseUrlState.value) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Update Relay URL")
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                    ) {
-                        Text("Guest Access")
-                        Switch(
-                            checked = guestAccessEnabledState.value,
-                            onCheckedChange = { toggleGuestAccess(it) }
-                        )
-                    }
-
-                    Text("Memory Mode:")
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        Button(onClick = { setMemoryMode("Low") }, enabled = memoryModeState.value != "Low") { Text("Low") }
-                        Button(onClick = { setMemoryMode("Balanced") }, enabled = memoryModeState.value != "Balanced") { Text("Balanced") }
-                        Button(onClick = { setMemoryMode("High") }, enabled = memoryModeState.value != "High") { Text("High") }
-                    }
+                )
+            },
+            floatingActionButton = {
+                FloatingActionButton(onClick = { toggleNode() }, containerColor = if (isNodeRunningState.value) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) {
+                    Icon(if (isNodeRunningState.value) Icons.Filled.Close else Icons.Filled.PlayArrow, contentDescription = "Toggle Node")
                 }
             }
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Share & Invites", style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = { shareInviteForRole(VaultRole.Viewer) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Share Viewer Invite")
-                    }
-                    Button(onClick = { shareInviteForRole(VaultRole.Editor) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Share Editor Invite")
-                    }
-                    Button(onClick = { shareInviteForRole(VaultRole.Manager) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Share Manager Invite")
-                    }
-                    Button(onClick = { shareInviteForRole(VaultRole.Owner) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Share Owner Invite")
-                    }
-                }
-            }
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Tools", style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = { scanDocument() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Scan Document")
-                    }
-                    Button(onClick = { scanQRCode() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Scan QR Code")
-                    }
-                }
-            }
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("System Settings", style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = { openBatterySettings() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Battery Optimization")
-                    }
-                    Button(onClick = { openNotificationSettings() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Notification Settings")
+        ) { paddingValues ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .verticalScroll(scrollState)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // Header Status Card
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                            Text("Node Status", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Badge(containerColor = if (isNodeRunningState.value) Color(0xFF4CAF50) else Color(0xFFF44336)) {
+                                Text(if (isNodeRunningState.value) "ONLINE" else "OFFLINE", modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                            }
+                        }
+                        Divider()
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Tunnel", style = MaterialTheme.typography.bodyMedium)
+                            Text(tunnelStatusState.value, fontWeight = FontWeight.Medium, color = if (tunnelStatusState.value == "Connected") Color(0xFF4CAF50) else MaterialTheme.colorScheme.error)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Share Code", style = MaterialTheme.typography.bodyMedium)
+                            Text(shareCodeState.value, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                 }
+
+                // Real-Time Metrics Grid
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("System Health", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        MetricCard(title = "CPU", value = healthCpuState.value, modifier = Modifier.weight(1f))
+                        MetricCard(title = "RAM", value = healthMemState.value, modifier = Modifier.weight(1f))
+                        MetricCard(title = "Ping", value = healthPingState.value, modifier = Modifier.weight(1f))
+                    }
+                    MetricCard(title = "Network I/O", value = healthIoState.value, modifier = Modifier.fillMaxWidth())
+                }
+
+                // Live Activity Feed
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                            Text("Live Activity", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Icon(Icons.Filled.Notifications, contentDescription = "Live", tint = MaterialTheme.colorScheme.primary)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        if (recentEventsState.isEmpty()) {
+                            Text("No recent activity", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            recentEventsState.forEach { event ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(event.action.name.replace("_", " "), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                                        Text(event.path.takeLast(30), style = MaterialTheme.typography.labelSmall, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Text(java.text.SimpleDateFormat("HH:mm:ss").format(java.util.Date(event.timestamp)), style = MaterialTheme.typography.labelSmall)
+                                }
+                                Divider(thickness = 0.5.dp)
+                            }
+                        }
+                    }
+                }
+
+                // Configuration Section
+                var configExpanded by remember { mutableStateOf(false) }
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Settings & Configuration", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            IconButton(onClick = { configExpanded = !configExpanded }) {
+                                Icon(if (configExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.Settings, contentDescription = "Expand")
+                            }
+                        }
+                        if (configExpanded) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = relayBaseUrlState.value,
+                                onValueChange = { relayBaseUrlState.value = it },
+                                label = { Text("Relay Base URL") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Button(onClick = { updateRelayBaseUrl(relayBaseUrlState.value) }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Update Relay URL")
+                            }
+                            
+                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text("Guest Access")
+                                Switch(checked = guestAccessEnabledState.value, onCheckedChange = { toggleGuestAccess(it) })
+                            }
+
+                            Text("Memory Mode:")
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                OutlinedButton(onClick = { setMemoryMode("Low") }, border = if (memoryModeState.value == "Low") ButtonDefaults.outlinedButtonBorder else null) { Text("Low") }
+                                OutlinedButton(onClick = { setMemoryMode("Balanced") }, border = if (memoryModeState.value == "Balanced") ButtonDefaults.outlinedButtonBorder else null) { Text("Balanced") }
+                                OutlinedButton(onClick = { setMemoryMode("High") }, border = if (memoryModeState.value == "High") ButtonDefaults.outlinedButtonBorder else null) { Text("High") }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(onClick = { selectFolder() }, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (selectedUriState.value == null) "Select Storage Folder" else "Change Storage Folder")
+                            }
+                            Button(onClick = { resetNodePassword() }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
+                                Text("Reset Node Password")
+                            }
+                        }
+                    }
+                }
+
+                // Invites and Tools
+                var toolsExpanded by remember { mutableStateOf(false) }
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Invites & Tools", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            IconButton(onClick = { toolsExpanded = !toolsExpanded }) {
+                                Icon(if (toolsExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.Build, contentDescription = "Expand")
+                            }
+                        }
+                        if (toolsExpanded) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text("Share Invites", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                Button(onClick = { shareInviteForRole(VaultRole.Viewer) }, modifier = Modifier.weight(1f)) { Text("Viewer") }
+                                Button(onClick = { shareInviteForRole(VaultRole.Editor) }, modifier = Modifier.weight(1f)) { Text("Editor") }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                Button(onClick = { shareInviteForRole(VaultRole.Manager) }, modifier = Modifier.weight(1f)) { Text("Manager") }
+                                Button(onClick = { shareInviteForRole(VaultRole.Owner) }, modifier = Modifier.weight(1f)) { Text("Owner") }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text("System Tools", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                Button(onClick = { scanDocument() }, modifier = Modifier.weight(1f)) { Text("Scan Doc") }
+                                Button(onClick = { scanQRCode() }, modifier = Modifier.weight(1f)) { Text("Scan QR") }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(onClick = { openBatterySettings() }, modifier = Modifier.weight(1f)) { Text("Battery") }
+                                OutlinedButton(onClick = { openNotificationSettings() }, modifier = Modifier.weight(1f)) { Text("Notifs") }
+                            }
+                        }
+                    }
+                }
+                
+                Spacer(modifier = Modifier.height(80.dp)) // Space for FAB
             }
-            Spacer(modifier = Modifier.height(32.dp))
+        }
+    }
+
+    @Composable
+    fun MetricCard(title: String, value: String, modifier: Modifier = Modifier) {
+        Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(modifier = Modifier.padding(12.dp).fillMaxWidth(), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
         }
     }
 
     private fun startMetricsMonitoring() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                ServerService.tunnelStatusFlow
-                    .collect { status ->
-                        if (status == TunnelStatus.Error && isNodeRunningState.value) {
-                            Toast.makeText(this@MainActivity, "Relay Connection Error: Check Endpoint URL & Internet", Toast.LENGTH_LONG).show()
+                launch {
+                    ServerService.tunnelStatusFlow
+                        .collect { status ->
+                            if (status == TunnelStatus.Error && isNodeRunningState.value) {
+                                Toast.makeText(this@MainActivity, "Relay Connection Error: Check Endpoint URL & Internet", Toast.LENGTH_LONG).show()
+                            }
+                            tunnelStatusState.value = status.name
                         }
-                        tunnelStatusState.value = status.name
+                }
+                launch {
+                    AuditLogger.eventsFlow.collect { event ->
+                        recentEventsState.add(0, event)
+                        if (recentEventsState.size > 5) {
+                            recentEventsState.removeLast()
+                        }
                     }
+                }
             }
         }
 
