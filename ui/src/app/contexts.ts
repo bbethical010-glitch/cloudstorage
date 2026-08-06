@@ -11,3 +11,14 @@ export interface ActivityEvent {
 
 export const AppStateContext = createContext<GlobalContextType | null>(null);
 export const ActivityFeedContext = createContext<ActivityEvent[]>([]);
+
+export interface AuthContextType {
+  role?: string;
+  displayName?: string;
+  profileId?: string;
+  permissions?: string[];
+  isAuthenticated: boolean;
+  loading: boolean;
+}
+
+export const AuthContext = createContext<AuthContextType | null>(null);

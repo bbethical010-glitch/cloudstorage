@@ -5,6 +5,10 @@ import { uploadManager } from "../../lib/upload/UploadManager";
 import { createTarArchiveStream, filesToArchiveEntries, type ArchiveSourceFile } from "../../lib/upload/tarStream";
 import { consoleFetch } from "../../lib/apiUtils";
 import SyncDashboard from "./components/SyncDashboard";
+import { OwnerDashboard } from "./dashboards/OwnerDashboard";
+import { ManagerDashboard } from "./dashboards/ManagerDashboard";
+import { ContributorDashboard } from "./dashboards/ContributorDashboard";
+import { ViewerDashboard } from "./dashboards/ViewerDashboard";
 import AdvancedSearch from "./AdvancedSearch";
 import { useSyncStatus } from "../../hooks/useSyncStatus";
 import ShareModal from "./components/ShareModal";
@@ -43,6 +47,7 @@ interface UserInfo {
   role?: string;
   username?: string;
   displayName?: string;
+  profileId?: string;
   permissions?: string[];
 }
 
@@ -301,9 +306,10 @@ const AuthGate: React.FC<{
 
 const FileBrowserInterface: React.FC<{
   baseUrl: string;
+  userInfo?: UserInfo;
   onTransferLog: (msg: string) => void;
   onActiveTransfer: (name: string, pct: number | null, transferred?: number, total?: number) => void;
-}> = ({ baseUrl, onTransferLog, onActiveTransfer }) => {
+}> = ({ baseUrl, userInfo, onTransferLog, onActiveTransfer }) => {
   const [path, setPath] = useState("/");
   const [files, setFiles] = useState<FileEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -751,40 +757,47 @@ const FileBrowserInterface: React.FC<{
 
       {/* Action Bar */}
       <div className="flex flex-wrap items-center gap-3 mb-4 bg-surface p-3 rounded-xl border border-border shadow-xs">
-        <button
-          onClick={() => fileInputRef.current?.click()}
-          className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg font-medium text-sm hover:bg-primary/90 transition-colors shadow-xs"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
-          Upload Files
-        </button>
-        <button
-          onClick={() => dirInputRef.current?.click()}
-          className="flex items-center gap-2 px-4 py-2 bg-surface-hover text-foreground border border-border rounded-lg font-medium text-sm hover:bg-surface transition-colors"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
-          Upload Folder
-        </button>
-        <div className="h-6 w-px bg-border mx-1"></div>
-        <div className="flex-1 min-w-[200px] flex items-center gap-2">
-          <div className="relative flex-1">
-            <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
-            <input
-              className="w-full bg-surface border border-border focus:border-primary rounded-lg pl-9 pr-4 py-2 text-sm outline-none transition-all"
-              placeholder="New folder name…"
-              value={newFolderName}
-              onChange={(e) => setNewFolderName(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") handleCreateFolder(); }}
-            />
-          </div>
-          <button
-            onClick={handleCreateFolder}
-            disabled={!newFolderName.trim()}
-            className="px-4 py-2 bg-surface-hover text-foreground border border-border rounded-lg font-medium text-sm hover:bg-surface transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Create
-          </button>
-        </div>
+        {/* Permission Check for Mutate Buttons */}
+        {userInfo?.role !== 'viewer' && (!userInfo?.role || userInfo?.role === 'owner' || userInfo?.role === 'manager' || (userInfo?.role === 'contributor' && userInfo.profileId && path.startsWith(`/Workspace/${userInfo.profileId}`))) && (
+          <>
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg font-medium text-sm hover:bg-primary/90 transition-colors shadow-xs"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+              Upload Files
+            </button>
+            <button
+              onClick={() => dirInputRef.current?.click()}
+              className="flex items-center gap-2 px-4 py-2 bg-surface-hover text-foreground border border-border rounded-lg font-medium text-sm hover:bg-surface transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
+              Upload Folder
+            </button>
+            <div className="h-6 w-px bg-border mx-1"></div>
+            <div className="flex-1 min-w-[200px] flex items-center gap-2">
+              <div className="relative flex-1">
+                <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
+                <input
+                  className="w-full bg-surface border border-border focus:border-primary rounded-lg pl-9 pr-4 py-2 text-sm outline-none transition-all"
+                  placeholder="New folder name…"
+                  value={newFolderName}
+                  onChange={(e) => setNewFolderName(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") handleCreateFolder(); }}
+                />
+              </div>
+              <button
+                onClick={handleCreateFolder}
+                disabled={!newFolderName.trim()}
+                className="px-4 py-2 bg-surface-hover text-foreground border border-border rounded-lg font-medium text-sm hover:bg-surface transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Create
+              </button>
+            </div>
+            <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleUploadFiles} />
+            <input ref={dirInputRef} type="file" multiple webkitdirectory="" className="hidden" onChange={handleUploadFiles} />
+          </>
+        )}
         <button
           onClick={() => loadFiles(path)}
           className="p-2 text-muted-foreground hover:text-foreground hover:bg-surface-hover rounded-lg transition-colors ml-auto"
@@ -792,9 +805,6 @@ const FileBrowserInterface: React.FC<{
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
         </button>
-        
-        <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleUploadFiles} />
-        <input ref={dirInputRef} type="file" multiple webkitdirectory="" className="hidden" onChange={handleUploadFiles} />
       </div>
 
       {error && (
@@ -915,27 +925,25 @@ const FileBrowserInterface: React.FC<{
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
                           </button>
-                          <button
-                            onClick={() => { setShareTarget(file.path); setShareModalOpen(true); }}
-                            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
-                            title="Share link"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
-                          </button>
-                          <button
-                            onClick={() => handleToggleFolderSync(file.path)}
-                            className={`p-1.5 rounded-md transition-colors ${syncInfo ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:bg-surface-hover hover:text-foreground'}`}
-                            title={syncInfo ? "Disable sync" : "Enable folder sync"}
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-                          </button>
-                          <button
-                            onClick={() => handleDelete(file)}
-                            className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                            title="Delete"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                          </button>
+                          {/* Permissions Check for Share and Delete */}
+                          {userInfo?.role !== 'viewer' && (!userInfo?.role || userInfo?.role === 'owner' || userInfo?.role === 'manager' || (userInfo?.role === 'contributor' && path.startsWith('/Workspace/'))) && (
+                            <>
+                              <button
+                                onClick={() => { setShareTarget(file.path); setShareModalOpen(true); }}
+                                className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
+                                title="Share link"
+                              >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
+                              </button>
+                              <button
+                                onClick={() => handleDelete(file)}
+                                className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                                title="Delete"
+                              >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                              </button>
+                            </>
+                          )}
                         </>
                       ) : (
                         <>
@@ -953,20 +961,25 @@ const FileBrowserInterface: React.FC<{
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
                           </button>
-                          <button
-                            onClick={() => { setShareTarget(file.path); setShareModalOpen(true); }}
-                            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
-                            title="Share link"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
-                          </button>
-                          <button
-                            onClick={() => handleDelete(file)}
-                            className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                            title="Delete"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                          </button>
+                          {/* Permissions Check for Share and Delete */}
+                          {userInfo?.role !== 'viewer' && (!userInfo?.role || userInfo?.role === 'owner' || userInfo?.role === 'manager' || (userInfo?.role === 'contributor' && path.startsWith('/Workspace/'))) && (
+                            <>
+                              <button
+                                onClick={() => { setShareTarget(file.path); setShareModalOpen(true); }}
+                                className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
+                                title="Share link"
+                              >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
+                              </button>
+                              <button
+                                onClick={() => handleDelete(file)}
+                                className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                                title="Delete"
+                              >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                              </button>
+                            </>
+                          )}
                         </>
                       )}
                     </div>
@@ -1325,10 +1338,53 @@ const WebConsoleMain: React.FC<{
       </header>
 
       <div className="flex flex-1 overflow-hidden">
-        {/* Main File Browser Area */}
+        {/* Logical Sidebar Navigation based on role */}
+        <div className="w-48 border-r border-border bg-surface p-4 flex flex-col gap-2">
+          {userInfo?.role === 'owner' && (
+            <>
+              <button className="text-left px-3 py-2 rounded bg-purple-500/10 text-purple-600 font-bold">Dashboard</button>
+              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Users</button>
+              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Storage</button>
+              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Analytics</button>
+              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Settings</button>
+            </>
+          )}
+          {userInfo?.role === 'manager' && (
+            <>
+              <button className="text-left px-3 py-2 rounded bg-orange-500/10 text-orange-600 font-bold">Dashboard</button>
+              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Team</button>
+              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Sharing</button>
+              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Activity</button>
+            </>
+          )}
+          {userInfo?.role === 'contributor' && (
+            <>
+              <button className="text-left px-3 py-2 rounded bg-blue-500/10 text-blue-600 font-bold">Dashboard</button>
+              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Workspace</button>
+              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Uploads</button>
+              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Activity</button>
+            </>
+          )}
+          {(!userInfo?.role || userInfo?.role === 'viewer') && (
+            <>
+              <button className="text-left px-3 py-2 rounded bg-green-500/10 text-green-600 font-bold">Dashboard</button>
+              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Shared With Me</button>
+              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Favorites</button>
+              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Recent</button>
+            </>
+          )}
+        </div>
+
+        {/* Dashboard Content */}
         <div className="flex-1 overflow-hidden flex flex-col">
+          {userInfo?.role === 'owner' && <OwnerDashboard />}
+          {userInfo?.role === 'manager' && <ManagerDashboard />}
+          {userInfo?.role === 'contributor' && <ContributorDashboard />}
+          {(!userInfo?.role || userInfo?.role === 'viewer') && <ViewerDashboard />}
+          
           <FileBrowserInterface
             baseUrl={baseUrl}
+            userInfo={userInfo}
             onTransferLog={addTransferLog}
             onActiveTransfer={handleActiveTransfer}
           />
@@ -1448,6 +1504,7 @@ const WebConsole: React.FC = () => {
               role: data.role,
               username: data.username,
               displayName: data.displayName,
+              profileId: data.profileId,
               permissions: data.permissions
             });
             setPhase("console");

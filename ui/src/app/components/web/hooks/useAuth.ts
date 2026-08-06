@@ -1,77 +1,77 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useState, useEffect, useContext } from "react";
+import { consoleFetch } from "../../../lib/apiUtils";
+import { AuthContext, AuthContextType } from "../../../contexts";
 
-interface UserInfo {
-  role?: string;
-  username?: string;
-  permissions?: string[];
-}
-
-export const useAuth = () => {
-  const [user, setUser] = useState<UserInfo | null>(null);
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [role, setRole] = useState<string | undefined>();
+  const [displayName, setDisplayName] = useState<string | undefined>();
+  const [profileId, setProfileId] = useState<string | undefined>();
+  const [permissions, setPermissions] = useState<string[]>([]);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
-  const navigate = useNavigate();
 
   useEffect(() => {
-    const checkAuth = async () => {
+    const fetchUser = async () => {
       try {
-        // In a real app, this would check auth state with your backend
-        // For now, we'll simulate checking localStorage or sessionStorage
-        const token = sessionStorage.getItem("authToken") || sessionStorage.getItem("authToken");
-        if (token) {
-          // Decode JWT or call API to get user info
-          // This is a simplified version - in reality you'd decode the JWT or call /api/auth/me
-          const userInfo = {
-            role: "owner",
-            username: "admin",
-            permissions: ["read", "write", "delete", "share"]
-          };
-          setUser(userInfo);
-        } else {
-          setUser(null);
+        const token = sessionStorage.getItem("node_session_token") || sessionStorage.getItem("cloud_storage_android_token");
+        if (!token) {
+          setLoading(false);
+          return;
+        }
+
+        const res = await consoleFetch("/api/auth/me", {
+          headers: {
+            "Authorization": `Bearer ${token}`
+          }
+        });
+        
+        if (res.ok) {
+          const data = await res.json();
+          setRole(data.role);
+          setDisplayName(data.displayName);
+          setProfileId(data.profileId);
+          setPermissions(data.permissions || []);
+          setIsAuthenticated(true);
         }
       } catch (error) {
-        console.error("Error checking auth:", error);
-        setUser(null);
+        console.error("Auth fetch error:", error);
       } finally {
         setLoading(false);
       }
     };
-
-    checkAuth();
+    fetchUser();
   }, []);
 
-  const login = async (username: string, password: string) => {
-    // In a real app, this would call your auth API
-    // For demo purposes, we'll simulate a successful login
-    return new Promise<void>((resolve) => {
-      setTimeout(() => {
-        // Mock successful login
-        const userInfo = {
-          role: "owner",
-          username,
-          permissions: ["read", "write", "delete", "share"]
-        };
-        sessionStorage.setItem("authToken", "mock-jwt-token");
-        setUser(userInfo);
-        resolve();
-      }, 1000);
-    });
-  };
+  return (
+    <AuthContext.Provider value={{ role, displayName, profileId, permissions, isAuthenticated, loading }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
 
-  const logout = () => {
-    sessionStorage.removeItem("authToken");
-    sessionStorage.removeItem("authToken");
-    setUser(null);
-    // Redirect to login page
-    navigate("/login");
-  };
-
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    // Provide a dummy fallback if used outside provider, or you can throw an error
+    return {
+      user: { role: undefined, username: undefined, permissions: [] },
+      role: undefined,
+      displayName: undefined,
+      profileId: undefined,
+      permissions: [],
+      isAuthenticated: false,
+      loading: false,
+    };
+  }
+  
+  // Return the new context data and a legacy `user` object to avoid breaking changes for existing code
   return {
-    user,
-    loading,
-    login,
-    logout,
-    isAuthenticated: !!user
+    ...context,
+    user: {
+      role: context.role,
+      displayName: context.displayName,
+      permissions: context.permissions,
+      profileId: context.profileId
+    }
   };
 };

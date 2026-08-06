@@ -711,6 +711,21 @@ class ServerService : Service() {
                         return getSessionStatus() is SessionStatus.Valid
                     }
 
+                    fun io.ktor.server.application.ApplicationCall.getCallerProfileId(): String {
+                        val status = getSessionStatus()
+                        if (status is SessionStatus.Valid) {
+                            val raw = status.record.displayName
+                            return Regex("[^a-z0-9]").replace(raw.lowercase(), "_")
+                        }
+                        return "guest"
+                    }
+
+                    fun io.ktor.server.application.ApplicationCall.getCallerDisplayName(): String {
+                        val status = getSessionStatus()
+                        if (status is SessionStatus.Valid) return status.record.displayName
+                        return "Guest"
+                    }
+
                     // ── Role Enforcement ──────────────────────────────────────
                     fun io.ktor.server.application.ApplicationCall.getCallerRole(): String {
                         val status = getSessionStatus()
@@ -727,6 +742,23 @@ class ServerService : Service() {
                         // Default: viewer (most restrictive)
                         return VaultRole.Viewer.roleName
                     }
+
+                    suspend fun io.ktor.server.application.ApplicationCall.isPathAllowedForUser(path: String): Boolean {
+                        val role = VaultRole.fromName(getCallerRole())
+                        if (role == VaultRole.Owner) return true
+                        val normalizedPath = path.lowercase()
+                        if (normalizedPath.startsWith("/private/") || normalizedPath.startsWith("/workspace/")) {
+                            val segments = path.trim('/').split('/')
+                            if (segments.size >= 2) {
+                                val ownerProfileId = segments[1]
+                                return ownerProfileId.lowercase() == getCallerProfileId()
+                            }
+                            return false // If they just list "/Workspace", maybe allow it but only show their folder? Let's say false if no profileId in path.
+                        }
+                        return true
+                    }
+
+
 
                     suspend fun io.ktor.server.application.ApplicationCall.requirePermission(requiredPermission: VaultPermission): Boolean {
                         val status = getSessionStatus()
@@ -1122,6 +1154,10 @@ class ServerService : Service() {
                             try {
                                 val obj = org.json.JSONObject(body)
                                 val path = obj.optString("path", "").trim()
+                                if (!call.isPathAllowedForUser(path)) {
+                                    call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Path not allowed"))
+                                    return@post
+                                }
                                 val permission = when (obj.optString("permission", "read_only").lowercase()) {
                                     "read_write" -> "READ_WRITE"
                                     else -> "READ_ONLY"
@@ -1545,9 +1581,17 @@ class ServerService : Service() {
                             }
 
                             get("/me") {
-                                if (!call.hasValidAuth()) return@get call.respond(HttpStatusCode.Unauthorized)
-                                val role = call.getCallerRole()
-                                call.respond(mapOf("role" to role))
+                                val status = call.getSessionStatus()
+                                if (status is SessionStatus.Valid) {
+                                    call.respond(mapOf(
+                                        "role" to status.record.role,
+                                        "displayName" to status.record.displayName,
+                                        "profileId" to call.getCallerProfileId(),
+                                        "permissions" to VaultRole.fromName(status.record.role).permissions.map { it.name }
+                                    ))
+                                } else {
+                                    call.respond(HttpStatusCode.Unauthorized)
+                                }
                             }
                         }
 
@@ -1793,6 +1837,11 @@ class ServerService : Service() {
                             
                             android.util.Log.d("API_FILES_DEBUG", "GET /files: path=$path (rawPath=$rawPath), limit=$limit, offset=$offset, q=$q")
                             println("API_FILES_DEBUG: GET /files: path=$path (rawPath=$rawPath), limit=$limit, offset=$offset, q=$q")
+
+                            if (!call.isPathAllowedForUser(path)) {
+                                call.respond(HttpStatusCode.Forbidden, "Path not allowed")
+                                return@get
+                            }
 
                             val targetDocId = resolveSafeDocIdFast(rootUri, path)
                             if (targetDocId == null) {
@@ -2046,6 +2095,11 @@ class ServerService : Service() {
                             val path = params["path"]?.takeIf { it.isNotBlank() } ?: "/"
                             val name = params["name"] ?: return@post call.respond(HttpStatusCode.BadRequest, "Missing name")
 
+                            if (!call.isPathAllowedForUser(path)) {
+                                call.respond(HttpStatusCode.Forbidden, "Path not allowed")
+                                return@post
+                            }
+
                             val root = DocumentFile.fromTreeUri(this@ServerService, rootUri) ?: return@post call.respond(HttpStatusCode.NotFound)
                             val targetDir = resolveSafePath(root, path) ?: return@post call.respond(HttpStatusCode.NotFound)
                             val newDir = targetDir.createDirectory(name)
@@ -2062,6 +2116,18 @@ class ServerService : Service() {
                             val path = params["path"]?.takeIf { it.isNotBlank() } ?: "/"
                             val oldName = params["oldName"] ?: params["id"] ?: return@post call.respond(HttpStatusCode.BadRequest)
                             val newName = params["newName"] ?: return@post call.respond(HttpStatusCode.BadRequest)
+
+                            val callerRole = VaultRole.fromName(call.getCallerRole())
+                            if (callerRole == VaultRole.Viewer) return@post call.respond(HttpStatusCode.Forbidden)
+                            if (callerRole == VaultRole.Editor) {
+                                val normalized = path.lowercase()
+                                if (!(normalized.startsWith("/workspace/${call.getCallerProfileId()}") || normalized.startsWith("/private/${call.getCallerProfileId()}"))) {
+                                    return@post call.respond(HttpStatusCode.Forbidden)
+                                }
+                            }
+                            if (!call.isPathAllowedForUser(path)) {
+                                return@post call.respond(HttpStatusCode.Forbidden)
+                            }
 
                             val root = DocumentFile.fromTreeUri(this@ServerService, rootUri) ?: return@post call.respond(HttpStatusCode.NotFound)
                             val targetDir = resolveSafePath(root, path) ?: return@post call.respond(HttpStatusCode.NotFound)
@@ -2139,6 +2205,26 @@ class ServerService : Service() {
                                     !name.isNullOrBlank() -> name
                                     else -> ""
                                 }
+                                if (fullPath.isBlank()) {
+                                    call.respond(HttpStatusCode.BadRequest, "Missing path")
+                                    return@post
+                                }
+                                val callerRole = VaultRole.fromName(call.getCallerRole())
+                                if (callerRole == VaultRole.Viewer) {
+                                    call.respond(HttpStatusCode.Forbidden)
+                                    return@post
+                                }
+                                if (callerRole == VaultRole.Editor) {
+                                    val normalized = fullPath.lowercase()
+                                    if (!(normalized.startsWith("/workspace/${call.getCallerProfileId()}") || normalized.startsWith("/private/${call.getCallerProfileId()}"))) {
+                                        call.respond(HttpStatusCode.Forbidden)
+                                        return@post
+                                    }
+                                }
+                                if (!call.isPathAllowedForUser(fullPath)) {
+                                    call.respond(HttpStatusCode.Forbidden, "Path not allowed")
+                                    return@post
+                                }
                                 deletePath(call, fullPath)
                                 emitActivity("delete", fullPath.substringAfterLast("/"), actor)
                                 AuditLogger.emit(AuditEvent(actor = call.extractSessionToken()?.take(8) ?: "system", action = AuditAction.FILE_DELETE, path = fullPath, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
@@ -2155,6 +2241,22 @@ class ServerService : Service() {
                                 val path = rawPath?.takeIf { it.isNotBlank() } ?: "/"
                                 if (path == "/") {
                                     call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_path"))
+                                    return@delete
+                                }
+                                val callerRole = VaultRole.fromName(call.getCallerRole())
+                                if (callerRole == VaultRole.Viewer) {
+                                    call.respond(HttpStatusCode.Forbidden)
+                                    return@delete
+                                }
+                                if (callerRole == VaultRole.Editor) {
+                                    val normalized = path.lowercase()
+                                    if (!(normalized.startsWith("/workspace/${call.getCallerProfileId()}") || normalized.startsWith("/private/${call.getCallerProfileId()}"))) {
+                                        call.respond(HttpStatusCode.Forbidden)
+                                        return@delete
+                                    }
+                                }
+                                if (!call.isPathAllowedForUser(path)) {
+                                    call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Path not allowed"))
                                     return@delete
                                 }
                                 deletePath(call, path)
@@ -2977,6 +3079,11 @@ class ServerService : Service() {
                                     return@post
                                 }
 
+                                if (!call.isPathAllowedForUser(targetPath)) {
+                                    call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Path not allowed"))
+                                    return@post
+                                }
+
                                 val uploadId = java.util.UUID.randomUUID().toString()
 
                                 val rootDoc = DocumentFile.fromTreeUri(this@ServerService, rootUri)
@@ -3017,6 +3124,11 @@ class ServerService : Service() {
                                     ?: return@put call.respond(HttpStatusCode.BadRequest)
 
                                 val session = resumableUploads[uploadId] ?: return@put call.respond(HttpStatusCode.NotFound)
+
+                                if (!call.isPathAllowedForUser(session.targetPath)) {
+                                    call.respond(HttpStatusCode.Forbidden)
+                                    return@put
+                                }
 
                                 if (session.completedChunks.contains(chunkIndex)) {
                                     call.respond(HttpStatusCode.OK, mapOf("chunkIndex" to chunkIndex, "completedCount" to session.completedChunks.size))
