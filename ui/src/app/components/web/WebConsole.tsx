@@ -15,6 +15,18 @@ import ShareModal from "./components/ShareModal";
 import NodesPanel from "./NodesPanel";
 import ShareManager from "./components/ShareManager";
 import { ActivityDashboard } from "./components/ActivityDashboard";
+import { 
+  enqueue, 
+  replayAll, 
+  cancel, 
+  clear, 
+  getAllActions, 
+  setConnectionRestoredListener,
+  showToast,
+  type QueuedAction,
+  type ActionStatus 
+} from "./console/ActionQueue";
+import { toast } from "sonner";
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
@@ -38,7 +50,7 @@ interface StorageStats {
 
 interface ConnectionState {
   mode: "relay" | "p2p" | "local";
-  status: "connecting" | "connected" | "error" | "idle";
+  status: "connecting" | "connected" | "error" | "idle" | "disconnected";
   nodeId?: string;
   detail?: string;
 }
@@ -341,6 +353,13 @@ const FileBrowserInterface: React.FC<{
   const currentOffsetRef = useRef(0);
   const isFetchingRef = useRef(false);
   const observerRef = useRef<IntersectionObserver | null>(null);
+  
+  // Action Queue state
+  const [queuedActions, setQueuedActions] = useState<QueuedAction[]>([]);
+  const [isReplaying, setIsReplaying] = useState(false);
+  const [replayCount, setReplayCount] = useState(0);
+  const [connectionStatus, setConnectionStatus] = useState<ConnectionState['status']>('idle');
+  const replayDebounceRef = useRef(0);
 
   const buildFileUrl = (file: FileEntry, isDownload: boolean = false, mediaToken?: string): string => {
     const params = new URLSearchParams({
@@ -421,6 +440,92 @@ const FileBrowserInterface: React.FC<{
   }, [hasMore, loadFiles, path]);
 
   useEffect(() => { loadFiles("/"); }, [loadFiles]);
+
+  // Listen for connection state changes from WebRTC
+  useEffect(() => {
+    const handleConnectionChange = (e: CustomEvent) => {
+      const status = e.detail?.status;
+      if (status) {
+        setConnectionStatus(status);
+      }
+    };
+    
+    const handleAgentStatus = (e: CustomEvent) => {
+      const agentOnline = e.detail?.agentOnline;
+      if (agentOnline !== undefined) {
+        setConnectionStatus(agentOnline ? 'connected' : 'disconnected');
+      }
+    };
+
+    window.addEventListener('p2p-connection-change', handleConnectionChange as EventListener);
+    window.addEventListener('agent-status', handleAgentStatus as EventListener);
+    
+    return () => {
+      window.removeEventListener('p2p-connection-change', handleConnectionChange as EventListener);
+      window.removeEventListener('agent-status', handleAgentStatus as EventListener);
+    };
+  }, []);
+
+  // Initialize action queue listener for connection restored
+  useEffect(() => {
+    setConnectionRestoredListener(() => {
+      const now = Date.now();
+      if (now - replayDebounceRef.current >= 5000) {
+        replayDebounceRef.current = now;
+        triggerReplay();
+      }
+    });
+
+    // Load initial queued actions
+    loadQueuedActions();
+    
+    return () => {
+      setConnectionRestoredListener(null);
+    };
+  }, []);
+
+  const loadQueuedActions = async () => {
+    try {
+      const actions = await getAllActions();
+      // Filter to show only relevant actions (not old completed ones)
+      const relevantActions = actions.filter(a => 
+        a.status === 'PENDING' || a.status === 'REPLAYING' || 
+        a.status === 'FAILED' || 
+        (a.status === 'COMPLETED' && Date.now() - a.queuedAt < 24 * 60 * 60 * 1000) // Show completed from last 24h
+      );
+      setQueuedActions(relevantActions);
+    } catch (e) {
+      console.error('[ActionQueue] Failed to load actions:', e);
+    }
+  };
+
+  const triggerReplay = async () => {
+    if (isReplaying) return;
+    
+    const pendingActions = queuedActions.filter(a => a.status === 'PENDING');
+    if (pendingActions.length === 0) return;
+    
+    setIsReplaying(true);
+    setReplayCount(pendingActions.length);
+    
+    try {
+      const result = await replayAll(baseUrl, getHeaders);
+      if (result.success > 0) {
+        toast.success(`Replayed ${result.success} queued action${result.success > 1 ? 's' : ''}`);
+      }
+      if (result.failed > 0) {
+        toast.error(`${result.failed} action${result.failed > 1 ? 's' : ''} failed permanently`);
+      }
+      loadFiles(path);
+    } catch (e) {
+      console.error('[ActionQueue] Replay failed:', e);
+      toast.error('Failed to replay queued actions');
+    } finally {
+      setIsReplaying(false);
+      setReplayCount(0);
+      loadQueuedActions();
+    }
+  };
 
   const navigate = (p: string) => {
     setIsSearchActive(false);
@@ -503,6 +608,27 @@ const FileBrowserInterface: React.FC<{
 
   const handleDelete = async (file: FileEntry) => {
     if (!window.confirm(`Delete "${file.name}"?`)) return;
+    
+    // Check connection status - if not connected, enqueue instead
+    if (connectionStatus !== 'connected') {
+      const action = {
+        id: crypto.randomUUID(),
+        type: 'delete' as const,
+        payload: {
+          path: cleanPath(file.path),
+          name: file.name,
+        },
+        queuedAt: Date.now(),
+        status: 'PENDING' as const,
+        attempts: 0,
+      };
+      await enqueue(action);
+      setQueuedActions(prev => [...prev, action]);
+      toast('Action queued — will run when reconnected');
+      loadQueuedActions();
+      return;
+    }
+    
     try {
       const res = await consoleFetch(`${baseUrl}/api/delete?path=${encodeURIComponent(cleanPath(file.path))}`, {
         method: "DELETE",
@@ -548,6 +674,28 @@ const FileBrowserInterface: React.FC<{
     const name = newFolderName.trim();
     if (!name) return;
     const fullPath = path === "/" ? `/${name}` : `${path}/${name}`;
+    
+    // Check connection status - if not connected, enqueue instead
+    if (connectionStatus !== 'connected') {
+      const action = {
+        id: crypto.randomUUID(),
+        type: 'mkdir' as const,
+        payload: {
+          path: path === "/" ? "" : path,
+          name,
+        },
+        queuedAt: Date.now(),
+        status: 'PENDING' as const,
+        attempts: 0,
+      };
+      await enqueue(action);
+      setQueuedActions(prev => [...prev, action]);
+      toast('Action queued — will run when reconnected');
+      setNewFolderName("");
+      loadQueuedActions();
+      return;
+    }
+    
     try {
       const params = new URLSearchParams();
       params.append("path", path === "/" ? "" : path);
@@ -568,6 +716,30 @@ const FileBrowserInterface: React.FC<{
 
   const handleRename = async () => {
     if (!renaming || !renameTo.trim()) return;
+    
+    // Check connection status - if not connected, enqueue instead
+    if (connectionStatus !== 'connected') {
+      const action = {
+        id: crypto.randomUUID(),
+        type: 'rename' as const,
+        payload: {
+          path: path === "/" ? "" : path,
+          oldName: renaming.name,
+          newName: renameTo.trim(),
+        },
+        queuedAt: Date.now(),
+        status: 'PENDING' as const,
+        attempts: 0,
+      };
+      await enqueue(action);
+      setQueuedActions(prev => [...prev, action]);
+      toast('Action queued — will run when reconnected');
+      setRenaming(null);
+      setRenameTo("");
+      loadQueuedActions();
+      return;
+    }
+    
     try {
       const params = new URLSearchParams();
       params.append("path", path === "/" ? "" : path);
@@ -595,6 +767,29 @@ const FileBrowserInterface: React.FC<{
     const selectedFiles = Array.from(fs);
     const isFolderUpload = selectedFiles.some((file) => getWebkitRelativePath(file).length > 0);
     const displayName = getUploadDisplayName(selectedFiles, isFolderUpload);
+
+    // Check connection status - if not connected, enqueue instead
+    if (connectionStatus !== 'connected') {
+      const action = {
+        id: crypto.randomUUID(),
+        type: 'upload' as const,
+        payload: {
+          files: selectedFiles,
+          targetPath: path,
+          isFolderUpload,
+          displayName,
+        },
+        queuedAt: Date.now(),
+        status: 'PENDING' as const,
+        attempts: 0,
+      };
+      await enqueue(action);
+      setQueuedActions(prev => [...prev, action]);
+      toast('Action queued — will run when reconnected');
+      loadQueuedActions();
+      e.target.value = "";
+      return;
+    }
 
     setError("");
     setUploadName(displayName);
@@ -678,6 +873,145 @@ const FileBrowserInterface: React.FC<{
 
   return (
     <div className="relative min-h-[50vh] p-4 flex-1 overflow-auto">
+      {/* Replay Banner */}
+      {isReplaying && replayCount > 0 && (
+        <div className="fixed top-16 left-0 right-0 z-40 bg-primary/95 text-primary-foreground px-4 py-2 flex items-center justify-between shadow-lg animate-slide-down">
+          <div className="flex items-center gap-2">
+            <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+            <span className="font-medium">Replaying {replayCount} queued action{replayCount > 1 ? 's' : ''}…</span>
+          </div>
+        </div>
+      )}
+
+      {/* Action Queue Section - visible only when there are queued, replaying, or recently failed actions */}
+      {(queuedActions.length > 0) && (
+        <div className="mb-4 bg-surface border border-border rounded-xl shadow-xs overflow-hidden">
+          <div className="px-4 py-3 bg-surface-hover/50 border-b border-border flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <svg className="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
+              Action Queue ({queuedActions.filter(a => a.status !== 'COMPLETED').length} pending)
+            </h3>
+            {queuedActions.some(a => a.status === 'COMPLETED' || a.status === 'FAILED') && (
+              <button
+                onClick={async () => {
+                  await clear();
+                  loadQueuedActions();
+                }}
+                className="px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground bg-surface border border-border rounded-lg transition-colors"
+              >
+                Clear Completed
+              </button>
+            )}
+          </div>
+          <div className="divide-y divide-border">
+            {queuedActions
+              .filter(a => a.status !== 'COMPLETED' || Date.now() - a.queuedAt < 24 * 60 * 60 * 1000)
+              .sort((a, b) => {
+                // Sort by status priority: REPLAYING > PENDING > FAILED > COMPLETED
+                const statusOrder = { 'REPLAYING': 0, 'PENDING': 1, 'FAILED': 2, 'COMPLETED': 3 };
+                if (statusOrder[a.status] !== statusOrder[b.status]) {
+                  return statusOrder[a.status] - statusOrder[b.status];
+                }
+                // Within same status, sort by queuedAt
+                return a.queuedAt - b.queuedAt;
+              })
+              .map((action, index) => (
+                <div 
+                  key={action.id} 
+                  className="px-4 py-3 flex items-center gap-3 hover:bg-surface-hover/50 transition-colors"
+                  style={{ opacity: action.status === 'COMPLETED' ? 0.6 : 1 }}
+                >
+                  {/* Action Type Icon */}
+                  <div className={`flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center ${
+                    action.type === 'upload' ? 'bg-blue-500/10 text-blue-500' :
+                    action.type === 'delete' ? 'bg-red-500/10 text-red-500' :
+                    action.type === 'rename' ? 'bg-amber-500/10 text-amber-500' :
+                    'bg-green-500/10 text-green-500'
+                  }`}>
+                    {action.type === 'upload' && (
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+                    )}
+                    {action.type === 'delete' && (
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    )}
+                    {action.type === 'rename' && (
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                    )}
+                    {action.type === 'mkdir' && (
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
+                    )}
+                  </div>
+                  
+                  {/* Description */}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">
+                      {action.type === 'upload' && (
+                        <>Upload {action.payload.displayName} to {action.payload.targetPath === '/' ? 'root' : action.payload.targetPath}</>
+                      )}
+                      {action.type === 'delete' && (
+                        <>Delete {action.payload.name}</>
+                      )}
+                      {action.type === 'rename' && (
+                        <>Rename {action.payload.oldName} to {action.payload.newName}</>
+                      )}
+                      {action.type === 'mkdir' && (
+                        <>Create folder {action.payload.name} in {action.payload.path === '' ? 'root' : action.payload.path}</>
+                      )}
+                    </p>
+                    <p className="text-xs text-muted-foreground font-mono">
+                      Queued: {new Date(action.queuedAt).toLocaleTimeString()}
+                    </p>
+                  </div>
+                  
+                  {/* Status Badge */}
+                  <span className={`shrink-0 px-2 py-1 rounded-full text-xs font-medium ${
+                    action.status === 'PENDING' ? 'bg-yellow-500/10 text-yellow-600' :
+                    action.status === 'REPLAYING' ? 'bg-blue-500/10 text-blue-600 animate-pulse' :
+                    action.status === 'COMPLETED' ? 'bg-green-500/10 text-green-600' :
+                    'bg-red-500/10 text-red-600'
+                  }`}>
+                    {action.status}
+                  </span>
+                  
+                  {/* Actions */}
+                  <div className="flex items-center gap-1 shrink-0">
+                    {(action.status === 'PENDING' || action.status === 'FAILED') && (
+                      <button
+                        onClick={() => {
+                          // Move up in queue
+                          const newActions = [...queuedActions];
+                          const idx = newActions.findIndex(a => a.id === action.id);
+                          if (idx > 0) {
+                            [newActions[idx], newActions[idx - 1]] = [newActions[idx - 1], newActions[idx]];
+                            setQueuedActions(newActions);
+                          }
+                        }}
+                        className="p-1.5 rounded hover:bg-surface-hover transition-colors text-muted-foreground hover:text-foreground"
+                        title="Move up"
+                        disabled={index === 0}
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" /></svg>
+                      </button>
+                    )}
+                    {(action.status === 'PENDING' || action.status === 'FAILED' || action.status === 'REPLAYING') && (
+                      <button
+                        onClick={async () => {
+                          await cancel(action.id);
+                          loadQueuedActions();
+                        }}
+                        className="p-1.5 rounded hover:bg-destructive/10 transition-colors text-muted-foreground hover:text-destructive"
+                        title="Cancel"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+
       {/* Storage Warning Banner */}
       {storageWarning && !isWarningDismissed && (
         <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-md text-red-500 flex justify-between items-center text-sm shadow-sm">
@@ -1222,6 +1556,28 @@ const WebConsoleMain: React.FC<{
   const [transferLog, setTransferLog] = useState<string[]>([]);
   const [activeTransferName, setActiveTransferName] = useState("");
   const [activeTransferPct, setActiveTransferPct] = useState<number | null>(null);
+
+  // Inject animation styles for replay banner
+  useEffect(() => {
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes slide-down {
+        from {
+          opacity: 0;
+          transform: translateY(-100%);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      .animate-slide-down {
+        animation: slide-down 0.3s ease-out forwards;
+      }
+    `;
+    document.head.appendChild(style);
+    return () => document.head.removeChild(style);
+  }, []);
 
   const handleActiveTransfer = useCallback((name: string, pct: number | null, transferred?: number, total?: number) => {
     setActiveTransferName(name);

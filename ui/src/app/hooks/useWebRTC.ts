@@ -244,6 +244,10 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
                 detail: { agentOnline: msg.agentOnline }
               }));
               console.log('[SIGNAL_DEBUG] Agent status:', msg.agentOnline ? 'ONLINE' : 'OFFLINE');
+              // Dispatch connection status change for action queue
+              window.dispatchEvent(new CustomEvent('p2p-connection-change', { 
+                detail: { status: msg.agentOnline ? 'connected' : 'disconnected' } 
+              }));
               // Phase 4: Parse Dynamic ICE Servers
               if (msg.iceServers) {
                 setIceServers(msg.iceServers);
@@ -355,6 +359,10 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
         setIsReady(true);
         setIsDataChannelReady(true);
 
+        // Dispatch connection restored event for action queue
+        window.dispatchEvent(new CustomEvent('connection-restored'));
+        window.dispatchEvent(new CustomEvent('p2p-connection-change', { detail: { status: 'connected' } }));
+        
         // Re-authentication
         const canReauth = sessionStorage.getItem('can_reauth') === 'true';
         const nodeUsername = sessionStorage.getItem('node_username');
@@ -408,6 +416,8 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
         heartbeatIntervalRef.current = null;
       }
       if (connectionStateRef.current === 'connected') {
+        // Dispatch connection lost event
+        window.dispatchEvent(new CustomEvent('p2p-connection-change', { detail: { status: 'disconnected' } }));
         scheduleAutoReconnect();
       }
     };
@@ -425,6 +435,8 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
       setIsReady(false);
       setIsDataChannelReady(false);
       if (connectionStateRef.current === 'connected') {
+        // Dispatch connection lost event
+        window.dispatchEvent(new CustomEvent('p2p-connection-change', { detail: { status: 'disconnected' } }));
         scheduleAutoReconnect();
       }
     };
