@@ -10,6 +10,7 @@ import { useSyncStatus } from "../../hooks/useSyncStatus";
 import ShareModal from "./components/ShareModal";
 import NodesPanel from "./NodesPanel";
 import ShareManager from "./components/ShareManager";
+import { ActivityDashboard } from "./components/ActivityDashboard";
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
@@ -1352,7 +1353,7 @@ const WebConsoleMain: React.FC<{
           <SyncDashboard baseUrl={baseUrl} getHeaders={getHeaders as any} />
           <ShareManager baseUrl={baseUrl} getHeaders={getHeaders as any} />
           <NodesPanel />
-          <ActivityFeedPanel baseUrl={baseUrl} />
+          <ActivityDashboard baseUrl={baseUrl} getHeaders={getHeaders} />
         </div>
       </div>
     </div>

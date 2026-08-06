@@ -1151,6 +1151,7 @@ class ServerService : Service() {
                                 val shareUrl = "${originHeader}/#/share/${token}"
 
                                 call.respond(mapOf("token" to token, "shareUrl" to shareUrl, "expiresAt" to expiresAt, "permission" to permission))
+                                AuditLogger.emit(AuditEvent(actor = call.extractSessionToken()?.take(8) ?: "system", action = AuditAction.SHARE_CREATED, path = path, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
                             } catch (e: Exception) {
                                 Log.e("SharesAPI", "create share error", e)
                                 call.respond(HttpStatusCode.BadRequest, mapOf("error" to "invalid_json"))
@@ -1186,6 +1187,7 @@ class ServerService : Service() {
                             if (token.isBlank()) return@delete call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_token"))
                             val removed = shareTokens.remove(token) != null
                             call.respond(mapOf("revoked" to removed))
+                            AuditLogger.emit(AuditEvent(actor = call.extractSessionToken()?.take(8) ?: "system", action = AuditAction.SHARE_REVOKED, path = token, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
                         }
 
                         // Public share access: list files (no session required)
@@ -1341,8 +1343,10 @@ class ServerService : Service() {
                                         emitActivity("login", "", username.ifBlank { "Unknown" })
                                         call.response.header("X-Vault-Role", VaultRole.Owner.roleName)
                                         call.respond(mapOf("token" to token, "role" to VaultRole.Owner.roleName))
+                                        AuditLogger.emit(AuditEvent(actor = token.take(8), action = AuditAction.LOGIN_SUCCESS, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
                                     } else {
                                         call.respond(HttpStatusCode.Unauthorized, "{\"error\": \"Invalid credentials\"}")
+                                        AuditLogger.emit(AuditEvent(actor = "system", action = AuditAction.LOGIN_FAILURE, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.FAILURE))
                                     }
                                 } catch (e: Exception) {
                                     android.util.Log.e("ServerService", "Error parsing login payload", e)
@@ -1381,8 +1385,10 @@ class ServerService : Service() {
                                         issueRoleSession(VaultRole.Owner, username, token, this@ServerService)
                                         call.response.header("X-Vault-Role", VaultRole.Owner.roleName)
                                         call.respond(mapOf("token" to token, "role" to VaultRole.Owner.roleName))
+                                        AuditLogger.emit(AuditEvent(actor = token.take(8), action = AuditAction.LOGIN_SUCCESS, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
                                     } else {
                                         call.respond(HttpStatusCode.Unauthorized, "{\"error\": \"Invalid credentials\"}")
+                                        AuditLogger.emit(AuditEvent(actor = "system", action = AuditAction.LOGIN_FAILURE, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.FAILURE))
                                     }
                                 } catch (e: Exception) {
                                     android.util.Log.e("AUTH", "Exception in /api/auth/verify: ${e.message}", e)
@@ -2030,6 +2036,7 @@ class ServerService : Service() {
                             if (newDir != null) {
                                 emitActivity("create_folder", name, actor)
                                 call.respond(HttpStatusCode.OK, "Created")
+                                AuditLogger.emit(AuditEvent(actor = call.extractSessionToken()?.take(8) ?: "system", action = AuditAction.FOLDER_CREATE, path = name, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
                             } else call.respond(HttpStatusCode.InternalServerError, "Failed")
                         }
 
@@ -2045,6 +2052,7 @@ class ServerService : Service() {
                             if (newDir != null) {
                                 emitActivity("create_folder", name, actor)
                                 call.respond(HttpStatusCode.OK, "Created")
+                                AuditLogger.emit(AuditEvent(actor = call.extractSessionToken()?.take(8) ?: "system", action = AuditAction.FOLDER_CREATE, path = name, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
                             } else call.respond(HttpStatusCode.InternalServerError, "Failed")
                         }
 
@@ -2063,6 +2071,7 @@ class ServerService : Service() {
                                 if (targetFile.renameTo(newName)) {
                                     emitActivity("rename", oldName, actor, "Renamed to $newName")
                                     call.respond(HttpStatusCode.OK)
+                                    AuditLogger.emit(AuditEvent(actor = call.extractSessionToken()?.take(8) ?: "system", action = AuditAction.FILE_RENAME, path = newName, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
                                 } else call.respond(HttpStatusCode.InternalServerError)
                             }
                         }
@@ -2132,6 +2141,7 @@ class ServerService : Service() {
                                 }
                                 deletePath(call, fullPath)
                                 emitActivity("delete", fullPath.substringAfterLast("/"), actor)
+                                AuditLogger.emit(AuditEvent(actor = call.extractSessionToken()?.take(8) ?: "system", action = AuditAction.FILE_DELETE, path = fullPath, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
                             } catch (e: Exception) {
                                 android.util.Log.e("Delete", "Delete error", e)
                                 call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "${e::class.simpleName}: ${e.message}"))
@@ -3291,6 +3301,9 @@ class ServerService : Service() {
                                 }
 
                                 call.respondJson(true)
+                                if (chunkIndex == totalChunks - 1) {
+                                    AuditLogger.emit(AuditEvent(actor = call.extractSessionToken()?.take(8) ?: "system", action = AuditAction.FILE_UPLOAD, path = finalFileName, sizeBytes = totalSize, durationMs = null, status = AuditStatus.SUCCESS))
+                                }
                             } catch (e: Exception) {
                                 if (transferId.isNotBlank()) {
                                     uploadNotificationManager?.onUploadFailed(transferId, e.message ?: "Chunk $chunkIndex failed")
@@ -3311,6 +3324,101 @@ class ServerService : Service() {
 
 
                     }
+
+
+                        get("/audit") {
+                            val callerRole = VaultRole.fromName(call.getCallerRole())
+                            if (callerRole != VaultRole.Owner) {
+                                return@get call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PERMISSION_DENIED"))
+                            }
+                            val from = call.request.queryParameters["from"]?.toLongOrNull()
+                            val to = call.request.queryParameters["to"]?.toLongOrNull()
+                            val action = call.request.queryParameters["action"]
+                            val limit = call.request.queryParameters["limit"]?.toIntOrNull()
+                            val events = AuditLogger.query(from, to, action, limit)
+                            call.respond(events)
+                        }
+
+                        get("/audit/export") {
+                            val callerRole = VaultRole.fromName(call.getCallerRole())
+                            if (callerRole != VaultRole.Owner) {
+                                return@get call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PERMISSION_DENIED"))
+                            }
+                            val csv = AuditLogger.exportCsv()
+                            val date = java.text.SimpleDateFormat("yyyy-MM-dd").format(java.util.Date())
+                            call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=audit-log-$date.csv")
+                            call.respondText(csv, ContentType.Text.CSV)
+                        }
+
+                        get("/analytics/summary") {
+                            val callerRole = VaultRole.fromName(call.getCallerRole())
+                            if (callerRole != VaultRole.Owner) {
+                                return@get call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PERMISSION_DENIED"))
+                            }
+                            val now = System.currentTimeMillis()
+                            val last24h = now - 24 * 60 * 60 * 1000L
+                            val allEvents = AuditLogger.query(null, null, null, null)
+                            val recentEvents = allEvents.filter { it.timestamp >= last24h }
+                            
+                            val uploadEvents = allEvents.filter { it.action == AuditAction.FILE_UPLOAD && it.status == AuditStatus.SUCCESS }
+                            val downloadEvents = allEvents.filter { it.action == AuditAction.FILE_DOWNLOAD && it.status == AuditStatus.SUCCESS }
+                            
+                            val totalUploadsCount = uploadEvents.size
+                            val totalUploadsBytes = uploadEvents.sumOf { it.sizeBytes ?: 0L }
+                            val totalDownloadsCount = downloadEvents.size
+                            val totalDownloadsBytes = downloadEvents.sumOf { it.sizeBytes ?: 0L }
+                            
+                            val mostUploadedExt = uploadEvents.mapNotNull { event ->
+                                val p = event.path
+                                if (p.contains(".")) p.substringAfterLast(".", "") else ""
+                            }.filter { it.isNotBlank() }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: "N/A"
+                            
+                            var storageUsed = 0L
+                            var storageFree = 0L
+                            try {
+                                val rootDoc = DocumentFile.fromTreeUri(this@ServerService, rootUri)
+                                val docId = android.provider.DocumentsContract.getTreeDocumentId(rootUri)
+                                val uuidStr = docId?.substringBefore(":") ?: "primary"
+
+                                val statsManager = getSystemService(Context.STORAGE_STATS_SERVICE) as android.app.usage.StorageStatsManager
+                                val uuid = if (uuidStr.equals("primary", ignoreCase = true)) {
+                                    android.os.storage.StorageManager.UUID_DEFAULT
+                                } else {
+                                    java.util.UUID.fromString(uuidStr)
+                                }
+
+                                val capacityBytes = statsManager.getTotalBytes(uuid)
+                                storageFree = statsManager.getFreeBytes(uuid)
+                                storageUsed = capacityBytes - storageFree
+                            } catch (e: Exception) {
+                                android.util.Log.e("Analytics", "Storage calculation error", e)
+                            }
+
+                            val activeSessions = sessionRecords.size
+                            val eventsLast24h = recentEvents.size
+                            
+                            val hourlyUploads = LongArray(24)
+                            val hourlyDownloads = LongArray(24)
+                            recentEvents.forEach { event ->
+                                val hourIndex = ((now - event.timestamp) / (60 * 60 * 1000L)).toInt().coerceIn(0, 23)
+                                if (event.action == AuditAction.FILE_UPLOAD) hourlyUploads[23 - hourIndex]++
+                                if (event.action == AuditAction.FILE_DOWNLOAD) hourlyDownloads[23 - hourIndex]++
+                            }
+
+                            call.respond(mapOf(
+                                "totalUploadsCount" to totalUploadsCount,
+                                "totalUploadsBytes" to totalUploadsBytes,
+                                "totalDownloadsCount" to totalDownloadsCount,
+                                "totalDownloadsBytes" to totalDownloadsBytes,
+                                "mostUploadedExt" to mostUploadedExt,
+                                "storageUsed" to storageUsed,
+                                "storageFree" to storageFree,
+                                "activeSessions" to activeSessions,
+                                "eventsLast24h" to eventsLast24h,
+                                "hourlyUploads" to hourlyUploads.toList(),
+                                "hourlyDownloads" to hourlyDownloads.toList()
+                            ))
+                        }
 
                     get("/{...}") {
                         val requestPath = call.request.path().removePrefix("/")
