@@ -2858,12 +2858,14 @@ class ServerService : Service() {
                                 ?: call.request.queryParameters["batchId"]
                                 ?: java.util.UUID.randomUUID().toString()
                             
-                            val archiveName = call.request.headers["X-Archive-Name"] ?: "archive"
+                            val archiveName = call.request.headers["X-Archive-Name"]?.let {
+                                java.net.URLDecoder.decode(it, "UTF-8")
+                            } ?: "archive"
                             val uploadActor = call.getActorName()
 
-                            val targetPath = call.request.headers["X-Target-Path"]
-                                ?: call.request.queryParameters["targetPath"]
-                                ?: ""
+                            val targetPath = call.request.headers["X-Target-Path"]?.let {
+                                java.net.URLDecoder.decode(it, "UTF-8")
+                            } ?: call.request.queryParameters["targetPath"] ?: ""
                             
                             Log.d("ArchiveUpload", "Starting archive receive: batchId=$batchId targetPath=$targetPath")
                             

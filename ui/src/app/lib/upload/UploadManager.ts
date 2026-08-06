@@ -180,10 +180,10 @@ class UploadManager {
     const headers: Record<string, string> = {
       ...batch.headers,
       'Content-Type': 'application/x-tar',
-      'X-Archive-Name': batch.archiveLabel,
+      'X-Archive-Name': encodeURIComponent(batch.archiveLabel),
       'X-Upload-Id': uploadId,
       'X-Batch-Id': uploadId,
-      'X-Target-Path': targetPath,
+      'X-Target-Path': encodeURIComponent(targetPath),
     };
 
     if (batch.sessionToken) {
