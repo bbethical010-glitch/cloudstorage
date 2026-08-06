@@ -6,6 +6,7 @@ import { AndroidBrowser } from "./components/android/AndroidBrowser";
 import { AndroidOnboarding } from "./components/android/AndroidOnboarding";
 import { WelcomeScreen } from "./components/android/WelcomeScreen";
 import { WebConsole } from "./components/web/WebConsole";
+import { ShareLandingPage } from "./pages/ShareLandingPage";
 
 function ErrorBoundary() {
   const error = useRouteError();
@@ -37,8 +38,7 @@ export const router = createHashRouter([
       { path: "manager/:shareCode/:subview", Component: WebConsole },
       { path: "node/:shareCode", Component: WebConsole },
       { path: "node/:shareCode/:subview", Component: WebConsole },
-      { path: "share/:shareCode", Component: WebConsole },
-      { path: "share/:shareCode/:subview", Component: WebConsole },
+      { path: "share/:token", Component: ShareLandingPage },
       { path: "*", element: <Navigate to="/" replace /> },
     ],
   },

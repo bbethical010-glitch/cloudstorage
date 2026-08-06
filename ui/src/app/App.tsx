@@ -147,6 +147,16 @@ function Main() {
       // Determine the API base URL from the current page URL
       const checkRemoteAuth = async () => {
         try {
+          // If the user is on a share page, bypass the auth checks entirely
+          if (window.location.hash.startsWith('#/share/')) {
+            console.log('[AUTH] Share route detected, bypassing standard auth check');
+            setAuthChecked(true);
+            setAuthMode('none');
+            setIsAuthenticated(true);
+            setStep('app');
+            return;
+          }
+
           // Check if we have a stored session token
           const storedToken = sessionStorage.getItem('node_session_token') || 
                               sessionStorage.getItem("cloud_storage_token") || 
