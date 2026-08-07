@@ -555,15 +555,18 @@ function Main() {
       if (res.ok && data.token) {
         if (isRemote) {
           sessionStorage.setItem('node_session_token', data.token);
+          sessionStorage.setItem('node_role', data.role || 'VIEWER');
+          sessionStorage.setItem('node_username', data.username || authUsername.trim().toLowerCase());
         // Also set a canonical login timestamp used by components for transient-401 handling
         try { sessionStorage.setItem('node_login_timestamp', String(Date.now())); } catch(e) {}
         sessionStorage.setItem("cloud_storage_token", data.token);
         // Store credentials for relay re-authentication
-        sessionStorage.setItem('node_username', authUsername.trim().toLowerCase());
         sessionStorage.setItem('can_reauth', 'true');
         sessionStorage.removeItem('node_password_temp');
       } else {
         sessionStorage.setItem("cloud_storage_android_token", data.token);
+        sessionStorage.setItem('node_role', data.role || 'VIEWER');
+        sessionStorage.setItem('node_username', data.username || authUsername.trim().toLowerCase());
         try { sessionStorage.setItem('node_login_timestamp', String(Date.now())); } catch(e) {}
       }
       // Ensure token is persisted before causing re-render transitions

@@ -377,6 +377,8 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
                 const data = await res.json();
                 if (data.token) {
                   sessionStorage.setItem('node_session_token', data.token);
+                  sessionStorage.setItem('node_role', data.role || 'VIEWER');
+                  sessionStorage.setItem('node_username', data.username || nodeUsername);
                   window.dispatchEvent(new CustomEvent('refresh-files'));
                 }
               } else {

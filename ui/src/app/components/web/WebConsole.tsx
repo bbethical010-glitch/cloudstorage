@@ -5,16 +5,13 @@ import { uploadManager } from "../../lib/upload/UploadManager";
 import { createTarArchiveStream, filesToArchiveEntries, type ArchiveSourceFile } from "../../lib/upload/tarStream";
 import { consoleFetch } from "../../lib/apiUtils";
 import SyncDashboard from "./components/SyncDashboard";
-import { OwnerDashboard } from "./dashboards/OwnerDashboard";
-import { ManagerDashboard } from "./dashboards/ManagerDashboard";
-import { ContributorDashboard } from "./dashboards/ContributorDashboard";
-import { ViewerDashboard } from "./dashboards/ViewerDashboard";
 import AdvancedSearch from "./AdvancedSearch";
 import { useSyncStatus } from "../../hooks/useSyncStatus";
 import ShareModal from "./components/ShareModal";
 import NodesPanel from "./NodesPanel";
 import ShareManager from "./components/ShareManager";
 import { ActivityDashboard } from "./components/ActivityDashboard";
+import { usePermissions } from "../../hooks/usePermissions";
 import { 
   enqueue, 
   replayAll, 
@@ -353,6 +350,7 @@ const FileBrowserInterface: React.FC<{
   const currentOffsetRef = useRef(0);
   const isFetchingRef = useRef(false);
   const observerRef = useRef<IntersectionObserver | null>(null);
+  const perms = usePermissions();
   
   // Action Queue state
   const [queuedActions, setQueuedActions] = useState<QueuedAction[]>([]);
@@ -1027,7 +1025,7 @@ const FileBrowserInterface: React.FC<{
         </div>
       )}
       
-      {/* Search Bar Component (Fix 6: Duplicate search bar removed) */}
+      {/* Search Bar Component */}
       <div className="mb-4">
         <AdvancedSearch 
           baseUrl={baseUrl} 
@@ -1049,7 +1047,7 @@ const FileBrowserInterface: React.FC<{
         />
       </div>
 
-      {/* Advanced Search Results Header (Fix 7) */}
+      {/* Advanced Search Results Header */}
       {isSearchActive && (
         <div className="mb-4 p-3 bg-surface border border-border rounded-xl flex items-center justify-between shadow-xs">
           <span className="text-sm font-semibold text-foreground">
@@ -1092,7 +1090,7 @@ const FileBrowserInterface: React.FC<{
       {/* Action Bar */}
       <div className="flex flex-wrap items-center gap-3 mb-4 bg-surface p-3 rounded-xl border border-border shadow-xs">
         {/* Permission Check for Mutate Buttons */}
-        {userInfo?.role !== 'viewer' && (!userInfo?.role || userInfo?.role === 'owner' || userInfo?.role === 'manager' || (userInfo?.role === 'contributor' && userInfo.profileId && path.startsWith(`/Workspace/${userInfo.profileId}`))) && (
+        {perms.canUpload(path) && (
           <>
             <button
               onClick={() => fileInputRef.current?.click()}
@@ -1148,7 +1146,7 @@ const FileBrowserInterface: React.FC<{
       )}
       {loading && <div className="mb-4 text-sm text-muted-foreground">Loading…</div>}
 
-      {/* File Table (Fix 2 & Fix 5 & Fix 7) */}
+      {/* File Table */}
       <div className="bg-surface border border-border overflow-x-auto rounded-xl shadow-xs mb-6">
         <table className="w-full text-left border-collapse">
           <thead>
@@ -1212,7 +1210,6 @@ const FileBrowserInterface: React.FC<{
                         <div className="flex flex-col min-w-0">
                           <div className="flex items-center gap-1.5">
                             <span className="truncate">{file.name}</span>
-                            {/* Fix 5: Sync Status Badge */}
                             {syncInfo && (
                               <span 
                                 title={`Last sync: ${syncInfo.lastSyncTimestamp ? relativeTime(syncInfo.lastSyncTimestamp) : 'never'}`} 
@@ -1247,7 +1244,6 @@ const FileBrowserInterface: React.FC<{
                   <td className="py-3 px-4 text-sm font-mono text-muted-foreground">{file.isDirectory ? "—" : formatBytes(file.size)}</td>
                   <td className="py-3 px-4 text-sm text-muted-foreground hidden md:table-cell">{formatDate(file.modifiedAt)}</td>
                   
-                  {/* Fix 2: Action buttons ALWAYS visible on every row */}
                   <td className="py-2 px-4 text-right">
                     <div className="flex justify-end items-center gap-1">
                       {file.isDirectory ? (
@@ -1259,24 +1255,23 @@ const FileBrowserInterface: React.FC<{
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
                           </button>
-                          {/* Permissions Check for Share and Delete */}
-                          {userInfo?.role !== 'viewer' && (!userInfo?.role || userInfo?.role === 'owner' || userInfo?.role === 'manager' || (userInfo?.role === 'contributor' && path.startsWith('/Workspace/'))) && (
-                            <>
-                              <button
-                                onClick={() => { setShareTarget(file.path); setShareModalOpen(true); }}
-                                className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
-                                title="Share link"
-                              >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
-                              </button>
-                              <button
-                                onClick={() => handleDelete(file)}
-                                className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                                title="Delete"
-                              >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                              </button>
-                            </>
+                          {perms.canShare(file.path) && (
+                            <button
+                              onClick={() => { setShareTarget(file.path); setShareModalOpen(true); }}
+                              className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
+                              title="Share link"
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
+                            </button>
+                          )}
+                          {perms.canDelete(file.path) && (
+                            <button
+                              onClick={() => handleDelete(file)}
+                              className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                              title="Delete"
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                            </button>
                           )}
                         </>
                       ) : (
@@ -1554,6 +1549,7 @@ const WebConsoleMain: React.FC<{
   const [storage, setStorage] = useState<StorageStats>({});
   const [isNodePublic, setIsNodePublic] = useState(false);
   const [transferLog, setTransferLog] = useState<string[]>([]);
+  const perms = usePermissions();
   const [activeTransferName, setActiveTransferName] = useState("");
   const [activeTransferPct, setActiveTransferPct] = useState<number | null>(null);
 
@@ -1658,9 +1654,9 @@ const WebConsoleMain: React.FC<{
          <div className="flex items-center gap-4 text-sm">
            {/* Fix 8: Multi-Profile Indicator */}
            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold shadow-xs">
-             <span>{userInfo?.username || userInfo?.displayName || 'Admin'}</span>
+             <span>{sessionStorage.getItem('node_username') || userInfo?.username || userInfo?.displayName || 'Guest'}</span>
              <span className="text-[10px] uppercase font-bold px-1.5 py-0.2 rounded bg-primary/20">
-               {userInfo?.role?.toUpperCase() || 'OWNER'}
+               {perms.role}
              </span>
            </div>
 
@@ -1675,16 +1671,20 @@ const WebConsoleMain: React.FC<{
            </div>
 
            {/* Fix 1: Labelled Public Toggle */}
-           <div className="h-4 w-px bg-border hidden sm:block" />
-           <label className="hidden lg:flex items-center gap-2 cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
-             <span className="font-semibold text-foreground">Public</span>
-             <input 
-               type="checkbox" 
-               checked={isNodePublic} 
-               onChange={toggleNodePublic} 
-               className="toggle toggle-xs border-border" 
-             />
-           </label>
+           {perms.canTogglePublic && (
+             <>
+               <div className="h-4 w-px bg-border hidden sm:block" />
+               <label className="hidden lg:flex items-center gap-2 cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
+                 <span className="font-semibold text-foreground">Public</span>
+                 <input 
+                   type="checkbox" 
+                   checked={isNodePublic} 
+                   onChange={toggleNodePublic} 
+                   className="toggle toggle-xs border-border" 
+                 />
+               </label>
+             </>
+           )}
 
            <div className="h-4 w-px bg-border hidden sm:block" />
            <button onClick={handleLogout} className="text-muted-foreground hover:text-destructive text-sm font-medium transition-colors">
@@ -1694,49 +1694,8 @@ const WebConsoleMain: React.FC<{
       </header>
 
       <div className="flex flex-1 overflow-hidden">
-        {/* Logical Sidebar Navigation based on role */}
-        <div className="w-48 border-r border-border bg-surface p-4 flex flex-col gap-2">
-          {userInfo?.role === 'owner' && (
-            <>
-              <button className="text-left px-3 py-2 rounded bg-purple-500/10 text-purple-600 font-bold">Dashboard</button>
-              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Users</button>
-              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Storage</button>
-              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Analytics</button>
-              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Settings</button>
-            </>
-          )}
-          {userInfo?.role === 'manager' && (
-            <>
-              <button className="text-left px-3 py-2 rounded bg-orange-500/10 text-orange-600 font-bold">Dashboard</button>
-              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Team</button>
-              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Sharing</button>
-              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Activity</button>
-            </>
-          )}
-          {userInfo?.role === 'contributor' && (
-            <>
-              <button className="text-left px-3 py-2 rounded bg-blue-500/10 text-blue-600 font-bold">Dashboard</button>
-              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Workspace</button>
-              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Uploads</button>
-              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Activity</button>
-            </>
-          )}
-          {(!userInfo?.role || userInfo?.role === 'viewer') && (
-            <>
-              <button className="text-left px-3 py-2 rounded bg-green-500/10 text-green-600 font-bold">Dashboard</button>
-              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Shared With Me</button>
-              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Favorites</button>
-              <button className="text-left px-3 py-2 rounded hover:bg-surface-hover text-muted-foreground">Recent</button>
-            </>
-          )}
-        </div>
-
         {/* Dashboard Content */}
         <div className="flex-1 overflow-hidden flex flex-col">
-          {userInfo?.role === 'owner' && <OwnerDashboard />}
-          {userInfo?.role === 'manager' && <ManagerDashboard />}
-          {userInfo?.role === 'contributor' && <ContributorDashboard />}
-          {(!userInfo?.role || userInfo?.role === 'viewer') && <ViewerDashboard />}
           
           <FileBrowserInterface
             baseUrl={baseUrl}
@@ -1761,19 +1720,11 @@ const WebConsoleMain: React.FC<{
             </div>
           )}
           
-          {(userInfo?.role === 'owner' || userInfo?.role === 'manager') && (
-            <>
-              <ConnectedUsersPanel baseUrl={baseUrl} />
-              <SyncDashboard baseUrl={baseUrl} getHeaders={getHeaders as any} />
-              <ShareManager baseUrl={baseUrl} getHeaders={getHeaders as any} />
-            </>
-          )}
-          
-          {userInfo?.role === 'owner' && <NodesPanel />}
-          
-          {(!userInfo?.role || ['owner', 'manager', 'contributor'].includes(userInfo.role)) && (
-            <ActivityDashboard baseUrl={baseUrl} getHeaders={getHeaders} />
-          )}
+          {perms.canViewConnectedUsers && <ConnectedUsersPanel baseUrl={baseUrl} />}
+          {perms.canManageSync && <SyncDashboard baseUrl={baseUrl} getHeaders={getHeaders as any} />}
+          {perms.canViewSharedLinks && <ShareManager baseUrl={baseUrl} getHeaders={getHeaders as any} />}
+          {perms.canViewNodeStatus && <NodesPanel />}
+          {perms.canViewActivityFeed && <ActivityDashboard baseUrl={baseUrl} getHeaders={getHeaders} />}
         </div>
       </div>
     </div>
@@ -1864,15 +1815,13 @@ const WebConsole: React.FC = () => {
           });
           if (res.ok) {
             const data = await res.json();
-            if (data && data.role) {
-              setUserInfo({
-                role: data.role.toLowerCase(),
-                username: data.username,
-                displayName: data.displayName,
-                profileId: data.profileId,
-                permissions: data.permissions
-              });
-            }
+            setUserInfo({
+              role: data.role,
+              username: data.username,
+              displayName: data.displayName,
+              profileId: data.profileId,
+              permissions: data.permissions
+            });
             setPhase("console");
           } else {
             clearToken();
@@ -1889,7 +1838,7 @@ const WebConsole: React.FC = () => {
   }, [routeShareCode, routeSubview]);
 
   const handleAuthSuccess = (role: string, permissions: string[]) => {
-    setUserInfo({ role: role.toLowerCase(), permissions });
+    setUserInfo({ role, permissions });
     setPhase("console");
   };
 

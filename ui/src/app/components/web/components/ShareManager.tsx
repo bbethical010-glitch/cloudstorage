@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { consoleFetch } from '../../../lib/apiUtils';
 import ShareModal from './ShareModal';
+import { usePermissions } from '../../../hooks/usePermissions';
 
 export const ShareManager: React.FC<{ 
   baseUrl: string; 
@@ -9,6 +10,7 @@ export const ShareManager: React.FC<{
   const [shares, setShares] = useState<any[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [targetPath, setTargetPath] = useState('/');
+  const perms = usePermissions();
 
   const fetchList = async () => {
     try {
@@ -58,12 +60,14 @@ export const ShareManager: React.FC<{
     <div className="bg-surface rounded-xl p-3 border border-[#e0e0e0] shadow-sm mb-2">
       <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
         <h3 className="text-sm font-semibold text-foreground">Shared Links</h3>
-        <button 
-          onClick={() => { setTargetPath('/'); setModalOpen(true); }}
-          className="px-2.5 py-1 bg-primary text-primary-foreground text-xs font-medium rounded-md hover:bg-primary/90 transition-colors"
-        >
-          + New Link
-        </button>
+        {perms.canCreateShareLink && (
+          <button 
+            onClick={() => { setTargetPath('/'); setModalOpen(true); }}
+            className="px-2.5 py-1 bg-primary text-primary-foreground text-xs font-medium rounded-md hover:bg-primary/90 transition-colors"
+          >
+            + New Link
+          </button>
+        )}
       </div>
 
       <div className="space-y-2 text-xs">
@@ -105,15 +109,17 @@ export const ShareManager: React.FC<{
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
                   </svg>
                 </button>
-                <button
-                  onClick={() => revoke(s.token || s.preview, s.path)}
-                  className="p-1 text-muted-foreground hover:text-destructive rounded hover:bg-destructive/10 transition-colors"
-                  title="Revoke link"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                </button>
+                {perms.canRevokeShareLink && (
+                  <button
+                    onClick={() => revoke(s.token || s.preview, s.path)}
+                    className="p-1 text-muted-foreground hover:text-destructive rounded hover:bg-destructive/10 transition-colors"
+                    title="Revoke link"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                  </button>
+                )}
               </div>
             </div>
           );

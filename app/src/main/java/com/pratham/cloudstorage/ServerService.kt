@@ -1420,7 +1420,7 @@ class ServerService : Service() {
                                         val token = NodeSecurity.issueSessionToken(prefs)
                                         issueRoleSession(VaultRole.Owner, username, token, this@ServerService)
                                         call.response.header("X-Vault-Role", VaultRole.Owner.roleName)
-                                        call.respond(mapOf("token" to token, "role" to VaultRole.Owner.roleName))
+                                        call.respond(mapOf("token" to token, "role" to VaultRole.Owner.roleName, "username" to username))
                                         AuditLogger.emit(AuditEvent(actor = token.take(8), action = AuditAction.LOGIN_SUCCESS, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
                                     } else {
                                         call.respond(HttpStatusCode.Unauthorized, "{\"error\": \"Invalid credentials\"}")
@@ -1531,7 +1531,8 @@ class ServerService : Service() {
                                 call.response.header("X-Vault-Role", invite.role)
                                 call.respond(mapOf(
                                     "token" to token,
-                                    "role" to invite.role
+                                    "role" to invite.role,
+                                    "username" to displayName
                                 ))
                             }
 

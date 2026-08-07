@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { consoleFetch } from '../../lib/apiUtils';
+import { usePermissions } from '../../hooks/usePermissions';
 
 type NodeItem = {
   id: string;
@@ -24,6 +25,7 @@ const NodesPanel: React.FC = () => {
   const [nodes, setNodes] = useState<NodeItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [nodesError, setNodesError] = useState<string | null>(null);
+  const perms = usePermissions();
 
   const fetchNodes = async () => {
     setLoading(true);
@@ -137,23 +139,27 @@ const NodesPanel: React.FC = () => {
 
               {/* Action Buttons */}
               <div className="flex gap-2 pt-1">
-                <button 
-                  onClick={() => sendWake(n.id)} 
-                  disabled={n.isOnline}
-                  className="px-2.5 py-1 text-xs font-medium border border-border rounded-md hover:bg-surface text-foreground transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Wake
-                </button>
-                <button 
-                  onClick={() => togglePublic(n.id, !n.isPublic)}
-                  className={`px-2.5 py-1 text-xs font-medium border rounded-md transition-colors ${
-                    n.isPublic 
-                      ? 'bg-primary/10 border-primary/30 text-primary hover:bg-primary/20' 
-                      : 'border-border text-foreground hover:bg-surface'
-                  }`}
-                >
-                  {n.isPublic ? 'Public: ON' : 'Make Public'}
-                </button>
+                {perms.canWakeNode && (
+                  <button 
+                    onClick={() => sendWake(n.id)} 
+                    disabled={n.isOnline}
+                    className="px-2.5 py-1 text-xs font-medium border border-border rounded-md hover:bg-surface text-foreground transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Wake
+                  </button>
+                )}
+                {perms.canTogglePublic && (
+                  <button 
+                    onClick={() => togglePublic(n.id, !n.isPublic)}
+                    className={`px-2.5 py-1 text-xs font-medium border rounded-md transition-colors ${
+                      n.isPublic 
+                        ? 'bg-primary/10 border-primary/30 text-primary hover:bg-primary/20' 
+                        : 'border-border text-foreground hover:bg-surface'
+                    }`}
+                  >
+                    {n.isPublic ? 'Public: ON' : 'Make Public'}
+                  </button>
+                )}
               </div>
             </div>
           );
