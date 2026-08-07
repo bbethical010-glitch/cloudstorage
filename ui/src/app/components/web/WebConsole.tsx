@@ -1660,7 +1660,7 @@ const WebConsoleMain: React.FC<{
            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold shadow-xs">
              <span>{userInfo?.username || userInfo?.displayName || 'Admin'}</span>
              <span className="text-[10px] uppercase font-bold px-1.5 py-0.2 rounded bg-primary/20">
-               {userInfo?.role || 'OWNER'}
+               {userInfo?.role?.toUpperCase() || 'OWNER'}
              </span>
            </div>
 
@@ -1761,11 +1761,19 @@ const WebConsoleMain: React.FC<{
             </div>
           )}
           
-          <ConnectedUsersPanel baseUrl={baseUrl} />
-          <SyncDashboard baseUrl={baseUrl} getHeaders={getHeaders as any} />
-          <ShareManager baseUrl={baseUrl} getHeaders={getHeaders as any} />
-          <NodesPanel />
-          <ActivityDashboard baseUrl={baseUrl} getHeaders={getHeaders} />
+          {(userInfo?.role === 'owner' || userInfo?.role === 'manager') && (
+            <>
+              <ConnectedUsersPanel baseUrl={baseUrl} />
+              <SyncDashboard baseUrl={baseUrl} getHeaders={getHeaders as any} />
+              <ShareManager baseUrl={baseUrl} getHeaders={getHeaders as any} />
+            </>
+          )}
+          
+          {userInfo?.role === 'owner' && <NodesPanel />}
+          
+          {(!userInfo?.role || ['owner', 'manager', 'contributor'].includes(userInfo.role)) && (
+            <ActivityDashboard baseUrl={baseUrl} getHeaders={getHeaders} />
+          )}
         </div>
       </div>
     </div>
@@ -1856,13 +1864,15 @@ const WebConsole: React.FC = () => {
           });
           if (res.ok) {
             const data = await res.json();
-            setUserInfo({
-              role: data.role,
-              username: data.username,
-              displayName: data.displayName,
-              profileId: data.profileId,
-              permissions: data.permissions
-            });
+            if (data && data.role) {
+              setUserInfo({
+                role: data.role.toLowerCase(),
+                username: data.username,
+                displayName: data.displayName,
+                profileId: data.profileId,
+                permissions: data.permissions
+              });
+            }
             setPhase("console");
           } else {
             clearToken();
@@ -1879,7 +1889,7 @@ const WebConsole: React.FC = () => {
   }, [routeShareCode, routeSubview]);
 
   const handleAuthSuccess = (role: string, permissions: string[]) => {
-    setUserInfo({ role, permissions });
+    setUserInfo({ role: role.toLowerCase(), permissions });
     setPhase("console");
   };
 
