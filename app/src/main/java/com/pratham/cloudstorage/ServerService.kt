@@ -3417,7 +3417,9 @@ class ServerService : Service() {
 
                                 call.respondJson(true)
                                 if (chunkIndex == totalChunks - 1) {
-                                    AuditLogger.emit(AuditEvent(actor = call.extractSessionToken()?.take(8) ?: "system", action = AuditAction.FILE_UPLOAD, path = finalFileName, sizeBytes = totalSize, durationMs = null, status = AuditStatus.SUCCESS))
+                                    val actor = call.extractSessionToken()?.take(8) ?: "system"
+                                    AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.FILE_UPLOAD, path = finalFileName, sizeBytes = totalSize, durationMs = null, status = AuditStatus.SUCCESS))
+                                    emitActivity("upload_complete", finalFileName, actor)
                                 }
                             } catch (e: Exception) {
                                 if (transferId.isNotBlank()) {

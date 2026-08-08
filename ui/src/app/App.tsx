@@ -474,6 +474,19 @@ function Main() {
           };
           const label = actionLabels[activityEvent.action] || activityEvent.action;
           toast.info(`${activityEvent.actor} ${label} ${activityEvent.fileName}`, { duration: 4000 });
+
+          // Refresh storage and files when a file operation completes
+          if (['upload', 'upload_complete', 'delete', 'rename', 'create_folder', 'folder_deleted', 'bulk_delete', 'bulk_move'].includes(activityEvent.action)) {
+            refreshStorage();
+            // We use state functional update to get current path safely since closure might be stale
+            setAppStateRaw(current => {
+              if (current && current.files && current.files.currentPath !== undefined) {
+                // Call refreshFiles asynchronously
+                setTimeout(() => refreshFiles(current.files.currentPath), 50);
+              }
+              return current;
+            });
+          }
         }
       } catch (e) {
         console.error('[P2P_PUSH] Failed to handle activity push', e);
