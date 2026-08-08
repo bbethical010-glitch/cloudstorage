@@ -11,7 +11,7 @@ import ShareModal from "./components/ShareModal";
 import NodesPanel from "./NodesPanel";
 import ShareManager from "./components/ShareManager";
 import { ActivityDashboard } from "./components/ActivityDashboard";
-import { usePermissions } from "../../hooks/usePermissions";
+import { usePermissions, notifyRoleChanged } from "../../hooks/usePermissions";
 import { 
   enqueue, 
   replayAll, 
@@ -258,7 +258,10 @@ const AuthGate: React.FC<{
       setToken(data.token);
       const roleRes = await consoleFetch(`${baseUrl}/api/auth/me`, { headers: getHeaders() });
       const roleData = roleRes.ok ? await roleRes.json() : {};
-      onSuccess(roleData.role || data.role || "viewer", roleData.permissions || data.permissions || []);
+      const resolvedRole = roleData.role || data.role || "viewer";
+      notifyRoleChanged(resolvedRole);
+      if (roleData.username || data.username) sessionStorage.setItem('node_username', roleData.username || data.username);
+      onSuccess(resolvedRole, roleData.permissions || data.permissions || []);
     } catch (err) {
       setError("Cannot reach the node. Check your connection.");
     } finally {
@@ -267,46 +270,36 @@ const AuthGate: React.FC<{
   };
 
   return (
-    <div className="w-full max-w-xs mx-auto mt-12 p-6 bg-surface/80 backdrop-blur-sm rounded-xl border border-divider">
-      <h1 className="text-2xl font-bold text-center mb-2">Easy Storage Cloud</h1>
-      <p className="text-center text-muted mb-6">Node: {nodeId || "(unknown)"}</p>
+    <div className="esc-shell grid min-h-screen place-items-center p-6">
+      <div className="w-full max-w-[480px]">
+        <div className="mb-8 text-center">
+          <h1 className="esc-display">Easy Storage</h1>
+          <p className="mt-3 text-xl text-[var(--esc-muted)]">Access your personal cloud.</p>
+          <p className="esc-mono mt-4 text-sm text-[var(--esc-muted)]">Node: {nodeId || "(unknown)"}</p>
+        </div>
 
-      <h2 className="text-lg font-semibold mb-3">Sign In</h2>
-      <p className="text-sm text-muted mb-4">Use the credentials configured in the Android app.</p>
-      <form onSubmit={handleLogin}>
-        <div className="mb-4">
-          <label className="block text-sm font-medium mb-1">Username:</label>
-          <input
-            className="w-full px-3 py-2 border border-divider rounded-md bg-surface/50 focus:border-primary focus:ring-primary/20"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            autoFocus
-            required
-          />
-        </div>
-        <div className="mb-4">
-          <label className="block text-sm font-medium mb-1">Password:</label>
-          <input
-            type="password"
-            className="w-full px-3 py-2 border border-divider rounded-md bg-surface/50 focus:border-primary focus:ring-primary/20"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </div>
         {error && (
-          <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md text-destructive">
+          <div className="esc-card mb-4 border-[var(--esc-error)] text-[var(--esc-error)]">
             {error}
           </div>
         )}
-        <button
-          type="submit"
-          className="w-full bg-primary text-white px-4 py-2 rounded-md hover:bg-primary/90 disabled:opacity-50"
-          disabled={loading}
-        >
-          {loading ? "Signing in…" : "Sign In"}
-        </button>
-      </form>
+
+        <form onSubmit={handleLogin} className="esc-card grid gap-4">
+          <h2 className="esc-section-heading">Sign In</h2>
+          <p className="text-[var(--esc-muted)]">Use the credentials configured in the Android app.</p>
+          <label className="grid gap-2 text-sm font-semibold">Username
+            <input className="esc-input" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus required disabled={loading} />
+          </label>
+          <label className="grid gap-2 text-sm font-semibold">Passkey
+            <input type="password" className="esc-input mono" value={password} onChange={(e) => setPassword(e.target.value)} required disabled={loading} />
+          </label>
+          <button type="submit" className={loading ? "esc-btn-loading w-full" : "esc-btn-primary w-full"} disabled={loading}>
+            {loading ? "Connecting" : "Connect to Node"}
+          </button>
+          <div className="flex items-center gap-3 text-sm text-[var(--esc-muted)]"><span className="h-px flex-1 bg-[var(--esc-divider)]" />or join via invite<span className="h-px flex-1 bg-[var(--esc-divider)]" /></div>
+          <button type="button" className="esc-btn-ghost">Enter invite code</button>
+        </form>
+      </div>
     </div>
   );
 };
@@ -870,7 +863,7 @@ const FileBrowserInterface: React.FC<{
   };
 
   return (
-    <div className="relative min-h-[50vh] p-4 flex-1 overflow-auto">
+    <div className="relative min-h-[50vh] flex-1 overflow-auto">
       {/* Replay Banner */}
       {isReplaying && replayCount > 0 && (
         <div className="fixed top-16 left-0 right-0 z-40 bg-primary/95 text-primary-foreground px-4 py-2 flex items-center justify-between shadow-lg animate-slide-down">
@@ -883,7 +876,7 @@ const FileBrowserInterface: React.FC<{
 
       {/* Action Queue Section - visible only when there are queued, replaying, or recently failed actions */}
       {(queuedActions.length > 0) && (
-        <div className="mb-4 bg-surface border border-border rounded-xl shadow-xs overflow-hidden">
+        <div className="mb-4 esc-card overflow-hidden p-0">
           <div className="px-4 py-3 bg-surface-hover/50 border-b border-border flex items-center justify-between">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <svg className="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
@@ -1012,7 +1005,7 @@ const FileBrowserInterface: React.FC<{
 
       {/* Storage Warning Banner */}
       {storageWarning && !isWarningDismissed && (
-        <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-md text-red-500 flex justify-between items-center text-sm shadow-sm">
+        <div className="mb-4 esc-card border-[var(--esc-error)] text-[var(--esc-error)] flex justify-between items-center text-sm">
           <span>
             <strong>Warning:</strong> Device storage is nearly full — {formatBytes(storageWarning.remainingBytes)} remaining.
           </span>
@@ -1049,7 +1042,7 @@ const FileBrowserInterface: React.FC<{
 
       {/* Advanced Search Results Header */}
       {isSearchActive && (
-        <div className="mb-4 p-3 bg-surface border border-border rounded-xl flex items-center justify-between shadow-xs">
+        <div className="mb-4 esc-card flex items-center justify-between p-4">
           <span className="text-sm font-semibold text-foreground">
             Search results for "{activeSearchQuery}" — {totalFilteredCount ?? files.length} files found
           </span>
@@ -1069,14 +1062,14 @@ const FileBrowserInterface: React.FC<{
       {/* Breadcrumb */}
       {!isSearchActive && (
         <div className="mb-3">
-          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <div className="esc-breadcrumb">
             <span className="font-semibold text-foreground">Path:</span>
             {breadcrumbs().map((crumb, i, arr) => (
               <React.Fragment key={crumb.path}>
                 <a
                   href="#"
                   onClick={(e) => { e.preventDefault(); navigate(crumb.path); }}
-                  className="text-primary font-medium hover:underline"
+                  className="esc-breadcrumb-pill"
                 >
                   {crumb.label}
                 </a>
@@ -1088,20 +1081,20 @@ const FileBrowserInterface: React.FC<{
       )}
 
       {/* Action Bar */}
-      <div className="flex flex-wrap items-center gap-3 mb-4 bg-surface p-3 rounded-xl border border-border shadow-xs">
+      <div className="esc-toolbar esc-card p-4">
         {/* Permission Check for Mutate Buttons */}
-        {perms.canUpload(path) && (
+        {perms.canUpload && (
           <>
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg font-medium text-sm hover:bg-primary/90 transition-colors shadow-xs"
+              className="esc-btn-primary"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
               Upload Files
             </button>
             <button
               onClick={() => dirInputRef.current?.click()}
-              className="flex items-center gap-2 px-4 py-2 bg-surface-hover text-foreground border border-border rounded-lg font-medium text-sm hover:bg-surface transition-colors"
+              className="esc-btn-secondary"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
               Upload Folder
@@ -1111,7 +1104,7 @@ const FileBrowserInterface: React.FC<{
               <div className="relative flex-1">
                 <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
                 <input
-                  className="w-full bg-surface border border-border focus:border-primary rounded-lg pl-9 pr-4 py-2 text-sm outline-none transition-all"
+                  className="esc-input pl-9"
                   placeholder="New folder name…"
                   value={newFolderName}
                   onChange={(e) => setNewFolderName(e.target.value)}
@@ -1121,7 +1114,7 @@ const FileBrowserInterface: React.FC<{
               <button
                 onClick={handleCreateFolder}
                 disabled={!newFolderName.trim()}
-                className="px-4 py-2 bg-surface-hover text-foreground border border-border rounded-lg font-medium text-sm hover:bg-surface transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="esc-btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Create
               </button>
@@ -1132,7 +1125,7 @@ const FileBrowserInterface: React.FC<{
         )}
         <button
           onClick={() => loadFiles(path)}
-          className="p-2 text-muted-foreground hover:text-foreground hover:bg-surface-hover rounded-lg transition-colors ml-auto"
+          className="esc-icon-button ml-auto"
           title="Refresh"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
@@ -1140,17 +1133,17 @@ const FileBrowserInterface: React.FC<{
       </div>
 
       {error && (
-        <div className="mb-4 p-3 bg-destructive/10 border border-destructive/20 rounded-md text-destructive text-sm">
+        <div className="mb-4 esc-card border-[var(--esc-error)] p-4 text-[var(--esc-error)] text-sm">
           {error}
         </div>
       )}
       {loading && <div className="mb-4 text-sm text-muted-foreground">Loading…</div>}
 
       {/* File Table */}
-      <div className="bg-surface border border-border overflow-x-auto rounded-xl shadow-xs mb-6">
+      <div className="esc-table-card mb-6 overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-surface-hover/50 border-b border-border">
+            <tr className="bg-[var(--esc-divider)] border-b-2 border-[var(--esc-border)]">
               <th className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Name</th>
               <th className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden sm:table-cell">Type</th>
               <th className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Size</th>
@@ -1160,7 +1153,7 @@ const FileBrowserInterface: React.FC<{
           </thead>
           <tbody>
             {path !== "/" && !isSearchActive && (
-              <tr className="border-b border-border hover:bg-surface-hover/50 transition-colors">
+              <tr className="esc-file-row">
                 <td colSpan={5} className="py-2 px-4">
                   <button
                     onClick={(e) => { e.preventDefault(); const parent = path.substring(0, path.lastIndexOf("/")) || "/"; navigate(parent); }}
@@ -1174,7 +1167,7 @@ const FileBrowserInterface: React.FC<{
             )}
             {files.length === 0 && !loading && (
               <tr>
-                <td colSpan={5} className="text-center py-12 text-muted-foreground bg-surface/30">
+                <td colSpan={5} className="text-center py-12 bg-[var(--esc-surface)]">
                   <div className="flex flex-col items-center justify-center">
                     <svg className="w-12 h-12 text-muted-foreground/30 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
                     <span className="text-base font-semibold text-foreground mb-1">
@@ -1199,7 +1192,7 @@ const FileBrowserInterface: React.FC<{
             {files.map((file) => {
               const syncInfo = entriesMap?.[file.path];
               return (
-                <tr key={file.path} className="border-b border-border/50 hover:bg-surface-hover/60 transition-colors group">
+                <tr key={file.path} className="esc-file-row group">
                   <td className="py-3 px-4">
                     {file.isDirectory ? (
                       <button
@@ -1250,24 +1243,24 @@ const FileBrowserInterface: React.FC<{
                         <>
                           <button
                             onClick={() => navigate(cleanPath(file.path))}
-                            className="p-1.5 rounded-md text-muted-foreground hover:text-primary hover:bg-surface-hover transition-colors"
+                            className="esc-icon-button"
                             title="Open folder"
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
                           </button>
-                          {perms.canShare(file.path) && (
+                          {perms.canCreateShareLink && (
                             <button
                               onClick={() => { setShareTarget(file.path); setShareModalOpen(true); }}
-                              className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
+                              className="esc-icon-button"
                               title="Share link"
                             >
                               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
                             </button>
                           )}
-                          {perms.canDelete(file.path) && (
+                          {perms.canDelete && (
                             <button
                               onClick={() => handleDelete(file)}
-                              className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                              className="esc-icon-button"
                               title="Delete"
                             >
                               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
@@ -1278,35 +1271,37 @@ const FileBrowserInterface: React.FC<{
                         <>
                           <button
                             onClick={() => handleDownload(file)}
-                            className="p-1.5 rounded-md text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                            className="esc-icon-button"
                             title="Download"
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
                           </button>
                           <button
                             onClick={() => handlePreview(file)}
-                            className="p-1.5 rounded-md text-muted-foreground hover:text-accent hover:bg-accent/10 transition-colors"
+                            className="esc-icon-button"
                             title="Preview"
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
                           </button>
                           {/* Permissions Check for Share and Delete */}
-                          {userInfo?.role !== 'viewer' && (!userInfo?.role || userInfo?.role === 'owner' || userInfo?.role === 'manager' || (userInfo?.role === 'contributor' && path.startsWith('/Workspace/'))) && (
+                          {perms.canCreateShareLink && (
                             <>
                               <button
                                 onClick={() => { setShareTarget(file.path); setShareModalOpen(true); }}
-                                className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
+                                className="esc-icon-button"
                                 title="Share link"
                               >
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
                               </button>
+                              {perms.canDelete && (
                               <button
                                 onClick={() => handleDelete(file)}
-                                className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                                className="esc-icon-button"
                                 title="Delete"
                               >
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                               </button>
+                              )}
                             </>
                           )}
                         </>
@@ -1332,21 +1327,21 @@ const FileBrowserInterface: React.FC<{
 
       {/* Rename modal */}
       {renaming && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-surface rounded-xl p-6 w-full max-w-xs border border-border shadow-lg">
+        <div className="esc-modal-backdrop">
+          <div className="esc-card w-full max-w-xs">
             <h3 className="mb-4 text-lg font-semibold text-foreground">Rename "{renaming.name}"</h3>
             <input
-              className="mb-4 px-3 py-2 border border-border rounded-lg bg-surface-hover w-full text-sm text-foreground focus:outline-none focus:border-primary"
+              className="esc-input mb-4"
               value={renameTo}
               onChange={(e) => setRenameTo(e.target.value)}
               autoFocus
               onKeyDown={(e) => { if (e.key === "Enter") handleRename(); if (e.key === "Escape") setRenaming(null); }}
             />
             <div className="flex justify-end gap-2">
-              <button onClick={() => setRenaming(null)} className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground">
+              <button onClick={() => setRenaming(null)} className="esc-btn-ghost">
                 Cancel
               </button>
-              <button onClick={handleRename} className="px-4 py-2 text-sm font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90">
+              <button onClick={handleRename} className="esc-btn-primary">
                 Rename
               </button>
             </div>
@@ -1366,21 +1361,21 @@ const FileBrowserInterface: React.FC<{
 
       {/* Preview modal */}
       {previewUrl && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-surface rounded-xl p-4 max-w-[90vw] max-h-[90vh] overflow-auto border border-border shadow-xl">
+        <div className="esc-modal-backdrop">
+          <div className="esc-card esc-modal">
             <div className="flex justify-between items-center mb-4 border-b border-border pb-3">
               <strong className="block text-base font-semibold text-foreground truncate max-w-md">{previewName}</strong>
               <div className="flex gap-2">
                 <a
                   href={previewDownloadUrl || previewUrl}
                   download={previewName}
-                  className="px-3 py-1.5 text-xs font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+                  className="esc-btn-primary"
                 >
                   Download
                 </a>
                 <button
                   onClick={() => { setPreviewUrl(null); setPreviewDownloadUrl(null); }}
-                  className="px-3 py-1.5 text-xs font-medium bg-surface-hover text-foreground border border-border rounded-lg hover:bg-surface transition-colors"
+                  className="esc-btn-secondary"
                 >
                   Close
                 </button>
@@ -1538,6 +1533,180 @@ const ActivityFeedPanel: React.FC<{ baseUrl: string }> = ({ baseUrl }) => {
   );
 };
 
+
+type ConsoleSection = "Dashboard" | "Files" | "Transfers" | "Shared" | "Activity" | "Vault" | "Profiles" | "Settings";
+
+const roleBadgeClass = (role?: string) => {
+  const upper = (role || 'VIEWER').toUpperCase();
+  if (upper === 'OWNER') return 'success';
+  if (upper === 'MANAGER') return 'warning';
+  if (upper === 'EDITOR') return 'editor';
+  return 'neutral';
+};
+
+const SectionHeader: React.FC<{ title: string; eyebrow: string; children?: React.ReactNode }> = ({ title, eyebrow, children }) => (
+  <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p className="esc-mono mb-2 text-sm uppercase tracking-[0.25em] text-[var(--esc-muted)]">{eyebrow}</p>
+      <h2 className="esc-heading">{title}</h2>
+    </div>
+    {children}
+  </div>
+);
+
+const MetricChip: React.FC<{ label: string; value: string; variant?: string }> = ({ label, value, variant = 'neutral' }) => (
+  <span className={`esc-badge ${variant}`}><span>{label}</span><span className="esc-mono">{value}</span></span>
+);
+
+const DashboardScreen: React.FC<{ storage: StorageStats; usedPct: number; activeTransferName: string; activeTransferPct: number | null }> = ({ storage, usedPct, activeTransferName, activeTransferPct }) => {
+  const used = storage.usedBytes || storage.used || 0;
+  const total = storage.totalBytes || storage.total || 0;
+  return (
+    <div>
+      <SectionHeader title="Dashboard" eyebrow="Node overview" />
+      <div className="esc-main-grid">
+        <div className="grid gap-8">
+          <section className="esc-card">
+            <h3 className="esc-section-heading mb-6">Storage</h3>
+            <div className="esc-display esc-mono mb-2">{formatBytes(used).replace(' ', '\u00a0')}</div>
+            <p className="mb-6 text-xl text-[var(--esc-muted)]">of {formatBytes(total)} total</p>
+            <div className="esc-progress-track mb-6 h-4">
+              <div className="esc-progress-fill" style={{ width: `${usedPct}%` }}></div>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <MetricChip label="Documents" value="1.8 GB" variant="info" />
+              <MetricChip label="Images" value="860 MB" variant="editor" />
+              <MetricChip label="Videos" value="4.2 GB" variant="success" />
+            </div>
+          </section>
+          <section className="esc-card">
+            <h3 className="esc-section-heading mb-6">Activity</h3>
+            {['Uploaded quarterly-report.pdf', 'Created /Photos/Trip', 'Shared /Work with manager', 'Previewed setup-notes.md'].map((item, idx) => (
+              <div key={item} className="grid grid-cols-[32px_1fr_auto] items-center gap-4 border-b border-[var(--esc-divider)] py-3 last:border-b-0">
+                <span className={`esc-file-icon ${idx === 0 ? 'pdf' : idx === 1 ? 'folder' : idx === 2 ? 'video' : 'code'}`} aria-hidden="true">{idx + 1}</span>
+                <span>{item}</span>
+                <span className="esc-mono text-sm text-[var(--esc-muted)]">{idx + 1}m ago</span>
+              </div>
+            ))}
+            <button className="esc-btn-ghost mt-4">View all activity</button>
+          </section>
+        </div>
+        <div className="grid gap-8">
+          <section className="esc-card">
+            <h3 className="esc-section-heading mb-6">System</h3>
+            {[
+              ['Node', 'Online', 'success'],
+              ['Storage', total ? 'Connected' : 'Storage Unavailable', total ? 'success' : 'error'],
+              ['Relay', 'Connecting', 'warning'],
+              ['P2P', 'Degraded', 'warning'],
+            ].map(([label, status, variant]) => (
+              <div key={label} className="flex items-center justify-between border-b border-[var(--esc-divider)] py-3 last:border-b-0">
+                <span>{label}</span><span className={`esc-badge ${variant}`}>{status}</span>
+              </div>
+            ))}
+          </section>
+          <section className="esc-card-dark">
+            <h3 className="esc-section-heading mb-6">Transfers</h3>
+            <div className="esc-display mb-3 text-[var(--esc-primary)]">{activeTransferPct !== null ? 1 : 0}</div>
+            <div className="flex flex-wrap gap-3 mb-6">
+              <MetricChip label="Completed today" value="12" variant="success" />
+              <MetricChip label="Failed today" value="0" variant="error" />
+            </div>
+            <p className="esc-mono text-2xl">{activeTransferName || 'Idle'} {activeTransferPct !== null ? `${activeTransferPct}%` : ''}</p>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const TransfersScreen: React.FC<{ activeTransferName: string; activeTransferPct: number | null; logs: string[] }> = ({ activeTransferName, activeTransferPct, logs }) => (
+  <div>
+    <SectionHeader title="Transfers" eyebrow="Uploads, downloads, and history" />
+    <div className="mb-6 inline-flex gap-2 rounded-full border-2 border-[var(--esc-border)] bg-[var(--esc-divider)] p-1">
+      {['Uploads', 'Downloads', 'History'].map((tab, idx) => <button key={tab} className={idx === 0 ? 'esc-badge editor' : 'esc-badge neutral'}>{tab}</button>)}
+    </div>
+    <div className="grid gap-4">
+      <div className="esc-card">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div><strong>{activeTransferName || 'No active transfer'}</strong><p className="esc-mono text-sm text-[var(--esc-muted)]">{activeTransferPct !== null ? `${activeTransferPct}% complete` : 'Files you upload or download will appear here.'}</p></div>
+          <span className={`esc-badge ${activeTransferPct !== null ? 'warning' : 'neutral'}`}>{activeTransferPct !== null ? 'Uploading' : 'Paused'}</span>
+        </div>
+        <div className="esc-progress-track mt-5">
+          <div className="esc-progress-fill" style={{ width: `${activeTransferPct ?? 0}%` }}></div>
+        </div>
+      </div>
+      {logs.slice(0, 8).map((line) => <div className="esc-card" key={line}><p className="esc-mono text-sm">{line}</p></div>)}
+    </div>
+  </div>
+);
+
+const PermissionState: React.FC<{ role: string }> = ({ role }) => (
+  <div className="esc-empty-state esc-card">
+    <div className="esc-file-icon document" aria-hidden="true">!</div>
+    <h3 className="esc-heading">Access not permitted.</h3>
+    <p className="text-xl">Your role does not have permission for this action.</p>
+    <span className={`esc-badge ${roleBadgeClass(role)}`}>{role}</span>
+  </div>
+);
+
+const SharedScreen: React.FC<{ baseUrl: string; canManage: boolean; getHeaders: typeof getHeaders; role: string }> = ({ baseUrl, canManage, getHeaders, role }) => (
+  <div>
+    <SectionHeader title="Shared Files" eyebrow="Share link management" />
+    {!canManage ? <PermissionState role={role} /> : <div className="grid gap-6"><ShareManager baseUrl={baseUrl} getHeaders={getHeaders as any} /></div>}
+  </div>
+);
+
+const ActivityScreen: React.FC<{ baseUrl: string; canView: boolean; getHeaders: typeof getHeaders; role: string }> = ({ baseUrl, canView, getHeaders, role }) => (
+  <div>
+    <SectionHeader title="Activity" eyebrow="Timeline" />
+    {!canView ? <PermissionState role={role} /> : <ActivityDashboard baseUrl={baseUrl} getHeaders={getHeaders} />}
+  </div>
+);
+
+const VaultVisualScreen: React.FC<{ canWrite: boolean }> = ({ canWrite }) => (
+  <div className="esc-card-dark min-h-[520px] grid place-items-center text-center">
+    <div className="max-w-md">
+      <div className="mx-auto mb-6 grid h-20 w-20 place-items-center rounded-full border-2 border-[var(--esc-canvas)] bg-[var(--esc-primary)] text-[var(--esc-text)]">V</div>
+      <h2 className="esc-display mb-4">Vault</h2>
+      <p className="mb-6 text-xl text-[var(--esc-divider)]">Protected files unlock with your passkey. Vault write actions are {canWrite ? 'available for this role.' : 'restricted for this role.'}</p>
+      <input className="esc-input mono mb-4" type="password" placeholder="Passkey" />
+      <button className="esc-btn-primary w-full">Unlock Vault</button>
+    </div>
+  </div>
+);
+
+const ProfilesScreen: React.FC<{ canCreate: boolean; role: string }> = ({ canCreate, role }) => {
+  const roles = ['OWNER', 'MANAGER', 'EDITOR', 'VIEWER'];
+  if (!canCreate && role !== 'MANAGER') return <PermissionState role={role} />;
+  return (
+    <div>
+      <SectionHeader title="Profiles" eyebrow="RBAC" />
+      <div className="grid gap-6 md:grid-cols-3">
+        {roles.map((r) => <div className="esc-card" key={r}><div className="mb-4 grid h-16 w-16 place-items-center rounded-full border-2 border-[var(--esc-border)] bg-[var(--esc-primary)] text-xl font-bold">{r[0]}</div><h3 className="text-xl font-bold">{r.toLowerCase()}</h3><span className={`esc-badge mt-3 ${roleBadgeClass(r)}`}>{r}</span><p className="esc-mono mt-4 text-sm text-[var(--esc-muted)]">created 2026-08-08</p></div>)}
+        {canCreate && <button className="esc-card border-dashed text-center"><span className="text-4xl">+</span><p className="font-semibold">Add Profile</p></button>}
+      </div>
+    </div>
+  );
+};
+
+const SettingsScreen: React.FC<{ isNodePublic: boolean; canTogglePublic: boolean; onTogglePublic: () => void; onLogout: () => void }> = ({ isNodePublic, canTogglePublic, onTogglePublic, onLogout }) => (
+  <div>
+    <SectionHeader title="Settings" eyebrow="General, security, storage, network" />
+    <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
+      <aside className="esc-card p-4"><nav className="grid gap-2">{['General', 'Security', 'Storage', 'Network', 'About'].map((item, idx) => <button key={item} className={idx === 0 ? 'esc-nav-item active' : 'esc-nav-item'}>{item}</button>)}</nav></aside>
+      <section className="esc-card">
+        <h3 className="esc-section-heading mb-6">General</h3>
+        <div className="flex items-center justify-between border-b border-[var(--esc-divider)] py-4">
+          <div><strong>Public node</strong><p className="text-sm text-[var(--esc-muted)]">Allow remote discovery when permitted by your role.</p></div>
+          <label className="esc-switch" title={canTogglePublic ? 'Toggle public node' : 'Owner only'}><input checked={isNodePublic} disabled={!canTogglePublic} onChange={onTogglePublic} type="checkbox" /><span className="esc-switch-track" /></label>
+        </div>
+        <div className="flex items-center justify-between py-4"><div><strong>Session</strong><p className="text-sm text-[var(--esc-muted)]">Sign out of this web console.</p></div><button className="esc-btn-secondary" onClick={onLogout}>Logout</button></div>
+      </section>
+    </div>
+  </div>
+);
+
 // ─── Main Console ─────────────────────────────────────────────────────────
 
 const WebConsoleMain: React.FC<{
@@ -1637,96 +1806,110 @@ const WebConsoleMain: React.FC<{
       ? Math.min(100, Math.round((storage.used / storage.total) * 100))
       : 0;
 
+  const [activeSection, setActiveSection] = useState<ConsoleSection>('Dashboard');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  const role = perms.role;
+  const used = storage.usedBytes || storage.used || 0;
+  const total = storage.totalBytes || storage.total || 0;
+  const navItems: ConsoleSection[] = ['Dashboard', 'Files', 'Transfers', 'Shared', 'Activity', 'Vault', 'Profiles', 'Settings'];
+  const visibleNav = navItems.filter((item) => item !== 'Profiles' || ['OWNER', 'MANAGER'].includes(role));
+  const showRightPanel = role !== 'VIEWER' && activeSection === 'Files' && (perms.canViewConnectedUsers || perms.canManageSync || perms.canViewSharedLinks || perms.canViewNodeStatus || perms.canViewActivityFeed || activeTransferPct !== null);
+
+  const content = (() => {
+    switch (activeSection) {
+      case 'Dashboard': return <DashboardScreen storage={storage} usedPct={usedPct} activeTransferName={activeTransferName} activeTransferPct={activeTransferPct} />;
+      case 'Files': return <FileBrowserInterface baseUrl={baseUrl} userInfo={userInfo} onTransferLog={addTransferLog} onActiveTransfer={handleActiveTransfer} />;
+      case 'Transfers': return <TransfersScreen activeTransferName={activeTransferName} activeTransferPct={activeTransferPct} logs={transferLog} />;
+      case 'Shared': return <SharedScreen baseUrl={baseUrl} canManage={perms.canViewSharedLinks} getHeaders={getHeaders} role={role} />;
+      case 'Activity': return <ActivityScreen baseUrl={baseUrl} canView={perms.canViewActivityFeed} getHeaders={getHeaders} role={role} />;
+      case 'Vault': return <VaultVisualScreen canWrite={role !== 'VIEWER'} />;
+      case 'Profiles': return <ProfilesScreen canCreate={perms.canCreateProfile} role={role} />;
+      case 'Settings': return <SettingsScreen isNodePublic={isNodePublic} canTogglePublic={perms.canTogglePublic} onTogglePublic={toggleNodePublic} onLogout={handleLogout} />;
+      default: return null;
+    }
+  })();
+
   return (
-    <div className="flex h-screen w-full flex-col bg-background text-foreground">
-      {/* Header (Fix 1 & Fix 8) */}
-      <header className="glass-header flex h-16 items-center justify-between px-6 z-10 border-b border-border shrink-0">
-         <div className="flex items-center gap-3">
-           <div className="bg-primary/10 p-1.5 rounded-lg border border-primary/20 shadow-xs">
-             <svg className="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" /></svg>
-           </div>
-           <h1 className="font-bold text-lg tracking-tight hidden sm:block text-foreground">Easy Storage Cloud</h1>
-           <span className="text-[10px] px-2.5 py-1 rounded-full bg-surface border border-border font-mono tracking-widest uppercase ml-1 text-muted-foreground shadow-xs">
-             NODE: {nodeId.substring(0, 8)}
-           </span>
-         </div>
-
-         <div className="flex items-center gap-4 text-sm">
-           {/* Fix 8: Multi-Profile Indicator */}
-           <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold shadow-xs">
-             <span>{sessionStorage.getItem('node_username') || userInfo?.username || userInfo?.displayName || 'Guest'}</span>
-             <span className="text-[10px] uppercase font-bold px-1.5 py-0.2 rounded bg-primary/20">
-               {perms.role}
-             </span>
-           </div>
-
-           {/* Fix 1: Topbar Storage Display */}
-           <div className="hidden md:flex items-center gap-2">
-             <div className="w-20 h-1.5 bg-muted rounded-full overflow-hidden">
-               <div className="h-full bg-accent transition-all duration-300" style={{ width: `${usedPct}%` }} />
-             </div>
-             <span className="text-muted-foreground text-xs font-medium">
-               {freeGB} GB free
-             </span>
-           </div>
-
-           {/* Fix 1: Labelled Public Toggle */}
-           {perms.canTogglePublic && (
-             <>
-               <div className="h-4 w-px bg-border hidden sm:block" />
-               <label className="hidden lg:flex items-center gap-2 cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
-                 <span className="font-semibold text-foreground">Public</span>
-                 <input 
-                   type="checkbox" 
-                   checked={isNodePublic} 
-                   onChange={toggleNodePublic} 
-                   className="toggle toggle-xs border-border" 
-                 />
-               </label>
-             </>
-           )}
-
-           <div className="h-4 w-px bg-border hidden sm:block" />
-           <button onClick={handleLogout} className="text-muted-foreground hover:text-destructive text-sm font-medium transition-colors">
-             Logout
-           </button>
-         </div>
-      </header>
-
-      <div className="flex flex-1 overflow-hidden">
-        {/* Dashboard Content */}
-        <div className="flex-1 overflow-hidden flex flex-col">
-          
-          <FileBrowserInterface
-            baseUrl={baseUrl}
-            userInfo={userInfo}
-            onTransferLog={addTransferLog}
-            onActiveTransfer={handleActiveTransfer}
-          />
+    <div className="esc-shell flex h-screen w-full overflow-hidden">
+      <aside className={`esc-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
+        <div className="esc-logo-area">
+          {!sidebarCollapsed && <span className="esc-wordmark">Easy Storage Cloud</span>}
+          <button className="esc-icon-button" onClick={() => setSidebarCollapsed((v) => !v)} aria-label="Toggle sidebar">{sidebarCollapsed ? '>' : '<'}</button>
         </div>
 
-        {/* Right Side Panels (Fix 3: Redesigned Card Layout with 8px gaps) */}
-        <div className="w-[320px] shrink-0 border-l border-border bg-surface/30 p-3 overflow-y-auto space-y-2 flex flex-col h-full">
-          {activeTransferPct !== null && (
-            <div className="bg-surface rounded-xl p-3 border border-primary/40 shadow-xs relative overflow-hidden shrink-0">
-              <div className="absolute top-0 left-0 h-full bg-primary/10 transition-all duration-300" style={{ width: `${activeTransferPct}%` }} />
-              <div className="relative flex justify-between items-center">
-                <div className="min-w-0 flex-1 pr-2">
-                  <span className="text-[10px] font-bold text-primary tracking-wider uppercase block">Active Transfer</span>
-                  <span className="text-xs font-medium truncate block text-foreground">{activeTransferName}</span>
-                </div>
-                <span className="text-xs font-mono font-bold bg-background/50 px-2 py-1 rounded border border-border">{activeTransferPct}%</span>
+        <button className="esc-profile-indicator text-left" onClick={() => notifyRoleChanged(role)} title="Profile switcher">
+          <div className="font-semibold">{!sidebarCollapsed ? (sessionStorage.getItem('node_username') || userInfo?.username || userInfo?.displayName || 'Guest') : (sessionStorage.getItem('node_username') || 'G').slice(0, 1)}</div>
+          {!sidebarCollapsed && <span className={`esc-badge mt-3 ${roleBadgeClass(role)}`}>{role}</span>}
+        </button>
+
+        <nav className="esc-nav">
+          {visibleNav.map((item) => (
+            <button key={item} className={`esc-nav-item ${activeSection === item ? 'active' : ''}`} onClick={() => setActiveSection(item)}>
+              <span className="esc-mono">{item.slice(0, 2).toUpperCase()}</span>
+              {!sidebarCollapsed && <span>{item}</span>}
+            </button>
+          ))}
+        </nav>
+
+        <div className="esc-sidebar-bottom">
+          {!sidebarCollapsed && (
+            <div>
+              <div className="mb-2 flex justify-between text-sm">
+                <span>Storage</span>
+                <span className="esc-mono">{formatBytes(used)} / {formatBytes(total)}</span>
+              </div>
+              <div className="esc-progress-track">
+                <div className="esc-progress-fill" style={{ width: `${usedPct}%` }}></div>
               </div>
             </div>
           )}
-          
-          {perms.canViewConnectedUsers && <ConnectedUsersPanel baseUrl={baseUrl} />}
-          {perms.canManageSync && <SyncDashboard baseUrl={baseUrl} getHeaders={getHeaders as any} />}
-          {perms.canViewSharedLinks && <ShareManager baseUrl={baseUrl} getHeaders={getHeaders as any} />}
-          {perms.canViewNodeStatus && <NodesPanel />}
-          {perms.canViewActivityFeed && <ActivityDashboard baseUrl={baseUrl} getHeaders={getHeaders} />}
+          <div className="flex items-center gap-2"><span className="esc-status-dot connected" /><div className="min-w-0">{!sidebarCollapsed && <><p className="text-sm">Connected</p><p className="esc-mono truncate text-xs text-[var(--esc-muted)]">{nodeId || 'local-node'}</p></>}</div></div>
         </div>
-      </div>
+      </aside>
+
+      <main className="flex min-w-0 flex-1 flex-col">
+        <header className="esc-topbar">
+          <div className="esc-breadcrumb">
+            <span className="esc-breadcrumb-pill">Console</span><span className="text-[var(--esc-muted)]">/</span><span className="esc-breadcrumb-pill current">{activeSection}</span>
+          </div>
+          <form className="esc-search-bar" onSubmit={(e) => e.preventDefault()}>
+            <span aria-hidden="true">⌕</span><input aria-label="Global search" placeholder="Search files, transfers, settings" /><span className="esc-kbd">/</span>
+          </form>
+          <div className="flex items-center justify-end gap-3">
+            <span className="esc-badge success"><span className="esc-status-dot connected" />Connected</span>
+            <button className="esc-icon-button" aria-label="Notifications">3</button>
+            <button className="esc-icon-button" aria-label="User menu">{(sessionStorage.getItem('node_username') || userInfo?.username || 'U').slice(0, 1).toUpperCase()}</button>
+          </div>
+        </header>
+
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <section className="esc-content">{content}</section>
+          {showRightPanel && (
+            <aside className="w-[320px] shrink-0 overflow-y-auto border-l-2 border-[var(--esc-border)] bg-[var(--esc-surface)] p-4">
+              {activeTransferPct !== null && (
+                <div className="esc-card mb-4 p-4">
+                  <div className="flex justify-between gap-3">
+                    <div>
+                      <p className="esc-mono text-xs uppercase text-[var(--esc-muted)]">Active Transfer</p>
+                      <p className="truncate font-semibold">{activeTransferName}</p>
+                    </div>
+                    <span className="esc-badge warning">{activeTransferPct}%</span>
+                  </div>
+                  <div className="esc-progress-track mt-4">
+                    <div className="esc-progress-fill" style={{ width: `${activeTransferPct}%` }}></div>
+                  </div>
+                </div>
+              )}
+              {perms.canViewConnectedUsers && <ConnectedUsersPanel baseUrl={baseUrl} />}
+              {perms.canManageSync && <SyncDashboard baseUrl={baseUrl} getHeaders={getHeaders as any} />}
+              {perms.canViewSharedLinks && <ShareManager baseUrl={baseUrl} getHeaders={getHeaders as any} />}
+              {perms.canViewNodeStatus && <NodesPanel />}
+              {perms.canViewActivityFeed && <ActivityDashboard baseUrl={baseUrl} getHeaders={getHeaders} />}
+            </aside>
+          )}
+        </div>
+      </main>
     </div>
   );
 };
@@ -1745,34 +1928,22 @@ const NodeIdEntry: React.FC<{ onSubmit: (id: string) => void }> = ({ onSubmit })
   };
 
   return (
-    <div className="w-full max-w-xs mx-auto mt-12 p-6 bg-surface/80 backdrop-blur-sm rounded-xl border border-divider">
-      <h1 className="text-2xl font-bold text-center mb-2">Easy Storage Cloud</h1>
-      <p className="text-center text-muted mb-6">
-        Enter the Node ID from your Android app to connect.
-      </p>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium mb-1">Node ID:</label>
+    <div className="esc-shell grid min-h-screen place-items-center p-6">
+      <form onSubmit={handleSubmit} className="esc-card grid w-full max-w-[480px] gap-4 text-center">
+        <h1 className="esc-display">Easy Storage</h1>
+        <p className="text-xl text-[var(--esc-muted)]">Enter the Node ID from your Android app to connect.</p>
+        <label className="grid gap-2 text-left text-sm font-semibold">Node ID
           <input
-            className="w-full px-3 py-2 border border-divider rounded-md bg-surface/50 focus:border-primary focus:ring-primary/20 text-center uppercase letter-spacing-wide font-mono"
+            className="esc-input mono text-center uppercase tracking-[0.2em]"
             value={inputId}
             onChange={(e) => setInputId(e.target.value)}
-            placeholder="e.g. 35E2110E7E"
+            placeholder="35E2110E7E"
             autoFocus
             required
           />
-        </div>
-        {error && (
-          <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md text-destructive">
-            {error}
-          </div>
-        )}
-        <button
-          type="submit"
-          className="w-full bg-primary text-white px-4 py-2 rounded-md hover:bg-primary/90"
-        >
-          Connect
-        </button>
+        </label>
+        {error && <div className="esc-card border-[var(--esc-error)] p-4 text-[var(--esc-error)]">{error}</div>}
+        <button type="submit" className="esc-btn-primary w-full">Connect to Node</button>
       </form>
     </div>
   );
@@ -1822,6 +1993,8 @@ const WebConsole: React.FC = () => {
               profileId: data.profileId,
               permissions: data.permissions
             });
+            notifyRoleChanged(data.role || 'viewer');
+            if (data.username || data.displayName) sessionStorage.setItem('node_username', data.username || data.displayName);
             setPhase("console");
           } else {
             clearToken();
@@ -1838,6 +2011,7 @@ const WebConsole: React.FC = () => {
   }, [routeShareCode, routeSubview]);
 
   const handleAuthSuccess = (role: string, permissions: string[]) => {
+    notifyRoleChanged(role);
     setUserInfo({ role, permissions });
     setPhase("console");
   };

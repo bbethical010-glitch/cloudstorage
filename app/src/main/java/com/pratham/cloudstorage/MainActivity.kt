@@ -14,6 +14,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -32,7 +32,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
-import com.pratham.cloudstorage.ui.theme.VaultdropTheme
+import com.pratham.cloudstorage.ui.theme.ESCTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -172,7 +172,7 @@ class MainActivity : ComponentActivity() {
         startMetricsMonitoring()
 
         setContent {
-            VaultdropTheme {
+            ESCTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -191,10 +191,10 @@ class MainActivity : ComponentActivity() {
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text("Easy Storage Cloud", fontWeight = FontWeight.Bold) },
+                    title = { Text("Easy Storage Cloud", style = MaterialTheme.typography.headlineSmall) },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        titleContentColor = MaterialTheme.colorScheme.onPrimary
+                        containerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground
                     )
                 )
             },
@@ -209,25 +209,28 @@ class MainActivity : ComponentActivity() {
                     .fillMaxSize()
                     .padding(paddingValues)
                     .verticalScroll(scrollState)
-                    .padding(16.dp),
+                    .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Header Status Card
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
+                    shape = MaterialTheme.shapes.large,
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                            Text("Node Status", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Badge(containerColor = if (isNodeRunningState.value) Color(0xFF4CAF50) else Color(0xFFF44336)) {
+                            Text("Node Status", style = MaterialTheme.typography.titleLarge)
+                            Badge(containerColor = if (isNodeRunningState.value) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error) {
                                 Text(if (isNodeRunningState.value) "ONLINE" else "OFFLINE", modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                             }
                         }
                         Divider()
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Tunnel", style = MaterialTheme.typography.bodyMedium)
-                            Text(tunnelStatusState.value, fontWeight = FontWeight.Medium, color = if (tunnelStatusState.value == "Connected") Color(0xFF4CAF50) else MaterialTheme.colorScheme.error)
+                            Text(tunnelStatusState.value, fontWeight = FontWeight.Medium, color = if (tunnelStatusState.value == "Connected") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error)
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Share Code", style = MaterialTheme.typography.bodyMedium)
@@ -238,7 +241,7 @@ class MainActivity : ComponentActivity() {
 
                 // Real-Time Metrics Grid
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("System Health", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text("System Health", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         MetricCard(title = "CPU", value = healthCpuState.value, modifier = Modifier.weight(1f))
                         MetricCard(title = "RAM", value = healthMemState.value, modifier = Modifier.weight(1f))
@@ -250,11 +253,14 @@ class MainActivity : ComponentActivity() {
                 // Live Activity Feed
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                            Text("Live Activity", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Live Activity", style = MaterialTheme.typography.titleLarge)
                             Icon(Icons.Filled.Notifications, contentDescription = "Live", tint = MaterialTheme.colorScheme.primary)
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -280,10 +286,16 @@ class MainActivity : ComponentActivity() {
 
                 // Configuration Section
                 var configExpanded by remember { mutableStateOf(false) }
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Settings & Configuration", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Settings & Configuration", style = MaterialTheme.typography.titleLarge)
                             IconButton(onClick = { configExpanded = !configExpanded }) {
                                 Icon(if (configExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.Settings, contentDescription = "Expand")
                             }
@@ -325,10 +337,16 @@ class MainActivity : ComponentActivity() {
 
                 // Invites and Tools
                 var toolsExpanded by remember { mutableStateOf(false) }
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Invites & Tools", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Invites & Tools", style = MaterialTheme.typography.titleLarge)
                             IconButton(onClick = { toolsExpanded = !toolsExpanded }) {
                                 Icon(if (toolsExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.Build, contentDescription = "Expand")
                             }
@@ -365,7 +383,13 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     fun MetricCard(title: String, value: String, modifier: Modifier = Modifier) {
-        Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Card(
+            modifier = modifier,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
+            shape = MaterialTheme.shapes.large,
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        ) {
             Column(modifier = Modifier.padding(12.dp).fillMaxWidth(), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                 Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)

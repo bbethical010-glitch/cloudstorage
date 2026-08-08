@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+
 export type VaultRole = 'VIEWER' | 'EDITOR' | 'MANAGER' | 'OWNER'
 
 export interface Permissions {
@@ -20,8 +22,28 @@ export interface Permissions {
     canViewSharedLinks: boolean
 }
 
+const readRole = (): VaultRole => {
+    const raw = (sessionStorage.getItem('node_role') || 'VIEWER').toUpperCase()
+    return (['VIEWER', 'EDITOR', 'MANAGER', 'OWNER'].includes(raw) ? raw : 'VIEWER') as VaultRole
+}
+
+export function notifyRoleChanged(role?: string) {
+    if (role) sessionStorage.setItem('node_role', role.toUpperCase())
+    window.dispatchEvent(new Event('esc-role-change'))
+}
+
 export function usePermissions(): Permissions {
-    const role = (sessionStorage.getItem('node_role') || 'VIEWER').toUpperCase() as VaultRole
+    const [role, setRole] = useState<VaultRole>(readRole)
+
+    useEffect(() => {
+        const update = () => setRole(readRole())
+        window.addEventListener('storage', update)
+        window.addEventListener('esc-role-change', update)
+        return () => {
+            window.removeEventListener('storage', update)
+            window.removeEventListener('esc-role-change', update)
+        }
+    }, [])
     
     return {
         role,

@@ -1,0 +1,90 @@
+:root {
+    /* Wispr structural colors */
+    --color-lumen-cream:       #ffffeb;
+    --color-vast-ink:          #1a1a1a;
+    --color-lumen-stone:       #e4e4d0;
+    --color-fog:               #8a8a80;
+    --color-lavender-whisper:  #f0d7ff;
+    --color-forest-ink:        #034f46;
+    --color-ember-glow:        #ffa946;
+    --color-pure-white:        #ffffff;
+
+    /* ESC semantic tokens mapped to palette */
+    --esc-canvas:     var(--color-lumen-cream);
+    --esc-surface:    var(--color-pure-white);
+    --esc-primary:    var(--color-lavender-whisper);
+    --esc-accent:     var(--color-ember-glow);
+    --esc-success:    var(--color-forest-ink);
+    --esc-error:      #dc2626;
+    --esc-info:       var(--color-vast-ink);
+    --esc-text:       var(--color-vast-ink);
+    --esc-muted:      var(--color-fog);
+    --esc-border:     var(--color-vast-ink);
+    --esc-divider:    var(--color-lumen-stone);
+
+    /* Typography */
+    --font-display: 'EB Garamond', 'Cormorant Garamond', Georgia, serif;
+    --font-body:    'Figtree', 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono:    'JetBrains Mono', 'Fira Code', monospace;
+
+    /* Spacing - 8px base unit */
+    --sp-8:   8px;   --sp-16: 16px;  --sp-24: 24px;
+    --sp-32: 32px;   --sp-40: 40px;  --sp-48: 48px;
+    --sp-56: 56px;   --sp-64: 64px;  --sp-80: 80px;
+    --sp-96: 96px;   --sp-128: 128px;
+
+    /* Border Radius */
+    --r-sm:    8px;
+    --r-md:    12px;
+    --r-lg:    32px;
+    --r-xl:    40px;
+    --r-pill:  9999px;
+
+    /* Typography Scale */
+    --text-caption:    14px;
+    --text-body-sm:    16px;
+    --text-body:       20px;
+    --text-subheading: 24px;
+    --text-heading-sm: 32px;
+    --text-heading:    48px;
+    --text-heading-lg: 64px;
+
+    /* Tailwind/shadcn compatibility aliases */
+    --font-size: 16px;
+    --background: var(--esc-canvas);
+    --foreground: var(--esc-text);
+    --card: var(--esc-surface);
+    --card-foreground: var(--esc-text);
+    --popover: var(--esc-surface);
+    --popover-foreground: var(--esc-text);
+    --primary: var(--esc-primary);
+    --primary-rgb: 240, 215, 255;
+    --primary-foreground: var(--esc-text);
+    --secondary: var(--esc-canvas);
+    --secondary-foreground: var(--esc-text);
+    --muted: var(--esc-divider);
+    --muted-foreground: var(--esc-muted);
+    --accent: var(--esc-accent);
+    --accent-foreground: var(--esc-text);
+    --highlight: var(--esc-accent);
+    --destructive: var(--esc-error);
+    --destructive-foreground: #ffffff;
+    --success: var(--esc-success);
+    --success-foreground: var(--esc-canvas);
+    --warning: var(--esc-accent);
+    --warning-foreground: var(--esc-text);
+    --border: var(--esc-border);
+    --input: var(--esc-border);
+    --input-background: var(--esc-canvas);
+    --switch-background: var(--esc-divider);
+    --ring: var(--esc-primary);
+    --radius: var(--r-md);
+    --sidebar: var(--esc-canvas);
+    --sidebar-foreground: var(--esc-text);
+    --sidebar-primary: var(--esc-primary);
+    --sidebar-primary-foreground: var(--esc-text);
+    --sidebar-accent: var(--esc-divider);
+    --sidebar-accent-foreground: var(--esc-text);
+    --sidebar-border: var(--esc-border);
+    --sidebar-ring: var(--esc-primary);
+}

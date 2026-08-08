@@ -1,6 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400;1,500;1,700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import './tokens.css';
 @import './fonts.css';
 @import './tailwind.css';
+@import './components.css';
 
 @layer base {
   * {
@@ -18,26 +20,24 @@
   }
 
   body {
-    background-color: var(--color-background);
-    color: var(--color-text);
-    font-family: var(--font-sans);
+    background-color: var(--esc-canvas);
+    color: var(--esc-text);
+    font-family: var(--font-body);
     width: 100%;
     height: 100%;
     min-height: 100%;
     min-height: 100dvh;
     margin: 0;
     padding: 0;
-    /* Soft liquid gradient background */
-    background-image: 
-      radial-gradient(circle at 15% 50%, rgba(202, 138, 4, 0.05), transparent 25%),
-      radial-gradient(circle at 85% 30%, rgba(28, 25, 23, 0.03), transparent 25%);
+    background-image: none;
     background-attachment: fixed;
   }
 
   /* Typography Defaults */
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-sans);
-    color: var(--color-primary);
+    font-family: var(--font-display);
+    font-weight: 400;
+    color: var(--esc-text);
     margin: 0;
   }
 
@@ -47,7 +47,7 @@
   h4 { font-size: var(--text-heading-sm); font-weight: 500; line-height: var(--leading-heading-sm); }
   
   p, label, input, button, select, textarea {
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
     font-size: var(--text-body);
     line-height: var(--leading-body);
   }
@@ -60,7 +60,7 @@
     -webkit-backdrop-filter: var(--blur-glass);
     border: 1px solid var(--color-glass-border);
     border-radius: var(--radius-cards);
-    box-shadow: var(--shadow-glass);
+    box-shadow: none;
     transition: all 300ms ease;
   }
   
