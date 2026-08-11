@@ -56,74 +56,99 @@ export const ShareManager: React.FC<{
     return name.length > maxLen ? name.substring(0, maxLen - 3) + '...' : name;
   };
 
+  const now = Date.now();
+  const ONE_DAY = 24 * 60 * 60 * 1000;
+
   return (
-    <div className="esc-card p-4">
-      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
-        <h3 className="text-sm font-semibold text-foreground">Shared Links</h3>
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-widest text-[var(--esc-muted)] mb-1">Links</p>
+          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '32px', lineHeight: 1.05 }}>Share Management</h2>
+        </div>
         {perms.canCreateShareLink && (
           <button 
             onClick={() => { setTargetPath('/'); setModalOpen(true); }}
-            className="px-2.5 py-1 bg-primary text-primary-foreground text-xs font-medium rounded-md hover:bg-primary/90 transition-colors"
+            className="esc-btn-primary"
           >
-            + New Link
+            + New Share Link
           </button>
         )}
       </div>
 
-      <div className="space-y-2 text-xs">
-        {shares.length === 0 && (
-          <div className="text-xs text-muted-foreground py-2 text-center">No active shared links</div>
-        )}
-        {shares.map((s) => {
-          const isReadOnly = (s.permission || '').toLowerCase().includes('read_only') || (s.permission || '').toLowerCase().includes('viewer');
-          return (
-            <div key={s.token || s.preview || s.path} className="flex items-center justify-between p-2 rounded-lg border border-border bg-surface-hover/40 gap-2">
-              <div className="min-w-0 flex-1">
-                <div className="font-medium text-foreground truncate" title={s.path}>
-                  {truncate(s.path, 25)}
-                </div>
-                <div className="flex items-center gap-1.5 mt-1">
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
-                    isReadOnly 
-                      ? 'bg-blue-500/10 text-blue-600 border border-blue-500/20' 
-                      : 'bg-amber-500/10 text-amber-600 border border-amber-500/20'
-                  }`}>
-                    {isReadOnly ? 'READ_ONLY' : 'READ_WRITE'}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground truncate">
-                    Exp: {s.expiresAt ? new Date(s.expiresAt).toLocaleDateString() : '—'}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground ml-auto shrink-0">
-                    Views: {s.accessCount || 0}
-                  </span>
-                </div>
+      <div className="grid gap-8 lg:grid-cols-2">
+        <section>
+          <h3 className="esc-section-heading mb-4">Your Shared Links</h3>
+          <div className="space-y-4">
+            {shares.length === 0 && (
+              <div className="esc-empty-state">
+                <div className="text-4xl">🔗</div>
+                <h4 className="mt-2 font-semibold">No active shares</h4>
+                <p className="text-sm text-[var(--esc-muted)]">Links you create will appear here.</p>
               </div>
+            )}
+            {shares.map((s) => {
+              const isReadOnly = (s.permission || '').toLowerCase().includes('read_only') || (s.permission || '').toLowerCase().includes('viewer');
+              const expiresAt = s.expiresAt ? new Date(s.expiresAt).getTime() : 0;
+              const isExpired = expiresAt > 0 && expiresAt < now;
+              const isExpiringSoon = expiresAt > 0 && expiresAt - now < ONE_DAY && !isExpired;
+              
+              return (
+                <div key={s.token || s.preview || s.path} className="esc-card flex flex-col gap-3">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <div className="font-semibold truncate mb-1" style={{ fontFamily: 'var(--font-mono)' }} title={s.path}>
+                        {s.path}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`esc-badge ${isReadOnly ? 'neutral' : 'warning'}`}>
+                          {isReadOnly ? 'READ ONLY' : 'READ & WRITE'}
+                        </span>
+                        {expiresAt > 0 && (
+                          <span className={`esc-badge ${isExpired ? 'error' : isExpiringSoon ? 'warning' : 'neutral'}`}>
+                            {isExpired ? 'Expired' : isExpiringSoon ? 'Expiring Soon' : 'Active'}
+                          </span>
+                        )}
+                        <span className="esc-badge neutral bg-transparent border-[var(--esc-divider)]">
+                          👀 {s.accessCount || 0} Views
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[var(--esc-divider)]">
+                    <span className="text-xs truncate flex-1 text-[var(--esc-muted)]" style={{ fontFamily: 'var(--font-mono)' }}>
+                      .../share/{s.token?.substring(0, 8)}
+                    </span>
+                    <button
+                      onClick={() => copyShareUrl(s.token || s.preview)}
+                      className="esc-btn-secondary py-1 px-3 text-xs"
+                    >
+                      Copy Link
+                    </button>
+                    {perms.canRevokeShareLink && (
+                      <button
+                        onClick={() => revoke(s.token || s.preview, s.path)}
+                        className="esc-btn-secondary py-1 px-3 text-xs bg-[#dc2626] text-white border-[#dc2626] hover:bg-[#b91c1c]"
+                      >
+                        Revoke
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
 
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  onClick={() => copyShareUrl(s.token || s.preview)}
-                  className="p-1 text-muted-foreground hover:text-primary rounded hover:bg-surface transition-colors"
-                  title="Copy share link"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                  </svg>
-                </button>
-                {perms.canRevokeShareLink && (
-                  <button
-                    onClick={() => revoke(s.token || s.preview, s.path)}
-                    className="p-1 text-muted-foreground hover:text-destructive rounded hover:bg-destructive/10 transition-colors"
-                    title="Revoke link"
-                  >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
+        <section>
+          <h3 className="esc-section-heading mb-4">Shared With Me</h3>
+          <div className="esc-empty-state">
+            <div className="text-4xl">📥</div>
+            <h4 className="mt-2 font-semibold">Nothing shared with you</h4>
+            <p className="text-sm text-[var(--esc-muted)]">Links others share with you will appear here.</p>
+          </div>
+        </section>
       </div>
 
       {modalOpen && (

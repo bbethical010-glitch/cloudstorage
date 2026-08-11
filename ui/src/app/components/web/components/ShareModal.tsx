@@ -12,11 +12,19 @@ export const ShareModal: React.FC<{
   const [creating, setCreating] = useState(false);
   const [resultUrl, setResultUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const copyTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [passwordProtected, setPasswordProtected] = useState(false);
+  const [password, setPassword] = useState('');
 
   const create = async () => {
     setCreating(true);
     try {
-      const body = JSON.stringify({ path, permission, expiresInHours: expiry });
+      const body = JSON.stringify({ 
+        path, 
+        permission, 
+        expiresInHours: expiry,
+        ...(passwordProtected && password ? { password } : {})
+      });
       const res = await consoleFetch(`${baseUrl}/api/shares`, { 
         method: 'POST', 
         headers: { 'Content-Type': 'application/json', ...(getHeaders ? getHeaders() : {}) }, 
@@ -41,57 +49,59 @@ export const ShareModal: React.FC<{
     if (!resultUrl) return;
     navigator.clipboard.writeText(resultUrl);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+    copyTimeoutRef.current = setTimeout(() => setCopied(false), 2000);
   };
+
+  React.useEffect(() => {
+    return () => {
+      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+    };
+  }, []);
 
   const filename = path.split('/').filter(Boolean).pop() || path || 'Root';
 
   return (
-    <div className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-      <div className="esc-card w-full max-w-md">
-        <div className="flex justify-between items-center mb-4 border-b border-divider pb-3">
-          <h3 className="text-base font-semibold text-foreground truncate max-w-[280px]">
-            Share "{filename}"
-          </h3>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground text-sm font-medium">✕</button>
+    <div className="fixed inset-0 bg-[var(--esc-ink)]/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div className="esc-card w-full max-w-md shadow-2xl shadow-[var(--esc-ink)]/20">
+        <div className="flex justify-between items-start mb-6">
+          <div>
+            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '32px', lineHeight: 1 }}>Share Access</h2>
+            <p className="text-sm text-[var(--esc-muted)] mt-1 truncate max-w-[280px]" style={{ fontFamily: 'var(--font-mono)' }}>{path}</p>
+          </div>
+          <button onClick={onClose} className="esc-icon-button" aria-label="Close">✕</button>
         </div>
 
         {!resultUrl ? (
-          <div className="space-y-4">
+          <div className="space-y-6">
             <div>
-              <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Permission</label>
-              <div className="flex gap-4">
-                <label className="flex items-center gap-2 text-sm cursor-pointer text-foreground">
-                  <input
-                    type="radio"
-                    name="permission"
-                    value="read_only"
-                    checked={permission === 'read_only'}
-                    onChange={() => setPermission('read_only')}
-                    className="radio radio-primary radio-sm"
-                  />
-                  <span>Read Only</span>
-                </label>
-                <label className="flex items-center gap-2 text-sm cursor-pointer text-foreground">
-                  <input
-                    type="radio"
-                    name="permission"
-                    value="read_write"
-                    checked={permission === 'read_write'}
-                    onChange={() => setPermission('read_write')}
-                    className="radio radio-primary radio-sm"
-                  />
-                  <span>Read and Write</span>
-                </label>
+              <label className="block text-xs font-semibold text-[var(--esc-muted)] uppercase tracking-widest mb-3">Permission Level</label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPermission('read_only')}
+                  className={`esc-card p-3 text-left transition-colors ${permission === 'read_only' ? 'border-[var(--esc-primary)] bg-[var(--esc-primary)]/5' : 'hover:border-[var(--esc-primary)]/30'}`}
+                >
+                  <div className="font-semibold mb-1 text-sm">Read Only</div>
+                  <div className="text-xs text-[var(--esc-muted)]">Users can view and download files.</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPermission('read_write')}
+                  className={`esc-card p-3 text-left transition-colors ${permission === 'read_write' ? 'border-[var(--esc-primary)] bg-[var(--esc-primary)]/5' : 'hover:border-[var(--esc-primary)]/30'}`}
+                >
+                  <div className="font-semibold mb-1 text-sm">Read & Write</div>
+                  <div className="text-xs text-[var(--esc-muted)]">Users can upload and modify files.</div>
+                </button>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Expiration</label>
+              <label className="block text-xs font-semibold text-[var(--esc-muted)] uppercase tracking-widest mb-2">Expiration</label>
               <select 
                 value={expiry} 
                 onChange={(e) => setExpiry(Number(e.target.value))} 
-                className="w-full px-3 py-2 border border-border rounded-lg bg-surface text-sm focus:outline-none focus:border-primary"
+                className="esc-input w-full"
               >
                 <option value={1}>1 hour</option>
                 <option value={24}>24 hours</option>
@@ -100,44 +110,64 @@ export const ShareModal: React.FC<{
               </select>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-divider">
-              <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-                Cancel
-              </button>
-              <button 
-                onClick={create} 
-                disabled={creating}
-                className="px-4 py-2 text-sm font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50"
+            <div className="flex items-center justify-between py-2 border-t border-[var(--esc-divider)] pt-4">
+              <div>
+                <label className="block text-sm font-semibold">Password Protection</label>
+                <p className="text-xs text-[var(--esc-muted)]">Require a password to access.</p>
+              </div>
+              <button
+                role="switch" aria-checked={passwordProtected}
+                className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-[var(--esc-border)] transition-colors"
+                style={{ background: passwordProtected ? '#034f46' : '#e4e4d0' }}
+                onClick={() => setPasswordProtected(!passwordProtected)}
               >
-                {creating ? 'Creating…' : 'Create Share Link'}
+                <span className="pointer-events-none block h-4 w-4 rounded-full shadow-sm transition-transform" style={{ background: '#1a1a1a', transform: passwordProtected ? 'translateX(20px) translateY(1px)' : 'translateX(2px) translateY(1px)' }} />
+              </button>
+            </div>
+
+            {passwordProtected && (
+              <div className="animate-slide-down">
+                <input 
+                  type="password" 
+                  placeholder="Set a password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="esc-input w-full" 
+                />
+              </div>
+            )}
+
+            <div className="flex justify-end gap-3 pt-4">
+              <button onClick={onClose} className="esc-btn-ghost">Cancel</button>
+              <button onClick={create} disabled={creating} className="esc-btn-primary min-w-[120px]">
+                {creating ? 'Creating…' : 'Generate Link'}
               </button>
             </div>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-6">
+            <div className="esc-empty-state py-8">
+              <div className="text-5xl mb-4">✨</div>
+              <h3 className="esc-section-heading">Link Ready</h3>
+              <p className="text-sm text-[var(--esc-muted)]">Anyone with this link can access the file based on the permissions set.</p>
+            </div>
+
             <div>
-              <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Share URL</label>
-              <div className="flex gap-2 items-center">
+              <label className="block text-xs font-semibold text-[var(--esc-muted)] uppercase tracking-widest mb-2">Share URL</label>
+              <div className="flex gap-2">
                 <input 
-                  className="w-full px-3 py-2 border border-border rounded-lg bg-surface-hover text-sm font-mono text-foreground focus:outline-none" 
+                  className="esc-input flex-1 esc-mono text-sm" 
                   value={resultUrl} 
                   readOnly 
                 />
-                <button 
-                  onClick={copyToClipboard} 
-                  className="px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-lg hover:bg-primary/90 transition-colors shrink-0"
-                >
+                <button onClick={copyToClipboard} className="esc-btn-secondary shrink-0">
                   {copied ? 'Copied!' : 'Copy Link'}
                 </button>
               </div>
             </div>
-            <div className="flex justify-end pt-2 border-t border-divider">
-              <button 
-                onClick={onClose} 
-                className="px-4 py-2 text-sm font-medium bg-surface-hover text-foreground border border-border rounded-lg hover:bg-surface transition-colors"
-              >
-                Close
-              </button>
+
+            <div className="flex justify-end pt-4">
+              <button onClick={onClose} className="esc-btn-primary w-full">Done</button>
             </div>
           </div>
         )}

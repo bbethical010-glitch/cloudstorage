@@ -534,6 +534,40 @@
   .esc-status-dot.reconnecting { background: var(--esc-warning); }
   .esc-status-dot.offline { background: #dc2626; }
 
+  /* Micro-Interactions & Transitions */
+  .esc-btn-primary, .esc-btn-secondary, .esc-card, .esc-icon-button {
+    transition: all 150ms ease;
+  }
+  
+  .esc-sidebar, .esc-sidebar-bottom, .esc-nav, .esc-nav-item {
+    transition: background 100ms ease, color 100ms ease, width 180ms ease;
+  }
+  
+  .esc-progress-fill {
+    transition: width 200ms ease-out, transform 200ms ease-out;
+  }
+  
+  @keyframes fadeOutCollapse {
+    0% {
+      opacity: 1;
+      max-height: 100px;
+      margin-bottom: 8px;
+    }
+    100% {
+      opacity: 0;
+      max-height: 0;
+      margin-bottom: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      border: none;
+    }
+  }
+  
+  .deleting {
+    animation: fadeOutCollapse 200ms ease forwards;
+    overflow: hidden;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .esc-shimmer::after {
       animation: esc-shimmer 1.4s ease-in-out infinite;
@@ -547,15 +581,35 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .esc-shimmer::after {
-      animation: none;
+    /* Disable non-essential decorative animations */
+    .esc-shimmer::after,
+    .esc-shimmer, 
+    .animate-pulse, 
+    .esc-modal-pop,
+    .animate-bounce,
+    .animate-spin {
+      animation: none !important;
+      transition: none !important;
     }
-    .esc-row-deleting {
-      animation: none;
-      display: none;
+    .esc-row-deleting, .deleting {
+      animation: none !important;
+      display: none !important;
     }
     .esc-btn-primary:hover {
-      transform: none;
+      transform: none !important;
+    }
+
+    /* Structural transitions like width/transform should be instantaneous */
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+
+    /* Except essential functional indicators like progress bars */
+    .esc-progress-fill {
+      transition-duration: 200ms !important; 
     }
   }
 }

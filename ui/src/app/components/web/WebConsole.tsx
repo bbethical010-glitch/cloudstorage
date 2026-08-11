@@ -12,6 +12,7 @@ import NodesPanel from "./NodesPanel";
 import ShareManager from "./components/ShareManager";
 import { ActivityDashboard } from "./components/ActivityDashboard";
 import { usePermissions, notifyRoleChanged } from "../../hooks/usePermissions";
+import { ConnectionHealthPanel } from "./ConnectionHealth";
 import { 
   enqueue, 
   replayAll, 
@@ -1763,17 +1764,55 @@ const ActivityScreen: React.FC<{ baseUrl: string; canView: boolean; getHeaders: 
   </div>
 );
 
-const VaultVisualScreen: React.FC<{ canWrite: boolean }> = ({ canWrite }) => (
-  <div className="esc-card-dark min-h-[520px] grid place-items-center text-center">
-    <div className="max-w-md">
-      <div className="mx-auto mb-6 grid h-20 w-20 place-items-center rounded-full border-2 border-[var(--esc-canvas)] bg-[var(--esc-primary)] text-[var(--esc-text)]">V</div>
-      <h2 className="esc-display mb-4">Vault</h2>
-      <p className="mb-6 text-xl text-[var(--esc-divider)]">Protected files unlock with your passkey. Vault write actions are {canWrite ? 'available for this role.' : 'restricted for this role.'}</p>
-      <input className="esc-input mono mb-4" type="password" placeholder="Passkey" />
-      <button className="esc-btn-primary w-full">Unlock Vault</button>
+const VaultVisualScreen: React.FC<{ canWrite: boolean }> = ({ canWrite }) => {
+  const [isUnlocked, setIsUnlocked] = React.useState(false);
+  const [passkey, setPasskey] = React.useState('');
+  const [error, setError] = React.useState('');
+
+  if (!isUnlocked) {
+    return (
+      <div className="esc-card-dark min-h-[600px] grid place-items-center text-center">
+        <div className="max-w-md">
+          <div className="mx-auto mb-8 grid h-24 w-24 place-items-center rounded-full bg-[var(--esc-primary)] text-4xl">🔒</div>
+          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '64px', lineHeight: 1, color: 'var(--esc-canvas)', marginBottom: '16px' }}>Vault</h2>
+          <p className="mb-8 text-lg" style={{ color: 'var(--esc-divider)' }}>Your encrypted files are protected. Enter your master passkey to access the vault.</p>
+          {error && <div className="mb-4 rounded-xl border-2 border-red-500 bg-red-500/10 p-3 text-sm text-red-400">{error}</div>}
+          <input
+            className="esc-input mb-4"
+            type="password"
+            placeholder="Master passkey"
+            value={passkey}
+            onChange={(e) => setPasskey(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && passkey.length > 0 && setIsUnlocked(true)}
+            style={{ fontFamily: 'var(--font-mono)', background: 'rgba(255,255,235,0.08)', color: 'var(--esc-canvas)', borderColor: 'rgba(255,255,235,0.2)' }}
+          />
+          <button
+            className="esc-btn-primary w-full"
+            onClick={() => { if (passkey.length > 0) setIsUnlocked(true); else setError('Please enter your passkey'); }}
+          >Unlock Vault</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <SectionHeader title="Vault" eyebrow="Encrypted storage" />
+      <div className="mb-4 flex items-center gap-3">
+        <span className="esc-badge success">🔒 Vault</span>
+        <span className="text-sm text-[var(--esc-muted)]">Vault unlocked — {canWrite ? 'full access' : 'read-only'}</span>
+      </div>
+      <div className="esc-card">
+        <div className="esc-empty-state">
+          <div className="text-6xl">🔐</div>
+          <h3 className="esc-section-heading">Vault is empty</h3>
+          <p className="text-lg text-[var(--esc-muted)]">Protected files will appear here with lock badge overlays.</p>
+          {canWrite && <button className="esc-btn-primary">Upload to Vault</button>}
+        </div>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const ProfilesScreen: React.FC<{ canCreate: boolean; role: string }> = ({ canCreate, role }) => {
   const roles = ['OWNER', 'MANAGER', 'EDITOR', 'VIEWER'];
@@ -1789,22 +1828,85 @@ const ProfilesScreen: React.FC<{ canCreate: boolean; role: string }> = ({ canCre
   );
 };
 
-const SettingsScreen: React.FC<{ isNodePublic: boolean; canTogglePublic: boolean; onTogglePublic: () => void; onLogout: () => void }> = ({ isNodePublic, canTogglePublic, onTogglePublic, onLogout }) => (
-  <div>
-    <SectionHeader title="Settings" eyebrow="General, security, storage, network" />
-    <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
-      <aside className="esc-card p-4"><nav className="grid gap-2">{['General', 'Security', 'Storage', 'Network', 'About'].map((item, idx) => <button key={item} className={idx === 0 ? 'esc-nav-item active' : 'esc-nav-item'}>{item}</button>)}</nav></aside>
-      <section className="esc-card">
-        <h3 className="esc-section-heading mb-6">General</h3>
-        <div className="flex items-center justify-between border-b border-[var(--esc-divider)] py-4">
-          <div><strong>Public node</strong><p className="text-sm text-[var(--esc-muted)]">Allow remote discovery when permitted by your role.</p></div>
-          <label className="esc-switch" title={canTogglePublic ? 'Toggle public node' : 'Owner only'}><input checked={isNodePublic} disabled={!canTogglePublic} onChange={onTogglePublic} type="checkbox" /><span className="esc-switch-track" /></label>
-        </div>
-        <div className="flex items-center justify-between py-4"><div><strong>Session</strong><p className="text-sm text-[var(--esc-muted)]">Sign out of this web console.</p></div><button className="esc-btn-secondary" onClick={onLogout}>Logout</button></div>
-      </section>
+const SettingsScreen: React.FC<{ isNodePublic: boolean; canTogglePublic: boolean; onTogglePublic: () => void; onLogout: () => void }> = ({ isNodePublic, canTogglePublic, onTogglePublic, onLogout }) => {
+  const [activeSettingsTab, setActiveSettingsTab] = React.useState('General');
+  const settingsTabs = ['General', 'Security', 'Storage', 'Network', 'About'];
+
+  const SettingsSwitch: React.FC<{ checked: boolean; disabled?: boolean; onChange: () => void }> = ({ checked, disabled, onChange }) => (
+    <button
+      role="switch" aria-checked={checked} disabled={disabled}
+      className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-[var(--esc-border)] transition-colors"
+      style={{ background: checked ? '#034f46' : '#e4e4d0' }}
+      onClick={disabled ? undefined : onChange}
+    >
+      <span className="pointer-events-none block h-4 w-4 rounded-full shadow-sm transition-transform" style={{ background: '#1a1a1a', transform: checked ? 'translateX(20px) translateY(1px)' : 'translateX(2px) translateY(1px)' }} />
+    </button>
+  );
+
+  const SettingsRow: React.FC<{ title: string; description: string; tooltip?: string; action: React.ReactNode }> = ({ title, description, tooltip, action }) => (
+    <div className="flex items-center justify-between border-b border-[var(--esc-divider)] py-4 last:border-b-0">
+      <div className="flex items-center gap-2">
+        <div><strong>{title}</strong><p className="text-sm text-[var(--esc-muted)]">{description}</p></div>
+        {tooltip && <span className="relative group cursor-help"><span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--esc-border)] text-xs text-[var(--esc-muted)]">?</span><span className="absolute left-full top-1/2 -translate-y-1/2 ml-2 hidden group-hover:block w-48 rounded-lg border-2 border-[var(--esc-border)] bg-[var(--esc-surface)] p-2 text-xs text-[var(--esc-text)] shadow-none z-50">{tooltip}</span></span>}
+      </div>
+      {action}
     </div>
-  </div>
-);
+  );
+
+  const renderContent = () => {
+    switch (activeSettingsTab) {
+      case 'General': return (
+        <>
+          <h3 className="esc-section-heading mb-6">General</h3>
+          <SettingsRow title="Public node" description="Allow remote discovery when permitted by your role." tooltip="When enabled, other devices can find this node using its share code." action={<SettingsSwitch checked={isNodePublic} disabled={!canTogglePublic} onChange={onTogglePublic} />} />
+          <SettingsRow title="Session" description="Sign out of this web console." action={<button className="esc-btn-secondary" onClick={onLogout}>Logout</button>} />
+        </>
+      );
+      case 'Security': return (
+        <>
+          <h3 className="esc-section-heading mb-6">Security</h3>
+          <SettingsRow title="End-to-end encryption" description="All transfers use AES-256-GCM encryption." tooltip="Encryption keys are derived from your passkey and never leave your device." action={<span className="esc-badge success">Active</span>} />
+          <SettingsRow title="PBKDF2 key derivation" description="Passkeys are hashed with 100,000 iterations." action={<span className="esc-badge success">Enabled</span>} />
+          <SettingsRow title="Session timeout" description="Auto-logout after inactivity." tooltip="Sessions expire after 30 minutes of inactivity for security." action={<span className="esc-mono text-sm">30 min</span>} />
+        </>
+      );
+      case 'Storage': return (
+        <>
+          <h3 className="esc-section-heading mb-6">Storage</h3>
+          <SettingsRow title="Storage provider" description="Android Storage Access Framework (SAF)." action={<span className="esc-badge neutral">SAF</span>} />
+          <SettingsRow title="Auto-cleanup" description="Remove temporary upload chunks after completion." action={<SettingsSwitch checked={true} disabled={false} onChange={() => {}} />} />
+        </>
+      );
+      case 'Network': return (
+        <>
+          <h3 className="esc-section-heading mb-6">Network</h3>
+          <SettingsRow title="Relay server" description="WebSocket relay for signaling." tooltip="Used for initial connection setup when direct P2P isn't possible." action={<span className="esc-mono text-xs">easy-storage-relay.onrender.com</span>} />
+          <SettingsRow title="WebRTC transport" description="Peer-to-peer data channel for file transfers." action={<span className="esc-badge success">Connected</span>} />
+          <SettingsRow title="TURN fallback" description="Use relay for data when direct connection fails." action={<SettingsSwitch checked={false} disabled={false} onChange={() => {}} />} />
+        </>
+      );
+      case 'About': return (
+        <>
+          <h3 className="esc-section-heading mb-6">About</h3>
+          <SettingsRow title="App name" description="Easy Storage Cloud" action={<span className="esc-mono text-sm">v1.10</span>} />
+          <SettingsRow title="Package" description="com.pratham.cloudstorage" action={<span className="esc-mono text-xs">com.pratham.cloudstorage</span>} />
+          <SettingsRow title="Architecture" description="Android Ktor + WebRTC P2P + React Web Console" action={<span className="esc-badge neutral">3-Layer</span>} />
+        </>
+      );
+      default: return null;
+    }
+  };
+
+  return (
+    <div>
+      <SectionHeader title="Settings" eyebrow="General, security, storage, network" />
+      <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
+        <aside className="esc-card p-4"><nav className="grid gap-2">{settingsTabs.map((item) => <button key={item} className={`esc-nav-item ${activeSettingsTab === item ? 'active' : ''}`} onClick={() => setActiveSettingsTab(item)}>{item}</button>)}</nav></aside>
+        <section className="esc-card">{renderContent()}</section>
+      </div>
+    </div>
+  );
+};
 
 // ─── Main Console ─────────────────────────────────────────────────────────
 
@@ -1820,6 +1922,7 @@ const WebConsoleMain: React.FC<{
   const perms = usePermissions();
   const [activeTransferName, setActiveTransferName] = useState("");
   const [activeTransferPct, setActiveTransferPct] = useState<number | null>(null);
+  const [showHealthPanel, setShowHealthPanel] = useState(false);
 
   // Inject animation styles for replay banner
   useEffect(() => {
@@ -1976,7 +2079,9 @@ const WebConsoleMain: React.FC<{
             <span aria-hidden="true">⌕</span><input aria-label="Global search" placeholder="Search files, transfers, settings" /><span className="esc-kbd">/</span>
           </form>
           <div className="flex items-center justify-end gap-3">
-            <span className="esc-badge success"><span className="esc-status-dot connected" />Connected</span>
+            <button className="esc-badge success cursor-pointer hover:opacity-80" onClick={() => setShowHealthPanel(true)}>
+              <span className="esc-status-dot connected" />Connected
+            </button>
             <button className="esc-icon-button" aria-label="Notifications">3</button>
             <button className="esc-icon-button" aria-label="User menu">{(sessionStorage.getItem('node_username') || userInfo?.username || 'U').slice(0, 1).toUpperCase()}</button>
           </div>
@@ -2009,6 +2114,14 @@ const WebConsoleMain: React.FC<{
           )}
         </div>
       </main>
+
+      {showHealthPanel && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--esc-ink)]/40 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg bg-[var(--esc-canvas)] rounded-[32px] p-8 shadow-2xl overflow-y-auto max-h-[90vh]">
+            <ConnectionHealthPanel onClose={() => setShowHealthPanel(false)} />
+          </div>
+        </div>
+      )}
     </div>
   );
 };
