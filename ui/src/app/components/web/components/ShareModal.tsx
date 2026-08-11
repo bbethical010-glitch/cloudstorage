@@ -48,7 +48,7 @@ export const ShareModal: React.FC<{
 
   return (
     <div className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-      <div className="bg-surface rounded-xl p-6 w-full max-w-md border border-[#e0e0e0] shadow-lg">
+      <div className="esc-card w-full max-w-md">
         <div className="flex justify-between items-center mb-4 border-b border-divider pb-3">
           <h3 className="text-base font-semibold text-foreground truncate max-w-[280px]">
             Share "{filename}"

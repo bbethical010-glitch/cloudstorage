@@ -57,7 +57,7 @@ export const ShareManager: React.FC<{
   };
 
   return (
-    <div className="bg-surface rounded-xl p-3 border border-[#e0e0e0] shadow-sm mb-2">
+    <div className="esc-card p-4">
       <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
         <h3 className="text-sm font-semibold text-foreground">Shared Links</h3>
         {perms.canCreateShareLink && (

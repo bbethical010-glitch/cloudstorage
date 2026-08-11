@@ -192,6 +192,44 @@ function extractUploadError(payload: unknown): string | null {
     .find((value): value is string => typeof value === 'string' && value.trim().length > 0) ?? null;
 }
 
+function getFileAccent(file: FileEntry): "folder" | "image" | "video" | "pdf" | "code" | "document" {
+  if (file.isDirectory) return "folder";
+  const ext = file.name.split(".").pop()?.toLowerCase() || "";
+  if (["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico"].includes(ext)) return "image";
+  if (["mp4", "webm", "mov", "avi", "mkv"].includes(ext)) return "video";
+  if (ext === "pdf") return "pdf";
+  if (["js", "ts", "tsx", "jsx", "py", "java", "kt", "go", "rs", "c", "cpp", "h", "css", "scss", "html", "htm", "xml", "json", "yaml", "yml", "toml", "md", "txt", "log"].includes(ext)) {
+    return "code";
+  }
+  return "document";
+}
+
+function getFileAccentLabel(file: FileEntry): string {
+  switch (getFileAccent(file)) {
+    case "folder": return "DIR";
+    case "image": return "IMG";
+    case "video": return "VID";
+    case "pdf": return "PDF";
+    case "code": return "CODE";
+    default: return "FILE";
+  }
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function highlightCode(value: string): string {
+  return escapeHtml(value)
+    .replace(/(\/\/.*$)/gm, '<span class="token-comment">$1</span>')
+    .replace(/(".*?"|'.*?')/g, '<span class="token-string">$1</span>')
+    .replace(/\b(\d+(\.\d+)?)\b/g, '<span class="token-number">$1</span>')
+    .replace(
+      /\b(const|let|var|function|return|class|if|else|for|while|switch|case|break|import|export|default|async|await|try|catch|new|extends|interface|type|enum|public|private|protected|static|void|true|false|null|undefined)\b/g,
+      '<span class="token-keyword">$1</span>'
+    );
+}
+
 // ─── Auth Gate ────────────────────────────────────────────────────────────
 
 const AuthGate: React.FC<{
@@ -339,6 +377,8 @@ const FileBrowserInterface: React.FC<{
   const { entriesMap, refresh: refreshSync } = useSyncStatus(baseUrl, getHeaders as any);
   const [previewDownloadUrl, setPreviewDownloadUrl] = useState<string | null>(null);
   const [previewName, setPreviewName] = useState("");
+  const [previewText, setPreviewText] = useState("");
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const currentOffsetRef = useRef(0);
   const isFetchingRef = useRef(false);
@@ -860,6 +900,20 @@ const FileBrowserInterface: React.FC<{
     setPreviewUrl(url);
     setPreviewDownloadUrl(buildFileUrl(file, true, mediaToken));
     setPreviewName(file.name);
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    const isTextPreview = ["js", "ts", "tsx", "jsx", "py", "java", "kt", "go", "rs", "c", "cpp", "h", "css", "scss", "html", "htm", "xml", "json", "yaml", "yml", "toml", "md", "txt", "log"].includes(ext);
+    if (isTextPreview) {
+      setPreviewLoading(true);
+      try {
+        const response = await consoleFetch(url);
+        setPreviewText(await response.text());
+      } finally {
+        setPreviewLoading(false);
+      }
+    } else {
+      setPreviewText("");
+      setPreviewLoading(false);
+    }
   };
 
   return (
@@ -1153,8 +1207,8 @@ const FileBrowserInterface: React.FC<{
           </thead>
           <tbody>
             {path !== "/" && !isSearchActive && (
-              <tr className="esc-file-row">
-                <td colSpan={5} className="py-2 px-4">
+              <tr className="esc-file-row h-12">
+                <td colSpan={5} className="py-0 px-4 align-middle">
                   <button
                     onClick={(e) => { e.preventDefault(); const parent = path.substring(0, path.lastIndexOf("/")) || "/"; navigate(parent); }}
                     className="flex items-center gap-2 text-primary hover:text-primary/80 transition-colors font-medium text-sm"
@@ -1165,6 +1219,35 @@ const FileBrowserInterface: React.FC<{
                 </td>
               </tr>
             )}
+            {loading && files.length === 0 && Array.from({ length: 6 }).map((_, index) => (
+              <tr key={`skeleton-${index}`} className="esc-file-row h-12">
+                <td className="py-0 px-4 align-middle">
+                  <div className="flex items-center gap-3">
+                    <div className="esc-shimmer h-8 w-8 rounded-2xl" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="esc-shimmer h-3 w-3/5 rounded-full" />
+                      <div className="esc-shimmer h-2 w-2/5 rounded-full" />
+                    </div>
+                  </div>
+                </td>
+                <td className="py-0 px-4 align-middle hidden sm:table-cell">
+                  <div className="esc-shimmer h-6 w-16 rounded-full" />
+                </td>
+                <td className="py-0 px-4 align-middle">
+                  <div className="esc-shimmer h-3 w-20 rounded-full" />
+                </td>
+                <td className="py-0 px-4 align-middle hidden md:table-cell">
+                  <div className="esc-shimmer h-3 w-24 rounded-full" />
+                </td>
+                <td className="py-0 px-4 align-middle text-right">
+                  <div className="ml-auto flex justify-end gap-1">
+                    <div className="esc-shimmer h-10 w-10 rounded-full" />
+                    <div className="esc-shimmer h-10 w-10 rounded-full" />
+                    <div className="esc-shimmer h-10 w-10 rounded-full" />
+                  </div>
+                </td>
+              </tr>
+            ))}
             {files.length === 0 && !loading && (
               <tr>
                 <td colSpan={5} className="text-center py-12 bg-[var(--esc-surface)]">
@@ -1191,15 +1274,17 @@ const FileBrowserInterface: React.FC<{
             )}
             {files.map((file) => {
               const syncInfo = entriesMap?.[file.path];
+              const accent = getFileAccent(file);
+              const accentLabel = getFileAccentLabel(file);
               return (
-                <tr key={file.path} className="esc-file-row group">
-                  <td className="py-3 px-4">
+                <tr key={file.path} className="esc-file-row group h-12">
+                  <td className="py-0 px-4 align-middle">
                     {file.isDirectory ? (
                       <button
                         onClick={(e) => { e.preventDefault(); navigate(cleanPath(file.path)); }}
                         className="flex items-center gap-3 text-foreground hover:text-primary transition-colors text-sm font-medium w-full text-left"
                       >
-                        <svg className="w-5 h-5 text-accent shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" /></svg>
+                        <span className={`esc-file-icon ${accent} shrink-0`}>{accentLabel}</span>
                         <div className="flex flex-col min-w-0">
                           <div className="flex items-center gap-1.5">
                             <span className="truncate">{file.name}</span>
@@ -1221,7 +1306,7 @@ const FileBrowserInterface: React.FC<{
                       </button>
                     ) : (
                       <div className="flex items-center gap-3 text-sm font-medium text-foreground">
-                        <svg className="w-5 h-5 text-muted-foreground shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                        <span className={`esc-file-icon ${accent} shrink-0`}>{accentLabel}</span>
                         <div className="flex flex-col min-w-0">
                           <span className="truncate">{file.name}</span>
                           {isSearchActive && (
@@ -1231,14 +1316,14 @@ const FileBrowserInterface: React.FC<{
                       </div>
                     )}
                   </td>
-                  <td className="py-3 px-4 text-sm text-muted-foreground hidden sm:table-cell">
+                  <td className="py-0 px-4 align-middle text-sm text-muted-foreground hidden sm:table-cell">
                     {file.isDirectory ? <span className="px-2 py-0.5 rounded-full bg-surface text-[10px] font-semibold tracking-wider border border-border">DIR</span> : <span className="px-2 py-0.5 rounded-full bg-primary/10 text-[10px] font-semibold tracking-wider text-primary border border-primary/20 truncate max-w-[100px] inline-block">{file.mimeType || "FILE"}</span>}
                   </td>
-                  <td className="py-3 px-4 text-sm font-mono text-muted-foreground">{file.isDirectory ? "—" : formatBytes(file.size)}</td>
-                  <td className="py-3 px-4 text-sm text-muted-foreground hidden md:table-cell">{formatDate(file.modifiedAt)}</td>
+                  <td className="py-0 px-4 align-middle text-sm font-mono text-muted-foreground">{file.isDirectory ? "—" : formatBytes(file.size)}</td>
+                  <td className="py-0 px-4 align-middle text-sm text-muted-foreground hidden md:table-cell">{formatDate(file.modifiedAt)}</td>
                   
-                  <td className="py-2 px-4 text-right">
-                    <div className="flex justify-end items-center gap-1">
+                  <td className="py-0 px-4 align-middle text-right">
+                    <div className="esc-row-actions flex justify-end items-center gap-1">
                       {file.isDirectory ? (
                         <>
                           <button
@@ -1269,18 +1354,10 @@ const FileBrowserInterface: React.FC<{
                         </>
                       ) : (
                         <>
-                          <button
-                            onClick={() => handleDownload(file)}
-                            className="esc-icon-button"
-                            title="Download"
-                          >
+                          <button onClick={() => handleDownload(file)} className="esc-icon-button" title="Download">
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
                           </button>
-                          <button
-                            onClick={() => handlePreview(file)}
-                            className="esc-icon-button"
-                            title="Preview"
-                          >
+                          <button onClick={() => handlePreview(file)} className="esc-icon-button" title="Preview">
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
                           </button>
                           {/* Permissions Check for Share and Delete */}
@@ -1361,18 +1438,12 @@ const FileBrowserInterface: React.FC<{
 
       {/* Preview modal */}
       {previewUrl && (
-        <div className="esc-modal-backdrop">
-          <div className="esc-card esc-modal">
-            <div className="flex justify-between items-center mb-4 border-b border-border pb-3">
-              <strong className="block text-base font-semibold text-foreground truncate max-w-md">{previewName}</strong>
-              <div className="flex gap-2">
-                <a
-                  href={previewDownloadUrl || previewUrl}
-                  download={previewName}
-                  className="esc-btn-primary"
-                >
-                  Download
-                </a>
+        <div className="esc-preview-backdrop">
+          <div className="esc-card esc-preview-shell p-0 overflow-hidden flex flex-col">
+            <div className="flex justify-between items-center gap-4 border-b-2 border-[var(--esc-border)] px-6 py-4">
+              <strong className="block min-w-0 flex-1 truncate text-base font-semibold">{previewName}</strong>
+              <div className="flex gap-2 shrink-0">
+                <a href={previewDownloadUrl || previewUrl} download={previewName} className="esc-btn-primary">Download</a>
                 <button
                   onClick={() => { setPreviewUrl(null); setPreviewDownloadUrl(null); }}
                   className="esc-btn-secondary"
@@ -1381,11 +1452,39 @@ const FileBrowserInterface: React.FC<{
                 </button>
               </div>
             </div>
-            <iframe
-              src={previewUrl}
-              className="w-full h-[70vh] border border-border rounded-lg bg-surface/50"
-              title="Preview"
-            />
+            <div className="flex-1 overflow-hidden">
+              {(() => {
+                const ext = previewName.split(".").pop()?.toLowerCase() || "";
+                const isImage = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico"].includes(ext);
+                const isCode = ["js", "ts", "tsx", "jsx", "py", "java", "kt", "go", "rs", "c", "cpp", "h", "css", "scss", "html", "htm", "xml", "json", "yaml", "yml", "toml", "md", "txt", "log"].includes(ext);
+                return isImage ? (
+                  <div className="esc-checkerboard flex h-full items-center justify-center p-6">
+                    <img
+                      src={previewUrl}
+                      alt={previewName}
+                      className="max-h-full max-w-full object-contain rounded-[32px] border-2 border-[var(--esc-border)] bg-[var(--esc-canvas)]"
+                    />
+                  </div>
+                ) : isCode ? (
+                  previewLoading ? (
+                    <div className="flex h-full items-center justify-center">
+                      <div className="esc-shimmer h-4 w-40 rounded-full" />
+                    </div>
+                  ) : (
+                    <pre
+                      className="esc-code-view h-full p-6 text-sm leading-6"
+                      dangerouslySetInnerHTML={{ __html: highlightCode(previewText || "Preview unavailable.") }}
+                    />
+                  )
+                ) : (
+                  <iframe
+                    src={previewUrl}
+                    className="h-full w-full bg-[var(--esc-canvas)]"
+                    title="Preview"
+                  />
+                );
+              })()}
+            </div>
           </div>
         </div>
       )}
@@ -1426,7 +1525,7 @@ const ConnectedUsersPanel: React.FC<{ baseUrl: string }> = ({ baseUrl }) => {
   }, [fetchPeers]);
 
   return (
-    <div className="bg-surface rounded-xl p-3 border border-[#e0e0e0] shadow-sm mb-2">
+    <div className="esc-card p-4 mb-4">
       <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
         <h3 className="text-sm font-semibold text-foreground">
           Connected Users ({peers.length})
@@ -1500,7 +1599,7 @@ const ActivityFeedPanel: React.FC<{ baseUrl: string }> = ({ baseUrl }) => {
   const displayedEvents = expanded ? events : events.slice(0, 10);
 
   return (
-    <div className="bg-surface rounded-xl p-3 border border-[#e0e0e0] shadow-sm mb-2">
+    <div className="esc-card p-4 mb-4">
       <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
         <h3 className="text-sm font-semibold text-foreground">
           Activity Feed

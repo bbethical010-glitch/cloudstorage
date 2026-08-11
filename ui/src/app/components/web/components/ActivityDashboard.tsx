@@ -93,7 +93,7 @@ export const ActivityDashboard: React.FC<{ baseUrl: string, getHeaders: any }> =
   );
 
   return (
-    <div className="bg-surface rounded-xl border border-[#e0e0e0] shadow-sm mb-2 flex flex-col h-[500px]">
+    <div className="esc-card flex flex-col h-[500px]">
       <div className="p-3 border-b border-border shrink-0">
         <h3 className="text-sm font-semibold text-foreground mb-2">Activity & Analytics</h3>
         <div className="flex gap-2">

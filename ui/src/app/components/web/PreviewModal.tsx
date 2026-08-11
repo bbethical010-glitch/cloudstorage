@@ -82,7 +82,7 @@ const SMALL_VIDEO_THRESHOLD = 50 * 1024 * 1024; // 50 MB
 
 // ─── Sub-components ────────────────────────────────────────────────────────────
 
-const SquareLoader = ({ size = "md", color = "var(--color-sky-crayon)" }: { size?: "sm" | "md" | "lg", color?: string }) => {
+const SquareLoader = ({ size = "md", color = "var(--esc-primary)" }: { size?: "sm" | "md" | "lg", color?: string }) => {
   const scale = size === "sm" ? 0.3 : size === "lg" ? 1.2 : 0.8;
   return (
     <div className="premium-loader" style={{ transform: `rotate(45deg) scale(${scale})`, opacity: 0.8 }}>
@@ -92,6 +92,25 @@ const SquareLoader = ({ size = "md", color = "var(--color-sky-crayon)" }: { size
     </div>
   );
 };
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function highlightCode(value: string): string {
+  return escapeHtml(value)
+    .replace(/(\/\/.*$)/gm, '<span class="token-comment">$1</span>')
+    .replace(/(".*?"|'.*?')/g, '<span class="token-string">$1</span>')
+    .replace(/\b(\d+(\.\d+)?)\b/g, '<span class="token-number">$1</span>')
+    .replace(
+      /\b(const|let|var|function|return|class|if|else|for|while|switch|case|break|import|export|default|async|await|try|catch|new|extends|interface|type|enum|public|private|protected|static|void|true|false|null|undefined)\b/g,
+      '<span class="token-keyword">$1</span>'
+    );
+}
 
 /** Format bytes to human-readable string */
 function humanSize(bytes: number): string {
@@ -115,7 +134,7 @@ function PreviewText({ contentUrl }: { contentUrl: string }) {
       .catch(() => setText("Failed to load text preview."));
   }, [contentUrl]);
 
-  return <pre className="whitespace-pre-wrap">{text}</pre>;
+  return <pre className="esc-code-view whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: highlightCode(text) }} />;
 }
 
 // ─── Main Component ────────────────────────────────────────────────────────────
@@ -378,13 +397,13 @@ export function PreviewModal({
     if (isLoading) {
       return (
         <div className="flex flex-col items-center gap-4">
-          <SquareLoader size="lg" color="var(--color-sky-crayon)" />
+          <SquareLoader size="lg" color="var(--esc-primary)" />
           <div className="flex flex-col items-center gap-1">
-            <p className="text-[10px] font-bold text-[var(--color-pencil-gray)] uppercase tracking-[0.2em] animate-pulse">
+            <p className="text-[10px] font-bold text-[var(--esc-muted)] uppercase tracking-[0.2em] animate-pulse">
               {category === 'video' ? 'Buffering Stream...' : 'Loading Preview...'}
             </p>
             {selectedFile && selectedFile.size > 0 && (
-              <p className="text-[9px] text-[var(--color-pencil-gray)] font-mono">
+              <p className="text-[9px] text-[var(--esc-muted)] font-mono">
                 {humanSize(selectedFile.size)}
               </p>
             )}
@@ -396,12 +415,12 @@ export function PreviewModal({
     if (error) {
       return (
         <div className="flex flex-col items-center gap-4 p-8 text-center animate-in fade-in zoom-in">
-          <AlertCircle className="w-12 h-12 text-[var(--color-coral-sketch)] opacity-50" />
-          <p className="text-xs text-[var(--color-coral-sketch)] font-medium leading-relaxed max-w-[220px]">{error}</p>
+          <AlertCircle className="w-12 h-12 text-[var(--esc-warning)] opacity-50" />
+          <p className="text-xs text-[var(--esc-warning)] font-medium leading-relaxed max-w-[220px]">{error}</p>
           <Button
             variant="outline"
             size="sm"
-            className="mt-2 border-[var(--color-coral-sketch)]/20 text-[var(--color-coral-sketch)] hover:bg-[var(--color-coral-sketch)]/10 h-8 text-[10px] font-bold uppercase tracking-widest gap-2"
+            className="mt-2 border-2 border-[var(--esc-border)] text-[var(--esc-warning)] hover:bg-[var(--esc-warning)]/10 h-8 text-[10px] font-bold uppercase tracking-widest gap-2"
             onClick={triggerRetry}
           >
             <RotateCw className="w-3 h-3" /> Retry
@@ -413,10 +432,10 @@ export function PreviewModal({
     // ─── IMAGE ─────────────────────────────────────────────────────────
     if (category === 'image' && previewUrl) {
       return (
-        <div className="w-full h-full relative flex items-center justify-center animate-in fade-in duration-700">
+        <div className="esc-checkerboard w-full h-full relative flex items-center justify-center animate-in fade-in duration-700">
           <img
             src={previewUrl}
-            className="max-w-full max-h-[80vh] object-contain rounded-lg p-4"
+            className="max-w-full max-h-[80vh] object-contain rounded-[32px] p-4 border-2 border-[var(--esc-border)] bg-[var(--esc-canvas)]"
             alt={selectedFile?.name || "Preview"}
             decoding="async"
             onError={() => setError("Failed to render image. The file may be corrupt.")}
@@ -429,21 +448,21 @@ export function PreviewModal({
     if (category === 'video' && previewUrl) {
       const isSmallVideo = (selectedFile?.size || 0) < SMALL_VIDEO_THRESHOLD;
       return (
-        <div className="w-full h-full relative flex items-center justify-center animate-in fade-in duration-700">
+        <div className="w-full h-full relative flex items-center justify-center animate-in fade-in duration-700 bg-[var(--esc-surface-alt)]">
           <video
             controls
             autoPlay={false}
             playsInline
             preload={isSmallVideo ? "auto" : "metadata"}
             src={previewUrl}
-            className="max-w-full max-h-[80vh] rounded-lg border border-[var(--color-charcoal-ink)]"
+            className="max-w-full max-h-[80vh] rounded-[32px] border-2 border-[var(--esc-border)] bg-[var(--esc-canvas)]"
             onError={() => setError("Failed to play video. Format may not be supported by your browser.")}
           >
             Your browser does not support this video format.
           </video>
           {directStreamUrl && (
             <div className="absolute bottom-3 right-3">
-              <Badge className="bg-[var(--color-sky-crayon)]/20 text-[var(--color-sky-crayon)] border-[var(--color-sky-crayon)]/30 text-[9px] font-bold uppercase tracking-widest">
+              <Badge className="bg-[var(--esc-primary)]/20 text-[var(--esc-text)] border-2 border-[var(--esc-border)] text-[9px] font-bold uppercase tracking-widest">
                 ⚡ Direct Stream
               </Badge>
             </div>
@@ -456,10 +475,10 @@ export function PreviewModal({
     if (category === 'audio' && previewUrl) {
       return (
         <div className="w-full h-full flex flex-col items-center justify-center gap-6 animate-in fade-in duration-700 p-8">
-          <div className="w-20 h-20 bg-[var(--color-coral-sketch)]/10 rounded-2xl flex items-center justify-center">
+          <div className="w-20 h-20 bg-[var(--esc-primary)]/20 rounded-2xl border-2 border-[var(--esc-border)] flex items-center justify-center">
             <span className="text-3xl">🎵</span>
           </div>
-          <p className="text-xs text-[var(--color-pencil-gray)] font-medium">{selectedFile?.name}</p>
+          <p className="text-xs text-[var(--esc-muted)] font-medium">{selectedFile?.name}</p>
           <audio
             controls
             src={previewUrl}
@@ -477,7 +496,7 @@ export function PreviewModal({
         <div className="w-full h-full animate-in fade-in duration-700">
           <iframe
             src={previewUrl}
-            className="w-full h-full bg-[var(--color-frost-white)] rounded-2xl"
+            className="w-full h-full bg-[var(--esc-canvas)] rounded-2xl"
             title="PDF Preview"
           />
         </div>
@@ -487,7 +506,7 @@ export function PreviewModal({
     // ─── TEXT / CODE ───────────────────────────────────────────────────
     if ((category === 'text' || category === 'code') && previewUrl) {
       return (
-        <div className="w-full h-full p-6 overflow-auto bg-[var(--color-charcoal-ink)] font-mono text-[10px] text-[var(--color-frost-white)] leading-relaxed scrollbar-hide animate-in fade-in duration-700">
+        <div className="esc-code-view w-full h-full p-6 overflow-auto font-mono text-[10px] leading-relaxed scrollbar-hide animate-in fade-in duration-700">
           <PreviewText contentUrl={previewUrl} />
         </div>
       );
@@ -498,18 +517,18 @@ export function PreviewModal({
       return (
         <div className="flex flex-col items-center gap-6 p-8 text-center">
           <div className="relative">
-            <div className="absolute inset-0 bg-[var(--color-sky-crayon)]/20 blur-2xl rounded-full" />
-            <FileQuestion className="w-16 h-16 text-[var(--color-pencil-gray)] relative z-10" />
+            <div className="absolute inset-0 bg-[var(--esc-primary)]/20 blur-2xl rounded-full" />
+            <FileQuestion className="w-16 h-16 text-[var(--esc-muted)] relative z-10" />
           </div>
           <div className="space-y-2 relative z-10">
-            <h4 className="text-xs font-bold text-[var(--color-frost-white)] uppercase tracking-[0.15em]">Preview Not Available</h4>
-            <p className="text-[10px] text-[var(--color-pencil-gray)] leading-relaxed max-w-[200px]">
-              Native preview is not supported for <span className="text-[var(--color-pencil-gray)] font-mono">.{ext}</span> files.
+            <h4 className="text-xs font-bold text-[var(--esc-text)] uppercase tracking-[0.15em]">Preview Not Available</h4>
+            <p className="text-[10px] text-[var(--esc-muted)] leading-relaxed max-w-[200px]">
+              Native preview is not supported for <span className="text-[var(--esc-text)] font-mono">.{ext}</span> files.
             </p>
           </div>
           <Button
             onClick={handleDownload}
-            className="bg-[var(--color-charcoal-ink)] border-[var(--color-charcoal-ink)] text-[var(--color-frost-white)] hover:bg-[var(--color-charcoal-ink)]/90 hover:text-[var(--color-sky-crayon)] h-9 px-6 rounded-xl gap-2 font-bold text-[10px] uppercase tracking-widest transition-all shadow-[var(--color-charcoal-ink)_-6px_6px_0px_0px]"
+            className="bg-[var(--esc-surface-alt)] border-2 border-[var(--esc-border)] text-[var(--esc-canvas)] hover:bg-[var(--esc-ink)] h-9 px-6 rounded-xl gap-2 font-bold text-[10px] uppercase tracking-widest transition-all"
           >
             <Download className="w-3.5 h-3.5" /> Download to View
           </Button>
@@ -533,97 +552,99 @@ export function PreviewModal({
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: 20 }}
-          className="h-full flex flex-col p-6 w-full max-h-screen"
+          className="esc-preview-backdrop"
         >
-          <div className="flex items-center justify-between mb-8 shrink-0">
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-[var(--color-frost-white)] md:hidden" onClick={onClose}>
+          <div className="esc-card esc-preview-shell p-0 flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between border-b-2 border-[var(--esc-border)] px-6 py-4 shrink-0">
+            <Button variant="ghost" size="icon" className="h-8 w-8 text-[var(--esc-text)] md:hidden" onClick={onClose}>
               <ArrowLeft className="w-5 h-5" />
             </Button>
-            <h3 className="font-bold text-sm tracking-widest uppercase text-[var(--color-pencil-gray)] hidden md:block">Details</h3>
+            <h3 className="font-bold text-sm tracking-widest uppercase text-[var(--esc-muted)] hidden md:block">Details</h3>
             <div className="flex-1 md:hidden" />
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-[var(--color-frost-white)]" onClick={onClose}>
+            <Button variant="ghost" size="icon" className="h-8 w-8 text-[var(--esc-text)]" onClick={onClose}>
               <ChevronUp className="w-4 h-4 hidden md:block" />
             </Button>
-          </div>
+            </div>
 
-          <div className="flex-1 overflow-y-auto space-y-8 pr-2 scrollbar-hide py-2">
-            <div className="shrink-0 w-full min-h-[180px] bg-gradient-to-br from-[var(--color-charcoal-ink)] to-[var(--color-frost-white)]/10 rounded-[2rem] border border-[var(--color-charcoal-ink)] flex items-center justify-center mb-8 shadow-[var(--color-charcoal-ink)_-6px_6px_0px_0px] relative overflow-hidden group">
-              <div className="absolute inset-0 bg-[var(--color-sky-crayon)]/5 opacity-0 group-hover:opacity-100 transition-opacity" />
+            <div className="flex-1 overflow-y-auto space-y-8 px-6 py-6">
+            <div className="shrink-0 w-full min-h-[180px] bg-[var(--esc-surface-alt)] rounded-[2rem] border-2 border-[var(--esc-border)] flex items-center justify-center mb-8 relative overflow-hidden group">
+              <div className="absolute inset-0 bg-[var(--esc-primary)]/5 opacity-0 group-hover:opacity-100 transition-opacity" />
               {renderPreviewContent()}
             </div>
             <div>
-              <h3 className="text-xl font-bold break-words pr-4 text-[var(--color-frost-white)] leading-tight">{selectedFile.name}</h3>
+              <h3 className="text-xl font-bold break-words pr-4 text-[var(--esc-text)] leading-tight">{selectedFile.name}</h3>
               <div className="flex items-center gap-2 mt-2">
-                <Badge className="bg-[var(--color-sky-crayon)]/10 text-[var(--color-sky-crayon)] border-transparent text-[10px] uppercase font-bold tracking-widest">
+                <Badge className="bg-[var(--esc-primary)]/20 text-[var(--esc-text)] border-2 border-[var(--esc-border)] text-[10px] uppercase font-bold tracking-widest">
                   {selectedFile.isDirectory ? "Folder" : ext.toUpperCase() || 'Unknown'}
                 </Badge>
                 {category !== 'unsupported' && category !== 'text' && (
-                  <Badge className="bg-[var(--color-mint-sketch)]/10 text-[var(--color-mint-sketch)] border-transparent text-[10px] uppercase font-bold tracking-widest">
+                  <Badge className="bg-[var(--esc-success)] text-[var(--esc-canvas)] border-2 border-[var(--esc-border)] text-[10px] uppercase font-bold tracking-widest">
                     {category}
                   </Badge>
                 )}
-                <span className="text-[10px] text-[var(--color-pencil-gray)] font-mono uppercase tracking-widest">{formatSize(selectedFile.size)}</span>
+                <span className="text-[10px] text-[var(--esc-muted)] font-mono uppercase tracking-widest">{formatSize(selectedFile.size)}</span>
               </div>
             </div>
 
-            <div className="space-y-5 pt-6 border-t border-[var(--color-charcoal-ink)]/50">
+            <div className="space-y-5 pt-6 border-t-2 border-[var(--esc-border)]">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-[9px] font-bold text-[var(--color-pencil-gray)] uppercase tracking-widest block">Modified</label>
-                  <p className="text-xs font-mono text-[var(--color-frost-white)]">{formatDate(selectedFile.lastModified)}</p>
+                  <label className="text-[9px] font-bold text-[var(--esc-muted)] uppercase tracking-widest block">Modified</label>
+                  <p className="text-xs font-mono text-[var(--esc-text)]">{formatDate(selectedFile.lastModified)}</p>
                 </div>
                 {category !== 'unsupported' && (
                   <div className="space-y-1">
-                    <label className="text-[9px] font-bold text-[var(--color-pencil-gray)] uppercase tracking-widest block">MIME Type</label>
-                    <p className="text-xs font-mono text-[var(--color-frost-white)]">{MIME_MAP[ext] || 'unknown'}</p>
+                    <label className="text-[9px] font-bold text-[var(--esc-muted)] uppercase tracking-widest block">MIME Type</label>
+                    <p className="text-xs font-mono text-[var(--esc-text)]">{MIME_MAP[ext] || 'unknown'}</p>
                   </div>
                 )}
               </div>
               <div className="space-y-2">
-                <label className="text-[9px] font-bold text-[var(--color-pencil-gray)] uppercase tracking-widest block">Unified Path</label>
-                <div className="flex items-center gap-2 px-3 py-2 bg-[var(--color-charcoal-ink)] border-[var(--color-charcoal-ink)] rounded-xl flex-wrap">
-                  <HardDrive className="w-3.5 h-3.5 text-[var(--color-sky-crayon)] shrink-0" />
-                  <p className="text-[10px] font-mono text-[var(--color-frost-white)] break-all">/Storage/{selectedFile.path || "root"}</p>
+                <label className="text-[9px] font-bold text-[var(--esc-muted)] uppercase tracking-widest block">Unified Path</label>
+                <div className="flex items-center gap-2 px-3 py-2 bg-[var(--esc-divider)] border-2 border-[var(--esc-border)] rounded-xl flex-wrap">
+                  <HardDrive className="w-3.5 h-3.5 text-[var(--esc-text)] shrink-0" />
+                  <p className="text-[10px] font-mono text-[var(--esc-text)] break-all">/Storage/{selectedFile.path || "root"}</p>
                 </div>
               </div>
             </div>
 
             <div className="pt-8 space-y-3 pb-4">
               <Button
-                className="w-full bg-[var(--color-sky-crayon)] hover:bg-[var(--color-sky-crayon)]/80 h-11 rounded-xl gap-2 font-bold text-[var(--color-charcoal-ink)] shadow-lg shadow-[var(--color-sky-crayon)]/10 active:scale-95 transition-all"
+                className="w-full bg-[var(--esc-primary)] hover:bg-[var(--esc-primary)]/80 h-11 rounded-xl gap-2 font-bold text-[var(--esc-text)] active:scale-95 transition-all"
                 onClick={handleDownload}
               >
                 <Download className="w-4 h-4" /> Download
               </Button>
               <div className="grid grid-cols-2 gap-3">
                 {canRename && (
-                  <Button variant="outline" className="border-[var(--color-charcoal-ink)] bg-[var(--color-charcoal-ink)] h-10 rounded-xl gap-2 hover:bg-[var(--color-charcoal-ink)]/80 font-bold text-[var(--color-frost-white)] text-xs" onClick={() => onRename(selectedFile)}>
+                  <Button variant="outline" className="border-2 border-[var(--esc-border)] bg-[var(--esc-surface)] h-10 rounded-xl gap-2 hover:bg-[var(--esc-divider)] font-bold text-[var(--esc-text)] text-xs" onClick={() => onRename(selectedFile)}>
                     <FileEdit className="w-3.5 h-3.5" /> Rename
                   </Button>
                 )}
-                <Button variant="outline" className="border-[var(--color-charcoal-ink)] bg-[var(--color-charcoal-ink)] h-10 rounded-xl gap-2 hover:bg-[var(--color-charcoal-ink)]/80 font-bold text-[var(--color-frost-white)] text-xs" onClick={() => onShare(selectedFile)}>
+                <Button variant="outline" className="border-2 border-[var(--esc-border)] bg-[var(--esc-surface)] h-10 rounded-xl gap-2 hover:bg-[var(--esc-divider)] font-bold text-[var(--esc-text)] text-xs" onClick={() => onShare(selectedFile)}>
                   <Share2 className="w-3.5 h-3.5" /> Share
                 </Button>
                 {canRename && (
-                  <Button variant="outline" className="border-[var(--color-charcoal-ink)] bg-[var(--color-charcoal-ink)] h-10 rounded-xl gap-2 hover:bg-[var(--color-charcoal-ink)]/80 font-bold text-[var(--color-frost-white)] text-xs" onClick={() => onMove(selectedFile)}>
+                  <Button variant="outline" className="border-2 border-[var(--esc-border)] bg-[var(--esc-surface)] h-10 rounded-xl gap-2 hover:bg-[var(--esc-divider)] font-bold text-[var(--esc-text)] text-xs" onClick={() => onMove(selectedFile)}>
                     <Move className="w-3.5 h-3.5" /> Move
                   </Button>
                 )}
                 {canDelete && (
-                  <Button variant="outline" className="border-[var(--color-charcoal-ink)] bg-[var(--color-charcoal-ink)] h-10 rounded-xl gap-2 hover:bg-[var(--color-charcoal-ink)]/80 font-bold text-[var(--color-coral-sketch)] text-xs" onClick={() => onDelete(selectedFile)}>
+                  <Button variant="outline" className="border-2 border-[var(--esc-border)] bg-[var(--esc-surface)] h-10 rounded-xl gap-2 hover:bg-[var(--esc-divider)] font-bold text-[var(--esc-warning)] text-xs" onClick={() => onDelete(selectedFile)}>
                     <Trash2 className="w-3.5 h-3.5" /> Delete
                   </Button>
                 )}
               </div>
             </div>
+            </div>
           </div>
         </motion.div>
       ) : (
-        <div className="h-full flex flex-col items-center justify-center text-[var(--color-pencil-gray)] p-12 text-center md:flex hidden">
-          <div className="w-20 h-20 bg-[var(--color-charcoal-ink)] rounded-[2.5rem] border-[var(--color-charcoal-ink)] flex items-center justify-center mb-6">
-            <Eye className="w-8 h-8 text-[var(--color-frost-white)] opacity-20" />
+        <div className="h-full flex flex-col items-center justify-center text-[var(--esc-muted)] p-12 text-center md:flex hidden">
+          <div className="w-20 h-20 bg-[var(--esc-surface-alt)] rounded-[2.5rem] border-2 border-[var(--esc-border)] flex items-center justify-center mb-6">
+            <Eye className="w-8 h-8 text-[var(--esc-canvas)] opacity-20" />
           </div>
-          <h3 className="text-sm font-bold uppercase tracking-widest text-[var(--color-frost-white)]">Vault Details</h3>
+          <h3 className="text-sm font-bold uppercase tracking-widest text-[var(--esc-text)]">Vault Details</h3>
           <p className="text-xs mt-3 leading-relaxed">Select a file to inspect metadata and generated previews</p>
         </div>
       )}

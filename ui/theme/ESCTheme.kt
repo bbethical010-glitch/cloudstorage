@@ -15,55 +15,30 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 object ESCColors {
-    val LumenCream = Color(0xFFFFFFEB)
-    val VastInk = Color(0xFF1A1A1A)
-    val LumenStone = Color(0xFFE4E4D0)
-    val Fog = Color(0xFF8A8A80)
-    val LavenderWhisper = Color(0xFFF0D7FF)
-    val ForestInk = Color(0xFF034F46)
-    val EmberGlow = Color(0xFFFFA946)
-    val PureWhite = Color(0xFFFFFFFF)
-    val Error = Color(0xFFDC2626)
-}
-
-object ESCSpacing {
-    val Sp8 = 8.dp
-    val Sp16 = 16.dp
-    val Sp24 = 24.dp
-    val Sp32 = 32.dp
-    val Sp40 = 40.dp
-    val Sp48 = 48.dp
-    val Sp56 = 56.dp
-    val Sp64 = 64.dp
-}
-
-object ESCRadius {
-    val Small = 8.dp
-    val Medium = 12.dp
-    val Large = 32.dp
-    val ExtraLarge = 40.dp
-    val Pill = 9999.dp
+    val Canvas = Color(0xFFFFFFEB)
+    val DarkChambers = Color(0xFF1A1A1A)
+    val PrimaryCTA = Color(0xFFF0D7FF)
+    val Success = Color(0xFF034F46)
+    val Warning = Color(0xFFFFA946)
 }
 
 val ESCColorScheme = lightColorScheme(
-    primary = ESCColors.LavenderWhisper,
-    onPrimary = ESCColors.VastInk,
-    secondary = ESCColors.ForestInk,
-    onSecondary = ESCColors.LumenCream,
-    tertiary = ESCColors.EmberGlow,
-    onTertiary = ESCColors.VastInk,
-    background = ESCColors.LumenCream,
-    onBackground = ESCColors.VastInk,
-    surface = ESCColors.PureWhite,
-    onSurface = ESCColors.VastInk,
-    surfaceVariant = ESCColors.LumenCream,
-    onSurfaceVariant = ESCColors.Fog,
-    outline = ESCColors.VastInk,
-    outlineVariant = ESCColors.LumenStone,
-    error = ESCColors.Error,
-    onError = ESCColors.PureWhite,
-    inverseSurface = ESCColors.VastInk,
-    inverseOnSurface = ESCColors.LumenCream
+    primary = ESCColors.PrimaryCTA,
+    onPrimary = ESCColors.DarkChambers,
+    secondary = ESCColors.Canvas,
+    onSecondary = ESCColors.DarkChambers,
+    tertiary = ESCColors.Warning,
+    onTertiary = ESCColors.DarkChambers,
+    background = ESCColors.Canvas,
+    onBackground = ESCColors.DarkChambers,
+    surface = ESCColors.Canvas,
+    onSurface = ESCColors.DarkChambers,
+    surfaceVariant = ESCColors.PrimaryCTA,
+    onSurfaceVariant = ESCColors.DarkChambers,
+    outline = ESCColors.DarkChambers,
+    outlineVariant = ESCColors.DarkChambers,
+    error = ESCColors.Warning,
+    onError = ESCColors.DarkChambers
 )
 
 val ESCTypography = Typography(
@@ -71,7 +46,7 @@ val ESCTypography = Typography(
         fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.Normal,
         fontSize = 64.sp,
-        lineHeight = 64.sp
+        lineHeight = 68.sp
     ),
     headlineMedium = TextStyle(
         fontFamily = FontFamily.Serif,
@@ -86,22 +61,16 @@ val ESCTypography = Typography(
         lineHeight = 36.sp
     ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 32.sp,
         lineHeight = 36.sp
     ),
-    titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 28.sp
-    ),
     bodyLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
-        fontSize = 20.sp,
-        lineHeight = 30.sp
+        fontSize = 18.sp,
+        lineHeight = 28.sp
     ),
     bodyMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -111,9 +80,9 @@ val ESCTypography = Typography(
     ),
     labelMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 18.sp
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
+        lineHeight = 20.sp
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.Monospace,
@@ -124,10 +93,10 @@ val ESCTypography = Typography(
 )
 
 val ESCShapes = Shapes(
-    small = RoundedCornerShape(ESCRadius.Small),
-    medium = RoundedCornerShape(ESCRadius.Medium),
-    large = RoundedCornerShape(ESCRadius.Large),
-    extraLarge = RoundedCornerShape(ESCRadius.ExtraLarge)
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(32.dp),
+    extraLarge = RoundedCornerShape(40.dp)
 )
 
 @Composable

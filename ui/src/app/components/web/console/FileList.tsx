@@ -113,7 +113,7 @@ export function FileList(props: FileListProps) {
         {filteredAndSortedFiles.map((file, index) => (
           <div
             key={file.id}
-            className={`group relative flex flex-col items-center justify-center p-4 border rounded-xl cursor-pointer transition-all duration-300 ${selectedFile?.id === file.id ? "border-primary bg-primary/5 shadow-md shadow-primary/10" : "border-border bg-glass backdrop-blur-md hover:bg-surface-hover hover:shadow-md"} ${selectedFiles.has(file.id) ? "ring-2 ring-primary ring-offset-1 ring-offset-background" : ""}`}
+            className={`group relative flex flex-col items-center justify-center p-4 border-2 rounded-[32px] cursor-pointer transition-all duration-300 ${selectedFile?.id === file.id ? "border-primary bg-primary/5" : "border-border bg-[var(--esc-surface)] hover:bg-[var(--esc-surface-hover)]"} ${selectedFiles.has(file.id) ? "ring-2 ring-primary ring-offset-1 ring-offset-background" : ""}`}
             onClick={(e) => {
               if (e.ctrlKey || e.metaKey) {
                 toggleSelection(e, file.id, index);
@@ -154,7 +154,7 @@ export function FileList(props: FileListProps) {
   }
 
   return (
-    <div className="glass-panel overflow-hidden rounded-xl border border-glass-border">
+    <div className="esc-table-card">
       <table className="file-table w-full">
         <thead>
           <tr className="border-b border-border bg-surface/30">
@@ -205,7 +205,7 @@ export function FileList(props: FileListProps) {
             return (
               <tr
                 key={file.id}
-                className={`group border-b border-border hover:bg-surface-hover cursor-pointer transition-colors ${selectedFile?.id === file.id ? "bg-primary/5" : ""} ${selectedFiles.has(file.id) ? "bg-primary/10" : ""}`}
+                className={`esc-file-row group border-b border-border hover:bg-[var(--esc-surface-hover)] cursor-pointer transition-colors ${selectedFile?.id === file.id ? "bg-primary/5" : ""} ${selectedFiles.has(file.id) ? "bg-primary/10" : ""}`}
                 onClick={(e) => {
                   if (e.ctrlKey || e.metaKey) {
                     toggleSelection(e, file.id, index);
@@ -249,9 +249,9 @@ export function FileList(props: FileListProps) {
                 </td>
                 <td className="p-3 text-sm text-muted-foreground font-mono">{file.isDirectory ? "—" : formatSize(file.size)}</td>
                 <td className="p-3 text-sm text-muted-foreground">{formatDate(file.lastModified)}</td>
-                <td className="p-2 text-right">
+                <td className="py-0 px-4 align-middle text-right">
                   {/* Always-visible Action Buttons */}
-                  <div className="flex justify-end items-center gap-1">
+                  <div className="esc-row-actions flex justify-end items-center gap-1">
                     {file.isDirectory ? (
                       <>
                         <button

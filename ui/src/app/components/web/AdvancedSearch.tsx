@@ -82,7 +82,7 @@ const AdvancedSearch: React.FC<Props> = ({ baseUrl, onResults, tokenHeaders }) =
   };
 
   return (
-    <div className="p-3 bg-surface rounded-xl border border-border shadow-sm mb-4">
+    <div className="esc-card mb-4 p-4">
       <div className="flex items-center gap-2">
         <div className="flex-1 relative">
           <input 

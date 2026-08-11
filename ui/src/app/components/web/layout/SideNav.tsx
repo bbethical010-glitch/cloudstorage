@@ -36,14 +36,15 @@ export function SideNav({
   driveHealthError,
   storageStats,
 }: SideNavProps) {
-  const navItems = [
+  const allNavItems = [
     { label: "Drive", icon: HardDrive },
     { label: "Recent", icon: Clock },
-    { label: "Shared", icon: Share2 },
-    { label: "Trash", icon: Trash2 },
+    { label: "Shared", icon: Share2, roles: ['MANAGER', 'OWNER'] },
+    { label: "Trash", icon: Trash2, roles: ['MANAGER', 'OWNER'] },
     { label: "Transfers", icon: RefreshCw },
-    { label: "Diagnostics", icon: Activity },
+    { label: "Diagnostics", icon: Activity, roles: ['MANAGER', 'OWNER'] },
   ];
+  const navItems = allNavItems.filter(item => !item.roles || item.roles.includes(userRole.toUpperCase()));
 
   return (
     <div className="glass-panel flex flex-col h-full overflow-hidden border-r border-[var(--color-glass-border)] bg-[var(--color-glass)] backdrop-blur-md">

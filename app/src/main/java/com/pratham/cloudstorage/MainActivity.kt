@@ -173,12 +173,31 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             ESCTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    MainScreen()
-                }
+                TouchFirstDashboard(
+                    isNodeRunning = isNodeRunningState.value,
+                    selectedUri = selectedUriState.value,
+                    shareCode = shareCodeState.value,
+                    relayBaseUrl = relayBaseUrlState.value,
+                    tunnelStatus = tunnelStatusState.value,
+                    cpu = healthCpuState.value,
+                    memory = healthMemState.value,
+                    ping = healthPingState.value,
+                    io = healthIoState.value,
+                    recentEvents = recentEventsState.toList(),
+                    guestAccessEnabled = guestAccessEnabledState.value,
+                    memoryMode = memoryModeState.value,
+                    onToggleNode = { toggleNode() },
+                    onSelectFolder = { selectFolder() },
+                    onUpdateRelayBaseUrl = { updateRelayBaseUrl(it) },
+                    onToggleGuestAccess = { toggleGuestAccess(it) },
+                    onSetMemoryMode = { setMemoryMode(it) },
+                    onResetPassword = { resetNodePassword() },
+                    onShareInvite = { shareInviteForRole(it) },
+                    onScanDocument = { scanDocument() },
+                    onScanQr = { scanQRCode() },
+                    onOpenBattery = { openBatterySettings() },
+                    onOpenNotifications = { openNotificationSettings() }
+                )
             }
         }
     }
