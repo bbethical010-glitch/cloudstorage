@@ -7,10 +7,11 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 - **Current implementation step:** none ACTIVE; S04 local implementation/checks complete, required Android verification deferred. S05 is the next PENDING step and has not started.
 - **State:** S02, S03 and S04 DEFERRED_TESTS. S00 and S01 DONE. Deferred verification remains open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
 - **Acting session:** [20261004_025831](../../session/20261004_025831/handoff.md).
-- **Agent / checkpoint:** omnirush main agent, `2026-10-07T07:02:04+0530` (same conversation/session).
+- **Agent / checkpoint:** omnirush main agent, `2026-10-07T07:10:05+0530` (same conversation/session).
 - **Baseline:** `18ecc76d`, branch `main`.
+- **Published repair commit:** `d81496cf72c2130dc6f149725d2a3f2b732df77a`, verified on origin/main; later handoff changes are documentation-only.
 - **Product state:** NOT production-ready; C1-01/C1-02 repaired within S01's authoritative-validator scope. S02–S25 remain open.
-- **Next action:** finish the authorized reviewed Git publication and report standing. For target verification follow [S04 APK procedure](APK_VERIFICATION_S04.md), preserving all S02/S03 deferred checks. Final results/artifact/source identity: [S04 evidence](../../session/20261004_025831/s04_evidence.md); full route/role contract: [matrix](S04_AUTHORIZATION_MATRIX.md). No production approval or S05 implementation is implied.
+- **Next action:** report the delivered S04 implementation. The next ordered implementation is S05 (offline byte persistence and identity-bound replay), still PENDING/unstarted. Required native verification follows [S04 APK procedure](APK_VERIFICATION_S04.md), preserving all S02/S03 checks. Final results/artifact/source identity: [S04 evidence](../../session/20261004_025831/s04_evidence.md); full route/role contract: [matrix](S04_AUTHORIZATION_MATRIX.md). No production approval.
 
 ### 2026-10-05 — User-authorized device verification deferral
 
@@ -104,7 +105,7 @@ User requested the remaining S04 implementation, a new test APK and pushing requ
 - [ ] S04.4 Local JVM/HTTP/proxy/browser regressions, builds/lint and asset/signature checks PASS. Actual SAF/P2P boundaries remain NOT RUN in S04-D01/D02; this acceptance gate is incomplete.
 - [x] S04.5 Reviewed source/test/asset/contract diff and documented compatibility, recovery, complete declared matrix and exact target procedures.
 - [ ] S04.6 Local evidence recorded; DEFERRED_TESTS, never DONE until required native acceptance passes.
-- [ ] S04 delivery: fresh debug/test APKs identified; complete the separately authorized reviewed Git commit/push and report results.
+- [x] S04 delivery: fresh debug/test APKs identified; reviewed required repairs/assets/tests/docs committed/pushed to verified origin/main; remote runtime commit identity confirmed. Delivery does not close native acceptance.
 
 **2026-10-07 initial S04 slice:** extracted the existing production storage-scope function unchanged, then ran `StorageAccessPolicyTest`: 5 tests/4 failures (relative/backslash bypass, reserved parent disclosure, unsafe/foreign/internal paths and unknown principals). Implemented shared canonical path parsing, segment-safe scope comparison, trusted-session-only role lookup, session-scoped workspace identity (no display-name authority), consistent SAF resolver normalization, listing filtering and explicit content/download/preview scope checks. Share download now uses canonical segment containment instead of raw string prefix.
 
@@ -130,6 +131,8 @@ User requested the remaining S04 implementation, a new test APK and pushing requ
 - No device/AVD is available. `connectedDebugAndroidTest` failed with `DeviceException: No connected devices!`; actual SAF/provider/grant/mutation/ZIP/Android P2P scenarios remain NOT RUN. Ledger S04-D01/D02 now has the complete [APK procedure](APK_VERIFICATION_S04.md), including use of the real hook/transport fixture without HTTP fallback. S02/S03 rows remain open.
 - Reviewed actual scope/forwarding/share integration and earlier S01–S03 dependency changes; durable regression tests use production code. Final staging/secrets/remote review and Git publication are next. User authorized publication to the existing verified origin; no live deployment.
 - **Disposition:** S04 DEFERRED_TESTS under the standing exception, not DONE or production-approved. S05 remains PENDING, unstarted. Historical ACTIVE statements above describe earlier checkpoints.
+
+**2026-10-07T07:10:05+0530 delivery:** committed required preserved S01–S04 repairs, tests, embedded assets and workflow/evidence as `d81496cf72c2130dc6f149725d2a3f2b732df77a` (`fix: enforce node authorization and protected sharing`). `git push origin main` PASS; `git ls-remote --heads origin main` returned the identical hash. No runtime/source changes after final checks; only this publication handoff follows. Private local agent state was preserved outside the commit; generated APKs remain available at their recorded local paths. Fresh APK signatures/source-set/asset hashes are unchanged. No live deployment or Android-runtime pass.
 
 ## S00 checklist
 
