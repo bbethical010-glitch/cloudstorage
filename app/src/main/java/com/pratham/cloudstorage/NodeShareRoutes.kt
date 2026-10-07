@@ -1,0 +1,203 @@
+package com.pratham.cloudstorage
+
+import android.content.SharedPreferences
+import io.ktor.http.*
+import io.ktor.server.application.*
+import io.ktor.server.request.*
+import io.ktor.server.response.*
+import io.ktor.server.routing.*
+import java.io.InputStream
+import java.io.OutputStream
+import kotlinx.coroutines.CancellationException
+import io.ktor.utils.io.jvm.javaio.toInputStream
+
+/** Only storage I/O is abstracted; all public authorization/password/HTTP behavior is production code. */
+interface ShareStorage {
+    data class Entry(val name: String, val path: String, val isDirectory: Boolean, val size: Long, val lastModified: Long)
+    interface PendingUpload {
+        val output: OutputStream
+        fun commit(): Boolean
+        fun abort()
+    }
+    fun entry(path: CanonicalStoragePath): Entry?
+    fun children(path: CanonicalStoragePath): List<Entry>
+    fun input(path: CanonicalStoragePath): InputStream?
+    fun stage(parent: CanonicalStoragePath, name: String): PendingUpload?
+}
+
+fun Route.nodeShareRoutes(
+    prefs: SharedPreferences,
+    shares: PublicShareAccess,
+    storage: ShareStorage,
+    shareUrl: (ApplicationCall, String) -> String
+) {
+    fun ApplicationCall.principal(): PublicShareAccess.Principal? =
+        (NodeSecurity.sessionStatus(prefs, nodeSessionToken()) as? NodeSecurity.SessionStatus.Valid)?.record?.let(PublicShareAccess.Principal::fromSession)
+    suspend fun ApplicationCall.body(): com.google.gson.JsonObject {
+        val text = receiveText()
+        require(text.length <= 16_384)
+        val json = strictAuthorizationJson(text)
+        require(json.isJsonObject)
+        val obj = json.asJsonObject
+        for (field in listOf("path", "permission", "password")) obj[field]?.let { require(it.isJsonPrimitive && it.asJsonPrimitive.isString) }
+        obj["passwordProtected"]?.let { require(it.isJsonPrimitive && it.asJsonPrimitive.isBoolean) }
+        obj["expiresInHours"]?.let {
+            require(it.isJsonPrimitive && it.asJsonPrimitive.isNumber)
+            val value = it.asBigDecimal
+            require(value.stripTrailingZeros().scale() <= 0 && value >= java.math.BigDecimal.ONE && value <= java.math.BigDecimal(720))
+        }
+        return obj
+    }
+    suspend fun ApplicationCall.denied(result: PublicShareAccess.Result.Denied) {
+        result.retryAfterSeconds?.let { response.header("Retry-After", it.toString()) }
+        respond(HttpStatusCode.fromValue(result.error.httpStatus), mapOf("error" to result.error.name))
+    }
+    suspend fun ApplicationCall.action(block: suspend () -> Unit) {
+        response.header("Cache-Control", "no-store")
+        response.header("Referrer-Policy", "no-referrer")
+        try { block() }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: StorageDeniedException) { respond(HttpStatusCode.Forbidden, mapOf("error" to "SHARE_PATH_OUT_OF_SCOPE")) }
+        catch (_: IllegalArgumentException) { respond(HttpStatusCode.BadRequest, mapOf("error" to "INVALID_SHARE_REQUEST")) }
+        catch (_: java.io.IOException) { respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "SHARE_STORAGE_UNAVAILABLE")) }
+        catch (_: SecurityException) { respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "SHARE_STORAGE_UNAVAILABLE")) }
+    }
+    fun ApplicationCall.grant(): String? {
+        val headers = request.headers.getAll("X-Share-Access").orEmpty()
+        val query = request.queryParameters.getAll("shareAccess").orEmpty()
+        require(headers.size <= 1 && query.size <= 1)
+        if (headers.isNotEmpty() && query.isNotEmpty()) require(headers.single() == query.single())
+        return headers.singleOrNull() ?: query.singleOrNull()
+    }
+    fun payload(share: PublicShareAccess.Share): Map<String, Any> = mapOf(
+        "token" to share.token, "path" to share.path.relative, "isDirectory" to share.isDirectory,
+        "permission" to share.permission.name, "passwordProtected" to share.passwordProtected,
+        "createdAt" to share.createdAt, "expiresAt" to share.expiresAt
+    )
+    suspend fun ApplicationCall.access(operation: PublicShareAccess.Operation, requested: String? = request.queryParameters["path"]): PublicShareAccess.Access? {
+        require(request.queryParameters.getAll("path").orEmpty().size <= 1)
+        return when (val result = shares.authorize(parameters["token"].orEmpty(), operation, requested, grant())) {
+            is PublicShareAccess.Result.Allowed -> result.value
+            is PublicShareAccess.Result.Denied -> { denied(result); null }
+        }
+    }
+    post("/shares") {
+        call.action {
+            if (call.principal() == null) return@action call.respond(HttpStatusCode.Unauthorized)
+            val body = call.body()
+            val path = CanonicalStoragePath.parse(body["path"]?.asString ?: throw IllegalArgumentException())
+            val entry = storage.entry(path) ?: return@action call.respond(HttpStatusCode.NotFound, mapOf("error" to "SHARE_PATH_NOT_FOUND"))
+            val permission = when (body["permission"]?.asString?.uppercase(java.util.Locale.ROOT) ?: "READ_ONLY") {
+                "READ_ONLY" -> PublicShareAccess.Permission.READ_ONLY
+                "READ_WRITE" -> PublicShareAccess.Permission.READ_WRITE
+                else -> throw IllegalArgumentException()
+            }
+            val protected = body["passwordProtected"]?.asBoolean ?: body.has("password")
+            val result = shares.managementTransaction {
+                NodeSecurity.withSession(prefs, call.nodeSessionToken()) { session ->
+                    shares.create(PublicShareAccess.Principal.fromSession(session), path, entry.isDirectory, permission, body["expiresInHours"]?.asInt ?: 24, protected, body["password"]?.asString)
+                }
+            } ?: return@action call.respond(HttpStatusCode.Unauthorized)
+            when (result) {
+                is PublicShareAccess.Result.Allowed -> call.respond(payload(result.value) + ("shareUrl" to shareUrl(call, result.value.token)))
+                is PublicShareAccess.Result.Denied -> call.denied(result)
+            }
+        }
+    }
+    get("/shares") {
+        call.action {
+            val result = shares.managementTransaction {
+                NodeSecurity.withSession(prefs, call.nodeSessionToken()) { shares.list(PublicShareAccess.Principal.fromSession(it)) }
+            } ?: return@action call.respond(HttpStatusCode.Unauthorized)
+            when (result) {
+                is PublicShareAccess.Result.Allowed -> call.respond(mapOf("shares" to result.value.map { payload(it) + ("shareUrl" to shareUrl(call, it.token)) }))
+                is PublicShareAccess.Result.Denied -> call.denied(result)
+            }
+        }
+    }
+    delete("/shares/{token}") {
+        call.action {
+            val result = shares.managementTransaction {
+                NodeSecurity.withSession(prefs, call.nodeSessionToken()) { shares.revoke(PublicShareAccess.Principal.fromSession(it), call.parameters["token"].orEmpty()) }
+            } ?: return@action call.respond(HttpStatusCode.Unauthorized)
+            when (result) {
+                is PublicShareAccess.Result.Allowed -> call.respond(mapOf("revoked" to result.value))
+                is PublicShareAccess.Result.Denied -> call.denied(result)
+            }
+        }
+    }
+    post("/share/{token}/unlock") {
+        call.action {
+            val password = call.body()["password"]?.asString.orEmpty()
+            when (val result = shares.unlock(call.parameters["token"].orEmpty(), password)) {
+                is PublicShareAccess.Result.Allowed -> call.respond(mapOf("accessToken" to result.value.accessToken, "expiresAt" to result.value.expiresAt))
+                is PublicShareAccess.Result.Denied -> call.denied(result)
+            }
+        }
+    }
+    get("/share/{token}/files") {
+        call.action {
+            val access = call.access(PublicShareAccess.Operation.LIST) ?: return@action
+            val target = storage.entry(access.path) ?: return@action call.respond(HttpStatusCode.NotFound)
+            val entries = if (target.isDirectory) storage.children(access.path) else listOf(target)
+            val visible = entries.filter { shares.canReadChild(access.share.token, it.path, call.grant()) }
+            call.access(PublicShareAccess.Operation.LIST, access.path.relative) ?: return@action
+            call.respond(mapOf("path" to access.path.relative, "permission" to access.share.permission.name, "isDirectory" to target.isDirectory,
+                "items" to visible.map { mapOf("name" to it.name, "path" to it.path, "isDirectory" to it.isDirectory, "size" to it.size, "lastModified" to it.lastModified) }))
+        }
+    }
+    get("/share/{token}/download") {
+        call.action {
+            val access = call.access(PublicShareAccess.Operation.DOWNLOAD) ?: return@action
+            val target = storage.entry(access.path) ?: return@action call.respond(HttpStatusCode.NotFound)
+            if (target.isDirectory) return@action call.respond(HttpStatusCode.BadRequest, mapOf("error" to "SHARE_DOWNLOAD_REQUIRES_FILE"))
+            val input = storage.input(access.path) ?: return@action call.respond(HttpStatusCode.ServiceUnavailable)
+            val safeName = target.name.replace(Regex("[\r\n\"\\\\]"), "_")
+            call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"$safeName\"")
+            call.respondOutputStream(ContentType.Application.OctetStream) {
+                input.use { source ->
+                    AuthorizedStorageIo.copy(source, this, access.path.relative, { path ->
+                        shares.authorize(access.share.token, PublicShareAccess.Operation.DOWNLOAD, path, call.grant()) is PublicShareAccess.Result.Allowed
+                    })
+                }
+            }
+        }
+    }
+    post("/share/{token}/upload") {
+        call.action {
+            val listing = call.access(PublicShareAccess.Operation.LIST) ?: return@action
+            require(call.request.queryParameters.getAll("filename").orEmpty().size == 1)
+            val name = call.request.queryParameters["filename"]!!
+            val destination = listing.path.child(name)
+            val access = call.access(PublicShareAccess.Operation.UPLOAD, destination.relative) ?: return@action
+            if (storage.entry(listing.path)?.isDirectory != true) return@action call.respond(HttpStatusCode.BadRequest)
+            if (storage.entry(destination) != null) return@action call.respond(HttpStatusCode.Conflict, mapOf("error" to "SHARE_FILE_EXISTS"))
+            val max = 25L * 1024L * 1024L
+            val declared = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+            if (declared != null && (declared < 0 || declared > max)) return@action call.respond(HttpStatusCode.PayloadTooLarge)
+            val staged = storage.stage(listing.path, name) ?: return@action call.respond(HttpStatusCode.ServiceUnavailable)
+            var committed = false
+            var count = 0L
+            try {
+                call.receiveChannel().toInputStream().use { input -> staged.output.use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        if (shares.authorize(access.share.token, PublicShareAccess.Operation.UPLOAD, destination.relative, call.grant()) !is PublicShareAccess.Result.Allowed) throw StorageDeniedException()
+                        val read = input.read(buffer)
+                        if (shares.authorize(access.share.token, PublicShareAccess.Operation.UPLOAD, destination.relative, call.grant()) !is PublicShareAccess.Result.Allowed) throw StorageDeniedException()
+                        if (read < 0) break
+                        count += read
+                        if (count > max) { call.respond(HttpStatusCode.PayloadTooLarge); return@action }
+                        output.write(buffer, 0, read)
+                    }
+                    output.flush()
+                } }
+                if (declared != null && declared != count) throw java.io.IOException("Incomplete upload")
+                if (shares.authorize(access.share.token, PublicShareAccess.Operation.UPLOAD, destination.relative, call.grant()) !is PublicShareAccess.Result.Allowed) throw StorageDeniedException()
+                committed = staged.commit()
+                if (!committed) throw java.io.IOException("Unable to commit upload")
+                call.respond(mapOf("success" to true, "bytesWritten" to count))
+            } finally { if (!committed) staged.abort() }
+        }
+    }
+}

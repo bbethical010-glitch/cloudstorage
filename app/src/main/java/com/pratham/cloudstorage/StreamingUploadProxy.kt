@@ -54,8 +54,17 @@ class StreamingUploadProxySession(
     private val onProgress: (Long) -> Unit = {},
     private val onResponse: suspend (status: Int, headers: Map<String, String>, body: ByteArray) -> Unit,
     private val onFailure: suspend (Throwable) -> Unit,
-    private val onSignal: ((type: Int, payload: ByteArray) -> Unit)? = null
+    private val onSignal: ((type: Int, payload: ByteArray) -> Unit)? = null,
+    private val log: (String, String) -> Unit = { level, message ->
+        when (level) {
+            "ERROR" -> Log.e(STREAMING_PROXY_TAG, message)
+            "WARN" -> Log.w(STREAMING_PROXY_TAG, message)
+            else -> Log.i(STREAMING_PROXY_TAG, message)
+        }
+    }
 ) {
+    private val targetUrl = LocalForwardingPolicy.url(path, query)
+    private val forwardedHeaders = LocalForwardingPolicy.headers(headers)
     private val writeLock = Any()
     private var bytesReceived = 0L
     private var state = UploadState.RECEIVING
@@ -63,7 +72,7 @@ class StreamingUploadProxySession(
     private var fileOutput = java.io.FileOutputStream(tempFile)
 
     init {
-        Log.i(STREAMING_PROXY_TAG, "Session initialized. Buffering to ${tempFile.absolutePath}")
+        log("INFO", "Scoped upload buffer initialized")
     }
 
     fun handlePacket(type: Int, sequence: Long, payload: ByteArray) {
@@ -72,7 +81,7 @@ class StreamingUploadProxySession(
 
             if (sequence != nextExpectedSeq) {
                 val errorMsg = "Sequence mismatch: expected $nextExpectedSeq, got $sequence"
-                Log.e(STREAMING_PROXY_TAG, errorMsg)
+                log("ERROR", errorMsg)
                 fail(errorMsg)
                 return
             }
@@ -95,7 +104,7 @@ class StreamingUploadProxySession(
                 }
                 MSG_TYPE_START -> { /* Ignore duplicate START */ }
                 else -> {
-                    Log.w(STREAMING_PROXY_TAG, "Unexpected packet type: $type")
+                    log("WARN", "Unexpected packet type: $type")
                 }
             }
         }
@@ -107,31 +116,24 @@ class StreamingUploadProxySession(
             bytesReceived += chunk.size
             onProgress(bytesReceived)
         } catch (e: Exception) {
-            Log.e(STREAMING_PROXY_TAG, "File write failed", e)
-            fail("File write failed: ${e.message}")
+            log("ERROR", "Upload buffer write failed (${e::class.simpleName})")
+            fail("UPLOAD_BUFFER_WRITE_FAILED")
         }
     }
 
     fun finish() {
-        Log.i(STREAMING_PROXY_TAG, "All chunks received ($bytesReceived bytes). Starting extraction...")
+        log("INFO", "All chunks received ($bytesReceived bytes). Starting extraction...")
         state = UploadState.FINALIZING
         try {
             fileOutput.close()
         } catch (_: Exception) {}
-
-        val querySuffix = if (query.isNotBlank()) "?$query" else ""
-        val targetUrl = "http://127.0.0.1:$DEFAULT_PORT$path$querySuffix"
 
         scope.launch(Dispatchers.IO) {
             try {
                 localClient.prepareRequest(targetUrl) {
                     val methodStr = this@StreamingUploadProxySession.method
                     this.method = HttpMethod.parse(methodStr)
-                    this@StreamingUploadProxySession.headers.forEach { (key, value) ->
-                        if (!key.equals("Host", true) && !key.equals("Content-Length", true)) {
-                            header(key, value.replace(Regex("[^\t\u0020-\u007E]"), " "))
-                        }
-                    }
+                    forwardedHeaders.forEach { (key, value) -> header(key, value) }
 
                     val contentType = this@StreamingUploadProxySession.headers.entries
                         .firstOrNull { it.key.equals("Content-Type", true) }
@@ -166,7 +168,7 @@ class StreamingUploadProxySession(
                     val responseText = String(responseBody, Charsets.UTF_8)
 
                     if (responseText.contains("\"status\":\"extracting\"")) {
-                        Log.i(STREAMING_PROXY_TAG, "Server acknowledged receipt, extraction starting in background...")
+                        log("INFO", "Server acknowledged receipt, extraction starting in background...")
                         synchronized(writeLock) {
                             state = UploadState.EXTRACTING
                         }
@@ -178,24 +180,24 @@ class StreamingUploadProxySession(
                                 try {
                                     val event = ServerService.extractionEvents.first { it.batchId == batchId }
                                     if (event.success) {
-                                        Log.i(STREAMING_PROXY_TAG, "Background extraction completed for $batchId")
+                                        log("INFO", "Background extraction completed")
                                         synchronized(writeLock) { state = UploadState.COMPLETE }
                                         val finalBody = "{\"success\":true,\"status\":\"complete\",\"batchId\":\"$batchId\"}".toByteArray()
                                         onResponse(200, emptyMap(), finalBody)
                                         onSignal?.invoke(MSG_TYPE_ACK, finalBody)
                                     } else {
-                                        Log.e(STREAMING_PROXY_TAG, "Background extraction failed for $batchId: ${event.error}")
-                                        fail("Extraction failure: ${event.error ?: "Unknown error"}")
+                                        log("ERROR", "Background extraction failed")
+                                        fail("UPLOAD_EXTRACTION_FAILED")
                                     }
                                 } catch (e: Exception) {
-                                    Log.e(STREAMING_PROXY_TAG, "Error waiting for extraction event", e)
-                                    fail("Extraction event error: ${e.message}")
+                                    log("ERROR", "Extraction event unavailable (${e::class.simpleName})")
+                                    fail("UPLOAD_EXTRACTION_UNAVAILABLE")
                                 }
                             }
                         }
  else {
                             // Fallback if batchId is missing - complete immediately
-                            Log.w(STREAMING_PROXY_TAG, "Missing batchId in extraction response, completing immediately")
+                            log("WARN", "Missing batchId in extraction response, completing immediately")
                             synchronized(writeLock) { state = UploadState.COMPLETE }
                             onResponse(statement.status.value, responseHeaders, responseBody)
                             onSignal?.invoke(MSG_TYPE_ACK, responseBody)
@@ -209,8 +211,8 @@ class StreamingUploadProxySession(
                     }
                 }
             } catch (error: Throwable) {
-                Log.e(STREAMING_PROXY_TAG, "Extraction request failed", error)
-                fail("Extraction failure: ${error.message}")
+                log("ERROR", "Upload forwarding failed (${error::class.simpleName})")
+                fail("UPLOAD_FORWARDING_FAILED")
             } finally {
                 cleanup()
             }
@@ -244,7 +246,7 @@ class StreamingUploadProxySession(
             try { fileOutput.close() } catch (_: Exception) {}
             if (tempFile.exists()) {
                 tempFile.delete()
-                Log.i(STREAMING_PROXY_TAG, "Cleaned up temp file: ${tempFile.name}")
+                log("INFO", "Scoped upload buffer removed")
             }
         }
     }

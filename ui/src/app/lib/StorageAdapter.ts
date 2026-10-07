@@ -49,7 +49,6 @@ export const StorageAdapter = {
         path,
         endpoint,
         nodeId: getNodeIdFromHash(),
-        token: getAuthToken(),
         currentFolder: path
     });
 

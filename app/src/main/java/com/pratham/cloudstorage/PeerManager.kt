@@ -75,7 +75,8 @@ data class ActivityEvent(
     val fileName: String,    // Primary file/folder name affected
     val actor: String,       // Display name of the user who performed the action
     val timestamp: Long = System.currentTimeMillis(),
-    val details: String = "" // Optional extra info (e.g., "renamed to X", "3 items")
+    val details: String = "", // Optional extra info (e.g., "renamed to X", "3 items")
+    val authorizationPaths: List<String>? = null // null = unknown/legacy scope, owner-only
 )
 
 /**

@@ -43,6 +43,7 @@ import io.ktor.server.routing.options
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
+import io.ktor.server.routing.Route
 import io.ktor.server.request.path
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.request.receiveText
@@ -62,6 +63,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.newSingleThreadContext
 import io.ktor.server.plugins.contentnegotiation.*
 import io.ktor.server.plugins.statuspages.StatusPages
@@ -150,19 +155,20 @@ class ServerService : Service() {
     private val manifestMutex = Mutex()
     private val fileOpMutex = Mutex()
 
-    data class MediaToken(val path: String, val expiresAt: Long)
-    private val mediaTokens = java.util.concurrent.ConcurrentHashMap<String, MediaToken>()
+    private val mediaTokens = java.util.concurrent.ConcurrentHashMap<String, SessionMediaToken>()
 
-    private var server: ApplicationEngine? = null
+    private val serverLifecycleLock = Any()
+    @Volatile private var server: ApplicationEngine? = null
     private var relayTunnelClient: RelayTunnelClient? = null
     private var uploadNotificationManager: UploadNotificationManager? = null
-    private val scope = CoroutineScope(Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val extractionDispatcher = newSingleThreadContext("ExtractionWorker")
     private val extractionScope = CoroutineScope(extractionDispatcher + SupervisorJob())
     private val authAttempts = ConcurrentHashMap<String, ArrayDeque<Long>>()
     private val archiveChunks = ConcurrentHashMap<String, MutableList<Pair<Int, ByteArray>>>()
     private val archiveChunkTimestamps = ConcurrentHashMap<String, Long>()
     private val initializedUploads = ConcurrentHashMap.newKeySet<String>()
+    private val archiveBindings = ConcurrentHashMap<String, StorageWorkBinding>()
 
     // Resumable upload sessions map (uploadId -> UploadSession)
     data class UploadSession(
@@ -173,23 +179,12 @@ class ServerService : Service() {
         val chunkSize: Long,
         val targetPath: String,
         val partialUri: String,
+        val binding: StorageWorkBinding,
         val completedChunks: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>(),
         val createdAt: Long = System.currentTimeMillis()
     )
 
     private val resumableUploads = ConcurrentHashMap<String, UploadSession>()
-
-    // Share token for path-scoped public links
-    data class ShareToken(
-        val token: String,
-        val path: String,
-        val permission: String, // "READ_ONLY" | "READ_WRITE"
-        val expiresAt: Long,
-        val createdAt: Long = System.currentTimeMillis(),
-        var accessCount: Int = 0
-    )
-
-    private val shareTokens = ConcurrentHashMap<String, ShareToken>()
 
     private fun isAuthAttemptAllowed(call: io.ktor.server.application.ApplicationCall): Boolean {
         val forwarded = call.request.headers["X-Forwarded-For"]
@@ -230,6 +225,7 @@ class ServerService : Service() {
             if (now - timestamp > 1800_000L) { // 30 mins TTL
                 archiveChunks.remove(batchId)
                 archiveChunkTimestamps.remove(batchId)
+                archiveBindings.remove(batchId)
             }
         }
     }
@@ -242,10 +238,11 @@ class ServerService : Service() {
 
         // Background cleanup for stale resumable uploads older than 24 hours
         scope.launch(Dispatchers.IO) {
-            while (true) {
+            while (isActive) {
                 try {
                     kotlinx.coroutines.delay(5 * 60 * 1000L) // 5 minutes
                     val now = System.currentTimeMillis()
+                    cleanExpiredArchiveChunks()
                     val stale = resumableUploads.values.filter { session ->
                         (now - session.createdAt) > (24L * 60L * 60L * 1000L) && session.completedChunks.size < session.totalChunks
                     }
@@ -259,13 +256,8 @@ class ServerService : Service() {
                         }
                     }
 
-                    // Cleanup expired share tokens older than now
-                    try {
-                        val removed = shareTokens.entries.removeIf { (_, token) -> token.expiresAt <= now }
-                        if (removed) Log.d("SharesCleanup", "Expired share tokens removed")
-                    } catch (e: Exception) {
-                        Log.w("SharesCleanup", "Cleanup error", e)
-                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (e: Exception) {
                     Log.w("ResumableCleanup", "Cleanup loop error", e)
                 }
@@ -328,11 +320,6 @@ class ServerService : Service() {
          */
         val activityHistory = ActivityRingBuffer(50)
 
-        private const val SESSION_TTL_MS = 24L * 60L * 60L * 1000L
-        private val inviteRecords = java.util.concurrent.ConcurrentHashMap<String, InviteRecord>()
-        private val sessionRecords = java.util.concurrent.ConcurrentHashMap<String, SessionRecord>()
-        private val inviteRandom = java.security.SecureRandom()
-        private val inviteAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".toCharArray()
         private val gson = com.google.gson.Gson()
 
         sealed class SessionStatus {
@@ -341,128 +328,70 @@ class ServerService : Service() {
             object Invalid : SessionStatus()
         }
 
-        fun loadSessionsFromPrefs(context: Context) {
+        private fun inviteRecord(invite: SecurityInvite): InviteRecord = InviteRecord(
+            code = invite.code,
+            role = invite.role,
+            createdAt = invite.createdAt,
+            expiresAt = invite.expiresAt,
+            redemptionLimit = invite.redemptionLimit,
+            redemptionCount = invite.redemptionCount
+        )
+
+        fun createInvite(role: VaultRole, context: Context, expiryHours: Int = 24): InviteRecord {
             val prefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
-            val json = prefs.getString("role_sessions", null)
-            if (!json.isNullOrBlank()) {
-                try {
-                    val type = object : com.google.gson.reflect.TypeToken<Map<String, SessionRecord>>() {}.type
-                    val map: Map<String, SessionRecord> = gson.fromJson(json, type) ?: emptyMap()
-                    
-                    val now = System.currentTimeMillis()
-                    map.forEach { (tokenHash, record) ->
-                        if (record.expiresAt > now) {
-                            sessionRecords[tokenHash] = record
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.e("ServerService", "Failed to load sessions: ${e.message}")
-                }
-            }
+            return inviteRecord(NodeSecurity.createInvite(prefs, role.roleName, expiryHours))
         }
 
-        private fun saveSessionsToPrefs(context: Context) {
+        fun listActiveInvites(context: Context): List<InviteRecord> {
             val prefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
-            try {
-                prefs.edit().putString("role_sessions", gson.toJson(sessionRecords)).apply()
-            } catch (e: Exception) {
-                Log.e("ServerService", "Failed to save sessions: ${e.message}")
-            }
+            return NodeSecurity.listInvites(prefs).map(::inviteRecord).sortedByDescending { it.createdAt }
         }
 
-        fun createInvite(role: VaultRole, expiryHours: Int = 24): InviteRecord {
-            cleanupInvites()
-            var code: String
-            do {
-                code = buildString {
-                    repeat(16) {
-                        append(inviteAlphabet[inviteRandom.nextInt(inviteAlphabet.size)])
-                    }
-                }
-            } while (inviteRecords.containsKey(code))
-
-            val now = System.currentTimeMillis()
-            val redemptionLimit = when (role) {
-                VaultRole.Manager, VaultRole.Owner -> 1
-                else -> Int.MAX_VALUE
-            }
-            val record = InviteRecord(
-                code = code,
-                role = role.roleName,
-                createdAt = now,
-                expiresAt = now + expiryHours.coerceAtLeast(1) * 60L * 60L * 1000L,
-                redemptionLimit = redemptionLimit
-            )
-            inviteRecords[code] = record
-            return record
-        }
-
-        fun listActiveInvites(): List<InviteRecord> {
-            cleanupInvites()
-            return inviteRecords.values.sortedByDescending { it.createdAt }
-        }
-
-        fun revokeInvite(code: String): Boolean = inviteRecords.remove(code) != null
-
-        private fun cleanupInvites() {
-            val now = System.currentTimeMillis()
-            inviteRecords.entries.removeIf { (_, invite) ->
-                invite.expiresAt <= now
-            }
-        }
-
-        private fun newSessionToken(): String {
-            val bytes = ByteArray(32)
-            inviteRandom.nextBytes(bytes)
-            return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
-        }
+        fun revokeInvite(context: Context, code: String): Boolean = NodeSecurity.revokeInvite(
+            context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE), code
+        )
 
         /**
          * Emit an activity event to both the shared flow and the ring buffer.
          */
-        fun emitActivity(action: String, fileName: String, actor: String, details: String = "") {
-            val event = ActivityEvent(action = action, fileName = fileName, actor = actor, details = details)
+        fun emitActivity(action: String, fileName: String, actor: String, details: String = "", authorizationPaths: List<String>? = null) {
+            val event = ActivityEvent(action = action, fileName = fileName, actor = actor, details = details, authorizationPaths = authorizationPaths)
             activityHistory.add(event)
             activityEventsFlow.tryEmit(event)
         }
 
         fun issueRoleSession(role: VaultRole, displayName: String = "Guest", existingToken: String? = null, context: Context): String {
-            val token = existingToken ?: newSessionToken()
-            val now = System.currentTimeMillis()
-            val tokenHash = NodeSecurity.hashToken(token)
-            sessionRecords[tokenHash] = SessionRecord(
-                tokenHash = tokenHash,
-                role = role.roleName,
-                createdAt = now,
-                expiresAt = now + SESSION_TTL_MS,
-                displayName = displayName.ifBlank { role.roleName.lowercase() }
-            )
-            saveSessionsToPrefs(context)
-            return token
+            val prefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+            return NodeSecurity.issueRoleSessionForContext(prefs, role.roleName, displayName.ifBlank { role.roleName.lowercase() }, existingToken)
         }
 
         fun checkRoleSession(token: String?, context: Context): SessionStatus {
-            if (token.isNullOrBlank()) return SessionStatus.Invalid
-            val tokenHash = NodeSecurity.hashToken(token)
-            val record = sessionRecords[tokenHash] ?: return SessionStatus.Invalid
-            if (record.expiresAt <= System.currentTimeMillis()) {
-                sessionRecords.remove(tokenHash)
-                saveSessionsToPrefs(context)
-                return SessionStatus.Expired
+            val prefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+            return when (val status = NodeSecurity.sessionStatus(prefs, token)) {
+                is NodeSecurity.SessionStatus.Valid -> SessionStatus.Valid(
+                    SessionRecord(status.record.tokenHash, status.record.role, status.record.createdAt, status.record.expiresAt, status.record.displayName)
+                )
+                NodeSecurity.SessionStatus.Expired -> SessionStatus.Expired
+                NodeSecurity.SessionStatus.Invalid -> SessionStatus.Invalid
             }
-            return SessionStatus.Valid(record)
         }
+
     }
 
     private val activeSanitizationMap = java.util.concurrent.ConcurrentHashMap<String, String>()
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        loadSessionsFromPrefs(this)
         when (intent?.action) {
             ACTION_START_SERVER -> {
+                val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+                val ownerGeneration = NodeSecurity.ownerGeneration(authPrefs)
+                if (ownerGeneration == null) {
+                    Log.w("ServerService", "Cannot start node before local owner setup")
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 val uri = intent.getStringExtra(EXTRA_URI)?.let(Uri::parse)
-                val shareCode = intent.getStringExtra(EXTRA_SHARE_CODE).orEmpty()
+                val shareCode = runCatching { NodeIdentity.getOrCreate(this).nodeId }.getOrNull().orEmpty()
                 val relayBaseUrl = intent.getStringExtra(EXTRA_RELAY_BASE_URL).orEmpty()
-                val consolePassword = intent.getStringExtra(EXTRA_CONSOLE_PASSWORD)
 
                 // Fix 3: Guard against missing or revoked URI
                 if (uri == null) {
@@ -486,7 +415,7 @@ class ServerService : Service() {
                         it.uri == uri && it.isReadPermission && it.isWritePermission
                     }
                     if (!hasPermission) {
-                        Log.e("ServerService", "URI permission revoked for $uri")
+                         Log.e("ServerService", "URI permission revoked")
                         createNotificationChannel()
                         val fallbackNotification = NotificationCompat.Builder(this, CHANNEL_ID)
                             .setSmallIcon(android.R.drawable.stat_sys_upload)
@@ -502,7 +431,7 @@ class ServerService : Service() {
                         return START_NOT_STICKY
                     }
                 } catch (e: Exception) {
-                    Log.e("ServerService", "Invalid URI: $uri", e)
+                    Log.e("ServerService", "Invalid storage URI (${e.javaClass.simpleName})")
                     createNotificationChannel()
                     val fallbackNotification = NotificationCompat.Builder(this, CHANNEL_ID)
                         .setSmallIcon(android.R.drawable.stat_sys_upload)
@@ -518,7 +447,17 @@ class ServerService : Service() {
                     return START_NOT_STICKY
                 }
 
-                startForegroundNode(uri, shareCode, relayBaseUrl, consolePassword)
+                if (shareCode.isBlank()) {
+                    Log.e("ServerService", "Cannot start node: secure relay identity unavailable")
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                if (!NodeSecurity.withOwnerGeneration(authPrefs, ownerGeneration) {
+                        startForegroundNode(uri, shareCode, relayBaseUrl, ownerGeneration)
+                    }) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
             }
 
             ACTION_STOP_SERVER -> stopServer()
@@ -526,7 +465,7 @@ class ServerService : Service() {
         return START_STICKY
     }
 
-    private fun startForegroundNode(rootUri: Uri, shareCode: String, relayBaseUrl: String, consolePassword: String?) {
+    private fun startForegroundNode(rootUri: Uri, shareCode: String, relayBaseUrl: String, ownerGeneration: String) {
         DebugEventLogger.log("START_FOREGROUND_NODE")
         createNotificationChannel()
 
@@ -553,7 +492,7 @@ class ServerService : Service() {
         } else {
             startForeground(1, notification)
         }
-        startKtorServer(rootUri, shareCode, relayBaseUrl, consolePassword)
+        startKtorServer(rootUri, ownerGeneration)
         DebugEventLogger.log("START_RELAY_TUNNEL")
         startRelayTunnel(relayBaseUrl, shareCode, rootUri)
 
@@ -569,7 +508,7 @@ class ServerService : Service() {
                         "actor" to event.actor,
                         "timestamp" to event.timestamp,
                         "details" to event.details
-                    )
+                    ), roles = setOf("OWNER", "MANAGER"), paths = event.authorizationPaths
                 )
             }
         }
@@ -587,12 +526,12 @@ class ServerService : Service() {
         }
     }
 
-    private fun startKtorServer(rootUri: Uri, shareCode: String, relayBaseUrl: String, consolePassword: String?) {
+    private fun startKtorServer(rootUri: Uri, ownerGeneration: String) {
         if (server != null) return
 
         UploadNotificationManager.updateNodeStatus(NodeStatus.STARTING)
         scope.launch {
-            server = embeddedServer(Netty, host = "127.0.0.1", port = DEFAULT_PORT, configure = {
+            val candidateServer = embeddedServer(Netty, host = "127.0.0.1", port = DEFAULT_PORT, configure = {
                 // Request read timeout — time to read the full request body
                 // Set to -1 to disable timeout for large archive uploads
                 requestReadTimeoutSeconds = -1
@@ -608,6 +547,7 @@ class ServerService : Service() {
                     allowHost("127.0.0.1", schemes = listOf("http"))
                     allowHeader(HttpHeaders.ContentType)
                     allowHeader("X-Session-Token")
+                    allowHeader("X-Share-Access")
                     allowHeader("Authorization")
                     allowHeader("X-Requested-With")
                     allowHeader("X-Node-Id")
@@ -632,15 +572,11 @@ class ServerService : Service() {
  
                 install(StatusPages) {
                     exception<Throwable> { call, cause ->
-                        android.util.Log.e("Ktor", "Unhandled exception: ${cause::class.simpleName}", cause)
+                        if (cause is CancellationException) throw cause
+                        android.util.Log.e("Ktor", "Unhandled request failure (${cause::class.simpleName})")
                         call.respond(
                             HttpStatusCode.InternalServerError,
-                            mapOf(
-                                "success" to false,
-                                "error" to (cause::class.simpleName ?: "UnknownError"),
-                                "message" to (cause.message ?: "An unexpected error occurred"),
-                                "path" to call.request.uri
-                            )
+                            mapOf("success" to false, "error" to "REQUEST_FAILED")
                         )
                     }
                 }
@@ -657,15 +593,9 @@ class ServerService : Service() {
                         call.respond(HttpStatusCode.OK)
                     }
 
-                    fun io.ktor.server.application.ApplicationCall.extractSessionToken(): String? {
-                        val headerToken = request.headers["Authorization"]?.removePrefix("Bearer ")?.trim()
-                            ?: request.headers["X-Session-Token"]?.trim()
-                        return headerToken?.takeIf { it.isNotBlank() }
-                    }
+                    fun io.ktor.server.application.ApplicationCall.extractSessionToken(): String? = nodeSessionToken()
 
                     fun io.ktor.server.application.ApplicationCall.getSessionStatus(): SessionStatus {
-                        val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
-                        val accountExists = NodeSecurity.hasAccount(prefs)
                         val providedToken = extractSessionToken()
 
                         val roleStatus = checkRoleSession(providedToken, this@ServerService)
@@ -675,35 +605,7 @@ class ServerService : Service() {
                         } else if (roleStatus is SessionStatus.Expired) {
                             return roleStatus
                         }
-
-                        if (accountExists && NodeSecurity.isValidSessionToken(prefs, providedToken)) {
-                            val record = SessionRecord(
-                                tokenHash = NodeSecurity.hashToken(providedToken ?: ""),
-                                role = VaultRole.Owner.roleName,
-                                createdAt = System.currentTimeMillis(),
-                                expiresAt = System.currentTimeMillis() + 24L * 60L * 60L * 1000L,
-                                displayName = NodeSecurity.getStoredUsername(prefs) ?: "Owner"
-                            )
-                            response.header("X-Vault-Role", record.role)
-                            return SessionStatus.Valid(record)
-                        }
-
-                        // Emergency fallback for console password access - TODO: Remove before production deployment
-                        // This is a timing-attack-vulnerable comparison that exists solely for emergency access
-                        // Use constant-time comparison to prevent timing attacks
-                        if (!consolePassword.isNullOrBlank() && MessageDigest.isEqual((providedToken ?: "").toByteArray(), consolePassword.toByteArray())) {
-                            val record = SessionRecord(
-                                tokenHash = NodeSecurity.hashToken(providedToken ?: ""),
-                                role = VaultRole.Owner.roleName,
-                                createdAt = System.currentTimeMillis(),
-                                expiresAt = System.currentTimeMillis() + 24L * 60L * 60L * 1000L,
-                                displayName = "Owner"
-                            )
-                            response.header("X-Vault-Role", record.role)
-                            return SessionStatus.Valid(record)
-                        }
-
-                        // Fail closed until the mandatory node account exists.
+                        // Serving is disabled until a local owner has explicitly been established.
                         return SessionStatus.Invalid
                 }
 
@@ -713,11 +615,8 @@ class ServerService : Service() {
 
                     fun io.ktor.server.application.ApplicationCall.getCallerProfileId(): String {
                         val status = getSessionStatus()
-                        if (status is SessionStatus.Valid) {
-                            val raw = status.record.displayName
-                            return Regex("[^a-z0-9]").replace(raw.lowercase(), "_")
-                        }
-                        return "guest"
+                        if (status is SessionStatus.Valid) return StorageAccessPolicy.profileId(status.record.tokenHash)
+                        return ""
                     }
 
                     fun io.ktor.server.application.ApplicationCall.getCallerDisplayName(): String {
@@ -731,31 +630,19 @@ class ServerService : Service() {
                         val status = getSessionStatus()
                         if (status is SessionStatus.Valid) return status.record.role
 
-                        // Check X-Peer-Id header for connected peer role lookup
-                        val peerId = request.headers["X-Peer-Id"]?.trim()
-                        if (!peerId.isNullOrBlank()) {
-                            val peers = connectedPeersFlow.value
-                            val peer = peers.find { it.browserId == peerId }
-                            if (peer != null) return PeerRole.normalize(peer.role)
-                        }
-
-                        // Default: viewer (most restrictive)
-                        return VaultRole.Viewer.roleName
+                        // Peer IDs and display names are client input, not privilege authority.
+                        return "UNAUTHENTICATED"
                     }
 
                     suspend fun io.ktor.server.application.ApplicationCall.isPathAllowedForUser(path: String): Boolean {
-                        val role = VaultRole.fromName(getCallerRole())
-                        if (role == VaultRole.Owner) return true
-                        val normalizedPath = path.lowercase()
-                        if (normalizedPath.startsWith("/private/") || normalizedPath.startsWith("/workspace/")) {
-                            val segments = path.trim('/').split('/')
-                            if (segments.size >= 2) {
-                                val ownerProfileId = segments[1]
-                                return ownerProfileId.lowercase() == getCallerProfileId()
-                            }
-                            return false // If they just list "/Workspace", maybe allow it but only show their folder? Let's say false if no profileId in path.
+                        val status = getSessionStatus()
+                        if (status is SessionStatus.Valid) {
+                            return StorageAccessPolicy.canAccess(status.record.role, StorageAccessPolicy.profileId(status.record.tokenHash), path)
                         }
-                        return true
+                        // A preview capability was issued only after scope authorization and
+                        // still revalidates its issuing session on every request.
+                        val capability = request.queryParameters["token"]?.let { mediaTokens[it] }
+                        return capability?.isValid(getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE), path) == true
                     }
 
 
@@ -763,14 +650,12 @@ class ServerService : Service() {
                     suspend fun io.ktor.server.application.ApplicationCall.requirePermission(requiredPermission: VaultPermission): Boolean {
                         val status = getSessionStatus()
                         if (status is SessionStatus.Expired) {
-                            val diag = mapOf("endpoint" to request.path(), "sessionId" to extractSessionToken()?.takeLast(4), "activeSessionExists" to true)
-                            println("AUTH_FAIL: " + gson.toJson(diag))
+                            Log.i("ServerService", "Authorization denied: expired session")
                             respond(HttpStatusCode.Gone, mapOf("error" to "SESSION_EXPIRED"))
                             return false
                         }
                         if (status !is SessionStatus.Valid) {
-                            val diag = mapOf("endpoint" to request.path(), "sessionId" to extractSessionToken()?.takeLast(4), "activeSessionExists" to false)
-                            println("AUTH_FAIL: " + gson.toJson(diag))
+                            Log.i("ServerService", "Authorization denied: invalid session")
                             respond(HttpStatusCode.Unauthorized, mapOf("error" to "AUTH_FAILED"))
                             return false
                         }
@@ -797,95 +682,87 @@ class ServerService : Service() {
                         return requirePermission(required)
                     }
 
+                    fun selectedRootAvailable(): Boolean =
+                        getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE).getString("selected_uri", null) == rootUri.toString() &&
+                            contentResolver.persistedUriPermissions.any { it.uri == rootUri && it.isReadPermission && it.isWritePermission }
+
+                    fun io.ktor.server.application.ApplicationCall.allowedStorage(): (String) -> Boolean {
+                        val principal = storagePrincipal()
+                        val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+                        return { path -> selectedRootAvailable() && principal.active(prefs) && principal.allows(path) }
+                    }
+
+                    fun io.ktor.server.application.ApplicationCall.requireCurrentStorage(path: String) {
+                        if (!allowedStorage()(path)) throw StorageDeniedException()
+                    }
+
+                    suspend fun io.ktor.server.application.ApplicationCall.requireCompleteTree(doc: DocumentFile, path: String): Boolean {
+                        return try {
+                            AuthorizedStorageTree.requireComplete(doc, CanonicalStoragePath.parse(path), { it.listFiles().toList() }, { it.name }, { it.isDirectory }, allowedStorage())
+                            true
+                        } catch (_: Exception) {
+                            respond(HttpStatusCode.Forbidden, mapOf("error" to "PATH_NOT_ALLOWED"))
+                            false
+                        }
+                    }
+
+                    fun io.ktor.server.application.ApplicationCall.writeScopedZip(zip: ZipOutputStream, doc: DocumentFile, path: String, entryRoot: String = "") {
+                        val base = CanonicalStoragePath.parse(path)
+                        val allowed = allowedStorage()
+                        val entries = AuthorizedStorageTree.visible(doc, base, { it.listFiles().toList() }, { it.name }, { it.isDirectory }, allowed)
+                        for ((file, full) in entries) {
+                            if (!allowed(full.relative)) throw StorageDeniedException()
+                            val suffix = full.segments.drop(base.segments.size).joinToString("/")
+                            val entry = listOf(entryRoot, suffix).filter { it.isNotEmpty() }.joinToString("/")
+                            if (entry.isEmpty()) continue
+                            zip.putNextEntry(ZipEntry(if (file.isDirectory) "$entry/" else entry))
+                            if (!file.isDirectory) contentResolver.openInputStream(file.uri)?.use { AuthorizedStorageIo.copy(it, zip, full.relative, allowed) }
+                                ?: throw java.io.IOException("File unreadable")
+                            zip.closeEntry()
+                        }
+                    }
+
+                    suspend fun io.ktor.server.application.ApplicationCall.requireUploadBinding(session: UploadSession): Boolean {
+                        val target = CanonicalStoragePath.parse(session.targetPath).child(session.filename)
+                        if (!session.binding.permits(storagePrincipal(), rootUri.toString(), target) || !storagePrincipal().active(getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE))) {
+                            respond(HttpStatusCode.Forbidden, mapOf("error" to "UPLOAD_NOT_OWNED"))
+                            return false
+                        }
+                        return true
+                    }
+
+                    fun io.ktor.server.application.ApplicationCall.bindArchive(id: String, path: String): StorageWorkBinding {
+                        require(id.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "Invalid batch ID" }
+                        val principal = storagePrincipal()
+                        val target = principal.requirePath(path)
+                        require(target.segments.size <= 32 && target.relative.length <= 512)
+                        val proposed = StorageWorkBinding(principal.session.tokenHash, principal.session.generation, rootUri.toString(), target)
+                        cleanExpiredArchiveChunks()
+                        return synchronized(archiveBindings) {
+                            require(archiveBindings.size < 256 || archiveBindings.containsKey(id)) { "Archive binding capacity reached" }
+                            val actual = archiveBindings.putIfAbsent(id, proposed) ?: proposed
+                            if (!actual.permits(principal, rootUri.toString(), target)) throw StorageDeniedException()
+                            archiveChunkTimestamps[id] = System.currentTimeMillis()
+                            actual
+                        }
+                    }
+
                     fun io.ktor.server.application.ApplicationCall.getActorName(): String {
-                        // Check X-Actor-Name header first (set by web console)
-                        val explicitName = request.headers["X-Actor-Name"]?.trim()
-                        if (!explicitName.isNullOrBlank()) return explicitName
-
-                        // Check X-Peer-Id header for connected peer display name
-                        val peerId = request.headers["X-Peer-Id"]?.trim()
-                        if (!peerId.isNullOrBlank()) {
-                            val peer = connectedPeersFlow.value.find { it.browserId == peerId }
-                            if (peer != null) return peer.displayName
-                        }
-
-                        // Default to Admin
-                        return "Admin"
+                        return (getSessionStatus() as? SessionStatus.Valid)?.record?.displayName ?: "Unauthenticated"
                     }
 
-                    val routePermissions = mapOf(
-                        Pair(HttpMethod.Get,    "/api/media/token")     to VaultPermission.DOWNLOAD,
-                        Pair(HttpMethod.Get,    "/api/status")          to VaultPermission.BROWSE,
-                        Pair(HttpMethod.Get,    "/api/peers")           to VaultPermission.BROWSE,
-                        Pair(HttpMethod.Get,    "/api/activity")        to VaultPermission.BROWSE,
-                        Pair(HttpMethod.Get,    "/api/storage")         to VaultPermission.BROWSE,
-                        Pair(HttpMethod.Get,    "/api/files")           to VaultPermission.BROWSE,
-                        Pair(HttpMethod.Get,    "/api/file-content")    to VaultPermission.DOWNLOAD,
-                        Pair(HttpMethod.Get,    "/api/trash")           to VaultPermission.BROWSE,
-                        Pair(HttpMethod.Post,   "/api/folder")          to VaultPermission.CREATE_FOLDER,
-                        Pair(HttpMethod.Post,   "/api/mkdir")           to VaultPermission.CREATE_FOLDER,
-                        Pair(HttpMethod.Post,   "/api/rename")          to VaultPermission.RENAME,
-                        Pair(HttpMethod.Post,   "/api/delete")          to VaultPermission.DELETE,
-                        Pair(HttpMethod.Delete, "/api/delete")          to VaultPermission.DELETE,
-                        Pair(HttpMethod.Post,   "/api/folder_delete")   to VaultPermission.DELETE,
-                        Pair(HttpMethod.Get,    "/api/download")        to VaultPermission.DOWNLOAD,
-                        Pair(HttpMethod.Get,    "/api/download-folder") to VaultPermission.DOWNLOAD,
-                        Pair(HttpMethod.Get,    "/api/download_folder") to VaultPermission.DOWNLOAD,
-                        Pair(HttpMethod.Get,    "/api/download_bulk")   to VaultPermission.DOWNLOAD,
-                        Pair(HttpMethod.Post,   "/api/folder_manifest") to VaultPermission.UPLOAD,
-                        Pair(HttpMethod.Post,   "/api/folder_complete") to VaultPermission.UPLOAD,
-                        Pair(HttpMethod.Post,   "/api/upload/archive")  to VaultPermission.UPLOAD,
-                        Pair(HttpMethod.Post,   "/api/upload/archive/chunk") to VaultPermission.UPLOAD,
-                        Pair(HttpMethod.Post,   "/api/upload_chunk")    to VaultPermission.UPLOAD,
-                        Pair(HttpMethod.Post,   "/api/upload_complete") to VaultPermission.UPLOAD
-                    )
-
-                    intercept(ApplicationCallPipeline.Call) {
-                        val path = call.request.path()
-                        if (path.startsWith("/api/auth/verify") || 
-                            path.startsWith("/api/auth/redeem-invite") || 
-                            path.startsWith("/api/auth/login") ||
-                            path.startsWith("/api/auth/signup") ||
-                            path.startsWith("/api/auth/status") ||
-                            path == "/api/status" || 
-                            path == "/api/health") {
-                            return@intercept
-                        }
-
-                        // mediaToken bypass for /api/file-content
-                        if (path == "/api/file-content") {
-                            val token = call.request.queryParameters["token"]
-                            val requestedPath = call.request.queryParameters["path"] ?: call.request.queryParameters["relativePath"]
-                            if (!token.isNullOrBlank() && !requestedPath.isNullOrBlank()) {
-                                val mediaToken = mediaTokens[token]
-                                if (mediaToken != null && System.currentTimeMillis() < mediaToken.expiresAt && mediaToken.path == requestedPath) {
-                                    return@intercept // Valid media token, bypass permission check
-                                }
-                            }
-                        }
-
-                        var requiredPermission: VaultPermission? = routePermissions[Pair(call.request.local.method, path)]
-
-                        if (path == "/api/bulk_action" && call.request.local.method == HttpMethod.Post) {
-                            try {
-                                val jsonStr = call.receiveText()
-                                val json = org.json.JSONObject(jsonStr)
-                                val action = json.optString("action")
-                                requiredPermission = if (action == "delete") VaultPermission.DELETE else VaultPermission.RENAME
-                            } catch (e: Exception) {
-                                call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid JSON"))
-                                return@intercept finish()
-                            }
-                        }
-
-                        if (requiredPermission != null) {
-                            if (!call.requirePermission(requiredPermission)) {
-                                return@intercept finish()
-                            }
-                        }
+                    val authorizationPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+                    nodeAuthorization(authorizationPrefs, rootAvailable = ::selectedRootAvailable) { request ->
+                        val path = request.request.queryParameters["path"] ?: request.request.queryParameters["relativePath"]
+                        val capability = request.request.queryParameters["token"]?.let { mediaTokens[it] }
+                        if (path != null && capability?.isValid(authorizationPrefs, path) == true) {
+                            NodeSecurity.sessionByHash(authorizationPrefs, capability.sessionHash)?.let(::StoragePrincipal)
+                        } else null
                     }
 
+                    get("/health") { call.respondText("ok") }
                     route("/api") {
+                        get("/health") { call.respondText("ok") }
                         // Initialize search index manager once using the rootUri
                         val searchIndexManager = SearchIndexManager(this@ServerService, rootUri)
                         // Build initial index asynchronously
@@ -898,21 +775,24 @@ class ServerService : Service() {
                             val body = call.receiveText().ifBlank { "{}" }
                             try {
                                 val obj = org.json.JSONObject(body)
-                                val filename = obj.optString("filename", "").trim()
+                                val filename = obj.optString("filename", "")
                                 val totalSize = obj.optLong("totalSize", -1L)
                                 val totalChunks = obj.optInt("totalChunks", -1)
                                 val chunkSize = obj.optLong("chunkSize", -1L)
-                                val targetPath = obj.optString("targetPath", "").trim()
+                                val targetPath = CanonicalStoragePath.parse(obj.optString("targetPath", "")).relative
 
                                 if (filename.isBlank() || totalSize <= 0 || totalChunks <= 0 || chunkSize <= 0 || targetPath.isBlank()) {
                                     return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_fields"))
                                 }
 
+                                val finalPath = CanonicalStoragePath.parse(targetPath).child(filename).relative
+                                call.requireCurrentStorage(finalPath)
+
                                 val uploadId = java.util.UUID.randomUUID().toString()
                                 val root = DocumentFile.fromTreeUri(this@ServerService, rootUri)
                                 if (root == null) return@post call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "storage_unavailable"))
 
-                                val partialName = ".partial_${'$'}uploadId_${'$'}filename"
+                                val partialName = ".partial_${uploadId}_$filename"
                                 val partial = try {
                                     // Ensure unique by deleting any existing with same name
                                     root.findFile(partialName)?.delete()
@@ -930,7 +810,8 @@ class ServerService : Service() {
                                     totalChunks = totalChunks,
                                     chunkSize = chunkSize,
                                     targetPath = targetPath,
-                                    partialUri = partial.uri.toString()
+                                    partialUri = partial.uri.toString(),
+                                    binding = StorageWorkBinding(call.storagePrincipal().session.tokenHash, call.storagePrincipal().session.generation, rootUri.toString(), CanonicalStoragePath.parse(targetPath).child(filename))
                                 )
                                 resumableUploads[uploadId] = session
 
@@ -947,6 +828,7 @@ class ServerService : Service() {
                             if (!call.requirePermission(VaultPermission.UPLOAD)) return@put
                             val uploadId = call.parameters["uploadId"].orEmpty()
                             val session = resumableUploads[uploadId] ?: return@put call.respond(HttpStatusCode.NotFound, mapOf("error" to "session_not_found"))
+                            if (!call.requireUploadBinding(session)) return@put
                             val chunkIndexStr = call.request.queryParameters["chunkIndex"]
                             val chunkIndex = chunkIndexStr?.toIntOrNull() ?: return@put call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_chunk_index"))
 
@@ -966,6 +848,7 @@ class ServerService : Service() {
                                     val buffer = ByteArray(64 * 1024)
                                     var read = input.read(buffer)
                                     while (read > 0) {
+                                        call.requireCurrentStorage(CanonicalStoragePath.parse(session.targetPath).child(session.filename).relative)
                                         outChannel.write(java.nio.ByteBuffer.wrap(buffer, 0, read))
                                         read = input.read(buffer)
                                     }
@@ -984,6 +867,7 @@ class ServerService : Service() {
                         get("/uploads/{uploadId}/status") {
                             val uploadId = call.parameters["uploadId"].orEmpty()
                             val session = resumableUploads[uploadId] ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "session_not_found"))
+                            if (!call.requireUploadBinding(session)) return@get
                             val completed = session.completedChunks.toList().sorted()
                             val completedCount = completed.size
                             val percentage = if (session.totalChunks > 0) (completedCount * 100) / session.totalChunks else 0
@@ -1001,7 +885,9 @@ class ServerService : Service() {
                         delete("/uploads/{uploadId}") {
                             if (!call.requirePermission(VaultPermission.UPLOAD)) return@delete
                             val uploadId = call.parameters["uploadId"].orEmpty()
-                            val session = resumableUploads.remove(uploadId) ?: return@delete call.respond(HttpStatusCode.NotFound, mapOf("error" to "session_not_found"))
+                            val session = resumableUploads[uploadId] ?: return@delete call.respond(HttpStatusCode.NotFound, mapOf("error" to "session_not_found"))
+                            if (!call.requireUploadBinding(session)) return@delete
+                            resumableUploads.remove(uploadId, session)
                             try {
                                 val uri = android.net.Uri.parse(session.partialUri)
                                 DocumentFile.fromSingleUri(this@ServerService, uri)?.delete()
@@ -1025,7 +911,9 @@ class ServerService : Service() {
                                 val obj = org.json.JSONObject(body)
                                 val path = obj.optString("path", "").trim()
                                 val intervalHours = obj.optInt("intervalHours", 24).coerceAtLeast(1)
-                                val rootUriStr = obj.optString("rootUri", "").takeIf { it.isNotBlank() }
+                                val requestedRoot = obj.optString("rootUri", "").takeIf { it.isNotBlank() }
+                                if (requestedRoot != null && requestedRoot != rootUri.toString()) return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "ROOT_NOT_ALLOWED"))
+                                val rootUriStr = rootUri.toString()
                                 if (path.isBlank()) return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_path"))
                                 val mgr = SyncManager(this@ServerService)
                                 val entry = mgr.addEntry(path, intervalHours, rootUriStr)
@@ -1123,7 +1011,7 @@ class ServerService : Service() {
                             )
 
                             try {
-                                val (results, total) = searchIndexManager.search(sq)
+                                val (results, total) = searchIndexManager.search(sq, call.allowedStorage())
                                 val hasMore = offset + results.size < total
                                 val items = results.map { e ->
                                     mapOf(
@@ -1136,465 +1024,26 @@ class ServerService : Service() {
                                     )
                                 }
                                 call.respond(mapOf("items" to items, "total" to total, "hasMore" to hasMore))
+                            } catch (_: SearchIndexUnavailableException) {
+                                call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "SEARCH_INDEX_UNAVAILABLE"))
                             } catch (e: Exception) {
-                                Log.e("SearchAPI", "search error", e)
+                                Log.e("SearchAPI", "Search failed (${e::class.simpleName})")
                                 call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "search_failed"))
                             }
                         }
 
-                        // POST /api/shares -> create a new share token (Owner/Manager only)
-                        post("/shares") {
-                            // Require Owner or Manager
-                            val callerRole = VaultRole.fromName(call.getCallerRole())
-                            if (callerRole != VaultRole.Owner && callerRole != VaultRole.Manager) {
-                                return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PERMISSION_DENIED"))
-                            }
-
-                            val body = call.receiveText().ifBlank { "{}" }
-                            try {
-                                val obj = org.json.JSONObject(body)
-                                val path = obj.optString("path", "").trim()
-                                if (!call.isPathAllowedForUser(path)) {
-                                    call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Path not allowed"))
-                                    return@post
-                                }
-                                val permission = when (obj.optString("permission", "read_only").lowercase()) {
-                                    "read_write" -> "READ_WRITE"
-                                    else -> "READ_ONLY"
-                                }
-                                val expiresInHours = obj.optInt("expiresInHours", 24).coerceAtLeast(1)
-
-                                if (path.isBlank()) return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_path"))
-
-                                val bytes = ByteArray(32)
-                                java.security.SecureRandom().nextBytes(bytes)
-                                val token = bytes.joinToString("") { String.format("%02x", it) }
-                                val now = System.currentTimeMillis()
-                                val expiresAt = now + expiresInHours * 60L * 60L * 1000L
-
-                                val st = ShareToken(token = token, path = path, permission = permission, expiresAt = expiresAt, createdAt = now)
-                                shareTokens[token] = st
-
-                                // Try to derive a friendly public URL from request Origin or Host, fallback to local access URL
-                                val originHeader = (call.request.headers["Origin"] ?: call.request.headers["Referer"])?.let { r ->
-                                    // If Referer contains full URL, extract origin
-                                    try { val u = java.net.URL(r); "${'$'}{u.protocol}://${'$'}{u.host}${if (u.port != -1) ":${'$'}{u.port}" else ""}" } catch (_: Exception) { null }
-                                } ?: run {
-                                    val host = call.request.headers["Host"] ?: ""
-                                    if (host.isNotBlank()) "http://$host" else (buildLocalAccessUrl(DEFAULT_PORT) ?: NodeUrlBuilder.buildRelayBrowserUrl(""))
-                                }
-
-                                val shareUrl = "${originHeader}/#/share/${token}"
-
-                                call.respond(mapOf("token" to token, "shareUrl" to shareUrl, "expiresAt" to expiresAt, "permission" to permission))
-                                AuditLogger.emit(AuditEvent(actor = call.extractSessionToken()?.take(8) ?: "system", action = AuditAction.SHARE_CREATED, path = path, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
-                            } catch (e: Exception) {
-                                Log.e("SharesAPI", "create share error", e)
-                                call.respond(HttpStatusCode.BadRequest, mapOf("error" to "invalid_json"))
-                            }
+                        val shareAuthority = PublicShareAccess(ownerGeneration = { if (selectedRootAvailable()) NodeSecurity.ownerGeneration(authorizationPrefs) else null })
+                        nodeShareRoutes(authorizationPrefs, shareAuthority, SafShareStorage(this@ServerService, rootUri)) { request, token ->
+                            val configured = getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE).getString("relay_base_url", BuildConfig.RELAY_BASE_URL).orEmpty()
+                            val origin = trustedShareOrigin(request.request.headers["Origin"], configured)
+                            "$origin/#/share/$token?nodeId=${NodeIdentity.getOrCreate(this@ServerService).nodeId}"
                         }
 
-                        // GET /api/shares -> list active shares (Owner/Manager only)
-                        get("/shares") {
-                            val callerRole = VaultRole.fromName(call.getCallerRole())
-                            if (callerRole != VaultRole.Owner && callerRole != VaultRole.Manager) {
-                                return@get call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PERMISSION_DENIED"))
-                            }
-                            val list = shareTokens.values.map { st ->
-                                mapOf(
-                                    "preview" to st.token.take(8),
-                                    "path" to st.path,
-                                    "permission" to st.permission,
-                                    "createdAt" to st.createdAt,
-                                    "expiresAt" to st.expiresAt,
-                                    "accessCount" to st.accessCount
-                                )
-                            }
-                            call.respond(mapOf("shares" to list))
-                        }
-
-                        // DELETE /api/shares/{token} -> revoke
-                        delete("/shares/{token}") {
-                            val callerRole = VaultRole.fromName(call.getCallerRole())
-                            if (callerRole != VaultRole.Owner && callerRole != VaultRole.Manager) {
-                                return@delete call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PERMISSION_DENIED"))
-                            }
-                            val token = call.parameters["token"].orEmpty()
-                            if (token.isBlank()) return@delete call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_token"))
-                            val removed = shareTokens.remove(token) != null
-                            call.respond(mapOf("revoked" to removed))
-                            AuditLogger.emit(AuditEvent(actor = call.extractSessionToken()?.take(8) ?: "system", action = AuditAction.SHARE_REVOKED, path = token, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
-                        }
-
-                        // Public share access: list files (no session required)
-                        get("/share/{token}/files") {
-                            val token = call.parameters["token"].orEmpty()
-                            val st = shareTokens[token] ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "token_not_found"))
-                            val now = System.currentTimeMillis()
-                            if (st.expiresAt <= now) return@get call.respond(HttpStatusCode.Gone, mapOf("error" to "token_expired"))
-                            // Increment access count
-                            st.accessCount = st.accessCount + 1
-
-                            val root = DocumentFile.fromTreeUri(this@ServerService, rootUri) ?: return@get call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "storage_unavailable"))
-                            val target = resolveSafePath(root, st.path) ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "path_not_found"))
-
-                            val items = target.listFiles().mapNotNull { f ->
-                                val name = f.name ?: return@mapNotNull null
-                                mapOf(
-                                    "name" to name,
-                                    "isDirectory" to f.isDirectory,
-                                    "size" to f.length(),
-                                    "lastModified" to f.lastModified(),
-                                    "path" to if (st.path.trimEnd('/') == "/") name else "${st.path.trimEnd('/')}/${name}"
-                                )
-                            }
-                            call.respond(mapOf("path" to st.path, "permission" to st.permission, "items" to items))
-                        }
-
-                        // Public share download
-                        get("/share/{token}/download") {
-                            val token = call.parameters["token"].orEmpty()
-                            val st = shareTokens[token] ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "token_not_found"))
-                            val now = System.currentTimeMillis()
-                            if (st.expiresAt <= now) return@get call.respond(HttpStatusCode.Gone, mapOf("error" to "token_expired"))
-
-                            val reqPath = call.request.queryParameters["path"]?.trim() ?: st.path
-                            // Ensure requested path is within scope
-                            if (!reqPath.startsWith(st.path.trimEnd('/'))) {
-                                return@get call.respond(HttpStatusCode.Forbidden, mapOf("error" to "path_out_of_scope"))
-                            }
-
-                            val root = DocumentFile.fromTreeUri(this@ServerService, rootUri) ?: return@get call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "storage_unavailable"))
-                            val target = resolveFilePath(root, reqPath) ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "not_found"))
-                            if (target.isDirectory) return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "is_directory"))
-
-                            try {
-                                val mime = contentResolver.getType(target.uri) ?: "application/octet-stream"
-                                val fileName = target.name ?: "file"
-                                val input = contentResolver.openInputStream(target.uri)
-                                if (input == null) return@get call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "read_failed"))
-                                st.accessCount = st.accessCount + 1
-                                call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"${fileName}\"")
-                                call.respondOutputStream(contentType = ContentType.parse(mime), status = HttpStatusCode.OK) {
-                                    input.use { it.copyTo(this) }
-                                }
-                                emitActivity("share_download", target.name ?: fileName, "PublicShare")
-                            } catch (e: Exception) {
-                                Log.e("SharesAPI", "download error", e)
-                                call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "download_failed"))
-                            }
-                        }
-
-                        // Public share upload (only if token has READ_WRITE)
-                        post("/share/{token}/upload") {
-                            val token = call.parameters["token"].orEmpty()
-                            val st = shareTokens[token] ?: return@post call.respond(HttpStatusCode.NotFound, mapOf("error" to "token_not_found"))
-                            val now = System.currentTimeMillis()
-                            if (st.expiresAt <= now) return@post call.respond(HttpStatusCode.Gone, mapOf("error" to "token_expired"))
-                            if (st.permission != "READ_WRITE") return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "permission_denied"))
-
-                            try {
-                                val root = DocumentFile.fromTreeUri(this@ServerService, rootUri) ?: return@post call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "storage_unavailable"))
-                                val targetDir = resolveSafePath(root, st.path) ?: return@post call.respond(HttpStatusCode.NotFound, mapOf("error" to "path_not_found"))
-
-                                // Expecting single file body (binary). Use receiveChannel to stream.
-                                val input = call.receiveChannel().toInputStream()
-                                val fileName = call.request.queryParameters["filename"] ?: "upload_${System.currentTimeMillis()}"
-                                val created = targetDir.createFile("application/octet-stream", fileName)
-                                if (created == null) return@post call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "create_failed"))
-
-                                contentResolver.openFileDescriptor(created.uri, "w")?.use { pfd ->
-                                    val out = java.io.FileOutputStream(pfd.fileDescriptor)
-                                    input.use { inp -> inp.copyTo(out) }
-                                    out.flush()
-                                }
-                                st.accessCount = st.accessCount + 1
-                                emitActivity("share_upload", fileName, "PublicShare")
-                                call.respond(mapOf("success" to true))
-                            } catch (e: Exception) {
-                                Log.e("SharesAPI", "upload error", e)
-                                call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "upload_failed"))
-                            }
-                        }
-
-                        route("/auth") {
-                            get("/status") {
-                                val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
-                                val hasAccount = NodeSecurity.hasAccount(prefs)
-                                call.respondText("{\"hasAccount\": $hasAccount}", ContentType.Application.Json)
-                            }
-
-                            post("/signup") {
-                                if (!isAuthAttemptAllowed(call)) {
-                                    call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many authentication attempts"))
-                                    return@post
-                                }
-                                val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
-                                if (NodeSecurity.hasAccount(prefs)) {
-                                    return@post call.respond(HttpStatusCode.Forbidden, "{\"error\": \"Account exists\"}")
-                                }
-
-                                val jsonStr = call.receiveText()
-                                if (jsonStr.isBlank()) return@post call.respond(HttpStatusCode.BadRequest)
-
-                                val obj = org.json.JSONObject(jsonStr)
-                                val username = obj.optString("username", "").trim().lowercase()
-                                val password = obj.optString("password", "")
-
-                                if (username.isBlank() || password.isBlank()) {
-                                    return@post call.respond(HttpStatusCode.BadRequest, "{\"error\": \"Missing username or password\"}")
-                                }
-
-                                val token = NodeSecurity.storePassword(prefs, username, password)
-                                issueRoleSession(VaultRole.Owner, username, token, this@ServerService)
-                                // Fix 2: Emit activity for signup
-                                emitActivity("signup", "", username.ifBlank { "Admin" })
-                                call.response.header("X-Vault-Role", VaultRole.Owner.roleName)
-                                call.respond(mapOf("token" to token, "role" to VaultRole.Owner.roleName))
-                            }
-
-                            post("/login") {
-                                if (!isAuthAttemptAllowed(call)) {
-                                    call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many authentication attempts"))
-                                    return@post
-                                }
-                                val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
-
-                                if (!NodeSecurity.hasAccount(prefs) || prefs.getString("username", null) == null) {
-                                    return@post call.respond(HttpStatusCode.NotFound, "{\"error\": \"No account\"}")
-                                }
-
-                                val jsonStr = call.receiveText()
-                                if (jsonStr.isBlank()) return@post call.respond(HttpStatusCode.BadRequest)
-
-                                try {
-                                    val obj = org.json.JSONObject(jsonStr)
-                                    val username = obj.optString("username", "").trim().lowercase()
-                                    val password = obj.optString("password", "")
-
-                                    if (NodeSecurity.verifyPasswordAndUpgradeIfNeeded(prefs, username, password)) {
-                                        val token = NodeSecurity.issueSessionToken(prefs)
-                                        issueRoleSession(VaultRole.Owner, username, token, this@ServerService)
-                                        // Fix 2: Emit activity for login
-                                        emitActivity("login", "", username.ifBlank { "Unknown" })
-                                        call.response.header("X-Vault-Role", VaultRole.Owner.roleName)
-                                        call.respond(mapOf("token" to token, "role" to VaultRole.Owner.roleName))
-                                        AuditLogger.emit(AuditEvent(actor = token.take(8), action = AuditAction.LOGIN_SUCCESS, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
-                                    } else {
-                                        call.respond(HttpStatusCode.Unauthorized, "{\"error\": \"Invalid credentials\"}")
-                                        AuditLogger.emit(AuditEvent(actor = "system", action = AuditAction.LOGIN_FAILURE, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.FAILURE))
-                                    }
-                                } catch (e: Exception) {
-                                    android.util.Log.e("ServerService", "Error parsing login payload", e)
-                                    call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "internal_error", "details" to e.message))
-                                }
-                            }
-
-                            post("/verify") {
-                                try {
-                                    if (!isAuthAttemptAllowed(call)) {
-                                        call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many attempts"))
-                                        return@post
-                                    }
-                                    val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
-
-                                    if (!NodeSecurity.hasAccount(prefs) || prefs.getString("username", null) == null) {
-                                        return@post call.respond(HttpStatusCode.NotFound, "{\"error\": \"No account\"}")
-                                    }
-
-                                    val jsonStr = call.receiveText()
-                                    if (jsonStr.isBlank()) return@post call.respond(HttpStatusCode.BadRequest, "{\"error\": \"Empty request body\"}")
-
-                                    val obj = org.json.JSONObject(jsonStr)
-                                    val username = obj.optString("username", "").trim().lowercase()
-                                    val password = obj.optString("password", "")
-                                    val tokenAttempt = obj.optString("token", "")
-
-                                    val isValid = if (tokenAttempt.isNotBlank()) {
-                                        NodeSecurity.isValidSessionToken(prefs, tokenAttempt)
-                                    } else {
-                                        NodeSecurity.verifyPasswordAndUpgradeIfNeeded(prefs, username, password)
-                                    }
-
-                                    if (isValid) {
-                                        val token = NodeSecurity.issueSessionToken(prefs)
-                                        issueRoleSession(VaultRole.Owner, username, token, this@ServerService)
-                                        call.response.header("X-Vault-Role", VaultRole.Owner.roleName)
-                                        call.respond(mapOf("token" to token, "role" to VaultRole.Owner.roleName, "username" to username))
-                                        AuditLogger.emit(AuditEvent(actor = token.take(8), action = AuditAction.LOGIN_SUCCESS, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
-                                    } else {
-                                        call.respond(HttpStatusCode.Unauthorized, "{\"error\": \"Invalid credentials\"}")
-                                        AuditLogger.emit(AuditEvent(actor = "system", action = AuditAction.LOGIN_FAILURE, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.FAILURE))
-                                    }
-                                } catch (e: Exception) {
-                                    android.util.Log.e("AUTH", "Exception in /api/auth/verify: ${e.message}", e)
-                                    call.respond(HttpStatusCode.InternalServerError, mapOf(
-                                        "error" to "auth_error",
-                                        "details" to (e.message ?: "Unknown error in verify handler")
-                                    ))
-                                }
-                            }
-
-                            post("/create-invite") {
-                                if (!call.hasValidAuth()) return@post call.respond(HttpStatusCode.Unauthorized)
-                                if (VaultRole.fromName(call.getCallerRole()) != VaultRole.Owner) {
-                                    return@post call.respond(HttpStatusCode.Forbidden, mapOf(
-                                        "error" to "PERMISSION_DENIED",
-                                        "requiredPermission" to "OWNER",
-                                        "yourRole" to call.getCallerRole()
-                                    ))
-                                }
-
-                                val jsonStr = call.receiveText()
-                                val obj = if (jsonStr.isBlank()) org.json.JSONObject() else org.json.JSONObject(jsonStr)
-                                val role = VaultRole.fromName(obj.optString("role", VaultRole.Viewer.roleName))
-                                val expiryHours = obj.optInt("expiryHours", 24).coerceAtLeast(1)
-                                val invite = createInvite(role, expiryHours)
-                                call.respond(mapOf(
-                                    "inviteCode" to invite.code,
-                                    "code" to invite.code,
-                                    "role" to invite.role,
-                                    "createdAt" to invite.createdAt,
-                                    "expiresAt" to invite.expiresAt,
-                                    "redemptionLimit" to invite.redemptionLimit,
-                                    "redemptionCount" to invite.redemptionCount
-                                ))
-                            }
-
-                            get("/invite/{code}") {
-                                val code = call.parameters["code"].orEmpty()
-                                val invite = inviteRecords[code]
-                                    ?: return@get call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "INVITE_NOT_FOUND"))
-                                if (invite.expiresAt <= System.currentTimeMillis()) {
-                                    return@get call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "INVITE_EXPIRED"))
-                                }
-                                call.respond(mapOf(
-                                    "role" to invite.role,
-                                    "expiresAt" to invite.expiresAt,
-                                    "redemptionLimit" to invite.redemptionLimit,
-                                    "redemptionCount" to invite.redemptionCount
-                                ))
-                            }
-
-                            post("/redeem-invite") {
-                                if (!isAuthAttemptAllowed(call)) {
-                                    return@post call.respond(HttpStatusCode.TooManyRequests, mapOf(
-                                        "error" to "too_many_attempts",
-                                        "retryAfterSeconds" to 60
-                                    ))
-                                }
-                                val jsonStr = call.receiveText()
-                                if (jsonStr.isBlank()) return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_body"))
-                                val obj = org.json.JSONObject(jsonStr)
-                                val code = obj.optString("inviteCode", obj.optString("invite", "")).trim()
-                                val displayName = obj.optString("displayName", obj.optString("name", "Guest")).trim().ifBlank { "Guest" }
-                                val inviteResult: InviteRecord?
-                                var token = ""
-                                var errorStatus: io.ktor.http.HttpStatusCode? = null
-                                var errorMsg = ""
-                                
-                                synchronized(inviteRecords) {
-                                    val currentInvite = inviteRecords[code]
-                                    if (currentInvite == null) {
-                                        errorStatus = HttpStatusCode.Unauthorized
-                                        errorMsg = "INVITE_NOT_FOUND"
-                                        inviteResult = null
-                                    } else {
-                                        val now = System.currentTimeMillis()
-                                        if (currentInvite.expiresAt <= now) {
-                                            errorStatus = HttpStatusCode.Unauthorized
-                                            errorMsg = "INVITE_EXPIRED"
-                                            inviteResult = currentInvite
-                                        } else if (currentInvite.redemptionCount >= currentInvite.redemptionLimit) {
-                                            errorStatus = HttpStatusCode.Unauthorized
-                                            errorMsg = "INVITE_ALREADY_USED"
-                                            inviteResult = currentInvite
-                                        } else {
-                                            token = issueRoleSession(VaultRole.fromName(currentInvite.role), displayName, null, this@ServerService)
-                                            currentInvite.redemptionCount += 1
-                                            if (currentInvite.redemptionCount >= currentInvite.redemptionLimit) {
-                                                inviteRecords[code] = currentInvite
-                                            }
-                                            inviteResult = currentInvite
-                                        }
-                                    }
-                                }
-                                
-                                if (errorStatus != null) {
-                                    if (errorMsg == "INVITE_EXPIRED") {
-                                        revokeInvite(code)
-                                    }
-                                    return@post call.respond(errorStatus!!, mapOf("error" to errorMsg))
-                                }
-                                val invite = inviteResult!!
-                                emitActivity("invite_redeemed", invite.role, displayName)
-                                call.response.header("X-Vault-Role", invite.role)
-                                call.respond(mapOf(
-                                    "token" to token,
-                                    "role" to invite.role,
-                                    "username" to displayName
-                                ))
-                            }
-
-                            get("/invites") {
-                                if (!call.hasValidAuth()) return@get call.respond(HttpStatusCode.Unauthorized)
-                                if (VaultRole.fromName(call.getCallerRole()) != VaultRole.Owner) {
-                                    return@get call.respond(HttpStatusCode.Forbidden, mapOf(
-                                        "error" to "PERMISSION_DENIED",
-                                        "requiredPermission" to "OWNER",
-                                        "yourRole" to call.getCallerRole()
-                                    ))
-                                }
-                                call.respond(mapOf("invites" to listActiveInvites().map { invite ->
-                                    mapOf(
-                                        "code" to invite.code,
-                                        "role" to invite.role,
-                                        "createdAt" to invite.createdAt,
-                                        "expiresAt" to invite.expiresAt,
-                                        "redemptionCount" to invite.redemptionCount,
-                                        "redemptionLimit" to invite.redemptionLimit,
-                                        "singleUse" to invite.isSingleUse
-                                    )
-                                }))
-                            }
-
-                            delete("/invites/{code}") {
-                                if (!call.hasValidAuth()) return@delete call.respond(HttpStatusCode.Unauthorized)
-                                if (VaultRole.fromName(call.getCallerRole()) != VaultRole.Owner) {
-                                    return@delete call.respond(HttpStatusCode.Forbidden, mapOf(
-                                        "error" to "PERMISSION_DENIED",
-                                        "requiredPermission" to "OWNER",
-                                        "yourRole" to call.getCallerRole()
-                                    ))
-                                }
-                                val code = call.parameters["code"].orEmpty()
-                                if (revokeInvite(code)) {
-                                    call.respond(mapOf("success" to true))
-                                } else {
-                                    call.respond(HttpStatusCode.NotFound, mapOf("error" to "INVITE_NOT_FOUND"))
-                                }
-                            }
-
-                            post("/logout") {
-                                val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
-                                NodeSecurity.clearSession(prefs)
-                                call.respond(HttpStatusCode.OK)
-                            }
-
-                            get("/me") {
-                                val status = call.getSessionStatus()
-                                if (status is SessionStatus.Valid) {
-                                    call.respond(mapOf(
-                                        "role" to status.record.role,
-                                        "displayName" to status.record.displayName,
-                                        "profileId" to call.getCallerProfileId(),
-                                        "permissions" to VaultRole.fromName(status.record.role).permissions.map { it.name }
-                                    ))
-                                } else {
-                                    call.respond(HttpStatusCode.Unauthorized)
-                                }
-                            }
-                        }
+                        nodeAuthRoutes(
+                            getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE),
+                            attemptAllowed = ::isAuthAttemptAllowed,
+                            activity = { action, role, actor -> emitActivity(action, role, actor, authorizationPaths = emptyList()) }
+                        )
 
                         get("/media/token") {
                             val path = call.request.queryParameters["path"]
@@ -1602,20 +1051,22 @@ class ServerService : Service() {
                                 return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_path"))
                             }
                             
-                            val token = java.util.UUID.randomUUID().toString()
-                            // Token valid for 1 hour
-                            mediaTokens[token] = MediaToken(path, System.currentTimeMillis() + 3600_000)
-                            
-                            // Cleanup expired tokens
+                            val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
                             val now = System.currentTimeMillis()
-                            mediaTokens.entries.removeIf { it.value.expiresAt < now }
+                            val mediaToken = NodeSecurity.withSession(prefs, call.extractSessionToken(), now = now) { session ->
+                                SessionMediaToken(path, minOf(session.expiresAt, now + 3600_000), session.tokenHash)
+                            } ?: return@get call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "AUTH_FAILED"))
+                            if (!call.isPathAllowedForUser(path)) return@get call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PATH_NOT_ALLOWED"))
+                            val token = java.util.UUID.randomUUID().toString()
+                            mediaTokens[token] = mediaToken
+                            mediaTokens.entries.removeIf { it.value.expiresAt <= now || !NodeSecurity.isSessionHashValid(prefs, it.value.sessionHash, now) }
                             
                             call.respond(mapOf("token" to token, "path" to path))
                         }
 
                         get("/status") {
                             val root = DocumentFile.fromTreeUri(this@ServerService, rootUri)
-                            if (root != null && root.canRead()) {
+                            if (selectedRootAvailable() && root != null && root.canRead()) {
                                 call.respondText("{\"status\":\"online\"}", ContentType.Application.Json)
                             } else {
                                 call.respond(HttpStatusCode.ServiceUnavailable, "{\"status\":\"offline\"}")
@@ -1672,14 +1123,14 @@ class ServerService : Service() {
                             updatedList[peerIndex] = updatedPeer
                             connectedPeersFlow.value = updatedList
 
-                            emitActivity("role_change", updatedPeer.displayName, call.getActorName(), "Role changed to $newRole")
+                            emitActivity("role_change", updatedPeer.displayName, call.getActorName(), "Role changed to $newRole", emptyList())
 
                             call.respond(mapOf("success" to true, "browserId" to browserId, "role" to newRole, "displayName" to updatedPeer.displayName))
                         }
 
                         // ── Activity Feed Endpoint ───────────────────────────
                         get("/activity") {
-                            val events = activityHistory.getAll().map { event ->
+                            val events = activityHistory.getAll().filter { ScopedEventPolicy.permits(call.storagePrincipal().session, it.authorizationPaths, setOf("OWNER", "MANAGER")) }.map { event ->
                                 mapOf(
                                     "action" to event.action,
                                     "fileName" to event.fileName,
@@ -1704,17 +1155,22 @@ class ServerService : Service() {
                                 val publicDir = root.findFile("Public")
                                     ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "public_folder_not_found", "message" to "Create a 'Public' folder to enable guest access"))
 
-                                val subPath = call.request.queryParameters["path"]?.takeIf { it.isNotBlank() }
-                                val targetDir = if (subPath != null) {
-                                    if (subPath.contains("..")) return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "invalid_path"))
+                                if (!selectedRootAvailable()) return@get call.respond(HttpStatusCode.ServiceUnavailable)
+                                if (call.request.queryParameters.getAll("path").orEmpty().size > 1) return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "AMBIGUOUS_PATH"))
+                                val subPath = runCatching { CanonicalStoragePath.parse(call.request.queryParameters["path"].orEmpty()).relative }.getOrNull()
+                                    ?: return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "INVALID_PATH"))
+                                if (!StorageAccessPolicy.canAccess("VIEWER", "", subPath)) return@get call.respond(HttpStatusCode.Forbidden)
+                                val targetDir = if (subPath.isNotEmpty()) {
                                     resolveSafePath(publicDir, subPath)
                                         ?: return@get call.respond(HttpStatusCode.NotFound)
                                 } else {
                                     publicDir
                                 }
 
+                                val guestBase = CanonicalStoragePath.parse(subPath.orEmpty())
                                 val items = targetDir.listFiles().mapNotNull { f ->
                                     val name = f.name ?: return@mapNotNull null
+                                    if (!StorageAccessPolicy.canAccess("VIEWER", "", guestBase.child(name).relative)) return@mapNotNull null
                                     mapOf(
                                         "name" to name,
                                         "type" to if (f.isDirectory) "folder" else "file",
@@ -1722,6 +1178,7 @@ class ServerService : Service() {
                                         "lastModified" to f.lastModified()
                                     )
                                 }
+                                if (!selectedRootAvailable()) return@get call.respond(HttpStatusCode.ServiceUnavailable)
                                 call.respond(mapOf("path" to (subPath ?: "/"), "items" to items))
                             }
                         }
@@ -1836,8 +1293,7 @@ class ServerService : Service() {
                             val path = rawPath?.takeIf { it.isNotBlank() } ?: "/"
                             val q = call.request.queryParameters["q"]?.takeIf { it.isNotBlank() }
                             
-                            android.util.Log.d("API_FILES_DEBUG", "GET /files: path=$path (rawPath=$rawPath), limit=$limit, offset=$offset, q=$q")
-                            println("API_FILES_DEBUG: GET /files: path=$path (rawPath=$rawPath), limit=$limit, offset=$offset, q=$q")
+
 
                             if (!call.isPathAllowedForUser(path)) {
                                 call.respond(HttpStatusCode.Forbidden, "Path not allowed")
@@ -1887,6 +1343,7 @@ class ServerService : Service() {
 
                                         val basePath = path.trimEnd('/')
                                         val itemPath = "$basePath/$name"
+                                        if (!call.isPathAllowedForUser(itemPath)) continue
                                         allItems.add(
                                             mapOf(
                                                 "id" to uri.toString(),
@@ -1941,12 +1398,12 @@ class ServerService : Service() {
                                         return@get
                                     }
 
-                                if (requestedPath.contains("..")) {
-                                    call.respond(HttpStatusCode.BadRequest, mapOf("error" to "invalid_path"))
+                                if (!call.isPathAllowedForUser(requestedPath)) {
+                                    call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PATH_NOT_ALLOWED"))
                                     return@get
                                 }
 
-                                android.util.Log.d("FileContent", "Serving file: $requestedPath")
+                                val contentPath = CanonicalStoragePath.parse(requestedPath).relative
 
                                 val rootDoc = DocumentFile.fromTreeUri(this@ServerService, rootUri)
                                     ?: run {
@@ -1983,7 +1440,7 @@ class ServerService : Service() {
                                 val disposition = if (isDownload) "attachment" else "inline"
 
                                 if (rangeHeader != null) {
-                                    serveRangeRequest(call, targetFile, mimeType, fileSize, rangeHeader, disposition)
+                                    serveRangeRequest(call, targetFile, mimeType, fileSize, rangeHeader, disposition, contentPath, call.allowedStorage())
                                 } else {
                                     call.response.header(HttpHeaders.ContentType, mimeType)
                                     call.response.header(HttpHeaders.ContentLength, fileSize.toString())
@@ -2001,7 +1458,11 @@ class ServerService : Service() {
                                         contentResolver.openInputStream(targetFile.uri)?.use { input ->
                                             val buffer = ByteArray(getBufferSize(this@ServerService))
                                             var bytesRead: Int
-                                            while (input.read(buffer).also { bytesRead = it } != -1) {
+                                            while (true) {
+                                                call.requireCurrentStorage(contentPath)
+                                                bytesRead = input.read(buffer)
+                                                call.requireCurrentStorage(contentPath)
+                                                if (bytesRead == -1) break
                                                 writeFully(buffer, 0, bytesRead)
                                             }
                                         }
@@ -2082,11 +1543,12 @@ class ServerService : Service() {
                             val root = DocumentFile.fromTreeUri(this@ServerService, rootUri) ?: return@post call.respond(HttpStatusCode.NotFound)
                             val targetDir = resolveSafePath(root, path) ?: return@post call.respond(HttpStatusCode.NotFound)
 
+                            call.requireCurrentStorage(CanonicalStoragePath.parse(path).child(name).relative)
                             val newDir = targetDir.createDirectory(name)
                             if (newDir != null) {
-                                emitActivity("create_folder", name, actor)
+                                emitActivity("create_folder", name, actor, authorizationPaths = listOf(CanonicalStoragePath.parse(path).child(name).relative))
                                 call.respond(HttpStatusCode.OK, "Created")
-                                AuditLogger.emit(AuditEvent(actor = call.extractSessionToken()?.take(8) ?: "system", action = AuditAction.FOLDER_CREATE, path = name, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
+                                AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.FOLDER_CREATE, path = name, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
                             } else call.respond(HttpStatusCode.InternalServerError, "Failed")
                         }
 
@@ -2096,18 +1558,19 @@ class ServerService : Service() {
                             val path = params["path"]?.takeIf { it.isNotBlank() } ?: "/"
                             val name = params["name"] ?: return@post call.respond(HttpStatusCode.BadRequest, "Missing name")
 
-                            if (!call.isPathAllowedForUser(path)) {
+                            if (!call.isPathAllowedForUser(CanonicalStoragePath.parse(path).child(name).relative)) {
                                 call.respond(HttpStatusCode.Forbidden, "Path not allowed")
                                 return@post
                             }
 
                             val root = DocumentFile.fromTreeUri(this@ServerService, rootUri) ?: return@post call.respond(HttpStatusCode.NotFound)
                             val targetDir = resolveSafePath(root, path) ?: return@post call.respond(HttpStatusCode.NotFound)
+                            call.requireCurrentStorage(CanonicalStoragePath.parse(path).child(name).relative)
                             val newDir = targetDir.createDirectory(name)
                             if (newDir != null) {
-                                emitActivity("create_folder", name, actor)
+                                emitActivity("create_folder", name, actor, authorizationPaths = listOf(CanonicalStoragePath.parse(path).child(name).relative))
                                 call.respond(HttpStatusCode.OK, "Created")
-                                AuditLogger.emit(AuditEvent(actor = call.extractSessionToken()?.take(8) ?: "system", action = AuditAction.FOLDER_CREATE, path = name, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
+                                AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.FOLDER_CREATE, path = name, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
                             } else call.respond(HttpStatusCode.InternalServerError, "Failed")
                         }
 
@@ -2120,25 +1583,30 @@ class ServerService : Service() {
 
                             val callerRole = VaultRole.fromName(call.getCallerRole())
                             if (callerRole == VaultRole.Viewer) return@post call.respond(HttpStatusCode.Forbidden)
-                            if (callerRole == VaultRole.Editor) {
-                                val normalized = path.lowercase()
-                                if (!(normalized.startsWith("/workspace/${call.getCallerProfileId()}") || normalized.startsWith("/private/${call.getCallerProfileId()}"))) {
-                                    return@post call.respond(HttpStatusCode.Forbidden)
-                                }
-                            }
-                            if (!call.isPathAllowedForUser(path)) {
+                            // The central gate enforces RENAME and both canonical child scopes.
+                            if (!call.isPathAllowedForUser(CanonicalStoragePath.parse(path).child(oldName).relative) || !call.isPathAllowedForUser(CanonicalStoragePath.parse(path).child(newName).relative)) {
                                 return@post call.respond(HttpStatusCode.Forbidden)
                             }
 
                             val root = DocumentFile.fromTreeUri(this@ServerService, rootUri) ?: return@post call.respond(HttpStatusCode.NotFound)
                             val targetDir = resolveSafePath(root, path) ?: return@post call.respond(HttpStatusCode.NotFound)
                             val targetFile = targetDir.findFile(oldName) ?: return@post call.respond(HttpStatusCode.NotFound)
+                            if (!call.requireCompleteTree(targetFile, CanonicalStoragePath.parse(path).child(oldName).relative)) return@post
+                            // Rename must not move a permitted subtree under another principal's scope.
+                            val destination = CanonicalStoragePath.parse(path).child(newName)
+                            val source = CanonicalStoragePath.parse(path).child(oldName)
+                            val descendants = AuthorizedStorageTree.visible(targetFile, source, { it.listFiles().toList() }, { it.name }, { it.isDirectory }, call.allowedStorage())
+                            if (descendants.any { (_, childPath) -> !call.allowedStorage()(CanonicalStoragePath.parse((destination.segments + childPath.segments.drop(source.segments.size)).joinToString("/")).relative) }) {
+                                return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PATH_NOT_ALLOWED"))
+                            }
 
                             fileOpMutex.withLock {
+                                call.requireCurrentStorage(source.relative)
+                                call.requireCurrentStorage(destination.relative)
                                 if (targetFile.renameTo(newName)) {
-                                    emitActivity("rename", oldName, actor, "Renamed to $newName")
+                                    emitActivity("rename", oldName, actor, "Renamed to $newName", listOf(CanonicalStoragePath.parse(path).child(oldName).relative, CanonicalStoragePath.parse(path).child(newName).relative))
                                     call.respond(HttpStatusCode.OK)
-                                    AuditLogger.emit(AuditEvent(actor = call.extractSessionToken()?.take(8) ?: "system", action = AuditAction.FILE_RENAME, path = newName, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
+                                    AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.FILE_RENAME, path = newName, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
                                 } else call.respond(HttpStatusCode.InternalServerError)
                             }
                         }
@@ -2165,9 +1633,11 @@ class ServerService : Service() {
                                     return
                                 }
 
+                            if (!deleteCall.requireCompleteTree(target, fullPath)) return
                             val isDirectory = target.isDirectory
                             val name = target.name ?: fullPath
                             val success = fileOpMutex.withLock {
+                                deleteCall.requireCurrentStorage(fullPath)
                                 target.delete()
                             }
 
@@ -2227,8 +1697,8 @@ class ServerService : Service() {
                                     return@post
                                 }
                                 deletePath(call, fullPath)
-                                emitActivity("delete", fullPath.substringAfterLast("/"), actor)
-                                AuditLogger.emit(AuditEvent(actor = call.extractSessionToken()?.take(8) ?: "system", action = AuditAction.FILE_DELETE, path = fullPath, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
+                                emitActivity("delete", fullPath.substringAfterLast("/"), actor, authorizationPaths = listOf(fullPath))
+                                AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.FILE_DELETE, path = fullPath, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
                             } catch (e: Exception) {
                                 android.util.Log.e("Delete", "Delete error", e)
                                 call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "${e::class.simpleName}: ${e.message}"))
@@ -2261,7 +1731,7 @@ class ServerService : Service() {
                                     return@delete
                                 }
                                 deletePath(call, path)
-                                emitActivity("delete", path.substringAfterLast("/"), actor)
+                                emitActivity("delete", path.substringAfterLast("/"), actor, authorizationPaths = listOf(path))
                             } catch (e: Exception) {
                                 android.util.Log.e("Delete", "Delete error", e)
                                 call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "${e::class.simpleName}: ${e.message}"))
@@ -2301,20 +1771,23 @@ class ServerService : Service() {
                                     )
                                 }
 
+                                if (!call.requireCompleteTree(targetFolder, CanonicalStoragePath.parse(path).child(name).relative)) return@post
                                 // Recursive delete using DocumentFile API
-                                fun deleteRecursively(doc: DocumentFile): Int {
+                                fun deleteRecursively(doc: DocumentFile, currentPath: CanonicalStoragePath): Int {
+                                    call.requireCurrentStorage(currentPath.relative)
                                     var count = 0
                                     if (doc.isDirectory) {
                                         doc.listFiles().forEach { child ->
-                                            count += deleteRecursively(child)
+                                            count += deleteRecursively(child, currentPath.child(child.name ?: throw StorageDeniedException()))
                                         }
                                     }
+                                    call.requireCurrentStorage(currentPath.relative)
                                     if (doc.delete()) count++
                                     return count
                                 }
 
-                                val deletedCount = deleteRecursively(targetFolder)
-                                emitActivity("delete", name, folderDeleteActor, "Folder with $deletedCount items")
+                                val deletedCount = deleteRecursively(targetFolder, CanonicalStoragePath.parse(path).child(name))
+                                emitActivity("delete", name, folderDeleteActor, "Folder with $deletedCount items", listOf(CanonicalStoragePath.parse(path).child(name).relative))
                                 call.respond(
                                     HttpStatusCode.OK,
                                     mapOf("deleted" to deletedCount, "folder" to name)
@@ -2334,25 +1807,36 @@ class ServerService : Service() {
                                 val jsonStr: String = call.receiveText()
                                 val json = org.json.JSONObject(jsonStr)
                                 val action = json.optString("action")
-                                val requiredPermission = if (action == "delete") VaultPermission.DELETE else VaultPermission.RENAME
                                 val items = json.optJSONArray("items") ?: org.json.JSONArray()
                                 val destPath = json.optString("destinationPath", "")
 
                                 val root = DocumentFile.fromTreeUri(this@ServerService, rootUri) ?: return@post call.respond(HttpStatusCode.NotFound)
-
-                                var trashDir: DocumentFile? = null
-                                if (action == "delete") {
-                                    trashDir = root.findFile(".Trash") ?: root.createDirectory(".Trash")
-                                }
                                 val destDir = if (action == "move") resolveSafePath(root, destPath) else null
+                                if (action == "move" && destDir == null) return@post call.respond(HttpStatusCode.NotFound)
+                                // Validate every existing source/destination subtree before the first mutation.
+                                for (i in 0 until items.length()) {
+                                    val item = items.getJSONObject(i)
+                                    val sourcePath = CanonicalStoragePath.parse(item.optString("path", "")).child(item.optString("name", ""))
+                                    val sourceDoc = resolveFilePath(root, sourcePath.relative) ?: return@post call.respond(HttpStatusCode.NotFound)
+                                    if (!call.requireCompleteTree(sourceDoc, sourcePath.relative)) return@post
+                                    if (action == "move") {
+                                        val destination = CanonicalStoragePath.parse(destPath).child(item.optString("name", ""))
+                                        val descendants = AuthorizedStorageTree.visible(sourceDoc, sourcePath, { it.listFiles().toList() }, { it.name }, { it.isDirectory }, call.allowedStorage())
+                                        if (descendants.any { (_, childPath) -> !call.allowedStorage()((destination.segments + childPath.segments.drop(sourcePath.segments.size)).joinToString("/")) }) return@post call.respond(HttpStatusCode.Forbidden)
+                                    }
+                                }
 
-                                val finalTrashDir = trashDir
+                                call.requireCurrentStorage("")
+                                val finalTrashDir = if (action == "delete") root.findFile(".Trash") ?: root.createDirectory(".Trash") else null
                                 for (i in 0 until items.length()) {
                                     val item = items.getJSONObject(i)
                                     val path = item.optString("path", "")
                                     val name = item.optString("name", "")
                                     val targetDir = resolveSafePath(root, path) ?: continue
                                     val targetFile = targetDir.findFile(name) ?: continue
+
+                                    if (!call.requireCompleteTree(targetFile, CanonicalStoragePath.parse(path).child(name).relative)) return@post
+                                    if (action == "move") call.requireCurrentStorage(CanonicalStoragePath.parse(destPath).child(name).relative)
 
                                     if (action == "delete" && finalTrashDir != null) {
                                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -2383,6 +1867,9 @@ class ServerService : Service() {
                         get("/download") {
                             val path = call.request.queryParameters["path"]
                             val fileName = call.request.queryParameters["file"] ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing file")
+                            val targetPath = runCatching { CanonicalStoragePath.parse(path.orEmpty()).child(fileName).relative }.getOrNull()
+                                ?: return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "INVALID_PATH"))
+                            if (!call.isPathAllowedForUser(targetPath)) return@get call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PATH_NOT_ALLOWED"))
 
                             val root = DocumentFile.fromTreeUri(this@ServerService, rootUri)
                             val targetDir = resolveSafePath(root, path)
@@ -2410,14 +1897,9 @@ class ServerService : Service() {
                                         status = HttpStatusCode.PartialContent
                                     ) {
                                         contentResolver.openInputStream(targetFile.uri)?.use { input ->
+                                            call.requireCurrentStorage(targetPath)
                                             if (start > 0) input.skip(start)
-                                            val buffer = ByteArray(8192)
-                                            var bytesRead: Int = 0
-                                            var bytesToRead = contentLength
-                                            while (bytesToRead > 0 && input.read(buffer, 0, minOf(buffer.size.toLong(), bytesToRead).toInt()).also { bytesRead = it } != -1) {
-                                                this.write(buffer, 0, bytesRead)
-                                                bytesToRead -= bytesRead
-                                            }
+                                            AuthorizedStorageIo.copy(input, this, targetPath, call.allowedStorage(), contentLength)
                                         }
                                     }
                                 } else {
@@ -2428,11 +1910,11 @@ class ServerService : Service() {
                                         status = HttpStatusCode.OK
                                     ) {
                                         contentResolver.openInputStream(targetFile.uri)?.use { input ->
-                                            input.copyTo(this)
+                                            AuthorizedStorageIo.copy(input, this, targetPath, call.allowedStorage())
                                         }
                                     }
                                     // Fix 2: Emit activity for download
-                                    emitActivity("download", fileName, call.getActorName())
+                                    emitActivity("download", fileName, call.getActorName(), authorizationPaths = listOf(targetPath))
                                 }
                             } else {
                                 call.respond(HttpStatusCode.NotFound, "File not found or unreadable")
@@ -2475,7 +1957,7 @@ class ServerService : Service() {
                                     status = HttpStatusCode.OK
                                 ) {
                                     ZipOutputStream(this).use { zip ->
-                                        addFolderToZip(zip, folderDoc, "", contentResolver)
+                                        call.writeScopedZip(zip, folderDoc, path)
                                     }
                                 }
                             } catch (e: Exception) {
@@ -2505,29 +1987,7 @@ class ServerService : Service() {
 
                                 call.respondOutputStream(contentType = ContentType.parse("application/zip"), status = HttpStatusCode.OK) {
                                     val zipOut = ZipOutputStream(this)
-                                    val buffer = ByteArray(8192) // Chunk buffer for streaming
-
-                                    fun addFolderToZip(folder: DocumentFile, basePath: String) {
-                                        folder.listFiles().forEach { file ->
-                                            val entryName = if (basePath.isEmpty()) file.name else "$basePath/${file.name}"
-                                            if (file.isDirectory) {
-                                                zipOut.putNextEntry(ZipEntry("$entryName/"))
-                                                zipOut.closeEntry()
-                                                addFolderToZip(file, entryName ?: "")
-                                            } else {
-                                                zipOut.putNextEntry(ZipEntry(entryName))
-                                                // Stream chunk-by-chunk to avoid OOM
-                                                contentResolver.openInputStream(file.uri)?.use { inputStream ->
-                                                    var bytesRead: Int
-                                                    while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                                                        zipOut.write(buffer, 0, bytesRead)
-                                                    }
-                                                }
-                                                zipOut.closeEntry()
-                                            }
-                                        }
-                                    }
-                                    addFolderToZip(targetFolder, "")
+                                    call.writeScopedZip(zipOut, targetFolder, CanonicalStoragePath.parse(path).child(folderName).relative)
                                     zipOut.finish()
                                 }
                             } else {
@@ -2544,21 +2004,6 @@ class ServerService : Service() {
                             call.respondOutputStream(contentType = ContentType.parse("application/zip"), status = HttpStatusCode.OK) {
                                 val zipOut = ZipOutputStream(this)
 
-                                fun addFolderToZip(folder: DocumentFile, basePath: String) {
-                                    folder.listFiles().forEach { file ->
-                                        val entryName = if (basePath.isEmpty()) file.name else "$basePath/${file.name}"
-                                        if (file.isDirectory) {
-                                            zipOut.putNextEntry(ZipEntry("$entryName/"))
-                                            zipOut.closeEntry()
-                                            addFolderToZip(file, entryName ?: "")
-                                        } else {
-                                            zipOut.putNextEntry(ZipEntry(entryName))
-                                            contentResolver.openInputStream(file.uri)?.use { it.copyTo(zipOut) }
-                                            zipOut.closeEntry()
-                                        }
-                                    }
-                                }
-
                                 for (i in 0 until items.length()) {
                                     val item = items.getJSONObject(i)
                                     val path = item.optString("path", "")
@@ -2566,13 +2011,16 @@ class ServerService : Service() {
                                     val targetDir = resolveSafePath(root, path) ?: continue
                                     val targetFile = targetDir.findFile(name) ?: continue
 
+                                    val fullPath = CanonicalStoragePath.parse(path).child(name).relative
+                                    call.requireCurrentStorage(fullPath)
+
                                     if (targetFile.isDirectory) {
                                         zipOut.putNextEntry(ZipEntry("${targetFile.name}/"))
                                         zipOut.closeEntry()
-                                        addFolderToZip(targetFile, targetFile.name ?: "folder")
+                                        call.writeScopedZip(zipOut, targetFile, CanonicalStoragePath.parse(path).child(name).relative, targetFile.name ?: "folder")
                                     } else {
                                         zipOut.putNextEntry(ZipEntry(targetFile.name))
-                                        contentResolver.openInputStream(targetFile.uri)?.use { it.copyTo(zipOut) }
+                                        contentResolver.openInputStream(targetFile.uri)?.use { AuthorizedStorageIo.copy(it, zipOut, fullPath, call.allowedStorage()) }
                                         zipOut.closeEntry()
                                     }
                                 }
@@ -2613,6 +2061,16 @@ class ServerService : Service() {
                                     android.util.Log.e("FolderManifest", "JSON parse failed", e)
                                     call.respondJson(false, "Malformed JSON: ${e.message}", "JSON_PARSE_ERROR")
                                     return@post
+                                }
+
+                                // Authorize actual sanitized destinations before the first SAF write.
+                                val manifestAllowed = call.allowedStorage()
+                                for (i in 0 until jsonArray.length()) {
+                                    val raw = jsonArray.getJSONObject(i).optString("relativePath", "")
+                                    if (raw.isBlank()) continue
+                                    val actual = sanitizeManifestPath(raw).split('/').joinToString("/") { sanitizeFilename(it) }
+                                    val full = CanonicalStoragePath.parse((listOf(basePath, actual).filter { it.isNotEmpty() }).joinToString("/"))
+                                    if (!manifestAllowed(full.relative)) return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PATH_NOT_ALLOWED"))
                                 }
 
                                 if (jsonArray.length() == 0) {
@@ -2724,6 +2182,7 @@ class ServerService : Service() {
                                                     currentKey = if (currentKey.isEmpty()) safeSegment
                                                                  else "$currentKey/${safeSegment}"
 
+                                                    if (!manifestAllowed(CanonicalStoragePath.parse(listOf(basePath, currentKey).filter { it.isNotEmpty() }.joinToString("/")).relative)) throw StorageDeniedException()
                                                     val cached = dirCache[currentKey]
                                                     if (cached != null) {
                                                         currentDir = cached
@@ -2803,44 +2262,18 @@ class ServerService : Service() {
                                 var totalBytesWrite = 0L
                                 val paths = mutableListOf<String>()
 
-                                fun scanFolder(dir: DocumentFile, currentPath: String) {
-                                    val childrenUri = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(
-                                        rootUri,
-                                        android.provider.DocumentsContract.getDocumentId(dir.uri)
-                                    )
-                                    val columns = arrayOf(
-                                        android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                                        android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                                        android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE,
-                                        android.provider.DocumentsContract.Document.COLUMN_SIZE
-                                    )
-                                    contentResolver.query(childrenUri, columns, null, null, null)?.use { cursor ->
-                                        val idIdx = cursor.getColumnIndexOrThrow(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-                                        val nameIdx = cursor.getColumnIndexOrThrow(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-                                        val mimeIdx = cursor.getColumnIndexOrThrow(android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE)
-                                        val sizeIdx = cursor.getColumnIndexOrThrow(android.provider.DocumentsContract.Document.COLUMN_SIZE)
-
-                                        while(cursor.moveToNext()) {
-                                            val name = cursor.getString(nameIdx)
-                                            val id = cursor.getString(idIdx)
-                                            val mime = cursor.getString(mimeIdx)
-                                            val size = cursor.getLong(sizeIdx)
-                                            val relPath = if (currentPath.isEmpty()) name else "$currentPath/$name"
-
-                                            if (mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) {
-                                                val uri = android.provider.DocumentsContract.buildDocumentUriUsingTree(rootUri, id)
-                                                val subDir = DocumentFile.fromTreeUri(this@ServerService, uri)
-                                                if (subDir != null) scanFolder(subDir, relPath)
-                                            } else {
-                                                totalFileCount++
-                                                totalBytesWrite += size
-                                                paths.add(relPath)
-                                            }
-                                        }
+                                if (!call.requireCompleteTree(targetDir, fullPath)) return@post
+                                val base = CanonicalStoragePath.parse(fullPath)
+                                val scoped = AuthorizedStorageTree.visible(targetDir, base, { it.listFiles().toList() }, { it.name }, { it.isDirectory }, call.allowedStorage())
+                                for ((file, canonical) in scoped) {
+                                    call.requireCurrentStorage(canonical.relative)
+                                    if (!file.isDirectory) {
+                                        totalFileCount++
+                                        totalBytesWrite += file.length()
+                                        paths += canonical.segments.drop(base.segments.size).joinToString("/")
                                     }
                                 }
-
-                                scanFolder(targetDir, "")
+                                call.requireCurrentStorage(fullPath)
 
                                 call.respondJson(true, data = mapOf(
                                     "totalFileCount" to totalFileCount,
@@ -2864,11 +2297,14 @@ class ServerService : Service() {
                             } ?: "archive"
                             val uploadActor = call.getActorName()
 
-                            val targetPath = call.request.headers["X-Target-Path"]?.let {
+                            val targetPath = CanonicalStoragePath.parse(call.request.headers["X-Target-Path"]?.let {
                                 java.net.URLDecoder.decode(it, "UTF-8")
-                            } ?: call.request.queryParameters["targetPath"] ?: ""
+                            } ?: call.request.queryParameters["targetPath"] ?: "").relative
                             
-                            Log.d("ArchiveUpload", "Starting archive receive: batchId=$batchId targetPath=$targetPath")
+                            val archiveBinding = try { call.bindArchive(batchId, targetPath) } catch (_: Exception) {
+                                return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "ARCHIVE_NOT_OWNED"))
+                            }
+                            val archiveAllowed = call.allowedStorage()
                             
                             // Write archive to a temp file as it streams in — never buffer in RAM
                             val tempFile = java.io.File(cacheDir, "archive_${batchId}.tar")
@@ -2918,8 +2354,13 @@ class ServerService : Service() {
                                         return@post
                                     }
                                 
+                                // All member paths must pass before a destination is created.
+                                try { AuthorizedTarArchive.validate(tempFile, archiveBinding.target, archiveAllowed) } catch (_: Exception) {
+                                    tempFile.delete()
+                                    return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "ARCHIVE_SCOPE_DENIED"))
+                                }
                                 val targetDir = if (targetPath.isBlank()) rootDoc
-                                    else resolveOrCreatePath(rootDoc, targetPath)
+                                    else resolveOrCreatePath(rootDoc, targetPath) { call.requireCurrentStorage(archiveBinding.target.relative) }
                                 
                                 if (targetDir == null) {
                                     tempFile.delete()
@@ -2941,27 +2382,29 @@ class ServerService : Service() {
                                 // Background extraction
                                 scope.launch(Dispatchers.IO) {
                                     try {
-                                        extractTarToSaf(tempFile, targetDir)
+                                        extractTarToSaf(tempFile, targetDir, archiveBinding.target, archiveAllowed)
                                         uploadNotificationManager?.onUploadComplete(batchId)
                                         extractionEvents.emit(ExtractionEvent(batchId, true))
 
                                         // Emit activity event for the upload
                                         val displayName = archiveName.removeSuffix(".tar")
-                                        emitActivity("upload", displayName, uploadActor)
+                                        emitActivity("upload", displayName, uploadActor, authorizationPaths = listOf(archiveBinding.target.relative))
 
                                         // Broadcast file_changed to all connected browsers
                                         relayTunnelClient?.getPeerManager()?.webRTCPeer?.broadcastEvent(
                                             mapOf(
                                                 "type" to "push",
                                                 "event" to "file_changed",
-                                                "path" to targetPath
-                                            )
+                                                "path" to archiveBinding.target.relative
+                                            ), roles = setOf("OWNER", "MANAGER", "EDITOR", "VIEWER"), paths = listOf(archiveBinding.target.relative)
                                         )
                                     } catch (e: Exception) {
                                         Log.e("ArchiveUpload", "Background extraction failed", e)
                                         extractionEvents.emit(ExtractionEvent(batchId, false, e.message))
                                     } finally {
                                         tempFile.delete()
+                                        archiveBindings.remove(batchId, archiveBinding)
+                                        archiveChunkTimestamps.remove(batchId)
                                     }
                                 }
                                 
@@ -2980,8 +2423,12 @@ class ServerService : Service() {
                             val batchId     = call.request.queryParameters["batchId"] ?: return@post
                             val chunkIndex  = call.request.queryParameters["chunkIndex"]?.toIntOrNull() ?: 0
                             val totalChunks = call.request.queryParameters["totalChunks"]?.toIntOrNull() ?: 1
-                            val targetPath  = call.request.queryParameters["targetPath"] ?: ""
+                            val targetPath  = CanonicalStoragePath.parse(call.request.queryParameters["targetPath"].orEmpty()).relative
                             val isFinal     = call.request.queryParameters["isFinal"]?.toBooleanStrictOrNull() ?: false
+                            val archiveBinding = try { call.bindArchive(batchId, targetPath) } catch (_: Exception) {
+                                return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "ARCHIVE_NOT_OWNED"))
+                            }
+                            val archiveAllowed = call.allowedStorage()
                             
                             val chunkBytes = call.receive<ByteArray>()
                             
@@ -3019,8 +2466,12 @@ class ServerService : Service() {
                                                 mapOf("error" to "storage_unavailable"))
                                             return@post
                                         }
+                                    try { AuthorizedTarArchive.validate(tempFile, archiveBinding.target, archiveAllowed) } catch (_: Exception) {
+                                        tempFile.delete()
+                                        return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "ARCHIVE_SCOPE_DENIED"))
+                                    }
                                     val targetDir = if (targetPath.isBlank()) rootDoc
-                                        else resolveOrCreatePath(rootDoc, targetPath)
+                                        else resolveOrCreatePath(rootDoc, targetPath) { call.requireCurrentStorage(archiveBinding.target.relative) }
 
                                     if (targetDir == null) {
                                         tempFile.delete()
@@ -3042,12 +2493,14 @@ class ServerService : Service() {
                                     // Background extraction
                                     scope.launch(Dispatchers.IO) {
                                         try {
-                                            extractTarToSaf(tempFile, targetDir)
+                                            extractTarToSaf(tempFile, targetDir, archiveBinding.target, archiveAllowed)
                                             uploadNotificationManager?.onUploadComplete(batchId)
                                         } catch (e: Exception) {
                                             Log.e("ArchiveUpload", "Background chunk extraction failed", e)
                                         } finally {
                                             tempFile.delete()
+                                            archiveBindings.remove(batchId, archiveBinding)
+                                            archiveChunkTimestamps.remove(batchId)
                                         }
                                     }
                                 } catch (e: Exception) {
@@ -3075,7 +2528,7 @@ class ServerService : Service() {
                                 val totalSize = obj?.optLong("totalSize", 0L) ?: 0L
                                 val totalChunks = obj?.optInt("totalChunks", 1) ?: 1
                                 val chunkSize = obj?.optLong("chunkSize", 5 * 1024 * 1024L) ?: (5 * 1024 * 1024L)
-                                val targetPath = obj?.optString("targetPath", "") ?: ""
+                                val targetPath = CanonicalStoragePath.parse(obj?.optString("targetPath", "") ?: "").relative
 
                                 if (filename.isBlank() || totalSize <= 0L) {
                                     call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_fields"))
@@ -3092,13 +2545,15 @@ class ServerService : Service() {
                                 val rootDoc = DocumentFile.fromTreeUri(this@ServerService, rootUri)
                                     ?: return@post call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "storage_unavailable"))
 
-                                val targetDir = if (targetPath.isBlank()) rootDoc else resolveOrCreatePath(rootDoc, targetPath)
+                                val finalPath = CanonicalStoragePath.parse(targetPath).child(filename).relative
+                                call.requireCurrentStorage(finalPath)
+                                val targetDir = if (targetPath.isBlank()) rootDoc else resolveOrCreatePath(rootDoc, targetPath) { call.requireCurrentStorage(finalPath) }
                                 if (targetDir == null) {
                                     call.respond(HttpStatusCode.BadRequest, mapOf("error" to "target_path_invalid"))
                                     return@post
                                 }
 
-                                val tempName = ".partial_${'$'}{uploadId}_${'$'}{sanitizeFilename(filename)}"
+                                val tempName = ".partial_${uploadId}_${sanitizeFilename(filename)}"
                                 val partial = findFileReliable(targetDir, tempName) ?: targetDir.createFile("application/octet-stream", tempName)
 
                                 if (partial == null) {
@@ -3113,7 +2568,8 @@ class ServerService : Service() {
                                     totalChunks = totalChunks,
                                     chunkSize = chunkSize,
                                     targetPath = targetPath,
-                                    partialUri = partial.uri.toString()
+                                    partialUri = partial.uri.toString(),
+                                    binding = StorageWorkBinding(call.storagePrincipal().session.tokenHash, call.storagePrincipal().session.generation, rootUri.toString(), CanonicalStoragePath.parse(targetPath).child(filename))
                                 )
 
                                 resumableUploads[uploadId] = session
@@ -3127,6 +2583,7 @@ class ServerService : Service() {
                                     ?: return@put call.respond(HttpStatusCode.BadRequest)
 
                                 val session = resumableUploads[uploadId] ?: return@put call.respond(HttpStatusCode.NotFound)
+                                if (!call.requireUploadBinding(session)) return@put
 
                                 if (!call.isPathAllowedForUser(session.targetPath)) {
                                     call.respond(HttpStatusCode.Forbidden)
@@ -3153,7 +2610,10 @@ class ServerService : Service() {
                                             try {
                                                 channel.position(chunkIndex.toLong() * session.chunkSize)
                                                 val bb = java.nio.ByteBuffer.wrap(chunkBytes)
-                                                while (bb.hasRemaining()) channel.write(bb)
+                                                while (bb.hasRemaining()) {
+                                                    call.requireCurrentStorage(CanonicalStoragePath.parse(session.targetPath).child(session.filename).relative)
+                                                    channel.write(bb)
+                                                }
                                                 channel.force(true)
                                             } finally {
                                                 try { channel.close() } catch (_: Exception) {}
@@ -3172,6 +2632,7 @@ class ServerService : Service() {
                             get("/{uploadId}/status") {
                                 val uploadId = call.parameters["uploadId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
                                 val session = resumableUploads[uploadId] ?: return@get call.respond(HttpStatusCode.NotFound)
+                                if (!call.requireUploadBinding(session)) return@get
                                 val completed = session.completedChunks.toList().sorted()
                                 val completedCount = completed.size
                                 val percentage = if (session.totalChunks > 0) (completedCount * 100) / session.totalChunks else 100
@@ -3187,8 +2648,10 @@ class ServerService : Service() {
 
                             delete("/{uploadId}") {
                                 val uploadId = call.parameters["uploadId"] ?: return@delete call.respond(HttpStatusCode.BadRequest)
-                                val session = resumableUploads.remove(uploadId)
+                                val session = resumableUploads[uploadId]
                                 if (session != null) {
+                                    if (!call.requireUploadBinding(session)) return@delete
+                                    resumableUploads.remove(uploadId, session)
                                     try {
                                         val uri = android.net.Uri.parse(session.partialUri)
                                         DocumentFile.fromSingleUri(this@ServerService, uri)?.delete()
@@ -3226,7 +2689,7 @@ class ServerService : Service() {
                                     call.respond(HttpStatusCode.PayloadTooLarge, mapOf("error" to "chunk_size_exceeds_limit"))
                                     return@post
                                 } // Fallback to 5MB
-                                transferId = "${fileName}_${totalSize}"
+                                transferId = "${call.storagePrincipal().session.tokenHash}_${path}_${relativePath.orEmpty()}_${fileName}_${totalSize}"
 
                                 if (chunkIndex == 0) {
                                     val requiredBytes = totalSize + UPLOAD_STORAGE_SAFETY_BUFFER_BYTES
@@ -3248,6 +2711,13 @@ class ServerService : Service() {
                                     }
                                 }
 
+                                val projectedRelative = relativePath?.takeIf { it.isNotBlank() }?.let { validateAndNormalizeRelativePath(it) }
+                                val projectedName = sanitizeFilename(projectedRelative?.substringAfterLast('/') ?: fileName)
+                                val projectedDir = listOf(path, projectedRelative?.substringBeforeLast('/', "").orEmpty()).filter { it.isNotEmpty() }.joinToString("/")
+                                val projected = CanonicalStoragePath.parse(projectedDir).segments.map { sanitizeFilename(it) }
+                                val effectiveTarget = CanonicalStoragePath.parse((projected + projectedName).joinToString("/"))
+                                if (!call.allowedStorage()(effectiveTarget.relative)) return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PATH_NOT_ALLOWED"))
+
                                 val root = DocumentFile.fromTreeUri(applicationContext, rootUri)
                                     ?: run {
                                         call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Storage not mounted"))
@@ -3255,46 +2725,12 @@ class ServerService : Service() {
                                     }
 
                                 var targetDir: DocumentFile = root
-                                val finalFileName: String
-
-                                if (!relativePath.isNullOrBlank()) {
-                                    try {
-                                        val cleanPath = validateAndNormalizeRelativePath(relativePath)
-                                        val originalFileName = cleanPath.substringAfterLast("/")
-                                        finalFileName = sanitizeFilename(originalFileName)
-                                        val dirPath = cleanPath.substringBeforeLast("/", "")
-                                        val fullDirPath = if (path.isNotBlank()) {
-                                            if (dirPath.isNotBlank()) "$path/$dirPath" else path
-                                        } else {
-                                            dirPath
-                                        }
-                                        val segments = fullDirPath.split("/").filter { it.isNotBlank() }
-                                        for (segment in segments) {
-                                            val resolved = resolveOrCreateDirectory(targetDir, segment)
-                                            if (resolved == null) {
-                                                call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Failed to resolve directory segment", "segment" to segment, "path" to relativePath))
-                                                return@post
-                                            }
-                                            targetDir = resolved
-                                        }
-                                    } catch (e: SecurityException) {
-                                        call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid path traversal detected"))
-                                        return@post
-                                    } catch (e: Exception) {
-                                        call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Directory resolution failed: ${e.message}"))
-                                        return@post
-                                    }
-                                } else {
-                                    finalFileName = sanitizeFilename(fileName)
-                                    val segments = path.split("/").filter { it.isNotBlank() }
-                                    for (segment in segments) {
-                                        val resolved = resolveOrCreateDirectory(targetDir, segment)
-                                        if (resolved == null) {
-                                            call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Failed to resolve directory segment", "segment" to segment, "path" to path))
-                                            return@post
-                                        }
-                                        targetDir = resolved
-                                    }
+                                val finalFileName = effectiveTarget.segments.last()
+                                // Use the exact effective path that passed authorization; no second
+                                // raw/backslash/whitespace traversal that can select a different target.
+                                for (segment in effectiveTarget.segments.dropLast(1)) {
+                                    call.requireCurrentStorage(effectiveTarget.relative)
+                                    targetDir = resolveOrCreateDirectory(targetDir, segment)
                                 }
 
                                 // Check if this is the first chunk we're seeing for this upload
@@ -3305,9 +2741,14 @@ class ServerService : Service() {
                                     uploadNotificationManager?.onUploadStarted(transferId, fileName, totalSize)
                                 }
 
-                                val tempFileName = "$finalFileName.tmp"
+                                val fullDestination = effectiveTarget
+                                call.storagePrincipal().requirePath(fullDestination.relative)
+                                val workHash = NodeSecurity.hashToken(fullDestination.relative).replace(Regex("[^A-Za-z0-9]"), "_")
+                                val actorHash = call.storagePrincipal().session.tokenHash.replace(Regex("[^A-Za-z0-9]"), "_")
+                                val tempFileName = ".partial_${actorHash}_${workHash}.tmp"
 
                                 if (chunkIndex == 0) {
+                                    call.requireCurrentStorage(fullDestination.relative)
                                     // Create temp file if it doesn't exist (for first chunk)
                                     val existingTempDoc = findFileReliable(targetDir, tempFileName)
                                     if (existingTempDoc == null) {
@@ -3365,6 +2806,7 @@ class ServerService : Service() {
                                 var writeException: Throwable? = null
                                 try {
                                     synchronized(fileLocks.getOrPut(lockKey) { Any() }) {
+                                        call.requireCurrentStorage(fullDestination.relative)
                                         contentResolver.openFileDescriptor(fileUri, "rw")?.use { pfd ->
                                             java.io.FileOutputStream(pfd.fileDescriptor).channel.use { channel ->
                                                 // Truncate ONLY when writing the first upload chunk
@@ -3378,6 +2820,7 @@ class ServerService : Service() {
                                         } ?: throw Exception("Failed to open file descriptor for writing")
 
                                         if (chunkIndex == totalChunks - 1) {
+                                            call.requireCurrentStorage(fullDestination.relative)
                                             val finalDocBeforeRename = findFileReliable(targetDir, finalFileName)
                                             if (finalDocBeforeRename != null && finalDocBeforeRename.uri != fileUri) {
                                                 if (finalDocBeforeRename.isDirectory) {
@@ -3417,7 +2860,7 @@ class ServerService : Service() {
 
                                 call.respondJson(true)
                                 if (chunkIndex == totalChunks - 1) {
-                                    val actor = call.extractSessionToken()?.take(8) ?: "system"
+                                    val actor = call.getActorName()
                                     AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.FILE_UPLOAD, path = finalFileName, sizeBytes = totalSize, durationMs = null, status = AuditStatus.SUCCESS))
                                     emitActivity("upload_complete", finalFileName, actor)
                                 }
@@ -3443,6 +2886,7 @@ class ServerService : Service() {
                     }
 
 
+                    fun Route.nodeDiagnostics() {
                         get("/audit") {
                             val callerRole = VaultRole.fromName(call.getCallerRole())
                             if (callerRole != VaultRole.Owner) {
@@ -3511,7 +2955,7 @@ class ServerService : Service() {
                                 android.util.Log.e("Analytics", "Storage calculation error", e)
                             }
 
-                            val activeSessions = sessionRecords.size
+                            val activeSessions = NodeSecurity.sessionCount(getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE))
                             val eventsLast24h = recentEvents.size
                             
                             val hourlyUploads = LongArray(24)
@@ -3536,6 +2980,10 @@ class ServerService : Service() {
                                 "hourlyDownloads" to hourlyDownloads.toList()
                             ))
                         }
+
+                    }
+                    nodeDiagnostics() // Retain direct local diagnostic paths.
+                    route("/api") { nodeDiagnostics() } // Browser and restricted forwarding use API paths.
 
                     get("/{...}") {
                         val requestPath = call.request.path().removePrefix("/")
@@ -3586,20 +3034,40 @@ class ServerService : Service() {
                 }
             }
 
-            server?.start(wait = false)
-            // Server is now listening — emit ACTIVE
-            UploadNotificationManager.updateNodeStatus(NodeStatus.ACTIVE)
+            val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+            // Reset/credential replacement can occur while the listener is being built.
+            // Publish/start only under the same owner generation that authorized startup.
+            var published = false
+            NodeSecurity.withOwnerGeneration(prefs, ownerGeneration) {
+                synchronized(serverLifecycleLock) {
+                    if (isActive && server == null) {
+                        candidateServer.start(wait = false)
+                        server = candidateServer
+                        published = true
+                        UploadNotificationManager.updateNodeStatus(NodeStatus.ACTIVE)
+                    }
+                }
+            }
+            if (!published) candidateServer.stop(0, 0)
         }
     }
 
     private fun stopServer() {
-        NodeSecurity.clearSession(getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE))
+        // Transport shutdown is not logout/reset. Persisted sessions/invites keep their
+        // original expiry across orderly stop/start and process death alike.
+        val stoppedServer = synchronized(serverLifecycleLock) {
+            // Serialize cancellation/detachment with publication. A cancelled delayed
+            // start cannot publish an engine after shutdown has already taken a snapshot.
+            scope.coroutineContext.cancelChildren()
+            server.also { server = null }
+        }
+        mediaTokens.clear()
+        connectedPeersFlow.value = emptyList()
         UploadNotificationManager.updateNodeStatus(NodeStatus.STOPPED)
         relayTunnelClient?.stop()
         relayTunnelClient = null
         tunnelStatusFlow.value = TunnelStatus.Offline
-        server?.stop(1000, 2000)
-        server = null
+        stoppedServer?.stop(1000, 2000)
         // Release WakeLock if held
         try {
             wakeLock?.let { if (it.isHeld) it.release() }
@@ -3637,7 +3105,7 @@ class ServerService : Service() {
 
             // Periodic heartbeat stats sender to relay (every 15s)
             scope.launch {
-                while (true) {
+                while (isActive) {
                     try {
                         kotlinx.coroutines.delay(15_000)
                         val used = getAvailableBytesForSafRoot(rootUri)?.let { total ->
@@ -3653,6 +3121,8 @@ class ServerService : Service() {
                         } catch (e: Exception) {
                             Log.w("RelayHeartbeat", "Failed to send heartbeat stats", e)
                         }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (e: Exception) {
                         Log.w("RelayHeartbeat", "Heartbeat loop error", e)
                     }
@@ -3694,6 +3164,8 @@ class ServerService : Service() {
 
     override fun onDestroy() {
         stopServer()
+        scope.cancel()
+        extractionScope.cancel()
         extractionDispatcher.close()
         super.onDestroy()
         uploadNotificationManager?.cancelAll()
@@ -3896,8 +3368,8 @@ class ServerService : Service() {
 
     private fun resolveSafeDocIdFast(rootUri: Uri, path: String?): String? {
         var currentDocId = android.provider.DocumentsContract.getTreeDocumentId(rootUri) ?: return null
-        if (path.isNullOrBlank() || path == "/") return currentDocId
-        val segments = path.split("/").filter { it.isNotBlank() }
+        val segments = runCatching { CanonicalStoragePath.parse(path.orEmpty()).segments }.getOrNull() ?: return null
+        if (segments.isEmpty()) return currentDocId
 
         for (segment in segments) {
             if (segment == ".." || segment == ".") return null
@@ -3926,20 +3398,18 @@ class ServerService : Service() {
 
     private fun resolveSafePath(root: DocumentFile?, path: String?): DocumentFile? {
         if (root == null) return null
-        if (path.isNullOrBlank() || path == "/") return root
-
-        val docId = resolveSafeDocIdFast(root.uri, path) ?: return null
-        val targetUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(root.uri, docId)
-        return DocumentFile.fromTreeUri(this@ServerService, targetUri)
+        // Walk from the supplied subtree, not its tree-grant ID. In particular a guest
+        // path relative to Public must never restart at the selected storage root.
+        return resolveFilePath(root, path.orEmpty())
     }
 
     private fun ensureSafePathFast(rootUri: Uri, path: String?): DocumentFile? {
         var currentDocId = android.provider.DocumentsContract.getTreeDocumentId(rootUri) ?: return null
-        if (path.isNullOrBlank() || path == "/") {
+        val segments = runCatching { CanonicalStoragePath.parse(path.orEmpty()).segments }.getOrNull() ?: return null
+        if (segments.isEmpty()) {
             val targetUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(rootUri, currentDocId)
             return DocumentFile.fromTreeUri(this@ServerService, targetUri)
         }
-        val segments = path.split("/").filter { it.isNotBlank() }
 
         for (segment in segments) {
             if (segment == ".." || segment == ".") return null
@@ -3975,13 +3445,8 @@ class ServerService : Service() {
     }
 
     private fun resolveFilePath(root: DocumentFile, path: String): DocumentFile? {
-        if (path.isBlank() || path == "/" || path == ".") return root
-
-        val segments = path
-            .replace('\\', '/')
-            .trim('/')
-            .split("/")
-            .filter { it.isNotBlank() }
+        val segments = runCatching { CanonicalStoragePath.parse(path).segments }.getOrNull() ?: return null
+        if (segments.isEmpty()) return root
 
         var current: DocumentFile = root
         for (segment in segments) {
@@ -3998,7 +3463,9 @@ class ServerService : Service() {
         mimeType: String,
         fileSize: Long,
         rangeHeader: String,
-        disposition: String = "inline"
+        disposition: String,
+        path: String,
+        allowed: (String) -> Boolean
     ) {
         val range = rangeHeader.removePrefix("bytes=").split("-", limit = 2)
         val start = range.getOrNull(0)?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
@@ -4025,20 +3492,13 @@ class ServerService : Service() {
             contentResolver.openInputStream(file.uri)?.use { input ->
                 var skipped = 0L
                 while (skipped < start) {
+                    if (!allowed(path)) throw StorageDeniedException()
                     val delta = input.skip(start - skipped)
                     if (delta <= 0L) break
                     skipped += delta
                 }
 
-                var remaining = contentLength
-                val buffer = ByteArray(getBufferSize(this@ServerService))
-                while (remaining > 0) {
-                    val toRead = minOf(buffer.size.toLong(), remaining).toInt()
-                    val bytesRead = input.read(buffer, 0, toRead)
-                    if (bytesRead == -1) break
-                    write(buffer, 0, bytesRead)
-                    remaining -= bytesRead
-                }
+                AuthorizedStorageIo.copy(input, this, path, allowed, contentLength)
             }
         }
     }
@@ -4165,7 +3625,7 @@ class ServerService : Service() {
         val totalBytesWritten: Long
     )
 
-    private fun extractTarToSaf(tarFile: File, targetDir: DocumentFile): ExtractionResult {
+    private fun extractTarToSaf(tarFile: File, targetDir: DocumentFile, basePath: CanonicalStoragePath, allowed: (String) -> Boolean): ExtractionResult {
         var filesCount = 0
         var dirsCount = 0
         var totalBytes = 0L
@@ -4176,9 +3636,12 @@ class ServerService : Service() {
                 while (entry != null) {
                     if (tais.canReadEntryData(entry)) {
                         val name = entry.name
-                        ArchiveSafety.safeSegments(name)
+                        val segments = ArchiveSafety.safeSegments(name)
+                        val fullPath = (basePath.segments + segments).joinToString("/")
+                        if (!allowed(fullPath)) throw StorageDeniedException()
+                        require(entry.isDirectory || entry.isFile) { "Unsupported archive entry" }
                         if (entry.isDirectory) {
-                            resolveOrCreatePath(targetDir, name)
+                            resolveOrCreatePath(targetDir, name) { if (!allowed(fullPath)) throw StorageDeniedException() }
                             dirsCount++
                         } else {
                             val parentPath = name.substringBeforeLast("/", "")
@@ -4186,25 +3649,19 @@ class ServerService : Service() {
                             require(fileName.isNotBlank()) { "Archive entry has no file name" }
                             
                             val destDir = if (parentPath.isEmpty()) targetDir 
-                                         else resolveOrCreatePath(targetDir, parentPath)
+                                         else resolveOrCreatePath(targetDir, parentPath) { if (!allowed(fullPath)) throw StorageDeniedException() }
                             
                             if (destDir != null) {
                                 val mimeType = MimeTypeMap.getSingleton()
                                     .getMimeTypeFromExtension(fileName.substringAfterLast(".", "")) 
                                     ?: "application/octet-stream"
                                 
+                                if (!allowed(fullPath)) throw StorageDeniedException()
                                 val newFile = destDir.createFile(mimeType, fileName)
                                 if (newFile != null) {
                                     contentResolver.openOutputStream(newFile.uri)?.use { out ->
-                                        val buffer = ByteArray(getBufferSize(this@ServerService))
-                                        var bytesRead: Int
-                                        while (tais.read(buffer).also { bytesRead = it } != -1) {
-                                            out.write(buffer, 0, bytesRead)
-                                            totalBytes += bytesRead
-                                            require(totalBytes <= ArchiveSafety.MAX_EXTRACTED_BYTES) {
-                                                "Archive extraction exceeded maximum allowed size"
-                                            }
-                                        }
+                                        totalBytes += AuthorizedStorageIo.copy(tais, out, fullPath, allowed)
+                                        require(totalBytes <= ArchiveSafety.MAX_EXTRACTED_BYTES) { "Archive extraction exceeded maximum allowed size" }
                                         out.flush()
                                     }
                                     filesCount++
@@ -4222,10 +3679,11 @@ class ServerService : Service() {
         return ExtractionResult(filesCount, dirsCount, totalBytes)
     }
 
-    private fun resolveOrCreatePath(root: DocumentFile, path: String): DocumentFile? {
+    private fun resolveOrCreatePath(root: DocumentFile, path: String, beforeIo: () -> Unit): DocumentFile? {
         var current = root
-        val segments = ArchiveSafety.safeSegments(path)
+        val segments = CanonicalStoragePath.parse(path).segments
         for (segment in segments) {
+            beforeIo()
             current = current.findFile(segment) ?: current.createDirectory(segment) ?: return null
         }
         return current

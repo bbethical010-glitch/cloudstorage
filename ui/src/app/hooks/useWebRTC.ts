@@ -37,6 +37,8 @@ interface UseWebRTCReturn {
   reconnect: () => void;
 }
 
+const FALLBACK_ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
+
 export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOptions): UseWebRTCReturn {
   const connectionState = useWebRTCStore(state => state.connectionState);
   const isReady = useWebRTCStore(state => state.isReady);
@@ -48,8 +50,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
 
   const iceServersRef = useRef<RTCIceServer[]>([]);
 
-  // Module-level variable to cache fetched ICE servers
-  const cachedIceServersRef = useRef<RTCIceServer[]>([{ urls: 'stun:stun.l.google.com:19302' }]);
+  const turnRequestRef = useRef<AbortController | null>(null);
 
   const transportRef = useRef<P2PTransport>(new P2PTransport());
   const relayTransportRef = useRef<RelayTransport>(new RelayTransport());
@@ -80,16 +81,17 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
   }, [connectionState]);
 
   // Fetch ICE servers from the relay server using the session token
-  const fetchIceServers = useCallback(async (): Promise<RTCIceServer[]> => {
+  const fetchIceServers = useCallback(async (signal: AbortSignal): Promise<RTCIceServer[]> => {
     try {
       const sessionToken = sessionStorage.getItem('node_session_token');
       if (!sessionToken) {
         console.warn('[ICE_DEBUG] No session token available, using fallback STUN servers');
-        return cachedIceServersRef.current;
+        return FALLBACK_ICE_SERVERS;
       }
 
       const response = await consoleFetch(`${relayUrl.replace(/\/$/, '')}/api/turn-credentials`, {
         method: 'GET',
+        signal,
         headers: {
           'X-Session-Token': sessionToken,
           'X-Node-Id': shareCode
@@ -98,23 +100,23 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
 
       if (!response.ok) {
         console.warn('[ICE_DEBUG] TURN credential fetch failed:', response.status);
-        return cachedIceServersRef.current;
+        return FALLBACK_ICE_SERVERS;
       }
 
       const iceServers = await response.json();
+      if (signal.aborted || sessionStorage.getItem('node_session_token') !== sessionToken) return FALLBACK_ICE_SERVERS;
       if (Array.isArray(iceServers) && iceServers.length > 0) {
         console.log('[ICE_DEBUG] Successfully fetched TURN servers:', iceServers.length);
-        cachedIceServersRef.current = iceServers;
         return iceServers;
       } else {
         console.warn('[ICE_DEBUG] Invalid TURN servers response, using fallback');
-        return cachedIceServersRef.current;
+        return FALLBACK_ICE_SERVERS;
       }
     } catch (error) {
       console.warn('[ICE_DEBUG] Error fetching TURN credentials:', error);
-      return cachedIceServersRef.current;
+      return FALLBACK_ICE_SERVERS;
     }
-  }, [relayUrl]);
+  }, [relayUrl, shareCode]);
 
   const clearAllTimeouts = useCallback(() => {
     if (initTimeoutRef.current) { clearTimeout(initTimeoutRef.current); initTimeoutRef.current = null; }
@@ -131,6 +133,8 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
 
   const cleanup = useCallback(() => {
     cancelledRef.current = true;
+    turnRequestRef.current?.abort();
+    turnRequestRef.current = null;
     window.dispatchEvent(new CustomEvent('connection-failed'));
     clearAllTimeouts();
     // Fix 5: Clear auto-reconnect timer
@@ -259,12 +263,6 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
                   sessionStartedRef.current = true;
                   void startNewSession(ws, attemptId);
 
-                  // Fetch TURN credentials after successful authentication
-                  // This is where we transition to authenticated state after auth verify
-                  void fetchIceServers().then(servers => {
-                    // Update the global iceServersRef used in peer connection creation
-                    iceServersRef.current = servers;
-                  });
                 }
               } else {
                 // Agent offline: wait in signaling state
@@ -300,7 +298,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
       console.error("WEBRTC_INIT_ERROR", e);
       failAndFallback('SYNC_INIT_CATCH');
     }
-  }, [cleanup, relayUrl, shareCode, enabled, failAndFallback, setConnectionState]);
+  }, [cleanup, relayUrl, shareCode, enabled, failAndFallback, setConnectionState, fetchIceServers]);
 
   async function startNewSession(ws: WebSocket, attemptId: number) {
     if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
@@ -330,9 +328,20 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     await new Promise(r => setTimeout(r, 200));
     if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
 
-    // Phase 4: Use the cached ICE servers from TURN credentials (with fallback)
-    // Fallback to basic STUN if we haven't fetched credentials yet
-    const serversToUse = cachedIceServersRef.current.length > 0 ? cachedIceServersRef.current : [{ urls: 'stun:stun.l.google.com:19302' }];
+    // Each attempt obtains credentials for its current node/session. A denial must never
+    // reuse credentials from a previous authenticated attempt or another node.
+    turnRequestRef.current?.abort();
+    const turnRequest = new AbortController();
+    turnRequestRef.current = turnRequest;
+    const turnTimeout = setTimeout(() => turnRequest.abort(), 30_000);
+    let serversToUse: RTCIceServer[];
+    try {
+      serversToUse = await fetchIceServers(turnRequest.signal);
+    } finally {
+      clearTimeout(turnTimeout);
+      if (turnRequestRef.current === turnRequest) turnRequestRef.current = null;
+    }
+    if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
     const pc = new RTCPeerConnection({ iceServers: serversToUse, iceCandidatePoolSize: 10 });
     pcRef.current = pc;
     iceCandidateQueueRef.current = [];

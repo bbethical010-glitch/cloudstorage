@@ -282,8 +282,11 @@ const AuthGate: React.FC<{
       }
 
       if (!res.ok) {
-        if (res.status === 500) {
-          setError(data.details || data.error || "Server error during authentication.");
+        if (data.error === 'LOCAL_OWNER_SETUP_REQUIRED') {
+          setPassword('');
+          setError('Open the Android app on the host device to establish or recover the local owner, then start the node.');
+        } else if (res.status >= 500) {
+          setError("Authentication is unavailable. Check the Android host and try again.");
         } else if (res.status === 401) {
           setError("Incorrect username or password.");
         } else if (res.status === 404) {
@@ -294,6 +297,11 @@ const AuthGate: React.FC<{
         setLoading(false);
         return;
       }
+      if (typeof data.token !== 'string' || !data.token) {
+        setError('The host returned an invalid authentication response.');
+        return;
+      }
+      setPassword('');
       setToken(data.token);
       const roleRes = await consoleFetch(`${baseUrl}/api/auth/me`, { headers: getHeaders() });
       const roleData = roleRes.ok ? await roleRes.json() : {};
@@ -2108,7 +2116,7 @@ const WebConsoleMain: React.FC<{
               {perms.canViewConnectedUsers && <ConnectedUsersPanel baseUrl={baseUrl} />}
               {perms.canManageSync && <SyncDashboard baseUrl={baseUrl} getHeaders={getHeaders as any} />}
               {perms.canViewSharedLinks && <ShareManager baseUrl={baseUrl} getHeaders={getHeaders as any} />}
-              {perms.canViewNodeStatus && <NodesPanel />}
+              {perms.canViewNodeStatus && <NodesPanel nodeId={nodeId} />}
               {perms.canViewActivityFeed && <ActivityDashboard baseUrl={baseUrl} getHeaders={getHeaders} />}
             </aside>
           )}

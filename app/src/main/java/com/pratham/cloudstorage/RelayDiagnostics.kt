@@ -34,12 +34,16 @@ object RelayDiagnostics {
 
     private fun now(): String = dateFormat.format(Date())
 
+    private fun redactUrl(value: String): String = value
+        .substringBefore('?')
+        .substringBefore('#')
+
     fun recordUrls(rawBaseUrl: String, normalizedBaseUrl: String, wsUrl: String, shareCode: String) {
         _state.update {
             it.copy(
-                relayBaseUrl = rawBaseUrl,
-                normalizedRelayBaseUrl = normalizedBaseUrl,
-                relayWebSocketUrl = wsUrl,
+                relayBaseUrl = redactUrl(rawBaseUrl),
+                normalizedRelayBaseUrl = redactUrl(normalizedBaseUrl),
+                relayWebSocketUrl = redactUrl(wsUrl),
                 shareCode = shareCode
             )
         }

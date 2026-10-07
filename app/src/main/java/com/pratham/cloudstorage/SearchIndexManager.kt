@@ -36,6 +36,11 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
     private val index = mutableListOf<IndexEntry>()
     private val mutex = java.util.concurrent.locks.ReentrantReadWriteLock()
     private var rebuildJob: Job? = null
+    private var indexReady = false
+    private fun invalidateIndex() {
+        val lock = mutex.writeLock(); lock.lock()
+        try { index.clear(); indexReady = false } finally { lock.unlock() }
+    }
 
     suspend fun buildIndex() {
         withContext(Dispatchers.IO) {
@@ -43,59 +48,21 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
                 val root = DocumentFile.fromTreeUri(context, rootUri)
                 if (root == null) {
                     Log.w("SearchIndex", "Root URI unavailable for indexing")
-                    updateIndex(emptyList())
+                    invalidateIndex()
                     return@withContext
                 }
 
-                val entries = mutableListOf<IndexEntry>()
-                val stack = ArrayDeque<DocumentFile>()
-                stack.add(root)
-
-                while (stack.isNotEmpty()) {
-                    val dir = stack.removeFirst()
-                    try {
-                        val files = dir.listFiles()
-                        for (f in files) {
-                            if (f.isDirectory) {
-                                stack.add(f)
-                                continue
-                            }
-                            try {
-                                val name = f.name ?: continue
-                                val relPath = computeRelativePath(root, f)
-                                val mime = context.contentResolver.getType(f.uri)
-                                val size = f.length()
-                                val modified = f.lastModified()
-                                val ext = name.substringAfterLast('.', "").lowercase()
-                                entries.add(IndexEntry(name = name, path = relPath, mimeType = mime, size = size, modifiedAt = modified, extension = ext))
-                            } catch (e: Exception) {
-                                // Skip problematic files
-                            }
-                        }
-                    } catch (e: Exception) {
-                        // skip this directory
-                    }
+                val entries = ScopedSearchIndex.collect(root, { it.listFiles().toList() }, { it.name }, { it.isDirectory }) { file, path ->
+                    val name = file.name ?: throw java.io.IOException("Unnamed index entry")
+                    IndexEntry(name, path, context.contentResolver.getType(file.uri), file.length(), file.lastModified(), name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT))
                 }
-
                 updateIndex(entries)
-            } catch (e: Exception) {
-                Log.e("SearchIndex", "buildIndex error", e)
+            } catch (cancelled: CancellationException) { throw cancelled }
+              catch (e: Exception) {
+                invalidateIndex() // Failed/unready search is visible, never fabricated as an empty success.
+                Log.w("SearchIndex", "Index unavailable (${e::class.simpleName})")
             }
         }
-    }
-
-    private fun computeRelativePath(root: DocumentFile, file: DocumentFile): String {
-        // Attempt to build a relative path by walking up parents. DocumentFile doesn't expose parent easily,
-        // so fall back to using the file's name if a full path cannot be built.
-        try {
-            val rootUriStr = root.uri.toString().trimEnd('/')
-            val fileUriStr = file.uri.toString()
-            if (fileUriStr.startsWith(rootUriStr)) {
-                // crude but useful fallback: use the path portion after rootUri
-                return fileUriStr.removePrefix(rootUriStr).trimStart('/').replace("/document/", "")
-            }
-        } catch (_: Exception) {}
-        return file.name ?: ""
     }
 
     private fun updateIndex(entries: List<IndexEntry>) {
@@ -104,6 +71,7 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
             lock.lock()
             index.clear()
             index.addAll(entries)
+            indexReady = true
             Log.d("SearchIndex", "Index updated: ${index.size} entries")
         } finally {
             lock.unlock()
@@ -114,34 +82,12 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
      * Search the in-memory index using the ordered filters described in the spec.
      * Returns a pair of (resultsPage, totalMatched)
      */
-    fun search(query: SearchQuery): Pair<List<IndexEntry>, Int> {
+    fun search(query: SearchQuery, pathAllowed: (String) -> Boolean = { true }): Pair<List<IndexEntry>, Int> {
         val lock = mutex.readLock()
         lock.lock()
         try {
-            var results = index.asSequence()
-            // name filter first
-            query.nameContains?.takeIf { it.isNotBlank() }?.let { q ->
-                val lower = q.lowercase()
-                results = results.filter { it.name.lowercase().contains(lower) }
-            }
-            // extension filter
-            query.extensions?.takeIf { it.isNotEmpty() }?.let { exts ->
-                val set = exts.map { it.lowercase().trimStart('.') }.toSet()
-                results = results.filter { set.contains(it.extension) }
-            }
-            // size range
-            query.minSize?.let { min -> results = results.filter { it.size >= min } }
-            query.maxSize?.let { max -> results = results.filter { it.size <= max } }
-            // date range
-            query.modifiedAfter?.let { after -> results = results.filter { it.modifiedAt >= after } }
-            query.modifiedBefore?.let { before -> results = results.filter { it.modifiedAt <= before } }
-
-            val matched = results.toList()
-            val total = matched.size
-            val start = query.offset.coerceAtLeast(0)
-            val end = (start + query.limit).coerceAtMost(matched.size)
-            val page = if (start >= matched.size) emptyList() else matched.subList(start, end)
-            return Pair(page, total)
+            if (!indexReady) throw SearchIndexUnavailableException()
+            return ScopedSearchIndex.search(index, query, pathAllowed)
         } finally {
             lock.unlock()
         }

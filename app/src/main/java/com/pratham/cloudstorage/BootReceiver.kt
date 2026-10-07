@@ -23,12 +23,12 @@ class BootReceiver : BroadcastReceiver() {
         val prefs = context.getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE)
         val wasRunning = prefs.getBoolean("node_was_running", false)
         val savedUri = prefs.getString("selected_uri", null)
-        val shareCode = prefs.getString("share_code", null)
+        val shareCode = runCatching { NodeIdentity.getOrCreate(context).nodeId }.getOrNull()
         val relayBaseUrl = prefs.getString("relay_base_url", null)
         val authPrefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
 
-        if (!NodeSecurity.hasAccount(authPrefs)) {
-            Log.w(TAG, "Auth is not configured — skipping auto-start")
+        if (!NodeSecurity.canServe(authPrefs)) {
+            Log.w(TAG, "Local owner is not established — skipping auto-start")
             return
         }
 

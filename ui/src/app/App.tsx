@@ -37,7 +37,8 @@ function Main() {
   const [activityFeed, setActivityFeed] = useState<ActivityEvent[]>([]);
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'none'>('none');
+  const [authMode, setAuthMode] = useState<'login' | 'setup' | 'none'>('none');
+  const [authCheckAttempt, setAuthCheckAttempt] = useState(0);
   const [authUsername, setAuthUsername] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authError, setAuthError] = useState('');
@@ -76,12 +77,13 @@ function Main() {
   }, []);
 
   const refreshStorage = useCallback(async () => {
-     const token = sessionStorage.getItem('node_session_token');
+     const token = sessionStorage.getItem('cloud_storage_android_token') || sessionStorage.getItem('node_session_token');
      if (step !== 'app' || !token || token.trim() === '') return;
      if (!window.Android || !appStateRaw?.node?.isRunning) return;
      try {
-       const pwd = new URLSearchParams(window.location.hash.split('?')[1]).get('pwd') || appStateRaw?.node.shareCode || '';
-       const res = await consoleFetch(localNodeApi(`/api/storage?t=${Date.now()}`), { headers: { Authorization: `Bearer ${pwd}`, 'X-Session-Token': pwd }, cache: 'no-store' });
+       const token = sessionStorage.getItem('cloud_storage_android_token') || sessionStorage.getItem('node_session_token');
+       if (!token) return;
+       const res = await consoleFetch(localNodeApi(`/api/storage?t=${Date.now()}`), { headers: { Authorization: `Bearer ${token}`, 'X-Session-Token': token }, cache: 'no-store' });
        if (res.ok) {
           const data = await res.json();
           setAppState(prev => prev ? { ...prev, storage: { totalBytes: data.total || data.totalBytes, freeBytes: data.free || data.freeBytes, usedBytes: data.used || data.usedBytes } } : prev);
@@ -92,8 +94,9 @@ function Main() {
   const refreshActivityFeed = useCallback(async () => {
      if (!window.Android || !appStateRaw?.node?.isRunning) return;
      try {
-       const pwd = new URLSearchParams(window.location.hash.split('?')[1]).get('pwd') || appStateRaw?.node.shareCode || '';
-       const res = await consoleFetch(localNodeApi(`/api/activity?t=${Date.now()}`), { headers: { Authorization: `Bearer ${pwd}`, 'X-Session-Token': pwd }, cache: 'no-store' });
+       const token = sessionStorage.getItem('cloud_storage_android_token') || sessionStorage.getItem('node_session_token');
+       if (!token) return;
+       const res = await consoleFetch(localNodeApi(`/api/activity?t=${Date.now()}`), { headers: { Authorization: `Bearer ${token}`, 'X-Session-Token': token }, cache: 'no-store' });
        if (res.ok) {
           const data = await res.json();
           setActivityFeed(Array.isArray(data) ? data : (data.events || []));
@@ -108,8 +111,7 @@ function Main() {
   const refreshNodeStatus = useCallback(async () => {
      if (!window.Android) return;
      try {
-       const pwd = new URLSearchParams(window.location.hash.split('?')[1]).get('pwd') || appStateRaw?.node.shareCode || '';
-       const res = await consoleFetch(localNodeApi(`/api/status?t=${Date.now()}`), { headers: { Authorization: `Bearer ${pwd}`, 'X-Session-Token': pwd }, cache: 'no-store' });
+       const res = await consoleFetch(localNodeApi(`/api/status?t=${Date.now()}`), { cache: 'no-store' });
        if (res.ok) {
          // Only confirm "online" — never force offline from here.
          // The native side handles offline transitions via updateWebState.
@@ -152,7 +154,7 @@ function Main() {
             console.log('[AUTH] Share route detected, bypassing standard auth check');
             setAuthChecked(true);
             setAuthMode('none');
-            setIsAuthenticated(true);
+            setIsAuthenticated(false); // Public-share access is not a console session.
             setStep('app');
             return;
           }
@@ -192,30 +194,39 @@ function Main() {
             headers: { 'X-Node-Id': nodeId }
           });
           if (authRes.ok) {
-            const { hasAccount } = await authRes.json();
+            const { hasAccount, ownerSetupRequired } = await authRes.json();
             
-            if (hasAccount && storedToken) {
+            if (hasAccount && !ownerSetupRequired && storedToken) {
               // Verify the stored token is still valid
               let verify: Response | null = null;
               if (storedToken) {
-                verify = await consoleFetch(`/api/auth/verify?nodeId=${encodeURIComponent(nodeId)}`, { 
+                verify = await consoleFetch(`/api/auth/me?nodeId=${encodeURIComponent(nodeId)}`, {
                   headers: { 
                     Authorization: `Bearer ${storedToken}`,
                     'X-Node-Id': nodeId
                   } 
                 });
               }
-              if (verify && (verify.ok || verify.status === 503 || verify.status === 502)) {
-                setIsAuthenticated(true);
-                setAuthMode('none');
-                setAuthChecked(true);
-                setStep('app');
-                return;
+              if (verify?.ok) {
+                const identity = await verify.json();
+                const currentToken = sessionStorage.getItem('node_session_token') || sessionStorage.getItem('cloud_storage_token') || sessionStorage.getItem('cloud_storage_android_token') || '';
+                if (currentToken === storedToken && ['OWNER', 'MANAGER', 'EDITOR', 'VIEWER'].includes(identity.role) &&
+                    Array.isArray(identity.permissions) && identity.permissions.includes('BROWSE')) {
+                  sessionStorage.setItem('node_role', identity.role);
+                  sessionStorage.setItem('node_username', identity.displayName || identity.username || '');
+                  setIsAuthenticated(true);
+                  setAuthMode('none');
+                  setAuthChecked(true);
+                  setStep('app');
+                  return;
+                }
               }
             }
             
             // Need authentication
-            setAuthMode(hasAccount ? 'login' : 'signup');
+            setIsAuthenticated(false);
+            setAuthPassword('');
+            setAuthMode(!hasAccount || ownerSetupRequired ? 'setup' : 'login');
             setAuthChecked(true);
             setStep('auth');
           } else {
@@ -293,7 +304,7 @@ function Main() {
         }
       } catch(e) {}
     }
-  }, [setAppState]);
+  }, [setAppState, authCheckAttempt]);
 
   useEffect(() => {
     // Only log transitions for API_DEBUG, but don't force transitions if we are already in the app
@@ -318,34 +329,34 @@ function Main() {
     if (!window.Android || !appStateRaw?.node?.isRunning) return;
     const checkAuth = async () => {
       try {
-        const pwd = new URLSearchParams(window.location.hash.split('?')[1]).get('pwd') || appStateRaw?.node.shareCode || '';
-        const token = sessionStorage.getItem("cloud_storage_android_token") || pwd;
+        const token = sessionStorage.getItem("cloud_storage_android_token");
         
         const nodeId = appStateRaw?.node.shareCode || '';
         if (!nodeId) return;
         const authStat = await consoleFetch(localNodeApi(`/api/auth/status?nodeId=${encodeURIComponent(nodeId)}&t=${Date.now()}`));
         if (authStat.ok) {
-           const { hasAccount } = await authStat.json();
-           
-           if (token || window.Android) {
-                // On Android, we trust the local bridge for first-time setup and subsequent access
-                setIsAuthenticated(true);
-                setAuthMode('none');
-                if (step === 'auth') {
-                   const hasTut = localStorage.getItem("hasSeenTutorial");
-                   setStep(hasTut ? "app" : "welcome");
-                }
-                return;
+           const { hasAccount, ownerSetupRequired } = await authStat.json();
+           if (hasAccount && !ownerSetupRequired && token) {
+             const identity = await consoleFetch(localNodeApi('/api/auth/me'), { headers: { Authorization: `Bearer ${token}` } });
+             const data = identity.ok ? await identity.json() : null;
+             if (data && ['OWNER', 'MANAGER', 'EDITOR', 'VIEWER'].includes(data.role) && Array.isArray(data.permissions) && data.permissions.includes('BROWSE') && sessionStorage.getItem('cloud_storage_android_token') === token) {
+               setIsAuthenticated(true);
+               setAuthMode('none');
+               if (step === 'auth') {
+                 const hasTut = localStorage.getItem("hasSeenTutorial");
+                 setStep(hasTut ? "app" : "welcome");
+               }
+               return;
+             }
            }
-           
            setIsAuthenticated(false);
-           setAuthMode(hasAccount ? 'login' : 'signup');
+           setAuthMode(!hasAccount || ownerSetupRequired ? 'setup' : 'login');
            setStep('auth');
         }
       } catch (e) {}
     };
     checkAuth();
-  }, [appStateRaw?.node?.isRunning, step]);
+  }, [appStateRaw?.node?.isRunning, step, authCheckAttempt]);
 
   useEffect(() => {
     if (!window.Android) return;
@@ -517,11 +528,12 @@ function Main() {
 
   const performAuth = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (authMode !== 'login') return; // Owner establishment is native-only.
     setAuthError('');
     try {
       const isRemote = !window.Android;
       const baseUrl = isRemote ? '' : 'http://127.0.0.1:8080';
-      const endpoint = authMode === 'signup' ? '/api/auth/signup' : '/api/auth/verify';
+      const endpoint = '/api/auth/verify';
       
       let nodeId = '';
       if (isRemote) {
@@ -565,7 +577,7 @@ function Main() {
         data = {};
       }
 
-      if (res.ok && data.token) {
+      if (res.ok && typeof data.token === 'string' && data.token && ['OWNER', 'MANAGER', 'EDITOR', 'VIEWER'].includes(data.role)) {
         if (isRemote) {
           sessionStorage.setItem('node_session_token', data.token);
           sessionStorage.setItem('node_role', data.role || 'VIEWER');
@@ -584,17 +596,22 @@ function Main() {
       }
       // Ensure token is persisted before causing re-render transitions
       // (sessionStorage.setItem is synchronous, but we maintain explicit order)
+      setAuthPassword('');
       setIsAuthenticated(true);
       setAuthMode('none');
-      toast.success("Identity Secured");
+      toast.success("Signed in");
       if (isRemote) {
         setStep('app');
       } else {
         const hasTut = localStorage.getItem("hasSeenTutorial");
         setStep(hasTut ? "app" : "welcome");
       }
-      } else if (res.status === 500) {
-        setAuthError(data.details || data.error || "Server error during authentication. Check that your Android app is running and try again.");
+      } else if (data.error === 'LOCAL_OWNER_SETUP_REQUIRED') {
+        setAuthPassword('');
+        setIsAuthenticated(false);
+        setAuthMode('setup');
+      } else if (res.status >= 500) {
+        setAuthError("Authentication is unavailable. Check the Android host and try again.");
       } else if (res.status === 401) {
         setAuthError("Incorrect username or password.");
       } else if (res.status === 404) {
@@ -712,14 +729,16 @@ function Main() {
                   </div>
                 </div>
                 <h2 className="text-2xl font-bold text-center text-foreground mb-2">
-                  {authMode === 'signup' ? 'Secure Your Node' : 'Node Locked'}
+                  {authMode === 'setup' ? 'Local owner setup required' : 'Node Locked'}
                 </h2>
                 <p className="text-sm font-medium text-muted-foreground text-center mb-6">
-                  {authMode === 'signup' 
-                    ? 'Create a password to protect your storage node.' 
+                  {authMode === 'setup'
+                    ? 'Open the Android app on the host device to establish or recover its owner, then start the node. Browser signup is disabled.'
                     : 'Enter your node password to continue.'}
                 </p>
-                <div className="space-y-4">
+                {authMode === 'setup' ? (
+                  <Button className="w-full" onClick={() => { setAuthError(''); setAuthCheckAttempt(attempt => attempt + 1); }}>Check again</Button>
+                ) : <div className="space-y-4">
                   <Input 
                     type="text" 
                     placeholder="Username" 
@@ -745,9 +764,9 @@ function Main() {
                     }}
                     className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold border-2 border-border rounded-none shadow-[4px_4px_0px_0px_rgba(23,23,23,1)] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-all"
                   >
-                    {authMode === 'signup' ? 'Set Password' : 'Unlock Node Bridge'}
+                    Unlock Node Bridge
                   </Button>
-                </div>
+                </div>}
               </Card>
             </div>
           </div>

@@ -1,3 +1,5 @@
+> **Production repair workflow:** start with [AGENTS.md](AGENTS.md), the [three-tier repair plan](docs/PRODUCTION_REPAIR_PLAN.md), and [current progress / handoff](docs/production/PROGRESS.md). The former one-month launch target is withdrawn. The product descriptions below include historical material; use the current repair register and verified source for readiness decisions.
+
 |  |
 |:--:|
 | <h1 id="project-header">Easy Storage Cloud</h1> |

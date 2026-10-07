@@ -21,6 +21,8 @@ local.properties
 # Node / Frontend
 ui/node_modules/
 ui/dist/
+ui/test-results/
+ui/playwright-report/
 ui/.env
 ui/.env.local
 
@@ -49,4 +51,3 @@ node_modules
 walkthrough.md
 task.md
 implementation_plan.md
-

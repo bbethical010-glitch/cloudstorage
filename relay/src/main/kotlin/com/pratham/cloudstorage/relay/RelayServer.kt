@@ -2,6 +2,8 @@ package com.pratham.cloudstorage.relay
 
 import com.google.gson.Gson
 import com.google.gson.JsonSyntaxException
+import com.google.gson.stream.JsonReader
+import com.google.gson.stream.JsonToken
 import io.ktor.server.application.Application
 import io.ktor.server.application.call
 import io.ktor.server.application.install
@@ -20,10 +22,19 @@ import io.ktor.websocket.*
 import io.ktor.server.websocket.*
 import io.ktor.server.http.content.*
 import java.time.Duration
+import java.security.KeyFactory
+import java.security.GeneralSecurityException
+import java.security.MessageDigest
+import java.security.PublicKey
+import java.security.SecureRandom
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 import java.util.UUID
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
@@ -31,6 +42,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeout
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 
@@ -39,6 +51,9 @@ import io.ktor.utils.io.readAvailable
 // ──────────────────────────────────────────────────────────────────────────────
 
 private val gson = Gson()
+private const val AGENT_NODE_ID_PATTERN = "[A-F0-9]{64}"
+private const val AGENT_CHALLENGE_TTL_MILLIS = 30_000L
+private val RELAY_ORIGIN: String = System.getenv("RELAY_ORIGIN")?.trim().orEmpty().ifBlank { "easy-storage-relay" }
 
 fun main() {
     val port = System.getenv("PORT")?.toIntOrNull() ?: 8787
@@ -50,19 +65,28 @@ fun main() {
 }
 
 fun Application.relayModule() {
+    relayModule(fetchTurnCredentials = ::fetchMeteredTurnCredentials)
+}
+
+internal fun Application.relayModule(
+    fetchTurnCredentials: suspend () -> String,
+    sessionValidationTimeoutMillis: Long = 5_000L
+) {
+    require(sessionValidationTimeoutMillis > 0)
     install(IgnoreTrailingSlash)
     install(ForwardedHeaders)
     install(XForwardedHeaders)
     install(StatusPages) {
         exception<Throwable> { call, cause ->
-            println("EXCEPTION: ${cause::class.simpleName}: ${cause.message}")
+            if (cause is CancellationException) throw cause
+            println("EXCEPTION: ${cause::class.simpleName ?: "UnknownError"}")
             val status = HttpStatusCode.InternalServerError
             call.respond(
                 status,
                 mapOf(
                     "error" to (cause::class.simpleName ?: "UnknownError"),
-                    "message" to (cause.message ?: "An unexpected error occurred"),
-                    "path" to call.request.uri
+                    "message" to "An unexpected error occurred",
+                    "path" to call.request.path()
                 )
             )
         }
@@ -82,6 +106,10 @@ fun Application.relayModule() {
         allowHeader(HttpHeaders.ContentType)
         allowHeader(HttpHeaders.Authorization)
         allowHeader("X-Node-Id")
+        allowHeader("X-Session-Token")
+        allowHeader("X-Share-Access")
+        allowHeader("X-Target-Path")
+        allowHeader("X-Batch-Id")
         allowHeader("X-Archive-Name")
         allowHeader("X-Upload-Id")
         allowHeader("X-Upload-Restart")
@@ -95,8 +123,6 @@ fun Application.relayModule() {
     }
 
     val registry = SignalingRegistry()
-    // Cache for validated session tokens: token -> (nodeId, expiryMs)
-    val tokenValidationCache = ConcurrentHashMap<String, Pair<String, Long>>()
 
     routing {
         // 1. HEALTH CHECK MUST BE AT THE VERY TOP
@@ -127,24 +153,21 @@ fun Application.relayModule() {
         }
 
         get("/nodes") {
-            val connectedCount = registry.connectedAgentCount()
-            val shareCodes = registry.connectedShareCodes()
-            call.respondText(buildRelayLandingPage(connectedCount, shareCodes), ContentType.Text.Html)
+            call.response.header(HttpHeaders.CacheControl, "no-store")
+            call.respondText(buildRelayLandingPage(), ContentType.Text.Html)
         }
 
         // ── 1. WebSockets & Signaling (High Priority) ─────────────────────────
         
         webSocket("/agent/connect") {
-            println("WS_CONNECT_RECEIVED query=${call.request.queryParameters}")
-            val shareCode = call.request.queryParameters["shareCode"]?.trim()?.uppercase().orEmpty()
-            if (shareCode.isBlank()) {
-                close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, "Missing shareCode"))
+            val requestedNodeId = (call.request.queryParameters["nodeId"]
+                ?: call.request.queryParameters["shareCode"])
+                ?.trim()?.uppercase().orEmpty()
+            if (!requestedNodeId.matches(Regex(AGENT_NODE_ID_PATTERN))) {
+                close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, "Invalid node identity"))
                 return@webSocket
             }
 
-            println("WS_REGISTER_AGENT shareCode=$shareCode")
-            registry.registerAgent(shareCode, this)
-            
             val DEFAULT_ICE_SERVERS = listOf(
                 mapOf("urls" to "stun:stun.l.google.com:19302"),
                 mapOf("urls" to "stun:stun1.l.google.com:19302"),
@@ -153,11 +176,14 @@ fun Application.relayModule() {
                 mapOf("urls" to "turn:openrelay.metered.ca:443?transport=tcp", "username" to "openrelayproject", "credential" to "openrelayproject")
             )
             
-            send(Frame.Text(gson.toJson(mapOf(
-                "type" to "connected", 
-                "shareCode" to shareCode,
-                "iceServers" to DEFAULT_ICE_SERVERS
-            ))))
+            val challenge = AgentChallenge(
+                challengeId = UUID.randomUUID().toString(),
+                nonce = randomNonce(),
+                nodeId = requestedNodeId,
+                relayOrigin = RELAY_ORIGIN,
+                expiresAt = System.currentTimeMillis() + AGENT_CHALLENGE_TTL_MILLIS
+            )
+            send(Frame.Text(gson.toJson(challenge)))
 
             val pingJob = launch {
                 while (isActive) {
@@ -166,7 +192,25 @@ fun Application.relayModule() {
                 }
             }
 
+            var authenticatedAgent: AgentConnection? = null
             try {
+                val authFrame = withTimeout(AGENT_CHALLENGE_TTL_MILLIS) {
+                    incoming.receiveCatching().getOrNull()
+                }
+                val auth = (authFrame as? Frame.Text)?.readText()?.toAgentAuthOrNull()
+                val publicKey = auth?.let { verifyAgentAuth(challenge, it) }
+                if (publicKey == null) {
+                    close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, "Agent authentication failed"))
+                    return@webSocket
+                }
+
+                authenticatedAgent = registry.registerAgent(requestedNodeId, this)
+                send(Frame.Text(gson.toJson(mapOf(
+                    "type" to "connected",
+                    "shareCode" to requestedNodeId,
+                    "iceServers" to DEFAULT_ICE_SERVERS
+                ))))
+
                 for (frame in incoming) {
                     when (frame) {
                         is Frame.Binary -> {
@@ -181,18 +225,17 @@ fun Application.relayModule() {
                                     null
                                 }
                                 if (uuid != null) {
-                                    registry.forwardToStreamChannel(uuid, frame)
+                                    registry.forwardToStreamChannel(authenticatedAgent, uuid, frame)
                                 }
                             }
                         }
                         is Frame.Text -> {
                             val text = frame.readText()
-                            println("WS_MESSAGE_RECEIVED text=$text")
                             val envelope = text.toEnvelopeOrNull()
                             val requestId = envelope?.requestId
 
                             // Forward stream management/text frames if there's an active stream channel registered
-                            if (requestId != null && registry.forwardToStreamChannel(requestId, frame)) {
+                            if (requestId != null && registry.forwardToStreamChannel(authenticatedAgent, requestId, frame)) {
                                 continue
                             }
 
@@ -202,7 +245,7 @@ fun Application.relayModule() {
                                 } else {
                                     envelope
                                 }
-                                registry.completeResponse(finalEnvelope)
+                                registry.completeResponse(authenticatedAgent, finalEnvelope)
                                 continue
                             }
 
@@ -210,11 +253,10 @@ fun Application.relayModule() {
                             when (msg["type"]) {
                                 "signal" -> {
                                     val browserId = msg["browserId"] as? String
-                                    if (browserId != null) registry.forwardToBrowser(shareCode, browserId, text)
-                                    else registry.forwardToAllBrowsers(shareCode, text)
+                                    if (browserId != null) registry.forwardToBrowser(requestedNodeId, browserId, text)
+                                    else registry.forwardToAllBrowsers(requestedNodeId, text)
                                 }
                                 "heartbeat" -> {
-                                    println("HEARTBEAT_RECEIVED shareCode=$shareCode")
                                     // Parse optional stats from heartbeat payload
                                     val used = (msg["storageUsedBytes"] as? Number)?.toLong()
                                     val total = (msg["storageTotalBytes"] as? Number)?.toLong()
@@ -223,24 +265,24 @@ fun Application.relayModule() {
                                         is String -> v.equals("true", ignoreCase = true)
                                         else -> null
                                     }
-                                    DurableRegistry.updateHeartbeat(shareCode, used, total, isPublicFlag)
+                                    DurableRegistry.updateHeartbeat(requestedNodeId, used, total, isPublicFlag)
                                 }
                                 "connected", "register" -> {
-                                    println("REGISTER_RECEIVED shareCode=$shareCode")
                                     // register without stats
-                                    DurableRegistry.updateHeartbeat(shareCode)
+                                    DurableRegistry.updateHeartbeat(requestedNodeId)
                                 }
                             }
                         }
                         else -> {}
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                println("WS_DISCONNECTED: Exception ${e.javaClass.name}: ${e.message}")
+                println("WS_DISCONNECTED: ${e.javaClass.simpleName ?: "unknown"}")
             } finally {
                 pingJob.cancel()
-                launch { registry.unregisterAgent(shareCode, this@webSocket) }
-                println("AGENT_UNREGISTERED shareCode=$shareCode")
+                authenticatedAgent?.let { registry.unregisterAgent(it) }
             }
         }
 
@@ -294,154 +336,49 @@ fun Application.relayModule() {
                 val isOnline = registry.isAgentHealthy(sc)
                 // Log only on changes or if offline to avoid too much spam, but enough to debug
                 if (!isOnline) {
-                    println("Relay Status: Node $sc is OFFLINE. Active nodes: ${registry.connectedShareCodes()}")
+                    println("Relay Status: node offline")
                 }
                 call.respondJson(mapOf("online" to isOnline))
             }
 
             get("/debug/registry") {
+                val agent = call.requireNodeSession(registry, setOf("OWNER"), sessionValidationTimeoutMillis)
+                    ?: return@get
                 call.respondJson(mapOf(
-                    "nodes" to registry.connectedShareCodes(),
-                    "total" to registry.connectedAgentCount(),
+                    "nodes" to listOf(agent.shareCode),
+                    "total" to 1,
                     "timestamp" to System.currentTimeMillis()
                 ))
             }
 
             // TURN credentials endpoint
             get("/turn-credentials") {
-                val sessionToken = call.request.headers["X-Session-Token"]?.trim() ?: ""
-                if (sessionToken.isBlank()) {
-                    call.respondJson(mapOf("error" to "invalid token"), HttpStatusCode.Unauthorized)
-                    return@get
-                }
-
-                val nodeId = call.request.headers["X-Node-Id"]?.trim()?.uppercase()
-                if (nodeId.isNullOrBlank()) {
-                    call.respondJson(mapOf("error" to "missing node id"), HttpStatusCode.BadRequest)
-                    return@get
-                }
-
-                val agent = registry.getAgent(nodeId)
-                if (agent == null) {
-                    val record = DurableRegistry.getRecord(nodeId)
-                    val errorStatus = if (record != null) HttpStatusCode.GatewayTimeout else HttpStatusCode.NotFound
-                    val errorMsg = if (record != null) "NODE_UNREACHABLE" else "NODE_NOT_FOUND"
-                    call.respondJson(mapOf("error" to errorMsg), errorStatus)
-                    return@get
-                }
-
-                // Verify session token against Android node's /api/auth/status endpoint
-                val relayRequest = RelayEnvelope(
-                    type = "request",
-                    requestId = UUID.randomUUID().toString(),
-                    method = "GET",
-                    path = "/api/auth/status",
-                    headers = mapOf("X-Session-Token" to sessionToken)
-                )
-
-                val relayResponse = registry.forwardEnvelope(agent, relayRequest)
-                if (relayResponse == null || relayResponse.status != 200) {
-                    call.respondJson(mapOf("error" to "invalid session token"), HttpStatusCode.Unauthorized)
-                    return@get
-                }
-
-                // Token is valid, proceed to fetch TURN credentials
-                val meteredAppName = System.getenv("METERED_APP_NAME")
-                val meteredApiKey = System.getenv("METERED_API_KEY")
-
-                if (meteredAppName.isNullOrBlank() || meteredApiKey.isNullOrBlank()) {
-                    call.respondJson(mapOf("error" to "TURN credentials not configured"), HttpStatusCode.ServiceUnavailable)
-                    return@get
-                }
-
-                val meteredUrl = "https://$meteredAppName.metered.live/api/v1/turn/credentials?apiKey=$meteredApiKey"
-
+                call.requireNodeSession(registry, SESSION_ROLES, sessionValidationTimeoutMillis) ?: return@get
                 try {
-                    // Use java.net.URL — the relay module does not have Ktor client dependencies
-                    val conn = java.net.URL(meteredUrl).openConnection() as java.net.HttpURLConnection
-                    conn.requestMethod = "GET"
-                    conn.setRequestProperty("Accept", "application/json")
-                    conn.connectTimeout = 10_000
-                    conn.readTimeout = 10_000
-
-                    val statusCode = conn.responseCode
-                    if (statusCode == 200) {
-                        val responseBody = conn.inputStream.bufferedReader().use { it.readText() }
-                        call.respondText(responseBody, ContentType.Application.Json)
-                    } else {
-                        println("TURN CREDENTIALS FAILED: Status $statusCode")
-                        call.respondJson(mapOf("error" to "failed to fetch TURN credentials from provider"), HttpStatusCode.BadGateway)
-                    }
-                    conn.disconnect()
+                    call.respondText(fetchTurnCredentials(), ContentType.Application.Json)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: TurnCredentialsUnavailable) {
+                    call.respondJson(mapOf("error" to e.errorCode), e.status)
                 } catch (e: Exception) {
-                    println("TURN CREDENTIALS EXCEPTION: ${e.message}")
-                    call.respondJson(mapOf("error" to "failed to fetch TURN credentials from provider"), HttpStatusCode.InternalServerError)
+                    // Provider exceptions can contain the API-key-bearing URL.
+                    call.respondJson(mapOf("error" to "turn_provider_unavailable"), HttpStatusCode.BadGateway)
                 }
             }
 
-            // Admin-style list nodes route — updated to accept Android session tokens
+            // Sessions are node-local: never fan a bearer token out across the registry.
             get("/nodes") {
-                val sessionToken = call.request.headers["X-Session-Token"]?.trim() ?: run {
-                    call.respondJson(mapOf("error" to "missing_session_token"), HttpStatusCode.Unauthorized)
-                    return@get
-                }
-
-                // Simple in-memory cache for token -> (nodeId, expiryMs)
-                // Stores token validation results to avoid validating on every request
-                val now = System.currentTimeMillis()
-                val cached = tokenValidationCache[sessionToken]
-                var ownerNodeId: String? = null
-                if (cached != null && cached.second > now) {
-                    ownerNodeId = cached.first
-                } else {
-                    // Validate by forwarding to connected agents' /api/auth/status
-                    val records = DurableRegistry.getAllRecords()
-                    for (r in records) {
-                        val agent = registry.getAgent(r.nodeId)
-                        if (agent == null) continue
-
-                        val relayRequest = RelayEnvelope(
-                            type = "request",
-                            requestId = java.util.UUID.randomUUID().toString(),
-                            method = "GET",
-                            path = "/api/auth/status",
-                            headers = mapOf("X-Session-Token" to sessionToken)
-                        )
-
-                        val relayResponse = try {
-                            registry.forwardEnvelope(agent, relayRequest)
-                        } catch (e: Exception) {
-                            null
-                        }
-
-                        if (relayResponse != null && relayResponse.status == 200) {
-                            ownerNodeId = r.nodeId
-                            // Cache success for 60s
-                            tokenValidationCache[sessionToken] = Pair(r.nodeId, now + 60_000L)
-                            break
-                        }
-                    }
-                }
-
-                if (ownerNodeId == null) {
-                    call.respondJson(mapOf("error" to "invalid_session_token"), HttpStatusCode.Unauthorized)
-                    return@get
-                }
-
-                val records = DurableRegistry.getAllRecords()
-                val items = records.map { r ->
-                    val isOnline = (now - r.lastHeartbeat) <= 30_000 || registry.isAgentHealthy(r.nodeId)
-                    mapOf(
-                        "id" to r.nodeId,
-                        "lastSeen" to r.lastHeartbeat,
-                        "storageUsedBytes" to r.storageUsedBytes,
-                        "storageTotalBytes" to r.storageTotalBytes,
-                        "isPublic" to r.isPublic,
-                        "isOnline" to isOnline
-                    )
-                }
-
-                call.respondJson(mapOf("nodes" to items))
+                val agent = call.requireNodeSession(registry, setOf("MANAGER", "OWNER"), sessionValidationTimeoutMillis)
+                    ?: return@get
+                val record = DurableRegistry.getRecord(agent.shareCode)
+                call.respondJson(mapOf("nodes" to listOf(mapOf(
+                    "id" to agent.shareCode,
+                    "lastSeen" to (record?.lastHeartbeat ?: 0L),
+                    "storageUsedBytes" to (record?.storageUsedBytes ?: 0L),
+                    "storageTotalBytes" to (record?.storageTotalBytes ?: 0L),
+                    "isPublic" to (record?.isPublic ?: false),
+                    "isOnline" to registry.isAgentHealthy(agent.shareCode)
+                ))))
             }
 
             post("/nodes/{nodeId}/wake") {
@@ -508,6 +445,136 @@ fun Application.relayModule() {
     }
 }
 
+private val SESSION_ROLES = setOf("VIEWER", "EDITOR", "MANAGER", "OWNER")
+
+/** Validate only with the selected node; a public account-existence response is never proof. */
+private suspend fun io.ktor.server.application.ApplicationCall.requireNodeSession(
+    registry: SignalingRegistry,
+    allowedRoles: Set<String>,
+    timeoutMillis: Long
+): AgentConnection? {
+    response.header(HttpHeaders.CacheControl, "no-store")
+    val token = request.headers.sessionTokenOrNull()
+    if (token == null) {
+        response.header(HttpHeaders.WWWAuthenticate, "Bearer")
+        respondJson(mapOf("error" to "invalid_session_token"), HttpStatusCode.Unauthorized)
+        return null
+    }
+
+    val nodeHeaders = request.headers.getAll("X-Node-Id").orEmpty()
+    val nodeId = nodeHeaders.singleOrNull()?.trim()?.uppercase(Locale.ROOT)
+    val queryNodes = request.queryParameters.getAll("nodeId")
+    if (nodeId == null || !nodeId.matches(Regex("[A-Z0-9_-]{1,128}")) ||
+        (queryNodes != null && (queryNodes.size != 1 || queryNodes.single().trim().uppercase(Locale.ROOT) != nodeId))) {
+        respondJson(mapOf("error" to "invalid_node_id"), HttpStatusCode.BadRequest)
+        return null
+    }
+
+    val agent = registry.getAgent(nodeId)
+    if (agent == null || !registry.isAgentHealthy(nodeId)) {
+        // Do not distinguish a previously registered private node from an unknown one.
+        respondJson(mapOf("error" to "session_validation_unavailable"), HttpStatusCode.ServiceUnavailable)
+        return null
+    }
+
+    val result = try {
+        withTimeoutOrNull(timeoutMillis) {
+            registry.forwardEnvelope(agent, RelayEnvelope(
+                type = "request",
+                requestId = UUID.randomUUID().toString(),
+                method = "GET",
+                path = "/api/auth/me",
+                // Never forward caller-selected roles/peer IDs or credentials to other nodes.
+                headers = mapOf(HttpHeaders.Authorization to "Bearer $token", "X-Session-Token" to token)
+            ))
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    if (result == null || registry.getAgent(nodeId) !== agent || !registry.isAgentHealthy(nodeId)) {
+        respondJson(mapOf("error" to "session_validation_unavailable"), HttpStatusCode.ServiceUnavailable)
+        return null
+    }
+    if (result.status in setOf(401, 403, 410)) {
+        response.header(HttpHeaders.WWWAuthenticate, "Bearer")
+        respondJson(mapOf("error" to "invalid_session_token"), HttpStatusCode.Unauthorized)
+        return null
+    }
+
+    val role = result.validatedRoleOrNull()
+    if (role == null) {
+        respondJson(mapOf("error" to "invalid_session_validation_response"), HttpStatusCode.BadGateway)
+        return null
+    }
+    if (role !in allowedRoles) {
+        respondJson(mapOf("error" to "permission_denied"), HttpStatusCode.Forbidden)
+        return null
+    }
+    // No positive cache: the next request must observe revocation/expiry/role changes at the node.
+    return agent
+}
+
+private fun Headers.sessionTokenOrNull(): String? {
+    val authorization = getAll(HttpHeaders.Authorization).orEmpty()
+    val sessions = getAll("X-Session-Token").orEmpty()
+    if (authorization.size > 1 || sessions.size > 1) return null
+    val bearer = authorization.singleOrNull()?.let {
+        Regex("Bearer ([^\\s]+)", RegexOption.IGNORE_CASE).matchEntire(it.trim())?.groupValues?.get(1)
+            ?: return null
+    }
+    val session = sessions.singleOrNull()?.trim()
+    if (bearer != null && session != null && bearer != session) return null
+    val token = bearer ?: session ?: return null
+    return token.takeIf { it.length in 1..4096 && it.all { char -> char in '!'..'~' && char != ',' } }
+}
+
+private fun RelayEnvelope.validatedRoleOrNull(): String? {
+    if (type != "response" || status != 200 || error != null || isStreaming == true) return null
+    val encoded = bodyBase64?.takeIf { it.length in 1..16_384 } ?: return null
+    return try {
+        val body = Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(Base64.getDecoder().decode(encoded)))
+        // Gson's JsonParser silently enables lenient syntax and collapses duplicate keys.
+        // Read this security boundary strictly, including the entire document and UTF-8.
+        JsonReader(java.io.StringReader(body.toString())).use { reader ->
+            reader.isLenient = false
+            reader.beginObject()
+            val fields = mutableSetOf<String>()
+            var role: String? = null
+            var profile: String? = null
+            var canBrowse = false
+            while (reader.hasNext()) {
+                val field = reader.nextName()
+                if (!fields.add(field)) return null
+                when (field) {
+                    "role", "profileId" -> {
+                        if (reader.peek() != JsonToken.STRING) return null
+                        val value = reader.nextString()
+                        if (field == "role") role = value else profile = value
+                    }
+                    "permissions" -> {
+                        reader.beginArray()
+                        while (reader.hasNext()) {
+                            if (reader.peek() != JsonToken.STRING) return null
+                            if (reader.nextString() == "BROWSE") canBrowse = true
+                        }
+                        reader.endArray()
+                    }
+                    else -> reader.skipValue()
+                }
+            }
+            reader.endObject()
+            if (reader.peek() != JsonToken.END_DOCUMENT || role !in SESSION_ROLES || profile.isNullOrBlank() || !canBrowse) null else role
+        }
+    } catch (_: java.io.IOException) {
+        null
+    } catch (_: RuntimeException) {
+        null
+    }
+}
+
 private data class NodeRecord(
     val nodeId: String,
     var lastHeartbeat: Long,
@@ -531,28 +598,28 @@ private object DurableRegistry {
                 val type = object : com.google.gson.reflect.TypeToken<Map<String, NodeRecord>>() {}.type
                 val map: Map<String, NodeRecord> = gson.fromJson(file.readText(), type) ?: emptyMap()
                 records.putAll(map)
-                println("DURABLE_LOAD: Loaded ${map.size} nodes from ${file.absolutePath}")
+                println("DURABLE_LOAD: Loaded ${map.size} nodes")
             } catch (e: Exception) {
-                println("DURABLE_WRITE_FAILED (Load): ${e.message}")
+                println("DURABLE_WRITE_FAILED (Load): ${e.javaClass.simpleName ?: "unknown"}")
             }
         } else {
-            println("DURABLE_LOAD: File does not exist at ${file.absolutePath}")
+            println("DURABLE_LOAD: File does not exist")
         }
     }
     
     private fun save() {
-        println("DURABLE_SAVE: Saving ${records.size} nodes to ${file.absolutePath}")
+        println("DURABLE_SAVE: Saving ${records.size} nodes")
         try {
             file.writeText(gson.toJson(records))
             println("REGISTRY_SAVED")
             println("DURABLE_WRITE_SUCCESS")
         } catch (e: Exception) {
-            println("DURABLE_WRITE_FAILED: ${e.message}")
+            println("DURABLE_WRITE_FAILED: ${e.javaClass.simpleName ?: "unknown"}")
         }
     }
     
     fun updateHeartbeat(nodeId: String, storageUsedBytes: Long? = null, storageTotalBytes: Long? = null, isPublic: Boolean? = null) {
-        println("DURABLE_REGISTRY_UPDATED shareCode=$nodeId")
+        println("DURABLE_REGISTRY_UPDATED")
         val now = System.currentTimeMillis()
         val existing = records[nodeId]
         if (existing == null) {
@@ -579,39 +646,51 @@ private object DurableRegistry {
 private class SignalingRegistry {
     private val agents = ConcurrentHashMap<String, AgentConnection>()
     private val browsers = ConcurrentHashMap<String, ConcurrentHashMap<String, DefaultWebSocketSession>>()
-    private val pendingResponses = ConcurrentHashMap<String, CompletableDeferred<RelayEnvelope>>()
-    private val activeStreams = ConcurrentHashMap<String, Channel<Frame>>()
+    private val pendingResponses = ConcurrentHashMap<String, PendingResponse>()
+    private val activeStreams = ConcurrentHashMap<String, ActiveStream>()
 
-    fun registerStreamChannel(requestId: String): Channel<Frame> {
+    fun registerStreamChannel(requestId: String, agent: AgentConnection): Channel<Frame> {
         val channel = Channel<Frame>(Channel.UNLIMITED)
-        activeStreams[requestId] = channel
+        activeStreams[requestId] = ActiveStream(agent, channel)
         return channel
     }
 
     fun unregisterStreamChannel(requestId: String) {
-        activeStreams.remove(requestId)?.close()
+        activeStreams.remove(requestId)?.channel?.close()
     }
 
-    fun forwardToStreamChannel(requestId: String, frame: Frame): Boolean {
-        val channel = activeStreams[requestId]
-        if (channel != null) {
-            channel.trySend(frame)
+    fun forwardToStreamChannel(agent: AgentConnection?, requestId: String, frame: Frame): Boolean {
+        val stream = activeStreams[requestId]
+        if (stream != null && stream.agent.session === agent?.session) {
+            stream.channel.trySend(frame)
             return true
         }
         return false
     }
 
-    suspend fun registerAgent(shareCode: String, session: DefaultWebSocketSession) {
-        val previous = agents.put(shareCode, AgentConnection(shareCode, session))
+    suspend fun registerAgent(shareCode: String, session: DefaultWebSocketSession): AgentConnection {
+        val agent = AgentConnection(shareCode, session)
+        val previous = agents.put(shareCode, agent)
         previous?.session?.close(CloseReason(CloseReason.Codes.NORMAL, "Replaced by newer connection"))
         // Fix 4: Push "agent online" to all browsers waiting on this shareCode
         forwardToAllBrowsers(shareCode, """{"type":"status","agentOnline":true}""")
+        return agent
     }
-    suspend fun unregisterAgent(shareCode: String, session: DefaultWebSocketSession) {
-        val removed = agents.computeIfPresent(shareCode) { _, existing -> if (existing.session == session) null else existing }
+    suspend fun unregisterAgent(agent: AgentConnection) {
+        val removed = agents.computeIfPresent(agent.shareCode) { _, existing -> if (existing.session === agent.session) null else existing }
+        for ((requestId, pending) in pendingResponses.entries) {
+            if (pending.agent.session === agent.session && pendingResponses.remove(requestId, pending)) {
+                pending.deferred.cancel()
+            }
+        }
+        for ((requestId, stream) in activeStreams.entries) {
+            if (stream.agent.session === agent.session && activeStreams.remove(requestId, stream)) {
+                stream.channel.close()
+            }
+        }
         // Fix 4: Push "agent offline" to all browsers if the agent was actually removed
-        if (removed == null && !agents.containsKey(shareCode)) {
-            forwardToAllBrowsers(shareCode, """{"type":"status","agentOnline":false}""")
+        if (removed == null && !agents.containsKey(agent.shareCode)) {
+            forwardToAllBrowsers(agent.shareCode, """{"type":"status","agentOnline":false}""")
         }
     }
     fun registerBrowser(shareCode: String, browserId: String, session: DefaultWebSocketSession) {
@@ -625,6 +704,8 @@ private class SignalingRegistry {
     fun connectedAgentCount(): Int = agents.size
     fun connectedShareCodes(): List<String> = agents.keys().toList().sorted()
     fun getAgent(shareCode: String): AgentConnection? = agents[shareCode]
+    fun isAgentConnectionCurrent(shareCode: String, agent: AgentConnection): Boolean =
+        agents[shareCode]?.session === agent.session && isAgentHealthy(shareCode)
 
     suspend fun forwardToAllBrowsers(shareCode: String, message: String) {
         browsers[shareCode]?.values?.forEach { try { it.send(Frame.Text(message)) } catch (_: Exception) {} }
@@ -639,7 +720,7 @@ private class SignalingRegistry {
     suspend fun forwardEnvelope(agent: AgentConnection, request: RelayEnvelope): RelayEnvelope? {
         val requestId = request.requestId ?: return null
         val deferred = CompletableDeferred<RelayEnvelope>()
-        pendingResponses[requestId] = deferred
+        pendingResponses[requestId] = PendingResponse(agent, deferred)
 
         return try {
             agent.sendEnvelope(request)
@@ -656,7 +737,7 @@ private class SignalingRegistry {
     ): RelayEnvelope? {
         val requestId = request.requestId ?: return null
         val deferred = CompletableDeferred<RelayEnvelope>()
-        pendingResponses[requestId] = deferred
+        pendingResponses[requestId] = PendingResponse(agent, deferred)
 
         return try {
             agent.sendEnvelope(request)
@@ -694,7 +775,7 @@ private class SignalingRegistry {
     ): RelayEnvelope? {
         val requestId = request.requestId ?: return null
         val deferred = CompletableDeferred<RelayEnvelope>()
-        pendingResponses[requestId] = deferred
+        pendingResponses[requestId] = PendingResponse(agent, deferred)
 
         return try {
             // Send the request envelope (headers only, no body for downloads)
@@ -730,11 +811,25 @@ private class SignalingRegistry {
         }
     }
 
-    fun completeResponse(response: RelayEnvelope) {
+    fun completeResponse(agent: AgentConnection?, response: RelayEnvelope) {
         val requestId = response.requestId ?: return
-        pendingResponses.remove(requestId)?.complete(response)
+        val pending = pendingResponses[requestId] ?: return
+        if (pending.agent.session !== agent?.session) return
+        if (pendingResponses.remove(requestId, pending)) {
+            pending.deferred.complete(response)
+        }
     }
 }
+
+private data class PendingResponse(
+    val agent: AgentConnection,
+    val deferred: CompletableDeferred<RelayEnvelope>
+)
+
+private data class ActiveStream(
+    val agent: AgentConnection,
+    val channel: Channel<Frame>
+)
 
 private data class AgentConnection(
     val shareCode: String,
@@ -759,6 +854,76 @@ private data class AgentConnection(
         }
     }
 }
+
+private data class AgentChallenge(
+    val type: String = "agent_challenge",
+    val challengeId: String,
+    val nonce: String,
+    val nodeId: String,
+    val relayOrigin: String,
+    val expiresAt: Long
+)
+
+private data class AgentAuth(
+    val type: String,
+    val challengeId: String,
+    val nodeId: String,
+    val publicKey: String,
+    val signature: String
+)
+
+private fun randomNonce(): String {
+    val bytes = ByteArray(32)
+    SecureRandom().nextBytes(bytes)
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+}
+
+private fun String.toAgentAuthOrNull(): AgentAuth? {
+    return try {
+        val auth = gson.fromJson(this, AgentAuth::class.java)
+        auth.takeIf {
+            it.type == "agent_auth" &&
+                it.challengeId.isNotBlank() &&
+                it.nodeId.matches(Regex(AGENT_NODE_ID_PATTERN)) &&
+                it.publicKey.length in 32..4096 &&
+                it.signature.length in 32..4096
+        }
+    } catch (_: RuntimeException) {
+        null
+    }
+}
+
+private fun verifyAgentAuth(challenge: AgentChallenge, auth: AgentAuth): PublicKey? {
+    if (System.currentTimeMillis() > challenge.expiresAt ||
+        auth.challengeId != challenge.challengeId ||
+        auth.nodeId != challenge.nodeId) return null
+
+    return try {
+        val publicKeyBytes = Base64.getUrlDecoder().decode(auth.publicKey)
+        val publicKey = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(publicKeyBytes))
+        val expectedNodeId = MessageDigest.getInstance("SHA-256")
+            .digest(publicKey.encoded)
+            .joinToString("") { "%02X".format(Locale.US, it) }
+        if (expectedNodeId != challenge.nodeId) return null
+
+        val verifier = Signature.getInstance("SHA256withECDSA")
+        verifier.initVerify(publicKey)
+        verifier.update(agentAuthCanonicalBytes(challenge))
+        if (!verifier.verify(Base64.getUrlDecoder().decode(auth.signature))) null else publicKey
+    } catch (_: GeneralSecurityException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}
+
+private fun agentAuthCanonicalBytes(challenge: AgentChallenge): ByteArray =
+    ("agent-auth-v1\n" +
+        "nodeId=${challenge.nodeId}\n" +
+        "challengeId=${challenge.challengeId}\n" +
+        "nonce=${challenge.nonce}\n" +
+        "relayOrigin=${challenge.relayOrigin}\n" +
+        "expiresAt=${challenge.expiresAt}").toByteArray(Charsets.UTF_8)
 
 private data class RelayEnvelope(
     val type: String,
@@ -806,14 +971,7 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
         val errorStatus = if (record != null) HttpStatusCode.GatewayTimeout else HttpStatusCode.NotFound
         val errorMsg = if (record != null) "NODE_UNREACHABLE" else "NODE_NOT_FOUND"
 
-        val diag = mapOf(
-            "endpoint" to request.path(),
-            "nodeId" to nodeId,
-            "activeConnectionExists" to false,
-            "activeSessionExists" to false,
-            "heartbeatAge" to if (record != null) (System.currentTimeMillis() - record.lastHeartbeat) else -1
-        )
-        println("PROXY_FAIL: " + gson.toJson(diag))
+        println("PROXY_FAIL: offline record=${record != null}")
 
         if (request.path().endsWith("/storage")) {
             respondJson(
@@ -882,35 +1040,18 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
     }
 
     if (relayResponse == null) {
-        val diag = mapOf(
-            "endpoint" to request.path(),
-            "nodeId" to nodeId,
-            "activeConnectionExists" to true,
-            "activeSessionExists" to false,
-            "heartbeatAge" to (System.currentTimeMillis() - (DurableRegistry.getRecord(nodeId)?.lastHeartbeat ?: System.currentTimeMillis())),
-            "error" to "node_timeout"
-        )
-        println("PROXY_FAIL: " + gson.toJson(diag))
+        println("PROXY_FAIL: timeout")
         respondJson(mapOf("error" to "NODE_UNREACHABLE"), HttpStatusCode.GatewayTimeout)
         return
     }
 
     if (relayResponse.status != null && relayResponse.status >= 400) {
-        val diag = mapOf(
-            "endpoint" to request.path(),
-            "nodeId" to nodeId,
-            "activeConnectionExists" to true,
-            "activeSessionExists" to (relayResponse.status != 401 && relayResponse.status != 410),
-            "heartbeatAge" to (System.currentTimeMillis() - (DurableRegistry.getRecord(nodeId)?.lastHeartbeat ?: System.currentTimeMillis())),
-            "status" to relayResponse.status,
-            "error" to relayResponse.error
-        )
-        println("PROXY_FAIL: " + gson.toJson(diag))
+        println("PROXY_FAIL: downstream status=${relayResponse.status}")
     }
 
     // Handle streaming response for downloads
     if (shouldStream && relayResponse.isStreaming == true) {
-        respondStreamingRelayResponse(relayResponse, registry, requestId, nodeId)
+        respondStreamingRelayResponse(relayResponse, registry, requestId, nodeId, agent)
     } else {
         respondRelayResponse(relayResponse)
     }
@@ -944,7 +1085,8 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondStreamingR
     relayResponse: RelayEnvelope,
     registry: SignalingRegistry,
     requestId: String,
-    nodeId: String
+    nodeId: String,
+    agent: AgentConnection
 ) {
     val status = relayResponse.status?.let(HttpStatusCode::fromValue) ?: HttpStatusCode.BadGateway
     val contentType = relayResponse.headers?.entries
@@ -966,15 +1108,14 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondStreamingR
             response.headers.append(key, value, safeOnly = false)
         }
 
-    // Get the agent WebSocket to make sure it's active
-    val agent = registry.getAgent(nodeId)
-    if (agent == null) {
+    // Keep the stream bound to the authenticated connection that handled the request.
+    if (!registry.isAgentConnectionCurrent(nodeId, agent)) {
         respondJson(mapOf("error" to "node_disconnected"), HttpStatusCode.ServiceUnavailable)
         return
     }
 
     // Register a thread-safe multiplexed channel for this request UUID
-    val streamChannel = registry.registerStreamChannel(requestId)
+    val streamChannel = registry.registerStreamChannel(requestId, agent)
 
     try {
         // Use respondOutputStream for true streaming - doesn't buffer
@@ -1000,7 +1141,7 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondStreamingR
                     }
                 }
             }
-            println("STREAM_COMPLETE: Request $requestId, total bytes: $totalBytes")
+            println("STREAM_COMPLETE: total bytes=$totalBytes")
         }
     } finally {
         registry.unregisterStreamChannel(requestId)
@@ -1052,17 +1193,7 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondJson(
     )
 }
 
-private fun buildRelayLandingPage(connectedCount: Int, shareCodes: List<String>): String {
-    val nodeListHtml = if (shareCodes.isEmpty()) {
-        """<div class="empty">No nodes currently connected. Open the Easy Storage app on your Android device.</div>"""
-    } else {
-        shareCodes.joinToString("") { code ->
-            """<a class="node-link" href="/node/$code/">
-               <span class="code">$code</span>
-               <span class="arrow">→ Open console</span>
-             </a>"""
-        }
-    }
+private fun buildRelayLandingPage(): String {
     return """<!DOCTYPE html>
 <html>
 <head>
@@ -1095,12 +1226,7 @@ private fun buildRelayLandingPage(connectedCount: Int, shareCodes: List<String>)
     <div class="card">
       <div class="label">EASY STORAGE RELAY <span class="p2p-badge">WebRTC P2P</span></div>
       <h1>Signaling gateway</h1>
-      <p class="muted">This relay brokers WebRTC connections between browsers and Android nodes. <strong>Zero file bytes</strong> pass through this server — all data flows peer-to-peer.</p>
-      <div class="badge">$connectedCount node(s) online</div>
-    </div>
-    <div class="card">
-      <div class="label">CONNECTED NODES</div>
-      $nodeListHtml
+      <p class="muted">Connect to your Android storage node using its share code, then sign in. This gateway supports connection signaling and relayed file transfers. Private nodes are not listed publicly.</p>
     </div>
     <div class="card">
       <div class="label">OPEN A NODE BY SHARE CODE</div>

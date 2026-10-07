@@ -16,6 +16,19 @@ dependencies {
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("ch.qos.logback:logback-classic:1.4.14")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
+
+    testImplementation(kotlin("test-junit"))
+    testImplementation("io.ktor:ktor-server-test-host-jvm:$ktorVersion")
+    testImplementation("io.ktor:ktor-client-websockets-jvm:$ktorVersion")
+}
+
+tasks.test {
+    environment("METERED_APP_NAME", "")
+    environment("METERED_API_KEY", "")
+    // The real registry writes relative to the process directory; isolate synthetic test data.
+    val testWorkDir = layout.buildDirectory.dir("test-work")
+    doFirst { testWorkDir.get().asFile.mkdirs() }
+    workingDir(testWorkDir)
 }
 
 application {

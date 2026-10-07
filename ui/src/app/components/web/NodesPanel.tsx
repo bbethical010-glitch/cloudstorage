@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { consoleFetch } from '../../lib/apiUtils';
 import { usePermissions } from '../../hooks/usePermissions';
 
@@ -21,24 +21,40 @@ const relativeTime = (ms: number) => {
 
 const pct = (used: number, total: number) => total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
 
-const NodesPanel: React.FC = () => {
+const NodesPanel: React.FC<{ nodeId: string }> = ({ nodeId }) => {
   const [nodes, setNodes] = useState<NodeItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [nodesError, setNodesError] = useState<string | null>(null);
   const perms = usePermissions();
+  const pendingRequest = useRef<AbortController | null>(null);
 
-  const fetchNodes = async () => {
+  const fetchNodes = useCallback(async () => {
+    pendingRequest.current?.abort();
+    const request = new AbortController();
+    pendingRequest.current = request;
     setLoading(true);
     setNodesError(null);
     try {
-      const headers: Record<string,string> = {};
+      if (!nodeId) {
+        setNodes([]);
+        setNodesError('Select a node to view its status');
+        return;
+      }
+      const headers: Record<string,string> = { 'X-Node-Id': nodeId };
       const sessionToken = sessionStorage.getItem('node_session_token') || sessionStorage.getItem('cloud_storage_token') || '';
       if (sessionToken) headers['X-Session-Token'] = sessionToken;
 
-      const res = await consoleFetch(`/api/nodes`, { headers });
+      const res = await consoleFetch(`/api/nodes`, { headers, signal: request.signal });
+      if (request.signal.aborted) return;
 
       if (res.status === 401) {
         setNodesError('Node status requires authentication');
+        setNodes([]);
+        return;
+      }
+
+      if (res.status === 403) {
+        setNodesError('Your role cannot view node status');
         setNodes([]);
         return;
       }
@@ -48,6 +64,7 @@ const NodesPanel: React.FC = () => {
         setNodesError(`Node query returned ${res.status}`);
       } else {
         const data = await res.json();
+        if (request.signal.aborted) return;
         setNodes((data.nodes || []).map((n:any) => ({
           id: n.id,
           lastSeen: n.lastSeen || 0,
@@ -58,18 +75,23 @@ const NodesPanel: React.FC = () => {
         })));
       }
     } catch (e) {
+      if (request.signal.aborted) return;
       setNodes([]);
       setNodesError('Could not reach relay server');
     } finally { 
-      setLoading(false); 
+      if (!request.signal.aborted) setLoading(false);
     }
-  };
+  }, [nodeId]);
 
   useEffect(() => {
+    setNodes([]);
     fetchNodes();
     const id = setInterval(fetchNodes, 10000);
-    return () => clearInterval(id);
-  }, []);
+    return () => {
+      clearInterval(id);
+      pendingRequest.current?.abort();
+    };
+  }, [fetchNodes]);
 
   const sendWake = async (nodeId: string) => {
     try {
@@ -109,7 +131,7 @@ const NodesPanel: React.FC = () => {
         {!loading && nodesError && <div className="text-xs text-destructive">{nodesError}</div>}
         {!loading && !nodesError && nodes.length === 0 && <div className="text-xs text-muted-foreground">No registered nodes</div>}
         
-        {nodes.map(n => {
+        {nodes.filter(n => n.id === nodeId.toUpperCase()).map(n => {
           const usedPct = pct(n.storageUsedBytes, n.storageTotalBytes);
           return (
             <div key={n.id} className="p-2.5 rounded-lg border border-border bg-surface-hover/30 space-y-2">

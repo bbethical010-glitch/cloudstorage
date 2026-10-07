@@ -17,6 +17,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.util.flattenEntries
 import io.ktor.websocket.Frame
+import io.ktor.websocket.CloseReason
+import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import io.ktor.utils.io.core.readBytes
 import io.ktor.utils.io.readRemaining
@@ -27,6 +29,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,17 +77,12 @@ class RelayTunnelClient(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val normalizedShareCode = shareCode.uppercase().trim()
     private val normalizedRelayBaseUrl = normalizeRelayBaseUrl(relayBaseUrl)
-    private val relayWebSocketUrl = relayBaseUrl.toWebSocketUrl(normalizedShareCode)
+    private val relayWebSocketUrl = normalizedRelayBaseUrl.toWebSocketUrl(normalizedShareCode)
 
     private val _relayPingMs = MutableStateFlow<Long?>(null)
     val relayPingMs: StateFlow<Long?> = _relayPingMs.asStateFlow()
 
     init {
-        DebugEventLogger.log("Raw RELAY_BASE_URL: $relayBaseUrl")
-        DebugEventLogger.log("Normalized RELAY_BASE_URL: $normalizedRelayBaseUrl")
-        DebugEventLogger.log("Share code used (raw): $shareCode")
-        DebugEventLogger.log("Share code used (normalized): $normalizedShareCode")
-        DebugEventLogger.log("Final WebSocket URL: $relayWebSocketUrl")
         RelayDiagnostics.recordUrls(
             rawBaseUrl = relayBaseUrl,
             normalizedBaseUrl = normalizedRelayBaseUrl,
@@ -127,19 +125,29 @@ class RelayTunnelClient(
 
     fun start() {
         DebugEventLogger.log("RELAY_CLIENT_START")
-        if (relayWebSocketUrl.isBlank()) return
+        val authPrefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        val ownerGeneration = NodeSecurity.ownerGeneration(authPrefs)
+        if (ownerGeneration == null) {
+            onStatusChange(TunnelStatus.Offline)
+            return
+        }
+        if (relayWebSocketUrl.isBlank() || !isAllowedRelayBaseUrl(normalizedRelayBaseUrl)) {
+            Log.e(TAG, "Relay endpoint rejected: HTTPS is required outside local development")
+            onStatusChange(TunnelStatus.Error)
+            return
+        }
 
         scope.launch {
             onStatusChange(TunnelStatus.Connecting)
             var backoffMs = 1_000L
             var attemptCount = 0
 
-            while (isActive) {
+            while (isActive && NodeSecurity.ownerGeneration(authPrefs) == ownerGeneration) {
                 attemptCount++
                 RelayDiagnostics.recordReconnectAttempt(attemptCount)
                 try {
-                    Log.d("RelayDebug", "RELAY_CONNECT_ATTEMPT #$attemptCount: $relayWebSocketUrl")
-                    DebugEventLogger.log("RELAY_CONNECT_ATTEMPT #$attemptCount: $relayWebSocketUrl")
+                    Log.d("RelayDebug", "RELAY_CONNECT_ATTEMPT #$attemptCount")
+                    DebugEventLogger.log("RELAY_CONNECT_ATTEMPT #$attemptCount")
 
                     runRelayHealthCheck()
                     runDnsPreCheck()
@@ -153,8 +161,6 @@ class RelayTunnelClient(
                             }
                         }
 
-                        Log.i(TAG, "Relay signaling connected for $shareCode")
-                        onStatusChange(TunnelStatus.Connected)
                         backoffMs = 1_000L  // Reset on success
                         attemptCount = 0
 
@@ -163,67 +169,41 @@ class RelayTunnelClient(
                         }
                         peerManager = manager
 
-                        // Fix 4: Wait for local Ktor server to be ready before registering
-                        var localReady = false
-                        for (attempt in 1..25) { // 25 attempts × 200ms = 5s max
-                            try {
-                                val url = java.net.URL("http://127.0.0.1:${DEFAULT_PORT}/api/status")
-                                val conn = url.openConnection() as java.net.HttpURLConnection
-                                conn.connectTimeout = 500
-                                conn.readTimeout = 500
-                                conn.requestMethod = "GET"
-                                if (conn.responseCode == 200) {
-                                    localReady = true
-                                    conn.disconnect()
-                                    break
-                                }
-                                conn.disconnect()
-                            } catch (e: Exception) {
-                                // Server not ready yet
-                            }
-                            delay(200)
-                        }
-                        if (!localReady) {
-                            Log.w(TAG, "Local server not ready after 5s, registering anyway")
-                        } else {
-                            Log.i(TAG, "Local server confirmed ready")
-                        }
-
-                        val payload = """{"type":"register","nodeId":"$shareCode"}"""
-                        Log.d("RelayDebug", "REGISTER_SENT")
-                        DebugEventLogger.log("REGISTER_SENT")
-                        outgoing.send(Frame.Text(payload))
-
-                        // Expose a safe sender to other components while connection is active
-                        externalSender = sendTextSafely
-
-                        val keepaliveJob = launch {
-                            while (isActive) {
-                                delay(5_000)
-                                try {
-                                    Log.d("RelayDebug", "HEARTBEAT_SENT")
-                                    DebugEventLogger.log("HEARTBEAT_SENT")
-                                    outgoing.send(Frame.Text("""{"type":"heartbeat"}"""))
-                                } catch (_: Exception) {
-                                    break
-                                }
-                            }
-                        }
+                        var keepaliveJob: Job? = null
 
                         try {
                             for (frame in incoming) {
+                                if (NodeSecurity.ownerGeneration(authPrefs) != ownerGeneration) {
+                                    close(CloseReason(CloseReason.Codes.NORMAL, "Local owner changed"))
+                                    break
+                                }
                                 when (frame) {
                                     is Frame.Text -> {
                                         val text = frame.readText()
-                                        Log.d("RelayDebug", "Received relay message: $text")
                                         val envelope = text.toEnvelopeOrNull()
                                         when (envelope?.type) {
+                                            "agent_challenge" -> {
+                                                try {
+                                                    val challenge = AgentChallengeMaterial(
+                                                        challengeId = envelope.challengeId ?: error("missing challenge id"),
+                                                        nonce = envelope.nonce ?: error("missing challenge nonce"),
+                                                        nodeId = envelope.nodeId ?: error("missing challenge node"),
+                                                        relayOrigin = envelope.relayOrigin ?: error("missing relay origin"),
+                                                        expiresAt = envelope.expiresAt ?: error("missing challenge expiry")
+                                                    )
+                                                    val auth = NodeIdentity.signChallenge(context, challenge)
+                                                    check(NodeSecurity.ownerGeneration(authPrefs) == ownerGeneration) { "Local owner changed" }
+                                                    sendTextSafely(relayGson.toJson(auth))
+                                                } catch (_: Exception) {
+                                                    close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, "Agent authentication failed"))
+                                                }
+                                            }
                                             "signal" -> {
                                                 // Fix 5: Wrap signaling in try-catch to prevent crashes
                                                 try {
                                                     manager.handleSignalingMessage(text)
                                                 } catch (e: Exception) {
-                                                    Log.e(TAG, "Failed to handle signaling message: ${e.message}", e)
+                                                    Log.e(TAG, "Failed to handle signaling message (${e.javaClass.simpleName})")
                                                 }
                                             }
                                             "request" -> {
@@ -257,7 +237,23 @@ class RelayTunnelClient(
                                                 streamSessions.remove(requestId)?.finish()
                                             }
                                             "connected" -> {
-                                                Log.i(TAG, "Relay confirmed registration for $shareCode")
+                                                onStatusChange(TunnelStatus.Connected)
+                                                externalSender = sendTextSafely
+                                                keepaliveJob = launch {
+                                                    while (isActive && NodeSecurity.ownerGeneration(authPrefs) == ownerGeneration) {
+                                                        delay(5_000)
+                                                        if (NodeSecurity.ownerGeneration(authPrefs) != ownerGeneration) {
+                                                            close(CloseReason(CloseReason.Codes.NORMAL, "Local owner changed"))
+                                                            break
+                                                        }
+                                                        try {
+                                                            DebugEventLogger.log("HEARTBEAT_SENT")
+                                                            outgoing.send(Frame.Text("""{"type":"heartbeat"}"""))
+                                                        } catch (_: Exception) {
+                                                            break
+                                                        }
+                                                    }
+                                                }
                                                 try {
                                                     val json = relayGson.fromJson(text, Map::class.java)
                                                     val servers = json["iceServers"] as? List<Map<String, String>>
@@ -268,7 +264,7 @@ class RelayTunnelClient(
                                                     Log.e(TAG, "Failed to parse ICE servers from connected payload", e)
                                                 }
                                             }
-                                            else -> Log.d(TAG, "Unknown relay frame type: ${envelope?.type}")
+                                            else -> Unit
                                         }
                                     }
                                     is Frame.Binary -> {
@@ -300,7 +296,7 @@ class RelayTunnelClient(
                             DebugEventLogger.log("RELAY_DISCONNECTED")
                             // Clear external sender when disconnected
                             externalSender = null
-                            keepaliveJob.cancel()
+                            keepaliveJob?.cancel()
                             streamSessions.values.forEach { it.cancel() }
                             streamSessions.clear()
                             manager.destroy()
@@ -311,7 +307,7 @@ class RelayTunnelClient(
                     handleRelayConnectionFailure(error)
                 }
 
-                if (isActive) {
+                if (isActive && NodeSecurity.ownerGeneration(authPrefs) == ownerGeneration) {
                     // First 3 disconnects: retry quickly (1s) to recover transient drops fast.
                     // After that: exponential backoff up to 30s. attemptCount was already
                     // bumped at the top of this loop iteration.
@@ -327,6 +323,7 @@ class RelayTunnelClient(
                     onStatusChange(TunnelStatus.Reconnecting)
                 }
             }
+            onStatusChange(TunnelStatus.Offline)
         }
     }
 
@@ -338,12 +335,13 @@ class RelayTunnelClient(
     ) {
         val targetPath = envelope.path ?: "/api/upload/archive"
         val query = envelope.query.orEmpty()
+        LocalForwardingPolicy.url(targetPath, query)
         val method = envelope.method ?: HttpMethod.Post.value
-        val headers = envelope.headers.orEmpty()
+        val headers = LocalForwardingPolicy.headers(envelope.headers.orEmpty())
         val contentLength = envelope.contentLength ?: envelope.size ?: -1L
 
-        val tempFile = java.io.File(context.cacheDir, "upload_relay_${requestId}.tar")
         streamSessions[requestId]?.cancel()
+        val tempFile = LocalForwardingPolicy.uploadFile(context.cacheDir, requestId)
         streamSessions[requestId] = StreamingUploadProxySession(
             scope = scope,
             localClient = localNodeClient,
@@ -423,7 +421,7 @@ class RelayTunnelClient(
             ))
             sender(payload)
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to send heartbeat stats: ${e.message}")
+            Log.w(TAG, "Failed to send heartbeat stats (${e.javaClass.simpleName})")
         }
     }
 
@@ -435,20 +433,11 @@ class RelayTunnelClient(
 
     private suspend fun forwardToLocalNode(request: RelayEnvelope): RelayEnvelope {
         val targetPath = request.path?.takeIf { it.isNotBlank() } ?: "/"
-        val querySuffix = request.query?.takeIf { it.isNotBlank() }?.let { "?$it" }.orEmpty()
-        val targetUrl = "http://127.0.0.1:$DEFAULT_PORT$targetPath$querySuffix"
-
         return try {
+            val targetUrl = LocalForwardingPolicy.url(targetPath, request.query.orEmpty())
             val statement = localNodeClient.prepareRequest(targetUrl) {
                 method = HttpMethod.parse(request.method ?: HttpMethod.Get.value)
-                request.headers.orEmpty().forEach { (key, value) ->
-                    if (!isHopByHopHeader(key) &&
-                        !key.equals(HttpHeaders.Host, ignoreCase = true) &&
-                        !key.equals("X-Node-Id", ignoreCase = true)
-                    ) {
-                        header(key, value.replace(Regex("[^\t\u0020-\u007E]"), " "))
-                    }
-                }
+                LocalForwardingPolicy.headers(request.headers.orEmpty()).forEach { (key, value) -> header(key, value) }
 
                 request.bodyBase64.decodeBase64()?.let { body ->
                     if (body.isNotEmpty()) {
@@ -476,36 +465,27 @@ class RelayTunnelClient(
                 bodyBase64 = responseBody.encodeBase64()
             )
         } catch (error: Exception) {
-            Log.e(TAG, "Local node proxy failed: ${error.message}", error)
+            Log.e(TAG, "Local node proxy failed (${error.javaClass.simpleName})")
             RelayEnvelope(
                 type = "response",
                 requestId = request.requestId,
                 status = 502,
                 headers = mapOf(HttpHeaders.ContentType to "application/json; charset=utf-8"),
                 bodyBase64 = """{"error":"local_node_unreachable"}""".encodeToByteArray().encodeBase64(),
-                error = error.message
+                error = "local_node_unreachable"
             )
         }
     }
 
     private suspend fun forwardStreamingToLocalNode(request: RelayEnvelope, onFrame: suspend (Frame) -> Unit) {
         val targetPath = request.path?.takeIf { it.isNotBlank() } ?: "/"
-        val querySuffix = request.query?.takeIf { it.isNotBlank() }?.let { "?$it" }.orEmpty()
-        val targetUrl = "http://127.0.0.1:$DEFAULT_PORT$targetPath$querySuffix"
-
         try {
+            val targetUrl = LocalForwardingPolicy.url(targetPath, request.query.orEmpty())
             val requestId = try { UUID.fromString(request.requestId) } catch (e: Exception) { null }
             
             localNodeClient.prepareRequest(targetUrl) {
                 method = HttpMethod.parse(request.method ?: HttpMethod.Get.value)
-                request.headers.orEmpty().forEach { (key, value) ->
-                    if (!isHopByHopHeader(key) &&
-                        !key.equals(HttpHeaders.Host, ignoreCase = true) &&
-                        !key.equals("X-Node-Id", ignoreCase = true)
-                    ) {
-                        header(key, value)
-                    }
-                }
+                LocalForwardingPolicy.headers(request.headers.orEmpty()).forEach { (key, value) -> header(key, value) }
             }.execute { response ->
                 val responseHeaders = response.headers.flattenEntries()
                     .filterNot { (key, _) -> isHopByHopHeader(key) }
@@ -551,12 +531,13 @@ class RelayTunnelClient(
                 ))
                 onFrame(Frame.Text(endMsg))
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Streaming proxy failed", e)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+          catch (e: Exception) {
+            Log.e(TAG, "Streaming proxy failed (${e::class.simpleName})")
             val errorMsg = relayGson.toJson(mapOf(
                 "type" to "stream-response-error",
                 "requestId" to request.requestId,
-                "error" to (e.message ?: "Streaming proxy failed")
+                "error" to "STREAM_FORWARDING_UNAVAILABLE"
             ))
             onFrame(Frame.Text(errorMsg))
         }
@@ -575,33 +556,33 @@ class RelayTunnelClient(
     private fun handleRelayConnectionFailure(error: Throwable) {
         when (error) {
             is UnknownHostException -> {
-                Log.e(TAG, "RELAY_UNKNOWN_HOST: ${error.message}", error)
-                DebugEventLogger.log("RELAY_UNKNOWN_HOST: ${error.message}")
-                RelayDiagnostics.recordException(error.javaClass.name, error.message.orEmpty())
-                RelayDiagnostics.recordDnsFailure(error.message.orEmpty())
+                Log.e(TAG, "RELAY_UNKNOWN_HOST")
+                DebugEventLogger.log("RELAY_UNKNOWN_HOST")
+                RelayDiagnostics.recordException(error.javaClass.name, "network_failure")
+                RelayDiagnostics.recordDnsFailure("network_failure")
             }
             is SSLHandshakeException -> {
-                Log.e(TAG, "RELAY_SSL_HANDSHAKE_FAILED: ${error.message}", error)
-                DebugEventLogger.log("RELAY_SSL_HANDSHAKE_FAILED: ${error.message}")
-                RelayDiagnostics.recordException(error.javaClass.name, error.message.orEmpty())
+                Log.e(TAG, "RELAY_SSL_HANDSHAKE_FAILED")
+                DebugEventLogger.log("RELAY_SSL_HANDSHAKE_FAILED")
+                RelayDiagnostics.recordException(error.javaClass.name, "tls_failure")
             }
             is ConnectException -> {
-                Log.e(TAG, "RELAY_CONNECT_EXCEPTION: ${error.message}", error)
-                DebugEventLogger.log("RELAY_CONNECT_EXCEPTION: ${error.message}")
-                RelayDiagnostics.recordException(error.javaClass.name, error.message.orEmpty())
+                Log.e(TAG, "RELAY_CONNECT_EXCEPTION")
+                DebugEventLogger.log("RELAY_CONNECT_EXCEPTION")
+                RelayDiagnostics.recordException(error.javaClass.name, "network_failure")
             }
             is SocketTimeoutException -> {
-                Log.e(TAG, "RELAY_SOCKET_TIMEOUT: ${error.message}", error)
-                DebugEventLogger.log("RELAY_SOCKET_TIMEOUT: ${error.message}")
-                RelayDiagnostics.recordException(error.javaClass.name, error.message.orEmpty())
+                Log.e(TAG, "RELAY_SOCKET_TIMEOUT")
+                DebugEventLogger.log("RELAY_SOCKET_TIMEOUT")
+                RelayDiagnostics.recordException(error.javaClass.name, "timeout")
             }
             else -> {
-                Log.e("RelayDebug", "RELAY_EXCEPTION: ${error.javaClass.name}: ${error.message}", error)
-                DebugEventLogger.log("RELAY_EXCEPTION: ${error.javaClass.name}: ${error.message}")
-                RelayDiagnostics.recordException(error.javaClass.name, error.message.orEmpty())
+                Log.e("RelayDebug", "RELAY_EXCEPTION: ${error.javaClass.name}")
+                DebugEventLogger.log("RELAY_EXCEPTION: ${error.javaClass.name}")
+                RelayDiagnostics.recordException(error.javaClass.name, "connection_failure")
             }
         }
-        Log.w(TAG, "Relay signaling disconnected for $shareCode: ${error.message}")
+        Log.w(TAG, "Relay signaling disconnected")
         onStatusChange(TunnelStatus.Error)
     }
 
@@ -609,7 +590,7 @@ class RelayTunnelClient(
         val host = runCatching { android.net.Uri.parse(normalizedRelayBaseUrl).host.orEmpty() }
             .getOrDefault("")
         if (host.isBlank()) {
-            Log.w(TAG, "RELAY_DNS_SKIP: empty host in $normalizedRelayBaseUrl")
+            Log.w(TAG, "RELAY_DNS_SKIP: empty host")
             DebugEventLogger.log("RELAY_DNS_SKIP: empty host")
             return
         }
@@ -622,9 +603,9 @@ class RelayTunnelClient(
             list.forEach { DebugEventLogger.log("RELAY_DNS_ADDRESS: $it") }
             RelayDiagnostics.recordDnsSuccess(list)
         } catch (e: UnknownHostException) {
-            Log.e(TAG, "RELAY_DNS_FAIL host=$host message=${e.message}", e)
-            DebugEventLogger.log("RELAY_DNS_FAIL host=$host message=${e.message}")
-            RelayDiagnostics.recordDnsFailure(e.message.orEmpty())
+            Log.e(TAG, "RELAY_DNS_FAIL host=$host")
+            DebugEventLogger.log("RELAY_DNS_FAIL host=$host")
+            RelayDiagnostics.recordDnsFailure("dns_failure")
             // Re-throw so the surrounding catch categorizes it again as UnknownHost.
             throw e
         }
@@ -653,10 +634,9 @@ class RelayTunnelClient(
             _relayPingMs.value = null
             ServerService.relayPingMsFlow.value = null
             val cls = e.javaClass.name
-            val msg = e.message.orEmpty()
-            Log.e(TAG, "HEALTH_CHECK_FAILED url=$healthUrl class=$cls message=$msg", e)
-            DebugEventLogger.log("HEALTH_CHECK_FAILED url=$healthUrl class=$cls message=$msg")
-            RelayDiagnostics.recordHealthCheck(null, "$cls: $msg")
+            Log.e(TAG, "HEALTH_CHECK_FAILED class=$cls")
+            DebugEventLogger.log("HEALTH_CHECK_FAILED class=$cls")
+            RelayDiagnostics.recordHealthCheck(null, "health_check_failed")
         }
     }
 }
@@ -664,6 +644,11 @@ class RelayTunnelClient(
 private data class RelayEnvelope(
     val type: String,
     val requestId: String? = null,
+    val challengeId: String? = null,
+    val nonce: String? = null,
+    val nodeId: String? = null,
+    val relayOrigin: String? = null,
+    val expiresAt: Long? = null,
     val method: String? = null,
     val path: String? = null,
     val query: String? = null,
@@ -693,7 +678,7 @@ private fun String.toWebSocketUrl(shareCode: String): String {
         else -> "wss://$normalized"
     }
 
-    return "$webSocketBase/agent/connect?shareCode=$shareCode"
+    return "$webSocketBase/agent/connect?nodeId=$shareCode"
 }
 
 private fun String?.decodeBase64(): ByteArray? {

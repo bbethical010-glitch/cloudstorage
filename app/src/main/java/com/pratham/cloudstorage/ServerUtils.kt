@@ -74,6 +74,14 @@ fun isLocalDevelopmentRelayBaseUrl(value: String): Boolean {
         host.equals("::1", ignoreCase = true)
 }
 
+fun isAllowedRelayBaseUrl(value: String): Boolean {
+    val normalized = normalizeRelayBaseUrl(value)
+    val uri = runCatching { java.net.URI(normalized) }.getOrNull() ?: return false
+    if (uri.userInfo != null || uri.query != null || uri.fragment != null || uri.host.isNullOrBlank()) return false
+    return (uri.scheme.equals("https", ignoreCase = true)) ||
+        (uri.scheme.equals("http", ignoreCase = true) && isLocalDevelopmentRelayBaseUrl(normalized))
+}
+
 fun resolveRelayBaseUrl(
     persistedValue: String,
     configuredValue: String

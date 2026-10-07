@@ -7,7 +7,8 @@ export const ShareManager: React.FC<{
   baseUrl: string; 
   getHeaders?: (extra?: Record<string,string>) => Record<string,string> 
 }> = ({ baseUrl, getHeaders }) => {
-  const [shares, setShares] = useState<any[]>([]);
+  const [shares, setShares] = useState<Array<{token: string; path: string; shareUrl: string; permission: string; expiresAt: number; passwordProtected: boolean}>>([]);
+  const [listError, setListError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [targetPath, setTargetPath] = useState('/');
   const perms = usePermissions();
@@ -15,17 +16,21 @@ export const ShareManager: React.FC<{
   const fetchList = async () => {
     try {
       const res = await consoleFetch(`${baseUrl}/api/shares`, { headers: getHeaders ? getHeaders() : undefined });
-      if (!res.ok) return;
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      setShares(data.shares || []);
-    } catch (e) {}
+      if (!Array.isArray(data.shares) || data.shares.some((share: any) => typeof share.token !== 'string' || typeof share.shareUrl !== 'string')) throw new Error('Invalid share response');
+      setShares(data.shares);
+      setListError(null);
+    } catch (e) {
+      setListError(`Cannot load shares: ${e instanceof Error ? e.message : 'network unavailable'}`);
+    }
   };
 
   useEffect(() => { 
     fetchList(); 
     const t = setInterval(fetchList, 10000); 
     return () => clearInterval(t); 
-  }, []);
+  }, [baseUrl, getHeaders]);
 
   const revoke = async (token: string, path: string) => {
     if (!window.confirm(`Revoke share link for "${path}"?`)) return;
@@ -44,10 +49,15 @@ export const ShareManager: React.FC<{
     }
   };
 
-  const copyShareUrl = (token: string) => {
-    const url = `${window.location.origin}/#/share/${token}`;
-    navigator.clipboard.writeText(url);
-    alert('Share URL copied to clipboard!');
+  const copyShareUrl = async (shareUrl: string) => {
+    try {
+      const url = new URL(shareUrl);
+      if (!['http:', 'https:'].includes(url.protocol) || !url.hash.startsWith('#/share/') || !new URLSearchParams(url.hash.split('?')[1]).get('nodeId')) throw new Error('Invalid node-bound share link');
+      await navigator.clipboard.writeText(url.toString());
+      alert('Share URL copied to clipboard!');
+    } catch (error) {
+      alert(`Copy failed: ${error instanceof Error ? error.message : 'clipboard unavailable'}`);
+    }
   };
 
   const truncate = (str: string, maxLen: number = 25) => {
@@ -80,7 +90,8 @@ export const ShareManager: React.FC<{
         <section>
           <h3 className="esc-section-heading mb-4">Your Shared Links</h3>
           <div className="space-y-4">
-            {shares.length === 0 && (
+            {listError && <div role="alert">{listError}<button className="esc-btn-secondary ml-2" onClick={fetchList}>Retry</button></div>}
+            {!listError && shares.length === 0 && (
               <div className="esc-empty-state">
                 <div className="text-4xl">🔗</div>
                 <h4 className="mt-2 font-semibold">No active shares</h4>
@@ -94,7 +105,7 @@ export const ShareManager: React.FC<{
               const isExpiringSoon = expiresAt > 0 && expiresAt - now < ONE_DAY && !isExpired;
               
               return (
-                <div key={s.token || s.preview || s.path} className="esc-card flex flex-col gap-3">
+                <div key={s.token} className="esc-card flex flex-col gap-3">
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
                       <div className="font-semibold truncate mb-1" style={{ fontFamily: 'var(--font-mono)' }} title={s.path}>
@@ -109,9 +120,7 @@ export const ShareManager: React.FC<{
                             {isExpired ? 'Expired' : isExpiringSoon ? 'Expiring Soon' : 'Active'}
                           </span>
                         )}
-                        <span className="esc-badge neutral bg-transparent border-[var(--esc-divider)]">
-                          👀 {s.accessCount || 0} Views
-                        </span>
+                        {s.passwordProtected && <span className="esc-badge neutral">Password protected</span>}
                       </div>
                     </div>
                   </div>
@@ -121,14 +130,14 @@ export const ShareManager: React.FC<{
                       .../share/{s.token?.substring(0, 8)}
                     </span>
                     <button
-                      onClick={() => copyShareUrl(s.token || s.preview)}
+                      onClick={() => copyShareUrl(s.shareUrl)}
                       className="esc-btn-secondary py-1 px-3 text-xs"
                     >
                       Copy Link
                     </button>
                     {perms.canRevokeShareLink && (
                       <button
-                        onClick={() => revoke(s.token || s.preview, s.path)}
+                        onClick={() => revoke(s.token, s.path)}
                         className="esc-btn-secondary py-1 px-3 text-xs bg-[#dc2626] text-white border-[#dc2626] hover:bg-[#b91c1c]"
                       >
                         Revoke
@@ -145,8 +154,8 @@ export const ShareManager: React.FC<{
           <h3 className="esc-section-heading mb-4">Shared With Me</h3>
           <div className="esc-empty-state">
             <div className="text-4xl">📥</div>
-            <h4 className="mt-2 font-semibold">Nothing shared with you</h4>
-            <p className="text-sm text-[var(--esc-muted)]">Links others share with you will appear here.</p>
+            <h4 className="mt-2 font-semibold">Open a received share link</h4>
+            <p className="text-sm text-[var(--esc-muted)]">Received links are not tracked in this list. Open the complete node-bound link from its sender.</p>
           </div>
         </section>
       </div>

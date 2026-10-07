@@ -10,6 +10,7 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -57,6 +58,8 @@ class MainActivity : ComponentActivity() {
 
     private var guestAccessEnabledState = mutableStateOf(false)
     private var memoryModeState = mutableStateOf("Balanced")
+    private var ownerSetupRequiredState = mutableStateOf(false)
+    private var ownerResetConfirmationState = mutableStateOf(false)
 
     private val recentEventsState = mutableStateListOf<AuditEvent>()
 
@@ -87,6 +90,12 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    if (selectedUriState.value != uri) {
+                        // Never leave a listener/tunnel serving a stale root behind the UI.
+                        stopService(Intent(this@MainActivity, ServerService::class.java))
+                        isNodeRunningState.value = false
+                        preferences.edit().putBoolean("node_was_running", false).apply()
+                    }
                     selectedUriState.value = uri
                     preferences.edit().putString(PREF_SELECTED_URI, uri.toString()).apply()
                 }
@@ -140,7 +149,18 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        shareCodeState.value = preferences.getString(PREF_SHARE_CODE, null) ?: generateAndPersistShareCode()
+        // Share codes are public addresses only. Ownership is proved by the
+        // persistent Android Keystore identity used by RelayTunnelClient.
+        shareCodeState.value = runCatching {
+            NodeIdentity.getOrCreate(this).nodeId
+        }.getOrElse {
+            Log.e("MainActivity", "Unable to initialize secure relay identity", it)
+            ""
+        }
+        if (shareCodeState.value.isNotBlank()) {
+            // Migrate the old random share code to the self-certifying node ID.
+            preferences.edit().putString(PREF_SHARE_CODE, shareCodeState.value).apply()
+        }
 
         val requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
         val requiredPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -164,6 +184,9 @@ class MainActivity : ComponentActivity() {
         }
 
         val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+        runCatching { NodeSecurity.prepare(authPrefs) }
+            .onFailure { Log.e("MainActivity", "Authentication state needs recovery", it) }
+        ownerSetupRequiredState.value = !NodeSecurity.canServe(authPrefs)
         guestAccessEnabledState.value = authPrefs.getBoolean("guest_access_enabled", false)
         memoryModeState.value = authPrefs.getString("memory_mode", "Balanced") ?: "Balanced"
         
@@ -198,6 +221,48 @@ class MainActivity : ComponentActivity() {
                     onOpenBattery = { openBatterySettings() },
                     onOpenNotifications = { openNotificationSettings() }
                 )
+                if (ownerSetupRequiredState.value && !ownerResetConfirmationState.value) {
+                    var setupUsername by remember { mutableStateOf(NodeSecurity.getStoredUsername(authPrefs).orEmpty()) }
+                    var setupPassword by remember { mutableStateOf("") }
+                    AlertDialog(
+                        onDismissRequest = {},
+                        title = { Text(if (NodeSecurity.hasAccount(authPrefs)) "Confirm local owner" else "Secure this node") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Owner setup is required on this Android device before the storage node can serve or register.")
+                                OutlinedTextField(value = setupUsername, onValueChange = { setupUsername = it }, label = { Text("Username") }, singleLine = true)
+                                OutlinedTextField(value = setupPassword, onValueChange = { setupPassword = it }, label = { Text(if (NodeSecurity.hasAccount(authPrefs)) "Current password" else "Password (12+ characters)") }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), singleLine = true)
+                            }
+                        },
+                        confirmButton = {
+                            Button(onClick = {
+                                runCatching { NodeSecurity.establishLocalOwner(authPrefs, setupUsername, setupPassword) }
+                                    .onSuccess {
+                                        ownerSetupRequiredState.value = false
+                                        setupPassword = ""
+                                        Toast.makeText(this@MainActivity, "Local owner established", Toast.LENGTH_SHORT).show()
+                                    }
+                                    .onFailure { Toast.makeText(this@MainActivity, it.message ?: "Owner setup failed", Toast.LENGTH_LONG).show() }
+                            }) { Text("Establish owner") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { resetNodePassword() }) { Text("Reset owner locally") }
+                        }
+                    )
+                }
+                if (ownerResetConfirmationState.value) {
+                    AlertDialog(
+                        onDismissRequest = { ownerResetConfirmationState.value = false },
+                        title = { Text("Reset local owner?") },
+                        text = { Text("This stops the node and revokes every session and role invite. You must establish a replacement owner on this device. Stored files, the selected folder and the node address are retained. There is no remote password recovery.") },
+                        confirmButton = {
+                            Button(onClick = { confirmOwnerReset() }) { Text("Reset and revoke access") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { ownerResetConfirmationState.value = false }) { Text("Cancel") }
+                        }
+                    )
+                }
             }
         }
     }
@@ -526,6 +591,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toggleNode() {
+        if (shareCodeState.value.isBlank()) {
+            Toast.makeText(this, "Secure node identity is unavailable", Toast.LENGTH_LONG).show()
+            return
+        }
         if (selectedUriState.value == null) {
             Toast.makeText(this, "Please select a storage folder first", Toast.LENGTH_SHORT).show()
             return
@@ -539,6 +608,11 @@ class MainActivity : ComponentActivity() {
             isNodeRunningState.value = false
             preferences.edit().putBoolean("node_was_running", false).apply()
         } else {
+            if (!NodeSecurity.canServe(getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE))) {
+                ownerSetupRequiredState.value = true
+                Toast.makeText(this, "Establish the owner locally before starting the node", Toast.LENGTH_LONG).show()
+                return
+            }
             val uri = selectedUriState.value
             if (uri == null || !isUriPermissionValid(uri)) {
                 Toast.makeText(this, "Storage folder permission has been revoked. Please select the folder again.", Toast.LENGTH_LONG).show()
@@ -565,7 +639,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun shareInviteForRole(role: VaultRole) {
-        val invite = ServerService.createInvite(role)
+        val invite = ServerService.createInvite(role, this)
         val inviteUrl = NodeUrlBuilder.buildRoleInviteUrl(relayBaseUrlState.value, shareCodeState.value, invite.code)
         val shareText = buildString {
             appendLine("Easy Storage Cloud vault invite")
@@ -592,8 +666,8 @@ class MainActivity : ComponentActivity() {
 
     private fun updateRelayBaseUrl(url: String) {
         val sanitized = sanitizeUrl(url)
-        if (sanitized.isBlank()) {
-            Toast.makeText(this, "Endpoint cannot be empty", Toast.LENGTH_SHORT).show()
+        if (sanitized.isBlank() || !isAllowedRelayBaseUrl(sanitized)) {
+            Toast.makeText(this, "Use HTTPS for a relay endpoint; HTTP is limited to local development", Toast.LENGTH_LONG).show()
             return
         }
         relayBaseUrlState.value = sanitized
@@ -669,9 +743,26 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun resetNodePassword() {
+        ownerResetConfirmationState.value = true
+    }
+
+    private fun confirmOwnerReset() {
+        ownerResetConfirmationState.value = false
         val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().clear().apply()
-        Toast.makeText(this, "Node Password has been reset", Toast.LENGTH_SHORT).show()
+        // Do not trust the preference-driven UI flag to decide whether a service exists.
+        stopService(Intent(this, ServerService::class.java))
+        isNodeRunningState.value = false
+        preferences.edit().putBoolean("node_was_running", false).apply()
+        runCatching { NodeSecurity.resetLocalOwner(prefs) }
+            .onSuccess {
+                ownerSetupRequiredState.value = true
+                guestAccessEnabledState.value = false
+                Toast.makeText(this, "All owner sessions revoked; establish the owner locally", Toast.LENGTH_LONG).show()
+            }
+            .onFailure {
+                ownerSetupRequiredState.value = !NodeSecurity.canServe(prefs)
+                Toast.makeText(this, "Owner reset could not be saved. Keep the node stopped and retry local recovery.", Toast.LENGTH_LONG).show()
+            }
     }
 
     private fun toggleGuestAccess(enabled: Boolean) {

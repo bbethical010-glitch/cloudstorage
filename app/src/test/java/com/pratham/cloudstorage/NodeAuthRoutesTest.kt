@@ -1,0 +1,211 @@
+package com.pratham.cloudstorage
+
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.gson.gson
+import io.ktor.server.routing.*
+import io.ktor.server.testing.*
+import io.ktor.server.application.install
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import org.junit.Assert.*
+import org.junit.Test
+
+class NodeAuthRoutesTest {
+    private val password = "synthetic owner password"
+    private fun owner() = MemoryPreferences().also { NodeSecurity.establishLocalOwner(it, "owner", password) }
+    private fun ApplicationTestBuilder.auth(prefs: MemoryPreferences, clock: () -> Long = System::currentTimeMillis, allowed: Boolean = true) {
+        application {
+            install(ContentNegotiation) { gson() }
+            routing { route("/api") { nodeAuthRoutes(prefs, { allowed }, clock) } }
+        }
+    }
+    private suspend fun HttpResponse.json(): JsonObject = JsonParser.parseString(bodyAsText()).asJsonObject
+    private suspend fun ApplicationTestBuilder.login(): String = client.post("/api/auth/login") {
+        contentType(ContentType.Application.Json)
+        setBody("""{"username":"owner","password":"$password"}""")
+    }.also { assertEquals(HttpStatusCode.OK, it.status) }.json()["token"].asString
+
+    @Test fun `remote signup cannot claim fresh reset or configured owner`() = testApplication {
+        val prefs = MemoryPreferences()
+        auth(prefs)
+        repeat(3) { index ->
+            if (index == 1) NodeSecurity.establishLocalOwner(prefs, "owner", password)
+            if (index == 2) NodeSecurity.resetLocalOwner(prefs)
+            val before = prefs.snapshot()
+            val response = client.post("/api/auth/signup") { setBody("""{"username":"attacker","password":"attacker password"}""") }
+            assertEquals(HttpStatusCode.Forbidden, response.status)
+            assertEquals("LOCAL_OWNER_SETUP_REQUIRED", response.json()["error"].asString)
+            assertEquals(before, prefs.snapshot())
+        }
+    }
+
+    @Test fun `fresh owner cannot login before local establishment`() = testApplication {
+        val prefs = MemoryPreferences()
+        auth(prefs)
+        assertTrue(client.get("/api/auth/status").json()["ownerSetupRequired"].asBoolean)
+        assertEquals(HttpStatusCode.Locked, client.post("/api/auth/login") { setBody("{}") }.status)
+        NodeSecurity.establishLocalOwner(prefs, "owner", password)
+        assertFalse(client.get("/api/auth/status").json()["ownerSetupRequired"].asBoolean)
+        val token = login()
+        val me = client.get("/api/auth/me") { bearerAuth(token) }
+        assertEquals(HttpStatusCode.OK, me.status)
+        assertEquals("OWNER", me.json()["role"].asString)
+        assertTrue(me.json()["permissions"].asJsonArray.any { it.asString == "DELETE" })
+    }
+
+    @Test fun `logout revokes only caller role session and is idempotent`() = testApplication {
+        val prefs = owner()
+        auth(prefs)
+        val first = login()
+        val second = NodeSecurity.issueRoleSessionForContext(prefs, "EDITOR", "editor")
+        repeat(2) { assertEquals(HttpStatusCode.OK, client.post("/api/auth/logout") { bearerAuth(first) }.status) }
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/auth/me") { bearerAuth(first) }.status)
+        val me = client.get("/api/auth/me") { header("X-Session-Token", second) }
+        assertEquals(HttpStatusCode.OK, me.status)
+        assertEquals("EDITOR", me.json()["role"].asString)
+    }
+
+    @Test fun `verify preserves role token and original expiry without new session`() = testApplication {
+        val prefs = owner()
+        var now = 10_000L
+        auth(prefs, { now })
+        val token = NodeSecurity.issueRoleSessionForContext(prefs, "VIEWER", "guest", now = now)
+        val snapshot = prefs.snapshot()
+        now += 1_000L
+        val verify = client.post("/api/auth/verify") { setBody("""{"token":"$token","username":"owner"}""") }
+        assertEquals(HttpStatusCode.OK, verify.status)
+        assertEquals("VIEWER", verify.json()["role"].asString)
+        assertEquals(token, verify.json()["token"].asString)
+        assertEquals(10_000L + NodeSecurity.SESSION_TTL_MS, verify.json()["expiresAt"].asLong)
+        assertEquals(snapshot, prefs.snapshot())
+        now = 10_000L + NodeSecurity.SESSION_TTL_MS
+        assertEquals(HttpStatusCode.Gone, client.post("/api/auth/verify") { setBody("""{"token":"$token"}""") }.status)
+        assertEquals(HttpStatusCode.Gone, client.get("/api/auth/me") { bearerAuth(token) }.status)
+    }
+
+    @Test fun `invalid token cannot fall back to valid owner credentials`() = testApplication {
+        auth(owner())
+        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/auth/verify") {
+            setBody("""{"token":"revoked","username":"owner","password":"$password"}""")
+        }.status)
+    }
+
+    @Test fun `missing conflicting malformed or duplicate headers cannot authenticate`() = testApplication {
+        val prefs = owner()
+        auth(prefs)
+        val token = login()
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/auth/me").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/auth/me") { header("Authorization", token) }.status)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/auth/me") { bearerAuth(token); header("X-Session-Token", "other") }.status)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/auth/me") { header("Authorization", "Bearer $token"); header("Authorization", "Bearer $token") }.status)
+        assertEquals(HttpStatusCode.OK, client.get("/api/auth/me") { bearerAuth(token); header("X-Session-Token", token) }.status)
+        client.post("/api/auth/logout") { bearerAuth(token); header("X-Session-Token", "other") }
+        assertEquals(HttpStatusCode.OK, client.get("/api/auth/me") { bearerAuth(token) }.status)
+    }
+
+    @Test fun `malformed duplicate typed and oversized auth bodies fail without echo`() = testApplication {
+        auth(owner())
+        for (body in listOf("{username:'owner'}", "[]", "{} trailing", """{"username":"owner","username":"other"}""", """{"password":123}""")) {
+            val response = client.post("/api/auth/login") { setBody(body) }
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertEquals("INVALID_AUTH_REQUEST", response.json()["error"].asString)
+        }
+        assertEquals(HttpStatusCode.PayloadTooLarge, client.post("/api/auth/login") { setBody("x".repeat(16_385)) }.status)
+    }
+
+    @Test fun `failed credential login is denied and verify credential login succeeds`() = testApplication {
+        auth(owner())
+        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/auth/login") { setBody("""{"username":"owner","password":"wrong"}""") }.status)
+        val response = client.post("/api/auth/verify") { setBody("""{"username":"owner","password":"$password"}""") }
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("OWNER", response.json()["role"].asString)
+    }
+
+    @Test fun `rate denial has no credential or invite mutation`() = testApplication {
+        val prefs = owner()
+        auth(prefs, allowed = false)
+        val snapshot = prefs.snapshot()
+        for (path in listOf("signup", "login", "verify", "redeem-invite")) {
+            val response = client.post("/api/auth/$path") { setBody("{}") }
+            assertEquals(HttpStatusCode.TooManyRequests, response.status)
+            assertEquals("60", response.headers["Retry-After"])
+        }
+        assertEquals(snapshot, prefs.snapshot())
+    }
+
+    @Test fun `only owner manages invitations and invalid role is rejected`() = testApplication {
+        val prefs = owner()
+        auth(prefs)
+        val ownerToken = login()
+        val viewerToken = NodeSecurity.issueRoleSessionForContext(prefs, "VIEWER", "guest")
+        for (token in listOf<String?>(null, viewerToken)) {
+            val expected = if (token == null) HttpStatusCode.Unauthorized else HttpStatusCode.Forbidden
+            assertEquals(expected, client.post("/api/auth/create-invite") { token?.let { bearerAuth(it) }; setBody("{}") }.status)
+            assertEquals(expected, client.get("/api/auth/invites") { token?.let { bearerAuth(it) } }.status)
+            assertEquals(expected, client.delete("/api/auth/invites/unknown") { token?.let { bearerAuth(it) } }.status)
+        }
+        assertEquals(HttpStatusCode.BadRequest, client.post("/api/auth/create-invite") { bearerAuth(ownerToken); setBody("""{"role":"superuser"}""") }.status)
+        val created = client.post("/api/auth/create-invite") { bearerAuth(ownerToken); setBody("""{"role":"MANAGER"}""") }.json()
+        val code = created["code"].asString
+        assertEquals(code, created["inviteCode"].asString)
+        val redeemed = client.post("/api/auth/redeem-invite") { setBody("""{"inviteCode":"$code","displayName":"manager"}""") }
+        assertEquals(HttpStatusCode.OK, redeemed.status)
+        assertEquals("MANAGER", redeemed.json()["role"].asString)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/auth/invite/$code").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/auth/redeem-invite") { setBody("""{"inviteCode":"$code"}""") }.status)
+        assertEquals(HttpStatusCode.OK, client.delete("/api/auth/invites/$code") { bearerAuth(ownerToken) }.status)
+    }
+
+    @Test fun `reset and replacement invalidate all role sessions and invites over HTTP`() = testApplication {
+        val prefs = owner()
+        auth(prefs)
+        val token = login()
+        val viewer = NodeSecurity.issueRoleSessionForContext(prefs, "VIEWER", "guest")
+        val invite = NodeSecurity.createInvite(prefs, "MANAGER")
+        NodeSecurity.resetLocalOwner(prefs)
+        NodeSecurity.establishLocalOwner(prefs, "owner", "replacement synthetic password")
+        for (old in listOf(token, viewer)) assertEquals(HttpStatusCode.Unauthorized, client.get("/api/auth/me") { bearerAuth(old) }.status)
+        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/auth/redeem-invite") { setBody("""{"inviteCode":"${invite.code}"}""") }.status)
+        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/auth/login") { setBody("""{"username":"owner","password":"$password"}""") }.status)
+    }
+
+    @Test fun `concurrent HTTP redemption of single use invite issues exactly one token`() = testApplication {
+        val prefs = owner()
+        auth(prefs)
+        val invite = NodeSecurity.createInvite(prefs, "MANAGER")
+        val responses = coroutineScope {
+            (1..8).map { async { client.post("/api/auth/redeem-invite") { setBody("""{"inviteCode":"${invite.code}"}""") } } }.awaitAll()
+        }
+        assertEquals(1, responses.count { it.status == HttpStatusCode.OK })
+        assertEquals(7, responses.count { it.status == HttpStatusCode.Unauthorized })
+    }
+
+    @Test fun `storage failure fails closed without secret details and reset recovers`() = testApplication {
+        val prefs = owner()
+        auth(prefs)
+        val token = login()
+        prefs.failCommitAfterMemoryUpdate = true
+        val response = client.post("/api/auth/logout") { bearerAuth(token) }
+        assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
+        assertEquals("AUTH_STORAGE_UNAVAILABLE", response.json()["error"].asString)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/auth/me") { bearerAuth(token) }.status)
+        prefs.failCommitAfterMemoryUpdate = false
+        NodeSecurity.resetLocalOwner(prefs)
+        NodeSecurity.establishLocalOwner(prefs, "owner", password)
+        assertNotNull(login())
+    }
+
+    @Test fun `authentication responses never permit caching`() = testApplication {
+        auth(owner())
+        val token = login()
+        for (response in listOf(client.get("/api/auth/status"), client.get("/api/auth/me") { bearerAuth(token) }, client.get("/api/auth/me"))) {
+            assertEquals("no-store", response.headers["Cache-Control"])
+        }
+    }
+}

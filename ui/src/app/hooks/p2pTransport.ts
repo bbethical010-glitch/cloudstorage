@@ -514,6 +514,11 @@ export class P2PTransport {
     });
   }
 
+  private sessionHeaders(): Record<string, string> {
+    const token = sessionStorage.getItem('node_session_token') || sessionStorage.getItem('cloud_storage_token') || '';
+    return token ? { Authorization: `Bearer ${token}`, 'X-Session-Token': token } : {};
+  }
+
   async downloadFile(path: string, fileName: string, onProgress: (bytes: number) => void, inMemoryOnly: boolean = false): Promise<Blob | null> {
     if (!this.controlDc || this.controlDc.readyState !== 'open') throw new Error('P2P control channel closed');
     
@@ -544,6 +549,7 @@ export class P2PTransport {
         this.controlDc!.send(JSON.stringify({
           type: 'download_start_request',
           path,
+          headers: this.sessionHeaders(),
           transferId
         }));
       }).catch(err => {

@@ -9,6 +9,7 @@ export class ApiError extends Error {
 
 const SESSION_CRITICAL_ENDPOINTS = [
   '/api/auth/verify',
+  '/api/auth/me',
   '/api/files',
   '/api/storage',
   '/api/status'
@@ -18,7 +19,9 @@ export async function consoleFetch(url: string, options: RequestInit = {}): Prom
   const token = sessionStorage.getItem('node_session_token');
   const headers = new Headers(options.headers as Record<string, string> || {});
 
-  if (token && token.trim().length > 0) {
+  // An explicitly selected caller token is authoritative. Do not inject a stale
+  // global token alongside it and create conflicting sessions during login/reset.
+  if (token && token.trim().length > 0 && !headers.has('Authorization') && !headers.has('X-Session-Token')) {
     headers.set('X-Session-Token', token);
   }
 

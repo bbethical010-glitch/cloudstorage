@@ -22,6 +22,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.Charset
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -65,6 +66,13 @@ class WebRTCPeer(
     private val dataChannels = ConcurrentHashMap<String, DataChannel>()
     private val controlChannels = ConcurrentHashMap<String, DataChannel>()
     private val downloadSessions = ConcurrentHashMap<UUID, StreamingDownloadSession>()
+    private val downloadControls = ConcurrentHashMap<UUID, DownloadControlBinding>()
+    private val browserSessionHashes = ConcurrentHashMap<String, String>()
+    private fun bindBrowserSession(browserId: String, headers: Map<String, String>) {
+        val prefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+        val session = (NodeSecurity.sessionStatus(prefs, LocalForwardingPolicy.sessionToken(headers)) as? NodeSecurity.SessionStatus.Valid)?.record
+        if (session == null) browserSessionHashes.remove(browserId) else browserSessionHashes[browserId] = session.tokenHash
+    }
     private val peerChunkSizes = ConcurrentHashMap<String, Int>()
 
     // Fix 5: Class-level scope for signaling operations (replaces runBlocking)
@@ -371,7 +379,7 @@ class WebRTCPeer(
             "req" -> {
                 val scope = peerScopes[browserId] ?: signalingScope
                 scope.launch(Dispatchers.IO) {
-                    forwardRequestToLocalServer(dc, msg)
+                    forwardRequestToLocalServer(browserId, dc, msg)
                 }
             }
             "download_start_request" -> {
@@ -380,7 +388,8 @@ class WebRTCPeer(
                 val transferId = try { UUID.fromString(transferIdStr) } catch (e: Exception) { return }
                 val scope = peerScopes[browserId] ?: signalingScope
                 scope.launch(Dispatchers.IO) {
-                    handleDownloadStartRequest(browserId, dc, transferId, path)
+                    val headers = (msg["headers"] as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value.toString() }.orEmpty()
+                    handleDownloadStartRequest(browserId, dc, transferId, path, headers)
                 }
             }
             "resume" -> {
@@ -390,32 +399,46 @@ class WebRTCPeer(
                 val path = msg["path"] as? String ?: return
                 val scope = peerScopes[browserId] ?: signalingScope
                 scope.launch(Dispatchers.IO) {
-                    startDownloadStreaming(browserId, transferId, path, offset)
+                    val binding = downloadControls[transferId]
+                    if (binding?.permits(browserId, path) == true) startDownloadStreaming(browserId, transferId, path, offset, binding.headers)
+                    else sendText(dc, gson.toJson(mapOf("type" to "download_error", "transferId" to transferId.toString(), "error" to "DOWNLOAD_NOT_OWNED")))
                 }
             }
             "download_progress" -> {
                 val transferIdStr = msg["transferId"] as? String ?: return
                 val transferId = try { UUID.fromString(transferIdStr) } catch (e: Exception) { return }
                 val offset = (msg["offset"] as? Double)?.toLong() ?: 0L
-                downloadSessions[transferId]?.updateAckedOffset(offset)
+                if (downloadControls[transferId]?.browserId == browserId) downloadSessions[transferId]?.updateAckedOffset(offset)
             }
             "download_error" -> {
                 val transferIdStr = msg["transferId"] as? String ?: return
                 val transferId = try { UUID.fromString(transferIdStr) } catch (e: Exception) { return }
                 val error = msg["error"] as? String ?: "Unknown error"
                 Log.e(TAG, "Download error reported by browser for $transferId: $error")
-                downloadSessions[transferId]?.cancel()
-                downloadSessions.remove(transferId)
+                if (downloadControls[transferId]?.browserId == browserId) {
+                    downloadSessions.remove(transferId)?.cancel()
+                    downloadControls.remove(transferId)
+                }
             }
         }
     }
 
-    private suspend fun handleDownloadStartRequest(browserId: String, controlDc: DataChannel, transferId: UUID, path: String) {
-        val url = "http://127.0.0.1:$DEFAULT_PORT$path"
+    private suspend fun handleDownloadStartRequest(browserId: String, controlDc: DataChannel, transferId: UUID, path: String, headers: Map<String, String>) {
         try {
+            val safeHeaders = LocalForwardingPolicy.headers(headers)
+            bindBrowserSession(browserId, safeHeaders)
+            val url = LocalForwardingPolicy.url(path)
+            require(NodeRoutePolicy.rule("GET", java.net.URI(path).rawPath) != null)
+            require(downloadControls[transferId] == null) { "Transfer ID already exists" }
             localClient.prepareRequest(url) {
                 this.method = HttpMethod.Get
+                safeHeaders.forEach { (key, value) -> header(key, value) }
             }.execute { statement ->
+                if (statement.status.value !in 200..299) {
+                    sendText(controlDc, gson.toJson(mapOf("type" to "download_error", "transferId" to transferId.toString(), "status" to statement.status.value, "error" to "DOWNLOAD_DENIED")))
+                    return@execute
+                }
+                require(downloadControls.putIfAbsent(transferId, DownloadControlBinding(browserId, path, safeHeaders)) == null) { "Transfer ID already exists" }
                 val responseHeaders = mutableMapOf<String, String>()
                 statement.headers.forEach { name, values ->
                     responseHeaders[name] = values.joinToString(", ")
@@ -443,29 +466,38 @@ class WebRTCPeer(
                 ))
                 sendText(controlDc, startMsg)
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to get download metadata from Ktor", e)
+        } catch (cancelled: CancellationException) { throw cancelled }
+          catch (e: Exception) {
+            Log.e(TAG, "Download metadata failed (${e::class.simpleName})")
             val errorMsg = gson.toJson(mapOf(
                 "type" to "download_error",
                 "transferId" to transferId.toString(),
-                "error" to "Failed to access file metadata: ${e.message}"
+                "error" to "DOWNLOAD_METADATA_UNAVAILABLE"
             ))
             sendText(controlDc, errorMsg)
         }
     }
 
-    private suspend fun startDownloadStreaming(browserId: String, transferId: UUID, path: String, offset: Long) {
+    private suspend fun startDownloadStreaming(browserId: String, transferId: UUID, path: String, offset: Long, headers: Map<String, String>) {
+        if (downloadControls[transferId]?.permits(browserId, path) != true) return
         downloadSessions[transferId]?.cancel()
         
         val controlDc = controlChannels[browserId] ?: return
         val binaryDc = dataChannels[browserId] ?: return
 
-        val url = "http://127.0.0.1:$DEFAULT_PORT$path"
         try {
+            require(offset >= 0 && downloadControls[transferId]?.permits(browserId, path) == true)
+            val url = LocalForwardingPolicy.url(path)
             localClient.prepareRequest(url) {
                 this.method = HttpMethod.Get
+                LocalForwardingPolicy.headers(headers).forEach { (key, value) -> header(key, value) }
                 header(io.ktor.http.HttpHeaders.Range, "bytes=$offset-")
             }.execute { statement ->
+                if (statement.status.value !in 200..299) {
+                    downloadControls.remove(transferId)
+                    sendText(controlDc, gson.toJson(mapOf("type" to "download_error", "transferId" to transferId.toString(), "status" to statement.status.value, "error" to "DOWNLOAD_DENIED")))
+                    return@execute
+                }
                 val responseHeaders = mutableMapOf<String, String>()
                 statement.headers.forEach { name, values ->
                     responseHeaders[name] = values.joinToString(", ")
@@ -501,6 +533,7 @@ class WebRTCPeer(
                     },
                     onComplete = {
                         downloadSessions.remove(transferId)
+                        downloadControls.remove(transferId)
                         TransferManager.completeTransfer(transferId.toString(), true)
                     }
                 )
@@ -516,12 +549,13 @@ class WebRTCPeer(
 
                 session.start()
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to start download stream", e)
+        } catch (cancelled: CancellationException) { throw cancelled }
+          catch (e: Exception) {
+            Log.e(TAG, "Download stream failed (${e::class.simpleName})")
             val errorMsg = gson.toJson(mapOf(
                 "type" to "download_error",
                 "transferId" to transferId.toString(),
-                "error" to "Failed to start stream: ${e.message}"
+                "error" to "DOWNLOAD_STREAM_UNAVAILABLE"
             ))
             sendText(controlDc, errorMsg)
         }
@@ -578,16 +612,17 @@ class WebRTCPeer(
                         val fileSize = (meta["contentLength"] as? Double)?.toLong() ?: -1L
                         val path = meta["path"] as? String ?: "/api/upload/archive"
                         val query = meta["query"] as? String ?: ""
+                        LocalForwardingPolicy.url(path, query)
                         val headers = (meta["headers"] as? Map<*, *>)?.mapNotNull { (k, v) ->
                             val key = k as? String ?: return@mapNotNull null
                             val value = v as? String ?: ""
                             key to value
-                        }?.toMap() ?: emptyMap()
+                        }?.toMap()?.let(LocalForwardingPolicy::headers) ?: emptyMap()
 
                         TransferManager.startTransfer(uploadId.toString(), fileName, fileSize, isDownload = false, source = TransferSource.WEBRTC)
                         
-                        val tempFile = java.io.File(context.cacheDir, "upload_${uploadId}.tar")
                         uploadSessions[uploadId]?.cancel()
+                        val tempFile = LocalForwardingPolicy.uploadFile(context.cacheDir, uploadId)
                         val uploadScope = peerScopes[browserId] ?: signalingScope
                         uploadSessions[uploadId] = StreamingUploadProxySession(
                             scope = uploadScope,
@@ -648,7 +683,7 @@ class WebRTCPeer(
      * Memory safety: Large files are streamed in 64KB chunks. We never hold
      * the entire file in memory, preventing OOM on the Android device.
      */
-    private suspend fun forwardRequestToLocalServer(dc: DataChannel, request: Map<*, *>) {
+    private suspend fun forwardRequestToLocalServer(browserId: String, dc: DataChannel, request: Map<*, *>) {
         val reqId = request["id"] as? String ?: return
         val method = request["method"] as? String ?: "GET"
         val path = request["path"] as? String ?: "/"
@@ -659,17 +694,12 @@ class WebRTCPeer(
             key to value
         }?.toMap() ?: emptyMap()
 
-        val querySuffix = if (query.isNotBlank()) "?$query" else ""
-        val url = "http://127.0.0.1:$DEFAULT_PORT$path$querySuffix"
-
         try {
+            val url = LocalForwardingPolicy.url(path, query)
+            bindBrowserSession(browserId, headers)
             localClient.prepareRequest(url) {
                 this.method = HttpMethod.parse(method)
-                headers.forEach { (k, v) ->
-                    if (!k.equals("Host", true) && !k.equals("Content-Length", true)) {
-                        header(k, v)
-                    }
-                }
+                LocalForwardingPolicy.headers(headers).forEach { (k, v) -> header(k, v) }
                 // If there's a body in the request (for POST/PUT), decode and set it
                 val bodyB64 = request["body"] as? String
                 if (!bodyB64.isNullOrBlank()) {
@@ -693,7 +723,7 @@ class WebRTCPeer(
                 val contentLength = statement.headers["Content-Length"]?.toLongOrNull() ?: -1L
                 val isLargeResponse = contentLength > CHUNK_SIZE || contentLength == -1L
                 val isDownload = path.startsWith("/api/download")
-                val streamResponse = isDownload || (isLargeResponse && method.equals("GET", true))
+                val streamResponse = statement.status.value in 200..299 && (isDownload || (isLargeResponse && method.equals("GET", true)))
 
                 if (streamResponse) {
                     // ── Chunked streaming response ──────────────────────────
@@ -722,10 +752,15 @@ class WebRTCPeer(
                     
                     TransferManager.startTransfer(reqId, fileName, contentLength, isDownload = true)
                     
-                    val browserId = controlChannels.entries.firstOrNull { it.value == dc }?.key ?: ""
                     val filesDc = dataChannels[browserId] ?: dc
 
                     if (requestId != null) {
+                        val binding = DownloadControlBinding(browserId, path, LocalForwardingPolicy.headers(headers))
+                        val prior = downloadControls.putIfAbsent(requestId, binding)
+                        if (prior != null) {
+                            sendText(dc, gson.toJson(mapOf("type" to "download_error", "transferId" to reqId, "error" to "TRANSFER_ALREADY_OWNED")))
+                            return@execute
+                        }
                         val session = StreamingDownloadSession(
                             context = context,
                             scope = CoroutineScope(Dispatchers.IO),
@@ -738,7 +773,7 @@ class WebRTCPeer(
                             totalSize = contentLength,
                             chunkSize = CHUNK_SIZE,
                             onProgress = { totalSent -> TransferManager.updateProgress(reqId, totalSent) },
-                            onComplete = { downloadSessions.remove(requestId) }
+                            onComplete = { downloadSessions.remove(requestId); downloadControls.remove(requestId) }
                         )
                         downloadSessions[requestId] = session
                         session.start()
@@ -781,15 +816,16 @@ class WebRTCPeer(
                     sendText(dc, resMsg)
                 }
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Local server request failed: ${e.message}", e)
+        } catch (cancelled: CancellationException) { throw cancelled }
+          catch (e: Exception) {
+            Log.e(TAG, "Local server request failed (${e::class.simpleName})")
             val errMsg = gson.toJson(mapOf(
                 "type" to "res",
                 "id" to reqId,
                 "status" to 502,
                 "headers" to mapOf("Content-Type" to "text/plain"),
                 "body" to java.util.Base64.getEncoder().encodeToString(
-                    "P2P proxy error: ${e.message}".toByteArray()
+                    "P2P_PROXY_UNAVAILABLE".toByteArray()
                 )
             ))
             sendText(dc, errMsg)
@@ -809,17 +845,11 @@ class WebRTCPeer(
             key to value
         }?.toMap() ?: emptyMap()
 
-        val querySuffix = if (query.isNotBlank()) "?$query" else ""
-        val url = "http://127.0.0.1:$DEFAULT_PORT$path$querySuffix"
-
         try {
+            val url = LocalForwardingPolicy.url(path, query)
             localClient.prepareRequest(url) {
                 this.method = HttpMethod.Post
-                headers.forEach { (k, v) ->
-                    if (!k.equals("Host", true) && !k.equals("Content-Length", true)) {
-                        header(k, v)
-                    }
-                }
+                LocalForwardingPolicy.headers(headers).forEach { (k, v) -> header(k, v) }
                 val ct = headers.entries.firstOrNull { it.key.equals("Content-Type", true) }?.value
                 if (ct != null) {
                     setBody(ByteArrayContent(body, ContentType.parse(ct)))
@@ -846,7 +876,7 @@ class WebRTCPeer(
                 "id" to reqId,
                 "status" to 502,
                 "body" to java.util.Base64.getEncoder().encodeToString(
-                    "Upload failed: ${e.message}".toByteArray()
+                    "UPLOAD_FORWARDING_UNAVAILABLE".toByteArray()
                 )
             ))
             sendText(dc, errMsg)
@@ -870,11 +900,13 @@ class WebRTCPeer(
      * Broadcast a JSON event to all connected browser DataChannels.
      * Used for push notifications like file_changed and activity events.
      */
-    fun broadcastEvent(event: Map<String, Any?>) {
+    fun broadcastEvent(event: Map<String, Any?>, roles: Set<String>, paths: List<String>?) {
+        val prefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
         val json = gson.toJson(event)
-        dataChannels.forEach { (_, dc) ->
+        dataChannels.forEach { (browserId, dc) ->
             try {
-                if (dc.state() == DataChannel.State.OPEN) {
+                val session = browserSessionHashes[browserId]?.let { NodeSecurity.sessionByHash(prefs, it) }
+                if (session != null && ScopedEventPolicy.permits(session, paths, roles) && dc.state() == DataChannel.State.OPEN) {
                     sendText(dc, json)
                 }
             } catch (e: Exception) {
@@ -907,6 +939,11 @@ class WebRTCPeer(
                 pc.dispose()
             }
             peerScopes.remove(browserId)?.cancel()
+            browserSessionHashes.remove(browserId)
+            downloadControls.entries.filter { it.value.browserId == browserId }.forEach { (id, _) ->
+                downloadSessions.remove(id)?.cancel()
+                downloadControls.remove(id)
+            }
             iceRestartAttempted.remove(browserId)
             Log.i(TAG, "Cleaned up P2P connection for browser $browserId")
         } catch (e: Exception) {
@@ -929,6 +966,10 @@ class WebRTCPeer(
                 it.dispose()
             }
             peerConnections.clear()
+            downloadSessions.values.forEach { it.cancel() }
+            downloadSessions.clear()
+            downloadControls.clear()
+            browserSessionHashes.clear()
             dataChannels.clear()
             controlChannels.clear()
             // Fix 5: Cancel all scopes

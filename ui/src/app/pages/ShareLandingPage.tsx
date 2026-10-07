@@ -1,241 +1,276 @@
-import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router';
-import { Cloud, Download, File, Folder, HardDrive, FileText, AlertCircle, RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useParams } from 'react-router';
+import { Cloud, Download, File as FileIcon, Folder, RefreshCw } from 'lucide-react';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
-import { consoleFetch } from '../lib/apiUtils';
-import { motion } from 'motion/react';
 
-export const ShareLandingPage: React.FC = () => {
+type ShareItem = { name: string; path: string; isDirectory: boolean; size: number; lastModified: number };
+type ShareData = { path: string; permission: 'READ_ONLY' | 'READ_WRITE'; isDirectory: boolean; items: ShareItem[] };
+type Grant = { accessToken: string; expiresAt: number };
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+
+function segments(path: string): string[] | null {
+  if (path.length > 4096 || /[\u0000-\u001f\u007f]/.test(path) || /\\/.test(path)) return null;
+  const parts = path.split('/').filter(part => part && part !== '.');
+  return parts.some(part => part === '..') || /^[a-z][a-z0-9+.-]*:/i.test(parts[0] || '') ? null : parts;
+}
+function within(path: string, scope: string): boolean {
+  const child = segments(path), parent = segments(scope);
+  return !!child && !!parent && child.length >= parent.length && parent.every((part, i) => child[i] === part);
+}
+function validData(data: any): data is ShareData {
+  return data && typeof data.path === 'string' && segments(data.path) !== null &&
+    ['READ_ONLY', 'READ_WRITE'].includes(data.permission) && typeof data.isDirectory === 'boolean' &&
+    Array.isArray(data.items) && (data.isDirectory || data.items.length === 1) &&
+    data.items.every((item: any) => item && typeof item.name === 'string' &&
+      typeof item.path === 'string' && typeof item.isDirectory === 'boolean' &&
+      Number.isFinite(item.size) && item.size >= 0 && Number.isFinite(item.lastModified) &&
+      (data.isDirectory ? within(item.path, data.path) && segments(item.path)!.length === segments(data.path)!.length + 1
+        : item.path === data.path && !item.isDirectory));
+}
+function errorMessage(status: number): string {
+  if (status === 410 || status === 404) return 'This share link has expired or been revoked, or no longer exists.';
+  if (status === 403) return 'This path is outside this share or the operation is not permitted.';
+  if (status === 429) return 'Too many attempts or active grants. Please wait a minute and try again.';
+  if (status === 503 || status === 504) return 'The host node is currently unavailable. Please try again later.';
+  return `The host could not complete this request (HTTP ${status}).`;
+}
+
+/** Public requests must never use consoleFetch: it injects an unrelated stored session. */
+export const ShareLandingPage: React.FC<{ baseUrl?: string }> = ({ baseUrl: suppliedBaseUrl }) => {
   const { token } = useParams<{ token?: string }>();
-  
+  const location = useLocation();
+  const selectors = [...new URLSearchParams(location.search).getAll('nodeId'),
+    ...new URLSearchParams(window.location.search).getAll('nodeId')];
+  const nodeId = selectors[0] || '';
+  const validNode = selectors.length > 0 && selectors.every(value => value === nodeId) && /^[A-Za-z0-9_-]{1,128}$/.test(nodeId);
+  const baseUrl = suppliedBaseUrl ?? (window.Android ? 'http://127.0.0.1:8080' : '');
+  const identity = `${baseUrl}:${token}:${nodeId}`;
+  const identityRef = useRef(identity);
+  identityRef.current = identity;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [shareData, setShareData] = useState<any>(null);
-  
-  // Try to extract node ID from the token if it's in the format NODEID_SOMETHING
-  // If not, we might need to rely on the backend being able to route it (which requires node ID in relay)
-  const nodeId = token?.includes('_') ? token.split('_')[0] : token;
+  const [locked, setLocked] = useState(false);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [shareData, setShareData] = useState<ShareData | null>(null);
+  const [grant, setGrant] = useState<Grant | null>(null);
+  const grantRef = useRef<Grant | null>(null);
+  const rootPath = useRef<string | null>(null);
+  const currentPath = useRef<string | undefined>(undefined);
+  const requestRef = useRef<AbortController | null>(null);
+  const [uploadStatus, setUploadStatus] = useState('');
 
-  const fetchShareData = async () => {
-    if (!token) {
-      setError('Invalid share link.');
+  const clearGrant = useCallback(() => { grantRef.current = null; setGrant(null); }, []);
+  const url = useCallback((endpoint: string, params?: Record<string, string>) => {
+    const query = new URLSearchParams({ nodeId, ...params });
+    return `${baseUrl}/api/share/${encodeURIComponent(token || '')}/${endpoint}?${query}`;
+  }, [baseUrl, nodeId, token]);
+  const headers = useCallback((): Record<string, string> => {
+    const active = grantRef.current;
+    return { 'X-Node-Id': nodeId, ...(active && active.expiresAt > Date.now() ? { 'X-Share-Access': active.accessToken } : {}) };
+  }, [nodeId]);
+
+  const fetchShareData = useCallback(async (path?: string) => {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    const requestIdentity = identity;
+    setLoading(true);
+    setError('');
+    setShareData(null); // A failed refresh cannot leave active stale download links.
+    if (!token || !/^[A-Za-z0-9_-]{32,128}$/.test(token) || !validNode) {
+      setError(!validNode ? 'This link is missing its node ID or has an invalid node selector. Ask the sender for a new link.' : 'Invalid share link.');
       setLoading(false);
       return;
     }
-
-    setLoading(true);
-    setError('');
-
+    currentPath.current = path;
     try {
-      // For local development
-      const isRemote = !window.Android;
-      const baseUrl = isRemote ? '' : 'http://127.0.0.1:8080';
-      
-      const headers: Record<string, string> = {};
-      if (isRemote && nodeId) {
-        headers['X-Node-Id'] = nodeId;
-      }
-      
-      // Notice: No X-Session-Token or Authorization headers are sent for this public endpoint
-      const res = await consoleFetch(`${baseUrl}/api/share/${encodeURIComponent(token)}/files?t=${Date.now()}`, {
-        method: 'GET',
-        headers,
-        cache: 'no-store'
+      const response = await fetch(url('files', path !== undefined ? { path } : undefined), {
+        headers: headers(), cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal,
       });
-
-      if (!res.ok) {
-        if (res.status === 404) {
-          setError('This share link has expired or does not exist.');
-        } else if (res.status === 401 || res.status === 403) {
-          setError('You do not have permission to access this link.');
-        } else if (res.status === 503 || res.status === 504) {
-          setError('The host node is currently offline.');
-        } else {
-          setError(`Failed to load shared files (HTTP ${res.status}).`);
-        }
-        setLoading(false);
+      if (controller.signal.aborted || identityRef.current !== requestIdentity) return;
+      if (response.status === 401) {
+        clearGrant();
+        const body = await response.json().catch(() => ({}));
+        if (controller.signal.aborted || identityRef.current !== requestIdentity) return;
+        setLocked(body.error === 'SHARE_PASSWORD_REQUIRED' || body.error === 'SHARE_PASSWORD_INVALID');
+        setError(body.error === 'SHARE_PASSWORD_REQUIRED' ? '' : 'Share access was denied. Please unlock again.');
         return;
       }
-
-      const data = await res.json();
+      if (!response.ok) {
+        if (response.status === 410 || response.status === 404) { clearGrant(); setLocked(false); }
+        setError(errorMessage(response.status));
+        return;
+      }
+      const data: unknown = await response.json();
+      if (controller.signal.aborted || identityRef.current !== requestIdentity) return;
+      if (!validData(data) || (rootPath.current !== null && !within(data.path, rootPath.current)) ||
+        (path !== undefined && segments(data.path)!.join('/') !== segments(path)?.join('/'))) {
+        setError('The host returned an invalid or out-of-scope file listing.');
+        return;
+      }
+      rootPath.current ??= data.path;
+      setLocked(false);
       setShareData(data);
-    } catch (err: any) {
-      console.error('[SHARE] Failed to fetch share data:', err);
-      setError('Could not connect to the host node. Please try again later.');
+    } catch (failure) {
+      if (!controller.signal.aborted && identityRef.current === requestIdentity) setError('Could not connect to the host. Please try again.');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted && identityRef.current === requestIdentity) setLoading(false);
     }
-  };
+  }, [clearGrant, headers, identity, token, url, validNode]);
 
   useEffect(() => {
-    fetchShareData();
-  }, [token]);
+    clearGrant();
+    setPassword('');
+    setLocked(false);
+    setBusy(false);
+    setUploadStatus('');
+    rootPath.current = null;
+    currentPath.current = undefined;
+    void fetchShareData();
+    return () => { requestRef.current?.abort(); grantRef.current = null; };
+  }, [identity, fetchShareData, clearGrant]);
 
-  const handleDownload = (itemPath: string, isFolder: boolean) => {
-    if (!token) return;
-    
-    const isRemote = !window.Android;
-    const baseUrl = isRemote ? '' : 'http://127.0.0.1:8080';
-    
-    // Create download URL
-    const encodedPath = encodeURIComponent(itemPath);
-    let url = `${baseUrl}/api/share/${encodeURIComponent(token)}/download?path=${encodedPath}`;
-    
-    if (isRemote && nodeId) {
-      url += `&nodeId=${encodeURIComponent(nodeId)}`;
+  useEffect(() => {
+    if (!grant) return;
+    const timeout = setTimeout(() => {
+      requestRef.current?.abort();
+      clearGrant();
+      setShareData(null);
+      setLocked(true);
+      setLoading(false);
+      setError('Share access expired. Enter the password again.');
+    }, Math.max(0, grant.expiresAt - Date.now()));
+    return () => clearTimeout(timeout);
+  }, [grant, clearGrant]);
+
+  const unlock = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    if (!password.trim() || password.length > 1024) { setError('Enter the share password (up to 1024 characters).'); return; }
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    const requestIdentity = identity;
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch(url('unlock').split('?')[0], {
+        method: 'POST', headers: { 'X-Node-Id': nodeId, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }), credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: controller.signal,
+      });
+      if (controller.signal.aborted || identityRef.current !== requestIdentity) return;
+      setPassword('');
+      if (!response.ok) {
+        if (response.status === 410) { clearGrant(); setLocked(false); }
+        setError(response.status === 401 ? 'Incorrect password. Please try again.' : errorMessage(response.status));
+        return;
+      }
+      const result = await response.json();
+      if (controller.signal.aborted || identityRef.current !== requestIdentity) return;
+      if (typeof result.accessToken !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(result.accessToken) ||
+        !Number.isSafeInteger(result.expiresAt) || result.expiresAt <= Date.now() || result.expiresAt > Date.now() + 15 * 60_000 + 5000) {
+        setError('The host returned invalid share access. Please try again.');
+        return;
+      }
+      const next = { accessToken: result.accessToken, expiresAt: result.expiresAt };
+      grantRef.current = next;
+      setGrant(next);
+      await fetchShareData(currentPath.current);
+    } catch (failure) {
+      if (!controller.signal.aborted && identityRef.current === requestIdentity) setError('Could not unlock this share. Please try again.');
+    } finally {
+      if (identityRef.current === requestIdentity) setBusy(false);
     }
-    
-    // Trigger download
-    window.location.href = url;
   };
 
-  if (loading) {
-    return (
-      <div className="h-dvh w-full bg-background flex flex-col items-center justify-center">
-        <div className="w-16 h-16 bg-primary/20 rounded-2xl flex items-center justify-center mb-6 animate-pulse">
-          <Cloud className="w-8 h-8 text-primary animate-bounce" />
-        </div>
-        <h2 className="text-xl font-bold text-foreground">Accessing Shared Files...</h2>
-        <p className="text-muted-foreground mt-2">Connecting to host node securely</p>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="h-dvh w-full bg-background flex flex-col items-center justify-center p-6">
-        <Card className="max-w-md w-full bg-card/80 backdrop-blur-xl border-border p-8 text-center rounded-3xl shadow-2xl">
-          <div className="w-16 h-16 bg-destructive/10 rounded-full flex items-center justify-center mx-auto mb-6">
-            <AlertCircle className="w-8 h-8 text-destructive" />
-          </div>
-          <h2 className="text-2xl font-bold text-foreground mb-4">Link Unavailable</h2>
-          <p className="text-muted-foreground mb-8">{error}</p>
-          <Button 
-            onClick={fetchShareData}
-            variant="outline" 
-            className="w-full gap-2 rounded-xl"
-          >
-            <RefreshCw className="w-4 h-4" /> Try Again
-          </Button>
-        </Card>
-      </div>
-    );
-  }
-
-  // Calculate stats
-  const items = shareData?.items || [];
-  const totalSize = items.reduce((acc: number, item: any) => acc + (item.size || 0), 0);
-  
-  const formatSize = (bytes: number) => {
-    if (bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+  const upload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !shareData || shareData.permission !== 'READ_WRITE' || !shareData.isDirectory || busy) return;
+    if (file.size > MAX_UPLOAD_BYTES) { setError('Ordinary share uploads are limited to 25 MiB. Ask the owner about larger transfers.'); return; }
+    if (!file.name.trim() || /[\\/\u0000-\u001f\u007f]/.test(file.name) || ['.', '..'].includes(file.name)) {
+      setError('This filename is not allowed.'); return;
+    }
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    const requestIdentity = identity;
+    setBusy(true);
+    setError('');
+    setUploadStatus('Uploading…');
+    try {
+      const response = await fetch(url('upload', { path: shareData.path, filename: file.name }), {
+        method: 'POST', headers: { ...headers(), 'Content-Type': 'application/octet-stream' }, body: file,
+        credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: controller.signal,
+      });
+      if (controller.signal.aborted || identityRef.current !== requestIdentity) return;
+      if (!response.ok) {
+        if (response.status === 401) { clearGrant(); setLocked(true); setShareData(null); }
+        if (response.status === 410) { clearGrant(); setShareData(null); }
+        setError(errorMessage(response.status));
+        setUploadStatus('');
+        return;
+      }
+      const result = await response.json();
+      if (controller.signal.aborted || identityRef.current !== requestIdentity) return;
+      if (result.success !== true) { setError('The host did not confirm a completed upload.'); setUploadStatus(''); return; }
+      await fetchShareData(shareData.path);
+      if (identityRef.current === requestIdentity) setUploadStatus('Upload complete.');
+    } catch (failure) {
+      if (!controller.signal.aborted && identityRef.current === requestIdentity) { setError('Upload failed. Please try again.'); setUploadStatus(''); }
+    } finally { if (identityRef.current === requestIdentity) setBusy(false); }
   };
 
-  return (
-    <div className="min-h-dvh w-full bg-background flex flex-col relative overflow-hidden">
-      {/* Background decorations */}
-      <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-primary/10 blur-[120px] rounded-full pointer-events-none" />
-      <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-purple-500/10 blur-[120px] rounded-full pointer-events-none" />
-      
-      {/* Header */}
-      <header className="h-16 bg-card/80 backdrop-blur-md border-b border-border flex items-center px-6 sticky top-0 z-20">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-primary/20 rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
-            <Cloud className="w-6 h-6 text-primary" />
-          </div>
-          <div>
-            <h1 className="text-lg font-bold text-foreground leading-tight">Easy Storage Share</h1>
-            <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
-              Secure P2P Transfer
-            </p>
-          </div>
-        </div>
-      </header>
+  if (loading) return <main className="min-h-dvh flex items-center justify-center" aria-busy="true"><p>Accessing shared files…</p></main>;
+  if (locked) return <main className="min-h-dvh flex items-center justify-center p-6">
+    <Card className="max-w-md w-full p-8"><h1 className="text-2xl font-bold mb-4">Password required</h1>
+      <p className="mb-4">Enter the password provided by the sender. Access lasts up to 15 minutes.</p>
+      {error && <p role="alert" className="mb-4">{error}</p>}
+      <form onSubmit={unlock}><label htmlFor="share-password">Share password</label>
+        <input id="share-password" type="password" autoComplete="off" maxLength={1024} value={password}
+          onChange={event => setPassword(event.target.value)} className="block w-full border rounded p-2 my-3" />
+        <Button type="submit" disabled={busy}>{busy ? 'Unlocking…' : 'Unlock share'}</Button>
+      </form>
+    </Card>
+  </main>;
+  if (!shareData) return <main className="min-h-dvh flex items-center justify-center p-6">
+    <Card className="max-w-md w-full p-8"><h1 className="text-2xl font-bold mb-4">Link unavailable</h1>
+      <p role="alert" className="mb-6">{error || 'This share could not be loaded.'}</p>
+      <Button variant="outline" onClick={() => void fetchShareData()}><RefreshCw className="w-4 h-4 mr-2" />Try again</Button>
+    </Card>
+  </main>;
 
-      {/* Main Content */}
-      <main className="flex-1 max-w-5xl w-full mx-auto p-6 z-10">
-        
-        <div className="mb-8 bg-card/50 backdrop-blur-md border border-border p-6 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-bold text-foreground mb-1">
-              Shared {items.length === 1 && items[0].isDir ? 'Folder' : 'Files'}
-            </h2>
-            <div className="flex items-center gap-4 text-sm text-muted-foreground mt-2">
-              <span className="flex items-center gap-1.5 bg-surface px-2.5 py-1 rounded-md border border-border">
-                <HardDrive className="w-4 h-4 text-primary" />
-                {items.length} item{items.length !== 1 && 's'}
-              </span>
-              <span className="flex items-center gap-1.5 bg-surface px-2.5 py-1 rounded-md border border-border">
-                <FileText className="w-4 h-4 text-purple-400" />
-                {formatSize(totalSize)}
-              </span>
-            </div>
-          </div>
-          
-          <Button 
-            onClick={() => handleDownload('/', true)}
-            className="bg-primary text-primary-foreground font-bold shadow-lg shadow-primary/20 rounded-xl px-6"
-          >
-            <Download className="w-4 h-4 mr-2" /> Download All
-          </Button>
+  const downloadUrl = (path: string) => url('download', { path,
+    ...(grant && grant.expiresAt > Date.now() ? { shareAccess: grant.accessToken } : {}) });
+  return <div className="min-h-dvh bg-background text-foreground">
+    <header className="border-b p-5 flex items-center gap-3"><Cloud aria-hidden="true" /><h1 className="text-lg font-bold">Easy Storage Share</h1></header>
+    <main className="max-w-5xl mx-auto p-6">
+      <section className="mb-6 flex flex-wrap justify-between gap-4">
+        <div><h2 className="text-2xl font-bold">Shared {shareData.isDirectory ? 'folder' : 'file'}</h2>
+          <p className="text-muted-foreground">{shareData.path || '/'} · {shareData.permission === 'READ_WRITE' ? 'Read & upload' : 'Read only'}</p>
+          {shareData.isDirectory && <p className="text-sm mt-2">Download files individually. Folder archive downloads are not available.</p>}
         </div>
-
-        <div className="bg-card/80 backdrop-blur-md border border-border rounded-2xl shadow-xl overflow-hidden">
-          <div className="grid grid-cols-[1fr_100px_100px] gap-4 p-4 border-b border-border bg-surface-hover/50 text-xs font-bold text-muted-foreground uppercase tracking-wider">
-            <div>Name</div>
-            <div className="text-right">Size</div>
-            <div className="text-right text-transparent select-none">Action</div>
+        <Button variant="outline" disabled={busy} onClick={() => void fetchShareData(currentPath.current)} aria-label="Refresh shared files"><RefreshCw className="w-4 h-4 mr-2" />Refresh</Button>
+      </section>
+      {rootPath.current !== shareData.path && <Button variant="outline" onClick={() => void fetchShareData(rootPath.current!)} className="mb-4">Back to shared root</Button>}
+      {error && <p role="alert" className="mb-4">{error}</p>}
+      {uploadStatus && <p role="status" className="mb-4">{uploadStatus}</p>}
+      {shareData.permission === 'READ_WRITE' && shareData.isDirectory && <div className="mb-6">
+        <label htmlFor="share-upload">Upload file</label><input id="share-upload" type="file" disabled={busy} onChange={upload} className="block my-2" />
+        <p className="text-sm text-muted-foreground">Single file, up to 25 MiB. Existing files cannot be overwritten.</p>
+      </div>}
+      <ul className="border rounded-xl divide-y">
+        {shareData.items.map(item => <li key={item.path} className="flex items-center justify-between gap-4 p-4">
+          <div className="flex items-center gap-3 min-w-0">{item.isDirectory ? <Folder aria-hidden="true" /> : <FileIcon aria-hidden="true" />}
+            <span className="truncate">{item.name}</span><span className="text-sm text-muted-foreground">{item.isDirectory ? 'Folder' : `${item.size.toLocaleString()} bytes`}</span>
           </div>
-          
-          <div className="divide-y divide-border">
-            {items.map((item: any, idx: number) => (
-              <motion.div 
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.05 }}
-                key={item.path}
-                className="grid grid-cols-[1fr_100px_100px] gap-4 p-4 items-center hover:bg-surface-hover/80 transition-colors group"
-              >
-                <div className="flex items-center gap-3 overflow-hidden">
-                  <div className={`p-2 rounded-lg ${item.isDir ? 'bg-blue-500/10 text-blue-500' : 'bg-surface text-muted-foreground'}`}>
-                    {item.isDir ? <Folder className="w-5 h-5 fill-current/20" /> : <File className="w-5 h-5" />}
-                  </div>
-                  <span className="text-sm font-medium text-foreground truncate" title={item.name}>
-                    {item.name}
-                  </span>
-                </div>
-                
-                <div className="text-right text-sm text-muted-foreground">
-                  {item.isDir ? '—' : formatSize(item.size || 0)}
-                </div>
-                
-                <div className="text-right">
-                  <Button
-                    onClick={() => handleDownload(item.path, item.isDir)}
-                    variant="ghost"
-                    size="sm"
-                    className="opacity-0 group-hover:opacity-100 transition-opacity h-8 px-3 rounded-lg hover:bg-primary/10 hover:text-primary"
-                  >
-                    <Download className="w-4 h-4" />
-                  </Button>
-                </div>
-              </motion.div>
-            ))}
-
-            {items.length === 0 && (
-              <div className="p-12 text-center text-muted-foreground">
-                <Folder className="w-12 h-12 mx-auto mb-4 opacity-20" />
-                <p>This shared folder is empty.</p>
-              </div>
-            )}
-          </div>
-        </div>
-        
-      </main>
-    </div>
-  );
+          {item.isDirectory ? <Button variant="outline" disabled={busy} aria-label={`Open ${item.name}`} onClick={() => void fetchShareData(item.path)}>Open</Button>
+            : <a href={downloadUrl(item.path)} download={item.name} referrerPolicy="no-referrer" aria-label={`Download ${item.name}`} className="inline-flex items-center gap-2 underline"><Download className="w-4 h-4" aria-hidden="true" />Download</a>}
+        </li>)}
+        {shareData.items.length === 0 && <li className="p-8 text-muted-foreground">This shared folder is empty.</li>}
+      </ul>
+    </main>
+  </div>;
 };

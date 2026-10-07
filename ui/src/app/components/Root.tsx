@@ -48,11 +48,13 @@ export function Root() {
 
   const isAndroid = !!window.Android;
   const hideNavPaths = ['/onboarding', '/welcome'];
-  const showNav = isAndroid && !hideNavPaths.includes(location.pathname);
+  const isShareRoute = /^\/share\/[^/]+$/.test(location.pathname);
+  const showNav = isAndroid && !isShareRoute && !hideNavPaths.includes(location.pathname);
 
   useEffect(() => {
+    if (isShareRoute) return; // Public capabilities have their own password/scope authority.
     if (!window.Android) {
-      const validWebPaths = /^\/(console|node|viewer|manager|contributor|admin)/.test(location.pathname);
+      const validWebPaths = /^\/(console|node|owner|editor|viewer|manager|contributor|admin)(\/|$)/.test(location.pathname);
       if (!validWebPaths) {
         navigate("/console", { replace: true });
       }
@@ -64,7 +66,7 @@ export function Root() {
         navigate("/", { replace: true });
       }
     }
-  }, [location, navigate]);
+  }, [location, navigate, isShareRoute]);
 
   return (
     <div className="w-full h-full min-h-dvh bg-background text-foreground font-sans selection:bg-primary/30">
