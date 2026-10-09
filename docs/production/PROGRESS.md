@@ -4,14 +4,14 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
-- **Current implementation:** S06 ACTIVE — one versioned verified upload contract, persistent resume, safe staging/finalization/cancel/cleanup and all retained modes.
-- **State:** S00/S01 DONE; S02–S05 DEFERRED_TESTS; S06 ACTIVE by explicit user authorization on 2026-10-08; S07–S25 PENDING. All twelve earlier target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
+- **Current implementation:** S07 ACTIVE — streaming registration, terminal semantics, ownership, limits and bounded-memory repair; S06 implementation is locally verified with target/live-relay evidence deferred.
+- **State:** S00/S01 DONE; S02–S06 DEFERRED_TESTS; S07 ACTIVE by explicit user authorization on 2026-10-09 while S06 device/deployment testing continues; S08–S25 PENDING. All twelve earlier target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
 - **Acting session:** [20261004_025831](../../session/20261004_025831/handoff.md).
-- **Agent / checkpoint:** omnirush main agent, `2026-10-09T17:43:11+0530` (same conversation/session; user continuation, S06 remains claimed).
+- **Agent / checkpoint:** omnirush main agent, `2026-10-09T18:04:47+0530` (same conversation/session; user explicitly authorized S07 while S06 target/deployment checks continue).
 - **Baseline:** `18ecc76d`, branch `main`.
-- **Published repair commit:** `d81496cf72c2130dc6f149725d2a3f2b732df77a`, verified on origin/main; published HEAD `9634419a54a67c9c84e2bc66ad28089b85a3b12e`. Subsequent manual-guide/S05 implementation, tests, assets and evidence remain local/uncommitted.
+- **Published repair commit:** prior S01–S04 repair `d81496cf72c2130dc6f149725d2a3f2b732df77a`; current reviewed source is published through `66aa8a0309f4db18bd3053055d3cc1de953bf2ad` on origin/main. Private `__agent__/` remains untracked; no APK binaries or secrets are published.
 - **Product state:** NOT production-ready; C1-01/C1-02 repaired within S01's authoritative-validator scope. S02–S25 remain open.
-- **Current task / next action:** verify Render redeployment by confirming the agent WebSocket emits `agent_challenge`, then install the matching APK and continue S06 target verification and decide any future v1 adapter scope for contained legacy stream APIs. Browser/native v1 proof, provider recovery, collision-preserving conflict behavior, duplicate-handler removal and local retained-mode checks are implemented; missing-target checks remain open. S05 final local evidence remains preserved. S06 remains ACTIVE; no S07 work authorized.
+- **Current task / next action:** trace and repair S07 stream registration races, terminal/error/disconnect propagation and bounded queue/body/memory behavior while preserving S06’s open target/live-relay evidence. S06’s browser/native v1 proof, provider recovery, collision-preserving conflict behavior, duplicate-handler removal and local retained-mode checks are implemented; missing-target checks remain open. S05 final local evidence remains preserved. No S08 work authorized.
 - **Contract:** [S06_UPLOAD_CONTRACT](S06_UPLOAD_CONTRACT.md) defines the current v1 route, proof, collision and migration boundary. It records explicit legacy containment and remaining adapter/device work; it is not a completion claim.
 
 **2026-10-09T17:43:11+0530 — relay startup incident:** the reported Android toast was traced beyond endpoint/network validation. The configured Render endpoint returned `200 OK` for `/health` and `/api/relay/status`, but a live `wss://.../agent/connect?nodeId=...` socket opened and closed after about 20 seconds without sending the required S02 `agent_challenge`; the deployed relay was stale/incompatible with the authenticated Android client. The client now records `RelayProtocolMismatch/missing_agent_challenge` and gives a specific retry message, while the relay source and APK version are being published together. This is deployment compatibility evidence, not Android-device acceptance; native/SAF verification remains open.
@@ -20,7 +20,20 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 **2026-10-09T18:04:47+0530 — final live smoke:** after an additional 45-second wait following the documentation push, a fresh WebSocket probe still opened but received no `agent_challenge` within 15 seconds. The live Render endpoint remains deployment-blocked; no APK/device success is claimed from this probe.
 
-## S06 work card — ACTIVE
+## S07 work card — ACTIVE
+
+**Issues:** C1-10/C1-11. **User authorization / session / agent:** 2026-10-09, session `20261004_025831`, omnirush main agent. User explicitly requested S07 implementation while testing the S06 APK/live relay. S06 implementation/local gates are preserved as DEFERRED_TESTS; S08 remains PENDING.
+
+- [ ] S07.1 Trace/reproduce every browser/relay/Android stream registration, receiver, sender, fallback, download/upload and cleanup path; define ownership, sequence, length, terminal/error/disconnect and memory/timeout limits.
+- [ ] S07.2 Add durable burst-race, immediate/delayed/empty/large/concurrent, slow-consumer, abrupt-disconnect, downstream-error and size/sequence/integrity regressions with exact byte/resource assertions.
+- [ ] S07.3 Implement register-before-request, bounded queues/bodies, backpressure/timeout/cancellation, explicit terminal errors and exact length/hash/ownership checks across retained stream paths.
+- [ ] S07.4 Run app/relay/browser/typecheck/build/lint/artifact checks and fault-injected streaming tests; record target/device requirements independently.
+- [ ] S07.5 Review stream callers, fallback behavior, cleanup, logging, limits and compatibility; document supported/unsupported large-operation semantics and rollback.
+- [ ] S07.6 Record source/environment/commands/results/acceptance, reconcile statuses and hand off; DONE only after all S07 gates pass.
+
+**2026-10-09T18:04:47+0530 — claim:** user explicitly authorized S07 while S06 APK/live-relay testing continues. S07 is the sole ACTIVE implementation step. Next files: `relay/src/main/kotlin/com/pratham/cloudstorage/relay/RelayServer.kt`, Android `RelayTunnelClient.kt`/`StreamingUploadProxy.kt`/`WebRTCPeer.kt`, browser `RelayTransport.ts`/`WebConsole.ts` and existing stream regressions. No S08 work or S07 completion claim.
+
+## S06 work card — DEFERRED_TESTS
 
 **Issue:** C1-09. **User authorization / session / agent:** 2026-10-08, session `20261004_025831`, omnirush main agent. Preserve all existing S05/manual-guide/private changes. Scope is upload correctness; transport consolidation/lifecycle/vault-format changes remain their owning steps.
 

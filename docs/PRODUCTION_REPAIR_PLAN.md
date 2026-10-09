@@ -122,8 +122,8 @@ Work here starts only after Categories 1 and 2 have met their acceptance gates. 
 | [ ] | S03 | 1 | Establish local ownership and complete session/reset/revocation lifecycle | DEFERRED_TESTS |
 | [ ] | S04 | 1 | Enforce canonical authorization and password/scope-safe public sharing | DEFERRED_TESTS |
 | [ ] | S05 | 1 | Make offline action persistence and replay data-safe and identity-scoped | DEFERRED_TESTS |
-| [ ] | S06 | 1 | Consolidate uploads with verified atomic completion and recovery | ACTIVE |
-| [ ] | S07 | 1 | Repair streaming integrity, cleanup, and bounded memory | PENDING |
+| [ ] | S06 | 1 | Consolidate uploads with verified atomic completion and recovery | DEFERRED_TESTS |
+| [ ] | S07 | 1 | Repair streaming integrity, cleanup, and bounded memory | ACTIVE |
 | [ ] | S08 | 1 | Restore transport-aware browser operations and protocol/auth parity | PENDING |
 | [ ] | S09 | 1 | Eliminate false security/state behavior; verify critical regressions together | PENDING |
 | [ ] | S10 | 2 | Migrate Android target/toolchain and prove production host lifecycle | PENDING |

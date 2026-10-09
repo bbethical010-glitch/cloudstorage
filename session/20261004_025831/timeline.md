@@ -319,3 +319,9 @@
 ## 2026-10-09T18:04:47+0530 — Final live smoke remains blocked
 
 - After an additional 45-second wait following the documentation push, a fresh `wss://easy-storage-relay.onrender.com/agent/connect?nodeId=<64-hex-id>` probe opened but received no `agent_challenge` within 15 seconds. The live Render deployment remains stale/unverified; the source and APK are ready, but no hosted connection success is claimed.
+
+## 2026-10-09T18:04:47+0530 — S07 authorized and claimed
+
+- User explicitly requested starting S07 while testing the S06 APK/live relay. Updated the master table to S06 `DEFERRED_TESTS` and S07 `ACTIVE`; S06 target/live-deployment evidence remains open and preserved, with S08 still PENDING.
+- S07 scope is C1-10/C1-11: trace and repair register-before-request races, exact stream/terminal/error/disconnect semantics, request ownership, sequence/length/integrity checks, bounded queues/bodies/timeouts and slow-consumer/abrupt-disconnect cleanup.
+- Next source/test review targets relay `forwardStreamingEnvelope`/`respondStreamingRelayResponse`, Android `RelayTunnelClient`/`StreamingUploadProxy`/`WebRTCPeer`, browser `RelayTransport`/`WebConsole` and existing stream regressions. No S07 implementation or pass is claimed yet.
