@@ -15,8 +15,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.content.ByteArrayContent
-import io.ktor.utils.io.readRemaining
-import io.ktor.utils.io.core.readBytes
+import io.ktor.utils.io.readAvailable
 import org.webrtc.*
 import java.nio.ByteBuffer
 import java.nio.charset.Charset
@@ -49,6 +48,22 @@ import android.os.PowerManager
 
 private const val TAG = "WebRTCPeer"
 private const val CHUNK_SIZE = 16348 // 16,384 bytes (Safari MTU) - 36 bytes (Max Header) = 16,348 bytes
+
+private suspend fun readBoundedInlineBody(channel: io.ktor.utils.io.ByteReadChannel): ByteArray {
+    val output = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(64 * 1024)
+    var total = 0L
+    while (!channel.isClosedForRead) {
+        val read = channel.readAvailable(buffer, 0, buffer.size)
+        if (read == -1) break
+        if (read > 0) {
+            total += read
+            if (total > 1L * 1024 * 1024) throw IllegalStateException("INLINE_RESPONSE_TOO_LARGE")
+            output.write(buffer, 0, read)
+        }
+    }
+    return output.toByteArray()
+}
 
 @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
 private val protocolDispatcher = kotlinx.coroutines.newSingleThreadContext("WebRTC-Protocol")
@@ -807,7 +822,7 @@ class WebRTCPeer(
                 } else {
                     // ── Small response — send as single JSON message ────────
                     val bodyChannel = statement.bodyAsChannel()
-                    val bodyBytes = bodyChannel.readRemaining().readBytes()
+                    val bodyBytes = readBoundedInlineBody(bodyChannel)
                     val bodyB64 = if (bodyBytes.isNotEmpty())
                         java.util.Base64.getEncoder().encodeToString(bodyBytes) else null
 
@@ -863,7 +878,7 @@ class WebRTCPeer(
                 }
             }.execute { statement ->
                 val bodyChannel = statement.bodyAsChannel()
-                val resBytes = bodyChannel.readRemaining().readBytes()
+                val resBytes = readBoundedInlineBody(bodyChannel)
                 val bodyB64 = if (resBytes.isNotEmpty())
                     java.util.Base64.getEncoder().encodeToString(resBytes) else null
 

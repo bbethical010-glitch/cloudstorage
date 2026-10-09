@@ -55,7 +55,14 @@ import io.ktor.utils.io.readAvailable
 private val gson = Gson()
 private const val AGENT_NODE_ID_PATTERN = "[A-F0-9]{64}"
 private const val AGENT_CHALLENGE_TTL_MILLIS = 30_000L
+private const val STREAM_CHANNEL_CAPACITY = 8
+private const val STREAM_MAX_PAYLOAD_BYTES = 256 * 1024
+private const val STREAM_MAX_BYTES = 50L * 1024 * 1024
+private const val STREAM_BACKPRESSURE_TIMEOUT_MILLIS = 10_000L
+private const val STREAM_IDLE_TIMEOUT_MILLIS = 30_000L
 private val RELAY_ORIGIN: String = System.getenv("RELAY_ORIGIN")?.trim().orEmpty().ifBlank { "easy-storage-relay" }
+
+private class StreamProtocolException(message: String) : Exception(message)
 
 fun main() {
     val port = System.getenv("PORT")?.toIntOrNull() ?: 8787
@@ -239,7 +246,8 @@ internal fun Application.relayModule(
                             val requestId = envelope?.requestId
 
                             // Forward stream management/text frames if there's an active stream channel registered
-                            if (requestId != null && registry.forwardToStreamChannel(authenticatedAgent, requestId, frame)) {
+                            if (envelope?.type != "stream-response-start" &&
+                                requestId != null && registry.forwardToStreamChannel(authenticatedAgent, requestId, frame)) {
                                 continue
                             }
 
@@ -654,8 +662,10 @@ private class SignalingRegistry {
     private val activeStreams = ConcurrentHashMap<String, ActiveStream>()
 
     fun registerStreamChannel(requestId: String, agent: AgentConnection): Channel<Frame> {
-        val channel = Channel<Frame>(Channel.UNLIMITED)
-        activeStreams[requestId] = ActiveStream(agent, channel)
+        val channel = Channel<Frame>(STREAM_CHANNEL_CAPACITY)
+        activeStreams.put(requestId, ActiveStream(agent, channel))?.channel?.close(
+            StreamProtocolException("STREAM_REQUEST_REPLACED")
+        )
         return channel
     }
 
@@ -663,13 +673,47 @@ private class SignalingRegistry {
         activeStreams.remove(requestId)?.channel?.close()
     }
 
-    fun forwardToStreamChannel(agent: AgentConnection?, requestId: String, frame: Frame): Boolean {
+    fun getStreamChannel(requestId: String, agent: AgentConnection): Channel<Frame>? =
+        activeStreams[requestId]?.takeIf { it.agent.session === agent.session }?.channel
+
+    suspend fun forwardToStreamChannel(agent: AgentConnection?, requestId: String, frame: Frame): Boolean {
         val stream = activeStreams[requestId]
-        if (stream != null && stream.agent.session === agent?.session) {
-            stream.channel.trySend(frame)
+        if (stream == null || stream.agent.session !== agent?.session) return false
+
+        try {
+            when (frame) {
+                is Frame.Binary -> {
+                    stream.validateBinary(frame.data)?.let { throw StreamProtocolException(it) }
+                }
+                is Frame.Text -> {
+                    val envelope = frame.readText().toEnvelopeOrNull()
+                    when (envelope?.type) {
+                        "stream-response-error" -> throw StreamProtocolException(envelope.error ?: "STREAM_RESPONSE_ERROR")
+                        "stream-response-end" -> stream.validateComplete()?.let { throw StreamProtocolException(it) }
+                    }
+                }
+                else -> Unit
+            }
+
+            withTimeout(STREAM_BACKPRESSURE_TIMEOUT_MILLIS) {
+                stream.channel.send(frame)
+            }
+
+            if (frame is Frame.Text && frame.readText().toEnvelopeOrNull()?.type == "stream-response-end") {
+                stream.channel.close()
+            }
             return true
+        } catch (error: Throwable) {
+            if (activeStreams.remove(requestId, stream)) {
+                stream.channel.close(error)
+                runCatching {
+                    withTimeout(STREAM_BACKPRESSURE_TIMEOUT_MILLIS) {
+                        agent?.sendEnvelope(RelayEnvelope(type = "stream-request-abort", requestId = requestId))
+                    }
+                }
+            }
+            return false
         }
-        return false
     }
 
     suspend fun registerAgent(shareCode: String, session: DefaultWebSocketSession): AgentConnection {
@@ -689,7 +733,7 @@ private class SignalingRegistry {
         }
         for ((requestId, stream) in activeStreams.entries) {
             if (stream.agent.session === agent.session && activeStreams.remove(requestId, stream)) {
-                stream.channel.close()
+                stream.channel.close(StreamProtocolException("NODE_DISCONNECTED"))
             }
         }
         // Fix 4: Push "agent offline" to all browsers if the agent was actually removed
@@ -790,46 +834,36 @@ private class SignalingRegistry {
     ): RelayEnvelope? {
         val requestId = request.requestId ?: return null
         val deferred = CompletableDeferred<RelayEnvelope>()
+        registerStreamChannel(requestId, agent)
         pendingResponses[requestId] = PendingResponse(agent, deferred)
 
-        return try {
+        val startResponse = try {
             // Send the request envelope (headers only, no body for downloads)
             agent.sendEnvelope(request.copy(type = "streaming-request"))
 
             // Wait for the stream to start (first response with isStreaming=true)
             val startResponse = withTimeoutOrNull(45_000) { deferred.await() }
-            if (startResponse?.isStreaming != true) {
-                // Not a streaming response, return as-is
-                return startResponse
-            }
-
-            // Return the start response - streaming data follows via binary frames
             startResponse
         } catch (e: Exception) {
             pendingResponses.remove(requestId)
             null
         }
-    }
 
-    /**
-     * Completes a streaming response by waiting for the stream-end signal.
-     */
-    suspend fun awaitStreamingComplete(requestId: String, timeoutMs: Long = 20 * 60_000L): Boolean {
-        return try {
-            withTimeoutOrNull(timeoutMs) {
-                // Wait for stream-end marker or timeout
-                delay(timeoutMs)
-                true
-            } ?: false
-        } catch (e: Exception) {
-            false
+        if (startResponse?.isStreaming != true) {
+            unregisterStreamChannel(requestId)
         }
+        return startResponse
     }
 
     fun completeResponse(agent: AgentConnection?, response: RelayEnvelope) {
         val requestId = response.requestId ?: return
         val pending = pendingResponses[requestId] ?: return
         if (pending.agent.session !== agent?.session) return
+        if (response.isStreaming == true) {
+            activeStreams[requestId]
+                ?.takeIf { it.agent.session === agent?.session }
+                ?.setExpectedLength(response.headers.orEmpty()[HttpHeaders.ContentLength]?.toLongOrNull())
+        }
         if (pendingResponses.remove(requestId, pending)) {
             pending.deferred.complete(response)
         }
@@ -841,10 +875,42 @@ private data class PendingResponse(
     val deferred: CompletableDeferred<RelayEnvelope>
 )
 
-private data class ActiveStream(
+private class ActiveStream(
     val agent: AgentConnection,
     val channel: Channel<Frame>
-)
+) {
+    private var nextSequence = 0L
+    private var totalBytes = 0L
+    private var expectedBytes = -1L
+
+    @Synchronized
+    fun setExpectedLength(length: Long?) {
+        expectedBytes = length?.takeIf { it >= 0 } ?: -1L
+    }
+
+    @Synchronized
+    fun validateBinary(data: ByteArray): String? {
+        if (data.size < 21) return "STREAM_FRAME_MALFORMED"
+        val buffer = java.nio.ByteBuffer.wrap(data)
+        buffer.position(16)
+        val type = buffer.get().toInt()
+        val sequence = buffer.int.toLong() and 0xFFFFFFFFL
+        if (type != 0) return "STREAM_FRAME_TYPE_UNSUPPORTED"
+        if (data.size - 21 > STREAM_MAX_PAYLOAD_BYTES) return "STREAM_FRAME_TOO_LARGE"
+        if (sequence != nextSequence) return "STREAM_SEQUENCE_MISMATCH"
+        totalBytes += data.size - 21
+        if (totalBytes > STREAM_MAX_BYTES) return "STREAM_BODY_TOO_LARGE"
+        if (expectedBytes >= 0 && totalBytes > expectedBytes) return "STREAM_LENGTH_EXCEEDED"
+        nextSequence++
+        return null
+    }
+
+    @Synchronized
+    fun validateComplete(): String? = when {
+        expectedBytes >= 0 && totalBytes != expectedBytes -> "STREAM_LENGTH_MISMATCH"
+        else -> null
+    }
+}
 
 private data class AgentConnection(
     val shareCode: String,
@@ -1043,10 +1109,11 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
     // Determine if this request/response should use streaming
     val isOfflineFile = request.httpMethod == HttpMethod.Put && request.path().matches(Regex("^/api/offline/actions/[A-Za-z0-9_-]{1,128}/file$"))
     val offlineMax = 25L * 1024 * 1024
-    if (isOfflineFile && (request.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: 0) > offlineMax) {
-        respondJson(mapOf("error" to "OFFLINE_BODY_TOO_LARGE"), HttpStatusCode.PayloadTooLarge); return
-    }
     val isStreamingUpload = isOfflineFile || request.path().matches(Regex(".*/(upload_chunk|upload/archive|upload/archive/chunk).*", RegexOption.IGNORE_CASE))
+    val streamMax = if (isOfflineFile) offlineMax else STREAM_MAX_BYTES
+    if (isStreamingUpload && (request.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: 0) > streamMax) {
+        respondJson(mapOf("error" to if (isOfflineFile) "OFFLINE_BODY_TOO_LARGE" else "STREAM_BODY_TOO_LARGE"), HttpStatusCode.PayloadTooLarge); return
+    }
     val isLargeDownload = request.path().matches(Regex(".*/(download|download_folder|download_bulk|file-content|stream).*", RegexOption.IGNORE_CASE))
     val shouldStream = isLargeDownload || isStreamingUpload
 
@@ -1058,7 +1125,7 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
                 type = "stream-request-start",
                 contentLength = request.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: -1L
             ),
-            receiveChannel(), maxBytes = if (isOfflineFile) offlineMax else null
+            receiveChannel(), maxBytes = streamMax
         )
     } else if (shouldStream) {
         // Download streaming - request without body, expect streaming response
@@ -1103,6 +1170,10 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondRelayRespo
         }
 
     val bodyBytes = relayResponse.bodyBase64.decodeBase64()
+    if (bodyBytes.size > 1 * 1024 * 1024) {
+        respondJson(mapOf("error" to "INLINE_RESPONSE_TOO_LARGE"), HttpStatusCode.BadGateway)
+        return
+    }
     val contentType = relayResponse.headers?.entries
         ?.firstOrNull { (key, _) -> key.equals(HttpHeaders.ContentType, ignoreCase = true) }
         ?.value
@@ -1149,29 +1220,41 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondStreamingR
         return
     }
 
-    // Register a thread-safe multiplexed channel for this request UUID
-    val streamChannel = registry.registerStreamChannel(requestId, agent)
+    // The channel is registered before the request is sent. The Android node may
+    // emit the first binary frame immediately after its stream-start response.
+    val streamChannel = registry.getStreamChannel(requestId, agent)
+    if (streamChannel == null) {
+        respondJson(mapOf("error" to "STREAM_REGISTRATION_LOST"), HttpStatusCode.BadGateway)
+        return
+    }
 
     try {
         // Use respondOutputStream for true streaming - doesn't buffer
         respondOutputStream(contentType = contentType, status = status) {
             var totalBytes = 0L
 
-            // Listen for binary and text frames sent to this stream's channel
-            for (frame in streamChannel) {
+            // Listen for binary and text frames sent to this stream's bounded channel.
+            while (true) {
+                val result = withTimeout(STREAM_IDLE_TIMEOUT_MILLIS) {
+                    streamChannel.receiveCatching()
+                }
+                if (result.isClosed) {
+                    result.exceptionOrNull()?.let { throw it }
+                    break
+                }
+                val frame = result.getOrNull() ?: break
                 if (frame is Frame.Binary) {
                     val data = frame.data
-                    if (data.size >= 21) {
-                        val payloadSize = data.size - 21
-                        if (payloadSize > 0) {
-                            write(data, 21, payloadSize)
-                            totalBytes += payloadSize
-                        }
+                    val payloadSize = data.size - 21
+                    if (data.size < 21 || payloadSize <= 0) {
+                        throw StreamProtocolException("STREAM_FRAME_MALFORMED")
                     }
+                    write(data, 21, payloadSize)
+                    totalBytes += payloadSize
                 } else if (frame is Frame.Text) {
                     val text = frame.readText()
                     val envelope = text.toEnvelopeOrNull()
-                    if (envelope?.type == "stream-response-end" || envelope?.type == "stream-response-error") {
+                    if (envelope?.type == "stream-response-end") {
                         break
                     }
                 }

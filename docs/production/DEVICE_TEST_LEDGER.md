@@ -189,6 +189,17 @@ emulator -list-avds
 
 Missing prerequisites: connected disposable Android target, available emulator binary/AVD or physical phone, and a granted disposable SAF tree. To complete, install the matching debug APK/test APK, grant the tree, execute the v1 route/provider matrix and native DataChannel upload procedure from [APK_ENGINEERING_S06.md](APK_ENGINEERING_S06.md), and record OS/provider/browser/network, exact source/APK/relay identities, final byte hashes, statuses, cleanup and every negative/recovery result. Do not skip collision, process-death or uncertain-publication cases.
 
+## S07 checklist — stream integrity and bounded memory / C1-10/C1-11
+
+The local stream contract and target procedure are documented in [S07 stream contract](S07_STREAM_CONTRACT.md) and [S07 engineering APK procedure](APK_ENGINEERING_S07.md). S07 target evidence is separate from S06 upload proof; local relay/browser/JVM checks do not establish Android WebRTC, SAF, OS disconnect or slow-consumer behavior.
+
+| Check | ID | Required verification | Status |
+| --- | --- | --- | --- |
+| [ ] | S07-D01 | Immediate/delayed/empty/large/concurrent streams, exact hashes, sequence/length/error/disconnect handling and bounded receiver memory | NOT RUN |
+| [ ] | S07-D02 | Slow consumer, abrupt DataChannel/relay disconnect, cancellation, cleanup and unsupported-size failure on matching APK/relay/browser | NOT RUN |
+
+No S07 device attempt has been executed yet. Required prerequisites are a matching deployed relay that emits the authenticated challenge, the `1.12` debug APK/test APK, a disposable SAF tree, and a device/browser pair. Do not mark a partial stream, timeout fallback or UI completion as PASS; record exact bytes/hash/status/error/cleanup for every subcase.
+
 ## Append future device-blocked tests here
 
 Copy this block for each new test or grouped scenario. Append attempts, never replace a failed history with a pass.

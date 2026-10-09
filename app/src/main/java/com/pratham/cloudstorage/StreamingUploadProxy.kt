@@ -11,9 +11,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.content.OutgoingContent
 import io.ktor.utils.io.ByteWriteChannel
-import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.writeFully
-import io.ktor.utils.io.core.readBytes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -28,6 +27,8 @@ private const val MSG_TYPE_ACK = 3
 private const val MSG_TYPE_ERROR = 4
 
 private const val STREAMING_PROXY_TAG = "StreamingUploadProxy"
+private const val MAX_STREAM_BYTES = 50L * 1024 * 1024
+private const val MAX_RESPONSE_BYTES = 1L * 1024 * 1024
 
 enum class UploadState {
     RECEIVING, // Receiving DATA chunks
@@ -79,6 +80,11 @@ class StreamingUploadProxySession(
         synchronized(writeLock) {
             if (state == UploadState.FAILED || state == UploadState.COMPLETE) return
 
+            if (type == MSG_TYPE_START && contentLength > MAX_STREAM_BYTES) {
+                fail("STREAM_BODY_TOO_LARGE")
+                return
+            }
+
             if (sequence != nextExpectedSeq) {
                 val errorMsg = "Sequence mismatch: expected $nextExpectedSeq, got $sequence"
                 log("ERROR", errorMsg)
@@ -112,6 +118,11 @@ class StreamingUploadProxySession(
 
     private fun writeChunk(chunk: ByteArray) {
         try {
+            if (bytesReceived + chunk.size > MAX_STREAM_BYTES ||
+                (contentLength >= 0 && bytesReceived + chunk.size > contentLength)) {
+                fail("STREAM_BODY_TOO_LARGE")
+                return
+            }
             fileOutput.write(chunk)
             bytesReceived += chunk.size
             onProgress(bytesReceived)
@@ -164,7 +175,7 @@ class StreamingUploadProxySession(
                                 key.equals(HttpHeaders.Connection, true)
                         }
                         .associate { (key, values) -> key to values.joinToString(", ") }
-                    val responseBody = statement.bodyAsChannel().readRemaining().readBytes()
+                    val responseBody = readBoundedResponse(statement.bodyAsChannel())
                     val responseText = String(responseBody, Charsets.UTF_8)
 
                     if (responseText.contains("\"status\":\"extracting\"")) {
@@ -222,6 +233,22 @@ class StreamingUploadProxySession(
     private fun extractBatchId(json: String): String? {
         val regex = "\"batchId\"\\s*:\\s*\"([^\"]+)\"".toRegex()
         return regex.find(json)?.groupValues?.get(1)
+    }
+
+    private suspend fun readBoundedResponse(channel: io.ktor.utils.io.ByteReadChannel): ByteArray {
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        var total = 0L
+        while (!channel.isClosedForRead) {
+            val read = channel.readAvailable(buffer, 0, buffer.size)
+            if (read == -1) break
+            if (read > 0) {
+                total += read
+                if (total > MAX_RESPONSE_BYTES) throw IllegalStateException("STREAM_RESPONSE_TOO_LARGE")
+                output.write(buffer, 0, read)
+            }
+        }
+        return output.toByteArray()
     }
 
     private fun fail(message: String) {

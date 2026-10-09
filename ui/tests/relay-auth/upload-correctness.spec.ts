@@ -105,6 +105,47 @@ test('browser transport rejects legacy upload paths before opening a stream', as
   expect(result.v1).toBe(false);
 });
 
+test('browser relay transport rejects an out-of-order streamed response instead of resolving bytes', async ({ page }) => {
+  await page.goto(fixture);
+  const result = await page.evaluate(async () => {
+    const { RelayTransport } = await import('/src/app/lib/p2p/RelayTransport.ts');
+    const listeners = new Map<string, (event: any) => void>();
+    const sent: string[] = [];
+    const ws: any = {
+      readyState: 1,
+      bufferedAmount: 0,
+      addEventListener: (type: string, callback: (event: any) => void) => listeners.set(type, callback),
+      send: (value: string) => sent.push(value),
+      close: () => undefined
+    };
+    const transport = new RelayTransport();
+    transport.attach(ws);
+    const pending = transport.fetch('/api/file-content?path=Common%2Fstream.bin', { timeout: 2000 });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const request = JSON.parse(sent[0]);
+    (transport as any).handleMessage(JSON.stringify({
+      type: 'stream-response-start', requestId: request.requestId, status: 200,
+      headers: { 'Content-Length': '1' }
+    }));
+    const hex = request.requestId.replaceAll('-', '');
+    const id = new Uint8Array(16);
+    for (let i = 0; i < id.length; i++) id[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    const packet = new Uint8Array(22);
+    packet.set(id, 0); packet[16] = 0;
+    new DataView(packet.buffer).setUint32(17, 1, false); // expected sequence is zero
+    packet[21] = 65;
+    (transport as any).handleMessage(packet.buffer);
+    try {
+      await pending;
+      return { resolved: true, error: '' };
+    } catch (error) {
+      return { resolved: false, error: String(error) };
+    }
+  });
+  expect(result.resolved).toBe(false);
+  expect(result.error).toMatch(/integrity|size|sequence/i);
+});
+
 test('production TAR preserves a long Unicode filename through a PAX path', async ({ page }) => {
   await page.goto(fixture);
   const result = await page.evaluate(async () => {

@@ -6,6 +6,7 @@
 import { uuidToBytes, bytesToUuid } from '../lib/p2p/uuidUtils';
 import { encryptChunk, decryptChunk, getVaultKey, encryptFilename } from '../lib/crypto';
 import { assertVersionedUploadPath } from '../lib/upload/uploadContract';
+import { sha256 as nobleSha256 } from '@noble/hashes/sha2.js';
 
 const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
 const DEFAULT_CHUNK_SIZE = isSafari ? 16348 : 65536;
@@ -14,6 +15,7 @@ let currentChunkSize = DEFAULT_CHUNK_SIZE;
 // Fix 5 & Phase 3: Adaptive chunk sizing limits based on browser
 const MIN_CHUNK_SIZE = 8 * 1024;   // 8 KB min
 const MAX_CHUNK_SIZE = isSafari ? 16348 : 65536;
+const MAX_STREAM_RESPONSE_BYTES = 50 * 1024 * 1024;
 
 // Binary Protocol Message Types (used for Uploads)
 const MSG_TYPE_DATA = 0;
@@ -63,6 +65,7 @@ export class P2PFileReceiver {
   private onProgress: (bytes: number) => void;
   private onComplete: (blob?: Blob) => void;
   private onError: (err: any) => void;
+  private readonly digest = nobleSha256.create();
   public isSecureVault: boolean = false;
 
   constructor(
@@ -111,6 +114,11 @@ export class P2PFileReceiver {
       throw new Error(`Out of order chunk received: expected ${this.offset}, got ${chunkOffset}`);
     }
 
+    if (this.offset + data.length > MAX_STREAM_RESPONSE_BYTES ||
+        (this.fileSize > 0 && this.offset + data.length > this.fileSize)) {
+      throw new Error('Stream size limit exceeded');
+    }
+
     if (this.writable) {
       await this.writable.write({
         type: 'write',
@@ -121,6 +129,7 @@ export class P2PFileReceiver {
       this.chunks.push(data);
     }
 
+    this.digest.update(data);
     this.offset += data.length;
     this.onProgress(this.offset);
   }
@@ -131,19 +140,16 @@ export class P2PFileReceiver {
         await this.writable.close();
         this.writable = null;
         console.log('[P2PFileReceiver] File closed successfully');
-        
-        if (this.fileSize > 150 * 1024 * 1024) {
-          console.log('[P2PFileReceiver] Skipping SHA-256 check for large file (>150MB)');
-          this.onComplete();
-          return;
+        if (receivedSha256) {
+          const calculatedSha256 = Array.from(this.digest.digest()).map(b => b.toString(16).padStart(2, '0')).join('');
+          if (calculatedSha256 !== receivedSha256) throw new Error('Integrity check failed: SHA-256 mismatch');
         }
-        
         this.onComplete();
       } else {
         const blob = new Blob(this.chunks, { type: 'application/octet-stream' });
         this.chunks = []; // free memory immediately
         
-        if (receivedSha256 && blob.size <= 150 * 1024 * 1024) {
+        if (receivedSha256) {
           const stream = blob.stream();
           const reader = stream.getReader();
           const parts: Uint8Array[] = [];
@@ -631,11 +637,12 @@ export class P2PTransport {
         this.pendingCompletion = { transferId: msg.transferId, sha256: msg.sha256 };
         setTimeout(() => {
           if (this.pendingCompletion && this.pendingCompletion.transferId === msg.transferId) {
-            console.warn('[P2P] Completion timeout — completing with partial data');
-            this.pendingCompletion = null;
-            if (this.activeReceiver && this.activeReceiver.transferId === msg.transferId) {
-              this.activeReceiver.complete(msg.sha256);
-            }
+              console.warn('[P2P] Completion timeout — aborting incomplete stream');
+              this.pendingCompletion = null;
+              if (this.activeReceiver && this.activeReceiver.transferId === msg.transferId) {
+                this.activeReceiver.abort(new Error('Incomplete stream before terminal confirmation'));
+                this.activeReceiver = null;
+              }
           }
         }, 30000);
       } else {

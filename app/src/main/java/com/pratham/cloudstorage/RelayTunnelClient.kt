@@ -20,8 +20,7 @@ import io.ktor.websocket.Frame
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
-import io.ktor.utils.io.core.readBytes
-import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -479,7 +478,7 @@ class RelayTunnelClient(
                 }
             }.execute()
 
-            val responseBody = statement.bodyAsChannel().readRemaining().readBytes()
+            val responseBody = readBoundedInlineBody(statement.bodyAsChannel())
             RelayEnvelope(
                 type = "response",
                 requestId = request.requestId,
@@ -666,6 +665,22 @@ class RelayTunnelClient(
             RelayDiagnostics.recordHealthCheck(null, "health_check_failed")
         }
     }
+}
+
+private suspend fun readBoundedInlineBody(channel: io.ktor.utils.io.ByteReadChannel): ByteArray {
+    val output = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(64 * 1024)
+    var total = 0L
+    while (!channel.isClosedForRead) {
+        val read = channel.readAvailable(buffer, 0, buffer.size)
+        if (read == -1) break
+        if (read > 0) {
+            total += read
+            if (total > 1L * 1024 * 1024) throw IllegalStateException("INLINE_RESPONSE_TOO_LARGE")
+            output.write(buffer, 0, read)
+        }
+    }
+    return output.toByteArray()
 }
 
 private data class RelayEnvelope(

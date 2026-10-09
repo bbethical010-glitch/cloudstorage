@@ -28,6 +28,8 @@ interface PendingRequest {
   headers?: Record<string, string>;
   timeoutId?: ReturnType<typeof setTimeout>;
   connectionFailedHandler?: () => void;
+  nextSequence?: number;
+  receivedBytes?: number;
 }
 
 const MSG_TYPE_DATA = 0;
@@ -35,6 +37,8 @@ const MSG_TYPE_START = 1;
 const MSG_TYPE_END = 2;
 const MSG_TYPE_ACK = 3;
 const MSG_TYPE_ERROR = 4;
+const MAX_STREAM_FRAME_BYTES = 256 * 1024;
+const MAX_STREAM_RESPONSE_BYTES = 50 * 1024 * 1024;
 
 export class RelayTransport {
   private ws: WebSocket | null = null;
@@ -104,7 +108,9 @@ export class RelayTransport {
       this.pending.set(id, {
         resolve: (res) => { clearTimeout(timeoutId); resolve(res); },
         reject: (err) => { clearTimeout(timeoutId); reject(err); },
-        onData: options.onData
+        onData: options.onData,
+        nextSequence: 0,
+        receivedBytes: 0
       });
 
       const envelope = {
@@ -291,7 +297,9 @@ export class RelayTransport {
 
       const idBytes = new Uint8Array(data, 0, 16);
       const requestId = bytesToUuid(idBytes);
+      if (view.byteLength < 21) return;
       const type = view.getUint8(16);
+      const sequence = view.getUint32(17, false);
       const payload = new Uint8Array(data, 21);
 
       const req = this.pending.get(requestId);
@@ -301,6 +309,16 @@ export class RelayTransport {
       }
 
       if (type === MSG_TYPE_DATA) {
+        if (payload.length > MAX_STREAM_FRAME_BYTES ||
+            (req.nextSequence ?? 0) !== sequence ||
+            (req.receivedBytes ?? 0) + payload.length > MAX_STREAM_RESPONSE_BYTES) {
+          this.pending.delete(requestId);
+          if (req.timeoutId) clearTimeout(req.timeoutId);
+          req.reject(new Error('Relay stream integrity or size limit failed'));
+          return;
+        }
+        req.nextSequence = sequence + 1;
+        req.receivedBytes = (req.receivedBytes ?? 0) + payload.length;
         if (req.onData) {
           req.onData(payload);
         } else {

@@ -15,6 +15,51 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StreamingUploadProxyAuthorizationTest {
+    @Test fun `stream sequence gaps fail explicitly and never invoke a success response`() = runBlocking {
+        val directory = java.nio.file.Files.createTempDirectory("stream-sequence-").toFile()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val failed = CompletableDeferred<String>()
+            var succeeded = false
+            val proxy = StreamingUploadProxySession(
+                scope, io.ktor.client.HttpClient(io.ktor.client.engine.okhttp.OkHttp), "POST", "/api/mkdir", "",
+                emptyMap(), 1, LocalForwardingPolicy.uploadFile(directory, java.util.UUID.randomUUID()),
+                onResponse = { _, _, _ -> succeeded = true },
+                onFailure = { failed.complete(it.message.orEmpty()) },
+                log = { _, _ -> }
+            )
+            proxy.handlePacket(1, 0, byteArrayOf())
+            proxy.handlePacket(0, 2, byteArrayOf(1))
+            assertEquals("Sequence mismatch: expected 1, got 2", withTimeout(5_000) { failed.await() })
+            assertFalse(succeeded)
+        } finally {
+            scope.cancel()
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun `declared oversized stream fails before forwarding or publication`() = runBlocking {
+        val directory = java.nio.file.Files.createTempDirectory("stream-limit-").toFile()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val failed = CompletableDeferred<String>()
+            var succeeded = false
+            val proxy = StreamingUploadProxySession(
+                scope, io.ktor.client.HttpClient(io.ktor.client.engine.okhttp.OkHttp), "POST", "/api/mkdir", "",
+                emptyMap(), 50L * 1024 * 1024 + 1, LocalForwardingPolicy.uploadFile(directory, java.util.UUID.randomUUID()),
+                onResponse = { _, _, _ -> succeeded = true },
+                onFailure = { failed.complete(it.message.orEmpty()) },
+                log = { _, _ -> }
+            )
+            proxy.handlePacket(1, 0, byteArrayOf())
+            assertEquals("STREAM_BODY_TOO_LARGE", withTimeout(5_000) { failed.await() })
+            assertFalse(succeeded)
+        } finally {
+            scope.cancel()
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun `actual binary upload proxy preserves session role denial and logout before storage`() = testApplication {
         environment { connector { host = "127.0.0.1"; port = DEFAULT_PORT } }
         val prefs = MemoryPreferences()
