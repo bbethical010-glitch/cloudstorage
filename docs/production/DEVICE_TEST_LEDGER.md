@@ -9,7 +9,7 @@ Updated: 2026-10-09 (S06 v1 upload implementation and missing-target attempt). O
 3. Follow [Manual S05 offline test](APK_VERIFICATION_S05.md) with the current matching S05 artifacts/endpoints: saved bytes/reload/replay, identity isolation, source review/conflict and cancellation/recovery.
 4. Send the short result forms from those guides. Record **PASS**, **FAIL** or **NOT TESTED** for each action, including actual errors and device/build details. No ADB, USB debugging, terminal or test APK is required for these manual actions.
 
-The hosted relay/browser must be compatible with this APK. The current relay/APK source is being published together after an older live relay was found during the startup investigation. Recheck the live WebSocket handshake after deployment; an unavailable/older service is a prerequisite to resolve, not a successful connection test.
+The hosted relay/browser must be compatible with this APK. The matching source was committed as `f264c821646be7bed83fbb3c6f4e68f606428c09` and pushed to `origin/main` after an older live relay was found during the startup investigation. Twelve post-push read-only WebSocket probes still observed no `agent_challenge`, so the Render deployment has not yet been verified. Recheck the live handshake after redeployment; an unavailable/older service is a prerequisite to resolve, not a successful connection test.
 
 **Manual results received so far: none.** The unchecked rows below are full production-verification groups; a manual pass contributes only its observed subcases. The phone's role invite, an owner login and a scoped public file link are separate results. In particular, signing in as OWNER after a failed Viewer invite does not prove VIEWER redemption (its browser integration remains S13).
 

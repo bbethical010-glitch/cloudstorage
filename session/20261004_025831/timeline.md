@@ -309,3 +309,9 @@
 - User reported that the newly installed APK loaded smoothly but showed `Relay Connection Error: Check Endpoint URL & Internet` when starting the node.
 - The configured Render endpoint passed `GET /health` and `GET /api/relay/status` with HTTP 200. A live WebSocket to `/agent/connect?nodeId=<64-hex-id>` opened but closed after approximately 20 seconds without an `agent_challenge`, proving that the deployed relay was stale/incompatible with the authenticated S02 Android client rather than an endpoint or device-internet failure.
 - Added client-side protocol-mismatch diagnostics and a specific UI message, bumped the APK to version `1.11`/code `11`, and documented the relay WebSocket smoke requirement. The current relay and APK source must be pushed/deployed together; native device acceptance remains unexecuted.
+
+## 2026-10-09T18:01:06+0530 — Source publication complete; Render deployment pending
+
+- Local gates remained green for the reviewed source: 176 app tests/23 suites, 27 relay tests/3 suites, 74 Chrome tests, strict offline typecheck, embedded build, APK/relay packaging, lint and artifact parity. The new debug APK SHA-256 is `8cabec2bc84226379709e8b493a511f8c269f6a8c68972db245726e799f52c31`.
+- Committed the complete reviewed state as `f264c821646be7bed83fbb3c6f4e68f606428c09` (`fix: align relay and Android upload protocol`) and pushed `origin/main`; remote ref matches the commit. Private `__agent__/` remains untracked and unstaged.
+- After the push, twelve read-only probes to `wss://easy-storage-relay.onrender.com/agent/connect?nodeId=<64-hex-id>` opened but none received `agent_challenge`; `/api/relay/status` remained healthy. The live Render service still requires redeployment, so the APK is built/fixed locally but the hosted endpoint is not yet verified compatible.
