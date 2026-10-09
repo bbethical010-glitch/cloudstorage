@@ -1,0 +1,138 @@
+import { test, expect, type Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
+
+const fixture = '/tests/relay-auth/fixture.html';
+const token = 'synthetic';
+const digest = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
+
+async function host(page: Page, options: { wrongProof?: boolean; verifying?: boolean; lostComplete?: boolean; wrongAck?: boolean; wrongInit?: boolean } = {}) {
+  const requests: string[] = [];
+  const sessions = new Map<string, any>();
+  await page.route(url => url.pathname.startsWith('/api/'), async route => {
+    const request = route.request(); const url = new URL(request.url()); requests.push(url.pathname);
+    if (url.pathname.endsWith('/context')) return route.fulfill({ json: { version: 1, nodeId: 'SYNTHETIC', profileId: 'profile-upload',
+      sessionHash: createHash('sha256').update(token).digest('base64'), storageId: 'stable-upload-root', expiresAt: Date.now() + 3600000, permissions: ['BROWSE', 'UPLOAD'] } });
+    if (url.pathname.endsWith('/init')) {
+      const body = request.postDataJSON(); const id = String(sessions.size + 1).padStart(64, '0');
+      const row = { ...body, uploadId: id, path: [body.targetPath, body.filename].filter(Boolean).join('/'), state: 'UPLOADING', completedChunks: [], chunkHashes: {} };
+      sessions.set(id, row);
+      return route.fulfill({ json: options.wrongInit ? { ...row, fingerprint: '0'.repeat(64) } : row });
+    }
+    const row = sessions.get(url.pathname.split('/')[4]);
+    if (!row) return route.fulfill({ status: 404 });
+    if (url.pathname.endsWith('/chunk')) {
+      const index = Number(url.searchParams.get('chunkIndex')); const bytes = request.postDataBuffer() ?? Buffer.alloc(0);
+      expect(request.headers()['x-chunk-sha256']).toBe(digest(bytes));
+      row.completedChunks.push(index); row.chunkHashes[index] = digest(bytes);
+      return route.fulfill({ json: { ...row, chunkIndex: options.wrongAck ? index + 1 : index } });
+    }
+    if (url.pathname.endsWith('/complete')) {
+      if (options.lostComplete) return route.fulfill({ status: 500, body: 'Publication outcome unknown' });
+      row.state = options.verifying ? 'VERIFYING' : 'COMPLETED'; row.bytesWritten = row.totalSize;
+      return route.fulfill({ json: { ...row, sha256: options.wrongProof ? '0'.repeat(64) : row.sha256 } });
+    }
+    return route.fulfill({ json: row });
+  });
+  return requests;
+}
+
+async function upload(page: Page, contents = 'original bytes') {
+  return page.evaluate(async contents => {
+    const { uploadManager } = await import('/src/app/lib/upload/UploadManager.ts');
+    let completed = false; let error = ''; const statuses: string[] = [];
+    await uploadManager.enqueue([new File([contents], 'exact.txt')], 'Common', 'synthetic', location.origin,
+      { onComplete: () => { completed = true; }, onError: value => { error = value.message; }, onProgress: (_sent, _total, status) => statuses.push(status) }, { 'X-Node-Id': 'SYNTHETIC' });
+    return { completed, error, statuses };
+  }, contents);
+}
+
+test('production online upload requires exact per-file completion proof', async ({ page }) => {
+  await host(page);
+  await page.goto(fixture);
+  expect(await upload(page)).toMatchObject({ completed: true, error: '' });
+  await host(page, { wrongProof: true });
+  const failed = await upload(page);
+  expect(failed.completed).toBe(false);
+  expect(failed.statuses).not.toContain('success');
+});
+
+test('production online upload never reports extracting as verified completion', async ({ page }) => {
+  await host(page, { verifying: true });
+  await page.goto(fixture);
+  const result = await upload(page);
+  expect(result.completed).toBe(false);
+  expect(result.error).toMatch(/unconfirmed|proof|completion/i);
+  expect(result.statuses).not.toContain('success');
+});
+
+test('ambiguous publication failure cannot trigger automatic destructive resend', async ({ page }) => {
+  const requests = await host(page, { lostComplete: true });
+  await page.goto(fixture);
+  expect((await upload(page)).completed).toBe(false);
+  expect(requests.filter(path => path.endsWith('/init'))).toHaveLength(1);
+  expect(requests.filter(path => path.endsWith('/complete'))).toHaveLength(1);
+});
+
+test('online caller captures the stable v1 upload context before dispatch', async ({ page }) => {
+  const requests = await host(page); await page.goto(fixture);
+  expect((await upload(page)).completed).toBe(true);
+  expect(requests[0]).toBe('/api/uploads/v1/context');
+});
+
+test('mismatched initialization cannot dispatch source bytes', async ({ page }) => {
+  const requests = await host(page, { wrongInit: true }); await page.goto(fixture);
+  expect((await upload(page)).completed).toBe(false);
+  expect(requests.filter(path => path.endsWith('/chunk'))).toHaveLength(0);
+});
+
+test('mismatched chunk acknowledgement stops before publication and never reports success', async ({ page }) => {
+  const requests = await host(page, { wrongAck: true }); await page.goto(fixture);
+  const result = await upload(page);
+  expect(result.completed).toBe(false); expect(result.statuses).not.toContain('success');
+  expect(requests.filter(path => path.endsWith('/complete'))).toHaveLength(0);
+});
+
+test('browser transport rejects legacy upload paths before opening a stream', async ({ page }) => {
+  await page.goto(fixture);
+  const result = await page.evaluate(async () => {
+    const { isLegacyUploadPath, assertVersionedUploadPath } = await import('/src/app/lib/upload/uploadContract.ts');
+    const legacy = ['/api/upload/archive', '/api/upload/archive/chunk', '/api/upload_chunk', '/api/upload_complete', '/api/uploads/init', '/api/uploads/old/status'];
+    const errors = legacy.map(path => { try { assertVersionedUploadPath(path); return ''; } catch (error) { return String(error); } });
+    return { legacy: legacy.map(isLegacyUploadPath), errors, v1: isLegacyUploadPath('/api/uploads/v1/context') };
+  });
+  expect(result.legacy).toEqual([true, true, true, true, true, true]);
+  expect(result.errors.every(error => error.includes('UPLOAD_CONTRACT_V1_REQUIRED'))).toBe(true);
+  expect(result.v1).toBe(false);
+});
+
+test('production TAR preserves a long Unicode filename through a PAX path', async ({ page }) => {
+  await page.goto(fixture);
+  const result = await page.evaluate(async () => {
+    const { createTarArchiveStream, filesToArchiveEntries } = await import('/src/app/lib/upload/tarStream.ts');
+    const name = 'ü'.repeat(70) + ' space.txt';
+    const archive = createTarArchiveStream(filesToArchiveEntries([new File(['exact'], name)]));
+    const bytes = new Uint8Array(await new Response(archive.stream).arrayBuffer());
+    return { pathPresent: new TextDecoder().decode(bytes).includes(`path=${name}\n`), declared: archive.byteLength, actual: bytes.length };
+  });
+  expect(result.pathPresent).toBe(true);
+  expect(result.declared).toBe(result.actual);
+});
+
+test('production TAR rejects short or overlong sources instead of padding or dropping bytes', async ({ page }) => {
+  await page.goto(fixture);
+  const errors = await page.evaluate(async () => {
+    const { createTarArchiveStream } = await import('/src/app/lib/upload/tarStream.ts');
+    const errors: string[] = [];
+    for (const size of [2, 4]) {
+      try {
+        const archive = createTarArchiveStream([{ path: 'exact.txt', size, lastModified: 0, stream: () => new Blob(['abc']).stream() }]);
+        const reader = archive.stream.getReader();
+        while (!(await reader.read()).done) { /* consume the actual production TAR stream */ }
+        errors.push('');
+      } catch (error) { errors.push(String(error)); }
+    }
+    return errors;
+  });
+  expect(errors).toHaveLength(2);
+  errors.forEach(error => expect(error).toMatch(/source|size|length|bytes/i));
+});

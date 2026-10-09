@@ -114,6 +114,10 @@ Pending HTTP responses and stream channels are bound to the authenticated `Agent
 
 **S02 client compatibility:** clients using the old unauthenticated registration are rejected. Deploy the Android app and relay together. The relay still recognizes the legacy query parameter name only as a transport alias, but its value must now be a 64-character key-derived node ID and it cannot authenticate without the matching Keystore key.
 
+### Relay handshake smoke check
+
+The health endpoint alone does not prove that the deployed relay can serve Android nodes. After every relay deployment, verify that the agent WebSocket sends an `agent_challenge` immediately after opening. A socket that opens, remains idle, and closes without that frame is an incompatible/stale relay deployment; the Android app reports this as a relay protocol mismatch. Deploy the relay commit first, then install the APK built from the same source state.
+
 ### Local authorization verification
 
 ```bash

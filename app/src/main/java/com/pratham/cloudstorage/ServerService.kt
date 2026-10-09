@@ -170,22 +170,6 @@ class ServerService : Service() {
     private val initializedUploads = ConcurrentHashMap.newKeySet<String>()
     private val archiveBindings = ConcurrentHashMap<String, StorageWorkBinding>()
 
-    // Resumable upload sessions map (uploadId -> UploadSession)
-    data class UploadSession(
-        val uploadId: String,
-        val filename: String,
-        val totalSize: Long,
-        val totalChunks: Int,
-        val chunkSize: Long,
-        val targetPath: String,
-        val partialUri: String,
-        val binding: StorageWorkBinding,
-        val completedChunks: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>(),
-        val createdAt: Long = System.currentTimeMillis()
-    )
-
-    private val resumableUploads = ConcurrentHashMap<String, UploadSession>()
-
     private fun isAuthAttemptAllowed(call: io.ktor.server.application.ApplicationCall): Boolean {
         val forwarded = call.request.headers["X-Forwarded-For"]
         val ip = if (!forwarded.isNullOrBlank()) {
@@ -236,25 +220,12 @@ class ServerService : Service() {
         super.onCreate()
         uploadNotificationManager = UploadNotificationManager(this)
 
-        // Background cleanup for stale resumable uploads older than 24 hours
+        // Background cleanup for stale archive staging older than 30 minutes
         scope.launch(Dispatchers.IO) {
             while (isActive) {
                 try {
                     kotlinx.coroutines.delay(5 * 60 * 1000L) // 5 minutes
-                    val now = System.currentTimeMillis()
                     cleanExpiredArchiveChunks()
-                    val stale = resumableUploads.values.filter { session ->
-                        (now - session.createdAt) > (24L * 60L * 60L * 1000L) && session.completedChunks.size < session.totalChunks
-                    }
-                    stale.forEach { session ->
-                        resumableUploads.remove(session.uploadId)
-                        try {
-                            val uri = android.net.Uri.parse(session.partialUri)
-                            DocumentFile.fromSingleUri(this@ServerService, uri)?.delete()
-                        } catch (e: Exception) {
-                            Log.w("ResumableCleanup", "Failed to delete partial file for ${session.uploadId}", e)
-                        }
-                    }
 
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -548,6 +519,9 @@ class ServerService : Service() {
                     allowHeader(HttpHeaders.ContentType)
                     allowHeader("X-Session-Token")
                     allowHeader("X-Share-Access")
+                    allowHeader("X-Storage-Context")
+                    allowHeader("X-Offline-Fingerprint")
+                    allowHeader("X-Chunk-Sha256")
                     allowHeader("Authorization")
                     allowHeader("X-Requested-With")
                     allowHeader("X-Node-Id")
@@ -722,15 +696,6 @@ class ServerService : Service() {
                         }
                     }
 
-                    suspend fun io.ktor.server.application.ApplicationCall.requireUploadBinding(session: UploadSession): Boolean {
-                        val target = CanonicalStoragePath.parse(session.targetPath).child(session.filename)
-                        if (!session.binding.permits(storagePrincipal(), rootUri.toString(), target) || !storagePrincipal().active(getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE))) {
-                            respond(HttpStatusCode.Forbidden, mapOf("error" to "UPLOAD_NOT_OWNED"))
-                            return false
-                        }
-                        return true
-                    }
-
                     fun io.ktor.server.application.ApplicationCall.bindArchive(id: String, path: String): StorageWorkBinding {
                         require(id.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "Invalid batch ID" }
                         val principal = storagePrincipal()
@@ -763,139 +728,22 @@ class ServerService : Service() {
                     get("/health") { call.respondText("ok") }
                     route("/api") {
                         get("/health") { call.respondText("ok") }
+                        intercept(ApplicationCallPipeline.Call) {
+                            val legacyUpload = call.request.path().let { path ->
+                                path == "/api/upload_chunk" || path == "/api/upload_complete" ||
+                                    path == "/api/folder_manifest" || path == "/api/folder_complete" ||
+                                    path == "/api/upload/archive" || path == "/api/upload/archive/chunk" ||
+                                    (path.startsWith("/api/uploads/") && !path.startsWith("/api/uploads/v1/"))
+                            }
+                            if (legacyUpload) {
+                                call.respond(HttpStatusCode.Gone, mapOf("error" to "UPLOAD_CONTRACT_V1_REQUIRED", "version" to 1))
+                                finish()
+                            }
+                        }
                         // Initialize search index manager once using the rootUri
                         val searchIndexManager = SearchIndexManager(this@ServerService, rootUri)
                         // Build initial index asynchronously
                         scope.launch { try { searchIndexManager.buildIndex(); searchIndexManager.startPeriodicRebuild(scope) } catch (e: Exception) { Log.w("SearchIndex", "init failed", e) } }
-
-                        // ===== Resumable Uploads (additive) =====
-                        // POST /api/uploads/init -> initialize resumable upload session
-                        post("/uploads/init") {
-                            if (!call.requirePermission(VaultPermission.UPLOAD)) return@post
-                            val body = call.receiveText().ifBlank { "{}" }
-                            try {
-                                val obj = org.json.JSONObject(body)
-                                val filename = obj.optString("filename", "")
-                                val totalSize = obj.optLong("totalSize", -1L)
-                                val totalChunks = obj.optInt("totalChunks", -1)
-                                val chunkSize = obj.optLong("chunkSize", -1L)
-                                val targetPath = CanonicalStoragePath.parse(obj.optString("targetPath", "")).relative
-
-                                if (filename.isBlank() || totalSize <= 0 || totalChunks <= 0 || chunkSize <= 0 || targetPath.isBlank()) {
-                                    return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_fields"))
-                                }
-
-                                val finalPath = CanonicalStoragePath.parse(targetPath).child(filename).relative
-                                call.requireCurrentStorage(finalPath)
-
-                                val uploadId = java.util.UUID.randomUUID().toString()
-                                val root = DocumentFile.fromTreeUri(this@ServerService, rootUri)
-                                if (root == null) return@post call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "storage_unavailable"))
-
-                                val partialName = ".partial_${uploadId}_$filename"
-                                val partial = try {
-                                    // Ensure unique by deleting any existing with same name
-                                    root.findFile(partialName)?.delete()
-                                    root.createFile("application/octet-stream", partialName)
-                                } catch (e: Exception) {
-                                    null
-                                }
-
-                                if (partial == null) return@post call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "failed_to_create_partial"))
-
-                                val session = UploadSession(
-                                    uploadId = uploadId,
-                                    filename = filename,
-                                    totalSize = totalSize,
-                                    totalChunks = totalChunks,
-                                    chunkSize = chunkSize,
-                                    targetPath = targetPath,
-                                    partialUri = partial.uri.toString(),
-                                    binding = StorageWorkBinding(call.storagePrincipal().session.tokenHash, call.storagePrincipal().session.generation, rootUri.toString(), CanonicalStoragePath.parse(targetPath).child(filename))
-                                )
-                                resumableUploads[uploadId] = session
-
-                                call.respond(mapOf("uploadId" to uploadId, "resumeFrom" to 0))
-
-                            } catch (e: Exception) {
-                                Log.e("ResumableUploads", "init error", e)
-                                call.respond(HttpStatusCode.BadRequest, mapOf("error" to "invalid_json"))
-                            }
-                        }
-
-                        // PUT /api/uploads/{uploadId}/chunk?chunkIndex=N -> write one chunk at offset
-                        put("/uploads/{uploadId}/chunk") {
-                            if (!call.requirePermission(VaultPermission.UPLOAD)) return@put
-                            val uploadId = call.parameters["uploadId"].orEmpty()
-                            val session = resumableUploads[uploadId] ?: return@put call.respond(HttpStatusCode.NotFound, mapOf("error" to "session_not_found"))
-                            if (!call.requireUploadBinding(session)) return@put
-                            val chunkIndexStr = call.request.queryParameters["chunkIndex"]
-                            val chunkIndex = chunkIndexStr?.toIntOrNull() ?: return@put call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_chunk_index"))
-
-                            // Idempotent: if already completed, return OK without writing
-                            if (session.completedChunks.contains(chunkIndex)) {
-                                return@put call.respond(mapOf("chunkIndex" to chunkIndex, "completedCount" to session.completedChunks.size))
-                            }
-
-                            try {
-                                val uri = android.net.Uri.parse(session.partialUri)
-                                contentResolver.openFileDescriptor(uri, "rw")?.use { pfd ->
-                                    val outChannel = java.io.FileOutputStream(pfd.fileDescriptor).channel
-                                    val offset = chunkIndex.toLong() * session.chunkSize
-                                    outChannel.position(offset)
-
-                                    val input = call.receiveChannel().toInputStream()
-                                    val buffer = ByteArray(64 * 1024)
-                                    var read = input.read(buffer)
-                                    while (read > 0) {
-                                        call.requireCurrentStorage(CanonicalStoragePath.parse(session.targetPath).child(session.filename).relative)
-                                        outChannel.write(java.nio.ByteBuffer.wrap(buffer, 0, read))
-                                        read = input.read(buffer)
-                                    }
-                                    outChannel.force(true)
-                                }
-
-                                session.completedChunks.add(chunkIndex)
-                                call.respond(mapOf("chunkIndex" to chunkIndex, "completedCount" to session.completedChunks.size))
-                            } catch (e: Exception) {
-                                Log.e("ResumableUploads", "write chunk failed", e)
-                                return@put call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "write_failed", "message" to (e.message ?: "")))
-                            }
-                        }
-
-                        // GET /api/uploads/{uploadId}/status -> report completed chunks
-                        get("/uploads/{uploadId}/status") {
-                            val uploadId = call.parameters["uploadId"].orEmpty()
-                            val session = resumableUploads[uploadId] ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "session_not_found"))
-                            if (!call.requireUploadBinding(session)) return@get
-                            val completed = session.completedChunks.toList().sorted()
-                            val completedCount = completed.size
-                            val percentage = if (session.totalChunks > 0) (completedCount * 100) / session.totalChunks else 0
-                            call.respond(mapOf(
-                                "uploadId" to session.uploadId,
-                                "filename" to session.filename,
-                                "totalChunks" to session.totalChunks,
-                                "completedChunks" to completed,
-                                "completedCount" to completedCount,
-                                "percentage" to percentage
-                            ))
-                        }
-
-                        // DELETE /api/uploads/{uploadId} -> cancel and remove session
-                        delete("/uploads/{uploadId}") {
-                            if (!call.requirePermission(VaultPermission.UPLOAD)) return@delete
-                            val uploadId = call.parameters["uploadId"].orEmpty()
-                            val session = resumableUploads[uploadId] ?: return@delete call.respond(HttpStatusCode.NotFound, mapOf("error" to "session_not_found"))
-                            if (!call.requireUploadBinding(session)) return@delete
-                            resumableUploads.remove(uploadId, session)
-                            try {
-                                val uri = android.net.Uri.parse(session.partialUri)
-                                DocumentFile.fromSingleUri(this@ServerService, uri)?.delete()
-                            } catch (e: Exception) {
-                                Log.w("ResumableUploads", "Failed to delete partial for $uploadId", e)
-                            }
-                            call.respond(mapOf("success" to true))
-                        }
 
                         // ===== Sync Management Endpoints (additive) =====
                         get("/sync/folders") {
@@ -1033,6 +881,14 @@ class ServerService : Service() {
                         }
 
                         val shareAuthority = PublicShareAccess(ownerGeneration = { if (selectedRootAvailable()) NodeSecurity.ownerGeneration(authorizationPrefs) else null })
+                        nodeVerifiedUploadRoutes(authorizationPrefs,
+                            VerifiedUploadStore(java.io.File(filesDir, "upload-journal-v1"), SafOfflineStorage(this@ServerService, rootUri)),
+                            nodeId = { NodeIdentity.getOrCreate(this@ServerService).nodeId },
+                            storageId = { offlineHash("${NodeIdentity.getOrCreate(this@ServerService).nodeId}\n${NodeSecurity.ownerGeneration(authorizationPrefs)}\n$rootUri".toByteArray()) },
+                            rootAvailable = ::selectedRootAvailable, fileMutex = fileOpMutex)
+                        nodeOfflineRoutes(authorizationPrefs, SafOfflineStorage(this@ServerService, rootUri),
+                            nodeId = { NodeIdentity.getOrCreate(this@ServerService).nodeId },
+                            rootAvailable = ::selectedRootAvailable, fileMutex = fileOpMutex)
                         nodeShareRoutes(authorizationPrefs, shareAuthority, SafShareStorage(this@ServerService, rootUri)) { request, token ->
                             val configured = getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE).getString("relay_base_url", BuildConfig.RELAY_BASE_URL).orEmpty()
                             val origin = trustedShareOrigin(request.request.headers["Origin"], configured)
@@ -2516,150 +2372,6 @@ class ServerService : Service() {
                                         "waiting" to (totalChunks - (archiveChunks[batchId]?.size ?: 0))
                                     )
                                 )
-                            }
-                        }
-
-                        // Resumable uploads API (additive - does not replace existing chunk upload path)
-                        route("/uploads") {
-                            post("/init") {
-                                val body = call.receiveText()
-                                val obj = try { org.json.JSONObject(body) } catch (e: Exception) { null }
-                                val filename = obj?.optString("filename", "") ?: ""
-                                val totalSize = obj?.optLong("totalSize", 0L) ?: 0L
-                                val totalChunks = obj?.optInt("totalChunks", 1) ?: 1
-                                val chunkSize = obj?.optLong("chunkSize", 5 * 1024 * 1024L) ?: (5 * 1024 * 1024L)
-                                val targetPath = CanonicalStoragePath.parse(obj?.optString("targetPath", "") ?: "").relative
-
-                                if (filename.isBlank() || totalSize <= 0L) {
-                                    call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_fields"))
-                                    return@post
-                                }
-
-                                if (!call.isPathAllowedForUser(targetPath)) {
-                                    call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Path not allowed"))
-                                    return@post
-                                }
-
-                                val uploadId = java.util.UUID.randomUUID().toString()
-
-                                val rootDoc = DocumentFile.fromTreeUri(this@ServerService, rootUri)
-                                    ?: return@post call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "storage_unavailable"))
-
-                                val finalPath = CanonicalStoragePath.parse(targetPath).child(filename).relative
-                                call.requireCurrentStorage(finalPath)
-                                val targetDir = if (targetPath.isBlank()) rootDoc else resolveOrCreatePath(rootDoc, targetPath) { call.requireCurrentStorage(finalPath) }
-                                if (targetDir == null) {
-                                    call.respond(HttpStatusCode.BadRequest, mapOf("error" to "target_path_invalid"))
-                                    return@post
-                                }
-
-                                val tempName = ".partial_${uploadId}_${sanitizeFilename(filename)}"
-                                val partial = findFileReliable(targetDir, tempName) ?: targetDir.createFile("application/octet-stream", tempName)
-
-                                if (partial == null) {
-                                    call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "partial_file_creation_failed"))
-                                    return@post
-                                }
-
-                                val session = UploadSession(
-                                    uploadId = uploadId,
-                                    filename = filename,
-                                    totalSize = totalSize,
-                                    totalChunks = totalChunks,
-                                    chunkSize = chunkSize,
-                                    targetPath = targetPath,
-                                    partialUri = partial.uri.toString(),
-                                    binding = StorageWorkBinding(call.storagePrincipal().session.tokenHash, call.storagePrincipal().session.generation, rootUri.toString(), CanonicalStoragePath.parse(targetPath).child(filename))
-                                )
-
-                                resumableUploads[uploadId] = session
-
-                                call.respond(mapOf("uploadId" to uploadId, "resumeFrom" to 0))
-                            }
-
-                            put("/{uploadId}/chunk") {
-                                val uploadId = call.parameters["uploadId"] ?: return@put call.respond(HttpStatusCode.BadRequest)
-                                val chunkIndex = call.request.queryParameters["chunkIndex"]?.toIntOrNull()
-                                    ?: return@put call.respond(HttpStatusCode.BadRequest)
-
-                                val session = resumableUploads[uploadId] ?: return@put call.respond(HttpStatusCode.NotFound)
-                                if (!call.requireUploadBinding(session)) return@put
-
-                                if (!call.isPathAllowedForUser(session.targetPath)) {
-                                    call.respond(HttpStatusCode.Forbidden)
-                                    return@put
-                                }
-
-                                if (session.completedChunks.contains(chunkIndex)) {
-                                    call.respond(HttpStatusCode.OK, mapOf("chunkIndex" to chunkIndex, "completedCount" to session.completedChunks.size))
-                                    return@put
-                                }
-
-                                val chunkBytes = try { call.receive<ByteArray>() } catch (e: Exception) {
-                                    call.respond(HttpStatusCode.BadRequest, mapOf("error" to "invalid_body"))
-                                    return@put
-                                }
-
-                                try {
-                                    withContext(Dispatchers.IO) {
-                                        val uri = android.net.Uri.parse(session.partialUri)
-                                        val pfd = contentResolver.openFileDescriptor(uri, "rw")
-                                            ?: throw java.io.IOException("Failed to open partial file")
-                                        pfd.use { parcel ->
-                                            val channel = java.io.FileOutputStream(parcel.fileDescriptor).channel
-                                            try {
-                                                channel.position(chunkIndex.toLong() * session.chunkSize)
-                                                val bb = java.nio.ByteBuffer.wrap(chunkBytes)
-                                                while (bb.hasRemaining()) {
-                                                    call.requireCurrentStorage(CanonicalStoragePath.parse(session.targetPath).child(session.filename).relative)
-                                                    channel.write(bb)
-                                                }
-                                                channel.force(true)
-                                            } finally {
-                                                try { channel.close() } catch (_: Exception) {}
-                                            }
-                                        }
-                                    }
-
-                                    session.completedChunks.add(chunkIndex)
-                                    call.respond(HttpStatusCode.OK, mapOf("chunkIndex" to chunkIndex, "completedCount" to session.completedChunks.size))
-                                } catch (e: Exception) {
-                                    android.util.Log.e("ResumableUpload", "Failed to write chunk", e)
-                                    call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "write_failed", "message" to e.message))
-                                }
-                            }
-
-                            get("/{uploadId}/status") {
-                                val uploadId = call.parameters["uploadId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
-                                val session = resumableUploads[uploadId] ?: return@get call.respond(HttpStatusCode.NotFound)
-                                if (!call.requireUploadBinding(session)) return@get
-                                val completed = session.completedChunks.toList().sorted()
-                                val completedCount = completed.size
-                                val percentage = if (session.totalChunks > 0) (completedCount * 100) / session.totalChunks else 100
-                                call.respond(mapOf(
-                                    "uploadId" to uploadId,
-                                    "filename" to session.filename,
-                                    "totalChunks" to session.totalChunks,
-                                    "completedChunks" to completed,
-                                    "completedCount" to completedCount,
-                                    "percentage" to percentage
-                                ))
-                            }
-
-                            delete("/{uploadId}") {
-                                val uploadId = call.parameters["uploadId"] ?: return@delete call.respond(HttpStatusCode.BadRequest)
-                                val session = resumableUploads[uploadId]
-                                if (session != null) {
-                                    if (!call.requireUploadBinding(session)) return@delete
-                                    resumableUploads.remove(uploadId, session)
-                                    try {
-                                        val uri = android.net.Uri.parse(session.partialUri)
-                                        DocumentFile.fromSingleUri(this@ServerService, uri)?.delete()
-                                    } catch (e: Exception) {
-                                        Log.w("ResumableCleanup", "Failed to delete partial file for ${'$'}{uploadId}", e)
-                                    }
-                                }
-                                call.respond(mapOf("success" to true))
                             }
                         }
 

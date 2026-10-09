@@ -47,10 +47,10 @@ export function createTarArchiveStream(entries: ArchiveSourceFile[]): StreamedTa
   const directoryList = [...directories].sort((left, right) => left.localeCompare(right));
 
   const byteLength =
-    directoryList.length * TAR_BLOCK_SIZE +
+    directoryList.reduce((total, path) => total + headerBytes(path), 0) +
     normalizedFiles.reduce((total, entry) => {
       const padding = getTarPadding(entry.size);
-      return total + TAR_BLOCK_SIZE + entry.size + padding;
+      return total + headerBytes(entry.path) + entry.size + padding;
     }, 0) +
     TAR_BLOCK_SIZE * 2;
 
@@ -65,16 +65,24 @@ export function createTarArchiveStream(entries: ArchiveSourceFile[]): StreamedTa
 }
 
 function normalizeEntries(entries: ArchiveSourceFile[]): NormalizedArchiveFile[] {
+  const paths = new Set<string>();
   return entries
     .map((entry) => ({
       ...entry,
       path: normalizeArchivePath(entry.path),
     }))
+    .map(entry => {
+      if (!Number.isSafeInteger(entry.size) || entry.size < 0) throw new Error('Invalid source size.');
+      if (paths.has(entry.path)) throw new Error('Duplicate source path.');
+      paths.add(entry.path);
+      return entry;
+    })
     .sort((left, right) => left.path.localeCompare(right.path));
 }
 
 function normalizeArchivePath(path: string): string {
-  const normalized = path.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+/g, '/').trim();
+  const normalized = path.replace(/\\/g, '/');
+  if (normalized.startsWith('/') || /[\u0000-\u001f\u007f-\u009f]/.test(normalized)) throw new Error('Invalid source path.');
   if (!normalized) {
     throw new Error('Archive entry path cannot be empty.');
   }
@@ -85,6 +93,7 @@ function normalizeArchivePath(path: string): string {
   }
 
   const cleaned = segments.join('/');
+  if (cleaned.length > 512 || segments.length > 32) throw new Error('Archive source path exceeds supported limits.');
   ensureTarPathFits(cleaned);
   return cleaned;
 }
@@ -103,10 +112,11 @@ function collectImplicitDirectories(paths: string[]): Set<string> {
 }
 
 function ensureTarPathFits(path: string) {
-  splitTarPath(path);
+  // PAX carries full UTF-8 paths which do not fit ustar's name/prefix fields.
+  if (path.length > 513) throw new Error('Archive source path exceeds supported limits.');
 }
 
-function splitTarPath(path: string): TarPathParts {
+function splitTarPath(path: string): TarPathParts | null {
   const rawBytes = textEncoder.encode(path);
   if (rawBytes.length <= 100) {
     return { name: path, prefix: '' };
@@ -120,33 +130,27 @@ function splitTarPath(path: string): TarPathParts {
     }
   }
 
-  let prefix = '';
-  let name = path;
-  const lastSlashIndex = path.lastIndexOf('/');
-  if (lastSlashIndex > 0) {
-    prefix = path.slice(0, lastSlashIndex);
-    name = path.slice(lastSlashIndex + 1);
-  }
+  return null;
+}
 
-  let prefixBytes = textEncoder.encode(prefix);
-  if (prefixBytes.length > 155) {
-     prefix = new TextDecoder('utf-8', {fatal: false}).decode(prefixBytes.slice(0, 155)).replace(/\uFFFD/g, '');
-  }
-
-  let nameBytes = textEncoder.encode(name);
-  if (nameBytes.length > 100) {
-    const extIndex = name.lastIndexOf('.');
-    const ext = extIndex > 0 ? name.slice(extIndex) : '';
-    const extBytes = textEncoder.encode(ext);
-    
-    const maxBaseLen = Math.max(0, 100 - extBytes.length);
-    const baseBytes = textEncoder.encode(name.slice(0, extIndex > 0 ? extIndex : name.length));
-    
-    const truncatedBase = new TextDecoder('utf-8', {fatal: false}).decode(baseBytes.slice(0, maxBaseLen)).replace(/\uFFFD/g, '');
-    name = truncatedBase + ext;
-  }
-
-  return { name, prefix };
+function paxPath(path: string): Uint8Array {
+  const field = ` path=${path}\n`;
+  let length = textEncoder.encode(field).length + 1;
+  while (length !== textEncoder.encode(String(length) + field).length) length = textEncoder.encode(String(length) + field).length;
+  return textEncoder.encode(String(length) + field);
+}
+function headerBytes(path: string): number {
+  if (splitTarPath(path)) return TAR_BLOCK_SIZE;
+  const size = paxPath(path).length;
+  return TAR_BLOCK_SIZE * 2 + size + getTarPadding(size);
+}
+function* entryHeaders(path: string, size: number, mtime: number, type: '0' | '5'): Generator<Uint8Array> {
+  if (splitTarPath(path)) { yield createHeader(path, size, mtime, type); return; }
+  const pax = paxPath(path);
+  yield createHeader('PaxHeaders/entry', pax.length, mtime, 'x');
+  yield pax;
+  if (getTarPadding(pax.length)) yield new Uint8Array(getTarPadding(pax.length));
+  yield createHeader('PaxEntry', size, mtime, type);
 }
 
 async function* generateTar(
@@ -154,11 +158,11 @@ async function* generateTar(
   directories: string[],
 ): AsyncGenerator<Uint8Array, void, void> {
   for (const directoryPath of directories) {
-    yield createHeader(directoryPath, 0, Math.floor(Date.now() / 1000), '5');
+    yield* entryHeaders(directoryPath, 0, Math.floor(Date.now() / 1000), '5');
   }
 
   for (const entry of files) {
-    yield createHeader(entry.path, entry.size, Math.floor(entry.lastModified / 1000), '0');
+    yield* entryHeaders(entry.path, entry.size, Math.floor(entry.lastModified / 1000), '0');
 
     const reader = entry.stream().getReader();
     let bytesReadForEntry = 0;
@@ -171,13 +175,7 @@ async function* generateTar(
         if (value && value.byteLength > 0) {
           let chunk = value;
           if (bytesReadForEntry + chunk.byteLength > entry.size) {
-            const allowed = Math.max(0, entry.size - bytesReadForEntry);
-            if (allowed > 0) {
-              chunk = chunk.subarray(0, allowed);
-              bytesReadForEntry += allowed;
-              yield chunk;
-            }
-            break;
+            throw new Error('Source bytes exceed their declared size. Archive upload stopped.');
           } else {
             bytesReadForEntry += chunk.byteLength;
             yield chunk;
@@ -189,8 +187,7 @@ async function* generateTar(
     }
 
     if (bytesReadForEntry < entry.size) {
-      const missing = entry.size - bytesReadForEntry;
-      yield new Uint8Array(missing);
+      throw new Error('Source bytes are shorter than their declared size. Archive upload stopped.');
     }
 
     const padding = getTarPadding(entry.size);
@@ -202,11 +199,13 @@ async function* generateTar(
   yield new Uint8Array(TAR_BLOCK_SIZE * 2);
 }
 
-function createHeader(path: string, size: number, mtimeSeconds: number, typeFlag: '0' | '5'): Uint8Array {
+function createHeader(path: string, size: number, mtimeSeconds: number, typeFlag: '0' | '5' | 'x'): Uint8Array {
   const header = new Uint8Array(TAR_BLOCK_SIZE);
   header.fill(0);
 
-  const { name, prefix } = splitTarPath(path);
+  const parts = splitTarPath(path);
+  if (!parts) throw new Error('Long source paths require a PAX header.');
+  const { name, prefix } = parts;
   writeString(header, 0, 100, name);
   writeOctal(header, 100, 8, typeFlag === '5' ? 0o755 : 0o644);
   writeOctal(header, 108, 8, 0);

@@ -34,6 +34,14 @@ class LocalForwardingPolicyTest {
         assertEquals("127.0.0.1", target.host)
         assertEquals("/api/file-content", target.path)
     }
+    @Test fun `legacy upload streams are rejected before any forwarding buffer is created`() {
+        for (path in listOf("/api/upload_chunk", "/api/upload_complete", "/api/folder_manifest", "/api/folder_complete", "/api/upload/archive", "/api/upload/archive/chunk", "/api/uploads/init", "/api/uploads/legacy/status")) {
+            try { LocalForwardingPolicy.url(path); fail("Legacy upload path accepted: $path") }
+            catch (error: IllegalArgumentException) { assertEquals("UPLOAD_CONTRACT_V1_REQUIRED", error.message) }
+        }
+        val v1 = URI(LocalForwardingPolicy.url("/api/uploads/v1/context"))
+        assertEquals("/api/uploads/v1/context", v1.path)
+    }
     @Test fun `relay and P2P header policy keeps credentials but discards identity and hop overrides`() {
         val headers = LocalForwardingPolicy.headers(mapOf("Authorization" to "Bearer synthetic", "X-Share-Access" to "synthetic-grant", "X-Session-Token" to "synthetic", "Host" to "evil", "X-Peer-Id" to "owner", "X-Actor-Name" to "owner", "Connection" to "keep-alive"))
         assertEquals(setOf("Authorization", "X-Share-Access", "X-Session-Token"), headers.keys)

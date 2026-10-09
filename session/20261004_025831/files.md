@@ -44,3 +44,23 @@
 - Contracts/handoff: `docs/production/{S04_AUTHORIZATION_MATRIX,S04_SHARE_CONTRACT,APK_VERIFICATION_S04,DEVICE_TEST_LEDGER,PROGRESS}.md`, master plan, session state/timeline/files/handoff, `s04_evidence.md` and read-only supplementary `verify_s04_artifacts.py`.
 - Final ignored outputs: fresh debug/test/unsigned-release APKs, Gradle/lint/test reports, relay JAR/distributions, UI dist/Playwright outputs. Final hashes are in `s04_evidence.md`; source publication excludes APK binaries, caches, local credentials and private `__agent__/` state.
 - `review_staged_s04.py` — read-only targeted index/forbidden-output/credential-pattern and staged embedded-asset parity check. Supplemental publication verification; actual regression proof remains in owning module tests.
+
+## Manual verification documentation follow-up — 2026-10-07
+
+- Inspected actual phone controls in `MainActivity.kt`, `TouchFirstDashboard.kt`, `ServerUtils.kt`; browser owner/invite entry in `App.tsx`, `routes.tsx`, `WebConsole.tsx`; public access/management in `ShareLandingPage.tsx`, `ShareModal.tsx`, `ShareManager.tsx`. No source changes.
+- `docs/production/APK_VERIFICATION_S02_S03.md` and `APK_VERIFICATION_S04.md` — normal Android APK install, local setup/folder/start, phone role-link handoff, separate owner login, laptop download/scoped-link/password/revoke/upload checks, simple result forms. Actual controls/limitations are stated without ADB prerequisites or fabricated passes.
+- `docs/production/APK_ENGINEERING_S02_S03.md` and `APK_ENGINEERING_S04.md` — relocated full original acceptance procedures; retain all developer-tool commands, destructive-test cautions, adversarial/TLS/provider/P2P/race/failure prerequisites and evidence. S04 adds the existing S13 invite redemption dependency.
+- `docs/production/DEVICE_TEST_LEDGER.md` — manual entry/results mapping plus concise grouped summaries linking complete engineering procedures; preserves all ten unchecked rows, missing-device failures and artifact/source identity.
+- Master plan, PROGRESS, S04 matrix/share contract, `s04_evidence.md` and session records — synchronized manual versus complete-engineering pointers; historical evidence and step statuses preserved.
+- Runtime/resource/test/build files, packaged assets and APK bytes remain unchanged. No new target execution, build, deployment or publication in this documentation follow-up; private `__agent__/` preserved.
+
+## S05 authorized implementation — 2026-10-07
+
+- Production browser entry/callers: `ui/src/app/components/web/console/ActionQueue.ts`, `WebConsole.tsx`, `components/android/AndroidBrowser.tsx`, `lib/upload/ResumableUploadManager.ts`.
+- New durable modules: `ui/src/app/lib/offline/{BrowserStore,OfflineContext,OfflineQueueStore,OfflineReplay,SourceHash}.ts`; source/identity/transaction/receipts/leases/review/reselection/legacy/cancel/explicit local cleanup.
+- Host: new `app/src/main/java/com/pratham/cloudstorage/{OfflineOperations,NodeOfflineRoutes,SafOfflineStorage}.kt`; integrated NodeAuthorization/ServerService; ShareStorage/SAF stage readback/provider identity/exact name reuse.
+- Relay: new offline PUT binary-stream dispatch, actual body bounds/agent abort, context/fingerprint CORS and pre-flattening repeated/coalesced authority/node-selector validation in `RelayServer.kt`; actual abort cleanup in `RelayTunnelClient.kt`, existing transport retained.
+- Durable regressions: new `NodeOfflineRoutesTest.kt`, expanded actual `StreamingUploadProxyAuthorizationTest.kt`, new relay `OfflineUploadRelayTest.kt`, Chrome `offline-queue.spec.ts`/`resumable-identity.spec.ts`; new actual-target `OfflineStorageInstrumentedTest.kt` (not executed yet).
+- Minimal verification/packaging prerequisites: pinned `@noble/hashes`/TypeScript in UI package/lock, `tsconfig.offline.json`, `scripts/package-embedded.mjs`, updated read-only artifact source-set inputs. Current `index-CsVOKntN` UI assets repackaged in both app/relay; ignored current APK/build/test/lint outputs have their own final identities in `s05_evidence.md`.
+- Contracts/evidence: `docs/production/{S05_OFFLINE_CONTRACT,APK_VERIFICATION_S05,DEVICE_TEST_LEDGER,PROGRESS,S04_AUTHORIZATION_MATRIX}.md`, master/status/session records and new `s05_evidence.md`. Existing manual/engineering guides and prior evidence preserved. No publication, deployed service change or S06 consolidation.
+- Final S05 disposition: DEFERRED_TESTS (native command fails no connected target); local suites/builds/assets/signatures verified, no temporary diagnostics retained. Full provider/installed transport acceptance remains in twelve open ledger groups across S02–S05. S06 next PENDING/unclaimed.

@@ -1,183 +1,95 @@
-# APK verification — S02 and S03
+# Manual APK test — phone to laptop
 
-Use this runbook to determine **actual** S02/S03 status after implementation. This is a test procedure, not a pass record. Owning checklist/attempt history: [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md). Ownership/session contract: [S03_OWNER_SESSION_CONTRACT](S03_OWNER_SESSION_CONTRACT.md). All eight S02/S03 ledger scenarios must have affirmative evidence before those steps become DONE.
+**Start here:** install the app on your phone, select a test folder, start the node, and open its link on your laptop. You can do this with normal Android controls and a browser. USB debugging, ADB, terminal commands and the separate test APK are not needed.
 
-## 1. Prepare safe test installations and record the exact artifact
+After basic access works, use the [S04 sharing guide](APK_VERIFICATION_S04.md) to test a file/folder link, password protection and revocation. These are instructions; **no phone test result has been recorded yet**. Results belong in the [verification ledger](DEVICE_TEST_LEDGER.md).
 
-**Use disposable installations.** S02 instrumentation rotates the app's Keystore node identity; clearing app data/uninstalling can destroy identity and credentials. Do not test against an installation whose address/access must be retained. Use synthetic files/credentials, never real user data. Do not commit raw logcat, HARs, tokens, passwords, keys, screenshots containing credentials or auth-state backups.
+## 1. Install the app
 
-Requirements:
+1. Transfer **`app-debug.apk`** to your phone, using your usual file-transfer method. The current file on the laptop is `app/build/outputs/apk/debug/app-debug.apk` (about 71.6 MiB).
+2. Open the APK from your phone's Files app or downloads. If Android asks, allow installation from that particular file/browser app, then tap **Install** and **Open**. You can turn that installation permission off afterward.
+3. If Android says the app cannot be updated, record the message. A different signing certificate may be the cause. **Do not uninstall or clear an existing installation just to get past the error:** that can remove its owner credentials and node identity. Use a disposable installation/device for a fresh-install test.
 
-- Physical Android target or running Android emulator, API 26+. Record model, Android/API and ABI. For current production/OEM lifecycle coverage, use the later S10/S22 matrices too; one emulator does not prove every device behavior.
-- ADB, JDK 17 and the repository's Gradle wrapper; installed supported desktop browser; host/target on reachable local test infrastructure.
-- For S02 TLS verification: a valid HTTPS test relay and intentionally invalid TLS endpoints. For migration: a known pre-S02/S03 APK with the **same signing certificate** as the upgrade APK. If either prerequisite is absent, record NOT RUN, not PASS.
+This guide uses the debug-signed host APK. The `app-debug-androidTest.apk` is for engineering tests; the unsigned release APK is not the file to install here. APKs are local build outputs, not attached to the GitHub source commit.
 
-From the repository root:
+Build reference for this test: runtime commit `d81496cf`, built 2026-10-07. The debug APK SHA-256 is `68ee595b17c3444d08f24df50bc8501cde7fd187cc189f9cd9577d30d610edd3`. You do not need a terminal to follow this guide; the developer can confirm the supplied file against the [artifact record](../../session/20261004_025831/s04_evidence.md).
 
-```bash
-export PATH="$HOME/Library/Android/sdk/platform-tools:$HOME/Library/Android/sdk/emulator:$PATH"
-adb devices -l
-export ANDROID_SERIAL=<serial-with-state-device>
-adb -s "$ANDROID_SERIAL" shell getprop ro.product.model
-adb -s "$ANDROID_SERIAL" shell getprop ro.build.version.sdk
-adb -s "$ANDROID_SERIAL" shell getprop ro.product.cpu.abi
-git rev-parse HEAD
-git diff --stat
-./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --console=plain
-shasum -a 256 app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+## 2. Set up a small test folder and the local owner
+
+1. In the phone's normal file manager, prepare a folder such as **CloudTest**, containing **Common/test-note.txt** and a small sample picture. Give the note recognizable, harmless text so you can compare it after downloading. Avoid valuable/private files for this test.
+2. Open **Easy Storage Cloud**. On a fresh install, **Secure this node** asks for a username and a password of at least **12 characters**. You can first try a short/blank password: setup should show an error and stay blocked. Then enter valid test credentials and tap **Establish owner**. On an older installation, **Confirm local owner** may instead ask for its existing credentials. Keep these credentials private.
+3. On **Home**, tap **Choose Folder**, select **CloudTest**, and approve Android's folder-access prompt (often **Use this folder** → **Allow**). If a folder is already selected, use **Files** → **Folder** to change it. Changing the folder stops the node; start it again afterward.
+4. Leave **Settings** → **Guest access** off for the main test. Ordinary owner access and protected share links do not require enabling it.
+
+Expected: local setup completes, storage is selected, and **Start Node** becomes available. If this is an existing install, report that fact; it does not establish the fresh-install setup check.
+
+## 3. Start the phone node
+
+1. Phone and laptop both need internet access. Initially keep the phone app open and the screen awake, so the first access test is easy to observe.
+2. Check **Settings** → **Relay endpoint**. Use the HTTPS relay address supplied for this build; tap **Update relay** only if it needs changing. The relay is the service that connects the phone to the browser.
+3. Tap **Home** → **Start Node**. The same large control reads **Node Running** afterward; tapping it again stops the node. Note any connection error.
+
+**The hosted relay and its browser must support this APK's updated protocol.** The Git push updated source, but did not deploy a live service. If the configured service is unavailable or still old, report that prerequisite; the developer must arrange a compatible service. A `localhost` or `127.0.0.1` link cannot connect your laptop to your phone in this normal manual setup.
+
+Treat the start/Connected labels as observations. Successful listing and downloading below are the useful access checks.
+
+## 4. Send the phone's link to the laptop
+
+1. Open the phone's **Shared** tab. Note the **Share code** privately; this is the node's address, not a password.
+2. Under **Invite roles**, tap **Viewer**. The app copies an invite link and opens Android's **Share App Invite** chooser. Send the message to yourself through a method you can open on the laptop.
+3. Open the full **Invite link** from the message in a fresh private/incognito browser window. Keep the phone node running.
+
+This phone action sends a **role invitation** for console access. A link to only one file/folder is created from the browser in the [S04 guide](APK_VERIFICATION_S04.md).
+
+**Record invitation behavior separately.** A working Viewer invitation should give VIEWER access without asking for the owner's password. The current browser still has invite parsing/redemption work tracked in S13; it may show **Node Locked**, a sign-in form or an invite error. Report that outcome. Entering the owner's password would test owner login, not successful Viewer redemption.
+
+### Open your own console to continue the file-access test
+
+On your own laptop, make a separate owner-console address from that message: remove the trailing **`?invite=...`** part, leaving **`https://<your-relay>/#/console/<your-share-code>`**. Keep the relay address and the entire share code unchanged. Open that address in a normal browser window.
+
+1. At **Node Locked**, enter your phone's owner username and try one wrong password. Expected: an error and no file access.
+2. Enter the correct password and click **Unlock Node Bridge**. If a second **Sign In** form appears, use the same credentials and **Connect to Node**; record that extra prompt.
+3. If **Local owner setup required** appears, finish setup on the phone, start its node, and click **Check again**.
+
+Expected: your own console opens with the **OWNER** role. Send only a scoped public link to another recipient; keep owner credentials private.
+
+## 5. Access and download the phone's files
+
+1. In the laptop console, click **Files**, open **Common**, and check that your test files appear.
+2. Click the file's **Download** icon (hover to see its label). Open the downloaded note/picture on the laptop.
+3. Compare the note's complete text, the picture and the file sizes with the originals in the phone's file manager. Record missing, empty, truncated or unreadable files as failures even if the UI said completed. A visual/size comparison is useful manual evidence; exact byte/hash checks remain engineering verification.
+
+Expected: the laptop sees the selected phone folder and can open the correct downloaded files. Next, test a recipient's scoped link using the [S04 guide](APK_VERIFICATION_S04.md).
+
+## 6. Extra manual checks
+
+Do these after the basic flow, using only the test installation/files.
+
+- **Logout:** in the laptop console use **Settings** → **General** → **Logout**, then reload its console address. It should ask for login again. With a second independent login in another browser/profile, logging out the first should leave the second usable. This checks visible session behavior; server-token and preview revocation still need engineering checks.
+- **Stop/start:** note the phone's Share code privately, stop the node with the **Node Running** control, and try a fresh file request. It should fail visibly while stopped. Start again; the Share code should be unchanged and fresh owner access should recover. Previously downloaded local files are unaffected. Old public file links may need regenerating after the listener restarts.
+- **Phone restart:** reboot/unlock the phone, reopen the app and start the node if needed. Compare the Share code and repeat listing/download. Report any misleading running label or failure; do not infer service recovery from the label alone. Only record this check if you actually rebooted.
+- **Optional local owner reset:** only on a disposable test install, use phone **Settings** → **Reset password**. First choose **Cancel**: existing access should continue. Then, if you intend to replace that test owner, confirm **Reset and revoke access**. The node should stop, local setup should return, and all old owner/role sessions and invites should fail. Set up a replacement owner locally and test new login. Stored files, selected folder and node address are intended to remain. Uninstalling/clearing data is a different, identity-losing operation.
+
+## 7. Tell us what happened
+
+Use **PASS**, **FAIL**, or **NOT TESTED** for each action. Include the phone model/Android version (phone Settings → About phone), laptop browser/version, APK filename/build date, test time, storage location (internal/USB/other), and whether both devices used the same Wi-Fi or different networks.
+
+```text
+Phone / Android:
+Laptop browser / version:
+APK / build date:
+Storage location / network / test time:
+Owner setup: PASS / FAIL / NOT TESTED (fresh install or existing owner?)
+Wrong password denied; correct owner login: ...
+Viewer invitation: ... (what screen and actual role appeared?)
+Files listed; note/picture downloaded correctly: ...
+Logout; second login unaffected: ...
+Stop/start; same Share code and access recovered: ...
+Phone reboot: ...
+Optional owner reset: ...
+Exact error or unexpected behavior:
 ```
 
-Artifacts:
+Do not include passwords, full invite/share links or session tokens. Crop screenshots to the relevant error and hide addresses/credentials. Append observed results to the [ledger](DEVICE_TEST_LEDGER.md); untested actions stay open.
 
-- Host APK: `app/build/outputs/apk/debug/app-debug.apk`.
-- Instrumentation APK: `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk`.
-- `app/build/outputs/apk/release/app-release-unsigned.apk` is **not installable as-is**. A test-signed release artifact is required for release-mode transport checks. Signing custody/production signing remains S20; do not add a debug key to production config just to run this test.
-
-Record APK hash, source revision plus uncommitted source fingerprints, signing-certificate identity, build variant and UI asset/protocol version. Root app assets are not regenerated by `assembleDebug`; S17 owns coordinated asset packaging. These tests must separately identify the APK and browser bundle being exercised. Build success is not runtime acceptance.
-
-## 2. Install APKs and prepare a local relay
-
-Unlock the target and authorize USB debugging; resolve `unauthorized`/`offline` first.
-
-```bash
-adb -s "$ANDROID_SERIAL" install -r app/build/outputs/apk/debug/app-debug.apk
-adb -s "$ANDROID_SERIAL" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s "$ANDROID_SERIAL" shell pm list instrumentation
-```
-
-The instrumentation package is normally `com.pratham.cloudstorage.test/androidx.test.runner.AndroidJUnitRunner`; use the installed listing as authority. Do not force an upgrade with a different signing key. For clean-install scenarios, uninstall/clear **only the disposable app** after preserving any test evidence required by the scenario.
-
-Terminal A, repository root:
-
-```bash
-./gradlew :relay:run --console=plain
-```
-
-Terminal B:
-
-```bash
-adb -s "$ANDROID_SERIAL" reverse tcp:8787 tcp:8787
-curl --fail http://127.0.0.1:8787/health
-```
-
-In the Android app select a disposable SAF folder containing synthetic files and set the relay URL to `http://127.0.0.1:8787`. This is the documented loopback exception, **not** production TLS proof.
-
-Serve the current browser sources rather than silently testing old packaged assets. In `ui/`:
-
-```bash
-npm run dev -- --config vite.apk-verification.config.ts
-```
-
-Use `http://127.0.0.1:4175/#/console/<node-id>` for the current UI. The dedicated test config proxies `/api`, `/node`, `/health` and `/signal` to the loopback test relay on 8787; the default Vite config does not. Confirm `curl --fail http://127.0.0.1:4175/health` and browser Network requests reach the **test relay**, not production or a Vite 404. Alternatively use a relay build whose embedded browser assets are explicitly verified as current. Record which configuration was used. No production relay is authorized by this runbook.
-
-## 3. S03-D01 — Fresh local owner gate
-
-1. Stop the disposable node. Clear only its app data (`adb -s "$ANDROID_SERIAL" shell pm clear com.pratham.cloudstorage`) or start with a fresh disposable install; re-establish relay settings/SAF selection when needed.
-2. Launch the APK from the launcher. **Expected:** blocking local-owner setup appears; browser credentials cannot create an owner. The underlying node must not serve/register before local setup.
-3. Test the native start control and a direct service-start intent before setup. The exported/service restrictions may reject the intent before the service; record that result separately from the service's owner gate. Expected: no listener or authenticated registry entry appears. Do not infer this from a visual switch alone.
-4. Establish a synthetic username and a 12+ character password locally. Expected: setup succeeds, the node can start, and a new browser owner login works.
-5. With the service now reachable, call `POST /api/auth/signup` with synthetic credentials. Expected: **403 `LOCAL_OWNER_SETUP_REQUIRED`**, no new owner/session, original owner still logs in. Do not bypass the off-before-setup gate just to expose HTTP on a fresh host.
-6. Request `GET /api/auth/status`: account exists/setup not required. Without a token, `GET /api/auth/me` must be 401. Account existence never authenticates a caller.
-7. Verify empty/short new passwords and malformed usernames fail visibly on-device. Record actual UI/service/HTTP results.
-
-## 4. S03-D02 — Sessions, roles, expiry, reset and restart
-
-Use browser Network inspector or an API client that keeps synthetic tokens private. Endpoint details are in the S03 contract. Capture response **status, role and permission names**, not token values.
-
-1. Create two independent OWNER logins and an invited VIEWER/EDITOR/MANAGER session. `GET /api/auth/me` must return each session's actual role/permissions. An anonymous request, arbitrary token, public node ID as token, wrong-node token, malformed Bearer header or conflicting session headers must be denied.
-2. Revalidate an invited token with `POST /api/auth/verify` JSON `{ "token": "<session-token>" }`. Expected: same token/role/original `expiresAt`; it must never become OWNER or receive a fresh 24-hour lifetime.
-3. Obtain a media preview token for a synthetic file. Log out only one session with `POST /api/auth/logout`. Expected: that session and its preview capability are rejected immediately on subsequent requests; the other session still works. Repeat logout: harmless success.
-4. Confirm VIEWER cannot create/list/revoke role invites; OWNER can. Create a single-use MANAGER invite, redeem concurrently from two clients: exactly one success. Expired/revoked/exhausted invites must fail. A revoked invitation cannot be redeemed again; already redeemed sessions have their own expiry (invite revoke is not account-wide logout).
-5. Verify actual expiry at the documented 24-hour boundary. Use a disposable build with a documented test clock/TTL override if necessary; record the override and revalidate the unmodified release behavior separately. Changing the device clock can affect TLS and is not independent proof of a production timer. Expected: expired sessions return 410/denial and token verification never refreshes expiry.
-6. Stop/start through UI, force-stop/relaunch (`adb -s "$ANDROID_SERIAL" shell am force-stop com.pratham.cloudstorage` then launch), restart the relay, then reboot/unlock the target. Expected: locally confirmed owner, node identity and session/invite expiry persist. Ordinary transport stop is not logout/reset; old media capabilities are cleared on service stop. Restore `adb reverse` after reboot. Force-stopped apps require explicit launch; do not demand automatic restart of a force-stopped app.
-7. Choose **Reset owner locally** from settings. Cancel once: no credentials/files/session changes. Confirm once: actual node stops, all sessions/invites/preview capabilities are denied, boot does not restart an unconfigured owner, and setup appears again. Selected folder/files/node address are retained.
-8. Establish a replacement owner locally. Expected: new login works; all old passwords, role tokens and invite codes remain denied. Attempt remote signup again: still forbidden.
-9. Upgrade a disposable legacy owner installation using a matching signed APK. Expected: local confirmation is required, existing credentials can confirm, hash upgrades, old sessions cannot authenticate. Test deliberately malformed auth storage only on a disposable/debug install; it must fail closed and the setup dialog's local-reset action must recover without a remote fallback.
-10. Race repeated start requests with confirmed reset and with stop. Expected: delayed listener/tunnel work cannot register/serve after its owner generation or start job is invalidated; no stale foreground/online state conceals the stopped node. Run API negatives during the race, not just afterward.
-11. Exercise an authentication-persistence failure with a controlled fault-injection build/harness. Expected: no successful login/logout/reset acknowledgement on failed writes; serving fails closed, shutdown still completes, explicit recovery succeeds. Do not fill a device containing user data to simulate this.
-
-If any fault-injection tooling is unavailable, keep the relevant case **NOT RUN**. JVM storage doubles are supplementary evidence, not Android disk-failure proof.
-
-## 5. S02-D01 — Keystore instrumentation from APK
-
-**This rotates the disposable app identity. Stop the node first.**
-
-```bash
-adb -s "$ANDROID_SERIAL" shell am instrument -w -r \
-  -e class com.pratham.cloudstorage.NodeIdentityInstrumentedTest \
-  com.pratham.cloudstorage.test/androidx.test.runner.AndroidJUnitRunner
-```
-
-Expected: `keystore_identity_persists_and_explicit_rotation_changes_node_address` passes, non-skipped test count is reported, repeated key loads preserve the same identity and explicit rotation changes it. `INSTRUMENTATION_CODE` alone is not enough: check the complete test result for failures/crashes/skips. This does not prove process/device restart or signed socket handshake; those are separate cases below.
-
-Equivalent source-driven command:
-
-```bash
-./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pratham.cloudstorage.NodeIdentityInstrumentedTest --console=plain
-```
-
-Record results/artifact hashes from `app/build/reports/androidTests/connected/` and `app/build/outputs/androidTest-results/connected/` when Gradle is used.
-
-## 6. S02-D02/D03 — Real signed handshake and stable reconnect
-
-1. After instrumentation, reopen the APK and establish/confirm the local owner if required. Start the node with the loopback test relay; record public node ID A without credentials.
-2. Verify the relay confirms challenge authentication before the app reports Connected. Browser owner login plus `/api/auth/me` and scoped `/api/nodes` must work. Upload/download a small synthetic file; compare local and returned SHA-256. Known S06/S07/S08 defects are failures to record, not permission to fabricate a successful transfer.
-3. Stop/start the node, force-stop/relaunch, disconnect/reconnect USB/test network, restart relay, then reboot/unlock device. Expected: same public identity A, legitimate reconnect and owner access recover; stale disconnect cleanup does not evict a newer authenticated connection. Record timings and actual requests, not only the Connected label.
-4. Interrupted pending requests must fail visibly; a fresh request must recover. Keep stream terminal/cleanup outcomes in evidence.
-
-## 7. S02-D04 — Upgrade, key loss and rotation recovery
-
-1. Install a known legacy APK on a disposable target, create a synthetic owner/folder/file, record legacy public code and file hash. Upgrade with the new **matching-signed** APK using `adb install -r`.
-2. Expected: legacy code becomes a 64-character key-derived address, owner requires S03's local confirmation as applicable, files/hash survive, anonymous registration under the old code is rejected, replacement links use the new address.
-3. Stop node and run the rotation instrumentation. Reopen/start APK; displayed, persisted and registered identities must agree. Old links must no longer reach this rotated installation.
-4. Test identity loss with a separate clean install. Expected: new local owner setup is required; key-load failure is visible and must not silently overwrite an established identity. Check that existing identity-loss/recovery warnings are honest.
-5. Do not claim cryptographic retirement of an old key merely because the current installation rotated. Any old-key retirement/replay guarantee needs an explicit adversarial test and durable protocol evidence. If absent, keep that acceptance question open.
-
-## 8. S02-D05 — Wrong-key/replay/injection tests against the APK
-
-Baseline retained verifier tests:
-
-```bash
-./gradlew :relay:test --tests '*AgentRegistrationTest' --tests '*RelaySessionAuthorizationTest' --console=plain
-```
-
-Then exercise the **running Android agent**, not just a JVM synthetic owner:
-
-1. Keep the APK connected under identity A. A second WebSocket claims A with a different signing key: it must be rejected and A must still answer valid owner requests.
-2. Reuse a previous challenge response on a fresh socket: reject replay; valid reconnect remains possible.
-3. Start a real request/download owned by A. From a second authenticated identity, inject its known request UUID as response and binary/terminal stream frames: no forged status/body/bytes/completion may reach the client.
-4. Reconnect A during pending work: a replacement connection cannot complete old-connection work; disconnect cleans owned requests/streams; a new request recovers.
-5. Record synthetic byte hashes, rejected/accepted frame counts, response statuses, bounded failure time and log classifications.
-
-**Harness prerequisite:** repository `AgentRegistrationTest.kt`/`AgentTestSupport.kt` implement the local signing/injection fixture, but a complete external running-relay/Android stream driver is not currently recorded. Adapt that fixture into a running-target harness and preserve it before executing these cases. Do not mark the APK adversarial checks PASS from the baseline JVM suite or from an unexecuted recipe. If the harness reveals a code failure, repair it; the device deferral exception does not waive assertion failures.
-
-## 9. S02-D06 — Release transport and secret-free logging
-
-1. Build `:app:assembleRelease :app:lintRelease`; inspect merged release manifest/network security configuration. Install a correctly test-signed release APK and record its signature/hash. Debug loopback testing alone is insufficient.
-2. Verify valid HTTPS relay handshake; reject remote HTTP, untrusted/expired/mismatched TLS certificates and malformed/custom endpoint/userinfo/query cases. Loopback HTTP remains supported for the embedded node/development exception. Record which invalid-certificate endpoints were used; missing endpoints mean NOT RUN.
-3. On the disposable target, clear logcat and exercise synthetic setup/login/handshake, malformed auth, request failure, preview, logout/reset, reconnect and rotation. Inspect process-filtered logcat, test relay stdout and browser console for distinctive **synthetic** credential/content markers.
-4. Expected: no passwords, raw/partial tokens, private keys, auth payloads or file bytes. Keep only redacted search results and scenario/build identity in the repository. A successful connection is not proof of TLS or log redaction.
-
-## 10. Cleanup and determine status
-
-Stop the APK node, local relay and UI dev server; remove port forwarding:
-
-```bash
-adb -s "$ANDROID_SERIAL" reverse --remove tcp:8787
-```
-
-Stop any test emulator you started. Do not delete user files or shared caches.
-
-For **each** ledger scenario append:
-
-- Scenario ID and owning issue/step; timestamp; model/API/ABI/browser version.
-- APK/test-APK hashes, signing identity, source revision/uncommitted fingerprints and browser/relay build identity.
-- Commands/manual actions; expected versus actual; counts/failure/cleanup/recovery results.
-- Redacted evidence path; any missing harness, endpoint or variant; exact next action.
-
-Status decisions:
-
-- **PASS:** scenario executed fully with evidence; no skipped assertion/subcase.
-- **FAIL:** observed defect. Reopen the owning step, repair and rerun affected checks. Do not hide it under S04 or later work.
-- **DEVICE-BLOCKED / NOT RUN:** unavailable target/prerequisite or unexecuted case. Keep owning step DEFERRED_TESTS; never call it DONE.
-- Mark S02 or S03 **DONE only after every acceptance criterion and its universal gates have affirmative evidence**, including the scenario subcases above. APK installation/build alone is not a pass. Production approval remains S25 after all other steps.
+The full [S02/S03 engineering procedure](APK_ENGINEERING_S02_S03.md) retains Keystore rotation, signed-handshake/adversarial, TLS/logging, migration, expiry, API and race/failure checks. Manual access alone does not close those checks or prove native P2P. **S02/S03 remain DEFERRED_TESTS until every acceptance check is evidenced.**

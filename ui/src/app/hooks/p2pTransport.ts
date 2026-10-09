@@ -5,6 +5,7 @@
 
 import { uuidToBytes, bytesToUuid } from '../lib/p2p/uuidUtils';
 import { encryptChunk, decryptChunk, getVaultKey, encryptFilename } from '../lib/crypto';
+import { assertVersionedUploadPath } from '../lib/upload/uploadContract';
 
 const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
 const DEFAULT_CHUNK_SIZE = isSafari ? 16348 : 65536;
@@ -398,6 +399,7 @@ export class P2PTransport {
     stream: ReadableStream<Uint8Array>,
     options: UploadStreamOptions = {},
   ): Promise<P2PResponse> {
+    assertVersionedUploadPath(path);
     if (!this.filesDc || this.filesDc.readyState !== 'open') throw new Error('Files data channel is not open');
 
     const id = crypto.randomUUID();

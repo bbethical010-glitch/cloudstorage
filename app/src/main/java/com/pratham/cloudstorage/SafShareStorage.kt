@@ -9,12 +9,12 @@ import java.util.UUID
 
 /** Exact-segment traversal inside the persisted selected SAF tree; never accepts a client document URI. */
 class SafShareStorage(private val context: Context, private val rootUri: Uri) : ShareStorage {
-    private fun resolve(path: CanonicalStoragePath): DocumentFile? {
+    internal fun resolve(path: CanonicalStoragePath): DocumentFile? {
         var doc = DocumentFile.fromTreeUri(context, rootUri) ?: return null
         for (segment in path.segments) doc = doc.listFiles().firstOrNull { it.name == segment } ?: return null
         return doc
     }
-    private fun metadata(file: DocumentFile, path: CanonicalStoragePath) = ShareStorage.Entry(file.name ?: "Storage", path.relative, file.isDirectory, file.length(), file.lastModified())
+    private fun metadata(file: DocumentFile, path: CanonicalStoragePath) = ShareStorage.Entry(file.name ?: "Storage", path.relative, file.isDirectory, file.length(), file.lastModified(), file.uri.toString())
     override fun entry(path: CanonicalStoragePath): ShareStorage.Entry? = resolve(path)?.let { metadata(it, path) }
     override fun children(path: CanonicalStoragePath): List<ShareStorage.Entry> = resolve(path)?.listFiles()?.mapNotNull { file ->
         file.name?.let { metadata(file, path.child(it)) }
@@ -27,12 +27,26 @@ class SafShareStorage(private val context: Context, private val rootUri: Uri) : 
         val temporary = directory.createFile("application/octet-stream", ".partial_share_${UUID.randomUUID()}") ?: return null
         val output = context.contentResolver.openOutputStream(temporary.uri, "w") ?: run { temporary.delete(); throw IOException("Cannot open staged share file") }
         return object : ShareStorage.PendingUpload {
+            override val identity: String get() = temporary.uri.toString()
+            private var published = false
             override val output = output
-            override fun commit(): Boolean = synchronized(directory.uri.toString().intern()) {
+            override fun input() = context.contentResolver.openInputStream(temporary.uri)
+            override fun commit(): Boolean = commit { true }
+            override fun commit(allowed: () -> Boolean): Boolean = synchronized(directory.uri.toString().intern()) {
+                if (!allowed()) throw StorageDeniedException()
                 if (directory.findFile(name) != null) return false
-                temporary.renameTo(name)
+                if (!allowed()) throw StorageDeniedException() // Lookup itself may block or lose authority.
+                if (!temporary.renameTo(name)) return false
+                published = true
+                // A post-publication denial is unknown/completed effect, never confirmed cancellation.
+                try { if (!allowed()) throw IOException("Publication requires review") }
+                catch (_: Exception) { throw IOException("Publication requires review") }
+                temporary.name == name && directory.findFile(name)?.uri == temporary.uri
             }
-            override fun abort() { runCatching { output.close() }; temporary.delete() }
+            override fun abort() {
+                runCatching { output.close() }
+                if (!published && !temporary.delete()) throw IOException("Staged cleanup unconfirmed")
+            }
         }
     }
 }

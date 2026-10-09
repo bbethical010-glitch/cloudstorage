@@ -488,7 +488,12 @@ class MainActivity : ComponentActivity() {
                     ServerService.tunnelStatusFlow
                         .collect { status ->
                             if (status == TunnelStatus.Error && isNodeRunningState.value) {
-                                Toast.makeText(this@MainActivity, "Relay Connection Error: Check Endpoint URL & Internet", Toast.LENGTH_LONG).show()
+                                val message = if (RelayDiagnostics.state.value.lastExceptionMessage == "missing_agent_challenge") {
+                                    "Relay protocol mismatch: update the relay server and retry"
+                                } else {
+                                    "Relay Connection Error: Check Endpoint URL & Internet"
+                                }
+                                Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
                             }
                             tunnelStatusState.value = status.name
                         }

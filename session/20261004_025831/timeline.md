@@ -172,3 +172,140 @@
 - `git push origin main` PASS; local HEAD and remote `refs/heads/main` matched `d81496cf72c2130dc6f149725d2a3f2b732df77a`. Required runtime publication complete; no force push or configuration/hook bypass.
 - No runtime edits followed the final passing checks. Source-set digest/debug APK hash remain as recorded. Only private untracked `__agent__/` remained after push; local APKs/caches/credentials were not published as source.
 - Updated this documentation-only delivery handoff. Next: validate/stage/commit/push the delivery record normally, verify final main identity and report S04 local implementation complete/DEFERRED_TESTS, with S05 PENDING and all ten native ledger rows open. No production approval or live deployment.
+
+## 2026-10-07T07:23:16+0530 — Manual APK guide follow-up claimed
+
+- Delivery record is published as `9634419a54a67c9c84e2bc66ad28089b85a3b12e`; task-start Git status has no tracked changes and only private untracked `__agent__/`.
+- User prefers manual phone APK → share link → laptop access. Claimed documentation-only rewrite in PROGRESS/session; same conversation/session. S02/S03/S04 remain DEFERRED_TESTS, no ACTIVE implementation row, S05 PENDING/unstarted.
+- Reviewed required records, full existing guides/ledger and actual MainActivity/TouchFirstDashboard/browser share/login controls. Phone Shared is role invitations; protected scoped links are browser Files actions. Existing App/console invite hash and GET-versus-POST redemption mismatch is already tracked in S13. Must record an invite failure honestly; owner login is separate access evidence.
+- Next: preserve full engineering recipes in separate documents, replace primary guides with manual steps and simplify ledger navigation/reporting. Check documentation links/status/whitespace and exact unchanged runtime/artifacts. No new device/browser execution, deployment, commit or push.
+
+## 2026-10-07T07:29:09+0530 — Manual guides rewritten; validation next
+
+- Replaced primary S02/S03 and S04 guide entry points with normal APK install/phone setup/start/share → laptop owner/file access and public-link password/revoke/upload steps; no ADB/developer tooling prerequisite. UI labels verified against current production source, not assumed from design docs.
+- Preserved full original procedures in `APK_ENGINEERING_S02_S03.md` and `APK_ENGINEERING_S04.md`. Existing S13 invite parse/redemption mismatch is explicit; a failed Viewer invitation and separate successful OWNER login cannot be conflated. Compatible deployed relay/browser is a manual-flow prerequisite; no live deployment performed.
+- Ledger now has manual reporting/mapping, all ten original unchecked grouped IDs, historical missing-target failures and links to full engineering subcases. Updated master/matrix/share/evidence/session pointers without changing status or claiming native acceptance.
+- Next exact checks: `python3 session/20261004_025831/verify_s04_artifacts.py`, `git diff --check`; review relocated-procedure diff/section anchors and documentation-only Git scope, then write final handoff. Runtime/source/APK unedited; no manual results received or publication performed.
+
+## 2026-10-07T07:30:46+0530 — Manual documentation checked and handed off
+
+- `python3 session/20261004_025831/verify_s04_artifacts.py` PASS: 18 workflow/evidence documents and 100 local links resolve; ordered master check/status rules hold (2 DONE, 3 DEFERRED_TESTS, 21 PENDING); source-set digest, all three APK hashes and five embedded assets unchanged. Existing app/relay/lint reports were checked for provenance, not rerun as fresh scenario evidence.
+- `git diff --no-index -- <(git show HEAD:docs/production/APK_VERIFICATION_S02_S03.md) docs/production/APK_ENGINEERING_S02_S03.md` and corresponding S04 comparison show only introductions/title/link and explicit existing S13 invite dependency. Diff exits for expected differences; no original acceptance command/subcase removed. Section fragments in the ledger reviewed against engineering headings.
+- `git diff --check` PASS; tracked full diff/new-guide scope reviewed: 12 existing Markdown files modified plus two engineering Markdown files added. No source/resource/test/build changes, new APK, device/browser execution, publication or infrastructure operation. Private `__agent__/` preserved.
+- Updated PROGRESS/session/handoff: documentation task complete locally. Next: user runs manual phone/laptop guides against compatible hosted relay/browser and sends redacted results; record observed subcases in ledger. All ten grouped target rows open, S02/S03/S04 DEFERRED_TESTS, S05 PENDING/unstarted. No production approval.
+
+## 2026-10-07T07:40:31+0530 — S05 planning/implementation authorized and claimed
+
+- User explicitly requested planning and implementing S05. Re-read required master/PROGRESS/handoff/state/timeline; inspected Git status/diff, preserving all manual-guide changes and private `__agent__/`.
+- Claimed S05 ACTIVE in master/PROGRESS/session before runtime edits; S02–S04 remain DEFERRED_TESTS, S06–S25 PENDING. Same conversation/session, main agent; no delegation/publication/deployment requested.
+- Next: inspect actual ActionQueue/resume manager/auth/transport/file-action callers and real-browser support, define storage/identity/recovery contract and reproduce byte-loss/isolation/interrupted-work failures before fixes. No S05 runtime changes or tests executed yet.
+
+## 2026-10-07T07:47:51+0530 — S05 root failures reproduced in Chrome
+
+- Actual production queue/resume/UI/auth/server callers inspected; no runtime changed. Existing metadata-only queue, unscoped replay, request-versus-transaction acknowledgement and resume metadata collision confirmed in source.
+- Added real-browser regression suite and ran `PLAYWRIGHT_CHANNEL=chrome npm run test:relay-auth -- offline-queue.spec.ts --workers=1` in ui. Final baseline 6/6 FAIL: SHA-256 equals empty body, folder File getter assignment exception/stall, cross-node/principal list, old mutation sent to new node, aborted persistence acknowledged, legacy metadata still PENDING. Prior timeout investigated/split, not called a pass.
+- Added `docs/production/S05_OFFLINE_CONTRACT.md` covering durable Blob/hash bytes, conservative session ownership/root context, receipts/preconditions/unknown outcomes, quota/reselection/legacy/cancel/two-tab/FIFO and existing S06 resumable finalization dependency. S05.1 checked; S05.2–S05.6 open.
+- Next: implement queue storage/identity primitives, scoped host offline protocol and meaningful negative/recovery tests, integrate UI/resume callers, then full applicable verification. Preserve existing docs/private work; no target pass or publication.
+
+## 2026-10-07T08:02:11+0530 — S05 partial implementation resumed
+
+- User requests continuation; same session/main agent. Required records/status/diff reviewed, manual guide/private state preserved.
+- Queue Blob/identity/transaction/receipt/recovery modules and production host offline routes/storage/receipts now exist, but remain unverified. Integrating actual host route mounting, explicit authorization declarations and relay/host CORS; strong revisions use framed metadata/content hashes/provider identity.
+- Next: production NodeOfflineRoutesTest and focused Gradle run, then scoped UI/resume integration and real-browser negatives/recovery. No current-source artifact/test pass, native execution, S06 work or publication.
+
+## 2026-10-07T08:22:05+0530 — S05 intermediate production checks
+
+- Host route/policy/root/CORS integration: nine production offline route tests pass. Full app/relay unit command passes; final XML totals pending reconciliation.
+- Fourteen real Chrome queue tests pass (exact durable/HTTP bytes, receipt recovery, identity/root isolation, review/conflict, storage denial/quota/abort, reselection, order and two-tab fallback lease).
+- Scoped WebConsole controls integrated; resume manager/native caller bound to immutable source/destination/context/transformation with bounded maintained-library SHA-256, committed metadata/leases/abort controls and no chunk-only completion claims. Nine Chrome resume tests pass; two intermediate UI builds pass.
+- New strict offline-module typecheck exposed three nullable-source/upload-ID diagnostics; fixed, rerun next. Whole-repository TS/CI remains S19. No final build/artifact, device, publication or completion claim. Next: typecheck/full browser/UI/cancel/crash coverage, provider regression review, asset/build/lint/target ledger and final evidence.
+
+## 2026-10-07T08:41:49+0530 — S05 transport and recovery review
+
+- Strict offline typecheck and all 60 Chrome tests pass. Two UI fixture locator failures retained: wrong `Files` exact accessible name, then multiple unrelated alerts; actual quota/review/replay UI assertions pass after correct selection, no runtime suppression.
+- Found offline 25 MiB generic RPC exceeds Android's 8 MiB frame cap. New relay production regression failed on pre-fix `request` envelope. Offline PUT now uses existing 64 KiB binary frames; real relay sequence/hash/header test and actual Android buffering proxy→offline byte/receipt handler pass (7 MiB + 17 bytes).
+- Eleven host offline route cases, new proxy case and full prior app/relay tests pass; SAF provider instrumented test compiles but has not executed. Hashing is bounded, pause settles stalled transforms, legacy resumes quarantined, cancellation/source-tree/provider identity checked.
+- Next: explicit local-discard regression, final browser/typecheck/build/assets/lint/artifacts, missing-target attempt and precise S05 ledger/procedures/evidence. Preserve all earlier deferrals; no native pass, completion, S06 consolidation or publication.
+
+## 2026-10-08T00:50:10+0530 — Continued validation; JVM linkage diagnostic
+
+- Same session/main agent; user continuation; Git/status/test reports inspected, manual/private state preserved.
+- Latest relay offline two-case suite passes. Host focused 15-case suite fails 3 cases with AbstractMethodError on new guarded commit overload; `javap` shows interface/DefaultImpls method exists but anonymous test provider has no generated forwarding method. Next non-incremental rebuild tests hypothesis of stale Kotlin anonymous bytecode, without weakening production checks.
+- Latest source additionally guards provider metadata/commit authority and body bounds/stream abort; earlier last-lookup authority and relay oversize failures retained. Source/UI/APK identities are not final. Next: resolve diagnostic, full checks/assets/artifacts, native ledger and final evidence. S05 ACTIVE, no S06 or publication.
+
+## 2026-10-08 — Diagnostic resolved; actual crash/capacity coverage
+
+- Non-incremental focused app rebuild passes 15/15. `javap` before/after proves stale anonymous Kotlin incremental output (missing regenerated commit delegate), fixed by rebuild without source workarounds.
+- Browser reload destroyed an unacknowledged replay realm; persisted running unit recovers once by receipt after expired crashed lease, no resend (PASS).
+- Reselection under a real 100 MiB full queue reproduced capacity bypass: accepted another 25 MiB as PENDING. Implemented same-transaction capacity check on replacements; post-fix run next. Final full checks/artifact/device ledger remain pending.
+
+## 2026-10-08 — Provider/recovery review and last cleanup regression
+
+- Full app/relay tests and Android-test compile PASS with fresh non-incremental Kotlin; strict offline typecheck and 64 Chrome tests PASS. Guarded provider mkdir/rename/delete validate current authority/source revision after blocking preparation. Stage cleanup failure stays unknown, and post-publication uncertainty never deletes a published file.
+- Unknown-length relay oversize body test passes with actual <=25 MiB frames and stream-request-abort to cleanup agent buffering.
+- New terminal-resume cleanup test FAIL: cancellation after settled transfer resurrected an old in-memory lease, so explicit terminal cleanup left one row. Status writes now preserve only the existing transactional lease and refuse to recreate explicitly discarded records. Final browser/build/artifact checks next. Native tests remain unavailable/unexecuted.
+
+## 2026-10-08T01:30:47+0530 — Relay ambiguity diagnosis and repair
+
+- User requested continuation; same session/main agent, preserved all local implementation/manual/private work. S05 ACTIVE, no additional publication or S06 authorization.
+- Final previous build checkpoint had 162 app/26 relay/65 Chrome passing checks, matching assets/APKs and signatures; real Android selected-class execution failed `No connected devices!`, no device/AVD or native pass.
+- New relay duplicate-header test failed 200 versus 400. First entry-count guard also failed; temporary sanitized diagnostic established the cause: repeated HTTP fields were combined into one comma-containing scalar value. Removed diagnostic after diagnosis.
+- Guard now rejects repeated/coalesced offline authority headers and duplicate/conflicting node selectors before envelope flattening. Focused offline relay suite PASS 4/4, including mutation methods and valid query-only/matching header-query forwarding. Full checks/provenance/docs remain next; native acceptance remains deferred, not passed.
+
+## 2026-10-08T01:40:30+0530 — S05 final local implementation checkpoint
+
+- Strict offline typecheck, full 65/65 Chrome tests (Chrome 155.0.8059.39, 27.8s) and embedded build/packaging PASS. Combined non-incremental app/relay command PASS (33s): 162 app/21 suites, 27 relay/3 suites, zero failures/errors/skips; current passing app unit output reused, relay reran after repaired ambiguity case. Host debug/release/test APKs and relay distributions/JAR built; lint 92/91 warnings/no errors.
+- Five exact source/APK/JAR assets; source digest `ec6891aa1761935d065ace7650502729814bb7c86dfc2544fa76c8783c5d6c63` over 264 files. Debug host SHA-256 `ecaef10b294b7aa7ee84f9c5ece0d9cc59128c719d39de633351c6779acc37de`; debug/test APK v2 signatures PASS. Release unsigned. Complete source/artifact/command/environment/failure/acceptance mapping in `s05_evidence.md`; historical evidence preserved.
+- Android target/AVD lists empty. Repeated selected-class connected test after final build FAIL `DeviceException: No connected devices!`, `BUILD FAILED in 12s`; zero native tests executed. No granted-tree URI exists. S05-D01 DEVICE-BLOCKED, D02 NOT RUN; ten earlier groups remain unchecked. Exact completion procedures/identity/attempt appended to DEVICE_TEST_LEDGER.
+- Source/contract/caller/test review and whitespace check pass; temporary relay diagnostic removed. Master/PROGRESS/session/evidence reconciled to S05 DEFERRED_TESTS, never DONE/approval. S06 next PENDING/unclaimed; needs explicit authorization. All new S05/manual work stays local/uncommitted; private/user data preserved, no deployment/publication.
+- Post-reconciliation read-only checker PASS: 21 documents/119 links and ordered master checkbox/status invariants (2 DONE, 4 DEFERRED_TESTS, 20 PENDING), same final runtime/artifact digest and byte parity. Relay JAR SHA-256 `a1ca0dea8f11761b5f0d37cbbd48efe8838794cca591a8dcdea697ee9b5c94cb`, 1,358,833 bytes. `git diff --check` PASS, staged diff empty; no runtime edit after verification.
+
+## 2026-10-08T02:09:04+0530 — S06 authorized and claimed
+
+- User explicitly requested starting S06 implementation after S05 local verification. Required plan/PROGRESS/session records and current Git status/diff inspected; same session/main agent, preserve all existing source/assets/tests/manual/evidence/private work.
+- Claimed S06 ACTIVE before runtime edits; S02–S05 remain DEFERRED_TESTS, S07–S25 PENDING. Added six ordered S06 subtasks in PROGRESS.
+- Next: trace duplicate resumable and legacy file/folder/archive/public/native entry points, staging/persistence/collision/overwrite/recovery, reproduce production failures, then define/implement one versioned contract. No S06 runtime pass/edit, new publication/deployment, S07 work or delegation yet.
+
+## 2026-10-09T03:23:04+0530 — S06 continuation and caller-boundary review
+
+- Same conversation/session/main agent; required workflow/session/Git records reread, existing local/manual/private work preserved. Corrected stale top-level S06-unclaimed summary; no new authorization for publication/deployment/S07.
+- Production upload disk/routes focused Gradle command PASS after wrapper connectivity recovered; Vite build and whitespace PASS. Browser failures tracked in PROGRESS: missing hash import, transformed guard ordering, old archive fixtures; latest online 4/5, final message matcher corrected pending rerun.
+- v1 journal uses stable root/generation identity, but resume still captures listener-scoped offline context; online caller prematurely emits success at last chunk and does not validate acknowledgements. Reproduction/fix/verification next.
+- Legacy route guard is temporary containment, not decommission: duplicate/old handlers and native/archive caller migration, safe overwrite/provider recovery/stale cleanup remain open. No S06 completion/artifact/native proof yet.
+
+## 2026-10-09T03:45:00+0530 — S06 v1 contract and duplicate resumable removal
+
+- Browser `UploadManager` and `ResumableUploadManager` now capture `/api/uploads/v1/context`; batch/resume requests bind stable storage identity and validate init fingerprint, chunk acknowledgement, final path/hash/byte proof and truthful progress. Added browser regressions for context ordering, wrong init identity, wrong chunk acknowledgement, verifying completion and ambiguous publication.
+- Native `RemoteNodeClient` now computes source SHA-256, initializes v1 work over the authenticated DataChannel, sends bounded 64 KiB chunks sequentially with per-chunk hashes, waits for acknowledgements and reports completion only after final proof. Android compile/focused production tests pass; no device execution.
+- Removed both duplicate in-memory resumable route registrations/session map/cleanup loop from `ServerService`. Legacy archive/folder/raw chunk paths remain explicit 410 containment while their transport adapters and stale provider/overwrite recovery remain open. Contract documented in `docs/production/S06_UPLOAD_CONTRACT.md`.
+- Verification at checkpoint: focused app tests PASS, 20 Chrome upload/resume tests PASS, strict offline typecheck PASS, `git diff --check` PASS. Full app/relay/build/artifact checks and S06 completion review remain pending.
+
+## 2026-10-09T04:05:00+0530 — S06 provider review cleanup
+
+- Added `OfflineStorage.discardStaged(identity,target)` and SAF implementation. `VerifiedUploadStore.cancel` can explicitly clean a journaled `NEEDS_REVIEW` stage only when the final destination is absent; publication uncertainty refuses cleanup, preserving published/original bytes.
+- Added real disk journal/provider regression for review-stage cleanup and the published-destination safety negative. First focused compile failed because the SAF implementation lacked the retained context/property and `DocumentFile` import; corrected, then focused store/route tests passed.
+- Browser 20-case upload/resume suite, strict offline typecheck and whitespace remain passing. Full S06 retained-mode/adapters, overwrite decision, complete build/artifact and device gates remain open.
+
+## 2026-10-09T03:52:35+0530 — S06 broad local verification and device ledger update
+
+- `npm run build:embedded` PASS; full Chrome relay-auth suite **73/73 PASS** and strict offline typecheck PASS. Full non-incremental Gradle command PASS: **175 app tests/23 suites, 27 relay tests/3 suites**, zero failures/errors/skips; debug/release/test APKs, relay build and lint (90/89 warnings, no errors).
+- `verify_s04_artifacts.py` PASS: five byte-identical UI/app/relay/APK/JAR assets, source-set digest `dc66adcc4ad17bab360e97ff102969898068662f64f70b04be6b2466bb2a1953`, debug APK `142fc93748e990757b88d4aa6a0f49477c7955e083a010c95046f8997492d1e3`, test APK `4ac4dd381bbfe38973cc8bf5b6c88ed94a8e5bc989a493b170733e62058da7d9`; release remains unsigned. `git diff --check` PASS.
+- Current target attempt recorded in `DEVICE_TEST_LEDGER.md`: `adb devices -l` empty, `emulator -list-avds` unavailable (`command not found`), and `./gradlew :app:connectedDebugAndroidTest --console=plain` failed `DeviceException: No connected devices!` in 31s with zero native tests. Added S06-D01/D02 device-blocked/not-run rows. Local gates do not close S06.
+
+## 2026-10-09T04:20:00+0530 — S06 retained transport containment
+
+- Source review found exposed browser stream helpers and Android relay/WebRTC stream proxies whose default upload path still referenced legacy archive. Added `LocalForwardingPolicy.requireUploadContract` plus browser-side guards. Legacy raw/archive/folder/resumable paths now fail before temporary buffering; relay emits bounded 410 response and WebRTC emits a binary upload error packet.
+- Added `LocalForwardingPolicyTest` coverage for all legacy paths and v1 context allowance. Focused Android forwarding tests, UI build/typecheck and `git diff --check` pass after one compile correction. Generic stream APIs remain only as compatibility surfaces; no current production caller publishes through them.
+- Added exact [APK_ENGINEERING_S06](../../docs/production/APK_ENGINEERING_S06.md) procedure and linked the device ledger. S06 remains ACTIVE: full rerun after this source change, native/SAF execution and any adapter scope decision remain open; occupied destinations are the documented safe conflict behavior because no overwrite command is exposed.
+
+## 2026-10-09T16:00:46+0530 — S06 full local gate after browser guard
+
+- Full Chrome suite **74/74 PASS**, strict offline typecheck and embedded packaging PASS. Full non-incremental app/relay tests and release checks: **176 app tests/23 suites, 27 relay tests/3 suites**, zero failures/errors/skips; debug/release/test APKs, relay build, lint (90/89 warnings) and five-way asset parity PASS.
+- Artifact checker source digest `28f5789e0710358a798bbebb4189fcb8722179a3f8c56d43c97f6c39f7156f9f`; debug APK `daf2a79e91c4779d49fdc62ca8a39e98f01f88e31c6de50f300bd2c397c8d9c8`; release `791608ff6baa949101e5baa6246d542b04a57d7c5e17c499c237a5890026b681` unsigned; test APK and relay JAR hashes are in PROGRESS.
+- S06-D01/D02 remain device-blocked/not run: no adb device, emulator command unavailable, connected test zero native executions. Legacy stream surfaces are guarded before buffering; current v1 callers and all local gates are verified. S06 remains ACTIVE pending device/SAF/P2P evidence and any future v1 adapter scope decision.
+
+## 2026-10-09T17:43:11+0530 — Relay startup incident traced
+
+- User reported that the newly installed APK loaded smoothly but showed `Relay Connection Error: Check Endpoint URL & Internet` when starting the node.
+- The configured Render endpoint passed `GET /health` and `GET /api/relay/status` with HTTP 200. A live WebSocket to `/agent/connect?nodeId=<64-hex-id>` opened but closed after approximately 20 seconds without an `agent_challenge`, proving that the deployed relay was stale/incompatible with the authenticated S02 Android client rather than an endpoint or device-internet failure.
+- Added client-side protocol-mismatch diagnostics and a specific UI message, bumped the APK to version `1.11`/code `11`, and documented the relay WebSocket smoke requirement. The current relay and APK source must be pushed/deployed together; native device acceptance remains unexecuted.

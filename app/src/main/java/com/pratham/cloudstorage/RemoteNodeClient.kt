@@ -17,6 +17,7 @@ import org.webrtc.*
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
+import java.security.MessageDigest
 import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -83,6 +84,8 @@ class RemoteNodeClient(
 
     // Tracking pending requests and their binary streams
     private val pendingRequests = ConcurrentHashMap<String, String>() // reqId -> type ("files", "download")
+    private data class AwaitedResponse(val status: Int, val body: ByteArray)
+    private val pendingResponseWaiters = ConcurrentHashMap<String, CompletableDeferred<AwaitedResponse>>()
     private val activeStreams = ConcurrentHashMap<String, FileOutputStream>()
     private val streamFiles = ConcurrentHashMap<String, File>()
     private val accumulatedBytes = ConcurrentHashMap<String, Long>()
@@ -338,6 +341,31 @@ class RemoteNodeClient(
         dc.send(DataChannel.Buffer(buf, false))
     }
 
+    private suspend fun requestAwait(
+        path: String,
+        method: String,
+        type: String,
+        headers: Map<String, String> = emptyMap(),
+        bodyBase64: String? = null
+    ): AwaitedResponse {
+        val dc = dataChannel ?: throw java.io.IOException("Data channel is not open")
+        if (dc.state() != DataChannel.State.OPEN) throw java.io.IOException("Data channel is not open")
+        while (dc.bufferedAmount() > 512 * 1024) {
+            delay(50)
+            if (dataChannel?.state() != DataChannel.State.OPEN) throw java.io.IOException("Connection lost during upload")
+        }
+        val requestId = UUID.randomUUID().toString()
+        val waiter = CompletableDeferred<AwaitedResponse>()
+        pendingResponseWaiters[requestId] = waiter
+        try {
+            sendRequest(path, method, type, headers, bodyBase64, requestId)
+            return withTimeout(120_000L) { waiter.await() }
+        } finally {
+            pendingResponseWaiters.remove(requestId)
+            pendingRequests.remove(requestId)
+        }
+    }
+
     private fun handleTextResponse(json: String) {
         try {
             val msg = gson.fromJson(json, Map::class.java) as? Map<*, *> ?: return
@@ -353,6 +381,12 @@ class RemoteNodeClient(
             when (type) {
                 "res" -> {
                     val reqType = pendingRequests.remove(id)
+                    val waiter = pendingResponseWaiters.remove(id)
+                    if (waiter != null) {
+                        val body = (msg["body"] as? String)?.let { encoded -> runCatching { Base64.getDecoder().decode(encoded) }.getOrNull() } ?: ByteArray(0)
+                        waiter.complete(AwaitedResponse(status, body))
+                        return
+                    }
 
                     // --- Auth response handling ---
                     if (reqType == "auth") {
@@ -648,87 +682,92 @@ class RemoteNodeClient(
 
     fun uploadFile(uri: android.net.Uri, fileName: String, targetPath: String = "", context: android.content.Context) {
         val cr = context.contentResolver
-        val fileDescriptor = cr.openFileDescriptor(uri, "r") ?: return
+        val transferId = UUID.randomUUID().toString()
+        val fileDescriptor = try { cr.openFileDescriptor(uri, "r") ?: throw java.io.IOException("Source file unavailable") }
+        catch (error: Exception) {
+            uploadListener?.onUploadFailed(transferId, error.message ?: "Source file unavailable")
+            return
+        }
         val totalSize = fileDescriptor.statSize
-        val chunkSize = 64 * 1024L // 64KB chunks to safely fit inside WebRTC message size limits
-        val totalChunks = kotlin.math.ceil(totalSize.toDouble() / chunkSize).toInt()
-        
-        val transferId = "${fileName}_${totalSize}"
+        fileDescriptor.close()
+        if (totalSize < 0L) {
+            uploadListener?.onUploadFailed(transferId, "Source size is unavailable")
+            return
+        }
+        val chunkSize = 64 * 1024L // Keep JSON/Base64 DataChannel requests below Android frame limits.
+        val totalChunks = maxOf(1, kotlin.math.ceil(totalSize.toDouble() / chunkSize).toInt())
         uploadListener?.onUploadStarted(transferId, fileName, totalSize)
         
         scope.launch {
             try {
-                java.io.FileInputStream(fileDescriptor.fileDescriptor).use { fis ->
-                    val buffer = ByteArray(chunkSize.toInt())
-                    var chunkIndex = 0
-                    var totalSent = 0L
-                    
-                    while (chunkIndex < totalChunks) {
-                        if (cancelledUploads.contains(transferId)) {
-                            uploadListener?.onUploadFailed(transferId, "Cancelled by user")
-                            cancelledUploads.remove(transferId)
-                            return@launch
-                        }
+                val contextResponse = requestAwait("/api/uploads/v1/context", "GET", "upload_context")
+                if (contextResponse.status !in 200..299) throw java.io.IOException("Upload context rejected with status ${contextResponse.status}")
+                val contextBody = gson.fromJson(String(contextResponse.body, Charsets.UTF_8), Map::class.java) as? Map<*, *>
+                    ?: throw java.io.IOException("Upload context was malformed")
+                val permissions = (contextBody["permissions"] as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+                val storageId = contextBody["storageId"] as? String
+                val expiresAt = (contextBody["expiresAt"] as? Double)?.toLong()
+                if ((contextBody["version"] as? Double)?.toInt() != 1 || storageId.isNullOrBlank() || !permissions.contains("UPLOAD") ||
+                    expiresAt == null || expiresAt <= System.currentTimeMillis()) throw java.io.IOException("Upload context was invalid")
 
-                        // Check if data channel is open
-                        val dc = dataChannel
-                        if (dc == null || dc.state() != DataChannel.State.OPEN) {
-                            uploadListener?.onUploadFailed(transferId, "Connection lost")
-                            return@launch
+                val canonicalDestination = CanonicalStoragePath.parse(targetPath).child(fileName).relative
+                val sourceSha = MessageDigest.getInstance("SHA-256")
+                cr.openInputStream(uri)?.use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) { val count = input.read(buffer); if (count < 0) break; sourceSha.update(buffer, 0, count) }
+                } ?: throw java.io.IOException("Source file unavailable")
+                val sourceHash = sourceSha.digest().joinToString("") { "%02x".format(it) }
+                val fingerprint = offlineHash(gson.toJson(mapOf("path" to canonicalDestination, "size" to totalSize, "sha256" to sourceHash)).toByteArray())
+                val requestHeaders = mapOf("X-Storage-Context" to storageId)
+                val initBody = gson.toJson(mapOf("version" to 1, "filename" to fileName, "targetPath" to CanonicalStoragePath.parse(targetPath).relative,
+                    "totalSize" to totalSize, "totalChunks" to totalChunks, "chunkSize" to chunkSize, "sha256" to sourceHash, "fingerprint" to fingerprint))
+                val init = requestAwait("/api/uploads/v1/init", "POST", "upload_init", requestHeaders + ("Content-Type" to "application/json"),
+                    Base64.getEncoder().encodeToString(initBody.toByteArray(Charsets.UTF_8)))
+                if (init.status !in 200..299) throw java.io.IOException("Upload initialization rejected with status ${init.status}")
+                val initBodyMap = gson.fromJson(String(init.body, Charsets.UTF_8), Map::class.java) as? Map<*, *>
+                    ?: throw java.io.IOException("Upload initialization was malformed")
+                val uploadId = initBodyMap["uploadId"] as? String
+                if (uploadId == null || !uploadId.matches(Regex("[a-f0-9]{64}")) || initBodyMap["fingerprint"] as? String != fingerprint) throw java.io.IOException("Upload identity was not verified")
+
+                cr.openInputStream(uri)?.use { input ->
+                    val buffer = ByteArray(chunkSize.toInt())
+                    var totalSent = 0L
+                    for (chunkIndex in 0 until totalChunks) {
+                        if (cancelledUploads.remove(transferId)) throw CancellationException("Cancelled by user")
+                        val expected = if (totalSize == 0L) 0 else minOf(chunkSize, totalSize - totalSent).toInt()
+                        var filled = 0
+                        while (filled < expected) {
+                            val count = input.read(buffer, filled, expected - filled)
+                            if (count < 0) throw java.io.IOException("Source changed during upload")
+                            filled += count
                         }
-                        
-                        // Wait if buffer is full (backpressure)
-                        while (dc.bufferedAmount() > 512 * 1024) {
-                            kotlinx.coroutines.delay(50)
-                            if (dataChannel == null || dataChannel!!.state() != DataChannel.State.OPEN) {
-                                uploadListener?.onUploadFailed(transferId, "Connection lost")
-                                return@launch
-                            }
-                            if (cancelledUploads.contains(transferId)) {
-                                uploadListener?.onUploadFailed(transferId, "Cancelled by user")
-                                cancelledUploads.remove(transferId)
-                                return@launch
-                            }
-                        }
-                        
-                        val bytesRead = fis.read(buffer)
-                        if (bytesRead <= 0) break
-                        
-                        val actualBytes = if (bytesRead == buffer.size) buffer else buffer.copyOf(bytesRead)
-                        val bodyB64 = Base64.getEncoder().encodeToString(actualBytes)
-                        
-                        val query = "filename=${android.net.Uri.encode(fileName)}&chunkIndex=$chunkIndex&totalChunks=$totalChunks&totalSize=$totalSize&chunkSize=$chunkSize" +
-                                if (targetPath.isNotBlank()) "&path=${android.net.Uri.encode(targetPath)}" else ""
-                        
-                        sendRequest(
-                            path = "/api/upload_chunk?$query",
-                            method = "POST",
-                            type = "upload_chunk",
-                            headers = mapOf("Content-Type" to "application/octet-stream"),
-                            bodyBase64 = bodyB64
-                        )
-                        
-                        totalSent += bytesRead
+                        val actualBytes = buffer.copyOf(expected)
+                        val chunkHash = MessageDigest.getInstance("SHA-256").digest(actualBytes).joinToString("") { "%02x".format(it) }
+                        val response = requestAwait("/api/uploads/v1/$uploadId/chunk?chunkIndex=$chunkIndex", "PUT", "upload_chunk",
+                            requestHeaders + mapOf("Content-Type" to "application/octet-stream", "X-Chunk-Sha256" to chunkHash),
+                            Base64.getEncoder().encodeToString(actualBytes))
+                        if (response.status !in 200..299) throw java.io.IOException("Chunk $chunkIndex outcome was unconfirmed (HTTP ${response.status})")
+                        val acknowledgement = gson.fromJson(String(response.body, Charsets.UTF_8), Map::class.java) as? Map<*, *>
+                        if ((acknowledgement?.get("chunkIndex") as? Double)?.toInt() != chunkIndex) throw java.io.IOException("Chunk acknowledgement was mismatched")
+                        totalSent += expected
                         uploadListener?.onUploadProgress(transferId, totalSent)
-                        chunkIndex++
                     }
-                }
-                
-                // Call complete endpoint and register callback expectation
-                val completeQuery = "filename=${android.net.Uri.encode(fileName)}&totalSize=$totalSize" +
-                                if (targetPath.isNotBlank()) "&path=${android.net.Uri.encode(targetPath)}" else ""
-                val reqId = UUID.randomUUID().toString()
-                sendRequest(
-                    path = "/api/upload_complete?$completeQuery",
-                    method = "POST",
-                    type = "upload_complete:$transferId",
-                    requestId = reqId
-                )
+                } ?: throw java.io.IOException("Source file unavailable")
+
+                val complete = requestAwait("/api/uploads/v1/$uploadId/complete", "POST", "upload_complete", requestHeaders)
+                if (complete.status !in 200..299) throw java.io.IOException("Upload finalization was unconfirmed (HTTP ${complete.status})")
+                val proof = gson.fromJson(String(complete.body, Charsets.UTF_8), Map::class.java) as? Map<*, *>
+                    ?: throw java.io.IOException("Upload final proof was malformed")
+                val proofBytes = (proof["bytesWritten"] as? Double)?.toLong()
+                if (proof["state"] != "COMPLETED" || proof["fingerprint"] != fingerprint || proof["path"] != canonicalDestination ||
+                    proof["sha256"] != sourceHash || proofBytes != totalSize) throw java.io.IOException("Upload final-file proof was invalid")
+                uploadListener?.onUploadCompleted(transferId)
             } catch (e: Exception) {
-                Log.e(TAG, "Upload failed", e)
-                uploadListener?.onUploadFailed(transferId, e.message ?: "Upload failed")
-            } finally {
-                fileDescriptor.close()
+                if (e is CancellationException) uploadListener?.onUploadFailed(transferId, "Cancelled by user")
+                else {
+                    Log.e(TAG, "Upload failed", e)
+                    uploadListener?.onUploadFailed(transferId, e.message ?: "Upload failed")
+                }
             }
         }
     }

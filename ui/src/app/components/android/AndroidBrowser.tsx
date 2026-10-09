@@ -33,8 +33,8 @@ import { androidBridge } from "../../bridge";
 import { getVaultKey, encryptChunk } from '../../lib/crypto';
 import { FileNode } from "../web/console/types";
 import { FileListMobile } from "../shared/FileListMobile";
-import { consoleFetch } from "../../lib/apiUtils";
 import ResumableUploadManager from "../../lib/upload/ResumableUploadManager";
+import { sha256 } from '../../lib/offline/OfflineContext';
 
 export function formatSize(bytes: number) {
   if (bytes === 0) return "0 B";
@@ -103,6 +103,9 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const resumableControllerRef = useRef<any | null>(null);
+  const nodeIdRef = useRef('');
+  nodeIdRef.current = appState?.node?.shareCode?.toUpperCase() ?? '';
+  useEffect(() => () => resumableControllerRef.current?.dispose?.(), []);
 
   const isOnline = appState?.node?.isRunning ?? false;
 
@@ -144,99 +147,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
     fileInputRef.current?.click();
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const token = sessionStorage.getItem("cloud_storage_android_token") || '';
-    const CHUNK_SIZE = 5 * 1024 * 1024;
-    const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
-
-    setUploadProgress({ fileName: `Uploading ${file.name}...`, progress: 0 });
-
-    try {
-      for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
-        const start = chunkIndex * CHUNK_SIZE;
-        const end = Math.min(start + CHUNK_SIZE, file.size);
-        const chunkSlice = file.slice(start, end);
-        let chunkData: Blob | Uint8Array = chunkSlice;
-
-        if (currentPath && currentPath.includes('SecureVault')) {
-          const key = await getVaultKey();
-          if (key) {
-            const buffer = await chunkSlice.arrayBuffer();
-            chunkData = await encryptChunk(key, new Uint8Array(buffer));
-          }
-        }
-
-        await new Promise<void>((resolve, reject) => {
-          const xhr = new XMLHttpRequest();
-          const uploadQuery = buildEncodedUploadChunkQuery({
-            filename: file.name,
-            chunkIndex,
-            totalChunks,
-            totalSize: file.size,
-            path: currentPath || undefined,
-          });
-          const uploadUrl = `http://127.0.0.1:8080/api/upload_chunk?${uploadQuery}`;
-          xhr.open("POST", uploadUrl);
-          xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-          xhr.setRequestHeader('Content-Type', 'application/octet-stream');
-
-          xhr.upload.addEventListener('progress', (event) => {
-            if (event.lengthComputable) {
-              const totalUploaded = (chunkIndex * CHUNK_SIZE) + event.loaded;
-              setUploadProgress(prev => prev ? { ...prev, progress: Math.round((totalUploaded / file.size) * 100) } : null);
-            }
-          });
-
-          xhr.onload = () => {
-            let payload: any = {};
-            try {
-              payload = JSON.parse(xhr.responseText || "{}");
-            } catch {
-              payload = {};
-            }
-
-            if (xhr.status === 200 && payload.success !== false) {
-              resolve();
-            } else {
-              reject(new Error(payload.error || `Server error ${xhr.status}`));
-            }
-          };
-          xhr.onerror = () => reject(new Error('Network error'));
-          xhr.send(chunkData);
-        });
-      }
-
-      const completeParams = new URLSearchParams({ filename: file.name });
-      if (currentPath) completeParams.set("path", currentPath);
-      const completeRes = await consoleFetch(`http://127.0.0.1:8080/api/upload_complete?${completeParams.toString()}`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      });
-
-      if (!completeRes.ok) {
-        throw new Error(`Finalize failed (${completeRes.status})`);
-      }
-
-      setUploadProgress(null);
-      // toast.success(`Uploaded: ${file.name}`);
-      const appSet = JSON.parse(localStorage.getItem('appSettings') || '{}');
-      if (appSet.notifications !== 'None') {
-        androidBridge.showNotification("Upload Complete", file.name);
-      }
-      refetch();
-    } catch (err: any) {
-      setUploadProgress(null);
-      toast.error(`Upload failed: ${err.message}`);
-    }
-
-    // Reset input
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  };
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => handleFileChange2(e);
 
   const handleCreateFolderClick = () => {
     setIsFabOpen(false);
@@ -280,53 +191,60 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
     androidBridge.selectFolder();
   };
 
-  // New resumable upload handler (large files >10MB)
+  // All native browser uploads use the versioned verified upload contract.
   const handleFileChange2 = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+      if (resumableControllerRef.current?.state === 'uploading') {
+        toast.error('Pause or cancel the current transfer before starting another.');
+        return;
+      }
+      const preparation = new AbortController();
+      const pendingController = { state: 'uploading', pause: () => preparation.abort(), dispose: () => preparation.abort() };
+      try {
+        resumableControllerRef.current?.dispose?.();
+        resumableControllerRef.current = pendingController;
+        const isVault = currentPath?.includes('SecureVault');
+        const key = isVault ? await getVaultKey() : null;
+        if (isVault && !key) throw new Error('Vault is locked. No plaintext upload was started.');
+        const transformationId = key ? `legacy-aesgcm-chunk-v1:${await sha256(new Blob([await crypto.subtle.exportKey('raw', key)]))}` : 'identity-v1';
+        const manager = new ResumableUploadManager({
+          baseUrl: window.Android ? 'http://127.0.0.1:8080' : location.origin,
+          getHeaders: () => ({ 'X-Node-Id': nodeIdRef.current, Authorization: `Bearer ${sessionStorage.getItem('cloud_storage_android_token') || sessionStorage.getItem('node_session_token') || ''}` }),
+          transformationId, chunkOverhead: key ? 28 : 0,
+          signal: preparation.signal,
+          assertSourceCurrent: async () => { if (key && await getVaultKey() !== key) throw new Error('Vault key changed. Remaining chunks were stopped.'); },
+        });
+        setUploadProgress({ fileName: `Uploading ${file.name}...`, progress: 0, state: 'uploading' });
 
-    const LARGE_THRESHOLD = 10 * 1024 * 1024; // 10MB
+        const controller = await manager.upload(file, currentPath || '', {
+          onProgress: (percent: number) => {
+            setUploadProgress((prev: any) => ({ ...(prev || {}), fileName: `Uploading ${file.name}...`, progress: percent, state: 'uploading' }));
+          },
+          onState: (state) => {
+            setUploadProgress((prev: any) => ({ ...(prev || {}), state }));
+            if (state === 'completed') {
+              setUploadProgress(null);
+              refetch();
+              const appSet = JSON.parse(localStorage.getItem('appSettings') || '{}');
+              if (appSet.notifications !== 'None') androidBridge.showNotification('Upload Complete', file.name);
+            }
+          },
+          onPaused: () => {
+            setUploadProgress((prev: any) => ({ ...(prev || {}), state: 'paused' }));
+          },
+          onError: message => { setUploadProgress((prev: any) => ({ ...(prev || {}), error: message })); toast.error(message); },
+          onNotice: message => toast(message),
+        }, key ? async chunk => encryptChunk(key, new Uint8Array(await chunk.arrayBuffer())) : undefined);
 
-    if (file.size > LARGE_THRESHOLD) {
-      const manager = new ResumableUploadManager();
-      setUploadProgress({ fileName: `Uploading ${file.name}...`, progress: 0, state: 'uploading' });
-
-      const controller = await manager.upload(file, currentPath || '', {
-        onProgress: (percent: number) => {
-          setUploadProgress((prev: any) => ({ ...(prev || {}), fileName: `Uploading ${file.name}...`, progress: percent, state: 'uploading' }));
-        },
-        onState: (state) => {
-          setUploadProgress((prev: any) => ({ ...(prev || {}), state }));
-          if (state === 'completed') {
-            setUploadProgress(null);
-            refetch();
-            const appSet = JSON.parse(localStorage.getItem('appSettings') || '{}');
-            if (appSet.notifications !== 'None') androidBridge.showNotification('Upload Complete', file.name);
-          }
-        },
-        onPaused: () => {
-          setUploadProgress((prev: any) => ({ ...(prev || {}), state: 'paused' }));
-        }
-      }, async (chunk: Blob) => {
-        if (currentPath && currentPath.includes('SecureVault')) {
-          const key = await getVaultKey();
-          if (key) {
-            const buffer = await chunk.arrayBuffer();
-            return await encryptChunk(key, new Uint8Array(buffer));
-          }
-        }
-        return chunk;
-      });
-
-      resumableControllerRef.current = controller;
-
-      if (fileInputRef.current) fileInputRef.current.value = "";
-      return;
-    }
-
-    // Fallback to existing small-file uploader
-    // Reuse existing handler to avoid duplication
-    return handleFileChange(e as any);
+        resumableControllerRef.current = controller;
+        if (fileInputRef.current) fileInputRef.current.value = "";
+      } catch (error) {
+        preparation.abort();
+        if (resumableControllerRef.current === pendingController) resumableControllerRef.current = null;
+        toast.error(error instanceof Error ? error.message : 'Upload could not be started.');
+        setUploadProgress(null);
+      }
   };
 
   const pathParts = currentPath ? currentPath.split('/') : [];
@@ -537,14 +455,13 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
               />
             </div>
             <div className="mt-3 flex gap-2 justify-end">
-              {uploadProgress.state === 'paused' && (
+              {uploadProgress.error && <p role="alert" className="text-xs text-destructive">{uploadProgress.error}</p>}
+              {uploadProgress.state === 'uploading' && <Button size="sm" onClick={() => resumableControllerRef.current?.pause?.()}>Pause</Button>}
+              {['paused', 'failed', 'unconfirmed'].includes(uploadProgress.state) && (
                 <>
-                  <Button size="sm" onClick={() => { resumableControllerRef.current?.resume?.(); setUploadProgress((p: any) => ({ ...(p || {}), state: 'uploading' })); }}>Resume</Button>
-                  <Button variant="ghost" size="sm" onClick={async () => { await resumableControllerRef.current?.cancel?.(); setUploadProgress(null); }}>Cancel</Button>
+                  <Button size="sm" onClick={() => { void resumableControllerRef.current?.resume?.(); }}>Check / resume</Button>
+                  <Button variant="ghost" size="sm" onClick={async () => { try { await resumableControllerRef.current?.cancel?.(); setUploadProgress(null); } catch (error) { toast.error(String(error)); } }}>Cancel</Button>
                 </>
-              )}
-              {uploadProgress.state === 'failed' && (
-                <Button size="sm" onClick={() => { resumableControllerRef.current?.resume?.(); setUploadProgress((p: any) => ({ ...(p || {}), state: 'uploading' })); }}>Retry</Button>
               )}
             </div>
           </motion.div>

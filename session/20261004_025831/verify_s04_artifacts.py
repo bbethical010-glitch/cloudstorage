@@ -1,4 +1,4 @@
-"""Read-only S04 evidence checks; run from the repository root after building."""
+"""Read-only S04/S05 evidence checks; run from the repository root after building."""
 
 from collections import Counter
 import hashlib
@@ -62,6 +62,7 @@ for artifact in (
     "app/build/outputs/apk/debug/app-debug.apk",
     "app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk",
     "app/build/outputs/apk/release/app-release-unsigned.apk",
+    "relay/build/libs/relay.jar",
 ):
     data = (ROOT / artifact).read_bytes()
     print(f"SHA256 {digest(data)}  {artifact} ({len(data)} bytes)")
@@ -69,7 +70,7 @@ for artifact in (
 source_paths = set()
 for directory in ("app/src", "relay/src", "ui/src", "ui/tests"):
     source_paths.update(path for path in (ROOT / directory).rglob("*") if path.is_file() and path.name != ".DS_Store")
-for name in ("build.gradle.kts", "settings.gradle.kts", "gradle.properties", "app/build.gradle.kts", "relay/build.gradle.kts", "ui/package.json", "ui/package-lock.json", "ui/playwright.relay-auth.config.ts", "ui/vite.apk-verification.config.ts"):
+for name in ("build.gradle.kts", "settings.gradle.kts", "gradle.properties", "app/build.gradle.kts", "relay/build.gradle.kts", "ui/package.json", "ui/package-lock.json", "ui/playwright.relay-auth.config.ts", "ui/vite.apk-verification.config.ts", "ui/tsconfig.offline.json", "ui/scripts/package-embedded.mjs"):
     source_paths.add(ROOT / name)
 source_hash = hashlib.sha256()
 for path in sorted(source_paths):

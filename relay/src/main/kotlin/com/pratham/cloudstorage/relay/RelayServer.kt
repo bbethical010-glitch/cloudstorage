@@ -43,6 +43,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 
@@ -108,6 +110,8 @@ internal fun Application.relayModule(
         allowHeader("X-Node-Id")
         allowHeader("X-Session-Token")
         allowHeader("X-Share-Access")
+        allowHeader("X-Storage-Context")
+        allowHeader("X-Offline-Fingerprint")
         allowHeader("X-Target-Path")
         allowHeader("X-Batch-Id")
         allowHeader("X-Archive-Name")
@@ -733,20 +737,25 @@ private class SignalingRegistry {
     suspend fun forwardStreamingEnvelope(
         agent: AgentConnection,
         request: RelayEnvelope,
-        bodyChannel: ByteReadChannel
+        bodyChannel: ByteReadChannel,
+        maxBytes: Long? = null
     ): RelayEnvelope? {
         val requestId = request.requestId ?: return null
         val deferred = CompletableDeferred<RelayEnvelope>()
         pendingResponses[requestId] = PendingResponse(agent, deferred)
 
+        var ended = false
         return try {
             agent.sendEnvelope(request)
             val buffer = ByteArray(64 * 1024)
             var seqNum = 0
+            var forwardedBytes = 0L
             while (true) {
                 val bytesRead = bodyChannel.readAvailable(buffer, 0, buffer.size)
                 if (bytesRead == -1) break
                 if (bytesRead > 0) {
+                    forwardedBytes += bytesRead
+                    if (maxBytes != null && forwardedBytes > maxBytes) throw OfflineRelayBodyLimit()
                     val packet = ByteArray(21 + bytesRead)
                     val bb = java.nio.ByteBuffer.wrap(packet)
                     val parsedUuid = try { java.util.UUID.fromString(requestId) } catch (e: Exception) { java.util.UUID.randomUUID() }
@@ -759,7 +768,13 @@ private class SignalingRegistry {
                 }
             }
             agent.sendEnvelope(RelayEnvelope(type = "stream-request-end", requestId = requestId))
+            ended = true
             withTimeoutOrNull(20 * 60_000) { deferred.await() }
+        } catch (error: Throwable) {
+            if (!ended && maxBytes != null) withContext(NonCancellable) {
+                withTimeoutOrNull(2_000) { runCatching { agent.sendEnvelope(RelayEnvelope(type = "stream-request-abort", requestId = requestId)) } }
+            }
+            throw error
         } finally {
             pendingResponses.remove(requestId)
         }
@@ -939,10 +954,23 @@ private data class RelayEnvelope(
     val error: String? = null,
     val isStreaming: Boolean? = null  // Flag for streaming responses
 )
+private class OfflineRelayBodyLimit : Exception()
 
 private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
     registry: SignalingRegistry
 ) {
+    if (request.path().startsWith("/api/offline/")) {
+        // These selectors are scalar, including when HTTP combines repeated fields with commas.
+        val ambiguousHeaders = listOf("X-Storage-Context", "X-Offline-Fingerprint", "Authorization", "X-Session-Token", "X-Node-Id")
+            .any { name -> request.headers.getAll(name).orEmpty().let { values -> values.size > 1 || values.any { ',' in it } } }
+        val nodes = request.headers.getAll("X-Node-Id").orEmpty() + request.queryParameters.getAll("nodeId").orEmpty()
+        val ambiguousNode = request.queryParameters.getAll("nodeId").orEmpty().size > 1 ||
+            nodes.map { it.trim().uppercase(Locale.ROOT) }.distinct().size > 1
+        if (ambiguousHeaders || ambiguousNode) {
+            respondJson(mapOf("error" to "AMBIGUOUS_OFFLINE_AUTHORITY"), HttpStatusCode.BadRequest)
+            return
+        }
+    }
     val nodeId = request.headers["X-Node-Id"]
         ?.trim()
         ?.uppercase()
@@ -1013,11 +1041,16 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
     )
 
     // Determine if this request/response should use streaming
-    val isStreamingUpload = request.path().matches(Regex(".*/(upload_chunk|upload/archive|upload/archive/chunk).*", RegexOption.IGNORE_CASE))
+    val isOfflineFile = request.httpMethod == HttpMethod.Put && request.path().matches(Regex("^/api/offline/actions/[A-Za-z0-9_-]{1,128}/file$"))
+    val offlineMax = 25L * 1024 * 1024
+    if (isOfflineFile && (request.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: 0) > offlineMax) {
+        respondJson(mapOf("error" to "OFFLINE_BODY_TOO_LARGE"), HttpStatusCode.PayloadTooLarge); return
+    }
+    val isStreamingUpload = isOfflineFile || request.path().matches(Regex(".*/(upload_chunk|upload/archive|upload/archive/chunk).*", RegexOption.IGNORE_CASE))
     val isLargeDownload = request.path().matches(Regex(".*/(download|download_folder|download_bulk|file-content|stream).*", RegexOption.IGNORE_CASE))
     val shouldStream = isLargeDownload || isStreamingUpload
 
-    val relayResponse = if (isStreamingUpload) {
+    val relayResponse = try { if (isStreamingUpload) {
         // Upload streaming (already implemented)
         registry.forwardStreamingEnvelope(
             agent,
@@ -1025,7 +1058,7 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
                 type = "stream-request-start",
                 contentLength = request.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: -1L
             ),
-            receiveChannel()
+            receiveChannel(), maxBytes = if (isOfflineFile) offlineMax else null
         )
     } else if (shouldStream) {
         // Download streaming - request without body, expect streaming response
@@ -1037,6 +1070,8 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
         // Standard request with Base64 body (small payloads only)
         val requestBody = receive<ByteArray>()
         registry.forwardEnvelope(agent, relayRequest.copy(bodyBase64 = requestBody.encodeBase64()))
+    } } catch (_: OfflineRelayBodyLimit) {
+        respondJson(mapOf("error" to "OFFLINE_BODY_TOO_LARGE"), HttpStatusCode.PayloadTooLarge); return
     }
 
     if (relayResponse == null) {

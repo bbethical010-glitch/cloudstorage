@@ -4,7 +4,7 @@
 - Repo: `/Users/prathampandey/Desktop/AndroidCloudStorageApp`
 - Branch / baseline: `main` / `18ecc76d`
 - Started: `2026-10-04T02:58:31+0530`
-- Updated: `2026-10-07T07:10:05+0530`; S04 local implementation/verification/artifacts delivered; required Android checks DEFERRED_TESTS. Runtime commit `d81496cf72c2130dc6f149725d2a3f2b732df77a` pushed and remote identity verified; this checkpoint is documentation-only.
+- Updated: `2026-10-09T17:43:11+0530`; S06 ACTIVE, local v1 migration/provider recovery/legacy transport containment and relay startup diagnosis verified; native/SAF target checks remain deferred. Published HEAD remains `9634419a54a67c9c84e2bc66ad28089b85a3b12e`; the user now authorizes committing/pushing the reviewed state. All earlier Android groups plus S06-D01/D02 remain open.
 
 ## Goal
 
@@ -12,7 +12,9 @@ Repair the project for production without the former one-month deadline. Categor
 
 ## Current subtask
 
-S04 C1-06/C1-07 local changes are implemented, verified and pushed; S02/S03/S04 are DEFERRED_TESTS. Final available checks: 144 app tests, 23 relay tests, 31 Chrome tests, builds/lint, signatures and exact embedded asset parity PASS. Exact commands/failure history/source/artifact identity: `s04_evidence.md`; contracts/target procedures in `docs/production/S04_AUTHORIZATION_MATRIX.md`, `S04_SHARE_CONTRACT.md` and `APK_VERIFICATION_S04.md`. All ten grouped Android ledger rows remain open. Next: report standing; S05 offline byte/identity-safe replay is the next PENDING implementation, unstarted. No native pass or production approval.
+**2026-10-09T17:43:11+0530 — current:** user authorized committing/pushing the reviewed S06/relay/APK state after the relay startup incident was traced to an incompatible live deployment. Verify the live WebSocket challenge after the push, then continue S06 target verification; S07–S25 remain PENDING. Preserve all deferred checks.
+
+S05 C1-08 local implementation/regressions/build/review verified; **DEFERRED_TESTS**, not DONE. Durable bytes/identity/context/transaction/store/replay/receipts/source-revision/lease/cancel/reselection/legacy controls and host/SAF/relay/UI/resume callers integrated. Final relay ambiguity bug diagnosed as HTTP comma-coalescing, repaired before forwarding; focused and full suites pass. Current matching S05 assets/APKs and exact evidence are in `s05_evidence.md`. Native S05-D01/D02 and earlier groups remain open. S06 is ACTIVE with the v1 caller/route migration in progress; no publication/deployment.
 
 ## Loaded skills
 
@@ -25,7 +27,7 @@ S04 C1-06/C1-07 local changes are implemented, verified and pushed; S02/S03/S04 
 - Runtime/client fixes and durable regression support are now present; prior workflow documentation is preserved.
 - Original audit report and old launch plan were already uncommitted when this task started; they belong to this conversation and have been preserved/updated intentionally.
 - Master authority: `docs/PRODUCTION_REPAIR_PLAN.md`; detail/evidence: `docs/production/PROGRESS.md`.
-- S00 and S01 DONE; S02/S03/S04 DEFERRED_TESTS; S05–S25 PENDING; no ACTIVE implementation step.
+- S00/S01 DONE; S02–S05 DEFERRED_TESTS; S06 ACTIVE; S07–S25 PENDING.
 
 ## Plan
 
@@ -41,6 +43,8 @@ S04 C1-06/C1-07 local changes are implemented, verified and pushed; S02/S03/S04 
 - `git diff --check` passed; staged diff empty. Application builds were not repeated for documentation-only work.
 - Completion details and exact commands live in PROGRESS, S00 completion record.
 - S01 final checks: relay build/16 tests pass, UI build pass, Chrome/Playwright 4 tests pass, diff/contract/dependency review and `git diff --check` pass. See S01 completion record in PROGRESS.
+- Manual-doc follow-up: artifact/provenance checker PASS for 18 documents/100 resolving local links, valid master statuses/checkboxes, same source-set digest/APK hashes/embedded assets; `git diff --check` PASS. Compared relocated engineering guides against original HEAD text: no acceptance commands/subcases removed; section anchors/source labels reviewed. Historical 144 app/23 relay/31 browser checks were not rerun; no native test claimed. Exact records in PROGRESS/timeline.
+- S05 final local: 162 app/21 suites and 27 relay/3 suites (zero failures/errors/skips), 65 Chrome, strict offline typecheck, matching embedded build/host/test/relay/lint (92/91 warnings, no errors), five exact source/APK/JAR assets and debug/test v2 signatures PASS. Source digest `ec6891aa1761935d065ace7650502729814bb7c86dfc2544fa76c8783c5d6c63`; debug APK SHA-256 `ecaef10b294b7aa7ee84f9c5ece0d9cc59128c719d39de633351c6779acc37de`. Full commands/environment/failure history/acceptance mapping in `s05_evidence.md`.
 
 ## Assumptions and blockers
 
@@ -49,3 +53,4 @@ S04 C1-06/C1-07 local changes are implemented, verified and pushed; S02/S03/S04 
 - S02 deferred checks and exact procedures are in `docs/production/DEVICE_TEST_LEDGER.md`; they remain open for production approval.
 - Original audit had no attached Android device. Future device/manual gates must be executed or remain deferred with exact ledger procedures; S03-D01/D02 are currently NOT RUN.
 - Future deployment/signing/vault/sync decisions are recorded in PROGRESS; no secrets or production credentials inspected/stored here.
+- S05 selected-class Android test failed twice for missing target, latest `BUILD FAILED in 12s`; no device/AVD, zero native execution. Complete class/SAF argument and installed HTTP/P2P/provider/failure procedures are in `APK_VERIFICATION_S05.md`/DEVICE_TEST_LEDGER. Earlier ten groups remain open. Behavioral failures are not eligible for device deferral; latest local code/assertion failures have been repaired/reverified.

@@ -170,6 +170,7 @@ class RelayTunnelClient(
                         peerManager = manager
 
                         var keepaliveJob: Job? = null
+                        var challengeReceived = false
 
                         try {
                             for (frame in incoming) {
@@ -183,6 +184,7 @@ class RelayTunnelClient(
                                         val envelope = text.toEnvelopeOrNull()
                                         when (envelope?.type) {
                                             "agent_challenge" -> {
+                                                challengeReceived = true
                                                 try {
                                                     val challenge = AgentChallengeMaterial(
                                                         challengeId = envelope.challengeId ?: error("missing challenge id"),
@@ -236,7 +238,18 @@ class RelayTunnelClient(
                                                 val requestId = try { UUID.fromString(requestIdStr) } catch(_: Exception) { continue }
                                                 streamSessions.remove(requestId)?.finish()
                                             }
+                                            "stream-request-abort" -> {
+                                                val requestId = runCatching { UUID.fromString(envelope.requestId) }.getOrNull() ?: continue
+                                                streamSessions.remove(requestId)?.cancel()
+                                            }
                                             "connected" -> {
+                                                if (!challengeReceived) {
+                                                    Log.e(TAG, "RELAY_PROTOCOL_MISMATCH: connected without agent challenge")
+                                                    DebugEventLogger.log("RELAY_PROTOCOL_MISMATCH: missing_agent_challenge")
+                                                    RelayDiagnostics.recordException("RelayProtocolMismatch", "missing_agent_challenge")
+                                                    close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, "Agent challenge required"))
+                                                    continue
+                                                }
                                                 onStatusChange(TunnelStatus.Connected)
                                                 externalSender = sendTextSafely
                                                 keepaliveJob = launch {
@@ -292,6 +305,11 @@ class RelayTunnelClient(
                                 }
                             }
                         } finally {
+                            if (!challengeReceived) {
+                                Log.e(TAG, "RELAY_PROTOCOL_MISMATCH: relay closed before agent challenge")
+                                DebugEventLogger.log("RELAY_PROTOCOL_MISMATCH: missing_agent_challenge")
+                                RelayDiagnostics.recordException("RelayProtocolMismatch", "missing_agent_challenge")
+                            }
                             Log.d("RelayDebug", "RELAY_DISCONNECTED")
                             DebugEventLogger.log("RELAY_DISCONNECTED")
                             // Clear external sender when disconnected
@@ -335,9 +353,18 @@ class RelayTunnelClient(
     ) {
         val targetPath = envelope.path ?: "/api/upload/archive"
         val query = envelope.query.orEmpty()
-        LocalForwardingPolicy.url(targetPath, query)
         val method = envelope.method ?: HttpMethod.Post.value
-        val headers = LocalForwardingPolicy.headers(envelope.headers.orEmpty())
+        val headers = try {
+            LocalForwardingPolicy.url(targetPath, query)
+            LocalForwardingPolicy.headers(envelope.headers.orEmpty())
+        } catch (error: IllegalArgumentException) {
+            val legacy = error.message == "UPLOAD_CONTRACT_V1_REQUIRED"
+            val body = "{\"error\":\"${if (legacy) "UPLOAD_CONTRACT_V1_REQUIRED" else "FORWARDING_POLICY_DENIED"}\"}".toByteArray()
+            val response = RelayEnvelope(type = "response", requestId = requestId.toString(), status = if (legacy) 410 else 400,
+                headers = emptyMap(), bodyBase64 = body.encodeBase64())
+            outgoingMutex.withLock { outgoing.send(textWrapper(relayGson.toJson(response))) }
+            return
+        }
         val contentLength = envelope.contentLength ?: envelope.size ?: -1L
 
         streamSessions[requestId]?.cancel()

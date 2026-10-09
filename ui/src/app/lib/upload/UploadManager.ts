@@ -1,5 +1,7 @@
-import { createTarArchiveStream, filesToArchiveEntries } from "./tarStream";
+import { filesToArchiveEntries } from "./tarStream";
 import { consoleFetch } from "../../lib/apiUtils";
+import { canonicalPath, sha256, tokenDigest } from '../offline/OfflineContext';
+import { hashSource } from '../offline/SourceHash';
 
 export type UploadStatus = 'idle' | 'uploading' | 'finalizing' | 'extracting' | 'success' | 'error' | 'partial';
 
@@ -12,6 +14,16 @@ export interface UploadBatch {
   relayBaseUrl: string;
   callbacks: UploadCallbacks;
   headers: Record<string, string>;
+  sources: { path: string; size: number; sha256: string }[];
+}
+
+interface UploadContext {
+  version: 1;
+  nodeId: string;
+  sessionHash: string;
+  storageId: string;
+  expiresAt: number;
+  permissions: string[];
 }
 
 export type ProgressCallback = (sent: number, total: number, status: UploadStatus, errorMessage?: string) => void;
@@ -31,34 +43,8 @@ export interface UploadCallbacks {
   onError?: (error: Error) => void;
 }
 
-async function streamToBlob(stream: ReadableStream<Uint8Array>): Promise<Blob> {
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) chunks.push(value);
-  }
-  
-  return new Blob(chunks, { type: 'application/octet-stream' });
-}
-
-async function supportsRequestStreaming(): Promise<boolean> {
-  try {
-    const request = new Request('', {
-      body: new ReadableStream(),
-      method: 'POST',
-      // @ts-ignore
-      duplex: 'half'
-    });
-    return request.body instanceof ReadableStream;
-  } catch {
-    return false;
-  }
-}
-
 class UploadManager {
+  private readonly chunkSize = 5 * 1024 * 1024;
   private queue: UploadBatch[] = [];
   private isProcessing = false;
   private currentBatchId: string | null = null;
@@ -89,7 +75,13 @@ class UploadManager {
       sessionToken,
       relayBaseUrl,
       callbacks,
-      headers,
+      headers: { ...headers },
+      sources: await Promise.all(files.map(async (file, index) => {
+        const source = file.slice();
+        if (source.size !== file.size) throw new Error('Source bytes do not match their declared size.');
+        return { path: canonicalPath([canonicalPath(targetPath), archiveEntries[index].path].filter(Boolean).join('/')),
+          size: source.size, sha256: await hashSource(source) };
+      })),
     };
 
     this.queue.push(batch);
@@ -108,7 +100,6 @@ class UploadManager {
         batch.callbacks.onComplete?.(result);
       } catch (error) {
         const normalizedError = error instanceof Error ? error : new Error(String(error));
-        console.error(`Failed to upload batch ${batch.id}:`, normalizedError);
         batch.callbacks.onError?.(normalizedError);
       }
     }
@@ -119,199 +110,83 @@ class UploadManager {
   }
 
   private async uploadBatch(batch: UploadBatch): Promise<UploadResult> {
-    const archiveEntries = filesToArchiveEntries(batch.files);
-    const archive = createTarArchiveStream(archiveEntries);
     const uploadId = batch.id;
     const onProgress = batch.callbacks.onProgress ?? (() => {});
-    let lastError: Error | null = null;
-
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      try {
-        const result = await this.uploadArchiveViaRelay(
-          batch,
-          uploadId,
-          archive.byteLength,
-          () => createTarArchiveStream(archiveEntries).stream,
-          attempt,
-          (sent: number) => {
-            const status: UploadStatus = sent >= archive.byteLength ? 'extracting' : 'uploading';
-            onProgress(sent, archive.byteLength, status);
-          }
-        );
-
-        if (result.success) {
-          onProgress(archive.byteLength, archive.byteLength, 'success');
-          return result;
-        }
-
-        throw new Error(result.error || 'Upload failed');
-      } catch (error) {
-        lastError = error instanceof Error ? error : new Error(String(error));
-        if (lastError.message.includes('Upload sent but confirmation not received')) {
-          onProgress(archive.byteLength, archive.byteLength, 'partial', lastError.message);
-          throw lastError;
-        }
-        if (attempt === 0) {
-          await new Promise((resolve) => setTimeout(resolve, 1200));
-        }
-      }
-    }
-
-    onProgress(0, 0, 'error', lastError?.message);
-    throw lastError || new Error('Upload failed after retries');
-  }
-
-  private async uploadArchiveViaRelay(
-    batch: UploadBatch,
-    uploadId: string,
-    totalBytes: number,
-    streamFactory: () => ReadableStream<Uint8Array>,
-    attempt: number,
-    onProgress: (sent: number) => void,
-  ): Promise<UploadResult> {
-    const normalizedBaseUrl = batch.relayBaseUrl.replace(/\/+$/, '');
-    const targetPath = normalizeTargetPath(batch.targetPath);
-    const params = new URLSearchParams();
-    if (targetPath) {
-      params.set('targetPath', targetPath);
-    }
-
-    const uploadUrl = `${normalizedBaseUrl}/api/upload/archive${params.toString() ? `?${params.toString()}` : ''}`;
-    const headers: Record<string, string> = {
-      ...batch.headers,
-      'Content-Type': 'application/x-tar',
-      'X-Archive-Name': encodeURIComponent(batch.archiveLabel),
-      'X-Upload-Id': uploadId,
-      'X-Batch-Id': uploadId,
-      'X-Target-Path': encodeURIComponent(targetPath),
-    };
-
-    if (batch.sessionToken) {
-      headers.Authorization = headers.Authorization || `Bearer ${batch.sessionToken}`;
-      headers['X-Session-Token'] = headers['X-Session-Token'] || batch.sessionToken;
-    }
-
-    let response: Response;
-    let fallbackUsed = false;
-    const stream = this.withProgress(streamFactory(), totalBytes, onProgress);
-
+    const totalBytes = batch.sources.reduce((total, source) => total + source.size, 0);
+    let sentBytes = 0;
     try {
-      const streamingSupported = await supportsRequestStreaming();
-      
-      if (streamingSupported) {
-        response = await consoleFetch(uploadUrl, {
-          method: 'POST',
-          headers,
-          body: stream,
-          // @ts-ignore
-          duplex: 'half',
-        } as RequestInit & { duplex: 'half' });
-      } else {
-        throw new Error('ReadableStream uploading is not supported');
-      }
-    } catch (error: any) {
-      if (
-        error?.message?.includes('ReadableStream') || 
-        error?.message?.includes('not supported') ||
-        error?.name === 'TypeError'
-      ) {
-        console.warn('[Upload] Stream upload not supported, retrying with blob');
-        fallbackUsed = true;
-        const freshStream = this.withProgress(streamFactory(), totalBytes, onProgress);
-        const blob = await streamToBlob(freshStream);
-        
-        headers['Content-Length'] = String(blob.size);
-        
-        response = await consoleFetch(uploadUrl, {
-          method: 'POST',
-          headers,
-          body: blob,
+      const headers = await this.captureUploadContext(batch);
+      for (let index = 0; index < batch.files.length; index++) {
+        const file = batch.files[index];
+        const source = batch.sources[index];
+        await this.uploadFileViaV1(batch, headers, file, source, (bytes) => {
+          sentBytes += bytes;
+          onProgress(sentBytes, totalBytes, 'uploading');
         });
-      } else {
-        throw error;
+        onProgress(sentBytes, totalBytes, sentBytes === totalBytes ? 'finalizing' : 'uploading');
       }
+      onProgress(totalBytes, totalBytes, 'success');
+      return { success: true, uploadId, archiveName: batch.archiveLabel, status: 'COMPLETED' };
+    } catch (error) {
+      const failure = error instanceof Error ? error : new Error(String(error));
+      // An extraction/network failure may follow publication. Never blindly resend an archive.
+      onProgress(sentBytes, totalBytes, 'partial', failure.message);
+      throw failure;
     }
-
-    const responsePayload = await parseResponsePayload(response);
-    if (!response.ok) {
-      const message = extractErrorMessage(responsePayload) || `Archive upload failed (${response.status})`;
-      throw new Error(attempt > 0 ? `${message} after retry` : message);
-    }
-
-    return {
-      success: true,
-      uploadId,
-      archiveName: batch.archiveLabel,
-      status: typeof responsePayload === 'object' && responsePayload && 'status' in responsePayload
-        ? String((responsePayload as { status?: unknown }).status)
-        : undefined,
-      response: responsePayload,
-    };
   }
 
-  private withProgress(
-    stream: ReadableStream<Uint8Array>,
-    totalBytes: number,
-    onProgress: (sent: number) => void,
-  ): ReadableStream<Uint8Array> {
-    const reader = stream.getReader();
-    let sent = 0;
+  private async captureUploadContext(batch: UploadBatch): Promise<Record<string, string>> {
+    const base = batch.relayBaseUrl.replace(/\/+$/, '');
+    const headers: Record<string, string> = { ...batch.headers };
+    if (batch.sessionToken) headers.Authorization = headers.Authorization || `Bearer ${batch.sessionToken}`;
+    const contextResponse = await consoleFetch(`${base}/api/uploads/v1/context`, { headers });
+    if (!contextResponse.ok) throw new Error(`Upload context unavailable (HTTP ${contextResponse.status}).`);
+    const context = await contextResponse.json() as UploadContext;
+    const nodeId = headers['X-Node-Id'] || headers['x-node-id'];
+    if (context.version !== 1 || typeof nodeId !== 'string' || context.nodeId !== nodeId ||
+      typeof context.sessionHash !== 'string' || typeof context.storageId !== 'string' ||
+      !Number.isSafeInteger(context.expiresAt) || context.expiresAt <= Date.now() ||
+      !Array.isArray(context.permissions) || !context.permissions.includes('UPLOAD') ||
+      await tokenDigest(batch.sessionToken || headers.Authorization?.replace(/^Bearer\s+/i, '') || '') !== context.sessionHash) {
+      throw new Error('The host returned an invalid or mismatched versioned upload context.');
+    }
+    return { ...headers, Authorization: headers.Authorization || `Bearer ${batch.sessionToken}`, 'X-Storage-Context': context.storageId };
+  }
 
-    return new ReadableStream<Uint8Array>({
-      async pull(controller) {
-        const { done, value } = await reader.read();
-        if (done) {
-          controller.close();
-          return;
-        }
-
-        if (value && value.byteLength > 0) {
-          sent += value.byteLength;
-          onProgress(Math.min(sent, totalBytes));
-          controller.enqueue(value);
-        }
-      },
-      async cancel(reason) {
-        await reader.cancel(reason);
-      },
+  private async uploadFileViaV1(batch: UploadBatch, headers: Record<string, string>, file: File, source: { path: string; size: number; sha256: string }, onProgress: (bytes: number) => void): Promise<void> {
+    const destination = canonicalPath(source.path);
+    const filename = destination.split('/').pop()!;
+    const targetPath = destination.split('/').slice(0, -1).join('/');
+    const fingerprint = await sha256(new Blob([JSON.stringify({ destination, source })]));
+    const totalChunks = Math.max(1, Math.ceil(file.size / this.chunkSize));
+    const init = await consoleFetch(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/init`, {
+      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version: 1, filename, targetPath, totalSize: file.size, totalChunks, chunkSize: this.chunkSize, sha256: source.sha256, fingerprint }),
     });
+    if (!init.ok) throw new Error(`Upload initialization failed (HTTP ${init.status}).`);
+    const identity = await init.json();
+    if (typeof identity.uploadId !== 'string' || !/^[a-f0-9]{64}$/.test(identity.uploadId) || identity.fingerprint !== fingerprint) throw new Error('Upload initialization returned no verified identity.');
+    for (let index = 0; index < totalChunks; index++) {
+      const body = file.slice(index * this.chunkSize, Math.min((index + 1) * this.chunkSize, file.size));
+      const hash = await sha256(body);
+      const response = await consoleFetch(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/${identity.uploadId}/chunk?chunkIndex=${index}`, {
+        method: 'PUT', headers: { ...headers, 'Content-Type': 'application/octet-stream', 'X-Chunk-Sha256': hash }, body,
+      });
+      if (!response.ok) throw new Error(`Chunk ${index} outcome is unconfirmed (HTTP ${response.status}).`);
+      const acknowledgement = await response.json();
+      if (acknowledgement.chunkIndex !== index) throw new Error(`Chunk ${index} acknowledgement is mismatched. Upload is unconfirmed.`);
+      onProgress(body.size);
+    }
+    const complete = await consoleFetch(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/${identity.uploadId}/complete`, {
+      method: 'POST', headers,
+    });
+    if (!complete.ok) throw new Error(`Upload finalization is unconfirmed (HTTP ${complete.status}).`);
+    const proof = await complete.json();
+    if (proof.state !== 'COMPLETED' || proof.path !== destination || proof.sha256 !== source.sha256 || proof.bytesWritten !== file.size || proof.fingerprint !== fingerprint) {
+      throw new Error('Upload final-file proof is invalid. Inspect the destination; no automatic resend was attempted.');
+    }
   }
-}
 
-function normalizeTargetPath(path: string): string {
-  const trimmed = path.trim();
-  if (!trimmed || trimmed === '/') {
-    return '';
-  }
-  return trimmed.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '').replace(/\/+/g, '/');
-}
-
-async function parseResponsePayload(response: Response): Promise<unknown> {
-  const text = await response.text().catch(() => '');
-  if (!text) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-}
-
-function extractErrorMessage(payload: unknown): string | null {
-  if (!payload) {
-    return null;
-  }
-  if (typeof payload === 'string') {
-    return payload;
-  }
-  if (typeof payload === 'object') {
-    const maybePayload = payload as { error?: unknown; message?: unknown; details?: unknown };
-    return [maybePayload.message, maybePayload.error, maybePayload.details]
-      .find((value): value is string => typeof value === 'string' && value.trim().length > 0) ?? null;
-  }
-  return null;
 }
 
 export const uploadManager = new UploadManager();

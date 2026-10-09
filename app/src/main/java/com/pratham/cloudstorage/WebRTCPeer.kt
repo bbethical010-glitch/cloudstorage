@@ -612,12 +612,17 @@ class WebRTCPeer(
                         val fileSize = (meta["contentLength"] as? Double)?.toLong() ?: -1L
                         val path = meta["path"] as? String ?: "/api/upload/archive"
                         val query = meta["query"] as? String ?: ""
-                        LocalForwardingPolicy.url(path, query)
-                        val headers = (meta["headers"] as? Map<*, *>)?.mapNotNull { (k, v) ->
-                            val key = k as? String ?: return@mapNotNull null
-                            val value = v as? String ?: ""
-                            key to value
-                        }?.toMap()?.let(LocalForwardingPolicy::headers) ?: emptyMap()
+                        val headers = try {
+                            LocalForwardingPolicy.url(path, query)
+                            (meta["headers"] as? Map<*, *>)?.mapNotNull { (k, v) ->
+                                val key = k as? String ?: return@mapNotNull null
+                                val value = v as? String ?: ""
+                                key to value
+                            }?.toMap()?.let(LocalForwardingPolicy::headers) ?: emptyMap()
+                        } catch (error: IllegalArgumentException) {
+                            sendUploadError(dc, uploadId, 4, error.message ?: "FORWARDING_POLICY_DENIED")
+                            return@launch
+                        }
 
                         TransferManager.startTransfer(uploadId.toString(), fileName, fileSize, isDownload = false, source = TransferSource.WEBRTC)
                         
@@ -892,6 +897,16 @@ class WebRTCPeer(
 
     private fun sendBinary(dc: DataChannel, data: ByteBuffer) {
         dc.send(DataChannel.Buffer(data, true))
+    }
+
+    private fun sendUploadError(dc: DataChannel, uploadId: UUID, type: Int, message: String) {
+        val body = message.toByteArray(Charsets.UTF_8)
+        val uuid = ByteBuffer.allocate(16).apply {
+            putLong(uploadId.mostSignificantBits); putLong(uploadId.leastSignificantBits)
+        }.array()
+        val packet = ByteBuffer.allocate(16 + 1 + 4 + body.size)
+        packet.put(uuid); packet.put(type.toByte()); packet.putInt(0); packet.put(body); packet.flip()
+        sendBinary(dc, packet)
     }
 
     // ── Broadcast to all connected peers ────────────────────────────────────

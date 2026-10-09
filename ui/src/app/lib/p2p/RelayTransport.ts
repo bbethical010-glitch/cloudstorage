@@ -1,4 +1,5 @@
 import { uuidToBytes, bytesToUuid } from './uuidUtils';
+import { assertVersionedUploadPath } from '../upload/uploadContract';
 
 export interface P2PResponse {
   ok: boolean;
@@ -127,7 +128,8 @@ export class RelayTransport {
     currentPath: string,
     onProgress: (sent: number) => void
   ): Promise<any> {
-    // Prefer uploadStream (binary WebSocket) for archive uploads
+    assertVersionedUploadPath('/api/upload/archive');
+    // Kept as an explicit compatibility boundary until a v1 per-file DataChannel caller is wired.
     return this.uploadStream('/api/upload/archive', `path=${encodeURIComponent(currentPath)}`, streamFactory(), {
       headers: {
         'X-Archive-Name': archiveName,
@@ -151,6 +153,7 @@ export class RelayTransport {
       onProgress?: (sent: number) => void;
     } = {}
   ): Promise<P2PResponse> {
+    assertVersionedUploadPath(path);
     if (!this.ready) throw new Error('Relay WebSocket is not connected');
 
     const id = crypto.randomUUID();

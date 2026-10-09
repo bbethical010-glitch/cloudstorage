@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["src/app/lib/offline/**/*.ts", "src/app/lib/upload/ResumableUploadManager.ts", "src/app/components/web/console/ActionQueue.ts"]
+}

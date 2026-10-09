@@ -4,11 +4,21 @@ import java.net.URI
 
 /** Relay/P2P forwarding may reach only declared local API routes, never arbitrary URLs. */
 object LocalForwardingPolicy {
+    private val legacyUploadPath = Regex("^/api/(upload_chunk|upload_complete|folder_manifest|folder_complete|upload/archive(?:/chunk)?)(?:$|/)")
+
+    /** Legacy upload streams must fail before buffering; only the versioned v1 caller may send bytes. */
+    fun requireUploadContract(path: String) {
+        if (legacyUploadPath.matches(path) || (path.startsWith("/api/uploads/") && !path.startsWith("/api/uploads/v1/"))) {
+            throw IllegalArgumentException("UPLOAD_CONTRACT_V1_REQUIRED")
+        }
+    }
+
     fun uploadFile(directory: java.io.File, transferId: java.util.UUID): java.io.File =
         java.io.File.createTempFile("upload_${transferId}_", ".tar", directory)
 
     fun url(path: String, query: String = "", port: Int = DEFAULT_PORT): String {
         require(path.startsWith('/') && !path.startsWith("//") && '\\' !in path && '#' !in path && path.none { it.isISOControl() })
+        requireUploadContract(path)
         require(query.none { it.isISOControl() } && '#' !in query && '?' !in query)
         val parsed = URI(path)
         require(parsed.scheme == null && parsed.rawAuthority == null)

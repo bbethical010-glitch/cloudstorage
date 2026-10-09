@@ -1,6 +1,6 @@
 # Production Repair Plan — Single Source of Truth
 
-Updated: 2026-10-07. Baseline audited: `18ecc76d`. **There is no calendar deadline.**
+Updated: 2026-10-08. Baseline audited: `18ecc76d`. **There is no calendar deadline.**
 
 ## Start here
 
@@ -11,12 +11,12 @@ Updated: 2026-10-07. Baseline audited: `18ecc76d`. **There is no calendar deadli
 
 The [codebase report](../CODEBASE_REPORT.md) holds the original evidence and architecture. It is a dated baseline, not a live task board. The [old launch plan](PLAY_STORE_LAUNCH_PLAN.md) is superseded. This plan governs production remediation across future sessions and agents.
 
-**Completion now:** S00 and S01 DONE; S02, S03 and S04 DEFERRED_TESTS under the device-verification exception. S04's local implementation, production regressions, browser checks, builds/lint and fresh APK are verified; actual SAF/native P2P acceptance remains unexecuted. Deferred checks and APK procedures are in [DEVICE_TEST_LEDGER](production/DEVICE_TEST_LEDGER.md), [APK_VERIFICATION_S02_S03](production/APK_VERIFICATION_S02_S03.md) and [APK_VERIFICATION_S04](production/APK_VERIFICATION_S04.md). No deferred step is production-approved. S05 is the next PENDING implementation step; it has not started.
+**Completion now:** S00 and S01 DONE; S02–S05 DEFERRED_TESTS under the device-verification exception. S05's local durable queue/replay/resume implementation and production/browser regressions are verified: 162 app, 27 relay and 65 Chrome tests; strict offline typecheck, builds/lint, matching assets/APKs and debug/test signatures pass. Actual SAF/native P2P acceptance remains unexecuted; final selected-class instrumentation failed with no connected device. Evidence: [S05 checkpoint](../session/20261004_025831/s05_evidence.md). Start normal phone-to-laptop testing with [S02/S03 manual guide](production/APK_VERIFICATION_S02_S03.md), [S04 sharing guide](production/APK_VERIFICATION_S04.md) and [S05 offline guide](production/APK_VERIFICATION_S05.md), using the corresponding compatible artifacts/endpoints. [DEVICE_TEST_LEDGER](production/DEVICE_TEST_LEDGER.md) retains all twelve deferred groups and complete engineering procedures. No manual result has been received and no deferred step is production-approved. S06 is ACTIVE by user authorization on 2026-10-08; implementation and verification are ongoing. No new publication/deployment is authorized.
 
 ## Non-negotiable execution rules
 
 - Work on **one step at a time**, in table order. A step may span multiple files, layers, or sessions.
-- Finish 100% of that step's acceptance criteria and the universal completion gate before marking DONE. User exception (2026-10-05): missing Android connection may defer verification and permit subsequent authorized implementation; log every affected check and completion procedure in [DEVICE_TEST_LEDGER](production/DEVICE_TEST_LEDGER.md). S03 was explicitly authorized on 2026-10-05; S04 implementation was authorized on 2026-10-07 after the S03 local implementation checkpoint.
+- Finish 100% of that step's acceptance criteria and the universal completion gate before marking DONE. User exception (2026-10-05): missing Android connection may defer verification and permit subsequent authorized implementation; log every affected check and completion procedure in [DEVICE_TEST_LEDGER](production/DEVICE_TEST_LEDGER.md). S03 was explicitly authorized on 2026-10-05; S04 implementation was authorized on 2026-10-07 after the S03 local implementation checkpoint; S05 planning/implementation was explicitly authorized on 2026-10-07 after S04's local delivery and the manual-guide follow-up.
 - Use PENDING, ACTIVE, BLOCKED, DEFERRED_TESTS, or DONE. Check a step's box only when DONE. DEFERRED_TESTS preserves incomplete acceptance; it is not completion.
 - ACTIVE/BLOCKED remains current except for the explicit device-test deferral above. Code/assertion failures, other missing infrastructure/credentials and unresolved decisions are not waived. A skipped or failed check is never a pass.
 - Do not use deadline pressure, a percentage estimate, a successful build alone, hidden UI, a stub, or a TODO as completion evidence.
@@ -121,8 +121,8 @@ Work here starts only after Categories 1 and 2 have met their acceptance gates. 
 | [ ] | S02 | 1 | Authenticate node registration/reconnect and protect transport/logging boundaries | DEFERRED_TESTS |
 | [ ] | S03 | 1 | Establish local ownership and complete session/reset/revocation lifecycle | DEFERRED_TESTS |
 | [ ] | S04 | 1 | Enforce canonical authorization and password/scope-safe public sharing | DEFERRED_TESTS |
-| [ ] | S05 | 1 | Make offline action persistence and replay data-safe and identity-scoped | PENDING |
-| [ ] | S06 | 1 | Consolidate uploads with verified atomic completion and recovery | PENDING |
+| [ ] | S05 | 1 | Make offline action persistence and replay data-safe and identity-scoped | DEFERRED_TESTS |
+| [ ] | S06 | 1 | Consolidate uploads with verified atomic completion and recovery | ACTIVE |
 | [ ] | S07 | 1 | Repair streaming integrity, cleanup, and bounded memory | PENDING |
 | [ ] | S08 | 1 | Restore transport-aware browser operations and protocol/auth parity | PENDING |
 | [ ] | S09 | 1 | Eliminate false security/state behavior; verify critical regressions together | PENDING |
@@ -331,6 +331,8 @@ All steps below inherit the universal completion gate. Subtasks are executed in 
 - **Verify:** final signed-artifact/device/browser acceptance, CI/build provenance, operational readiness and complete issue-to-evidence reconciliation. Record READY FOR PRODUCTION only here; publishing remains an explicit operation.
 
 ## Resuming, adding work and preserving evidence
+
+**2026-10-08 S06 authorization:** user explicitly requested starting S06 implementation after the S05 local checkpoint. S06 is ACTIVE in session `20261004_025831`; S02–S05 target acceptance remains deferred. This authorizes implementation/verification, not Git publication or live deployment. The earlier completion summary's S06-unclaimed statement is superseded by this authorization.
 
 - On every resume, compare notes with `git status --short --branch` and the diff. Existing uncommitted work may belong to the user or a previous agent; investigate before modifying it.
 - Claim the current step in PROGRESS before editing code. Record the acting agent/session and timestamp. Do not run competing implementations of the same step.

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useParams } from "react-router";
 import { useAuth } from "./components/web/hooks/useAuth";
 import { uploadManager } from "../../lib/upload/UploadManager";
-import { createTarArchiveStream, filesToArchiveEntries, type ArchiveSourceFile } from "../../lib/upload/tarStream";
+import { filesToArchiveEntries } from "../../lib/upload/tarStream";
 import { consoleFetch } from "../../lib/apiUtils";
 import SyncDashboard from "./components/SyncDashboard";
 import AdvancedSearch from "./AdvancedSearch";
@@ -21,9 +21,15 @@ import {
   getAllActions, 
   setConnectionRestoredListener,
   showToast,
+  captureOfflineContext, cachedOfflineContext, quarantineCount, discardLegacy, moveUp, reselect,
+  reviewAction, approveReviewedAction, reconcileAction, discardLocalQueues,
+  type OfflineContext,
+  type UploadPayload,
   type QueuedAction,
   type ActionStatus 
 } from "./console/ActionQueue";
+import { storageMessage } from '../../lib/offline/BrowserStore';
+import { legacyResumeCount, discardLegacyResumes, terminalResumeCount, clearTerminalResumes } from '../../lib/upload/ResumableUploadManager';
 import { toast } from "sonner";
 
 // ─── Types ────────────────────────────────────────────────────────────────
@@ -148,49 +154,6 @@ function validateFolderArchiveEntries(paths: string[]) {
       throw new Error(`Folder upload path is missing its top-level folder: ${relativePath}`);
     }
   }
-}
-
-async function postFolderManifest(baseUrl: string, currentPath: string, entries: ArchiveSourceFile[]) {
-  const normalizedBaseUrl = baseUrl.replace(/\/+$/, '');
-  const manifestPath = currentPath === '/' ? '' : currentPath;
-  const body = JSON.stringify(entries.map((entry) => ({
-    relativePath: entry.path,
-    size: entry.size,
-    lastModified: entry.lastModified,
-  })));
-
-  const res = await consoleFetch(`${normalizedBaseUrl}/api/folder_manifest?path=${encodeURIComponent(manifestPath)}`, {
-    method: 'POST',
-    headers: { ...getHeaders(), 'Content-Type': 'application/json' },
-    body,
-  });
-
-  const payload = await parseUploadJson(res);
-  if (res.status !== 200) {
-    throw new Error(`Folder manifest failed (${res.status}): ${extractUploadError(payload) || res.statusText || 'manifest was not accepted'}`);
-  }
-  if (typeof payload === 'object' && payload && 'success' in payload && (payload as { success?: unknown }).success === false) {
-    throw new Error(`Folder manifest rejected: ${extractUploadError(payload) || 'Android node could not create the folder tree'}`);
-  }
-}
-
-async function parseUploadJson(response: Response): Promise<unknown> {
-  const text = await response.text().catch(() => '');
-  if (!text) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-}
-
-function extractUploadError(payload: unknown): string | null {
-  if (!payload) return null;
-  if (typeof payload === 'string') return payload;
-  if (typeof payload !== 'object') return null;
-  const maybePayload = payload as { error?: unknown; message?: unknown; details?: unknown; code?: unknown };
-  return [maybePayload.message, maybePayload.error, maybePayload.details, maybePayload.code]
-    .find((value): value is string => typeof value === 'string' && value.trim().length > 0) ?? null;
 }
 
 function getFileAccent(file: FileEntry): "folder" | "image" | "video" | "pdf" | "code" | "document" {
@@ -400,6 +363,13 @@ const FileBrowserInterface: React.FC<{
   const [replayCount, setReplayCount] = useState(0);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionState['status']>('idle');
   const replayDebounceRef = useRef(0);
+  const queueContextRef = useRef<OfflineContext | null>(null);
+  const [queueError, setQueueError] = useState('');
+  const [legacyCount, setLegacyCount] = useState(0);
+  const [oldResumeCount, setOldResumeCount] = useState(0);
+  const [finishedResumeCount, setFinishedResumeCount] = useState(0);
+  const queueIdentityRef = useRef('');
+  queueIdentityRef.current = `${baseUrl}|${_currentNodeId}|${getToken()}`;
 
   const buildFileUrl = (file: FileEntry, isDownload: boolean = false, mediaToken?: string): string => {
     const params = new URLSearchParams({
@@ -522,44 +492,68 @@ const FileBrowserInterface: React.FC<{
     return () => {
       setConnectionRestoredListener(null);
     };
-  }, []);
+  }, [baseUrl, userInfo?.profileId]);
 
   const loadQueuedActions = async () => {
+    const identity = queueIdentityRef.current;
     try {
-      const actions = await getAllActions();
-      // Filter to show only relevant actions (not old completed ones)
-      const relevantActions = actions.filter(a => 
-        a.status === 'PENDING' || a.status === 'REPLAYING' || 
-        a.status === 'FAILED' || 
-        (a.status === 'COMPLETED' && Date.now() - a.queuedAt < 24 * 60 * 60 * 1000) // Show completed from last 24h
-      );
-      setQueuedActions(relevantActions);
+      let context = await cachedOfflineContext(baseUrl, getHeaders);
+      if (navigator.onLine) {
+        try { context = await captureOfflineContext(baseUrl, getHeaders); }
+        catch (error) { if (!context) throw error; }
+      }
+      const [actions, count] = await Promise.all([getAllActions(context?.scope), quarantineCount()]);
+      const [oldResumes, finishedResumes] = await Promise.all([legacyResumeCount(), context ? terminalResumeCount(context.scope) : 0]);
+      if (queueIdentityRef.current !== identity) return;
+      queueContextRef.current = context;
+      setQueuedActions(actions);
+      setLegacyCount(count);
+      setOldResumeCount(oldResumes); setFinishedResumeCount(finishedResumes);
     } catch (e) {
-      console.error('[ActionQueue] Failed to load actions:', e);
+      if (queueIdentityRef.current !== identity) return;
+      queueContextRef.current = null; setQueuedActions([]);
+      setQueueError(storageMessage(e));
     }
+  };
+
+  const queueOffline = async (action: Omit<QueuedAction, 'scope'>): Promise<boolean> => {
+    try {
+      const context = await cachedOfflineContext(baseUrl, getHeaders);
+      if (!context) throw new Error('Reconnect and verify this host/session before queuing offline work. Nothing was saved.');
+      const permission = { upload: 'UPLOAD', mkdir: 'CREATE_FOLDER', rename: 'RENAME', delete: 'DELETE' }[action.type];
+      if (!context.permissions.includes(permission)) throw new Error('This session does not permit that operation. Nothing was queued.');
+      await enqueue({ ...action, scope: context.scope });
+      setQueueError('');
+      toast(action.type === 'rename' || action.type === 'delete' ? 'Saved locally — review the current source before replay.' : 'Saved locally — replay requires this same verified host/session.');
+      await loadQueuedActions();
+      return true;
+    } catch (e) { const message = storageMessage(e); setQueueError(message); toast.error(message); return false; }
+  };
+
+  const queueOperation = async (operation: () => Promise<void>) => {
+    try { await operation(); setQueueError(''); }
+    catch (e) { const message = storageMessage(e); setQueueError(message); toast.error(message); }
+    finally { await loadQueuedActions(); }
   };
 
   const triggerReplay = async () => {
     if (isReplaying) return;
-    
-    const pendingActions = queuedActions.filter(a => a.status === 'PENDING');
-    if (pendingActions.length === 0) return;
-    
     setIsReplaying(true);
-    setReplayCount(pendingActions.length);
+    setReplayCount(queuedActions.filter(a => ['PENDING', 'REPLAYING'].includes(a.status)).length);
     
     try {
-      const result = await replayAll(baseUrl, getHeaders);
+      const context = await captureOfflineContext(baseUrl, getHeaders);
+      const result = await replayAll(baseUrl, getHeaders, context.scope);
       if (result.success > 0) {
         toast.success(`Replayed ${result.success} queued action${result.success > 1 ? 's' : ''}`);
       }
       if (result.failed > 0) {
-        toast.error(`${result.failed} action${result.failed > 1 ? 's' : ''} failed permanently`);
+        toast.error('Replay stopped. Review the recorded result before retrying or requeuing.');
       }
+      if (result.blocked) toast('Replay paused for review, source recovery, or another running tab.');
       loadFiles(path);
     } catch (e) {
-      console.error('[ActionQueue] Replay failed:', e);
-      toast.error('Failed to replay queued actions');
+      setQueueError(storageMessage(e)); toast.error(storageMessage(e));
     } finally {
       setIsReplaying(false);
       setReplayCount(0);
@@ -662,10 +656,7 @@ const FileBrowserInterface: React.FC<{
         status: 'PENDING' as const,
         attempts: 0,
       };
-      await enqueue(action);
-      setQueuedActions(prev => [...prev, action]);
-      toast('Action queued — will run when reconnected');
-      loadQueuedActions();
+      await queueOffline(action);
       return;
     }
     
@@ -728,11 +719,7 @@ const FileBrowserInterface: React.FC<{
         status: 'PENDING' as const,
         attempts: 0,
       };
-      await enqueue(action);
-      setQueuedActions(prev => [...prev, action]);
-      toast('Action queued — will run when reconnected');
-      setNewFolderName("");
-      loadQueuedActions();
+      if (await queueOffline(action)) setNewFolderName("");
       return;
     }
     
@@ -771,12 +758,7 @@ const FileBrowserInterface: React.FC<{
         status: 'PENDING' as const,
         attempts: 0,
       };
-      await enqueue(action);
-      setQueuedActions(prev => [...prev, action]);
-      toast('Action queued — will run when reconnected');
-      setRenaming(null);
-      setRenameTo("");
-      loadQueuedActions();
+      if (await queueOffline(action)) { setRenaming(null); setRenameTo(""); }
       return;
     }
     
@@ -823,11 +805,7 @@ const FileBrowserInterface: React.FC<{
         status: 'PENDING' as const,
         attempts: 0,
       };
-      await enqueue(action);
-      setQueuedActions(prev => [...prev, action]);
-      toast('Action queued — will run when reconnected');
-      loadQueuedActions();
-      e.target.value = "";
+      if (await queueOffline(action)) e.target.value = "";
       return;
     }
 
@@ -840,10 +818,7 @@ const FileBrowserInterface: React.FC<{
       if (isFolderUpload) {
         const archiveEntries = filesToArchiveEntries(selectedFiles);
         validateFolderArchiveEntries(archiveEntries.map((entry) => entry.path));
-        const archive = createTarArchiveStream(archiveEntries);
-        setUploadBytes({ transferred: 0, total: archive.byteLength });
-        await postFolderManifest(baseUrl, path, archiveEntries);
-        onTransferLog(`Folder manifest accepted: ${displayName}`);
+        setUploadBytes({ transferred: 0, total: selectedFiles.reduce((sum, file) => sum + file.size, 0) });
       }
 
       await uploadManager.enqueue(
@@ -937,19 +912,35 @@ const FileBrowserInterface: React.FC<{
         </div>
       )}
 
-      {/* Action Queue Section - visible only when there are queued, replaying, or recently failed actions */}
+      {queueError && <div role="alert" className="esc-card mb-4 border-destructive text-destructive">{queueError}</div>}
+      {legacyCount > 0 && <div className="esc-card mb-4">
+        <p>{legacyCount} legacy local record(s) have no verified identity or file bytes and cannot replay. Select originals and queue again.</p>
+        <button className="esc-btn-ghost" onClick={() => { if (window.confirm('Discard the unusable legacy local metadata? Host files are unaffected.')) void queueOperation(discardLegacy); }}>Discard legacy metadata</button>
+      </div>}
+      {oldResumeCount > 0 && <div className="esc-card mb-4">
+        <p>{oldResumeCount} legacy resume record(s) cannot be bound to this host/source. Original host partial files are not removed by local cleanup.</p>
+        <button className="esc-btn-ghost" onClick={() => { if (window.confirm('Discard unbound legacy resume metadata locally? Inspect the original host for partial files separately.')) void queueOperation(discardLegacyResumes); }}>Discard legacy resumes</button>
+      </div>}
+      {finishedResumeCount > 0 && <div className="esc-card mb-4">
+        <p>{finishedResumeCount} completed/cancelled resume record(s) for this identity can be explicitly discarded after inspecting the original destination.</p>
+        <button className="esc-btn-ghost" onClick={() => { if (queueContextRef.current && window.confirm('Clear terminal local resume metadata? This does not undo remote effects. Confirm original destinations were inspected before selecting these files again.')) void queueOperation(() => clearTerminalResumes(queueContextRef.current!.scope)); }}>Clear stopped resume metadata</button>
+      </div>}
+      <button className="esc-btn-ghost mb-4" onClick={() => {
+        if (window.confirm('Discard ALL offline action records and cached file bytes on this browser, including expired/other-node sessions? Sent operations may already have committed; this does not undo remote files. Inspect original destinations before requeuing.')) void queueOperation(discardLocalQueues);
+      }}>Discard local offline queues</button>
+      {/* Persisted FIFO order is also the displayed order. */}
       {(queuedActions.length > 0) && (
         <div className="mb-4 esc-card overflow-hidden p-0">
           <div className="px-4 py-3 bg-surface-hover/50 border-b border-border flex items-center justify-between">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <svg className="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
-              Action Queue ({queuedActions.filter(a => a.status !== 'COMPLETED').length} pending)
+              Action Queue ({queuedActions.filter(a => !['COMPLETED', 'CANCELLED'].includes(a.status)).length} open)
             </h3>
-            {queuedActions.some(a => a.status === 'COMPLETED' || a.status === 'FAILED') && (
+            <button className="esc-btn-ghost" disabled={isReplaying} onClick={triggerReplay}>Replay / recover</button>
+            {queuedActions.some(a => a.status === 'COMPLETED' || a.status === 'CANCELLED') && (
               <button
                 onClick={async () => {
-                  await clear();
-                  loadQueuedActions();
+                  if (queueContextRef.current) await queueOperation(() => clear(queueContextRef.current!.scope));
                 }}
                 className="px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground bg-surface border border-border rounded-lg transition-colors"
               >
@@ -960,15 +951,6 @@ const FileBrowserInterface: React.FC<{
           <div className="divide-y divide-border">
             {queuedActions
               .filter(a => a.status !== 'COMPLETED' || Date.now() - a.queuedAt < 24 * 60 * 60 * 1000)
-              .sort((a, b) => {
-                // Sort by status priority: REPLAYING > PENDING > FAILED > COMPLETED
-                const statusOrder = { 'REPLAYING': 0, 'PENDING': 1, 'FAILED': 2, 'COMPLETED': 3 };
-                if (statusOrder[a.status] !== statusOrder[b.status]) {
-                  return statusOrder[a.status] - statusOrder[b.status];
-                }
-                // Within same status, sort by queuedAt
-                return a.queuedAt - b.queuedAt;
-              })
               .map((action, index) => (
                 <div 
                   key={action.id} 
@@ -1000,7 +982,7 @@ const FileBrowserInterface: React.FC<{
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-foreground truncate">
                       {action.type === 'upload' && (
-                        <>Upload {action.payload.displayName} to {action.payload.targetPath === '/' ? 'root' : action.payload.targetPath}</>
+                        <>Upload {action.payload.displayName} to {!action.payload.targetPath || action.payload.targetPath === '/' ? 'root' : action.payload.targetPath}</>
                       )}
                       {action.type === 'delete' && (
                         <>Delete {action.payload.name}</>
@@ -1015,6 +997,8 @@ const FileBrowserInterface: React.FC<{
                     <p className="text-xs text-muted-foreground font-mono">
                       Queued: {new Date(action.queuedAt).toLocaleTimeString()}
                     </p>
+                    {action.error && <p className="text-xs text-destructive" role="status">{action.error}</p>}
+                    {action.type === 'upload' && <p className="text-xs text-muted-foreground">{action.completedFiles?.length ?? 0} file(s) acknowledged at the original destination.</p>}
                   </div>
                   
                   {/* Status Badge */}
@@ -1029,17 +1013,21 @@ const FileBrowserInterface: React.FC<{
                   
                   {/* Actions */}
                   <div className="flex items-center gap-1 shrink-0">
-                    {(action.status === 'PENDING' || action.status === 'FAILED') && (
+                    {action.status === 'NEEDS_REVIEW' && !action.activeUnit && ['delete', 'rename'].includes(action.type) &&
+                      <button className="esc-btn-ghost" onClick={() => queueOperation(async () => {
+                        const reviewed = await reviewAction(action.id, baseUrl, getHeaders, action.scope);
+                        if (window.confirm(`Approve ${action.type} of the current ${reviewed.entry.path} (${formatBytes(reviewed.entry.size)})? Changed sources will be rejected.`)) {
+                          await approveReviewedAction(action.id, action.scope, reviewed.revision);
+                        }
+                      })}>Review source</button>}
+                    {action.status === 'NEEDS_REVIEW' && action.activeUnit && <button className="esc-btn-ghost" onClick={() => queueOperation(() => reconcileAction(action.id, baseUrl, getHeaders, action.scope))}>Check receipt</button>}
+                    {action.status === 'NEEDS_RESELECTION' && <label className="esc-btn-ghost">Reselect originals
+                      <input type="file" multiple className="hidden" {...((action.payload as UploadPayload).isFolderUpload ? { webkitdirectory: '', directory: '' } : {})}
+                        onChange={event => { const originals = Array.from(event.target.files ?? []); if (originals.length) void queueOperation(() => reselect(action.id, originals, action.scope)); event.target.value = ''; }} />
+                    </label>}
+                    {(!['REPLAYING', 'COMPLETED', 'CANCELLED'].includes(action.status)) && (
                       <button
-                        onClick={() => {
-                          // Move up in queue
-                          const newActions = [...queuedActions];
-                          const idx = newActions.findIndex(a => a.id === action.id);
-                          if (idx > 0) {
-                            [newActions[idx], newActions[idx - 1]] = [newActions[idx - 1], newActions[idx]];
-                            setQueuedActions(newActions);
-                          }
-                        }}
+                        onClick={() => queueOperation(() => moveUp(action.id, action.scope))}
                         className="p-1.5 rounded hover:bg-surface-hover transition-colors text-muted-foreground hover:text-foreground"
                         title="Move up"
                         disabled={index === 0}
@@ -1047,11 +1035,10 @@ const FileBrowserInterface: React.FC<{
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" /></svg>
                       </button>
                     )}
-                    {(action.status === 'PENDING' || action.status === 'FAILED' || action.status === 'REPLAYING') && (
+                    {(!['COMPLETED', 'CANCELLED'].includes(action.status)) && (
                       <button
                         onClick={async () => {
-                          await cancel(action.id);
-                          loadQueuedActions();
+                          await queueOperation(() => cancel(action.id, action.scope, baseUrl, getHeaders));
                         }}
                         className="p-1.5 rounded hover:bg-destructive/10 transition-colors text-muted-foreground hover:text-destructive"
                         title="Cancel"
@@ -2029,7 +2016,7 @@ const WebConsoleMain: React.FC<{
   const content = (() => {
     switch (activeSection) {
       case 'Dashboard': return <DashboardScreen storage={storage} usedPct={usedPct} activeTransferName={activeTransferName} activeTransferPct={activeTransferPct} />;
-      case 'Files': return <FileBrowserInterface baseUrl={baseUrl} userInfo={userInfo} onTransferLog={addTransferLog} onActiveTransfer={handleActiveTransfer} />;
+      case 'Files': return <FileBrowserInterface key={`${nodeId}:${getToken()}`} baseUrl={baseUrl} userInfo={userInfo} onTransferLog={addTransferLog} onActiveTransfer={handleActiveTransfer} />;
       case 'Transfers': return <TransfersScreen activeTransferName={activeTransferName} activeTransferPct={activeTransferPct} logs={transferLog} />;
       case 'Shared': return <SharedScreen baseUrl={baseUrl} canManage={perms.canViewSharedLinks} getHeaders={getHeaders} role={role} />;
       case 'Activity': return <ActivityScreen baseUrl={baseUrl} canView={perms.canViewActivityFeed} getHeaders={getHeaders} role={role} />;

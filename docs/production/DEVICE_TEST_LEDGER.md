@@ -1,38 +1,46 @@
 # Deferred Android Verification Ledger
 
-Updated: 2026-10-07T07:02:04+0530. Owner: production repair workflow. See [PROGRESS](PROGRESS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
+Updated: 2026-10-09 (S06 v1 upload implementation and missing-target attempt). Owner: production repair workflow. See [PROGRESS](PROGRESS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
+
+## Start with your manual phone test
+
+1. Follow [Manual APK test — phone to laptop](APK_VERIFICATION_S02_S03.md): install `app-debug.apk` normally, establish the owner on the phone, choose a test folder, start the node, send its link to the laptop and download a test file.
+2. Follow [Manual S04 sharing test](APK_VERIFICATION_S04.md): create a file/folder link in the laptop's owner console, open it as a recipient, and test password protection and revoke.
+3. Follow [Manual S05 offline test](APK_VERIFICATION_S05.md) with the current matching S05 artifacts/endpoints: saved bytes/reload/replay, identity isolation, source review/conflict and cancellation/recovery.
+4. Send the short result forms from those guides. Record **PASS**, **FAIL** or **NOT TESTED** for each action, including actual errors and device/build details. No ADB, USB debugging, terminal or test APK is required for these manual actions.
+
+The hosted relay/browser must be compatible with this APK. The current relay/APK source is being published together after an older live relay was found during the startup investigation. Recheck the live WebSocket handshake after deployment; an unavailable/older service is a prerequisite to resolve, not a successful connection test.
+
+**Manual results received so far: none.** The unchecked rows below are full production-verification groups; a manual pass contributes only its observed subcases. The phone's role invite, an owner login and a scoped public file link are separate results. In particular, signing in as OWNER after a failed Viewer invite does not prove VIEWER redemption (its browser integration remains S13).
+
+| Manual observation | Contributes evidence to | Initial result |
+| --- | --- | --- |
+| Fresh local setup and successful owner login | S03-D01/D02 | NOT TESTED |
+| Laptop listing and readable downloads from the installed phone | S02-D02; S04-D01 | NOT TESTED |
+| Actual invited role and visible permission limits | S03-D02; S04-D01, with S13 invite-UI dependency | NOT TESTED |
+| Logout isolation, same node address/access after stop/start or reboot | S03-D02; S02-D03 | NOT TESTED |
+| File/folder scope, password denial/unlock, revoke and actual expiry | S04-D02 | NOT TESTED |
+| Optional public new-file upload and permission/size/overwrite denial | S04-D02 | NOT TESTED |
+| Optional confirmed owner reset and recovery on a disposable install | S03-D02 | NOT TESTED |
+| Actual offline byte/reload/replay/identity/review/cancel/reselection behavior | S05-D01/D02, only observed subcases | NOT TESTED |
 
 ## Standing rule (user direction, 2026-10-05)
 
 When verification cannot run because no Android device/emulator is connected, append the test, exact failed command/output, prerequisites, execution steps, expected results and evidence requirements here. Preserve previous attempts. Continue authorized implementation work (S03 was authorized on 2026-10-05; S04 was explicitly authorized on 2026-10-07 after the S03 local checkpoint); **a deferred test is not a pass and its owning step is not DONE**. Actual assertion/code/build failures still require repair. All entries must pass before final production approval.
 
-**APK-first complete execution procedure:** [APK_VERIFICATION_S02_S03](APK_VERIFICATION_S02_S03.md), including artifact/signature identity, APK/test-APK installation, actual instrumented tests, clean/legacy setup, role/session/media reset/expiry/restart/race, signed agent reconnect/rotation, adversarial harness prerequisites, release TLS/log checks and exact PASS/FAIL/NOT RUN decisions. The current APK instructions do not claim any target result.
+**Full engineering completion:** [S02/S03 engineering procedure](APK_ENGINEERING_S02_S03.md) retains artifact/signature identity, instrumented tests, clean/legacy setup, role/session/media reset/expiry/restart/race, signed reconnect/rotation, adversarial harness prerequisites and release TLS/log checks. [S04 engineering procedure](APK_ENGINEERING_S04.md) retains every route/role/SAF/private/archive/upload/root/revocation boundary, forced native P2P without fallback and full protected-share acceptance. These are separate from the manual guides, not removed requirements.
 
-**S04 exact target procedure:** [APK_VERIFICATION_S04](APK_VERIFICATION_S04.md) covers every declared role/route, canonical/nested private/internal/guest boundary, source/destination/ZIP/TAR/upload ownership, root/grant/revocation during I/O, actual native P2P fixture without fallback, and protected-share password/rate/grant/scope/upload/revoke/lifetime behavior. Fresh artifact hashes/source identity: [S04 evidence](../../session/20261004_025831/s04_evidence.md).
+Historical S04 artifact hashes/source/local checks: [S04 evidence](../../session/20261004_025831/s04_evidence.md). Current S05 artifacts/source/local checks: [S05 evidence](../../session/20261004_025831/s05_evidence.md). The manual-guide follow-up itself did not rebuild the APK or execute a phone scenario; the subsequent S05 implementation did rebuild matching artifacts and execute local browser tests, never native/manual tests.
 
 **Latest target availability/check attempts (2026-10-07 final S04 state):** SDK `adb devices -l` empty; `emulator -list-avds` empty. `./gradlew :app:connectedDebugAndroidTest --console=plain` was attempted twice during final verification, including after the last guest-selector/root guard and fresh build; both failed with `com.android.builder.testing.api.DeviceException: No connected devices!` (final attempt: `BUILD FAILED in 836ms`). No instrumentation or manual Android scenario executed. Local 144 app/23 relay/31 browser checks and builds/signatures passed; they do not change this ledger's unchecked rows.
 
-Statuses: **DEVICE-BLOCKED** = command attempted and failed for missing target; **NOT RUN** = required scenario not executed; **PASS** = executed with evidence; **FAIL** = observed behavioral defect (record and repair).
+Grouped statuses: **DEVICE-BLOCKED** = command attempted and failed for missing target; **NOT RUN** = required scenario not fully executed; **PASS** = entire group executed with evidence; **FAIL** = observed behavioral defect (record and repair). Manual **NOT TESTED** means an individual action was not executed. Preserve partial evidence without checking off the full group.
 
-## Target setup — shared by all entries
+## Setup and evidence
 
-Use a disposable test install: the existing S02 instrumentation rotates the real app's Keystore alias. Do not run it against an install whose current node address must be retained.
+Use normal phone/browser setup in the manual guides. For engineering execution, use section 1–2 of [S02/S03 engineering setup](APK_ENGINEERING_S02_S03.md) and [S04 engineering setup](APK_ENGINEERING_S04.md). Those documents retain exact commands, local relay/UI setup, artifact identity, cleanup and expected outcomes for every subcase. Keystore rotation, uninstall/clear-data, corrupt-storage and reset cases need disposable installations; never use an identity/files you need to keep.
 
-1. Physical target: enable Developer options → USB debugging, connect USB, unlock, accept the debugging prompt. Or Android Studio → Device Manager → Create device → select API 26+ compatible with this app, download the image and start it. Record model/API/ABI.
-2. Set the SDK tools path (macOS default shown) and select **one** target:
-
-   ```bash
-   export PATH="$HOME/Library/Android/sdk/platform-tools:$PATH"
-   adb devices -l
-   export ANDROID_SERIAL=<serial-shown-as-device>
-   adb -s "$ANDROID_SERIAL" shell getprop ro.build.version.sdk
-   adb -s "$ANDROID_SERIAL" shell getprop ro.product.cpu.abi
-   ```
-
-   `unauthorized`/`offline` is not ready. Resolve it before tests. Use the repo root for Gradle commands; use `ui/` for npm commands.
-3. Record `git rev-parse HEAD`, `git diff --stat`, tested source hashes, device OS, command and timestamp. Use synthetic usernames/passwords/files. Store only redacted outcomes in this ledger; raw tokens, keys and user files must not enter Git.
-4. For local relay tests: terminal A, repo root: `./gradlew :relay:run --console=plain`. Terminal B: `adb -s "$ANDROID_SERIAL" reverse tcp:8787 tcp:8787`. In app settings set relay to `http://127.0.0.1:8787`. This uses the existing loopback exception; it does not demonstrate production TLS. Health check on host: `curl --fail http://127.0.0.1:8787/health`.
-5. After tests: stop the app node and local relay, `adb -s "$ANDROID_SERIAL" reverse --remove tcp:8787`, and stop any test emulator you started.
+Record phone model/Android version, browser/version, APK/build, storage provider/location, network, time and expected versus actual behavior. Engineering evidence also records source/signature/bundle/relay identities, actual statuses/byte hashes and executed/non-skipped counts. Use harmless files/accounts and redact passwords, tokens, full invite/share/download URLs and private data. A file-access pass does not establish cryptographic identity, native P2P, all providers or exact-byte integrity unless those checks were actually performed.
 
 ## S02 checklist — agent identity / C1-03 and C1-14
 
@@ -53,53 +61,31 @@ Historical local evidence: 6 agent-registration JVM integration tests, 16 S01 re
 
 **Repeated attempt (2026-10-07, final S04 source set):** same command and exact missing-device failure; source-set `4dc471ce07c7f54f0a3efba93df35c6a4a97432dd9a1cf6c0836b946e1b80c83`, debug APK SHA-256 `68ee595b17c3444d08f24df50bc8501cde7fd187cc189f9cd9577d30d610edd3`. Instrumentation APK compiled/signed, but executed tests: **none**. No earlier failure or deferred scenario is erased.
 
-1. Complete target setup above. Run the recorded command, or isolate the class:
-
-   ```bash
-   ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pratham.cloudstorage.NodeIdentityInstrumentedTest --console=plain
-   ```
-
-2. Expected: `keystore_identity_persists_and_explicit_rotation_changes_node_address` passes; repeated loads return the same ID/public key and rotation yields a different 64-character ID.
-3. Record executed/non-skipped test counts and results from `app/build/reports/androidTests/connected/` and `app/build/outputs/androidTest-results/connected/`. This test does **not** verify process restart or socket handshake; D02/D03 are separate.
+**What remains:** run the actual Android key-storage test on a disposable target; repeated key loads must preserve identity and explicit rotation must change it. Capture executed/non-skipped results. This intentionally changes the address and is not part of normal manual sharing. Exact commands/results: [engineering section 5](APK_ENGINEERING_S02_S03.md#5-s02-d01--keystore-instrumentation-from-apk).
 
 ### S02-D02 — Real signed handshake
 
-1. Build/install: `./gradlew :app:installDebug --console=plain`. Open app, establish owner credentials on-device (S03), grant a disposable SAF folder, configure local relay and start node.
-2. Record node ID (public identifier only) and observe Connected only after successful challenge/confirmation. Open browser console at `http://127.0.0.1:8787/#/console/<node-id>`, sign in using the synthetic owner.
-3. In browser network inspector verify `/api/auth/me` and `/api/nodes` succeed with only this node; upload/download a small synthetic file and compare hashes. Record statuses/hash equality without saving auth headers.
-4. Expected: no raw private key crosses the socket; signing succeeds with actual Android Keystore; relay remains reachable; owner sees only own node. If auth fails, diagnose challenge parsing, signing transcript and relay verifier with **redacted** diagnostics; do not treat JVM signing as Android proof.
+**Manual contribution:** installed phone starts, laptop owner login/listing/download work. **Engineering completion:** confirm actual signed challenge authentication, key non-exportability, authorized API/node scope and exact upload/download bytes; a Connected label or JVM signing test is insufficient. [Engineering section 6](APK_ENGINEERING_S02_S03.md#6-s02-d02d03--real-signed-handshake-and-stable-reconnect).
 
 ### S02-D03 — Stable restart/reconnect
 
-1. With D02 passing, record ID A, stop/start node via UI and verify ID A plus successful API access.
-2. `adb -s "$ANDROID_SERIAL" shell am force-stop com.pratham.cloudstorage`; launch the app via launcher, start node, verify same ID A and authenticated API. Force-stop requires manual launch; do not expect automatic boot restart of a force-stopped app.
-3. Stop/restart local relay, wait for reconnect and repeat API request. Then reboot the disposable device, unlock, re-establish `adb reverse` and verify same ID after start (boot handling must honor owner/storage gates).
-4. Expected: identity survives, same-key reconnect succeeds, stale socket removal cannot evict the newer one, interrupted requests fail visibly and subsequent requests recover. Record timing and actual status; no arbitrary “Connected” label alone counts.
+**Manual contribution:** same Share code and usable files after phone stop/start or an actual reboot. **Engineering completion:** also exercise process/network/relay restart, connection replacement, interrupted-request failures and recovery with timing/actual API evidence. Force-stopped apps require explicit launch. [Engineering section 6](APK_ENGINEERING_S02_S03.md#6-s02-d02d03--real-signed-handshake-and-stable-reconnect).
 
 ### S02-D04 — Migration/rotation/recovery
 
-1. On a disposable device install a known pre-S02 APK and set up its storage/account. Record legacy code and a synthetic file hash. Install the new debug APK with `adb -s "$ANDROID_SERIAL" install -r app/build/outputs/apk/debug/app-debug.apk` (matching signing identity required).
-2. Open app; verify code changes to 64-character key-derived ID, account login/file hash remains valid, old code cannot register anonymously, and new invite/console link works.
-3. Stop node, run D01 rotation test, reopen/restart app and confirm displayed ID, stored ID and registered ID agree. Test identity loss with a fresh disposable install separately; fresh setup must be local-only.
-4. Expected: failures loading keys must be visible and must not silently overwrite an established identity. Rotation must clearly state old-link semantics. The existing test proves key change only; any old-key retirement claim needs its own adversarial test. Do not mark recovery passed merely because a new random key can connect. No complete migration/retirement harness is currently recorded; build one if manual execution exposes gaps.
+**What remains:** upgrade a disposable legacy installation with matching signing identity; confirm local owner migration, files/bytes preserved, old address no longer routes, and new key-derived address/links agree. Separately test explicit rotation and key-loss recovery; key-load failure must be visible, not silently overwrite identity. Any old-key retirement claim needs separate adversarial evidence; no complete migration/retirement driver is recorded. [Engineering section 7](APK_ENGINEERING_S02_S03.md#7-s02-d04--upgrade-key-loss-and-rotation-recovery).
 
 ### S02-D05 — Adversarial/stream parity
 
-1. First run retained local protocol checks: `./gradlew :relay:test --tests '*AgentRegistrationTest' --tests '*RelaySessionAuthorizationTest' --console=plain`.
-2. With the Android owner connected, open a second test WebSocket using the same public node ID but a different key. Submit an old challenge response on a fresh socket. Verify rejection and that the owner still answers `/api/auth/me`.
-3. Start an API/download request to the Android connection; send a forged response and binary/terminal stream frames from a second authenticated test identity using its known request UUID. Verify no forged bytes/status/completion are accepted. Reconnect owner during an outstanding request; the replacement must not complete old work.
-4. The existing `AgentRegistrationTest`/`AgentTestSupport` supply the signing fixture and HTTP injection baseline. Extend them for a running relay and stream/target cases before executing; **that complete target driver is not yet present**. Use only synthetic payloads. Record rejected/successful frame counts, exact byte hashes and reconnect outcomes, including observed failures rather than hiding them under the known S07 stream work.
+**What remains:** use another test agent against the running phone to try wrong-key impersonation, replay and forged responses/stream frames, including connection replacement and cleanup. Owner requests must remain legitimate; forged status/bytes/completion must not reach the client. The complete running-target stream driver is **not yet present**; adapt/preserve the retained `AgentRegistrationTest`/`AgentTestSupport` fixture before executing. [Engineering section 8](APK_ENGINEERING_S02_S03.md#8-s02-d05--wrong-keyreplayinjection-tests-against-the-apk) retains baseline commands, exact scenarios and evidence. Do not hide observed failures under S07.
 
 ### S02-D06 — Release network and logs
 
-1. Run `./gradlew :app:lintRelease :app:assembleRelease --console=plain`; inspect merged release manifest and network security XML. Runtime release testing requires a test-signed release artifact (unsigned APK is not installable); record the signing/build setup without storing keys.
-2. On target verify loopback HTTP still supports the embedded server, a valid HTTPS relay authenticates, remote HTTP relay is rejected, and untrusted/expired/mismatched TLS certificates fail. Check malformed URL/userinfo/query inputs too. A valid HTTPS test endpoint and deliberately invalid certificate endpoints are prerequisites for these cases; record missing endpoints separately.
-3. Clear logcat on the disposable target, perform synthetic login/handshake/file request/reconnect/error paths, inspect process-filtered logcat and local relay stdout plus browser console. Use distinctive synthetic credential/content markers and check that none occur. Do not commit raw log captures.
-4. Expected: no tokens/passwords/private keys/auth payloads/file bytes in logs or error diagnostics; HTTPS enforced outside the documented loopback exceptions. Record build/device, scenario, redacted search results and any failure.
+**What remains:** test a correctly signed release variant against valid/invalid HTTPS and disallowed remote HTTP/custom endpoints; inspect runtime phone/relay/browser logging during auth, transfer, reset/reconnect/rotation and failure cases. No credential/key/payload/file-byte markers may appear. Missing test-signed release or certificate endpoints leaves those cases unexecuted; the current release APK is unsigned. [Engineering section 9](APK_ENGINEERING_S02_S03.md#9-s02-d06--release-transport-and-secret-free-logging).
 
 ## S03 checklist — local owner and session lifecycle / C1-04 and C1-05
 
-Local production JVM authority/HTTP lifecycle regressions, 12 browser checks and debug/release build/lint/test-APK compilation pass at the 2026-10-07 checkpoint (see PROGRESS). The following Android/manual behaviors remain required and are **NOT RUN** because no target is available; S03 is DEFERRED_TESTS, not production approval. Execute every subcase in the [APK verification guide](APK_VERIFICATION_S02_S03.md), not only the shorter summaries below.
+Local production JVM authority/HTTP lifecycle regressions, 12 browser checks and debug/release build/lint/test-APK compilation passed at the S03 checkpoint (see PROGRESS); later combined counts are in S04 evidence. The following groups remain **NOT RUN**, with no user manual results yet; S03 is DEFERRED_TESTS, not production approval. Full completion requires every subcase in the [engineering procedure](APK_ENGINEERING_S02_S03.md).
 
 | Check | ID | Required verification | Status |
 | --- | --- | --- | --- |
@@ -108,23 +94,11 @@ Local production JVM authority/HTTP lifecycle regressions, 12 browser checks and
 
 ### S03-D01 — Fresh owner setup and remote signup denial
 
-1. Complete target setup above. Build/install with `./gradlew :app:installDebug --console=plain`, clear app data on the disposable target, launch the app and confirm the blocking local-owner dialog appears before node start.
-2. Attempt to start the node before setup. Expected: service refuses to serve/register and the UI remains in setup-required state.
-3. From a browser or `curl`, submit a synthetic request to `POST /api/auth/signup` against the running local node, if the endpoint is reachable. Expected: `403` with `LOCAL_OWNER_SETUP_REQUIRED`; no account or session is created.
-4. Establish a synthetic owner locally with a password of at least 12 characters. Expected: the setup dialog closes, `canServe` becomes true, node start is permitted, and a browser login can create an owner session.
-5. Record device/API/ABI, APK revision, redacted HTTP status/body, service state and logcat classification. Do not record passwords, tokens, keys or raw auth payloads.
+**Manual contribution:** a genuinely fresh install requires owner setup on the phone; short/blank new passwords fail, valid local setup permits node start and owner login. **Engineering completion:** verify actual listener/registration/start-intent gates before setup, remote signup 403 `LOCAL_OWNER_SETUP_REQUIRED`, anonymous API denial and invalid input behavior. An existing configured install cannot prove first-run gating. [Engineering section 3](APK_ENGINEERING_S02_S03.md#3-s03-d01--fresh-local-owner-gate).
 
 ### S03-D02 — Session lifecycle, reset and restart
 
-1. With S03-D01 passing, sign in from two synthetic clients/roles and verify each session is accepted only with its own token. Confirm `/api/auth/me` returns the expected role/display name.
-2. Log out one session. Expected: that token is immediately rejected while the other valid session remains usable.
-3. Wait for or force the documented session-expiry boundary in a disposable build. Expected: expired tokens are rejected and do not refresh implicitly.
-4. Stop/start the node and force-stop/relaunch the app. Expected: owner credentials remain available, old session behavior matches the documented restart policy, and start/boot gates still require a confirmed local owner.
-5. Use the local reset action. Expected: the node stops, every role session and invite is revoked, credentials are removed, remote signup remains denied, and the local setup dialog is required again. Establish a replacement owner locally and verify service recovery.
-6. Confirm reset cancellation is non-destructive; confirm reset stops the actual service even if the displayed running flag is stale. Forgotten/corrupt legacy credentials must have an accessible local reset recovery action.
-7. Obtain preview capabilities before logout/reset/password replacement and confirm subsequent preview requests are denied afterward. Reauthentication must not change invited role or extend expiry. Test delayed start versus reset/stop, concurrent single-use redemption and actual storage failure/recovery with controlled disposable-target tooling.
-8. Ordinary orderly stop/start and process restart must retain unexpired new sessions/invites, while service stop clears in-memory previews. Legacy upgrade must require local confirmation and reject all legacy role tokens.
-9. Record redacted response statuses, session/restart/reset outcomes, device/build identity and logcat evidence. Do not claim this check from JVM tests alone. Detailed commands, prerequisites and expected subcases are in the APK guide; unavailable fault-injection/adversarial tooling leaves those cases NOT RUN.
+**Manual contribution:** wrong/correct login, actual invited roles if redemption works, independent logout, stop/start/reboot, optional reset cancellation/replacement and recovery. **Engineering completion:** all malformed/cross-node auth, role-preserving token verify, media-capability revocation, concurrent single-use redemption, actual 24-hour session/invite expiry, boot/process/relay recovery, old-state migration, delayed-start races and auth-storage failure/recovery. The UI's older inactivity wording is not evidence; sessions have a 24-hour absolute lifetime. Ordinary stop preserves unexpired sessions/invites but clears in-memory previews; reset/replacement revokes all. [Engineering section 4](APK_ENGINEERING_S02_S03.md#4-s03-d02--sessions-roles-expiry-reset-and-restart) retains every action and tooling prerequisite. Missing fault-injection tooling is still open.
 
 ## S04 checklist — local implementation complete; device verification deferred
 
@@ -137,23 +111,83 @@ S04 local route/share/forwarding implementation and available production regress
 
 ### S04-D01 — SAF and transport authorization
 
-Prerequisites: disposable APK target, locally confirmed owner, current relay/browser and a P2P-capable second browser/network. Production role/route matrix, local regression coverage and real-hook/transport fixture procedure are now supplied. Current attempt: no target/AVD; scenario **not executed**. Full steps: S04 APK guide sections 1–4 and 6.
-
-1. Create synthetic `Common`, `Private/<authoritative-profileId>`, `Workspace/<authoritative-profileId>` and another principal's directories, with distinct file hashes/names. Use `/api/auth/me` profileId; never infer identity from display name. Preserve any legacy workspace data; OWNER alone can perform a deliberate future mapping.
-2. Exercise every row in [S04_AUTHORIZATION_MATRIX](S04_AUTHORIZATION_MATRIX.md) with OWNER, MANAGER, EDITOR, VIEWER and anonymous/invalid/expired/revoked sessions. Attempt forged `X-Peer-Id`/display names, duplicate/conflicting auth headers and cross-node credentials.
-3. Repeat relative, leading-slash, backslash, dot/traversal, sibling-prefix, URI/document ID and Unicode/spaces paths across listing/content/preview/media/ZIP/read/write/move/delete/share and both upload families. Test each source, destination and recursive archive member, not just a root permission check.
-4. Force HTTP relay and P2P-forwarded requests separately. Expected: same session/role/scope denial and success; no private metadata/bytes or unauthorized mutation; root/provider/grant changes fail visibly without writes to stale roots.
-5. Record actual endpoint/method/input class/status/hashes/storage effects plus model/API/provider/browser/transport/build identity. Unknown/unimplemented route policy or missing target driver remains NOT RUN; never infer it from pure policy tests.
+**Manual contribution:** installed phone listings/downloads and actually obtained roles/visible permissions. **Engineering completion:** every [matrix](S04_AUTHORIZATION_MATRIX.md) route/method/role over real SAF and separately forced HTTP/P2P, anonymous/invalid/expired/revoked/forged authority, canonical/sibling/traversal/Unicode/URI selectors, nested private/internal/guest scopes, recursive ZIP/TAR, source/destination/batch/upload/control ownership, scoped search/events, and mid-I/O root/grant/session loss with byte/storage effects. Use authoritative opaque profile IDs, never display names; preserve legacy private data. Required target/providers/peer network are still unexecuted. Full steps: [S04 engineering sections 1–4 and 6](APK_ENGINEERING_S04.md), including the actual-hook fixture and no-fallback requirement.
 
 ### S04-D02 — Protected public shares
 
-Prerequisites: installed target host and local relay/current browser. Backend password verifier/rate limiter, actual SAF handler integration, public browser routing/unlock/download/upload/management and local negative/recovery checks are implemented and pass. Actual provider/client execution remains **not executed**. Full steps: S04 APK guide sections 1–2 and 5–6.
+**Manual contribution:** file/folder scope, correct download contents, protected blank/missing/wrong/right passwords, optional throttle/grant/link expiry, explicit revoke and optional new-file upload/overwrite/size denial from the [manual S04 guide](APK_VERIFICATION_S04.md). **Engineering completion:** also root/file/folder READ_ONLY/READ_WRITE scope, crafted sibling/traversal/private/internal inputs, exact hashes/grant selectors, global-owner-token isolation, mid-I/O revoke/reset/root/provider failure and staging cleanup, full rate/capacity/lifetime and management-error/root-routing behavior. No folder-archive backend is promised here; that completion remains S13. Actual provider/client execution remains unexecuted. Full steps: [S04 engineering sections 1–2 and 5–6](APK_ENGINEERING_S04.md).
 
-1. Create read-only and read-write shares for synthetic file/folder/root scopes with/without passwords. Verify toggling protection with an empty password cannot create an allegedly secured link.
-2. In a fresh browser session test missing/wrong/right password, bounded repeated failures, no password in URL/logs, and expired/revoked link denial across retained list/download/upload/preview/archive routes.
-3. Request a sibling-prefix path and traversal variants; inject cross-user private descendants and archive entries. Expected: no out-of-scope metadata/bytes/writes, regardless of transport or global browser owner token.
-4. Verify actual allowed byte hashes and rejected mutation effects, then restart/reset host and check the explicitly documented lifetime policy. S13 owns later durable share/link routing implementation; do not call it done from S04 containment.
-5. Append exact redacted outcomes. Observed defects or missing non-device implementation/tooling keep or reopen S04 ACTIVE/BLOCKED; current target absence permits DEFERRED_TESTS under user authorization, never DONE.
+## Append manual results here
+
+No manual attempt has been reported yet. Copy this block for each actual test session; keep both failures and subsequent retests.
+
+```text
+Timestamp / phone model / Android / browser version:
+APK filename / build date / developer-confirmed identity:
+Storage location/provider / same or different networks:
+Action tested / relevant ledger group:
+Expected behavior:
+Actual behavior / PASS, FAIL or NOT TESTED:
+Comparison performed: visual/text/size, or exact hash (state which):
+Redacted error/screenshot reference:
+Remaining subcases / next action:
+```
+
+Do not change a grouped row to PASS until its full engineering acceptance is also evidenced. An actual defect is recorded and assigned to its owning repair step; missing service/tooling is reported explicitly, not hidden by the device-deferral exception. S02–S05 remain DEFERRED_TESTS; S06 remains ACTIVE with device checks open. Stop the phone node/revoke disposable links after a completed manual test; engineering-server/port-forwarding cleanup remains in the engineering guides.
+
+## S05 checklist — durable offline operations / C1-08
+
+Local production/browser/transport checks and final current-source evidence are recorded separately in [S05 evidence](../../session/20261004_025831/s05_evidence.md). A new actual SAF instrumented test compiles; no target test or manual S05 result has executed yet. Follow [S05 phone/laptop and engineering procedures](APK_VERIFICATION_S05.md), retaining earlier groups independently.
+
+| Check | ID | Required verification | Status |
+| --- | --- | --- | --- |
+| [ ] | S05-D01 | Actual SAF staged/final bytes, exact names, empty/concurrent uploads and abort cleanup on supported providers | DEVICE-BLOCKED |
+| [ ] | S05-D02 | Installed Android/relay/browser and forwarded P2P queue/resume identity, interruption, conflicts, cancellation, provider/root/session/full-disk failure and recovery | NOT RUN |
+
+### S05-D01 — Provider instrumentation
+
+**Recorded attempts (2026-10-08):** after the 01:18 local build, selected-class instrumentation failed for no device. Repeated after the final S05 build at the 01:40 checkpoint:
+
+```bash
+"$HOME/Library/Android/sdk/platform-tools/adb" devices -l
+"$HOME/Library/Android/sdk/emulator/emulator" -list-avds
+./gradlew :app:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.pratham.cloudstorage.OfflineStorageInstrumentedTest \
+  --console=plain
+```
+
+Device listing printed only `List of devices attached`; AVD list empty. Gradle failed `com.android.builder.testing.api.DeviceException: No connected devices!`, `BUILD FAILED in 12s`. **Zero native tests executed**, no skipped/passing provider result. Source digest `ec6891aa1761935d065ace7650502729814bb7c86dfc2544fa76c8783c5d6c63`; debug host SHA-256 `ecaef10b294b7aa7ee84f9c5ece0d9cc59128c719d39de633351c6779acc37de`, test APK SHA-256 `4ac4dd381bbfe38973cc8bf5b6c88ed94a8e5bc989a493b170733e62058da7d9` (both v2 signatures verified).
+
+Missing prerequisites: connected disposable Android target and explicitly granted disposable SAF tree; no URI argument was supplied for this target-availability attempt. To complete: connect/authorize the target, select/grant that tree in the canonical host, set `SAF_TREE_URI` locally and run the exact class **plus `s05_tree_uri` argument** from [S05 engineering D01](APK_VERIFICATION_S05.md#s05-d01--actual-saf-provider-instrumentation). Require one executed passing, non-skipped test per supported provider and verified test-owned-directory cleanup. Record actual OS/provider/build/commands/results; missing/ungranted tree fails rather than skipping or touching an unrelated directory. Never publish the tree URI. Later results must be appended, preserving both missing-device attempts.
+
+### S05-D02 — Native end-to-end boundaries
+
+**NOT RUN**, no target/browser manual results. Execute every [S05 engineering D02](APK_VERIFICATION_S05.md#s05-d02--native-relayp2p-interruption-and-authority-loss) subcase on the exact matching artifact/endpoints/providers. Include real 7 MiB + 17 byte and <=25 MiB upload/download hashes, empty/nested/Unicode names; original node/session/root/source/transformation identity changes; interrupted/lost/ambiguous receipts; two tabs; stale cancellation/discard callbacks; changed source/occupied destination; quota/eviction/reselection/legacy; actual SAF revoked/full/failing provider cleanup. HTTP replay and separately forced actual native P2P forwarding are distinct evidence. Legacy resumable chunks without final proof remain unconfirmed; S06 finalization is not waived or reported complete.
+
+Record exact APK/source/build/OS/browser/provider/network identities, expected versus actual statuses/bytes/cleanup and each executed/unexecuted subcase. Only absent-target execution is eligible for deferral; behavioral/assertion/access/tooling failures are blockers requiring repair or prerequisites.
+
+## S06 checklist — versioned verified uploads / C1-09
+
+The local v1 contract, browser/native callers and provider recovery checks are documented in [S06 upload contract](S06_UPLOAD_CONTRACT.md) and the exact [S06 engineering APK procedure](APK_ENGINEERING_S06.md). The following target checks are required before S06 can close; local JVM/browser/build evidence does not establish SAF/provider or native WebRTC behavior.
+
+| Check | ID | Required verification | Status |
+| --- | --- | --- | --- |
+| [ ] | S06-D01 | Real SAF v1 init/chunk/status/complete/cancel over empty, root, Unicode, folder, chunk-boundary, collision, full-disk, revoked-root and process-restart cases | DEVICE-BLOCKED |
+| [ ] | S06-D02 | Native RemoteNodeClient v1 upload over authenticated WebRTC/DataChannel with exact hashes, response acknowledgements, interruption/recovery and no false completion | NOT RUN |
+
+### S06-D01/D02 — Target availability attempt
+
+**Recorded attempt (2026-10-09):** after the S06 embedded asset/build checkpoint, target availability and the full connected instrumentation command were attempted:
+
+```bash
+adb devices -l
+emulator -list-avds
+./gradlew :app:connectedDebugAndroidTest --console=plain
+```
+
+`adb devices -l` printed only `List of devices attached`; `emulator -list-avds` returned `zsh: command not found: emulator`; Gradle completed compilation/package preparation but failed `com.android.builder.testing.api.DeviceException: No connected devices!`, `BUILD FAILED in 31s`. Zero native tests executed. This is a device prerequisite block, not a pass. The current debug/test artifacts were built by the preceding full command; exact hashes and source/artifact parity are in the current session checkpoint and must be refreshed on the next target attempt.
+
+Missing prerequisites: connected disposable Android target, available emulator binary/AVD or physical phone, and a granted disposable SAF tree. To complete, install the matching debug APK/test APK, grant the tree, execute the v1 route/provider matrix and native DataChannel upload procedure from [APK_ENGINEERING_S06.md](APK_ENGINEERING_S06.md), and record OS/provider/browser/network, exact source/APK/relay identities, final byte hashes, statuses, cleanup and every negative/recovery result. Do not skip collision, process-death or uncertain-publication cases.
 
 ## Append future device-blocked tests here
 

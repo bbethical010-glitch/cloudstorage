@@ -9,7 +9,7 @@ Issues C1-06/C1-07; acting agent omnirush; session `20261004_025831`; baseline `
 - In-flight work/control/event/search authority was incomplete. Session/generation/root/final-target bindings, authenticated scoped event delivery, strict forwarding headers/URLs, control ownership and traversal-derived search paths now enforce the same scope.
 - Final review reproduced additional nested-namespace, lenient bulk-query, per-buffer revocation and same-UUID cached-upload failures; these are repaired with durable production regressions. Guest nested resolution now starts at Public rather than its enclosing tree-grant root. Legacy chunk traversal uses the authorized effective destination. Mutation and archive I/O revalidate current authority.
 
-Detailed route/role coverage and deferred boundaries: [matrix](../../docs/production/S04_AUTHORIZATION_MATRIX.md). Password/grant/limits/lifetime/compatibility: [share contract](../../docs/production/S04_SHARE_CONTRACT.md). Exact native completion steps: [S04 APK procedure](../../docs/production/APK_VERIFICATION_S04.md).
+Detailed route/role coverage and deferred boundaries: [matrix](../../docs/production/S04_AUTHORIZATION_MATRIX.md). Password/grant/limits/lifetime/compatibility: [share contract](../../docs/production/S04_SHARE_CONTRACT.md). Exact native completion steps are preserved in the [S04 engineering APK procedure](../../docs/production/APK_ENGINEERING_S04.md); the original [APK guide](../../docs/production/APK_VERIFICATION_S04.md) now contains the user's manual sharing steps. This link relocation does not change the historical execution record.
 
 ## Reproduction and failure history
 
@@ -64,7 +64,7 @@ SDK build-tools 34.0.0 `apksigner verify --verbose` PASS for debug and test APK 
 - Opaque provisional profile IDs are session-scoped. No automatic legacy display-name workspace claims or file migration/deletion; OWNER retains legacy access. Private/Workspace namespaces are enforced at every depth. S15 owns stable persistent profile mapping.
 - Shares/grants are memory-only, lost on listener/process reconstruction; creator logout alone does not revoke. Owner reset/replacement/root loss, expiry and explicit revoke invalidate access. Legacy password-ignoring records cannot become protected by inference; create new links.
 - Ordinary public new-file uploads are limited to 25 MiB, no overwrite/resumable/folder-archive success promised. S06/S07/S08/S13 retain their distinct full transfer/transport/persistence guarantees.
-- Actual SAF/provider/grant/root-switch/byte/mutation and native P2P behavior remain NOT RUN. [Ledger](../../docs/production/DEVICE_TEST_LEDGER.md) owns deferred outcomes; every case in the APK procedure must pass before S04 DONE. An observed code/assertion defect cannot use the device exception.
+- Actual SAF/provider/grant/root-switch/byte/mutation and native P2P behavior remain NOT RUN. [Ledger](../../docs/production/DEVICE_TEST_LEDGER.md) owns deferred outcomes; every case in the complete engineering APK procedure must pass before S04 DONE. Manual results contribute only observed subcases. An observed code/assertion defect cannot use the device exception.
 - Coordinated app/relay/browser rollback must preserve the repaired authority; restoring the old prefix/password-ignoring implementation reopens C1-06/C1-07.
 
 ## Publication checkpoint

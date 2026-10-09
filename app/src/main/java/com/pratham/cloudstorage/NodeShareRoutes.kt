@@ -13,10 +13,16 @@ import io.ktor.utils.io.jvm.javaio.toInputStream
 
 /** Only storage I/O is abstracted; all public authorization/password/HTTP behavior is production code. */
 interface ShareStorage {
-    data class Entry(val name: String, val path: String, val isDirectory: Boolean, val size: Long, val lastModified: Long)
+    data class Entry(val name: String, val path: String, val isDirectory: Boolean, val size: Long, val lastModified: Long, val identity: String? = null)
     interface PendingUpload {
+        val identity: String? get() = null
         val output: OutputStream
+        fun input(): InputStream? = null
         fun commit(): Boolean
+        fun commit(allowed: () -> Boolean): Boolean {
+            if (!allowed()) throw StorageDeniedException()
+            return commit()
+        }
         fun abort()
     }
     fun entry(path: CanonicalStoragePath): Entry?
@@ -194,7 +200,7 @@ fun Route.nodeShareRoutes(
                 } }
                 if (declared != null && declared != count) throw java.io.IOException("Incomplete upload")
                 if (shares.authorize(access.share.token, PublicShareAccess.Operation.UPLOAD, destination.relative, call.grant()) !is PublicShareAccess.Result.Allowed) throw StorageDeniedException()
-                committed = staged.commit()
+                committed = staged.commit { shares.authorize(access.share.token, PublicShareAccess.Operation.UPLOAD, destination.relative, call.grant()) is PublicShareAccess.Result.Allowed }
                 if (!committed) throw java.io.IOException("Unable to commit upload")
                 call.respond(mapOf("success" to true, "bytesWritten" to count))
             } finally { if (!committed) staged.abort() }

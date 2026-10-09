@@ -1,92 +1,83 @@
-# S04 APK verification — canonical authorization and public sharing
+# Manual S04 test — shared files, passwords and revocation
 
-**Owning issues:** C1-06/C1-07. This is the completion procedure for S04-D01/D02, not executed-device evidence. Use the [device ledger](DEVICE_TEST_LEDGER.md), [route/role matrix](S04_AUTHORIZATION_MATRIX.md), [share contract](S04_SHARE_CONTRACT.md) and [tested artifact record](../../session/20261004_025831/s04_evidence.md). Preserve every S02/S03 deferred row.
+**Goal:** open a link on the laptop and access only the file/folder shared by the phone's running node. Use normal browser controls; no ADB, terminal, DevTools or instrumentation APK is needed.
 
-## 1. Identify and install the exact test build
+First follow the [phone-to-laptop guide](APK_VERIFICATION_S02_S03.md) through owner login and a successful file download. Keep that owner-console window open. Use a separate private/incognito window for recipient tests. This document is a procedure, **not a recorded phone-test pass**; record outcomes in the [ledger](DEVICE_TEST_LEDGER.md).
 
-Use a disposable Android install and synthetic files/accounts. The existing Keystore instrumentation rotates the real node address; do not run it against an address that must be retained. A debug signature proves package signing, not installation or production signing.
+## 1. Make a link to one file or folder
 
-From the repository root:
+The phone's **Shared** tab sends role invitations. For a file/folder-only link, use the laptop's owner console:
 
-```bash
-export PATH="$HOME/Library/Android/sdk/platform-tools:$PATH"
-adb devices -l
-export ANDROID_SERIAL=<one-connected-authorized-target>
-adb -s "$ANDROID_SERIAL" shell getprop ro.build.version.sdk
-adb -s "$ANDROID_SERIAL" shell getprop ro.product.cpu.abi
-git rev-parse HEAD
-shasum -a 256 app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s "$ANDROID_SERIAL" install -r app/build/outputs/apk/debug/app-debug.apk
-adb -s "$ANDROID_SERIAL" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s "$ANDROID_SERIAL" shell am instrument -w com.pratham.cloudstorage.test/androidx.test.runner.AndroidJUnitRunner
+1. Click **Files** and find your harmless test file in **Common**. Hover over its share icon; its label is **Share link**. Click it.
+2. In **Share Access**, keep **Read Only**, choose **1 hour** for **Expiration**, and leave **Password Protection** off for this first test.
+3. Click **Generate Link**. Only continue if **Link Ready** appears with a **Share URL**. Click **Copy Link**, then **Done**.
+4. Paste that complete URL into the private/incognito window. Keep the full link, including its `nodeId` part; do not shorten it or replace it with the phone's Share code.
+5. Download the file there and open it. Compare its complete contents and size with the phone original.
+
+Expected: **Easy Storage Share** opens with **Shared file**, without the owner's username/password. Only that file should be listed. A fresh public link without password protection permits anyone holding it to read its shared scope.
+
+Repeat with a small folder using its **Share link** icon. Put a harmless file in a similarly named neighboring folder, such as **Common/ShareTestSibling**, and share only **Common/ShareTest**. The recipient should see only the shared folder's contents. Use **Open** for its subfolders and **Back to shared root** to return; the sibling folder should not appear. This is a visible scope check; crafted-path/API boundary checks remain engineering work.
+
+## 2. Test password protection
+
+1. Create a new **Read Only** file/folder link. Turn **Password Protection** on.
+2. Leave **Share password** blank and try **Generate Link**. Expected: a password-validation error, with no Link Ready result.
+3. Enter a separate test share password of at least **8 characters** (not just spaces), then generate/copy the link. This password is separate from your owner password; send it to a recipient separately from the link.
+4. Open the new link in a fresh private window. Expected: **Password required**, with no usable file listing/download until unlocked.
+5. Try one wrong share password. Expected: **Incorrect password** and still no access. Enter the correct one and click **Unlock share**. Expected: the scoped files now appear and download correctly.
+6. Optional throttle check: on a separate fresh protected test link, make five wrong-password submissions, then another attempt. Expected: a wait/too-many-attempts message, including for the correct password during the block. Wait at least one minute, then confirm the correct password works. Record timing and any different result.
+
+Use a new private window when testing a locked link; a window already unlocked has temporary access. Access lasts at most **15 minutes**, then should ask for the share password again. A page reload also loses this in-memory access, so another password prompt is expected.
+
+## 3. Test removal of access
+
+1. Leave a working test link open in the recipient window.
+2. In the owner console click **Shared**. Under **Share Management**, find the correct test link/path, click **Revoke**, and confirm. Ensure there is no revoke-error alert.
+3. In the recipient window click **Refresh**, then try a fresh download/open the link again. Expected: it no longer provides files; **Link unavailable** or an expired/revoked message should appear. Previously downloaded laptop files are not removed.
+4. Create a fresh link, record the displayed expiry time, and test it after that time. Expected: fresh access is denied. If you have not waited for expiry, report **NOT TESTED**. Keep the phone/node running throughout; a service restart losing the link is not expiry evidence.
+
+**Current lifetime:** links and password unlocks are held in memory. Stopping/restarting the listener, app process loss or reboot can lose them; generate new links after recovery. Owner reset/replacement and folder-root loss/change also invalidate them. Logging the creator out alone does **not** revoke a public link. Persistent links/restart recovery are still S13 work.
+
+## 4. Optional upload and permission checks
+
+For basic sharing, read/download is enough to start. To exercise the current public upload path:
+
+1. Create a **folder** link using **Read & Write** (optionally protected). Open/unlock it as the recipient; it should offer **Upload file**.
+2. Select one small harmless file with a **new filename**, under **25 MiB**. Check for **Upload complete**, then confirm the actual file/content in both the phone's file manager and a fresh recipient download. A success label alone is not enough.
+3. Try an already existing filename. Expected: failure without changing the original. Try a file larger than 25 MiB. Expected: a size-limit error, no completed upload and no new destination file.
+4. A **Read Only** folder link and any **file-only** link should not offer Upload file. Record the visible behavior; direct unauthorized-upload API attempts remain engineering checks.
+
+Shared-folder downloads currently work **file by file**. Folder ZIP/Download All and resumable public uploads are not available in this flow; their completion remains in the production plan.
+
+## If the link does not work
+
+| What you see | What to check or report |
+| --- | --- |
+| Host unavailable / could not connect | Keep the phone node running, check both internet connections and the configured HTTPS relay. Its deployed app/browser/relay versions must be compatible; source publication did not deploy them. |
+| Link missing node ID | Copy the full server-generated Share URL again, including everything after `#`. |
+| Owner sign-in instead of Easy Storage Share | Confirm this is the file/folder Share URL, not the phone's role invite/console URL. Report it if a current public link still asks for owner login. |
+| Password prompt after reload or 15 minutes | Expected for a protected share; enter the share password again while the link remains valid. |
+| Expired/revoked/no longer exists | Check expiry, explicit revoke and whether the node/listener/root was restarted or changed. Create a fresh link if the old one was lost. |
+| No Share link button | Check the console's actual role: OWNER/MANAGER can create links; VIEWER/EDITOR cannot. Record missing controls for a valid owner rather than assuming creation succeeded. |
+| Download is empty, incomplete or cannot open | Record a failure with filename/size/error. A download-completed or Connected label does not establish correct file contents. |
+
+## Record the results
+
+Use the device/build/browser details from the [first guide](APK_VERIFICATION_S02_S03.md), then add:
+
+```text
+Unprotected file link / folder link: PASS / FAIL / NOT TESTED
+Only intended files visible; neighboring folder absent: ...
+Downloaded file contents and size match: ...
+Protected blank password rejected: ...
+No access before unlock; wrong denied; correct accepted: ...
+Optional repeated-password throttle / recovery: ...
+15-minute unlock expiry / actual link expiry: ...
+Revoke prevents fresh access: ...
+Optional new-file upload / overwrite denial / oversized denial: ...
+Exact error or unexpected behavior:
 ```
 
-Compare hashes with the evidence record before installation. After any rebuild, record new hashes rather than reuse this checkpoint's identity. Resolve `offline`/`unauthorized` first. If a prior package has a different signing identity, use a fresh disposable install; uninstalling removes that install's app data/Keystore identity. The release APK is unsigned and cannot be installed as-is; test-signed release/TLS/upgrade verification remains in the S02/S03 guide and S20.
+Record only what you actually tested, without passwords, full capability URLs or private data. After testing, revoke remaining test links and stop the phone node if finished.
 
-Record model/API/ABI, signing/build identity, exact command and executed/non-skipped instrumentation results. App unit tests and assembled test APKs are not instrumentation execution.
-
-## 2. Connect the installed host to isolated local verification
-
-1. Follow owner bootstrap/recovery and grant setup in [APK_VERIFICATION_S02_S03](APK_VERIFICATION_S02_S03.md). Confirm S02 signed registration succeeds before collecting S04 transport evidence.
-2. In a terminal at repository root run `./gradlew :relay:run --console=plain`. Use `adb -s "$ANDROID_SERIAL" reverse tcp:8787 tcp:8787`, configure the app relay as `http://127.0.0.1:8787`, select a disposable SAF tree and start the node.
-3. In `ui/`, run `npm run dev -- --config vite.apk-verification.config.ts`. Open the current source console at `http://127.0.0.1:4175/#/console/<node-id>`. This dedicated config proxies only to loopback relay 8787, including signaling; normal Vite config has no API proxy.
-4. Also open the relay-served packaged browser at `http://127.0.0.1:8787/#/console/<node-id>`. Record both bundle identities; the artifact checker verifies packaged source equality but does not prove a live browser/host connection.
-5. Confirm the actual selected provider and persisted read/write grants. Exercise at least the local Android Documents provider plus a second supported provider. Unavailable providers remain NOT RUN.
-
-## 3. S04-D01 — HTTP role/path/SAF matrix
-
-Create OWNER and invited MANAGER/EDITOR/VIEWER sessions. Use `/api/auth/me.profileId` for each session's namespace; two identical display names must still have different provisional IDs. Provision these directories as OWNER, with distinguishable small file hashes:
-
-- `Common/allowed.txt`, `CommonSibling/not-shared.txt`, `Public/guest.txt`.
-- `Private/<profile-a>/own.txt`, `Private/<profile-b>/foreign.txt` and matching Workspace folders.
-- `Common/Private/<profile-b>/nested-secret.txt`, `Public/Workspace/<profile-b>/nested-secret.txt`.
-- An OWNER-only legacy display-name private folder, `.Profiles`, `.Trash` and a `.partial_` file. Never put real credentials in fixtures.
-
-Execute **every method/route row** in the matrix, recording actual status, visible metadata, destination effects and byte hashes for success/denial. In particular:
-
-1. Valid authorized listing/read/download/preview/search/writes succeed. Anonymous/random/revoked tokens deny; VIEWER cannot write, EDITOR cannot delete, MANAGER cannot use owner controls/audit/sync. `X-Peer-Id`/actor/display-name spoofing does not alter authority. Unknown methods/routes and bare `/api` cannot return an authenticated SPA success.
-2. Repeat relative/leading-slash/backslash/dot/Unicode/spaces and traversal/URI/document-ID forms. Check both source and destination, final child names, duplicate/conflicting selectors and strict JSON (including the bulk-download query). No own-profile prefix match may expose a sibling profile. Nested Private/Workspace containers obey the same isolation.
-3. List/download both ZIP aliases and bulk ZIPs from a mixed tree; inspect archive entries and hashes. Unauthorized/private/internal descendants must be absent. Rename/move/delete a mixed tree must deny **before** the first mutation. TAR manifests/members with traversal, foreign/private/internal paths, absolute names or symlinks must create no unauthorized destination.
-4. Exercise both retained resumable registrations, legacy chunks, manifests, archive and archive-chunk routes. One session cannot inspect/write/cancel another's upload/batch ID. Changing destination/root/owner generation invalidates old work. Check effective sanitized destinations, including backslash/whitespace inputs, against actual provider paths. S06's known transfer-finalization/integrity gaps are still open; any failure must be recorded under its actual owning step rather than hidden.
-5. Enable guest access and request nested paths. Only the **supplied Public subtree** may be resolved; a same-named folder outside Public must never be returned. Private/internal/nested Workspace descendants and conflicting guest path selectors must deny/filter.
-6. Search totals/pagination must include only authorized paths, even for opaque document IDs. An unavailable index must return `503 SEARCH_INDEX_UNAVAILABLE`, not empty success.
-7. During delayed reads, ZIPs, chunk writes and mutations, log out/reset the issuing principal, revoke grants or select a new root. Further reads/writes must stop; no old-root continuation or claimed complete file after a truncated/error stream. Confirm root changes stop the actual service and native running state. Retry using fresh current authority must recover. Record bytes emitted before/after the controlled boundary, not just the final UI label.
-8. OWNER/MANAGER activity HTTP/push must not expose another principal's filenames. Historical unknown-scope events are OWNER-only; unauthenticated peers receive no pushes.
-
-## 4. Force the existing native P2P path without HTTP fallback
-
-The current production console's connection-controller integration remains S08. For S04 target verification, the checked-in `ui/tests/relay-auth/fixture.html` mounts the **actual production hook**, without the Playwright mocks. On the local Vite verification server, open `http://127.0.0.1:4175/tests/relay-auth/fixture.html` in a separate disposable browser context.
-
-Use DevTools locally (do not paste credentials/output into Git): set that context's `node_session_token` using its synthetic login, then run:
-
-```js
-window.mountTurn('<current-node-id>');
-const { useWebRTCStore } = await import('/src/app/stores/useWebRTCStore.ts');
-// Wait for real control/files channels to open. Fail/NOT RUN if they do not.
-const transport = useWebRTCStore.getState().transport;
-if (!transport?.ready) throw new Error('Native P2P is not ready; no HTTP fallback counts');
-const headers = { Authorization: `Bearer ${sessionStorage.getItem('node_session_token')}` };
-const response = await transport.fetch('/api/files?path=Common', { headers });
-// Record status/selected synthetic filenames, never authentication headers.
-```
-
-Repeat the same matrix inputs with `transport.fetch(path, {method, headers, bodyB64})`. `bodyB64` is Base64 of UTF-8 request bytes; set the correct JSON/form content type. Use `transport.uploadStream(path, query, syntheticFile.stream(), {headers, size: syntheticFile.size, fileName: syntheticFile.name})` for binary-forwarded uploads, and `transport.downloadFile('/api/file-content?path=Common%2Fallowed.txt', 'allowed.txt', () => {}, true)` for the authenticated control download. Keep test files small; larger-file memory/integrity acceptance remains S07/S08.
-
-Use a second live peer to attempt the first peer's transfer UUID/progress/cancel/resume path and the same upload UUID. Verify ownership denial, preserved issuing credentials, unique cached buffers and no private event delivery. A fallback/failed channel, unavailable network or observed protocol defect is not a P2P pass. Record selected ICE transport and actual HTTP-versus-data-channel traffic; no NAT/TURN claim from local mock/JVM results.
-
-## 5. S04-D02 — protected public sharing on actual SAF
-
-1. Create file/folder/root READ_ONLY and READ_WRITE links, protected/unprotected. Enabled blank/whitespace/short passwords must fail. Confirm the returned full token, explicit node ID, permissions/protection and expiry; management must copy that exact server link and revoke the full token.
-2. Open each link in a fresh browser with no console session. Missing/wrong password must deny files/download/upload; correct password obtains an opaque short-lived grant. Five failures throttle for the configured minute; rate recovery must work. Never record passwords, capability URLs or grant values in evidence.
-3. Try sibling-prefix, traversal, foreign/nested private/internal paths and a file-share descendant. A console OWNER token must not widen public scope. Only exact authorized file bytes and scoped folder metadata may be returned.
-4. Download allowed synthetic files and compare hashes; repeat with both header and download-anchor query grants. Conflicting grant selectors deny. Protected read-write uploads must use the grant and publish exact bytes; read-only/file links cannot upload. Existing-file overwrite, out-of-scope filename, and >25 MiB upload must fail without publishing a partial success. Revoke/reset/root-loss during reads/writes must stop access and clean staged files; controlled provider failure must abort.
-5. Test grant expiry (15 minutes maximum), link expiry, explicit revoke and owner reset/replacement. Creator logout alone retains the existing link until its original expiry; listener/process reconstruction loses memory-only shares/grants. A lost/revoked link must visibly fail, not silently become unprotected. Persistence remains S13.
-6. Test management list/clipboard/revoke error feedback and actual app root routing. The anonymous share route must remain in share access, never claim a console session or redirect into owner login.
-
-## 6. Evidence and closure
-
-For every matrix cell retain redacted request class/method/path, actual status, expected/actual storage effect and hash, device/provider/browser/build/transport and timestamp. Screenshots/log classifications must not contain raw auth payloads, passwords, full share/grant URLs or user data. Use synthetic filenames only.
-
-- PASS only after actual execution and matching effects/hashes. NOT RUN stays open; missing target alone is the authorized deferral reason. Any actual failure reopens the relevant code work.
-- Append outcomes to S04-D01/D02 and preserve prior failed attempts. S04 becomes DONE only when all acceptance and universal gates pass; it cannot be closed from this guide or APK compilation.
-- Stop the node, local relay and Vite server; run `adb -s "$ANDROID_SERIAL" reverse --remove tcp:8787`; clear disposable browser credentials and stop any emulator started for the run.
+Full route/role, traversal, private/internal, ZIP/TAR, provider failure, mid-transfer revocation and forced native-P2P checks are retained in the [S04 engineering procedure](APK_ENGINEERING_S04.md), [authorization matrix](S04_AUTHORIZATION_MATRIX.md) and [share contract](S04_SHARE_CONTRACT.md). Your manual results contribute the observed subcases; they do not close the full SAF/security/transport matrix. **S04 remains DEFERRED_TESTS until its complete acceptance is evidenced.**

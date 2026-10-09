@@ -26,6 +26,8 @@ object NodeRoutePolicy {
         "GET" to mapOf(
             "/api/status" to Rule(public = true), "/api/health" to Rule(public = true), "/api/guest/files" to Rule(public = true),
             "/api/files" to any, "/api/search" to any, "/api/storage" to any,
+            "/api/offline/context" to any, "/api/offline/inspect" to any,
+            "/api/uploads/v1/context" to upload,
             "/api/file-content" to download, "/api/media/token" to download,
             "/api/download" to download, "/api/download-folder" to download, "/api/download_folder" to download, "/api/download_bulk" to download,
             "/api/trash" to owner, "/api/shares" to manager, "/api/peers" to manager, "/api/activity" to manager,
@@ -54,6 +56,13 @@ object NodeRoutePolicy {
         if (Regex("^/api/share/[^/]+/(files|download)$").matches(path) && m == "GET") return Rule(public = true)
         if (Regex("^/api/share/[^/]+/(upload|unlock)$").matches(path) && m == "POST") return Rule(public = true)
         if (Regex("^/api/shares/[^/]+$").matches(path) && m == "DELETE") return manager
+        if (Regex("^/api/offline/actions/[A-Za-z0-9_-]{1,128}$").matches(path) && m in setOf("GET", "POST", "DELETE")) return any // POST enforces its operation-specific permission in the handler.
+        if (Regex("^/api/offline/actions/[A-Za-z0-9_-]{1,128}/file$").matches(path) && m == "PUT") return upload
+        if (path == "/api/uploads/v1/init" && m == "POST") return upload
+        if (Regex("^/api/uploads/v1/[a-f0-9]{64}/status$").matches(path) && m == "GET") return upload
+        if (Regex("^/api/uploads/v1/[a-f0-9]{64}/chunk$").matches(path) && m == "PUT") return upload
+        if (Regex("^/api/uploads/v1/[a-f0-9]{64}/complete$").matches(path) && m == "POST") return upload
+        if (Regex("^/api/uploads/v1/[a-f0-9]{64}$").matches(path) && m == "DELETE") return upload
         if (Regex("^/api/uploads/[^/]+/status$").matches(path) && m == "GET") return upload
         if (Regex("^/api/uploads/[^/]+/chunk$").matches(path) && m == "PUT") return upload
         if (Regex("^/api/uploads/[^/]+$").matches(path) && m == "DELETE") return upload
