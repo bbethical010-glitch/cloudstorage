@@ -315,3 +315,7 @@
 - Local gates remained green for the reviewed source: 176 app tests/23 suites, 27 relay tests/3 suites, 74 Chrome tests, strict offline typecheck, embedded build, APK/relay packaging, lint and artifact parity. The new debug APK SHA-256 is `8cabec2bc84226379709e8b493a511f8c269f6a8c68972db245726e799f52c31`.
 - Committed the complete reviewed state as `f264c821646be7bed83fbb3c6f4e68f606428c09` (`fix: align relay and Android upload protocol`) and pushed `origin/main`; remote ref matches the commit. Private `__agent__/` remains untracked and unstaged.
 - After the push, twelve read-only probes to `wss://easy-storage-relay.onrender.com/agent/connect?nodeId=<64-hex-id>` opened but none received `agent_challenge`; `/api/relay/status` remained healthy. The live Render service still requires redeployment, so the APK is built/fixed locally but the hosted endpoint is not yet verified compatible.
+
+## 2026-10-09T18:04:47+0530 — Final live smoke remains blocked
+
+- After an additional 45-second wait following the documentation push, a fresh `wss://easy-storage-relay.onrender.com/agent/connect?nodeId=<64-hex-id>` probe opened but received no `agent_challenge` within 15 seconds. The live Render deployment remains stale/unverified; the source and APK are ready, but no hosted connection success is claimed.

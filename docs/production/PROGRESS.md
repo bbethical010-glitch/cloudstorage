@@ -18,6 +18,8 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 **2026-10-09T18:01:06+0530 — publication/live verification:** reviewed changes were committed as `f264c821646be7bed83fbb3c6f4e68f606428c09` (`fix: align relay and Android upload protocol`) and pushed successfully to `origin/main`. The local APK/relay gates remain green, but twelve read-only WebSocket probes after the push still opened without `agent_challenge`; the Render service has not visibly redeployed the pushed relay source. Do not treat the live endpoint as fixed until `/agent/connect` emits the challenge. Render deployment/recheck is the next infrastructure action; S06 device/SAF/P2P acceptance remains open.
 
+**2026-10-09T18:04:47+0530 — final live smoke:** after an additional 45-second wait following the documentation push, a fresh WebSocket probe still opened but received no `agent_challenge` within 15 seconds. The live Render endpoint remains deployment-blocked; no APK/device success is claimed from this probe.
+
 ## S06 work card — ACTIVE
 
 **Issue:** C1-09. **User authorization / session / agent:** 2026-10-08, session `20261004_025831`, omnirush main agent. Preserve all existing S05/manual-guide/private changes. Scope is upload correctness; transport consolidation/lifecycle/vault-format changes remain their owning steps.
