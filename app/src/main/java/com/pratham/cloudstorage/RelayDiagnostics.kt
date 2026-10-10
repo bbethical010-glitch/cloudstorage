@@ -4,9 +4,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 data class RelayDiagnosticsState(
     val relayBaseUrl: String = "",
@@ -30,21 +27,15 @@ object RelayDiagnostics {
     private val _state = MutableStateFlow(RelayDiagnosticsState())
     val state: StateFlow<RelayDiagnosticsState> = _state.asStateFlow()
 
-    private val dateFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+    private fun now(): String = java.time.Instant.now().toString()
 
-    private fun now(): String = dateFormat.format(Date())
-
-    private fun redactUrl(value: String): String = value
-        .substringBefore('?')
-        .substringBefore('#')
-
-    fun recordUrls(rawBaseUrl: String, normalizedBaseUrl: String, wsUrl: String, shareCode: String) {
+    fun recordUrls(rawBaseUrl: String, normalizedBaseUrl: String, wsUrl: String) {
         _state.update {
             it.copy(
-                relayBaseUrl = redactUrl(rawBaseUrl),
-                normalizedRelayBaseUrl = redactUrl(normalizedBaseUrl),
-                relayWebSocketUrl = redactUrl(wsUrl),
-                shareCode = shareCode
+                relayBaseUrl = DiagnosticRedactor.endpoint(rawBaseUrl),
+                normalizedRelayBaseUrl = DiagnosticRedactor.endpoint(normalizedBaseUrl),
+                relayWebSocketUrl = DiagnosticRedactor.endpoint(wsUrl),
+                shareCode = "[redacted]"
             )
         }
     }

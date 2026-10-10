@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
                             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                         )
                     }.onFailure {
+                        DebugEventLogger.failure("STORAGE_GRANT", it)
                         Toast.makeText(this@MainActivity, "Cannot authorize root directory.", Toast.LENGTH_LONG).show()
                         return@let
                     }
@@ -131,6 +132,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DebugEventLogger.log("APP_ACTIVITY_CREATE version=${BuildConfig.VERSION_NAME} code=${BuildConfig.VERSION_CODE} restored=${savedInstanceState != null}")
         preferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
         val uriStr = preferences.getString(PREF_SELECTED_URI, null)
@@ -154,6 +156,7 @@ class MainActivity : ComponentActivity() {
         shareCodeState.value = runCatching {
             NodeIdentity.getOrCreate(this).nodeId
         }.getOrElse {
+            DebugEventLogger.failure("NODE_IDENTITY_INIT", it)
             Log.e("MainActivity", "Unable to initialize secure relay identity", it)
             ""
         }
@@ -182,10 +185,14 @@ class MainActivity : ComponentActivity() {
         } else {
             relayBaseUrlState.value = sanitizeUrl(savedRelayUrl)
         }
+        DebugEventLogger.log("APP_RELAY_CONFIG origin=${DiagnosticRedactor.endpoint(relayBaseUrlState.value)}")
 
         val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
         runCatching { NodeSecurity.prepare(authPrefs) }
-            .onFailure { Log.e("MainActivity", "Authentication state needs recovery", it) }
+            .onFailure {
+                Log.e("MainActivity", "Authentication state needs recovery", it)
+                DebugEventLogger.failure("OWNER_STATE_INIT", it)
+            }
         ownerSetupRequiredState.value = !NodeSecurity.canServe(authPrefs)
         guestAccessEnabledState.value = authPrefs.getBoolean("guest_access_enabled", false)
         memoryModeState.value = authPrefs.getString("memory_mode", "Balanced") ?: "Balanced"
@@ -489,9 +496,9 @@ class MainActivity : ComponentActivity() {
                         .collect { status ->
                             if (status == TunnelStatus.Error && isNodeRunningState.value) {
                                 val message = if (RelayDiagnostics.state.value.lastExceptionMessage == "missing_agent_challenge") {
-                                    "Relay protocol mismatch: update the relay server and retry"
+                                    "Relay authentication did not complete. Open View logs for diagnostics."
                                 } else {
-                                    "Relay Connection Error: Check Endpoint URL & Internet"
+                                    "Relay connection failed. Open View logs to copy or download diagnostics."
                                 }
                                 Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
                             }
@@ -596,11 +603,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toggleNode() {
+        DebugEventLogger.log("UI_NODE_TOGGLE requested=${if (isNodeRunningState.value) "stop" else "start"}")
         if (shareCodeState.value.isBlank()) {
+            DebugEventLogger.log("UI_NODE_START_BLOCKED identity_unavailable")
             Toast.makeText(this, "Secure node identity is unavailable", Toast.LENGTH_LONG).show()
             return
         }
         if (selectedUriState.value == null) {
+            DebugEventLogger.log("UI_NODE_START_BLOCKED no_storage_selected")
             Toast.makeText(this, "Please select a storage folder first", Toast.LENGTH_SHORT).show()
             return
         }
@@ -614,12 +624,14 @@ class MainActivity : ComponentActivity() {
             preferences.edit().putBoolean("node_was_running", false).apply()
         } else {
             if (!NodeSecurity.canServe(getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE))) {
+                DebugEventLogger.log("UI_NODE_START_BLOCKED owner_not_ready")
                 ownerSetupRequiredState.value = true
                 Toast.makeText(this, "Establish the owner locally before starting the node", Toast.LENGTH_LONG).show()
                 return
             }
             val uri = selectedUriState.value
             if (uri == null || !isUriPermissionValid(uri)) {
+                DebugEventLogger.log("UI_NODE_START_BLOCKED storage_grant_revoked")
                 Toast.makeText(this, "Storage folder permission has been revoked. Please select the folder again.", Toast.LENGTH_LONG).show()
                 selectedUriState.value = null
                 return
@@ -630,7 +642,14 @@ class MainActivity : ComponentActivity() {
                 putExtra(ServerService.EXTRA_SHARE_CODE, shareCodeState.value)
                 putExtra(ServerService.EXTRA_RELAY_BASE_URL, relayBaseUrlState.value)
             }
-            ContextCompat.startForegroundService(this, startIntent)
+            try {
+                DebugEventLogger.log("UI_START_FOREGROUND_SERVICE")
+                ContextCompat.startForegroundService(this, startIntent)
+            } catch (error: Exception) {
+                DebugEventLogger.failure("UI_START_FOREGROUND_SERVICE", error)
+                Toast.makeText(this, "Could not start node. Open View logs for diagnostics.", Toast.LENGTH_LONG).show()
+                return
+            }
             isNodeRunningState.value = true
             preferences.edit().putBoolean("node_was_running", true).apply()
             promptBatteryOptimization()
@@ -789,9 +808,9 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val PREFS_NAME = "cloud_storage_app"
-        private const val PREF_SELECTED_URI = "selected_uri"
+        internal const val PREFS_NAME = "cloud_storage_app"
+        internal const val PREF_SELECTED_URI = "selected_uri"
         private const val PREF_SHARE_CODE = "share_code"
-        private const val PREF_RELAY_BASE_URL = "relay_base_url"
+        internal const val PREF_RELAY_BASE_URL = "relay_base_url"
     }
 }

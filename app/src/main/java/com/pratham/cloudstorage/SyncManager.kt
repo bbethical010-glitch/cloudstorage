@@ -135,8 +135,8 @@ class SyncManager(private val context: Context) {
 
                 // For now, use existing upload pipeline by emitting an activity and leaving transfer to existing components
                 if (changed.isNotEmpty()) {
-                    changed.forEach { relPath ->
-                        DebugEventLogger.log("SYNC_DETECTED: ${entry.path}/$relPath")
+                    changed.forEach { _ ->
+                        DebugEventLogger.log("SYNC_CHANGE_DETECTED")
                     }
                 }
 

@@ -11,7 +11,7 @@ Updated: 2026-10-08. Baseline audited: `18ecc76d`. **There is no calendar deadli
 
 The [codebase report](../CODEBASE_REPORT.md) holds the original evidence and architecture. It is a dated baseline, not a live task board. The [old launch plan](PLAY_STORE_LAUNCH_PLAN.md) is superseded. This plan governs production remediation across future sessions and agents.
 
-**Completion now:** S00 and S01 DONE; S02–S05 DEFERRED_TESTS under the device-verification exception. S05's local durable queue/replay/resume implementation and production/browser regressions are verified: 162 app, 27 relay and 65 Chrome tests; strict offline typecheck, builds/lint, matching assets/APKs and debug/test signatures pass. Actual SAF/native P2P acceptance remains unexecuted; final selected-class instrumentation failed with no connected device. Evidence: [S05 checkpoint](../session/20261004_025831/s05_evidence.md). Start normal phone-to-laptop testing with [S02/S03 manual guide](production/APK_VERIFICATION_S02_S03.md), [S04 sharing guide](production/APK_VERIFICATION_S04.md) and [S05 offline guide](production/APK_VERIFICATION_S05.md), using the corresponding compatible artifacts/endpoints. [DEVICE_TEST_LEDGER](production/DEVICE_TEST_LEDGER.md) retains all twelve deferred groups and complete engineering procedures. No manual result has been received and no deferred step is production-approved. S06 is ACTIVE by user authorization on 2026-10-08; implementation and verification are ongoing. No new publication/deployment is authorized.
+**Completion now:** S00/S01 DONE; S02–S07 DEFERRED_TESTS; S07 local streaming implementation and diagnostics are complete for this checkpoint, while target/device verification is explicitly deferred at the user's request. Phone diagnostics identified a Render/cellular cold-start timeout and the repair is built as **APK 1.14/code14**; [capture instructions, root-cause evidence and local checks](production/APK_DIAGNOSTICS.md) and [S07 contract](production/S07_STREAM_CONTRACT.md) are current. The target stream matrix, SAF, WebRTC and lifecycle checks remain open in [DEVICE_TEST_LEDGER](production/DEVICE_TEST_LEDGER.md). No deferred step is production-approved. S08–S25 remain PENDING.
 
 ## Non-negotiable execution rules
 
@@ -123,7 +123,7 @@ Work here starts only after Categories 1 and 2 have met their acceptance gates. 
 | [ ] | S04 | 1 | Enforce canonical authorization and password/scope-safe public sharing | DEFERRED_TESTS |
 | [ ] | S05 | 1 | Make offline action persistence and replay data-safe and identity-scoped | DEFERRED_TESTS |
 | [ ] | S06 | 1 | Consolidate uploads with verified atomic completion and recovery | DEFERRED_TESTS |
-| [ ] | S07 | 1 | Repair streaming integrity, cleanup, and bounded memory | ACTIVE |
+| [ ] | S07 | 1 | Repair streaming integrity, cleanup, and bounded memory | DEFERRED_TESTS |
 | [ ] | S08 | 1 | Restore transport-aware browser operations and protocol/auth parity | PENDING |
 | [ ] | S09 | 1 | Eliminate false security/state behavior; verify critical regressions together | PENDING |
 | [ ] | S10 | 2 | Migrate Android target/toolchain and prove production host lifecycle | PENDING |

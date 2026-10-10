@@ -85,8 +85,7 @@ class RelayTunnelClient(
         RelayDiagnostics.recordUrls(
             rawBaseUrl = relayBaseUrl,
             normalizedBaseUrl = normalizedRelayBaseUrl,
-            wsUrl = relayWebSocketUrl,
-            shareCode = normalizedShareCode
+            wsUrl = relayWebSocketUrl
         )
     }
 
@@ -98,6 +97,13 @@ class RelayTunnelClient(
             config {
                 pingInterval(15, TimeUnit.SECONDS)
                 retryOnConnectionFailure(true)
+                // Render may need several seconds to wake from idle, especially on
+                // cellular networks. The previous OkHttp default expired while the
+                // relay was still completing the HTTP/WebSocket upgrade.
+                connectTimeout(RelayConnectionPolicy.NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                readTimeout(RelayConnectionPolicy.NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                writeTimeout(RelayConnectionPolicy.NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                eventListenerFactory { RelayNetworkDiagnostics(it) }
             }
         }
         expectSuccess = false
@@ -127,10 +133,12 @@ class RelayTunnelClient(
         val authPrefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
         val ownerGeneration = NodeSecurity.ownerGeneration(authPrefs)
         if (ownerGeneration == null) {
+            DebugEventLogger.log("RELAY_START_BLOCKED owner_not_ready")
             onStatusChange(TunnelStatus.Offline)
             return
         }
         if (relayWebSocketUrl.isBlank() || !isAllowedRelayBaseUrl(normalizedRelayBaseUrl)) {
+            DebugEventLogger.log("RELAY_START_BLOCKED endpoint_policy origin=${DiagnosticRedactor.endpoint(normalizedRelayBaseUrl)}")
             Log.e(TAG, "Relay endpoint rejected: HTTPS is required outside local development")
             onStatusChange(TunnelStatus.Error)
             return
@@ -146,14 +154,16 @@ class RelayTunnelClient(
                 RelayDiagnostics.recordReconnectAttempt(attemptCount)
                 try {
                     Log.d("RelayDebug", "RELAY_CONNECT_ATTEMPT #$attemptCount")
-                    DebugEventLogger.log("RELAY_CONNECT_ATTEMPT #$attemptCount")
+                    DebugEventLogger.log("RELAY_CONNECT_ATTEMPT #$attemptCount origin=${DiagnosticRedactor.endpoint(normalizedRelayBaseUrl)}")
 
                     runRelayHealthCheck()
                     runDnsPreCheck()
 
+                    DebugEventLogger.log("WEBSOCKET_UPGRADE_START route=agent-connect")
                     relayClient.webSocket(urlString = relayWebSocketUrl) {
                         Log.d("RelayDebug", "RELAY_CONNECT_SUCCESS")
-                        DebugEventLogger.log("RELAY_CONNECT_SUCCESS")
+                        val socketOpenedAt = android.os.SystemClock.elapsedRealtime()
+                        DebugEventLogger.log("WEBSOCKET_OPEN awaiting_agent_challenge")
                         val sendTextSafely: suspend (String) -> Unit = { payload ->
                             outgoingMutex.withLock {
                                 outgoing.send(Frame.Text(payload))
@@ -163,16 +173,24 @@ class RelayTunnelClient(
                         backoffMs = 1_000L  // Reset on success
                         attemptCount = 0
 
+                        DebugEventLogger.log("PEER_MANAGER_INIT_START")
                         val manager = PeerManager(context, rootUri) { signalJson ->
                             outgoing.send(Frame.Text(signalJson))
                         }
                         peerManager = manager
+                        DebugEventLogger.log("PEER_MANAGER_INIT_DONE")
 
                         var keepaliveJob: Job? = null
                         var challengeReceived = false
+                        var frameCount = 0
+                        val waitDiagnostic = launch {
+                            delay(10_000)
+                            if (!challengeReceived) DebugEventLogger.log("WEBSOCKET_WAITING_FOR_CHALLENGE elapsedMs=${android.os.SystemClock.elapsedRealtime() - socketOpenedAt} frames=$frameCount")
+                        }
 
                         try {
                             for (frame in incoming) {
+                                frameCount++
                                 if (NodeSecurity.ownerGeneration(authPrefs) != ownerGeneration) {
                                     close(CloseReason(CloseReason.Codes.NORMAL, "Local owner changed"))
                                     break
@@ -181,8 +199,13 @@ class RelayTunnelClient(
                                     is Frame.Text -> {
                                         val text = frame.readText()
                                         val envelope = text.toEnvelopeOrNull()
+                                        if (frameCount == 1) {
+                                            val type = envelope?.type?.takeIf { it in setOf("agent_challenge", "connected", "signal", "request", "error") } ?: "other_or_invalid"
+                                            DebugEventLogger.log("WEBSOCKET_FIRST_FRAME text type=$type bytes=${frame.data.size} elapsedMs=${android.os.SystemClock.elapsedRealtime() - socketOpenedAt}")
+                                        }
                                         when (envelope?.type) {
                                             "agent_challenge" -> {
+                                                DebugEventLogger.log("AGENT_CHALLENGE_RECEIVED")
                                                 challengeReceived = true
                                                 try {
                                                     val challenge = AgentChallengeMaterial(
@@ -193,9 +216,12 @@ class RelayTunnelClient(
                                                         expiresAt = envelope.expiresAt ?: error("missing challenge expiry")
                                                     )
                                                     val auth = NodeIdentity.signChallenge(context, challenge)
+                                                    DebugEventLogger.log("AGENT_CHALLENGE_SIGNED")
                                                     check(NodeSecurity.ownerGeneration(authPrefs) == ownerGeneration) { "Local owner changed" }
                                                     sendTextSafely(relayGson.toJson(auth))
-                                                } catch (_: Exception) {
+                                                    DebugEventLogger.log("AGENT_AUTH_SENT awaiting_connected")
+                                                } catch (error: Exception) {
+                                                    DebugEventLogger.failure("AGENT_AUTH", error)
                                                     close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, "Agent authentication failed"))
                                                 }
                                             }
@@ -250,6 +276,7 @@ class RelayTunnelClient(
                                                     continue
                                                 }
                                                 onStatusChange(TunnelStatus.Connected)
+                                                DebugEventLogger.log("AGENT_CONNECTED authenticated=true")
                                                 externalSender = sendTextSafely
                                                 keepaliveJob = launch {
                                                     while (isActive && NodeSecurity.ownerGeneration(authPrefs) == ownerGeneration) {
@@ -280,6 +307,7 @@ class RelayTunnelClient(
                                         }
                                     }
                                     is Frame.Binary -> {
+                                        if (frameCount == 1) DebugEventLogger.log("WEBSOCKET_FIRST_FRAME binary bytes=${frame.data.size}")
                                         val payload = frame.data
                                         if (payload.size < 21) continue // 16 (UUID) + 1 (Type) + 4 (Seq)
                                         
@@ -304,6 +332,12 @@ class RelayTunnelClient(
                                 }
                             }
                         } finally {
+                            waitDiagnostic.cancel()
+                            DebugEventLogger.log("WEBSOCKET_SESSION_END frames=$frameCount challengeReceived=$challengeReceived elapsedMs=${android.os.SystemClock.elapsedRealtime() - socketOpenedAt}")
+                            // Bounded observation only; never include the peer-supplied close text.
+                            @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+                            val closeCode = if (closeReason.isCompleted) runCatching { closeReason.getCompleted()?.code }.getOrNull() else null
+                            DebugEventLogger.log("WEBSOCKET_CLOSE code=${closeCode ?: "unavailable"}")
                             if (!challengeReceived) {
                                 Log.e(TAG, "RELAY_PROTOCOL_MISMATCH: relay closed before agent challenge")
                                 DebugEventLogger.log("RELAY_PROTOCOL_MISMATCH: missing_agent_challenge")
@@ -426,6 +460,7 @@ class RelayTunnelClient(
     }
 
     fun stop() {
+        DebugEventLogger.log("RELAY_CLIENT_STOP_REQUESTED")
         onStatusChange(TunnelStatus.Offline)
         peerManager?.destroy()
         peerManager = null
@@ -492,6 +527,7 @@ class RelayTunnelClient(
             )
         } catch (error: Exception) {
             Log.e(TAG, "Local node proxy failed (${error.javaClass.simpleName})")
+            DebugEventLogger.failure("LOCAL_NODE_PROXY", error)
             RelayEnvelope(
                 type = "response",
                 requestId = request.requestId,
@@ -560,6 +596,7 @@ class RelayTunnelClient(
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
           catch (e: Exception) {
             Log.e(TAG, "Streaming proxy failed (${e::class.simpleName})")
+            DebugEventLogger.failure("LOCAL_NODE_STREAM", e)
             val errorMsg = relayGson.toJson(mapOf(
                 "type" to "stream-response-error",
                 "requestId" to request.requestId,
@@ -580,6 +617,7 @@ class RelayTunnelClient(
     // ──────────────────────────────────────────────────────────────────────────
 
     private fun handleRelayConnectionFailure(error: Throwable) {
+        DebugEventLogger.failure("RELAY_CONNECTION", error)
         when (error) {
             is UnknownHostException -> {
                 Log.e(TAG, "RELAY_UNKNOWN_HOST")
@@ -609,7 +647,9 @@ class RelayTunnelClient(
             }
         }
         Log.w(TAG, "Relay signaling disconnected")
-        onStatusChange(TunnelStatus.Error)
+        // This failure is followed by the existing bounded retry loop. Do not
+        // present a terminal error/toast during a recoverable cold-start timeout.
+        onStatusChange(RelayConnectionPolicy.statusAfterRetryableFailure())
     }
 
     private suspend fun runDnsPreCheck() {
@@ -639,9 +679,10 @@ class RelayTunnelClient(
 
     private suspend fun runRelayHealthCheck() {
         val healthUrl = "$normalizedRelayBaseUrl/health"
+        DebugEventLogger.log("HEALTH_CHECK_START timeoutMs=${RelayConnectionPolicy.HEALTH_TIMEOUT_MS}")
         try {
             val startTime = android.os.SystemClock.elapsedRealtime()
-            val response: HttpResponse = withTimeout(8_000) {
+            val response: HttpResponse = withTimeout(RelayConnectionPolicy.HEALTH_TIMEOUT_MS) {
                 relayClient.get(healthUrl)
             }
             val latency = android.os.SystemClock.elapsedRealtime() - startTime
@@ -657,6 +698,7 @@ class RelayTunnelClient(
             DebugEventLogger.log("HEALTH_CHECK_SUCCESS url=$healthUrl status=$status latency=${latency}ms")
             RelayDiagnostics.recordHealthCheck(status, null)
         } catch (e: Throwable) {
+            DebugEventLogger.failure("HEALTH_CHECK", e)
             _relayPingMs.value = null
             ServerService.relayPingMsFlow.value = null
             val cls = e.javaClass.name

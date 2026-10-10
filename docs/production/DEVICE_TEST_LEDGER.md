@@ -1,6 +1,6 @@
 # Deferred Android Verification Ledger
 
-Updated: 2026-10-09 (S06 v1 upload implementation and missing-target attempt). Owner: production repair workflow. See [PROGRESS](PROGRESS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
+Updated: 2026-10-11 (S07 phone diagnostics evidence and local cold-start repair). Owner: production repair workflow. See [PROGRESS](PROGRESS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
 
 ## Start with your manual phone test
 
@@ -9,9 +9,9 @@ Updated: 2026-10-09 (S06 v1 upload implementation and missing-target attempt). O
 3. Follow [Manual S05 offline test](APK_VERIFICATION_S05.md) with the current matching S05 artifacts/endpoints: saved bytes/reload/replay, identity isolation, source review/conflict and cancellation/recovery.
 4. Send the short result forms from those guides. Record **PASS**, **FAIL** or **NOT TESTED** for each action, including actual errors and device/build details. No ADB, USB debugging, terminal or test APK is required for these manual actions.
 
-The hosted relay/browser must be compatible with this APK. The matching source was committed as `f264c821646be7bed83fbb3c6f4e68f606428c09` and pushed to `origin/main` after an older live relay was found during the startup investigation. Twelve initial post-push probes plus one final probe after a 45-second wait still observed no `agent_challenge`, so the Render deployment has not yet been verified. Recheck the live handshake after redeployment; an unavailable/older service is a prerequisite to resolve, not a successful connection test.
+The hosted relay/browser must be compatible with the APK. Earlier laptop probes observed an older deployment without `agent_challenge`; the supplied phone report is newer evidence and shows the current configured endpoint completing the health request, WebSocket challenge and authenticated connection on retry. This resolves the original startup diagnosis for that run, but does not replace the full target stream matrix or prove every deployed artifact identity.
 
-**Manual results received so far: none.** The unchecked rows below are full production-verification groups; a manual pass contributes only its observed subcases. The phone's role invite, an owner login and a scoped public file link are separate results. In particular, signing in as OWNER after a failed Viewer invite does not prove VIEWER redemption (its browser integration remains S13).
+**Manual results:** the supplied diagnostics report was captured from APK 1.13 on a realme RMX3998/Android 16 over validated metered cellular data. It records a first-attempt timeout followed by successful health, challenge and authenticated connection on retry; this is partial startup evidence, not a completed S02/S07 acceptance run. Use [in-app diagnostics capture](APK_DIAGNOSTICS.md) with APK 1.14 for any retest. The unchecked rows below are full production-verification groups; a manual pass contributes only its observed subcases. The phone's role invite, an owner login and a scoped public file link are separate results. In particular, signing in as OWNER after a failed Viewer invite does not prove VIEWER redemption (its browser integration remains S13).
 
 | Manual observation | Contributes evidence to | Initial result |
 | --- | --- | --- |
@@ -32,9 +32,10 @@ When verification cannot run because no Android device/emulator is connected, ap
 
 Historical S04 artifact hashes/source/local checks: [S04 evidence](../../session/20261004_025831/s04_evidence.md). Current S05 artifacts/source/local checks: [S05 evidence](../../session/20261004_025831/s05_evidence.md). The manual-guide follow-up itself did not rebuild the APK or execute a phone scenario; the subsequent S05 implementation did rebuild matching artifacts and execute local browser tests, never native/manual tests.
 
-**Latest target availability/check attempts (2026-10-07 final S04 state):** SDK `adb devices -l` empty; `emulator -list-avds` empty. `./gradlew :app:connectedDebugAndroidTest --console=plain` was attempted twice during final verification, including after the last guest-selector/root guard and fresh build; both failed with `com.android.builder.testing.api.DeviceException: No connected devices!` (final attempt: `BUILD FAILED in 836ms`). No instrumentation or manual Android scenario executed. Local 144 app/23 relay/31 browser checks and builds/signatures passed; they do not change this ledger's unchecked rows.
+**Latest target availability/check attempts (2026-10-10T05:02:55+0530):** Android CLI inspection found working `/opt/homebrew/bin/adb` 35.0.2-12147458 and SDK emulator 37.1.11.0 with Apple Hypervisor Framework acceleration. `adb start-server; adb devices -l` reported only `List of devices attached`; the SDK has no `system-images/`, `$HOME/.android/avd/` is empty, `emulator -list-avds` is empty, and neither `sdkmanager` nor `avdmanager` is installed/on PATH. `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pratham.cloudstorage.DiagnosticsInstrumentedTest --console=plain` therefore remains `com.android.builder.testing.api.DeviceException: No connected devices!`; zero instrumentation tests executed. Installed SDK platforms are android-33/34/35/36 and build-tools 34.0.0/35.0.0/35.0.1/36.0.0/36.1.0, but a platform is not an emulator system image. No instrumentation or manual Android scenario executed. Local app/relay/browser checks and builds/signatures do not change this ledger's unchecked rows.
+**Recheck after request to run all deferred tests (2026-10-10T05:23:40+0530):** no state was changed. `adb start-server; adb devices -l` still lists no target; SDK emulator `37.1.11.0` is present but `emulator -list-avds` is empty, `system-images/` is missing, and `sdkmanager`/`avdmanager` remain unavailable. All Android instrumentation, SAF, lifecycle, native WebRTC, clipboard/file-picker and manual phone tests remain blocked/not run. The approved no-download/no-AVD constraint is still respected.
 
-Grouped statuses: **DEVICE-BLOCKED** = command attempted and failed for missing target; **NOT RUN** = required scenario not fully executed; **PASS** = entire group executed with evidence; **FAIL** = observed behavioral defect (record and repair). Manual **NOT TESTED** means an individual action was not executed. Preserve partial evidence without checking off the full group.
+Grouped statuses: **DEVICE-BLOCKED** = command attempted and failed for missing target; **DEFERRED_TESTS** = user-authorized target verification intentionally postponed; **NOT RUN** = required scenario not fully executed; **PASS** = entire group executed with evidence; **FAIL** = observed behavioral defect (record and repair). Manual **NOT TESTED** means an individual action was not executed. Preserve partial evidence without checking off the full group.
 
 ## Setup and evidence
 
@@ -133,7 +134,7 @@ Redacted error/screenshot reference:
 Remaining subcases / next action:
 ```
 
-Do not change a grouped row to PASS until its full engineering acceptance is also evidenced. An actual defect is recorded and assigned to its owning repair step; missing service/tooling is reported explicitly, not hidden by the device-deferral exception. S02–S05 remain DEFERRED_TESTS; S06 remains ACTIVE with device checks open. Stop the phone node/revoke disposable links after a completed manual test; engineering-server/port-forwarding cleanup remains in the engineering guides.
+Do not change a grouped row to PASS until its full engineering acceptance is also evidenced. An actual defect is recorded and assigned to its owning repair step; missing service/tooling is reported explicitly, not hidden by the device-deferral exception. S02–S07 remain DEFERRED_TESTS with target checks open. Stop the phone node/revoke disposable links after a completed manual test; engineering-server/port-forwarding cleanup remains in the engineering guides.
 
 ## S05 checklist — durable offline operations / C1-08
 
@@ -195,12 +196,20 @@ The local stream contract and target procedure are documented in [S07 stream con
 
 | Check | ID | Required verification | Status |
 | --- | --- | --- | --- |
-| [ ] | S07-D01 | Immediate/delayed/empty/large/concurrent streams, exact hashes, sequence/length/error/disconnect handling and bounded receiver memory | NOT RUN |
-| [ ] | S07-D02 | Slow consumer, abrupt DataChannel/relay disconnect, cancellation, cleanup and unsupported-size failure on matching APK/relay/browser | NOT RUN |
+| [ ] | S07-D01 | Immediate/delayed/empty/large/concurrent streams, exact hashes, sequence/length/error/disconnect handling and bounded receiver memory | DEFERRED_TESTS |
+| [ ] | S07-D02 | Slow consumer, abrupt DataChannel/relay disconnect, cancellation, cleanup and unsupported-size failure on matching APK/relay/browser | DEFERRED_TESTS |
 
-No S07 device attempt has been executed yet. Required prerequisites are a matching deployed relay that emits the authenticated challenge, the `1.12` debug APK/test APK, a disposable SAF tree, and a device/browser pair. Do not mark a partial stream, timeout fallback or UI completion as PASS; record exact bytes/hash/status/error/cleanup for every subcase.
+No S07 stream-matrix device attempt has been executed. Required prerequisites are a matching deployed relay, the `1.14` debug APK/test APK, a disposable SAF tree, and a device/browser pair. The phone report confirms only the startup/retry handshake; do not mark a partial stream, timeout fallback or UI completion as PASS. Record exact bytes/hash/status/error/cleanup for every subcase.
 
 ## Append future device-blocked tests here
+
+### S07-D03 — Native diagnostics UI, clipboard and document export
+
+**Status: DEFERRED_TESTS.** User-authorized evidence-collection prerequisite, 2026-10-09T23:50:12+0530. The supplied partial report used APK 1.13/code13, debug SHA-256 `54e1b8b9dd6c6b7c956bb0f3e76f147fc9bc118e31715e879c935f66603f0072`; the replacement APK 1.14 identity and local verification are in [APK_DIAGNOSTICS](APK_DIAGNOSTICS.md).
+
+**Local target attempt:** `adb devices -l` empty. `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pratham.cloudstorage.DiagnosticsInstrumentedTest --console=plain` failed in 1s with `com.android.builder.testing.api.DeviceException: No connected devices!`. Two instrumentation tests compiled; zero executed. Seven JVM diagnostics tests passed, but do not establish Android clipboard/ContentResolver/Compose behavior. The instrumentation export case uses the configured app `FileProvider` URI, matching the production ContentResolver path. The user-supplied phone report separately confirms that the diagnostics timeline captured the startup/retry sequence; it does not complete this UI/clipboard/export group.
+
+**Completion:** connect a disposable Android target and rerun the exact command. Verify Home → View logs and Settings → Logs & diagnostics work while disconnected; runtime events update; Copy logs puts the complete redacted report on the actual clipboard. Download opens CreateDocument and saves a readable UTF-8 `.txt`; compare the saved snapshot to the captured report. Check picker cancellation, provider denial/full disk/close failure, rotation while picker open/writing, back navigation while writing and subsequent retry; only a closed successful write shows “Logs saved”. Check readable wrapping/touch targets at large font size and landscape; Clear logs empties older capture without changing node configuration. Stop/Start must retain events in-process; process restart resets the buffer as disclosed. Reproduce the user's original failure and return the exported report (no credentials/file content) plus observed status/timing. No successful relay deployment is required to collect this diagnostic evidence.
 
 Copy this block for each new test or grouped scenario. Append attempts, never replace a failed history with a pass.
 

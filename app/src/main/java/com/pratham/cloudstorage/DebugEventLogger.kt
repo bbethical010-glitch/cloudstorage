@@ -1,29 +1,24 @@
 package com.pratham.cloudstorage
 
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 object DebugEventLogger {
-    private val _events = MutableStateFlow<List<String>>(emptyList())
-    val events: StateFlow<List<String>> = _events.asStateFlow()
-
-    private val dateFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+    private val buffer = DiagnosticLogBuffer()
+    val events: StateFlow<List<String>> = buffer.events
+    val processStartedAt: String = java.time.Instant.now().toString()
 
     fun log(event: String) {
-        val timestamp = dateFormat.format(Date())
-        val formattedEvent = "[$timestamp] $event"
+        val formattedEvent = buffer.append(event)
         android.util.Log.d("RelayDebug", formattedEvent)
-        _events.update { current ->
-            (current + formattedEvent).takeLast(200) // Keep last 200 events
-        }
+    }
+
+    // Exception messages can contain URLs, auth payloads and provider paths. Preserve
+    // types and code locations instead, including nested causes from Ktor/OkHttp.
+    fun failure(stage: String, error: Throwable) {
+        DiagnosticReport.failureLines(stage, error).forEach(::log)
     }
 
     fun clear() {
-        _events.value = emptyList()
+        buffer.clear()
     }
 }

@@ -4,17 +4,33 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
-- **Current implementation:** S07 ACTIVE — streaming registration, terminal semantics, ownership, limits and bounded-memory repair; S06 implementation is locally verified with target/live-relay evidence deferred.
-- **State:** S00/S01 DONE; S02–S06 DEFERRED_TESTS; S07 ACTIVE by explicit user authorization on 2026-10-09 while S06 device/deployment testing continues; S08–S25 PENDING. All twelve earlier target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
+- **Current implementation:** S07 local implementation checkpoint complete — streaming registration, terminal semantics, ownership, limits, bounded memory, diagnostics and cold-start retry classification are implemented; target/device evidence is deferred.
+- **State:** S00/S01 DONE; S02–S07 DEFERRED_TESTS; S08–S25 PENDING. No implementation step is ACTIVE. All target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
 - **Acting session:** [20261004_025831](../../session/20261004_025831/handoff.md).
-- **Agent / checkpoint:** omnirush main agent, `2026-10-09T18:46:00+0530` (same conversation/session; S07 implementation is committed/pushed while S06 target/deployment checks continue).
+- **Agent / checkpoint:** omnirush main agent, `2026-10-11T01:15:58+0530` (same conversation/session; phone evidence reviewed, cold-start repair built as APK 1.14, target tests deferred by user direction).
 - **Baseline:** `18ecc76d`, branch `main`.
 - **Published repair commit:** prior S01–S04 repair `d81496cf72c2130dc6f149725d2a3f2b732df77a`; current S07 source/evidence is published through `b95eec75` on origin/main (`43c3d14d` source checkpoint plus committed verification record). Private `__agent__/` remains untracked; no APK binaries or secrets are published.
 - **Product state:** NOT production-ready; C1-01/C1-02 repaired within S01's authoritative-validator scope. S02–S25 remain open.
-- **Current task / next action:** run the S07 target matrix after Render emits `agent_challenge` and an Android target is available, while preserving S06’s open target/live-relay evidence. S07’s local implementation, regressions, build/lint/artifact checks and committed evidence pass; slow-consumer, abrupt-disconnect, native WebRTC, SAF and device checks remain open. S05/S06 local evidence remains preserved. No S08 work authorized.
+- **Current task / next action:** publish the locally verified APK 1.14/cold-start repair and evidence records. Home → View logs / Settings → Logs & diagnostics remains available for future reports. S07 target streaming/SAF/WebRTC checks remain open as `DEFERRED_TESTS`; S05/S06 evidence remains preserved; no S08 work authorized.
 - **Contract:** [S06_UPLOAD_CONTRACT](S06_UPLOAD_CONTRACT.md) defines the current v1 route, proof, collision and migration boundary. It records explicit legacy containment and remaining adapter/device work; it is not a completion claim.
 
-## S07 work card — ACTIVE
+## S07 work card — DEFERRED_TESTS
+
+**2026-10-09T23:37:12+0530 — user-directed diagnostics prerequisite:** same session `20261004_025831`, omnirush main agent. User reported the latest APK still failed and requested a native live-log viewer with copy/download so investigation could use device evidence. The instrumentation is complete locally; the later phone report identified the connection behavior and led to the APK 1.14 repair below. No target acceptance is inferred.
+
+- [x] Diagnostics: implement bounded safe event capture and environment/relay report; seven focused JVM regressions pass.
+- [x] Diagnostics: expose live viewer, copy, download, clear and actionable export failure feedback; debug and instrumentation APKs compile. Actual target interaction remains unexecuted.
+- [x] Diagnostics: run local tests/build/lint; record APK identity and phone reproduction instructions in [APK_DIAGNOSTICS](APK_DIAGNOSTICS.md). Native interaction tests remain deferred in S07-D03; the phone report informed the APK 1.14 cold-start repair.
+
+**2026-10-11T01:15:58+0530 — phone evidence and repair checkpoint:** the supplied realme RMX3998/Android 16 report showed DNS/TLS/local service success, an initial 8-second health/WebSocket timeout during Render/cellular cold start, and a retry that returned HTTP 200, delivered `agent_challenge`, authenticated and reached `Connected`. Increased health timeout to 30 seconds, relay HTTP/WebSocket connect/read/write timeouts to 45 seconds, and changed retryable failures from terminal `Error` to `Reconnecting`; endpoint-policy failures remain terminal. Added `RelayConnectionPolicyTest`. APK 1.14/code14 and the host screenshot workflow are locally verified; target stream/SAF/WebRTC/clipboard/file-picker tests remain deferred.
+
+**2026-10-10T05:02:55+0530 — Android CLI availability check:** `/opt/homebrew/bin/adb` 35.0.2 and SDK emulator 37.1.11 are installed; emulator acceleration reports Apple Hypervisor Framework. No physical device is listed, no AVD or system image exists, and `sdkmanager`/`avdmanager` are absent. The diagnostics instrumentation command cannot execute until a device is connected or an AVD/system image is installed; no SDK download or configuration mutation was performed.
+
+**2026-10-10T05:20:00+0530 — host Compose screenshot baseline:** user approved an isolated host-side screenshot workflow instead of system-image/AVD changes. Added the official Compose screenshot plugin and one `TouchFirstDashboard` `@PreviewTest`; the plugin required AGP 8.5.2 / Gradle 8.7, so those minimum build-tool versions were updated while SDK 34 remained unchanged. Alpha08's matching validation API is not published; moved the plugin/API pair to alpha10. Renderer initially hit a Guava conflict from the production AdMob graph (`Sets.toImmutableEnumSet` missing); scoped Guava 33.3.1-jre to `screenshotTestImplementation` only. `updateDebugScreenshotTest` generated one baseline, then `./gradlew validateDebugScreenshotTest --console=plain` passed 1/1 at 100%. Baseline PNG is 1082x2402, SHA-256 `3257bd3073cdc522f502610d1fd88896d39f1c4aee7e32660a7badabdc566e3c`; exact setup/evidence is [COMPOSE_SCREENSHOT_TESTING](COMPOSE_SCREENSHOT_TESTING.md). Post-integration verification now includes 186 app tests/25 suites, 30 relay tests/4 suites, debug/release/test builds, lint and artifact parity. This validates host rendering only; S07/device acceptance remains open.
+
+**2026-10-10T05:23:40+0530 — deferred-test execution recheck:** user asked to run all deferred tests if an emulator was properly set up. Read-only target check still finds no Android target, no AVD, no system image, and no sdkmanager/avdmanager. No downloads, AVD creation or SDK mutation was performed; no deferred Android/SAF/WebRTC/lifecycle/manual tests were executed or promoted to PASS. The approved host screenshot baseline is not a substitute for those target tests.
+
+**2026-10-09T23:46:46+0530 — diagnostics implementation/checkpoint:** added native Home/Settings entries, live bounded events, clipboard report and SAF CreateDocument export with immutable snapshot/ViewModel lifetime, cancel/error feedback and clear. Added curated OkHttp DNS/connect/TLS/HTTP stages plus WebSocket/challenge/auth/service events; exceptions retain cause classes/code locations, omit raw messages. No raw logcat/payload capture; old sync file-path event removed. Capture holds latest 200 events / 96 KiB in memory for the current process. First compile found Activity-private preference constants; fixed by sharing the exact existing keys, no migration. Focused `DiagnosticReportTest` **7/7 PASS**, debug APK `1.13`/13 and instrumentation APK compile. `adb devices -l` empty. Next exact command: full app JVM tests/debug+release lint/APK packaging, then targeted connected diagnostics attempt and usage/ledger evidence. User's phone-side failure remains unconfirmed until exported logs arrive.
 
 **Issues:** C1-10/C1-11. **User authorization / session / agent:** 2026-10-09, session `20261004_025831`, omnirush main agent. S06 remains DEFERRED_TESTS while its APK/live-relay checks continue; S08 remains PENDING.
 
@@ -37,7 +53,7 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 **2026-10-09T18:04:47+0530 — final live smoke:** after an additional 45-second wait following the documentation push, a fresh WebSocket probe still opened but received no `agent_challenge` within 15 seconds. The live Render endpoint remains deployment-blocked; no APK/device success is claimed from this probe.
 
-## S07 work card — ACTIVE
+## S07 historical work card — ACTIVE implementation checkpoint
 
 **Issues:** C1-10/C1-11. **User authorization / session / agent:** 2026-10-09, session `20261004_025831`, omnirush main agent. User explicitly requested S07 implementation while testing the S06 APK/live relay. S06 implementation/local gates are preserved as DEFERRED_TESTS; S08 remains PENDING.
 

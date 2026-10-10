@@ -335,3 +335,43 @@
 - Final local S07 gate: **178 app tests/23 suites, 30 relay tests/4 suites, 75 Chrome tests**, strict offline typecheck, embedded build, debug/release/test APKs, lint and artifact parity all PASS. Version `1.12` debug APK SHA-256 `61d86f09938a87d6fbf0d0e8c8b3ddf4bc6ee75d54865c92b3cce1ace77149cb`; relay JAR SHA-256 `47002e0b60d18efdb470e032260c4cc52a52eb37a3e0fbead94084d87768cf9b`. S07 target slow-consumer/disconnect/device checks remain NOT RUN.
 - Commit `43c3d14d` (`fix: harden streaming relay integrity`) was pushed to `origin/main`. Post-commit `./gradlew :relay:test :relay:build --console=plain` and artifact verification pass; the rebuilt relay JAR SHA-256 is `dbdb7c8cc8ed1dd76af8d69279fc7058d99234f77f7c9a265ee9f7f8cc3b022c`, and the committed source-set SHA-256 is `d22615ea08dd54d9ab01ef30affa1146ac623a19fc7adac9244559a83ddf339c`. Only private untracked `__agent__/` remains.
 - Documentation commit `b95eec75` was pushed after recording the committed artifact hashes. A post-push read-only Render smoke returned `/health` `200 OK` after cold start and `/api/relay/status` `{"status":"ready","connectedNodes":0}`, but a fresh `/agent/connect?nodeId=<64-hex-id>` WebSocket opened and produced no first frame or `agent_challenge` within 20 seconds. Live deployment compatibility remains unverified; no APK/live acceptance is claimed.
+
+## 2026-10-09T23:37:12+0530 — User requests on-device diagnostics
+
+- Latest APK still fails on the user's phone. User explicitly requests live logs in the native UI plus copy/download for evidence-driven diagnosis. Same session/main agent; working tree initially clean except private `__agent__/`.
+- Claimed as S07 instrumentation prerequisite. Existing bounded event/state holders have no UI/export; add safe context and network/handshake/service-stage events without changing connection policy. Phone-side cause remains unconfirmed; earlier remote probes cannot establish it.
+- Next files: `DebugEventLogger.kt`, `RelayDiagnostics.kt`, `RelayTunnelClient.kt`, `MainActivity.kt`, `TouchFirstDashboard.kt`, native diagnostics screen/report and regression tests.
+- `2026-10-09T23:46:46+0530`: implemented native live viewer/copy/SAF .txt export/clear, bounded redacted report and curated relay/service-stage instrumentation. First compile failed on Activity-private preference constants; reused the exact keys via internal constants. Focused `DiagnosticReportTest` 7/7 PASS, `:app:assembleDebug :app:assembleDebugAndroidTest` PASS. APK now version 1.13/code13; no target listed by adb. Next: full app tests/lint/packages and targeted device attempt, then exact APK/procedure evidence.
+- `2026-10-09T23:52:00+0530`: corrected `DiagnosticsInstrumentedTest` to write through the configured `FileProvider` instead of a `file://` URI, matching the production ContentResolver path. Full app gate rerun: 185 tests/24 suites, lint 92/91 warnings, APKs and artifact/link checker PASS. Debug APK remains SHA `54e1b8b9...03f0072`; instrumentation APK is `660f99b23a0d47b443a80643c4e1167303179a9536b0f52ce6649df0b43d5114`; source-set digest `44ffcb1b1fa2e16d8aae9e16aaadcb1c318167f51e22c3d6f63e8e0a5d89ab54`. Connected execution still failed `No connected devices!`; no native test pass claimed.
+
+## 2026-10-10T03:30:32+0530 — Diagnostics APK ready for phone evidence
+
+- Corrected the native export regression to use the configured app `FileProvider` URI; it now matches the production `ContentResolver.openOutputStream` path. Full app verification remains green: 185 tests/24 suites, debug/release lint 92/91 warnings with no errors, debug/release/instrumentation APK builds, v2 APK verification, artifact parity, 26 workflow/evidence documents and 135 links.
+- Deliverable: APK 1.13/code13 at `app/build/outputs/apk/debug/app-debug.apk`, SHA-256 `54e1b8b9dd6c6b7c956bb0f3e76f147fc9bc118e31715e879c935f66603f0072`. Instrumentation APK SHA-256 `660f99b23a0d47b443a80643c4e1167303179a9536b0f52ce6649df0b43d5114`; source-set digest `44ffcb1b1fa2e16d8aae9e16aaadcb1c318167f51e22c3d6f63e8e0a5d89ab54`.
+- The exact device command still failed with `DeviceException: No connected devices!`; the UI, clipboard, file picker, rotation, provider and real phone reproduction remain unexecuted. No connection cause or fix is claimed. Diagnostics source/docs remain uncommitted per repository workflow.
+
+## 2026-10-10T05:02:55+0530 — Android CLI inspection
+
+- User requested testing the APK with recently downloaded Android CLI tools. `adb` 35.0.2 and emulator 37.1.11 are installed; emulator acceleration is available through Apple Hypervisor Framework.
+- No physical device was connected (`adb devices -l` empty), `$HOME/.android/avd` contains no AVD, SDK `system-images/` is missing, `emulator -list-avds` is empty, and `sdkmanager`/`avdmanager` are unavailable. Installed platforms/build-tools alone cannot boot an emulator.
+- Re-running targeted `DiagnosticsInstrumentedTest` remains blocked with `DeviceException: No connected devices!`, zero native tests. No SDK download or environment mutation was performed; the exact result is recorded in `DEVICE_TEST_LEDGER.md`.
+
+## 2026-10-10T05:20:00+0530 — Compose screenshot baseline generated
+
+- User approved host-side Compose screenshot testing without system-image download, AVD creation or base SDK mutation. Added plugin `com.android.compose.screenshot` alpha10, required `screenshotTest` dependencies, experimental flags and `TouchFirstDashboard` idle `@PreviewTest` source.
+- Alpha08 applied only after AGP was upgraded to the plugin's required range; its matching validation API is not published, so plugin/API were aligned at alpha10. AGP 8.5.2 and Gradle 8.7 are the minimum build-tool changes; compile/target SDK 34 and Kotlin/Compose compiler remain unchanged.
+- Renderer Guava incompatibility was isolated to the screenshot test runtime and fixed with `com.google.guava:guava:33.3.1-jre` scoped to `screenshotTestImplementation`; production dependencies were not overridden.
+- Initial `validateDebugScreenshotTest` correctly reached the renderer but failed because no reference existed. `updateDebugScreenshotTest` then generated baseline PNG `app/src/screenshotTestDebug/reference/com/pratham/cloudstorage/TouchFirstDashboardScreenshotTestKt/touchFirstDashboardIdleScreenshot_Dashboard idle_d68bd20d_0.png` (1082x2402, SHA-256 `3257bd3073cdc522f502610d1fd88896d39f1c4aee7e32660a7badabdc566e3c`), and the requested validation passed 1/1 at 100%. Existing 185 app tests/24 suites, debug assemble, artifact checker and diff check pass.
+
+## 2026-10-10T05:23:40+0530 — Deferred test request blocked by target availability
+
+- User requested running all deferred tests if the emulator was properly set up. Read-only recheck: `adb start-server; adb devices -l` empty; `emulator -list-avds` empty; SDK `system-images/` missing; `sdkmanager` and `avdmanager` unavailable. Emulator binary remains installed, but there is no bootable target.
+- No SDK download, AVD creation or base-SDK mutation was performed under the user's approved constraint. Deferred Android/SAF/WebRTC/lifecycle/manual tests were not executed; host screenshot validation remains separate evidence only.
+
+## 2026-10-11T01:15:58+0530 — Phone evidence reviewed and S07 cold-start repair built
+
+- The supplied realme RMX3998/Android 16 diagnostics report used validated metered cellular data. Local service startup, DNS and TLS succeeded. The first health request exceeded the old 8-second timeout at 7.886 seconds during the hosted Render/cellular cold-start window; the first WebSocket attempt timed out before a challenge.
+- The retry then returned HTTP 200 in 5.847 seconds, opened the WebSocket, delivered `agent_challenge` in 98ms, and completed signed authentication with `AGENT_CONNECTED authenticated=true`. The failure was a recoverable startup-latency classification issue, not a DNS/TLS/storage/owner/authentication failure.
+- Implemented APK 1.14/code14: 30-second health timeout, 45-second relay HTTP/WebSocket connect/read/write timeouts, and `Reconnecting` status for retryable failures. Endpoint-policy failures remain terminal. Added `RelayConnectionPolicyTest`.
+- Full local command PASS: 186 app tests/25 suites, 30 relay tests/4 suites, debug/release lint with no errors, debug/release/instrumentation APKs, host screenshot validation 1/1, relay build, artifact parity and diff check. APK/source identities and deferred target disposition are recorded in `APK_DIAGNOSTICS.md` and `DEVICE_TEST_LEDGER.md`.
+- S07 target stream/SAF/WebRTC/clipboard/file-picker checks remain `DEFERRED_TESTS` at the user's request; current implementation/documentation changes remain local pending final commit/push.

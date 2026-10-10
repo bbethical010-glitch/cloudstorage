@@ -351,21 +351,25 @@ class ServerService : Service() {
 
     private val activeSanitizationMap = java.util.concurrent.ConcurrentHashMap<String, String>()
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        DebugEventLogger.log("SERVICE_COMMAND startId=$startId command=${when (intent?.action) { ACTION_START_SERVER -> "start"; ACTION_STOP_SERVER -> "stop"; else -> "other_or_restart" }}")
         when (intent?.action) {
             ACTION_START_SERVER -> {
                 val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
                 val ownerGeneration = NodeSecurity.ownerGeneration(authPrefs)
                 if (ownerGeneration == null) {
+                    DebugEventLogger.log("SERVICE_START_BLOCKED owner_not_ready")
                     Log.w("ServerService", "Cannot start node before local owner setup")
                     stopSelf()
                     return START_NOT_STICKY
                 }
                 val uri = intent.getStringExtra(EXTRA_URI)?.let(Uri::parse)
-                val shareCode = runCatching { NodeIdentity.getOrCreate(this).nodeId }.getOrNull().orEmpty()
+                val shareCode = runCatching { NodeIdentity.getOrCreate(this).nodeId }
+                    .onFailure { DebugEventLogger.failure("SERVICE_IDENTITY", it) }.getOrNull().orEmpty()
                 val relayBaseUrl = intent.getStringExtra(EXTRA_RELAY_BASE_URL).orEmpty()
 
                 // Fix 3: Guard against missing or revoked URI
                 if (uri == null) {
+                    DebugEventLogger.log("SERVICE_START_BLOCKED no_storage_selected")
                     Log.e("ServerService", "Cannot start node: no valid storage folder selected")
                     createNotificationChannel()
                     val fallbackNotification = NotificationCompat.Builder(this, CHANNEL_ID)
@@ -386,6 +390,7 @@ class ServerService : Service() {
                         it.uri == uri && it.isReadPermission && it.isWritePermission
                     }
                     if (!hasPermission) {
+                        DebugEventLogger.log("SERVICE_START_BLOCKED storage_grant_revoked")
                          Log.e("ServerService", "URI permission revoked")
                         createNotificationChannel()
                         val fallbackNotification = NotificationCompat.Builder(this, CHANNEL_ID)
@@ -402,6 +407,7 @@ class ServerService : Service() {
                         return START_NOT_STICKY
                     }
                 } catch (e: Exception) {
+                    DebugEventLogger.failure("SERVICE_STORAGE_CHECK", e)
                     Log.e("ServerService", "Invalid storage URI (${e.javaClass.simpleName})")
                     createNotificationChannel()
                     val fallbackNotification = NotificationCompat.Builder(this, CHANNEL_ID)
@@ -463,6 +469,7 @@ class ServerService : Service() {
         } else {
             startForeground(1, notification)
         }
+        DebugEventLogger.log("FOREGROUND_NOTIFICATION_STARTED")
         startKtorServer(rootUri, ownerGeneration)
         DebugEventLogger.log("START_RELAY_TUNNEL")
         startRelayTunnel(relayBaseUrl, shareCode, rootUri)
@@ -500,6 +507,7 @@ class ServerService : Service() {
     private fun startKtorServer(rootUri: Uri, ownerGeneration: String) {
         if (server != null) return
 
+        DebugEventLogger.log("LOCAL_SERVER_START_REQUESTED port=$DEFAULT_PORT")
         UploadNotificationManager.updateNodeStatus(NodeStatus.STARTING)
         scope.launch {
             val candidateServer = embeddedServer(Netty, host = "127.0.0.1", port = DEFAULT_PORT, configure = {
@@ -2754,6 +2762,7 @@ class ServerService : Service() {
                 synchronized(serverLifecycleLock) {
                     if (isActive && server == null) {
                         candidateServer.start(wait = false)
+                        DebugEventLogger.log("LOCAL_SERVER_STARTED port=$DEFAULT_PORT")
                         server = candidateServer
                         published = true
                         UploadNotificationManager.updateNodeStatus(NodeStatus.ACTIVE)
@@ -2761,10 +2770,13 @@ class ServerService : Service() {
                 }
             }
             if (!published) candidateServer.stop(0, 0)
+        }.invokeOnCompletion { error ->
+            if (error != null && error !is CancellationException) DebugEventLogger.failure("LOCAL_SERVER_START", error)
         }
     }
 
     private fun stopServer() {
+        DebugEventLogger.log("SERVICE_STOP")
         // Transport shutdown is not logout/reset. Persisted sessions/invites keep their
         // original expiry across orderly stop/start and process death alike.
         val stoppedServer = synchronized(serverLifecycleLock) {
@@ -2793,6 +2805,7 @@ class ServerService : Service() {
 
     private fun startRelayTunnel(relayBaseUrl: String, shareCode: String, rootUri: Uri) {
         if (relayBaseUrl.isBlank() || shareCode.isBlank()) {
+            DebugEventLogger.log("RELAY_TUNNEL_SKIPPED configuration_missing")
             tunnelStatusFlow.value = TunnelStatus.Offline
             return
         }
@@ -2800,6 +2813,7 @@ class ServerService : Service() {
         // Don't restart the tunnel if already connected with the same config.
         val current = relayTunnelClient
         if (current != null && current.relayBaseUrl == relayBaseUrl && current.shareCode == shareCode) {
+            DebugEventLogger.log("RELAY_TUNNEL_REUSE_EXISTING_CLIENT")
             return
         }
 
@@ -2810,6 +2824,7 @@ class ServerService : Service() {
             shareCode = shareCode,
             rootUri = rootUri,
             onStatusChange = { status ->
+                DebugEventLogger.log("TUNNEL_STATUS ${status.name}")
                 tunnelStatusFlow.value = status
             }
         ).also { client ->
@@ -2875,6 +2890,7 @@ class ServerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        DebugEventLogger.log("SERVICE_DESTROY")
         stopServer()
         scope.cancel()
         extractionScope.cancel()

@@ -1,6 +1,6 @@
 # S07 Engineering Verification — Streaming Integrity and Bounds
 
-This procedure supplements the manual APK flow and is required before S07 can be marked DONE. It must use the matching `1.12` APK, test APK, relay JAR/source commit and a disposable SAF tree. Local JVM/browser tests do not establish Android WebRTC, provider or OS disconnect behavior.
+This procedure supplements the manual APK flow and is required before S07 can be marked DONE. It must use the matching `1.14` APK, test APK, relay JAR/source commit and a disposable SAF tree. Local JVM/browser tests do not establish Android WebRTC, provider or OS disconnect behavior.
 
 ## Required identities
 
@@ -26,7 +26,7 @@ cd ui && PLAYWRIGHT_CHANNEL=chrome npm run test:relay-auth -- --workers=1
 cd .. && python3 session/20261004_025831/verify_s04_artifacts.py
 ```
 
-The current local S07 checkpoint includes 178 app tests/23 suites, 30 relay tests/4 suites, 75 Chrome tests, strict offline typecheck, embedded build, lint and artifact parity. These results do not replace the matrix above.
+The current local S07 checkpoint includes 186 app tests/25 suites, 30 relay tests/4 suites, 75 Chrome tests from the browser checkpoint, host Compose screenshot validation 1/1, strict offline typecheck, embedded build, lint and artifact parity. These results do not replace the matrix above.
 
 ## Evidence form
 

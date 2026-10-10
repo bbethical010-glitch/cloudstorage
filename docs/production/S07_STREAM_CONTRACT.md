@@ -24,6 +24,13 @@ This document records the S07 implementation boundary for C1-10/C1-11. It is not
 
 The S06 offline PUT limit remains 25 MiB and is stricter than the generic stream ceiling. The versioned S06 upload caller does not use generic archive/raw stream publication.
 
+## Relay startup and cold-start behavior
+
+- Relay health checks may take up to **30 seconds** because the hosted Render relay can wake from idle and cellular networks can add latency after DNS/TLS establishment.
+- Relay HTTP/WebSocket connect, read and write operations allow **45 seconds** for the startup/upgrade path. The existing retry loop remains bounded with exponential backoff capped at 30 seconds.
+- A retryable timeout/disconnect reports `Reconnecting` while the retry loop is active. It must not present a terminal connection-error toast when a subsequent attempt can authenticate.
+- Endpoint-policy rejection remains terminal `Error` and still requires user action. Successful authentication remains the authoritative transition to `Connected`.
+
 ## Browser behavior
 
 - Relay browser fallback validates sequence numbers and payload/body bounds before retaining chunks.

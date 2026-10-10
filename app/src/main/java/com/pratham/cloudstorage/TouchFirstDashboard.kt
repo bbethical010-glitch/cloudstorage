@@ -130,6 +130,11 @@ fun TouchFirstDashboard(
     onOpenNotifications: () -> Unit,
 ) {
     var activeTab by rememberSaveable { mutableStateOf(TouchTab.Home) }
+    var showLogs by rememberSaveable { mutableStateOf(false) }
+    if (showLogs) {
+        DiagnosticsScreen(onBack = { showLogs = false })
+        return
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -157,7 +162,8 @@ fun TouchFirstDashboard(
                         io = io,
                         recentEvents = recentEvents,
                         onToggleNode = onToggleNode,
-                        onSelectFolder = onSelectFolder
+                        onSelectFolder = onSelectFolder,
+                        onOpenLogs = { showLogs = true }
                     )
                     TouchTab.Files -> FilesScreen(
                         selectedUri = selectedUri,
@@ -187,7 +193,8 @@ fun TouchFirstDashboard(
                         onSetMemoryMode = onSetMemoryMode,
                         onResetPassword = onResetPassword,
                         onOpenBattery = onOpenBattery,
-                        onOpenNotifications = onOpenNotifications
+                        onOpenNotifications = onOpenNotifications,
+                        onOpenLogs = { showLogs = true }
                     )
                 }
             }
@@ -246,6 +253,7 @@ private fun HomeScreen(
     recentEvents: List<AuditEvent>,
     onToggleNode: () -> Unit,
     onSelectFolder: () -> Unit,
+    onOpenLogs: () -> Unit,
 ) {
     val scrollState = rememberScrollState()
     Column(
@@ -289,6 +297,9 @@ private fun HomeScreen(
         TouchCard {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Node health", style = MaterialTheme.typography.titleLarge)
+                OutlinedButton(onClick = onOpenLogs, modifier = Modifier.fillMaxWidth()) {
+                    Text("View logs")
+                }
                 AnimatedVisibility(
                     visible = tunnelStatus == TunnelStatus.Connecting.name || tunnelStatus == TunnelStatus.Reconnecting.name,
                     enter = fadeIn() + expandVertically(),
@@ -504,6 +515,7 @@ private fun SettingsScreen(
     onResetPassword: () -> Unit,
     onOpenBattery: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenLogs: () -> Unit,
 ) {
     var relayDraft by rememberSaveable(relayBaseUrl) { mutableStateOf(relayBaseUrl) }
 
@@ -517,6 +529,9 @@ private fun SettingsScreen(
         TouchCard {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Settings", style = MaterialTheme.typography.headlineSmall)
+                OutlinedButton(onClick = onOpenLogs, modifier = Modifier.fillMaxWidth()) {
+                    Text("Logs & diagnostics")
+                }
                 OutlinedTextField(
                     value = relayDraft,
                     onValueChange = { relayDraft = it },
