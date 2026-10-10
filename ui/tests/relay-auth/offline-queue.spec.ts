@@ -346,10 +346,12 @@ test('actual console reports storage failure and offers explicit source review i
   await page.goto(`/#/console/${nodeA}`);
   await page.getByRole('button', { name: 'FI Files', exact: true }).click();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('offline_verified_context_v1'))).not.toBeNull();
+  await page.context().setOffline(true);
   await page.evaluate(() => { IDBObjectStore.prototype.put = function () { throw new DOMException('Synthetic quota', 'QuotaExceededError'); }; });
   await page.locator('input[type="file"][multiple]:not([webkitdirectory])').setInputFiles({ name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from(bytes) });
   await expect(page.getByRole('alert').filter({ hasText: 'Nothing was queued' })).toBeVisible();
   await expect(page.getByText(/Upload note.txt to/)).toHaveCount(0);
+  await page.context().setOffline(false);
   await page.reload();
   await page.getByRole('button', { name: 'FI Files', exact: true }).click();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('offline_verified_context_v1'))).not.toBeNull();

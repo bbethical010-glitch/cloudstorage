@@ -375,3 +375,24 @@
 - Implemented APK 1.14/code14: 30-second health timeout, 45-second relay HTTP/WebSocket connect/read/write timeouts, and `Reconnecting` status for retryable failures. Endpoint-policy failures remain terminal. Added `RelayConnectionPolicyTest`.
 - Full local command PASS: 186 app tests/25 suites, 30 relay tests/4 suites, debug/release lint with no errors, debug/release/instrumentation APKs, host screenshot validation 1/1, relay build, artifact parity and diff check. APK/source identities and deferred target disposition are recorded in `APK_DIAGNOSTICS.md` and `DEVICE_TEST_LEDGER.md`.
 - S07 target stream/SAF/WebRTC/clipboard/file-picker checks remain `DEFERRED_TESTS` at the user's request; current implementation/documentation changes remain local pending final commit/push.
+
+## 2026-10-11T02:40:25+0530 — S08 authorized and claimed
+
+- User explicitly authorized starting S08 while all earlier target/device checks remain deferred. Master status changed S08 from `PENDING` to `ACTIVE`; S02–S07 remain `DEFERRED_TESTS`; S09–S25 remain `PENDING`.
+- Source inspection found the production `WebConsole` does not mount `useWebRTC`; its core operations call direct `consoleFetch`, the P2P/relay transport instances are not connected to one authoritative controller, and the console/settings surface displays static Connected/WebRTC states.
+- S08 implementation target: mount one controller, prefer authenticated P2P for eligible control operations, use authenticated relay HTTP as fallback, never duplicate an ambiguous mutation after P2P send, route large downloads through the existing chunked P2P protocol, preserve node/session headers and status, and expose actual transport state.
+- Next files: `ui/src/app/lib/apiUtils.ts`, new controller module, `ui/src/app/hooks/useWebRTC.ts`/store wiring, `WebConsole.tsx`, and focused Playwright tests. No S08 completion or target/network acceptance is claimed.
+
+## 2026-10-11T02:53:20+0530 — S08 browser controller implementation checkpoint
+
+- Added `ui/src/app/lib/p2p/TransportController.ts` and made `consoleFetch` use the authoritative controller. Same-origin `/api/*` control operations prefer the authenticated P2P control channel when ready; reads fall back to relay HTTP on channel/transport failure; 401/403 responses remain authoritative and are not hidden by fallback.
+- Large file downloads use the existing chunked `P2PTransport.downloadFile` protocol with relay HTTP streaming fallback. Upload-v1/offline streaming paths remain on their bounded HTTP contracts. A P2P failure after a mutation send raises `AmbiguousMutationError` and never retries over HTTP.
+- Mounted `useWebRTC` in the production `WebConsole`, replaced static Connected/WebRTC labels with actual P2P/relay-fallback/connecting state, and changed offline queue selection to require browser offline state or unavailable transport.
+- Added six controller browser regressions. Focused suite PASS 6/6; full relay-auth suite PASS 79/79; offline typecheck and production UI build PASS. `npm run build:embedded` regenerated current UI assets in the Android and relay resource trees. Next exact command: combined Gradle app/relay tests, lint, APK/screenshot builds and artifact parity.
+
+## 2026-10-11T02:54:26+0530 — S08 local verification checkpoint
+
+- Local S08 verification passed: focused controller suite 6/6, full relay-auth browser suite 79/79, offline typecheck, `npm run build:embedded`, combined Gradle app/relay tests/build/lint/screenshot command, and `verify_s04_artifacts.py`.
+- Current counts: 186 app tests/25 suites, 30 relay tests/4 suites, debug/release lint 104/103 warnings with no errors, screenshot validation 1/1, five-way embedded asset parity and 134 workflow/evidence links. Debug APK v2 signature verification passes.
+- Current artifacts: debug APK `dce64441f62cfdb12c0eb8f946ce0728870172019687e8302706e392a281d13f`; instrumentation APK `85251368ba9d4e847c2cbd0dded7896842c6a4d88aa2903652848d8ff17b007f`; unsigned release APK `e324a8c63d0a2ec6c4f442421cf924dd5e5f165292a9e9527843cc217eda5572`; relay JAR `321f18ba09e7e41c4067e97b76eed248ed5b26569967f63a28a5f63a9dae6dec`; source-set digest `d018d1675d80856c2cb1fbb093a3f8c2a728eae568563130bafeb70f71157b09` over 282 files.
+- S08 remains ACTIVE because direct browser-to-Android, forced TURN/relay, role-denial parity, interruption/reconnect and exact target hashes have not run. S02–S07 remain `DEFERRED_TESTS`; no S09 work is authorized.

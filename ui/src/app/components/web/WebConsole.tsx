@@ -31,6 +31,9 @@ import {
 import { storageMessage } from '../../lib/offline/BrowserStore';
 import { legacyResumeCount, discardLegacyResumes, terminalResumeCount, clearTerminalResumes } from '../../lib/upload/ResumableUploadManager';
 import { toast } from "sonner";
+import { useWebRTC } from "../../hooks/useWebRTC";
+import { useWebRTCStore } from "../../stores/useWebRTCStore";
+import { browserTransportController } from "../../lib/p2p/TransportController";
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
@@ -54,7 +57,7 @@ interface StorageStats {
 
 interface ConnectionState {
   mode: "relay" | "p2p" | "local";
-  status: "connecting" | "connected" | "error" | "idle" | "disconnected";
+  status: "connecting" | "connected" | "relay" | "error" | "idle" | "disconnected";
   nodeId?: string;
   detail?: string;
 }
@@ -361,7 +364,7 @@ const FileBrowserInterface: React.FC<{
   const [queuedActions, setQueuedActions] = useState<QueuedAction[]>([]);
   const [isReplaying, setIsReplaying] = useState(false);
   const [replayCount, setReplayCount] = useState(0);
-  const [connectionStatus, setConnectionStatus] = useState<ConnectionState['status']>('idle');
+  const [connectionStatus, setConnectionStatus] = useState<ConnectionState['status']>('relay');
   const replayDebounceRef = useRef(0);
   const queueContextRef = useRef<OfflineContext | null>(null);
   const [queueError, setQueueError] = useState('');
@@ -456,23 +459,30 @@ const FileBrowserInterface: React.FC<{
     const handleConnectionChange = (e: CustomEvent) => {
       const status = e.detail?.status;
       if (status) {
-        setConnectionStatus(status);
+        setConnectionStatus(status === 'connected' ? 'connected' : 'relay');
       }
     };
     
     const handleAgentStatus = (e: CustomEvent) => {
       const agentOnline = e.detail?.agentOnline;
       if (agentOnline !== undefined) {
-        setConnectionStatus(agentOnline ? 'connected' : 'disconnected');
+        setConnectionStatus(agentOnline ? 'connected' : 'relay');
       }
+    };
+
+    const handleTransportState = (e: CustomEvent) => {
+      const mode = e.detail?.mode;
+      setConnectionStatus(mode === 'p2p' ? 'connected' : mode === 'offline' ? 'error' : 'relay');
     };
 
     window.addEventListener('p2p-connection-change', handleConnectionChange as EventListener);
     window.addEventListener('agent-status', handleAgentStatus as EventListener);
+    window.addEventListener('transport-state', handleTransportState as EventListener);
     
     return () => {
       window.removeEventListener('p2p-connection-change', handleConnectionChange as EventListener);
       window.removeEventListener('agent-status', handleAgentStatus as EventListener);
+      window.removeEventListener('transport-state', handleTransportState as EventListener);
     };
   }, []);
 
@@ -595,31 +605,17 @@ const FileBrowserInterface: React.FC<{
     setDownloadBytes({ transferred: 0, total: file.size || 0 });
 
     try {
-      const res = await consoleFetch(url, { headers: getHeaders() });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      
-      const contentLength = res.headers.get('content-length');
-      const total = contentLength ? parseInt(contentLength, 10) : (file.size || 0);
-      
-      let loaded = 0;
-      const reader = res.body?.getReader();
-      if (!reader) throw new Error("ReadableStream not supported");
-      
-      const chunks: Uint8Array[] = [];
-      
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value) {
-          chunks.push(value);
-          loaded += value.length;
+      const total = file.size || 0;
+      const blob = await browserTransportController.downloadFile(
+        url,
+        file.name,
+        (loaded) => {
           const pct = total ? Math.min(100, Math.round((loaded / total) * 100)) : 0;
           setDownloadPct(pct);
           setDownloadBytes({ transferred: loaded, total });
-        }
-      }
-      
-      const blob = new Blob(chunks);
+        },
+        getHeaders(),
+      );
       const objectUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = objectUrl;
@@ -644,7 +640,7 @@ const FileBrowserInterface: React.FC<{
     if (!window.confirm(`Delete "${file.name}"?`)) return;
     
     // Check connection status - if not connected, enqueue instead
-    if (connectionStatus !== 'connected') {
+    if (!navigator.onLine || !['connected', 'relay'].includes(connectionStatus)) {
       const action = {
         id: crypto.randomUUID(),
         type: 'delete' as const,
@@ -707,7 +703,7 @@ const FileBrowserInterface: React.FC<{
     const fullPath = path === "/" ? `/${name}` : `${path}/${name}`;
     
     // Check connection status - if not connected, enqueue instead
-    if (connectionStatus !== 'connected') {
+    if (!navigator.onLine || !['connected', 'relay'].includes(connectionStatus)) {
       const action = {
         id: crypto.randomUUID(),
         type: 'mkdir' as const,
@@ -745,7 +741,7 @@ const FileBrowserInterface: React.FC<{
     if (!renaming || !renameTo.trim()) return;
     
     // Check connection status - if not connected, enqueue instead
-    if (connectionStatus !== 'connected') {
+    if (!navigator.onLine || !['connected', 'relay'].includes(connectionStatus)) {
       const action = {
         id: crypto.randomUUID(),
         type: 'rename' as const,
@@ -791,7 +787,7 @@ const FileBrowserInterface: React.FC<{
     const displayName = getUploadDisplayName(selectedFiles, isFolderUpload);
 
     // Check connection status - if not connected, enqueue instead
-    if (connectionStatus !== 'connected') {
+    if (!navigator.onLine || !['connected', 'relay'].includes(connectionStatus)) {
       const action = {
         id: crypto.randomUUID(),
         type: 'upload' as const,
@@ -1823,7 +1819,7 @@ const ProfilesScreen: React.FC<{ canCreate: boolean; role: string }> = ({ canCre
   );
 };
 
-const SettingsScreen: React.FC<{ isNodePublic: boolean; canTogglePublic: boolean; onTogglePublic: () => void; onLogout: () => void }> = ({ isNodePublic, canTogglePublic, onTogglePublic, onLogout }) => {
+const SettingsScreen: React.FC<{ isNodePublic: boolean; canTogglePublic: boolean; onTogglePublic: () => void; onLogout: () => void; transportMode: 'P2P' | 'Relay fallback' | 'Connecting' }> = ({ isNodePublic, canTogglePublic, onTogglePublic, onLogout, transportMode }) => {
   const [activeSettingsTab, setActiveSettingsTab] = React.useState('General');
   const settingsTabs = ['General', 'Security', 'Storage', 'Network', 'About'];
 
@@ -1876,8 +1872,8 @@ const SettingsScreen: React.FC<{ isNodePublic: boolean; canTogglePublic: boolean
         <>
           <h3 className="esc-section-heading mb-6">Network</h3>
           <SettingsRow title="Relay server" description="WebSocket relay for signaling." tooltip="Used for initial connection setup when direct P2P isn't possible." action={<span className="esc-mono text-xs">easy-storage-relay.onrender.com</span>} />
-          <SettingsRow title="WebRTC transport" description="Peer-to-peer data channel for file transfers." action={<span className="esc-badge success">Connected</span>} />
-          <SettingsRow title="TURN fallback" description="Use relay for data when direct connection fails." action={<SettingsSwitch checked={false} disabled={false} onChange={() => {}} />} />
+          <SettingsRow title="WebRTC transport" description="Peer-to-peer data channel for file transfers." action={<span className={`esc-badge ${transportMode === 'P2P' ? 'success' : 'neutral'}`}>{transportMode}</span>} />
+          <SettingsRow title="Relay fallback" description="Authenticated HTTP relay used when direct P2P is unavailable." action={<span className="esc-badge neutral">Available</span>} />
         </>
       );
       case 'About': return (
@@ -1918,6 +1914,25 @@ const WebConsoleMain: React.FC<{
   const [activeTransferName, setActiveTransferName] = useState("");
   const [activeTransferPct, setActiveTransferPct] = useState<number | null>(null);
   const [showHealthPanel, setShowHealthPanel] = useState(false);
+  const p2pConnectionState = useWebRTCStore(state => state.connectionState);
+  const p2pReady = useWebRTCStore(state => state.isReady);
+  useWebRTC({
+    relayUrl: baseUrl,
+    shareCode: nodeId,
+    enabled: Boolean(baseUrl && nodeId && getToken()),
+  });
+
+  const transportMode: 'P2P' | 'Relay fallback' | 'Connecting' = p2pReady
+    ? 'P2P'
+    : ['connecting', 'signaling', 'ice-gathering', 'dc-opening'].includes(p2pConnectionState)
+      ? 'Connecting'
+      : 'Relay fallback';
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('transport-state', {
+      detail: { mode: p2pReady ? 'p2p' : 'relay', connectionState: p2pConnectionState },
+    }));
+  }, [p2pReady, p2pConnectionState]);
 
   // Inject animation styles for replay banner
   useEffect(() => {
@@ -2022,7 +2037,7 @@ const WebConsoleMain: React.FC<{
       case 'Activity': return <ActivityScreen baseUrl={baseUrl} canView={perms.canViewActivityFeed} getHeaders={getHeaders} role={role} />;
       case 'Vault': return <VaultVisualScreen canWrite={role !== 'VIEWER'} />;
       case 'Profiles': return <ProfilesScreen canCreate={perms.canCreateProfile} role={role} />;
-      case 'Settings': return <SettingsScreen isNodePublic={isNodePublic} canTogglePublic={perms.canTogglePublic} onTogglePublic={toggleNodePublic} onLogout={handleLogout} />;
+      case 'Settings': return <SettingsScreen isNodePublic={isNodePublic} canTogglePublic={perms.canTogglePublic} onTogglePublic={toggleNodePublic} onLogout={handleLogout} transportMode={transportMode} />;
       default: return null;
     }
   })();
@@ -2061,7 +2076,7 @@ const WebConsoleMain: React.FC<{
               </div>
             </div>
           )}
-          <div className="flex items-center gap-2"><span className="esc-status-dot connected" /><div className="min-w-0">{!sidebarCollapsed && <><p className="text-sm">Connected</p><p className="esc-mono truncate text-xs text-[var(--esc-muted)]">{nodeId || 'local-node'}</p></>}</div></div>
+          <div className="flex items-center gap-2"><span className={`esc-status-dot ${transportMode === 'P2P' ? 'connected' : 'warning'}`} /><div className="min-w-0">{!sidebarCollapsed && <><p className="text-sm">{transportMode}</p><p className="esc-mono truncate text-xs text-[var(--esc-muted)]">{nodeId || 'local-node'}</p></>}</div></div>
         </div>
       </aside>
 
@@ -2074,8 +2089,8 @@ const WebConsoleMain: React.FC<{
             <span aria-hidden="true">⌕</span><input aria-label="Global search" placeholder="Search files, transfers, settings" /><span className="esc-kbd">/</span>
           </form>
           <div className="flex items-center justify-end gap-3">
-            <button className="esc-badge success cursor-pointer hover:opacity-80" onClick={() => setShowHealthPanel(true)}>
-              <span className="esc-status-dot connected" />Connected
+            <button className={`esc-badge ${transportMode === 'P2P' ? 'success' : 'neutral'} cursor-pointer hover:opacity-80`} onClick={() => setShowHealthPanel(true)}>
+              <span className={`esc-status-dot ${transportMode === 'P2P' ? 'connected' : 'warning'}`} />{transportMode}
             </button>
             <button className="esc-icon-button" aria-label="Notifications">3</button>
             <button className="esc-icon-button" aria-label="User menu">{(sessionStorage.getItem('node_username') || userInfo?.username || 'U').slice(0, 1).toUpperCase()}</button>

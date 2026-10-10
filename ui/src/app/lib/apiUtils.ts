@@ -1,3 +1,5 @@
+import { browserTransportController } from './p2p/TransportController';
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, statusText: string) {
@@ -25,7 +27,10 @@ export async function consoleFetch(url: string, options: RequestInit = {}): Prom
     headers.set('X-Session-Token', token);
   }
 
-  const response = await fetch(url, { ...options, headers: Object.fromEntries(headers.entries()) });
+  const response = await browserTransportController.fetch(url, {
+    ...options,
+    headers: Object.fromEntries(headers.entries()),
+  });
 
   if (response.status === 410) {
     // Gone — force session expiry immediately

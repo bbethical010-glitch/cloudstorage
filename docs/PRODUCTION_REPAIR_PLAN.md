@@ -11,7 +11,7 @@ Updated: 2026-10-08. Baseline audited: `18ecc76d`. **There is no calendar deadli
 
 The [codebase report](../CODEBASE_REPORT.md) holds the original evidence and architecture. It is a dated baseline, not a live task board. The [old launch plan](PLAY_STORE_LAUNCH_PLAN.md) is superseded. This plan governs production remediation across future sessions and agents.
 
-**Completion now:** S00/S01 DONE; S02–S07 DEFERRED_TESTS; S07 local streaming implementation and diagnostics are complete for this checkpoint, while target/device verification is explicitly deferred at the user's request. Phone diagnostics identified a Render/cellular cold-start timeout and the repair is built as **APK 1.14/code14**; [capture instructions, root-cause evidence and local checks](production/APK_DIAGNOSTICS.md) and [S07 contract](production/S07_STREAM_CONTRACT.md) are current. The target stream matrix, SAF, WebRTC and lifecycle checks remain open in [DEVICE_TEST_LEDGER](production/DEVICE_TEST_LEDGER.md). No deferred step is production-approved. S08–S25 remain PENDING.
+**Completion now:** S00/S01 DONE; S02–S07 DEFERRED_TESTS; S08 ACTIVE by explicit user authorization on 2026-10-11. S07 local streaming implementation and diagnostics remain preserved, while target/device verification is explicitly deferred. Phone diagnostics identified a Render/cellular cold-start timeout and the repair is built as **APK 1.14/code14**; [capture instructions, root-cause evidence and local checks](production/APK_DIAGNOSTICS.md) and [S07 contract](production/S07_STREAM_CONTRACT.md) are current. S08 now owns the browser transport-controller and HTTP/P2P parity implementation; its target/browser/network acceptance remains open. S09–S25 remain PENDING.
 
 ## Non-negotiable execution rules
 
@@ -124,7 +124,7 @@ Work here starts only after Categories 1 and 2 have met their acceptance gates. 
 | [ ] | S05 | 1 | Make offline action persistence and replay data-safe and identity-scoped | DEFERRED_TESTS |
 | [ ] | S06 | 1 | Consolidate uploads with verified atomic completion and recovery | DEFERRED_TESTS |
 | [ ] | S07 | 1 | Repair streaming integrity, cleanup, and bounded memory | DEFERRED_TESTS |
-| [ ] | S08 | 1 | Restore transport-aware browser operations and protocol/auth parity | PENDING |
+| [ ] | S08 | 1 | Restore transport-aware browser operations and protocol/auth parity | ACTIVE |
 | [ ] | S09 | 1 | Eliminate false security/state behavior; verify critical regressions together | PENDING |
 | [ ] | S10 | 2 | Migrate Android target/toolchain and prove production host lifecycle | PENDING |
 | [ ] | S11 | 2 | Complete native file browsing and management | PENDING |

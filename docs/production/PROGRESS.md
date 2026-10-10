@@ -4,15 +4,28 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
-- **Current implementation:** S07 local implementation checkpoint complete — streaming registration, terminal semantics, ownership, limits, bounded memory, diagnostics and cold-start retry classification are implemented; target/device evidence is deferred.
-- **State:** S00/S01 DONE; S02–S07 DEFERRED_TESTS; S08–S25 PENDING. No implementation step is ACTIVE. All target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
+- **Current implementation:** S08 ACTIVE — establishing the authoritative browser HTTP/P2P controller, authenticated fallback and accurate transport state while preserving S02–S07 deferred evidence.
+- **State:** S00/S01 DONE; S02–S07 DEFERRED_TESTS; S08 ACTIVE by explicit user authorization on 2026-10-11; S09–S25 PENDING. All target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
 - **Acting session:** [20261004_025831](../../session/20261004_025831/handoff.md).
-- **Agent / checkpoint:** omnirush main agent, `2026-10-11T01:15:58+0530` (same conversation/session; phone evidence reviewed, cold-start repair built as APK 1.14, target tests deferred by user direction).
+- **Agent / checkpoint:** omnirush main agent, `2026-10-11T02:40:25+0530` (same conversation/session; S08 authorized and claimed, source inspection complete, controller implementation next).
 - **Baseline:** `18ecc76d`, branch `main`.
 - **Published repair commit:** prior S01–S04 repair `d81496cf72c2130dc6f149725d2a3f2b732df77a`; current S07 source/evidence is published through `b95eec75` on origin/main (`43c3d14d` source checkpoint plus committed verification record). Private `__agent__/` remains untracked; no APK binaries or secrets are published.
 - **Product state:** NOT production-ready; C1-01/C1-02 repaired within S01's authoritative-validator scope. S02–S25 remain open.
-- **Current task / next action:** publish the locally verified APK 1.14/cold-start repair and evidence records. Home → View logs / Settings → Logs & diagnostics remains available for future reports. S07 target streaming/SAF/WebRTC checks remain open as `DEFERRED_TESTS`; S05/S06 evidence remains preserved; no S08 work authorized.
+- **Current task / next action:** finish S08 review and preserve the local evidence in [S08_BROWSER_TRANSPORT](S08_BROWSER_TRANSPORT.md). The controller, production WebConsole mount, large-download fallback, mutation ambiguity guard, browser regressions and local build/artifact gates pass; S08 target/network acceptance remains open. S02–S07 target checks remain `DEFERRED_TESTS`; no S09 work is authorized.
 - **Contract:** [S06_UPLOAD_CONTRACT](S06_UPLOAD_CONTRACT.md) defines the current v1 route, proof, collision and migration boundary. It records explicit legacy containment and remaining adapter/device work; it is not a completion claim.
+
+## S08 work card — ACTIVE
+
+**2026-10-11T02:40:25+0530 — claim:** user explicitly authorized beginning S08 while S02–S07 target/device checks remain deferred. Source inspection found `useWebRTC` mounted only by a test fixture, `WebConsole` core operations using direct `consoleFetch`, unbound P2P/relay transport instances, and static Connected/WebRTC status claims. The implementation scope is the browser-side controller and protocol/auth parity; no target acceptance or S08 completion is claimed.
+
+- [x] S08.1 Mount one authoritative connection controller for the production console and expose actual P2P/relay/failure state.
+- [x] S08.2 Route authenticated control operations through P2P when ready and relay HTTP otherwise; preserve headers, node/session identity and response status.
+- [x] S08.3 Route large downloads through the existing chunked P2P protocol and prevent duplicate mutation after an ambiguous P2P failure.
+- [x] S08.4 Add durable browser regressions for controller routing, auth/header parity, fallback status and no-duplicate mutation behavior.
+- [x] S08.5 Run UI build/typecheck, focused/full browser tests, affected app/relay checks and artifact parity; record target/network requirements separately.
+- [ ] S08.6 Reconcile status/evidence and hand off; DONE requires the actual browser-to-Android/direct/TURN/relay acceptance matrix.
+
+**2026-10-11T02:53:20+0530 — implementation checkpoint:** added `BrowserTransportController` and routed `consoleFetch` through it. The production `WebConsole` now mounts `useWebRTC`, uses actual P2P/relay state in the header/sidebar/settings, routes large downloads through `P2PTransport.downloadFile`, keeps `/api/uploads/v1` and bounded offline bodies on HTTP/S06 paths, falls back idempotent reads/downloads to relay HTTP, preserves 401/403 authorization responses, and raises `AmbiguousMutationError` instead of duplicating a mutation after a P2P send failure. Offline queue selection now uses browser offline state plus transport availability. Added six focused controller regressions; focused suite passes 6/6, full relay-auth suite passes 79/79, offline typecheck and UI build pass. Embedded assets were regenerated; app/relay artifact/build verification remains next. S08 is ACTIVE, not DONE.
 
 ## S07 work card — DEFERRED_TESTS
 
