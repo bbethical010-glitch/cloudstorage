@@ -92,6 +92,12 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
 
     override fun onBind(intent: Intent?): IBinder = binder
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // A killed client has no safe way to reconstruct its remote node,
+        // credentials or transfer state from a stale Intent.
+        return START_NOT_STICKY
+    }
+
     override fun onCreate() {
         super.onCreate()
         instance = this

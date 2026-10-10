@@ -431,3 +431,23 @@
 - `git push origin main` passed; local `HEAD` and `origin/main` both resolve to `e55b233a31a0960bcc39a65e549927bb8aa0f5cd`.
 - Forced a fresh post-push build with `./gradlew :app:assembleDebug --rerun-tasks --console=plain`: **BUILD SUCCESSFUL**. Debug APK v2 signature verification passed. Current APK: `app/build/outputs/apk/debug/app-debug.apk`, SHA-256 `40a02b51f35ddbb111c47c73bf576a555b3c92226068e6a7648e576ccba4068f`.
 - S09 remains ACTIVE and target acceptance remains open; no Android device/AVD is available and S02–S08 remain `DEFERRED_TESTS`.
+
+## 2026-10-11T03:58:34+0530 — S10 authorized and claimed
+
+- User explicitly authorized starting S10 while S02–S09 target/device checks remain deferred. Master status changed S09 to `DEFERRED_TESTS` and S10 to `ACTIVE`; S11–S25 remain `PENDING`.
+- S09 implementation/publication/evidence is preserved through `e55b233a` and its documentation checkpoint. No S09 target acceptance is inferred from the local browser/build/APK gates.
+- S10 initial scope is Android platform/toolchain and lifecycle correctness: recheck current API/toolchain declarations, trace foreground-service start/stop/timeout and user-stop behavior, boot/process recovery, notification permission/channel handling and bounded wake-lock ownership. Next exact action is source tracing and local production regression design before runtime edits; no S11 work is authorized.
+
+## 2026-10-11T04:18:00+0530 — S10 source/reproduction and first implementation checkpoint
+
+- Source trace found canonical `:app` `compileSdk/targetSdk=34` even though SDK 35/36 are installed; `ServerService` returned `START_STICKY` for unknown/process-restart commands; `MainActivity` persisted `node_was_running` before service activation; `BootReceiver` trusted that flag without checking the persisted SAF permission or notification visibility; and `ServerService` held a 24-hour partial wake lock for the node.
+- Added pure `AndroidLifecyclePolicy` and `AndroidLifecyclePolicyTest`: boot recovery requires requested-running state, owner readiness, selected/current SAF grant, identity, and enabled notifications; process death is not auto-reconstructed from stale service state.
+- Implemented the first S10 code slice: canonical app SDK 35, fail-closed `START_NOT_STICKY` behavior for `ServerService` and `P2PClientService`, API 35 FGS timeout callbacks with explicit error/stop cleanup, boot/start notification and SAF gates, service-start error cleanup, service-status-driven UI instead of persisted-liveness UI, and removal of the indefinite node wake lock. Updated the Compose screenshot fixture for the new starting state.
+- Next exact command: run `:app:testDebugUnitTest --tests '*AndroidLifecyclePolicyTest' :app:compileDebugKotlin :app:lintDebug :app:validateDebugScreenshotTest`; then repair any compile/test failures before broader S10 verification. No Android target/API 35/36/Doze/boot acceptance is claimed.
+
+## 2026-10-11T04:30:15+0530 — S10 local verification and APK checkpoint
+
+- Upgraded AGP to 8.6.1 and verified the canonical debug APK reports compile/target SDK 35. Direct service notification gating is now enforced in addition to UI and boot gates.
+- Full local S10 verification passes: **188 app tests/26 suites, 30 relay tests/4 suites, debug/release lint 104/103 warnings with no errors, screenshot validation 1/1, five-way asset parity, artifact/status checker and 139 local links**. `git diff --check` passes.
+- Fresh command `./gradlew :app:assembleDebug --rerun-tasks --console=plain` passes. Debug APK `app/build/outputs/apk/debug/app-debug.apk` SHA-256 is `7b87fda3048ab61ffc1815872dc089e072489bedc254d925313d197dce27730e`; v2 signature verification passes.
+- S10 remains ACTIVE: API 35/36 installation, FGS timeout, Doze, boot, notification-permission and process-kill behavior remain unexecuted without a target device/emulator.

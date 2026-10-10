@@ -4,7 +4,7 @@
 - Repo: `/Users/prathampandey/Desktop/AndroidCloudStorageApp`
 - Branch / baseline: `main` / `18ecc76d`
 - Started: `2026-10-04T02:58:31+0530`
-- Updated: `2026-10-11T03:50:25+0530`; S09 remains ACTIVE by explicit user authorization. S02–S08 remain `DEFERRED_TESTS`. S08's authoritative browser transport controller is implemented and pushed as `c0d36bda`; S09 is pushed as `e55b233a`. S09 now has truthful unavailable/locked vault states, corrected security/connection/storage wording, fail-closed legacy vault key handling and five focused browser regressions passing. The full 86-case browser suite, 186 app tests, 30 relay tests, lint, screenshot and artifact gates pass. The post-push debug APK was rebuilt with `--rerun-tasks`, hash `40a02b51f35ddbb111c47c73bf576a555b3c92226068e6a7648e576ccba4068f`, and v2 signature verification passes; current identities are in `docs/production/S09_TRUTHFUL_UI.md`. Target acceptance remains open.
+- Updated: `2026-10-11T03:58:34+0530`; S10 is ACTIVE by explicit user authorization. S02–S09 remain `DEFERRED_TESTS`. S08's authoritative browser transport controller is implemented and pushed as `c0d36bda`; S09 is pushed as `e55b233a`. S09 local gates/evidence are preserved. S10 begins with Android platform/lifecycle source tracing and local production regressions; S11–S25 remain PENDING and no S11 work is authorized.
 
 ## Goal
 
@@ -12,7 +12,9 @@ Repair the project for production without the former one-month deadline. Categor
 
 ## Current subtask
 
-**2026-10-11T03:50:25+0530 — current:** S09 implementation, publication and post-push APK rebuild are complete locally. Commit `e55b233a` matches `origin/main`; fresh debug APK hash is `40a02b51f35ddbb111c47c73bf576a555b3c92226068e6a7648e576ccba4068f` with v2 signature verification passing. Do not mark S09 DONE because real target/browser success-denial-offline inspection remains open. S02–S08 remain `DEFERRED_TESTS`; S10 remains PENDING.
+**2026-10-11T03:58:34+0530 — current:** S10 is claimed and implementation begins. S09 implementation/publication/evidence is preserved; S02–S09 target checks remain deferred. Next exact action is AndroidManifest/service/start/boot/notification/wake-lock source tracing and local reproduction before runtime edits. S11 remains PENDING.
+
+**2026-10-11T04:30:15+0530 — current:** S10 source/reproduction checkpoint complete. Canonical app target/compile SDK was 34; service restart and boot recovery could claim stale liveness; node startup persisted running before activation and held a 24-hour wake lock. Added `AndroidLifecyclePolicyTest`, SDK 35 configuration, notification/SAF/owner/identity boot gates, `START_NOT_STICKY`, API 35 timeout handling, service error cleanup, service-status-driven UI and no indefinite node wake lock. Full local app/build/lint/screenshot/artifact verification passes; fresh debug APK hash is `7b87fda3048ab61ffc1815872dc089e072489bedc254d925313d197dce27730e` with v2 signature verification. No device/API lifecycle acceptance is claimed.
 
 S05 C1-08 local implementation/regressions/build/review verified; **DEFERRED_TESTS**, not DONE. Durable bytes/identity/context/transaction/store/replay/receipts/source-revision/lease/cancel/reselection/legacy controls and host/SAF/relay/UI/resume callers integrated. Final relay ambiguity bug diagnosed as HTTP comma-coalescing, repaired before forwarding; focused and full suites pass. Current matching S05 assets/APKs and exact evidence are in `s05_evidence.md`. Native S05-D01/D02 and earlier groups remain open. S06 local implementation is preserved and its target/SAF/WebRTC checks remain **DEFERRED_TESTS**; no publication/deployment acceptance is claimed.
 

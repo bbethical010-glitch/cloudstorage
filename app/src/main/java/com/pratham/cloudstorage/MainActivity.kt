@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -49,6 +50,7 @@ class MainActivity : ComponentActivity() {
     private var shareCodeState = mutableStateOf("")
     private var relayBaseUrlState = mutableStateOf("")
     private var isNodeRunningState = mutableStateOf(false)
+    private var isNodeStartingState = mutableStateOf(false)
     private var tunnelStatusState = mutableStateOf(TunnelStatus.Offline.name)
     
     private var healthCpuState = mutableStateOf("0%")
@@ -197,7 +199,9 @@ class MainActivity : ComponentActivity() {
         guestAccessEnabledState.value = authPrefs.getBoolean("guest_access_enabled", false)
         memoryModeState.value = authPrefs.getString("memory_mode", "Balanced") ?: "Balanced"
         
-        isNodeRunningState.value = preferences.getBoolean("node_was_running", false)
+        // A persisted request is not proof that the service is still alive.
+        // The service status flow is the only source for the current UI state.
+        isNodeRunningState.value = ServerService.isServiceRunning
         
         startMetricsMonitoring()
 
@@ -205,6 +209,7 @@ class MainActivity : ComponentActivity() {
             ESCTheme {
                 TouchFirstDashboard(
                     isNodeRunning = isNodeRunningState.value,
+                    isNodeStarting = isNodeStartingState.value,
                     selectedUri = selectedUriState.value,
                     shareCode = shareCodeState.value,
                     relayBaseUrl = relayBaseUrlState.value,
@@ -506,10 +511,21 @@ class MainActivity : ComponentActivity() {
                         }
                 }
                 launch {
+                    UploadNotificationManager.nodeStatus.collect { status ->
+                        isNodeStartingState.value = status == NodeStatus.STARTING
+                        isNodeRunningState.value = status == NodeStatus.ACTIVE
+                        when (status) {
+                            NodeStatus.ACTIVE -> preferences.edit().putBoolean("node_was_running", true).apply()
+                            NodeStatus.STOPPED, NodeStatus.ERROR -> preferences.edit().putBoolean("node_was_running", false).apply()
+                            NodeStatus.STARTING -> Unit
+                        }
+                    }
+                }
+                launch {
                     AuditLogger.eventsFlow.collect { event ->
                         recentEventsState.add(0, event)
                         if (recentEventsState.size > 5) {
-                            recentEventsState.removeLast()
+                            recentEventsState.removeAt(recentEventsState.lastIndex)
                         }
                     }
                 }
@@ -604,6 +620,10 @@ class MainActivity : ComponentActivity() {
 
     private fun toggleNode() {
         DebugEventLogger.log("UI_NODE_TOGGLE requested=${if (isNodeRunningState.value) "stop" else "start"}")
+        if (isNodeStartingState.value) {
+            Toast.makeText(this, "Node is still starting", Toast.LENGTH_SHORT).show()
+            return
+        }
         if (shareCodeState.value.isBlank()) {
             DebugEventLogger.log("UI_NODE_START_BLOCKED identity_unavailable")
             Toast.makeText(this, "Secure node identity is unavailable", Toast.LENGTH_LONG).show()
@@ -623,6 +643,12 @@ class MainActivity : ComponentActivity() {
             isNodeRunningState.value = false
             preferences.edit().putBoolean("node_was_running", false).apply()
         } else {
+            if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+                DebugEventLogger.log("UI_NODE_START_BLOCKED notifications_disabled")
+                Toast.makeText(this, "Enable notifications before starting the node", Toast.LENGTH_LONG).show()
+                openNotificationSettings()
+                return
+            }
             if (!NodeSecurity.canServe(getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE))) {
                 DebugEventLogger.log("UI_NODE_START_BLOCKED owner_not_ready")
                 ownerSetupRequiredState.value = true
@@ -650,8 +676,6 @@ class MainActivity : ComponentActivity() {
                 Toast.makeText(this, "Could not start node. Open View logs for diagnostics.", Toast.LENGTH_LONG).show()
                 return
             }
-            isNodeRunningState.value = true
-            preferences.edit().putBoolean("node_was_running", true).apply()
             promptBatteryOptimization()
         }
     }

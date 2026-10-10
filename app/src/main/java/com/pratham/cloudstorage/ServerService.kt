@@ -9,9 +9,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
-import android.os.PowerManager
 import android.os.StatFs
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.documentfile.provider.DocumentFile
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -214,8 +214,6 @@ class ServerService : Service() {
         }
     }
 
-    private var wakeLock: PowerManager.WakeLock? = null
-
     override fun onCreate() {
         super.onCreate()
         uploadNotificationManager = UploadNotificationManager(this)
@@ -354,6 +352,12 @@ class ServerService : Service() {
         DebugEventLogger.log("SERVICE_COMMAND startId=$startId command=${when (intent?.action) { ACTION_START_SERVER -> "start"; ACTION_STOP_SERVER -> "stop"; else -> "other_or_restart" }}")
         when (intent?.action) {
             ACTION_START_SERVER -> {
+                if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+                    DebugEventLogger.log("SERVICE_START_BLOCKED notifications_disabled")
+                    UploadNotificationManager.updateNodeStatus(NodeStatus.ERROR)
+                    stopSelf(startId)
+                    return START_NOT_STICKY
+                }
                 val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
                 val ownerGeneration = NodeSecurity.ownerGeneration(authPrefs)
                 if (ownerGeneration == null) {
@@ -438,20 +442,20 @@ class ServerService : Service() {
             }
 
             ACTION_STOP_SERVER -> stopServer()
+            else -> {
+                DebugEventLogger.log("SERVICE_COMMAND_IGNORED missing_or_unknown_action")
+                stopSelf(startId)
+            }
         }
-        return START_STICKY
+        // A process restart has no trustworthy intent, URI or owner-generation
+        // context. BootReceiver is the explicit recovery path after rechecking
+        // every current authority and notification prerequisite.
+        return START_NOT_STICKY
     }
 
     private fun startForegroundNode(rootUri: Uri, shareCode: String, relayBaseUrl: String, ownerGeneration: String) {
         DebugEventLogger.log("START_FOREGROUND_NODE")
         createNotificationChannel()
-
-        // Acquire WakeLock to keep CPU alive while node is serving
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "EasyStorageCloud::NodeWakeLock").apply {
-            // 24 hours max - auto-releases if service crashes without cleanup
-            acquire(24 * 60 * 60 * 1000L)
-        }
 
         val publicUrl = NodeUrlBuilder.buildRelayBrowserUrl(shareCode)
         val localUrl = buildLocalAccessUrl(DEFAULT_PORT)
@@ -469,6 +473,9 @@ class ServerService : Service() {
         } else {
             startForeground(1, notification)
         }
+        isServiceRunning = true
+        getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE)
+            .edit().putBoolean("node_was_running", true).apply()
         DebugEventLogger.log("FOREGROUND_NOTIFICATION_STARTED")
         startKtorServer(rootUri, ownerGeneration)
         DebugEventLogger.log("START_RELAY_TUNNEL")
@@ -510,6 +517,7 @@ class ServerService : Service() {
         DebugEventLogger.log("LOCAL_SERVER_START_REQUESTED port=$DEFAULT_PORT")
         UploadNotificationManager.updateNodeStatus(NodeStatus.STARTING)
         scope.launch {
+            try {
             val candidateServer = embeddedServer(Netty, host = "127.0.0.1", port = DEFAULT_PORT, configure = {
                 // Request read timeout — time to read the full request body
                 // Set to -1 to disable timeout for large archive uploads
@@ -2770,6 +2778,16 @@ class ServerService : Service() {
                 }
             }
             if (!published) candidateServer.stop(0, 0)
+            } catch (error: Throwable) {
+                if (error is CancellationException) throw error
+                DebugEventLogger.failure("LOCAL_SERVER_START", error)
+                UploadNotificationManager.updateNodeStatus(NodeStatus.ERROR)
+                isServiceRunning = false
+                getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE)
+                    .edit().putBoolean("node_was_running", false).apply()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
         }.invokeOnCompletion { error ->
             if (error != null && error !is CancellationException) DebugEventLogger.failure("LOCAL_SERVER_START", error)
         }
@@ -2777,6 +2795,9 @@ class ServerService : Service() {
 
     private fun stopServer() {
         DebugEventLogger.log("SERVICE_STOP")
+        isServiceRunning = false
+        getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE)
+            .edit().putBoolean("node_was_running", false).apply()
         // Transport shutdown is not logout/reset. Persisted sessions/invites keep their
         // original expiry across orderly stop/start and process death alike.
         val stoppedServer = synchronized(serverLifecycleLock) {
@@ -2792,15 +2813,22 @@ class ServerService : Service() {
         relayTunnelClient = null
         tunnelStatusFlow.value = TunnelStatus.Offline
         stoppedServer?.stop(1000, 2000)
-        // Release WakeLock if held
-        try {
-            wakeLock?.let { if (it.isHeld) it.release() }
-        } catch (e: Exception) {
-            android.util.Log.e("ServerService", "WakeLock release failed", e)
-        }
-        wakeLock = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    private fun handleForegroundServiceTimeout(startId: Int, foregroundServiceType: Int?) {
+        DebugEventLogger.log("SERVICE_TIMEOUT startId=$startId type=${foregroundServiceType ?: "legacy"}")
+        UploadNotificationManager.updateNodeStatus(NodeStatus.ERROR)
+        stopServer()
+    }
+
+    override fun onTimeout(startId: Int) {
+        handleForegroundServiceTimeout(startId, null)
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        handleForegroundServiceTimeout(startId, fgsType)
     }
 
     private fun startRelayTunnel(relayBaseUrl: String, shareCode: String, rootUri: Uri) {

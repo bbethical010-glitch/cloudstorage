@@ -204,7 +204,7 @@ object TransferManager {
         if (isSuccess) {
             val history = _transferHistory.value.toMutableList()
             history.add(0, updated)
-            if (history.size > 10) history.removeLast()
+            if (history.size > 10) history.removeAt(history.lastIndex)
             _transferHistory.value = history
         }
         updateAggregateState()

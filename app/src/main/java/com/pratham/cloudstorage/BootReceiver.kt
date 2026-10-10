@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 
 /**
@@ -27,13 +28,23 @@ class BootReceiver : BroadcastReceiver() {
         val relayBaseUrl = prefs.getString("relay_base_url", null)
         val authPrefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
 
-        if (!NodeSecurity.canServe(authPrefs)) {
-            Log.w(TAG, "Local owner is not established — skipping auto-start")
-            return
-        }
-
-        if (!wasRunning || savedUri.isNullOrBlank() || shareCode.isNullOrBlank()) {
-            Log.d(TAG, "Node was not running or missing config — skipping auto-start")
+        val storagePermissionGranted = savedUri?.let { rawUri ->
+            runCatching {
+                context.contentResolver.persistedUriPermissions.any { permission ->
+                    permission.uri == Uri.parse(rawUri) && permission.isReadPermission && permission.isWritePermission
+                }
+            }.getOrDefault(false)
+        } ?: false
+        val decision = AndroidLifecyclePolicy.evaluateBootStart(
+            wasRequestedRunning = wasRunning,
+            ownerReady = NodeSecurity.canServe(authPrefs),
+            storageUriPresent = !savedUri.isNullOrBlank(),
+            storagePermissionGranted = storagePermissionGranted,
+            identityAvailable = !shareCode.isNullOrBlank(),
+            notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        )
+        if (!decision.shouldStart) {
+            Log.i(TAG, "Skipping boot recovery: ${decision.reason}")
             return
         }
 

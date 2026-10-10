@@ -106,6 +106,7 @@ private enum class TouchTab(val label: String) {
 @Composable
 fun TouchFirstDashboard(
     isNodeRunning: Boolean,
+    isNodeStarting: Boolean,
     selectedUri: Uri?,
     shareCode: String,
     relayBaseUrl: String,
@@ -154,6 +155,7 @@ fun TouchFirstDashboard(
                 when (activeTab) {
                     TouchTab.Home -> HomeScreen(
                         isNodeRunning = isNodeRunning,
+                        isNodeStarting = isNodeStarting,
                         selectedUri = selectedUri,
                         tunnelStatus = tunnelStatus,
                         cpu = cpu,
@@ -244,6 +246,7 @@ private fun TouchBottomBar(
 @Composable
 private fun HomeScreen(
     isNodeRunning: Boolean,
+    isNodeStarting: Boolean,
     selectedUri: Uri?,
     tunnelStatus: String,
     cpu: String,
@@ -267,16 +270,22 @@ private fun HomeScreen(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Easy Storage Cloud", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    if (selectedUri != null) "Storage ready. Launch the node when you are." else "Pick a storage folder before starting the node.",
+                    if (isNodeStarting) "Starting the node and validating its local services…"
+                    else if (selectedUri != null) "Storage ready. Launch the node when you are."
+                    else "Pick a storage folder before starting the node.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 StatePill(
-                    label = if (isNodeRunning) "Running" else "Idle",
+                    label = when {
+                        isNodeStarting -> "Starting"
+                        isNodeRunning -> "Running"
+                        else -> "Idle"
+                    },
                     accent = if (isNodeRunning) ESCColors.Success else ESCColors.Warning
                 )
                 BonfireStartButton(
-                    isRunning = isNodeRunning,
-                    enabled = selectedUri != null,
+                    isRunning = isNodeRunning || isNodeStarting,
+                    enabled = selectedUri != null && !isNodeStarting,
                     onClick = onToggleNode
                 )
                 if (selectedUri == null) {

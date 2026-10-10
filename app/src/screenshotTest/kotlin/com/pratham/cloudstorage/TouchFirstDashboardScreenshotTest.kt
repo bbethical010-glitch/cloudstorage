@@ -16,6 +16,7 @@ fun touchFirstDashboardIdleScreenshot() {
     ESCTheme {
         TouchFirstDashboard(
             isNodeRunning = false,
+            isNodeStarting = false,
             selectedUri = null,
             shareCode = "PREVIEW-NODE",
             relayBaseUrl = "https://relay.example",
