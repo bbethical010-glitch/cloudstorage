@@ -2,7 +2,7 @@
 
 **Status:** `ACTIVE` / local implementation and verification checkpoint; not production approval.
 
-**Checkpoint:** 2026-10-11T03:43:54+0530, session `20261004_025831`, branch `main`.
+**Checkpoint:** 2026-10-11T03:50:25+0530, session `20261004_025831`, branch `main`.
 
 ## Scope
 
@@ -64,12 +64,18 @@ Debug APK v2 signature verification also passed with the installed Android SDK `
 
 | Artifact | SHA-256 |
 |---|---|
-| Debug APK `app/build/outputs/apk/debug/app-debug.apk` | `7381b4787ff9b62f2f7922319bd8f510fb1af4c155522964b38fc9101216b3de` |
+| Debug APK `app/build/outputs/apk/debug/app-debug.apk` | `40a02b51f35ddbb111c47c73bf576a555b3c92226068e6a7648e576ccba4068f` |
 | Instrumentation APK `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` | `85251368ba9d4e847c2cbd0dded7896842c6a4d88aa2903652848d8ff17b007f` |
 | Release APK `app/build/outputs/apk/release/app-release-unsigned.apk` | `ab0c9b089caed0fdfb92b463858f2b34eec6418a0d8200e7a063ee83fed11c0e` |
 | Relay JAR `relay/build/libs/relay.jar` | `4e581014d3016f0f572413733d635e3458c88387ea51e25a0b4a387d82bf7ff5` |
 
 Source/resource/test/build digest: `fec8b8c47b2ac64e74c16c837d9e8b8e678cfca41ed8b6d177d06891579ee04e` over 283 files.
+
+## Published commit and rebuild
+
+- S09 source/evidence commit: `e55b233a31a0960bcc39a65e549927bb8aa0f5cd` (`feat: make security status truthful`), pushed to `origin/main`.
+- Fresh post-push command: `./gradlew :app:assembleDebug --rerun-tasks --console=plain` — **BUILD SUCCESSFUL**.
+- Fresh debug APK v2 verification passed with the installed Android SDK `apksigner`.
 
 ## Open acceptance
 

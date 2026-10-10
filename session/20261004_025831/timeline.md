@@ -424,3 +424,10 @@
 - Re-ran strict offline typecheck, `npm run build:embedded`, the combined Gradle app/relay/test-APK/release-bundle/lint/screenshot command, artifact checker, debug APK v2 signature verification and `git diff --check`: all PASS. Counts remain **186 app tests/25 suites, 30 relay tests/4 suites, lint 104/103 warnings with no errors, screenshot 1/1**.
 - Final identities are in `docs/production/S09_TRUTHFUL_UI.md`: debug APK `7381b4787ff9b62f2f7922319bd8f510fb1af4c155522964b38fc9101216b3de`; instrumentation APK `85251368ba9d4e847c2cbd0dded7896842c6a4d88aa2903652848d8ff17b007f`; unsigned release APK `ab0c9b089caed0fdfb92b463858f2b34eec6418a0d8200e7a063ee83fed11c0e`; relay JAR `4e581014d3016f0f572413733d635e3458c88387ea51e25a0b4a387d82bf7ff5`; source digest `fec8b8c47b2ac64e74c16c837d9e8b8e678cfca41ed8b6d177d06891579ee04e` over 283 files.
 - `verify_s04_artifacts.py` passes with 29 workflow/evidence documents and 139 local links. S09 remains ACTIVE, local/uncommitted, because real target/browser success/denial/offline inspection is unavailable; S02–S08 remain `DEFERRED_TESTS`.
+
+## 2026-10-11T03:50:25+0530 — S09 published and APK rebuilt
+
+- Reviewed and committed the intended S09 source, embedded UI assets, tests and evidence as `e55b233a31a0960bcc39a65e549927bb8aa0f5cd` (`feat: make security status truthful`); private `__agent__/` remained excluded.
+- `git push origin main` passed; local `HEAD` and `origin/main` both resolve to `e55b233a31a0960bcc39a65e549927bb8aa0f5cd`.
+- Forced a fresh post-push build with `./gradlew :app:assembleDebug --rerun-tasks --console=plain`: **BUILD SUCCESSFUL**. Debug APK v2 signature verification passed. Current APK: `app/build/outputs/apk/debug/app-debug.apk`, SHA-256 `40a02b51f35ddbb111c47c73bf576a555b3c92226068e6a7648e576ccba4068f`.
+- S09 remains ACTIVE and target acceptance remains open; no Android device/AVD is available and S02–S08 remain `DEFERRED_TESTS`.
