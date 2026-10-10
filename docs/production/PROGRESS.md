@@ -4,15 +4,30 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
-- **Current implementation:** S08 ACTIVE — establishing the authoritative browser HTTP/P2P controller, authenticated fallback and accurate transport state while preserving S02–S07 deferred evidence.
-- **State:** S00/S01 DONE; S02–S07 DEFERRED_TESTS; S08 ACTIVE by explicit user authorization on 2026-10-11; S09–S25 PENDING. All target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
+- **Current implementation:** S09 ACTIVE — removing false security/status claims and establishing the combined S01–S08 critical regression gate while preserving deferred target evidence.
+- **State:** S00/S01 DONE; S02–S08 DEFERRED_TESTS; S09 ACTIVE by explicit user authorization on 2026-10-11; S10–S25 PENDING. All target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
 - **Acting session:** [20261004_025831](../../session/20261004_025831/handoff.md).
-- **Agent / checkpoint:** omnirush main agent, `2026-10-11T02:40:25+0530` (same conversation/session; S08 authorized and claimed, source inspection complete, controller implementation next).
+- **Agent / checkpoint:** omnirush main agent, `2026-10-11T03:43:54+0530` (same conversation/session; S08 pushed as `c0d36bda`, S09 local implementation and final combined verification recorded; target acceptance remains deferred).
 - **Baseline:** `18ecc76d`, branch `main`.
 - **Published repair commit:** prior S01–S04 repair `d81496cf72c2130dc6f149725d2a3f2b732df77a`; current S07 source/evidence is published through `b95eec75` on origin/main (`43c3d14d` source checkpoint plus committed verification record). Private `__agent__/` remains untracked; no APK binaries or secrets are published.
 - **Product state:** NOT production-ready; C1-01/C1-02 repaired within S01's authoritative-validator scope. S02–S25 remain open.
-- **Current task / next action:** finish S08 review and preserve the local evidence in [S08_BROWSER_TRANSPORT](S08_BROWSER_TRANSPORT.md). The controller, production WebConsole mount, large-download fallback, mutation ambiguity guard, browser regressions and local build/artifact gates pass; S08 target/network acceptance remains open. S02–S07 target checks remain `DEFERRED_TESTS`; no S09 work is authorized.
+- **Current task / next action:** reconcile the final S09 diff/evidence and preserve the new artifact identities without claiming target acceptance. Preserve S08 evidence in [S08_BROWSER_TRANSPORT](S08_BROWSER_TRANSPORT.md) and S09 evidence in [S09_TRUTHFUL_UI](S09_TRUTHFUL_UI.md). S02–S08 target checks remain `DEFERRED_TESTS`; no S10 work is authorized.
 - **Contract:** [S06_UPLOAD_CONTRACT](S06_UPLOAD_CONTRACT.md) defines the current v1 route, proof, collision and migration boundary. It records explicit legacy containment and remaining adapter/device work; it is not a completion claim.
+
+## S09 work card — ACTIVE
+
+**2026-10-11T02:58:00+0530 — claim:** user explicitly authorized beginning S09 while S02–S08 target/device checks remain deferred. S08 local implementation/evidence is preserved and pushed as `c0d36bda`. Initial source review found static “End-to-end encryption Active”, “PBKDF2 Enabled” and “30 min” timeout claims in `WebConsole.tsx`, plus a `VaultVisualScreen` that presents a vault section without a real S14 vault contract. S09 will make these states unavailable/accurate rather than claiming unsupported protection; S14 remains the owner of the encrypted-vault implementation.
+
+**2026-10-11T03:23:32+0530 — implementation checkpoint:** replaced both web vault entry points with an honest unavailable/locked state; removed the old PBKDF2/fixed-salt/raw-session-key path from active use and made `getVaultKey()`/`deriveKey()` fail closed until S14 defines the vault contract. SecureVault list/download/upload/delete/rename/folder paths now refuse rather than silently sending plaintext or falling back to relay bytes. Connection Health no longer reports fabricated storage latency/peer/storage states; Android Dashboard no longer optimistically flips server state or displays default latency/storage/peer values. Added `s09-truthful-ui.spec.ts` with vault claims, security wording, secure-vault no-plaintext-fallback and stale-key clearing regressions: focused suite **4/4 PASS**. `npm run typecheck:offline`, `npm run build:embedded`, and `git diff --check` pass. The full S01–S08 regression/build/artifact gate and final S09 evidence are still pending; S09 remains ACTIVE.
+
+**2026-10-11T03:43:54+0530 — final combined local verification checkpoint:** full Chrome relay-auth suite **86/86 PASS** (including five S09 cases), strict offline typecheck, embedded build, combined Gradle app/relay/test-APK/release-bundle/lint/screenshot command and `git diff --check` pass. A suite-order regression exposed by the expanded dashboard work was traced to an undefined `WebConsoleMain` storage value; restoring the real storage-derived sidebar state fixed the production render, and the isolated regression plus full suite then passed. XML/artifact evidence: **186 app tests/25 suites, 30 relay tests/4 suites, debug/release lint 104/103 warnings with no errors, screenshot validation 1/1**. `verify_s04_artifacts.py` passes with five byte-identical embedded assets, exact APK/JAR embedded assets, 29 workflow/evidence documents and 139 local links. Current S09 artifacts and source digest are recorded in [S09_TRUTHFUL_UI](S09_TRUTHFUL_UI.md); debug APK v2 signature verification passes. S09 remains ACTIVE because real browser/native success/denial/offline inspection and all deferred target checks remain open.
+
+- [ ] S09.1 Replace simulated vault unlock/protection/upload states with an honest locked/unavailable state and no success claim.
+- [ ] S09.2 Reconcile encryption, session-timeout, connection and privacy wording with implemented behavior and S08 transport state.
+- [ ] S09.3 Remove retained sensitive diagnostics/status output from release-facing UI paths without weakening curated diagnostics.
+- [ ] S09.4 Add durable browser/JVM regressions for false security/status claims and the combined S01–S08 critical gate.
+- [ ] S09.5 Run affected UI/app/relay tests, lint/build/artifact checks and record deferred target requirements separately.
+- [ ] S09.6 Reconcile status/evidence and hand off; DONE requires real success/denial/offline inspection across the critical surfaces.
 
 ## S08 work card — ACTIVE
 

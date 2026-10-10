@@ -421,9 +421,8 @@ export class P2PTransport {
           let safeFileName = options.fileName || options.displayName || 'upload.tar';
           if (isSecureVault) {
             const key = await getVaultKey();
-            if (key) {
-               safeFileName = await encryptFilename(key, safeFileName);
-            }
+            if (!key) throw new Error('VAULT_UNAVAILABLE');
+            safeFileName = await encryptFilename(key, safeFileName);
           }
 
           const startPayload = JSON.stringify({
@@ -457,9 +456,8 @@ export class P2PTransport {
                 
                 if (isSecureVault) {
                   const key = await getVaultKey();
-                  if (key) {
-                    chunkSlice = await encryptChunk(key, chunkSlice);
-                  }
+                  if (!key) throw new Error('VAULT_UNAVAILABLE');
+                  chunkSlice = await encryptChunk(key, chunkSlice);
                 }
                 
                 const packet = new Uint8Array(16 + 1 + 4 + chunkSlice.length);
@@ -532,6 +530,7 @@ export class P2PTransport {
     
     const transferId = crypto.randomUUID();
     const isSecureVault = path.includes('SecureVault');
+    if (isSecureVault && !(await getVaultKey())) throw new Error('VAULT_UNAVAILABLE');
     
     return new Promise<Blob | null>((resolve, reject) => {
       const receiver = new P2PFileReceiver(

@@ -112,11 +112,10 @@ export const StorageAdapter = {
   deleteItem: async (params: { id?: string; path?: string }, apiFetch?: any) => {
     const isSecureVault = params.path?.includes("SecureVault") || params.path === "SecureVault";
     let targetId = params.id;
-    if (isSecureVault && targetId) {
+    if (isSecureVault) {
       const key = await getVaultKey();
-      if (key) {
-        targetId = await encryptFilename(key, targetId);
-      }
+      if (!key) throw new Error("VAULT_UNAVAILABLE");
+      if (targetId) targetId = await encryptFilename(key, targetId);
     }
 
     const endpoint = `/api/delete`;
@@ -148,10 +147,9 @@ export const StorageAdapter = {
     let targetNewName = params.newName;
     if (isSecureVault) {
       const key = await getVaultKey();
-      if (key) {
-        if (targetId) targetId = await encryptFilename(key, targetId);
-        if (targetNewName) targetNewName = await encryptFilename(key, targetNewName);
-      }
+      if (!key) throw new Error("VAULT_UNAVAILABLE");
+      if (targetId) targetId = await encryptFilename(key, targetId);
+      if (targetNewName) targetNewName = await encryptFilename(key, targetNewName);
     }
 
     const endpoint = `/api/rename`;
@@ -185,11 +183,10 @@ export const StorageAdapter = {
   createFolder: async (params: { name: string, path: string }, apiFetch?: any) => {
     const isSecureVault = params.path?.includes("SecureVault") || params.path === "SecureVault" || params.name === "SecureVault";
     let targetName = params.name;
-    if (isSecureVault && targetName !== "SecureVault") {
+    if (isSecureVault) {
       const key = await getVaultKey();
-      if (key) {
-        targetName = await encryptFilename(key, targetName);
-      }
+      if (!key) throw new Error("VAULT_UNAVAILABLE");
+      if (targetName !== "SecureVault") targetName = await encryptFilename(key, targetName);
     }
 
     const endpoint = `/api/folder`;

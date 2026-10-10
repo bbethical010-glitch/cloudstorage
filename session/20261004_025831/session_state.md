@@ -4,7 +4,7 @@
 - Repo: `/Users/prathampandey/Desktop/AndroidCloudStorageApp`
 - Branch / baseline: `main` / `18ecc76d`
 - Started: `2026-10-04T02:58:31+0530`
-- Updated: `2026-10-11T02:54:26+0530`; S08 is ACTIVE by explicit user authorization. S02–S07 remain `DEFERRED_TESTS`. S08's authoritative browser transport controller is implemented and locally verified: 79/79 relay-auth browser tests, offline typecheck, embedded asset build, 186 app tests/25 suites, 30 relay tests/4 suites, lint, screenshot validation and artifact parity pass. Target direct/TURN/Android acceptance remains open. Latest published baseline is `b35d998a`; S08 changes are local/uncommitted.
+- Updated: `2026-10-11T03:43:54+0530`; S09 remains ACTIVE by explicit user authorization. S02–S08 remain `DEFERRED_TESTS`. S08's authoritative browser transport controller is implemented and pushed as `c0d36bda`. S09 now has truthful unavailable/locked vault states, corrected security/connection/storage wording, fail-closed legacy vault key handling and five focused browser regressions passing. The full 86-case browser suite, 186 app tests, 30 relay tests, lint, screenshot and artifact gates pass; current identities are in `docs/production/S09_TRUTHFUL_UI.md`. Latest published baseline is `c0d36bda`; S09 changes are local/uncommitted and target acceptance remains open.
 
 ## Goal
 
@@ -12,7 +12,7 @@ Repair the project for production without the former one-month deadline. Categor
 
 ## Current subtask
 
-**2026-10-11T02:54:26+0530 — current:** S08 local implementation checkpoint is complete for this slice; evidence is in `docs/production/S08_BROWSER_TRANSPORT.md`. The next step is review/commit/push of the controller and evidence while retaining S08 ACTIVE until direct/TURN/Android acceptance is available. S02–S07 remain `DEFERRED_TESTS`; S09 remains PENDING.
+**2026-10-11T03:43:54+0530 — current:** S09 local implementation and final combined gate are verified. `WebConsole.tsx`, `VaultScreen.tsx`, `crypto.ts`, `StorageAdapter.ts`, `p2pTransport.ts`, `TransportController.ts`, `ConnectionHealth.tsx` and `AndroidDashboard.tsx` avoid unsupported vault/security/status claims or plaintext SecureVault fallback. Full Chrome relay-auth suite is 86/86; app/relay tests are 186/30; lint, screenshot, embedded asset parity and debug v2 signature checks pass. A production render regression from the dashboard edit was traced to and fixed by restoring storage-derived sidebar state. Exact artifact/source identities are in `docs/production/S09_TRUTHFUL_UI.md`. Next exact action is final diff/status review; do not mark S09 DONE because real target/browser success-denial-offline inspection remains open. S02–S08 remain `DEFERRED_TESTS`; S10 remains PENDING.
 
 S05 C1-08 local implementation/regressions/build/review verified; **DEFERRED_TESTS**, not DONE. Durable bytes/identity/context/transaction/store/replay/receipts/source-revision/lease/cancel/reselection/legacy controls and host/SAF/relay/UI/resume callers integrated. Final relay ambiguity bug diagnosed as HTTP comma-coalescing, repaired before forwarding; focused and full suites pass. Current matching S05 assets/APKs and exact evidence are in `s05_evidence.md`. Native S05-D01/D02 and earlier groups remain open. S06 local implementation is preserved and its target/SAF/WebRTC checks remain **DEFERRED_TESTS**; no publication/deployment acceptance is claimed.
 
@@ -27,7 +27,7 @@ S05 C1-08 local implementation/regressions/build/review verified; **DEFERRED_TES
 - Runtime/client fixes and durable regression support are now present; prior workflow documentation is preserved.
 - Original audit report and old launch plan were already uncommitted when this task started; they belong to this conversation and have been preserved/updated intentionally.
 - Master authority: `docs/PRODUCTION_REPAIR_PLAN.md`; detail/evidence: `docs/production/PROGRESS.md`.
-- S00/S01 DONE; S02–S07 DEFERRED_TESTS; S08 ACTIVE; S09–S25 PENDING.
+- S00/S01 DONE; S02–S08 DEFERRED_TESTS; S09 ACTIVE; S10–S25 PENDING.
 
 ## Plan
 

@@ -1,0 +1,78 @@
+# S09 Truthful Critical UI Evidence
+
+**Status:** `ACTIVE` / local implementation and verification checkpoint; not production approval.
+
+**Checkpoint:** 2026-10-11T03:43:54+0530, session `20261004_025831`, branch `main`.
+
+## Scope
+
+S09 addresses C1-13: false security/status claims and the simulated browser vault. S02–S08 target/device checks remain `DEFERRED_TESTS`; S14 owns the production encrypted-vault format, key lifecycle, migration and recovery contract.
+
+Implemented locally:
+
+- Replaced both web vault entry points with an honest unavailable/locked state. No unlock, protected-file upload or successful encrypted-vault state is claimed.
+- Removed the legacy browser PBKDF2/fixed-salt/raw-session-key path from active use until S14 defines and verifies the vault contract. Stale `sessionStorage` vault keys are cleared.
+- Made SecureVault list/download/upload/delete/rename/folder operations fail closed rather than sending plaintext or falling back to unauthenticated/plain relay bytes.
+- Corrected security settings: vault encryption is unavailable, transfer protection is transport-scoped, session wording reflects the 24-hour absolute node policy, and automatic cleanup is explicitly non-configurable.
+- Replaced fabricated Connection Health storage/latency/peer details and Android Dashboard optimistic/default values with actual, not-checked or unavailable states.
+- Preserved the existing curated native diagnostics boundary: bounded event retention and redaction remain in `DebugEventLogger.kt`/`DiagnosticReport.kt`; no raw payload/logcat path was added.
+
+## Durable regressions
+
+`ui/tests/relay-auth/s09-truthful-ui.spec.ts` covers:
+
+1. Vault has no unlock/protected-upload success controls before S14.
+2. Security settings expose unavailable/scoped policy wording and omit the old fabricated claims.
+3. SecureVault download failure cannot fall back to plaintext relay bytes.
+4. Stale browser vault keys are removed and derivation remains unavailable.
+
+Focused result: **5/5 PASS**.
+
+## Local verification
+
+All commands were run against the current S09 working tree:
+
+```text
+PLAYWRIGHT_CHANNEL=chrome npm run test:relay-auth -- --workers=1
+86/86 PASS
+
+npm run typecheck:offline
+PASS
+
+npm run build:embedded
+PASS
+
+./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug \
+  :app:assembleRelease :app:lintRelease \
+  :app:compileDebugAndroidTestKotlin :app:assembleDebugAndroidTest \
+  :app:bundleRelease :relay:test :relay:build \
+  :app:validateDebugScreenshotTest --console=plain
+PASS; 186 app tests/25 suites, 30 relay tests/4 suites, \
+debug/release lint 104/103 warnings with no errors, screenshot validation 1/1
+
+python3 session/20261004_025831/verify_s04_artifacts.py
+PASS; five byte-identical UI/app/relay assets, exact embedded APK/JAR assets, \
+29 workflow/evidence documents and 139 local links
+
+git diff --check
+PASS
+```
+
+Debug APK v2 signature verification also passed with the installed Android SDK `apksigner`.
+
+## Artifact identities
+
+| Artifact | SHA-256 |
+|---|---|
+| Debug APK `app/build/outputs/apk/debug/app-debug.apk` | `7381b4787ff9b62f2f7922319bd8f510fb1af4c155522964b38fc9101216b3de` |
+| Instrumentation APK `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` | `85251368ba9d4e847c2cbd0dded7896842c6a4d88aa2903652848d8ff17b007f` |
+| Release APK `app/build/outputs/apk/release/app-release-unsigned.apk` | `ab0c9b089caed0fdfb92b463858f2b34eec6418a0d8200e7a063ee83fed11c0e` |
+| Relay JAR `relay/build/libs/relay.jar` | `4e581014d3016f0f572413733d635e3458c88387ea51e25a0b4a387d82bf7ff5` |
+
+Source/resource/test/build digest: `fec8b8c47b2ac64e74c16c837d9e8b8e678cfca41ed8b6d177d06891579ee04e` over 283 files.
+
+## Open acceptance
+
+- Real browser/native inspection of successful, denied and offline vault/transport states is not executed because no Android device or configured emulator is available.
+- S02–S08 target checks remain in `docs/production/DEVICE_TEST_LEDGER.md` as deferred, not passed.
+- S09 remains `ACTIVE`; this record proves the local implementation and regression/build gates only. S14 remains open for the actual encrypted-vault implementation.

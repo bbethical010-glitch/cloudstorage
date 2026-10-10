@@ -3,6 +3,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import NodesPanel from '../../src/app/components/web/NodesPanel';
 import { useWebRTC } from '../../src/app/hooks/useWebRTC';
+import { DashboardScreen, SettingsScreen, VaultVisualScreen } from '../../src/app/components/web/WebConsole';
 
 const root = createRoot(document.getElementById('root')!);
 function TurnProbe({ nodeId }: { nodeId: string }) {
@@ -13,4 +14,11 @@ function TurnProbe({ nodeId }: { nodeId: string }) {
 Object.assign(window, {
   mountPanel(nodeId: string) { root.render(<NodesPanel nodeId={nodeId} />); },
   mountTurn(nodeId: string) { root.render(<TurnProbe nodeId={nodeId} />); },
+  mountVault() { root.render(<VaultVisualScreen />); },
+  mountSettings(transportMode: 'P2P' | 'Relay fallback' | 'Connecting' = 'Relay fallback') {
+    root.render(<SettingsScreen isNodePublic={false} canTogglePublic={false} onTogglePublic={() => {}} onLogout={() => {}} transportMode={transportMode} />);
+  },
+  mountDashboard() {
+    root.render(<DashboardScreen storage={{}} usedPct={0} activeTransferName="" activeTransferPct={null} transportMode="Relay fallback" />);
+  },
 });

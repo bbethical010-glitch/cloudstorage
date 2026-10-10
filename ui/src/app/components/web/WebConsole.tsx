@@ -1645,13 +1645,10 @@ const SectionHeader: React.FC<{ title: string; eyebrow: string; children?: React
   </div>
 );
 
-const MetricChip: React.FC<{ label: string; value: string; variant?: string }> = ({ label, value, variant = 'neutral' }) => (
-  <span className={`esc-badge ${variant}`}><span>{label}</span><span className="esc-mono">{value}</span></span>
-);
-
-const DashboardScreen: React.FC<{ storage: StorageStats; usedPct: number; activeTransferName: string; activeTransferPct: number | null }> = ({ storage, usedPct, activeTransferName, activeTransferPct }) => {
-  const used = storage.usedBytes || storage.used || 0;
-  const total = storage.totalBytes || storage.total || 0;
+export const DashboardScreen: React.FC<{ storage: StorageStats; usedPct: number; activeTransferName: string; activeTransferPct: number | null; transportMode: 'P2P' | 'Relay fallback' | 'Connecting' }> = ({ storage, usedPct, activeTransferName, activeTransferPct, transportMode }) => {
+  const used = storage.usedBytes ?? storage.used;
+  const total = storage.totalBytes ?? storage.total;
+  const storageKnown = typeof used === 'number' && typeof total === 'number' && total > 0;
   return (
     <div>
       <SectionHeader title="Dashboard" eyebrow="Node overview" />
@@ -1659,37 +1656,26 @@ const DashboardScreen: React.FC<{ storage: StorageStats; usedPct: number; active
         <div className="grid gap-8">
           <section className="esc-card">
             <h3 className="esc-section-heading mb-6">Storage</h3>
-            <div className="esc-display esc-mono mb-2">{formatBytes(used).replace(' ', '\u00a0')}</div>
-            <p className="mb-6 text-xl text-[var(--esc-muted)]">of {formatBytes(total)} total</p>
+            <div className="esc-display esc-mono mb-2">{storageKnown ? formatBytes(used!).replace(' ', '\u00a0') : 'Not available'}</div>
+            <p className="mb-6 text-xl text-[var(--esc-muted)]">of {storageKnown ? formatBytes(total!) : 'Not available'} total</p>
             <div className="esc-progress-track mb-6 h-4">
-              <div className="esc-progress-fill" style={{ width: `${usedPct}%` }}></div>
+              <div className="esc-progress-fill" style={{ width: storageKnown ? `${usedPct}%` : '0%' }}></div>
             </div>
-            <div className="flex flex-wrap gap-3">
-              <MetricChip label="Documents" value="1.8 GB" variant="info" />
-              <MetricChip label="Images" value="860 MB" variant="editor" />
-              <MetricChip label="Videos" value="4.2 GB" variant="success" />
-            </div>
+            <p className="text-sm text-[var(--esc-muted)]">Category totals are not reported by the storage API.</p>
           </section>
           <section className="esc-card">
             <h3 className="esc-section-heading mb-6">Activity</h3>
-            {['Uploaded quarterly-report.pdf', 'Created /Photos/Trip', 'Shared /Work with manager', 'Previewed setup-notes.md'].map((item, idx) => (
-              <div key={item} className="grid grid-cols-[32px_1fr_auto] items-center gap-4 border-b border-[var(--esc-divider)] py-3 last:border-b-0">
-                <span className={`esc-file-icon ${idx === 0 ? 'pdf' : idx === 1 ? 'folder' : idx === 2 ? 'video' : 'code'}`} aria-hidden="true">{idx + 1}</span>
-                <span>{item}</span>
-                <span className="esc-mono text-sm text-[var(--esc-muted)]">{idx + 1}m ago</span>
-              </div>
-            ))}
-            <button className="esc-btn-ghost mt-4">View all activity</button>
+            <p className="text-lg text-[var(--esc-muted)]">Recent activity is available in the Activity section. This dashboard does not synthesize transfer events.</p>
+            <span className="esc-badge neutral mt-4">Not summarized</span>
           </section>
         </div>
         <div className="grid gap-8">
           <section className="esc-card">
             <h3 className="esc-section-heading mb-6">System</h3>
             {[
-              ['Node', 'Online', 'success'],
-              ['Storage', total ? 'Connected' : 'Storage Unavailable', total ? 'success' : 'error'],
-              ['Relay', 'Connecting', 'warning'],
-              ['P2P', 'Degraded', 'warning'],
+              ['Node', 'Authenticated', 'success'],
+              ['Storage', storageKnown ? 'Available' : 'Unavailable', storageKnown ? 'success' : 'error'],
+              ['Transport', transportMode, transportMode === 'P2P' ? 'success' : 'warning'],
             ].map(([label, status, variant]) => (
               <div key={label} className="flex items-center justify-between border-b border-[var(--esc-divider)] py-3 last:border-b-0">
                 <span>{label}</span><span className={`esc-badge ${variant}`}>{status}</span>
@@ -1698,12 +1684,9 @@ const DashboardScreen: React.FC<{ storage: StorageStats; usedPct: number; active
           </section>
           <section className="esc-card-dark">
             <h3 className="esc-section-heading mb-6">Transfers</h3>
-            <div className="esc-display mb-3 text-[var(--esc-primary)]">{activeTransferPct !== null ? 1 : 0}</div>
-            <div className="flex flex-wrap gap-3 mb-6">
-              <MetricChip label="Completed today" value="12" variant="success" />
-              <MetricChip label="Failed today" value="0" variant="error" />
-            </div>
-            <p className="esc-mono text-2xl">{activeTransferName || 'Idle'} {activeTransferPct !== null ? `${activeTransferPct}%` : ''}</p>
+            <div className="esc-display mb-3 text-[var(--esc-primary)]">{activeTransferPct !== null ? '1 active' : 'Not reported'}</div>
+            <p className="mb-6 text-sm text-[var(--esc-muted)]">Historical completed and failed counts are not loaded by this console.</p>
+            <p className="esc-mono text-2xl">{activeTransferName || 'No active transfer'} {activeTransferPct !== null ? `${activeTransferPct}%` : ''}</p>
           </section>
         </div>
       </div>
@@ -1721,7 +1704,7 @@ const TransfersScreen: React.FC<{ activeTransferName: string; activeTransferPct:
       <div className="esc-card">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div><strong>{activeTransferName || 'No active transfer'}</strong><p className="esc-mono text-sm text-[var(--esc-muted)]">{activeTransferPct !== null ? `${activeTransferPct}% complete` : 'Files you upload or download will appear here.'}</p></div>
-          <span className={`esc-badge ${activeTransferPct !== null ? 'warning' : 'neutral'}`}>{activeTransferPct !== null ? 'Uploading' : 'Paused'}</span>
+           <span className={`esc-badge ${activeTransferPct !== null ? 'warning' : 'neutral'}`}>{activeTransferPct !== null ? 'Uploading' : 'Not active'}</span>
         </div>
         <div className="esc-progress-track mt-5">
           <div className="esc-progress-fill" style={{ width: `${activeTransferPct ?? 0}%` }}></div>
@@ -1755,55 +1738,20 @@ const ActivityScreen: React.FC<{ baseUrl: string; canView: boolean; getHeaders: 
   </div>
 );
 
-const VaultVisualScreen: React.FC<{ canWrite: boolean }> = ({ canWrite }) => {
-  const [isUnlocked, setIsUnlocked] = React.useState(false);
-  const [passkey, setPasskey] = React.useState('');
-  const [error, setError] = React.useState('');
-
-  if (!isUnlocked) {
-    return (
-      <div className="esc-card-dark min-h-[600px] grid place-items-center text-center">
-        <div className="max-w-md">
-          <div className="mx-auto mb-8 grid h-24 w-24 place-items-center rounded-full bg-[var(--esc-primary)] text-4xl">🔒</div>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '64px', lineHeight: 1, color: 'var(--esc-canvas)', marginBottom: '16px' }}>Vault</h2>
-          <p className="mb-8 text-lg" style={{ color: 'var(--esc-divider)' }}>Your encrypted files are protected. Enter your master passkey to access the vault.</p>
-          {error && <div className="mb-4 rounded-xl border-2 border-red-500 bg-red-500/10 p-3 text-sm text-red-400">{error}</div>}
-          <input
-            className="esc-input mb-4"
-            type="password"
-            placeholder="Master passkey"
-            value={passkey}
-            onChange={(e) => setPasskey(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && passkey.length > 0 && setIsUnlocked(true)}
-            style={{ fontFamily: 'var(--font-mono)', background: 'rgba(255,255,235,0.08)', color: 'var(--esc-canvas)', borderColor: 'rgba(255,255,235,0.2)' }}
-          />
-          <button
-            className="esc-btn-primary w-full"
-            onClick={() => { if (passkey.length > 0) setIsUnlocked(true); else setError('Please enter your passkey'); }}
-          >Unlock Vault</button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div>
-      <SectionHeader title="Vault" eyebrow="Encrypted storage" />
-      <div className="mb-4 flex items-center gap-3">
-        <span className="esc-badge success">🔒 Vault</span>
-        <span className="text-sm text-[var(--esc-muted)]">Vault unlocked — {canWrite ? 'full access' : 'read-only'}</span>
-      </div>
-      <div className="esc-card">
-        <div className="esc-empty-state">
-          <div className="text-6xl">🔐</div>
-          <h3 className="esc-section-heading">Vault is empty</h3>
-          <p className="text-lg text-[var(--esc-muted)]">Protected files will appear here with lock badge overlays.</p>
-          {canWrite && <button className="esc-btn-primary">Upload to Vault</button>}
-        </div>
+export const VaultVisualScreen: React.FC = () => (
+  <div>
+    <SectionHeader title="Vault" eyebrow="Encrypted storage" />
+    <div className="esc-card-dark min-h-[480px] grid place-items-center text-center">
+      <div className="max-w-xl">
+        <div className="mx-auto mb-8 grid h-24 w-24 place-items-center rounded-full bg-[var(--esc-primary)] text-4xl">🔒</div>
+        <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '56px', lineHeight: 1, color: 'var(--esc-canvas)', marginBottom: '16px' }}>Vault unavailable</h2>
+        <p className="mb-6 text-lg" style={{ color: 'var(--esc-divider)' }}>The encrypted-vault format, key lifecycle and recovery contract are not available in this release.</p>
+        <span className="esc-badge neutral">Locked — implementation pending S14</span>
+        <p className="mt-6 text-sm" style={{ color: 'var(--esc-muted)' }}>No vault unlock, protected-file upload or successful vault state is claimed. Standard Files remains available for supported storage operations.</p>
       </div>
     </div>
-  );
-};
+  </div>
+);
 
 const ProfilesScreen: React.FC<{ canCreate: boolean; role: string }> = ({ canCreate, role }) => {
   const roles = ['OWNER', 'MANAGER', 'EDITOR', 'VIEWER'];
@@ -1819,7 +1767,7 @@ const ProfilesScreen: React.FC<{ canCreate: boolean; role: string }> = ({ canCre
   );
 };
 
-const SettingsScreen: React.FC<{ isNodePublic: boolean; canTogglePublic: boolean; onTogglePublic: () => void; onLogout: () => void; transportMode: 'P2P' | 'Relay fallback' | 'Connecting' }> = ({ isNodePublic, canTogglePublic, onTogglePublic, onLogout, transportMode }) => {
+export const SettingsScreen: React.FC<{ isNodePublic: boolean; canTogglePublic: boolean; onTogglePublic: () => void; onLogout: () => void; transportMode: 'P2P' | 'Relay fallback' | 'Connecting' }> = ({ isNodePublic, canTogglePublic, onTogglePublic, onLogout, transportMode }) => {
   const [activeSettingsTab, setActiveSettingsTab] = React.useState('General');
   const settingsTabs = ['General', 'Security', 'Storage', 'Network', 'About'];
 
@@ -1856,16 +1804,16 @@ const SettingsScreen: React.FC<{ isNodePublic: boolean; canTogglePublic: boolean
       case 'Security': return (
         <>
           <h3 className="esc-section-heading mb-6">Security</h3>
-          <SettingsRow title="End-to-end encryption" description="All transfers use AES-256-GCM encryption." tooltip="Encryption keys are derived from your passkey and never leave your device." action={<span className="esc-badge success">Active</span>} />
-          <SettingsRow title="PBKDF2 key derivation" description="Passkeys are hashed with 100,000 iterations." action={<span className="esc-badge success">Enabled</span>} />
-          <SettingsRow title="Session timeout" description="Auto-logout after inactivity." tooltip="Sessions expire after 30 minutes of inactivity for security." action={<span className="esc-mono text-sm">30 min</span>} />
+          <SettingsRow title="Vault encryption" description="The encrypted-vault format and key lifecycle are unavailable until S14." action={<span className="esc-badge neutral">Unavailable</span>} />
+          <SettingsRow title="Transfer protection" description="Protection depends on the active HTTPS, relay or WebRTC transport path; no blanket end-to-end claim is made." action={<span className="esc-badge neutral">Transport-scoped</span>} />
+          <SettingsRow title="Session lifetime" description="Authenticated sessions use the node's absolute session policy." tooltip="The current node contract uses a 24-hour absolute session lifetime; inactivity timeout is not guaranteed." action={<span className="esc-mono text-sm">24h absolute</span>} />
         </>
       );
       case 'Storage': return (
         <>
           <h3 className="esc-section-heading mb-6">Storage</h3>
           <SettingsRow title="Storage provider" description="Android Storage Access Framework (SAF)." action={<span className="esc-badge neutral">SAF</span>} />
-          <SettingsRow title="Auto-cleanup" description="Remove temporary upload chunks after completion." action={<SettingsSwitch checked={true} disabled={false} onChange={() => {}} />} />
+          <SettingsRow title="Auto-cleanup" description="Automatic cleanup policy is not configurable from this console." action={<SettingsSwitch checked={false} disabled={true} onChange={() => {}} />} />
         </>
       );
       case 'Network': return (
@@ -2006,36 +1954,31 @@ const WebConsoleMain: React.FC<{
   };
 
   // Storage calculation (Fix 1: Formatted to 1 decimal place followed by GB free)
-  const freeGB = storage.freeBytes !== undefined 
-    ? (storage.freeBytes / (1024 * 1024 * 1024)).toFixed(1) 
-    : storage.free !== undefined 
-      ? Number(storage.free).toFixed(1) 
-      : "0.0";
-
   const usedPct = storage.totalBytes && storage.usedBytes 
     ? Math.min(100, Math.round((storage.usedBytes / storage.totalBytes) * 100))
     : storage.total && storage.used 
       ? Math.min(100, Math.round((storage.used / storage.total) * 100))
       : 0;
+  const used = storage.usedBytes ?? storage.used;
+  const total = storage.totalBytes ?? storage.total;
+  const storageKnown = typeof used === 'number' && typeof total === 'number' && total > 0;
 
   const [activeSection, setActiveSection] = useState<ConsoleSection>('Dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const role = perms.role;
-  const used = storage.usedBytes || storage.used || 0;
-  const total = storage.totalBytes || storage.total || 0;
   const navItems: ConsoleSection[] = ['Dashboard', 'Files', 'Transfers', 'Shared', 'Activity', 'Vault', 'Profiles', 'Settings'];
   const visibleNav = navItems.filter((item) => item !== 'Profiles' || ['OWNER', 'MANAGER'].includes(role));
   const showRightPanel = role !== 'VIEWER' && activeSection === 'Files' && (perms.canViewConnectedUsers || perms.canManageSync || perms.canViewSharedLinks || perms.canViewNodeStatus || perms.canViewActivityFeed || activeTransferPct !== null);
 
   const content = (() => {
     switch (activeSection) {
-      case 'Dashboard': return <DashboardScreen storage={storage} usedPct={usedPct} activeTransferName={activeTransferName} activeTransferPct={activeTransferPct} />;
+      case 'Dashboard': return <DashboardScreen storage={storage} usedPct={usedPct} activeTransferName={activeTransferName} activeTransferPct={activeTransferPct} transportMode={transportMode} />;
       case 'Files': return <FileBrowserInterface key={`${nodeId}:${getToken()}`} baseUrl={baseUrl} userInfo={userInfo} onTransferLog={addTransferLog} onActiveTransfer={handleActiveTransfer} />;
       case 'Transfers': return <TransfersScreen activeTransferName={activeTransferName} activeTransferPct={activeTransferPct} logs={transferLog} />;
       case 'Shared': return <SharedScreen baseUrl={baseUrl} canManage={perms.canViewSharedLinks} getHeaders={getHeaders} role={role} />;
       case 'Activity': return <ActivityScreen baseUrl={baseUrl} canView={perms.canViewActivityFeed} getHeaders={getHeaders} role={role} />;
-      case 'Vault': return <VaultVisualScreen canWrite={role !== 'VIEWER'} />;
+      case 'Vault': return <VaultVisualScreen />;
       case 'Profiles': return <ProfilesScreen canCreate={perms.canCreateProfile} role={role} />;
       case 'Settings': return <SettingsScreen isNodePublic={isNodePublic} canTogglePublic={perms.canTogglePublic} onTogglePublic={toggleNodePublic} onLogout={handleLogout} transportMode={transportMode} />;
       default: return null;
@@ -2069,10 +2012,10 @@ const WebConsoleMain: React.FC<{
             <div>
               <div className="mb-2 flex justify-between text-sm">
                 <span>Storage</span>
-                <span className="esc-mono">{formatBytes(used)} / {formatBytes(total)}</span>
+                <span className="esc-mono">{storageKnown ? `${formatBytes(used!)} / ${formatBytes(total!)}` : 'Not available'}</span>
               </div>
               <div className="esc-progress-track">
-                <div className="esc-progress-fill" style={{ width: `${usedPct}%` }}></div>
+                <div className="esc-progress-fill" style={{ width: storageKnown ? `${usedPct}%` : '0%' }}></div>
               </div>
             </div>
           )}
@@ -2128,7 +2071,7 @@ const WebConsoleMain: React.FC<{
       {showHealthPanel && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--esc-ink)]/40 backdrop-blur-sm p-4">
           <div className="w-full max-w-lg bg-[var(--esc-canvas)] rounded-[32px] p-8 shadow-2xl overflow-y-auto max-h-[90vh]">
-            <ConnectionHealthPanel onClose={() => setShowHealthPanel(false)} />
+            <ConnectionHealthPanel onClose={() => setShowHealthPanel(false)} transportMode={transportMode} />
           </div>
         </div>
       )}

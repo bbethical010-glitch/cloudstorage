@@ -34,7 +34,8 @@ function callBridge(method: string, ...args: unknown[]) {
 }
 
 function fmtBytes(bytes?: number): string {
-  if (!bytes || bytes === 0) return "0 B";
+  if (bytes === undefined || !Number.isFinite(bytes)) return "Not available";
+  if (bytes === 0) return "0 B";
   const units = ["B", "KB", "MB", "GB", "TB"];
   let v = bytes;
   let i = 0;
@@ -49,7 +50,8 @@ export function AndroidDashboard() {
   const [storage, setStorage] = useState<StorageState>({});
 
   useEffect(() => {
-    // Initial fetch
+    // Initial fetch. The bridge remains the source of truth; this screen does
+    // not manufacture a successful server/storage state while it is loading.
     try {
       const st = callBridge("getNodeState");
       if (st) setNode(JSON.parse(st));
@@ -59,7 +61,7 @@ export function AndroidDashboard() {
       console.warn("Error parsing bridge state", e);
     }
 
-    // Polling simulation for UI updates
+    // Poll the bridge for UI updates.
     const interval = setInterval(() => {
       try {
         const st = callBridge("getNodeState");
@@ -77,11 +79,10 @@ export function AndroidDashboard() {
     } else {
       callBridge("startServer");
     }
-    // Optimistic update
-    setNode(prev => ({ ...prev, isRunning: !prev.isRunning }));
   };
 
-  const storagePercentage = storage.totalBytes ? ((storage.usedBytes || 0) / storage.totalBytes) * 100 : 0;
+  const storageKnown = typeof storage.totalBytes === "number" && Number.isFinite(storage.totalBytes) && typeof storage.usedBytes === "number" && Number.isFinite(storage.usedBytes) && storage.totalBytes > 0;
+  const storagePercentage = storageKnown ? Math.min(100, Math.max(0, ((storage.usedBytes || 0) / (storage.totalBytes || 1)) * 100)) : 0;
 
   return (
     <div className="min-h-screen bg-background pb-32 overflow-y-auto">
@@ -181,7 +182,7 @@ export function AndroidDashboard() {
               Storage Status
             </h3>
             <span className="text-sm font-medium text-muted-foreground">
-              {node.folderName || "Internal Storage"}
+              {node.folderName || "Storage not selected"}
             </span>
           </div>
 
@@ -189,7 +190,7 @@ export function AndroidDashboard() {
             <motion.div 
               className="h-full bg-accent rounded-full"
               initial={{ width: 0 }}
-              animate={{ width: `${storagePercentage}%` }}
+              animate={{ width: storageKnown ? `${storagePercentage}%` : "0%" }}
               transition={{ duration: 1, ease: "easeOut" }}
             />
           </div>
@@ -213,7 +214,7 @@ export function AndroidDashboard() {
             </div>
             <div>
               <div className="text-xl font-bold text-foreground">
-                {node.health?.ping || "<10ms"}
+                {node.health?.ping || "Not measured"}
               </div>
               <div className="text-xs text-muted-foreground font-medium mt-1">Latency</div>
             </div>
@@ -230,9 +231,9 @@ export function AndroidDashboard() {
             </div>
             <div>
               <div className="text-2xl font-bold text-foreground">
-                {(node.connectedPeers || []).length}
+                {node.connectedPeers ? node.connectedPeers.length : "Not available"}
               </div>
-              <div className="text-xs text-muted-foreground font-medium mt-1">Connected</div>
+              <div className="text-xs text-muted-foreground font-medium mt-1">Current count</div>
             </div>
           </motion.div>
         </div>

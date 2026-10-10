@@ -1,64 +1,24 @@
 export let vaultKey: CryptoKey | null = null;
 
-export function setVaultKey(key: CryptoKey | null) {
-  vaultKey = key;
-  if (key) {
-    window.crypto.subtle.exportKey('raw', key).then(rawBuffer => {
-      const b64 = bytesToBase64Url(new Uint8Array(rawBuffer));
-      sessionStorage.setItem('vault_raw_key', b64);
-    }).catch(() => {});
-  } else {
-    sessionStorage.removeItem('vault_raw_key');
-  }
+/**
+ * Secure Vault is intentionally unavailable until S14 defines the encrypted
+ * format, key lifecycle, recovery semantics and verified storage contract.
+ * Keep this boundary explicit so stale keys from older builds cannot silently
+ * re-enable plaintext or partially encrypted vault operations.
+ */
+export function setVaultKey(_key: CryptoKey | null) {
+  vaultKey = null;
+  try { sessionStorage.removeItem('vault_raw_key'); } catch { /* storage unavailable */ }
 }
 
 export async function getVaultKey(): Promise<CryptoKey | null> {
-  if (vaultKey) return vaultKey;
-  const storedB64 = sessionStorage.getItem('vault_raw_key');
-  if (storedB64) {
-    try {
-      const rawBytes = base64UrlToBytes(storedB64);
-      vaultKey = await window.crypto.subtle.importKey(
-        'raw',
-        rawBytes,
-        { name: 'AES-GCM', length: 256 },
-        true,
-        ['encrypt', 'decrypt']
-      );
-      return vaultKey;
-    } catch (e) {
-      return null;
-    }
-  }
-  return vaultKey;
+  vaultKey = null;
+  try { sessionStorage.removeItem('vault_raw_key'); } catch { /* storage unavailable */ }
+  return null;
 }
 
-export async function deriveKey(password: string): Promise<CryptoKey> {
-  const enc = new TextEncoder();
-  const keyMaterial = await window.crypto.subtle.importKey(
-    'raw',
-    enc.encode(password),
-    { name: 'PBKDF2' },
-    false,
-    ['deriveBits', 'deriveKey']
-  );
-
-  const salt = enc.encode('SecureVault-Salt-1234');
-
-  const derived = await window.crypto.subtle.deriveKey(
-    {
-      name: 'PBKDF2',
-      salt: salt,
-      iterations: 100000,
-      hash: 'SHA-256'
-    },
-    keyMaterial,
-    { name: 'AES-GCM', length: 256 },
-    true,
-    ['encrypt', 'decrypt']
-  );
-  setVaultKey(derived);
-  return derived;
+export async function deriveKey(_password: string): Promise<CryptoKey> {
+  throw new Error('VAULT_UNAVAILABLE');
 }
 
 export async function encryptChunk(key: CryptoKey, data: Uint8Array): Promise<Uint8Array> {
@@ -127,4 +87,3 @@ export async function decryptFilename(key: CryptoKey, encryptedFilename: string)
   const dec = new TextDecoder();
   return dec.decode(decrypted);
 }
-

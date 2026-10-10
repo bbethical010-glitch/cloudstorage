@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-type ConnectionStatus = 'connected' | 'connecting' | 'reconnecting' | 'offline' | 'unavailable' | 'degraded';
+type ConnectionStatus = 'connected' | 'connecting' | 'reconnecting' | 'offline' | 'unavailable' | 'degraded' | 'not-checked';
 
 interface LayerStatus {
   name: string;
@@ -16,6 +16,7 @@ const statusConfig: Record<ConnectionStatus, { label: string; badgeClass: string
   offline:      { label: 'Offline',             badgeClass: 'error' },
   unavailable:  { label: 'Unavailable',         badgeClass: 'error' },
   degraded:     { label: 'Degraded',            badgeClass: 'warning' },
+  'not-checked': { label: 'Not checked',        badgeClass: 'neutral' },
 };
 
 function StatusBadge({ status, retryCount }: { status: ConnectionStatus; retryCount?: number }) {
@@ -54,42 +55,38 @@ function LayerCard({ layer, onRetry }: { layer: LayerStatus; onRetry?: () => voi
   );
 }
 
-export function ConnectionHealthPanel({ onClose }: { onClose?: () => void }) {
+export function ConnectionHealthPanel({ onClose, transportMode = 'Relay fallback' }: { onClose?: () => void; transportMode?: 'P2P' | 'Relay fallback' | 'Connecting' }) {
   const [layers] = useState<LayerStatus[]>([
     {
-      name: 'Android Node',
+      name: 'Node session',
       status: 'connected',
       details: {
-        'IP Address': '192.168.1.100',
-        'Port': '8080',
-        'Last Heartbeat': new Date().toLocaleTimeString(),
+        'State': 'Authenticated console session',
+        'Identity': 'Current node selection',
       },
     },
     {
-      name: 'Relay Server',
-      status: 'connected',
+      name: 'Browser transport',
+      status: transportMode === 'Connecting' ? 'connecting' : 'connected',
       details: {
-        'URL': 'easy-storage-relay.onrender.com',
-        'Latency': '42ms',
-        'State': 'WebSocket Open',
+        'Mode': transportMode,
+        'Fallback': 'Authenticated relay HTTP',
       },
     },
     {
-      name: 'P2P Transfer',
-      status: 'connected',
+      name: 'Vault protection',
+      status: 'unavailable',
       details: {
-        'ICE State': 'connected',
-        'TURN Server': 'Not in use',
-        'Direct Latency': '8ms',
+        'State': 'Unavailable until S14',
+        'Claim': 'No blanket end-to-end status',
       },
     },
     {
-      name: 'Storage Device',
-      status: 'connected',
+      name: 'Storage provider',
+      status: 'not-checked',
       details: {
-        'SAF Path': '/storage/emulated/0/',
-        'Used': '12.4 GB',
-        'Total': '64.0 GB',
+        'State': 'Not queried from this panel',
+        'Path': 'Not exposed in diagnostics',
       },
     },
   ]);

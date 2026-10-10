@@ -149,6 +149,7 @@ export class BrowserTransportController {
   ): Promise<Blob> {
     const parsed = new URL(url.toString(), globalThis.location?.href || 'http://localhost/');
     const p2p = this.getP2PTransport();
+    const isSecureVault = parsed.pathname.includes('SecureVault') || (parsed.searchParams.get('path') || '').includes('SecureVault');
     if (p2p?.ready && parsed.origin === globalThis.location?.origin) {
       try {
         const blob = await p2p.downloadFile(toP2PPath(parsed), fileName, onProgress, true);
@@ -158,8 +159,11 @@ export class BrowserTransportController {
       } catch {
         // Downloads are read-only and the P2P receiver is in-memory here, so a
         // failed direct transfer can safely retry over the authenticated relay.
+        if (isSecureVault) throw new Error('VAULT_UNAVAILABLE');
       }
     }
+
+    if (isSecureVault) throw new Error('VAULT_UNAVAILABLE');
 
     const response = await this.fetch(url, { method: 'GET', headers, bypassP2P: true });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
