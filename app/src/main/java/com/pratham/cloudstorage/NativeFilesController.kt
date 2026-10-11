@@ -1,0 +1,128 @@
+package com.pratham.cloudstorage
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class NativeFilesState(
+    val path: CanonicalStoragePath = CanonicalStoragePath.parse(""),
+    val folder: NativeFolder? = null,
+    val loading: Boolean = false,
+    val working: Boolean = false,
+    val selected: Set<String> = emptySet(),
+    val error: String? = null,
+    val message: String? = null
+)
+
+/** UI state is replaced only by the latest root/navigation request; mutation work is never replayed. */
+class NativeFilesController(
+    private val scope: CoroutineScope,
+    private val repository: () -> NativeFileRepository,
+    private val io: CoroutineDispatcher = Dispatchers.IO
+) {
+    private val _state = MutableStateFlow(NativeFilesState())
+    val state = _state.asStateFlow()
+    private var revision = 0L
+    private var loadJob: Job? = null
+    private var currentRepository: NativeFileRepository? = null
+
+    private fun error(error: Exception) = when (error) {
+        is NativeFileProblem -> error.message ?: "Storage operation failed. Refresh and retry."
+        is SecurityException -> "Storage access was denied or revoked. Choose the folder again."
+        else -> "Storage provider unavailable or operation unconfirmed. Refresh before retrying."
+    }
+
+    fun reset() {
+        val wasWorking = _state.value.working
+        revision++
+        loadJob?.cancel()
+        currentRepository = null
+        _state.value = NativeFilesState(message = if (wasWorking)
+            "Storage or owner changed. A provider operation already sent may have taken effect in the previous folder." else null)
+        refresh()
+    }
+
+    fun refresh(path: CanonicalStoragePath = state.value.path) {
+        if (state.value.working) return
+        val request = ++revision
+        loadJob?.cancel()
+        currentRepository = null
+        _state.value = _state.value.copy(path = path, folder = null, selected = emptySet(), loading = true, error = null)
+        loadJob = scope.launch {
+            try {
+                val (repo, folder) = withContext(io) { val repo = repository(); repo to repo.list(path) }
+                if (request == revision) {
+                    currentRepository = repo
+                    _state.value = _state.value.copy(folder = folder, loading = false)
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) {
+                if (request == revision) _state.value = _state.value.copy(loading = false, error = error(failure))
+            }
+        }
+    }
+
+    fun navigate(entry: NativeFileEntry) {
+        if (!state.value.working && entry.document.directory && entry in state.value.folder?.entries.orEmpty()) refresh(entry.path)
+    }
+    fun up() {
+        if (state.value.selected.isNotEmpty()) clearSelection()
+        else if (state.value.path.segments.isNotEmpty()) refresh(CanonicalStoragePath.parse(state.value.path.segments.dropLast(1).joinToString("/")))
+    }
+    fun select(entry: NativeFileEntry) {
+        if (state.value.working || entry !in state.value.folder?.entries.orEmpty()) return
+        val selected = state.value.selected
+        _state.value = if (entry.path.relative in selected) state.value.copy(selected = selected - entry.path.relative)
+        else if (selected.size < NativeFileRepository.MAX_SELECTION) state.value.copy(selected = selected + entry.path.relative)
+        else state.value.copy(error = "Select at most 100 items at a time.")
+    }
+    fun clearSelection() { if (!state.value.working) _state.value = state.value.copy(selected = emptySet()) }
+    fun reportFailure(message: String) { _state.value = state.value.copy(error = message) }
+
+    private fun action(success: String, operation: (NativeFileRepository) -> Unit) {
+        val repo = currentRepository ?: return
+        if (state.value.loading || state.value.working) return
+        val request = revision
+        val path = state.value.path
+        _state.value = state.value.copy(working = true, error = null, message = null)
+        scope.launch {
+            var notice = "Operation interrupted. Refresh the original folder before retrying."
+            try { withContext(io) { operation(repo) }; notice = success }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { notice = error(failure) }
+            finally {
+                if (request == revision) {
+                    _state.value = state.value.copy(working = false, message = notice, selected = emptySet())
+                    refresh(path)
+                }
+            }
+        }
+    }
+
+    fun create(name: String) { val path = state.value.path; action("Folder created.") { it.createFolder(path, name) } }
+    fun rename(entry: NativeFileEntry, name: String) {
+        if (entry in state.value.folder?.entries.orEmpty()) action("Item renamed.") { it.rename(entry, name) }
+    }
+    fun deleteSelected() {
+        val entries = state.value.folder?.entries.orEmpty().filter { it.path.relative in state.value.selected }
+        if (entries.isNotEmpty()) action("Selected items deleted.") { it.delete(entries) }
+    }
+    fun open(entry: NativeFileEntry, launch: (String, String) -> Unit) {
+        val repo = currentRepository ?: return
+        if (state.value.working || state.value.loading || entry !in state.value.folder?.entries.orEmpty()) return
+        val request = revision
+        scope.launch {
+            try {
+                val uri = withContext(io) { repo.open(entry) }
+                if (request == revision) { repo.checkCurrent(); launch(uri, entry.document.mimeType) }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { if (request == revision) reportFailure(error(failure)) }
+        }
+    }
+}

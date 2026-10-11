@@ -1,0 +1,60 @@
+package com.pratham.cloudstorage
+
+import android.app.Application
+import android.content.Context
+import android.content.SharedPreferences
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
+
+class NativeFilesViewModel(application: Application) : AndroidViewModel(application) {
+    private val app = application
+    private val prefs = app.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+    private val auth = app.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+    private val rootRevision = AtomicLong()
+    val controller = NativeFilesController(viewModelScope, ::repository)
+    private val rootListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key == MainActivity.PREF_SELECTED_URI) invalidate()
+    }
+    private val ownerListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        // Remote session churn does not invalidate a local owner file listing.
+        val generation = NodeSecurity.ownerGeneration(auth)
+        if (generation != ownerGeneration) { ownerGeneration = generation; invalidate() }
+    }
+    private var ownerGeneration = NodeSecurity.ownerGeneration(auth)
+
+    init { prefs.registerOnSharedPreferenceChangeListener(rootListener); auth.registerOnSharedPreferenceChangeListener(ownerListener) }
+
+    private fun invalidate() {
+        rootRevision.incrementAndGet()
+        viewModelScope.launch(Dispatchers.Main.immediate) { controller.reset() }
+    }
+
+    private fun repository(): NativeFileRepository {
+        val revision = rootRevision.get()
+        val raw = prefs.getString(MainActivity.PREF_SELECTED_URI, null)
+            ?: throw NativeFileProblem("No storage folder selected. Tap Choose folder.")
+        val generation = NodeSecurity.ownerGeneration(auth)
+            ?: throw NativeFileProblem("Establish the local owner before browsing files.")
+        val tree = Uri.parse(raw)
+        return NativeFileRepository(SafNativeDocuments(app.contentResolver, tree)) { write ->
+            if (rootRevision.get() != revision || prefs.getString(MainActivity.PREF_SELECTED_URI, null) != raw ||
+                NodeSecurity.ownerGeneration(auth) != generation)
+                throw NativeFileProblem("Storage or owner changed. Refresh the current folder before continuing.")
+            val grant = app.contentResolver.persistedUriPermissions.any {
+                it.uri == tree && it.isReadPermission && (!write || it.isWritePermission)
+            }
+            if (!grant) throw SecurityException("Storage grant unavailable")
+        }
+    }
+
+    override fun onCleared() {
+        rootRevision.incrementAndGet()
+        prefs.unregisterOnSharedPreferenceChangeListener(rootListener)
+        auth.unregisterOnSharedPreferenceChangeListener(ownerListener)
+        super.onCleared()
+    }
+}

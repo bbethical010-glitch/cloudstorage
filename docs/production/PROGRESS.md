@@ -4,17 +4,34 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
-- **Current implementation:** S10 ACTIVE — repairing Android platform/lifecycle behavior while preserving S02–S09 deferred target evidence.
-- **State:** S00/S01 DONE; S02–S09 DEFERRED_TESTS; S10 ACTIVE by explicit user authorization on 2026-10-11; S11–S25 PENDING. All target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
+- **Current implementation:** S11 local implementation verified; DEFERRED_TESTS pending real provider/UI acceptance. S12 next PENDING/unclaimed.
+- **State:** S00/S01 DONE; S02–S11 DEFERRED_TESTS; S12–S25 PENDING. Target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
 - **Acting session:** [20261004_025831](../../session/20261004_025831/handoff.md).
-- **Agent / checkpoint:** omnirush main agent, `2026-10-11T03:58:34+0530` (same conversation/session; S09 pushed as `e55b233a`, S10 explicitly authorized and claimed; target acceptance remains deferred).
+- **Agent / checkpoint:** omnirush main agent, `2026-10-11T20:32:41+0530`, same conversation/session; S11 local verification complete, fresh APK 1.15 built; user-authorized Git publication next.
 - **Baseline:** `18ecc76d`, branch `main`.
 - **Published repair commit:** prior S01–S04 repair `d81496cf72c2130dc6f149725d2a3f2b732df77a`; current S07 source/evidence is published through `b95eec75` on origin/main (`43c3d14d` source checkpoint plus committed verification record). Private `__agent__/` remains untracked; no APK binaries or secrets are published.
 - **Product state:** NOT production-ready; C1-01/C1-02 repaired within S01's authoritative-validator scope. S02–S25 remain open.
-- **Current task / next action:** inspect AndroidManifest/service/start/boot/notification/wake-lock lifecycle paths, reproduce S10 gaps in local production tests, and implement the first safe lifecycle slice. Preserve S08 evidence in [S08_BROWSER_TRANSPORT](S08_BROWSER_TRANSPORT.md) and S09 evidence in [S09_TRUTHFUL_UI](S09_TRUTHFUL_UI.md). S02–S09 target checks remain `DEFERRED_TESTS`; no S11 work is authorized.
+- **Current task / next action:** review/stage only S11 source/tests/reference/evidence, commit and push as authorized; retain S11-D01/D02 for later device execution. No S12 work started.
 - **Contract:** [S06_UPLOAD_CONTRACT](S06_UPLOAD_CONTRACT.md) defines the current v1 route, proof, collision and migration boundary. It records explicit legacy containment and remaining adapter/device work; it is not a completion claim.
 
-## S10 work card — ACTIVE
+## S11 work card — DEFERRED_TESTS
+
+**2026-10-11T19:56:28+0530 — claim:** user requests S11 and postpones deferred tests. Same session/main agent; tracked tree clean at `b56ddbac`, private `__agent__/` preserved. `TouchFirstDashboard.FilesScreen` only shows a root label and Folder/Scan controls; it has no listing or file operations. Existing canonical path/owner policy and SAF adapters will inform a local-owner file repository, with explicit provider errors rather than false empty results. No runtime verification yet.
+
+- [x] S11.1 Trace native entry points, SAF/provider semantics, current owner/root authority and operation scope.
+- [x] S11.2 Add production repository/controller regressions for listing, navigation, actions, collisions, denial and delayed root changes.
+- [x] S11.3 Implement native listing/navigation/selection/create/rename/delete/open/refresh with guarded provider I/O and honest partial failures.
+- [x] S11.4 Verify local regressions, app/lint/test-APK/screenshot checks; retain real provider/UI checks in the ledger.
+- [x] S11.5 Review and document scope, limits, recovery, exact commands/results and next action.
+- [ ] S11.6 Pass real provider/installed UI acceptance in S11-D01/D02 before DONE.
+
+**2026-10-11T20:32:41+0530 — final local S11 verification:** full app **211 tests/28 suites**, **2 screenshot cases**, debug/release lint **104/103 warnings, zero errors**, debug/release/test-APK/bundle builds and debug v2 signature PASS. Five embedded assets remain identical. APK **1.15/code15**, SHA-256 `441d373e4764d804aab81451bcc88ce27f3d8cb5dbb4242a5aa259948438f656`. Target command fails `DeviceException: No connected devices!` in 31s, zero instrumentation execution. Exact commands/failure history/source digest/artifacts/scope in [S11_NATIVE_FILES](S11_NATIVE_FILES.md); remaining tests in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md). S11 DEFERRED_TESTS under user direction; no S12 implementation. Publication authorized and pending review/commit/push.
+
+**2026-10-11T20:20:53+0530 — implementation checkpoint:** added guarded native repository, strict SAF query adapter, root/owner-bound ViewModel, asynchronous Files controller and Compose listing/action screen replacing the placeholder. Added initial repository/controller tests for exact operations, reserved paths, stale identities, provider failures, partial deletion and delayed old-root results. These changes are unverified. Next exact command: `./gradlew :app:testDebugUnitTest --tests '*NativeFile*Test' :app:compileDebugAndroidTestKotlin --console=plain`; repair failures before broader gates. Real provider/device checks remain unexecuted; S11 ACTIVE, no S12/publication.
+
+**2026-10-11T20:28:07+0530 — local verification/review checkpoint:** initial 16-case and expanded 22-case JVM runs pass; runtime and new real-SAF/Compose instrumentation source compile. Review then reproduced one post-write readback defect: permission loss after create/rename was shown as ordinary read denial rather than possibly changed files. The added regression failed before repair; moved readback inside the uncertain-mutation boundary (full rerun next). Large-text host render exposed pale button-text contrast; Files controls now use the theme's on-surface text and wrap with font scaling. User authorizes a fresh APK and Git publication after local changes/checks are complete. Version is now 1.15/code15. Next: full app tests/lint/debug+release/test APK/bundle, screenshot regeneration/validation, then artifact/diff review and durable evidence. Device/AVD lists remain empty.
+
+## S10 work card — DEFERRED_TESTS
 
 **2026-10-11T03:58:34+0530 — claim:** user explicitly authorized beginning S10 while S02–S09 target/device checks remain deferred. S09 local implementation/evidence is preserved and published. S10 scope is Android platform/toolchain and lifecycle correctness: inspect current manifest/API declarations, foreground-service start/stop/timeout behavior, boot/process recovery, notification permission/channel handling and wake-lock bounds before editing. S11–S25 remain pending.
 
@@ -45,7 +62,7 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 - [ ] S09.5 Run affected UI/app/relay tests, lint/build/artifact checks and record deferred target requirements separately.
 - [ ] S09.6 Reconcile status/evidence and hand off; DONE requires real success/denial/offline inspection across the critical surfaces.
 
-## S08 work card — ACTIVE
+## S08 work card — DEFERRED_TESTS
 
 **2026-10-11T02:40:25+0530 — claim:** user explicitly authorized beginning S08 while S02–S07 target/device checks remain deferred. Source inspection found `useWebRTC` mounted only by a test fixture, `WebConsole` core operations using direct `consoleFetch`, unbound P2P/relay transport instances, and static Connected/WebRTC status claims. The implementation scope is the browser-side controller and protocol/auth parity; no target acceptance or S08 completion is claimed.
 

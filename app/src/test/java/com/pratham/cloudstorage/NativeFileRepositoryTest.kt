@@ -1,0 +1,208 @@
+package com.pratham.cloudstorage
+
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.IOException
+
+/** In-memory provider boundary, with real production traversal/authorization/mutation code. */
+internal class TestNativeDocuments : NativeDocuments {
+    val root = NativeDocument("root", "Test folder", true, canCreate = true, canRename = true, canDelete = true)
+    val rows = linkedMapOf("" to root)
+    val writes = mutableListOf<String>()
+    var afterQuery: (() -> Unit)? = null
+    var queryFailure = false
+    var deleteFailure: String? = null
+    var adjustedName = false
+    fun add(path: String, directory: Boolean = false): NativeDocument = NativeDocument(
+        "id:$path", path.substringAfterLast('/'), directory, 7, 123, "text/plain", true, true, true
+    ).also { rows[path] = it }
+    private fun path(document: NativeDocument) = rows.entries.single { it.value.id == document.id }.key
+    override fun root() = root
+    override fun children(directory: NativeDocument): List<NativeDocument> {
+        if (queryFailure) throw IOException("Synthetic provider failure")
+        val parent = path(directory)
+        val result = rows.filter { (key, _) -> key.isNotEmpty() && key.substringBeforeLast('/', "") == parent }.values.toList()
+        afterQuery?.invoke()
+        return result
+    }
+    override fun createDirectory(parent: NativeDocument, name: String): NativeDocument {
+        writes += "create:$name"
+        val actual = if (adjustedName) "$name (1)" else name
+        return add(listOf(path(parent), actual).filter { it.isNotEmpty() }.joinToString("/"), true)
+    }
+    override fun rename(document: NativeDocument, name: String): NativeDocument {
+        writes += "rename:${document.name}"
+        val old = path(document)
+        val parent = old.substringBeforeLast('/', "")
+        rows.remove(old)
+        return document.copy(name = name).also { rows[listOf(parent, name).filter { it.isNotEmpty() }.joinToString("/")] = it }
+    }
+    override fun delete(document: NativeDocument) {
+        writes += "delete:${document.name}"
+        if (deleteFailure == document.name) throw IOException("Provider failed")
+        rows.remove(path(document))
+    }
+    override fun readUri(document: NativeDocument) = "content://test/tree/root/document/${document.id}"
+}
+
+class NativeFileRepositoryTest {
+    private val root = CanonicalStoragePath.parse("")
+    private fun failure(block: () -> Unit): Exception = try { block(); throw AssertionError("Expected failure") } catch (error: Exception) { error }
+
+    @Test fun listsRealNestedEntriesAndFiltersReservedInternalPaths() {
+        val provider = TestNativeDocuments()
+        provider.add("notes.txt"); provider.add("照片", true); provider.add("照片/一.txt")
+        provider.add(".nodeauthsettings", true); provider.add(".partial_work")
+        val repo = NativeFileRepository(provider) {}
+        assertEquals(listOf("照片", "notes.txt"), repo.list(root).entries.map { it.document.name })
+        assertEquals("照片/一.txt", repo.list(root.child("照片")).entries.single().path.relative)
+        assertTrue(failure { repo.list(root.child(".nodeauthsettings")) } is NativeFileProblem)
+    }
+
+    @Test fun queryFailureAndRevokedGrantNeverReturnAnEmptySuccess() {
+        val provider = TestNativeDocuments().also { it.queryFailure = true }
+        assertTrue(failure { NativeFileRepository(provider) {}.list(root) } is IOException)
+        provider.queryFailure = false
+        assertTrue(failure { NativeFileRepository(provider) { throw SecurityException() }.list(root) } is SecurityException)
+        assertTrue(NativeFileRepository(provider) {}.list(root).entries.isEmpty())
+    }
+
+    @Test fun createRenameOpenDeleteUseProviderIdentityAndConfirmEffects() {
+        val provider = TestNativeDocuments()
+        val repo = NativeFileRepository(provider) {}
+        repo.createFolder(root, "新 folder")
+        assertTrue(repo.list(root).entries.single().document.directory)
+        provider.add("read.txt")
+        val entry = repo.list(root).entries.single { !it.document.directory }
+        assertTrue(repo.open(entry).contains(entry.document.id))
+        repo.rename(entry, "renamed.txt")
+        val renamed = repo.list(root).entries.single { !it.document.directory }
+        assertEquals(entry.document.id, renamed.document.id)
+        repo.delete(listOf(renamed))
+        assertFalse(provider.rows.containsKey("renamed.txt"))
+        assertEquals(listOf("create:新 folder", "rename:read.txt", "delete:renamed.txt"), provider.writes)
+    }
+
+    @Test fun invalidNamesTraversalAndCollisionsCannotMutate() {
+        val provider = TestNativeDocuments(); provider.add("existing")
+        val repo = NativeFileRepository(provider) {}
+        listOf("", "../escape", "a/b", "a\\b", ".", "..", ".profiles", ".partial_1", " name ", "a\u0000", "x".repeat(256)).forEach {
+            failure { repo.createFolder(root, it) }
+        }
+        failure { repo.createFolder(root, "existing") }
+        provider.add("original")
+        failure { repo.rename(repo.list(root).entries.single { it.document.name == "original" }, "existing") }
+        assertTrue(provider.writes.isEmpty())
+    }
+
+    @Test fun readOnlyGrantAllowsListingButDeniesMutation() {
+        val provider = TestNativeDocuments(); provider.add("file")
+        val repo = NativeFileRepository(provider) { if (it) throw SecurityException() }
+        val entry = repo.list(root).entries.single()
+        assertTrue(failure { repo.rename(entry, "other") } is SecurityException)
+        assertTrue(provider.writes.isEmpty())
+    }
+
+    @Test fun replacedSourceWithSameNameCannotBeRenamedDeletedOrOpened() {
+        val provider = TestNativeDocuments(); provider.add("file")
+        val repo = NativeFileRepository(provider) {}
+        val old = repo.list(root).entries.single()
+        provider.rows["file"] = old.document.copy(id = "replacement")
+        failure { repo.rename(old, "new") }; failure { repo.delete(listOf(old)) }; failure { repo.open(old) }
+        assertTrue(provider.writes.isEmpty())
+    }
+
+    @Test fun rootOrOwnerChangeDuringLookupStopsBeforeFirstWrite() {
+        val provider = TestNativeDocuments(); provider.add("file")
+        var current = true
+        val repo = NativeFileRepository(provider) { if (!current) throw NativeFileProblem("Root changed") }
+        val entry = repo.list(root).entries.single()
+        provider.afterQuery = { current = false }
+        failure { repo.rename(entry, "new") }
+        assertTrue(provider.writes.isEmpty())
+    }
+
+    @Test fun recursiveDeletePreflightsReservedDescendantsBeforeAnyWrite() {
+        val provider = TestNativeDocuments(); provider.add("folder", true); provider.add("folder/a"); provider.add("folder/.profiles", true)
+        val repo = NativeFileRepository(provider) {}
+        failure { repo.delete(repo.list(root).entries) }
+        assertTrue(provider.writes.isEmpty())
+    }
+
+    @Test fun recursiveDeletionIsLeavesFirstAndReportsPartialFailureWithoutRetry() {
+        val provider = TestNativeDocuments(); provider.add("folder", true); provider.add("folder/a"); provider.add("folder/b")
+        val repo = NativeFileRepository(provider) {}
+        provider.deleteFailure = "a"
+        val error = failure { repo.delete(repo.list(root).entries) }
+        assertTrue(error.message!!.contains("1 item(s) confirmed"))
+        assertEquals(listOf("delete:b", "delete:a"), provider.writes)
+        assertTrue(provider.rows.containsKey("folder")); assertFalse(provider.rows.containsKey("folder/b"))
+    }
+
+    @Test fun rootChangeAfterDispatchedMutationNeverContinuesTheBatch() {
+        val provider = TestNativeDocuments(); provider.add("a"); provider.add("b")
+        val repo = NativeFileRepository(provider) { if (provider.writes.isNotEmpty()) throw NativeFileProblem("Root changed") }
+        val error = failure { repo.delete(repo.list(root).entries) }
+        assertEquals(1, provider.writes.size)
+        assertTrue(error.message!!.contains("unconfirmed"))
+    }
+
+    @Test fun providerRenamingOnCreateIsNotPresentedAsRequestedSuccess() {
+        val provider = TestNativeDocuments().also { it.adjustedName = true }
+        val error = failure { NativeFileRepository(provider) {}.createFolder(root, "new") }
+        assertTrue(error.message!!.contains("may have changed"))
+        assertTrue(provider.rows.containsKey("new (1)")) // Never delete an unexpected provider result blindly.
+    }
+
+    @Test fun largeDirectoryFailsExplicitlyRatherThanTruncating() {
+        val provider = TestNativeDocuments()
+        repeat(NativeFileRepository.MAX_CHILDREN + 1) { provider.add("entry$it") }
+        assertTrue(failure { NativeFileRepository(provider) {}.list(root) }.message!!.contains("10,000"))
+    }
+
+    @Test fun ambiguousProviderIdentityAndCyclicSubtreesFailClosed() {
+        val provider = TestNativeDocuments(); val first = provider.add("first")
+        provider.rows["second"] = first.copy(name = "second")
+        val repo = NativeFileRepository(provider) {}
+        failure { repo.list(root) }
+        provider.rows.remove("second"); provider.rows.remove("first")
+        val folder = provider.add("folder", true)
+        provider.rows["folder/cycle"] = folder.copy(name = "cycle")
+        failure { repo.delete(repo.list(root).entries) }
+        assertTrue(provider.writes.isEmpty())
+    }
+
+    @Test fun unsupportedCapabilitiesAndChangedFileMetadataRefuseWrites() {
+        val provider = TestNativeDocuments(); val original = provider.add("file")
+        provider.rows["file"] = original.copy(canRename = false, canDelete = false)
+        val repo = NativeFileRepository(provider) {}
+        val entries = repo.list(root).entries
+        failure { repo.rename(entries.single(), "new") }; failure { repo.delete(entries) }
+        provider.rows["file"] = original
+        val entry = repo.list(root).entries.single()
+        provider.rows["file"] = original.copy(size = 99)
+        failure { repo.delete(listOf(entry)) }
+        assertTrue(provider.writes.isEmpty())
+    }
+
+    @Test fun recursiveDeleteRemovesTheCompleteConfirmedTree() {
+        val provider = TestNativeDocuments(); provider.add("folder", true); provider.add("folder/nested", true); provider.add("folder/nested/file")
+        val repo = NativeFileRepository(provider) {}
+        repo.delete(repo.list(root).entries)
+        assertEquals(listOf("delete:file", "delete:nested", "delete:folder"), provider.writes)
+        assertTrue(repo.list(root).entries.isEmpty())
+    }
+
+    @Test fun failedReadbackAfterCreateOrRenameReportsUncertainMutation() {
+        for (rename in listOf(false, true)) {
+            val provider = TestNativeDocuments(); provider.add("original")
+            val repo = NativeFileRepository(provider) {}
+            val entry = repo.list(root).entries.single()
+            provider.afterQuery = { if (provider.writes.isNotEmpty()) throw SecurityException("Provider revoked permission after write") }
+            val error = failure { if (rename) repo.rename(entry, "new") else repo.createFolder(root, "new") }
+            assertTrue("Post-write readback failure must disclose possibly changed files", error is NativeFileProblem && error.message!!.contains("may have changed"))
+            assertEquals(1, provider.writes.size)
+            assertTrue(provider.rows.containsKey("new"))
+        }
+    }
+}

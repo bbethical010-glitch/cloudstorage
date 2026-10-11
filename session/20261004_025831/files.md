@@ -64,3 +64,11 @@
 - Minimal verification/packaging prerequisites: pinned `@noble/hashes`/TypeScript in UI package/lock, `tsconfig.offline.json`, `scripts/package-embedded.mjs`, updated read-only artifact source-set inputs. Current `index-CsVOKntN` UI assets repackaged in both app/relay; ignored current APK/build/test/lint outputs have their own final identities in `s05_evidence.md`.
 - Contracts/evidence: `docs/production/{S05_OFFLINE_CONTRACT,APK_VERIFICATION_S05,DEVICE_TEST_LEDGER,PROGRESS,S04_AUTHORIZATION_MATRIX}.md`, master/status/session records and new `s05_evidence.md`. Existing manual/engineering guides and prior evidence preserved. No publication, deployed service change or S06 consolidation.
 - Final S05 disposition: DEFERRED_TESTS (native command fails no connected target); local suites/builds/assets/signatures verified, no temporary diagnostics retained. Full provider/installed transport acceptance remains in twelve open ledger groups across S02–S05. S06 next PENDING/unclaimed.
+
+## S11 native Files — 2026-10-11
+
+- Runtime: `app/src/main/java/com/pratham/cloudstorage/{NativeFileRepository,SafNativeDocuments,NativeFilesController,NativeFilesViewModel,NativeFilesScreen}.kt`; Files tab integration in `TouchFirstDashboard.kt`; APK 1.15/code15 in `app/build.gradle.kts`.
+- Tests: `app/src/test/java/com/pratham/cloudstorage/{NativeFileRepositoryTest,NativeFilesControllerTest}.kt` (23 new JVM cases); `app/src/androidTest/java/com/pratham/cloudstorage/NativeFilesInstrumentedTest.kt` (real provider/Compose, compiled/unexecuted).
+- Host rendering: `app/src/screenshotTest/kotlin/com/pratham/cloudstorage/NativeFilesScreenScreenshotTest.kt` and generated Files reference PNG under `app/src/screenshotTestDebug/reference/com/pratham/cloudstorage/NativeFilesScreenScreenshotTest/`; original Home reference unchanged.
+- Evidence/workflow: `docs/production/S11_NATIVE_FILES.md`, DEVICE_TEST_LEDGER, PROGRESS, master plan and session state/timeline/files/handoff. S11 DEFERRED_TESTS; S12 PENDING.
+- Generated local artifacts: debug/release/test APKs and bundle, unit/screenshot/lint reports under `app/build/`; exact identities in S11 evidence. APKs/build caches/private `__agent__/` excluded from user-authorized source publication.

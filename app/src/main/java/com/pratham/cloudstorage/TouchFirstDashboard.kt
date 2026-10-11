@@ -167,11 +167,12 @@ fun TouchFirstDashboard(
                         onSelectFolder = onSelectFolder,
                         onOpenLogs = { showLogs = true }
                     )
-                    TouchTab.Files -> FilesScreen(
+                    TouchTab.Files -> NativeFilesScreen(
                         selectedUri = selectedUri,
                         onSelectFolder = onSelectFolder,
                         onScanDocument = onScanDocument,
-                        onScanQr = onScanQr
+                        onScanQr = onScanQr,
+                        onExit = { activeTab = TouchTab.Home }
                     )
                     TouchTab.Transfers -> TransfersScreen(
                         tunnelStatus = tunnelStatus,
@@ -361,47 +362,6 @@ private fun HomeScreen(
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FilesScreen(
-    selectedUri: Uri?,
-    onSelectFolder: () -> Unit,
-    onScanDocument: () -> Unit,
-    onScanQr: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        TouchCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Files", style = MaterialTheme.typography.headlineSmall)
-                AnimatedVisibility(
-                    visible = selectedUri == null,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Banner(text = "No folder selected for browsing.")
-                }
-                AnimatedVisibility(
-                    visible = selectedUri != null,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Banner(text = "Browsing ${selectedUri?.lastPathSegment ?: "storage"}")
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = onSelectFolder, modifier = Modifier.weight(1f)) { Text("Folder") }
-                    Button(onClick = onScanDocument, modifier = Modifier.weight(1f)) { Text("Scan Doc") }
-                }
-                Button(onClick = onScanQr, modifier = Modifier.fillMaxWidth()) { Text("Scan QR") }
             }
         }
     }

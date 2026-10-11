@@ -11,7 +11,7 @@ Updated: 2026-10-08. Baseline audited: `18ecc76d`. **There is no calendar deadli
 
 The [codebase report](../CODEBASE_REPORT.md) holds the original evidence and architecture. It is a dated baseline, not a live task board. The [old launch plan](PLAY_STORE_LAUNCH_PLAN.md) is superseded. This plan governs production remediation across future sessions and agents.
 
-**Completion now:** S00/S01 DONE; S02–S09 DEFERRED_TESTS; S10 ACTIVE by explicit user authorization on 2026-10-11. S07/S08/S09 local implementation and evidence remain preserved, while target/device verification is explicitly deferred. Phone diagnostics identified a Render/cellular cold-start timeout and the repair is built as **APK 1.14/code14**; [capture instructions, root-cause evidence and local checks](production/APK_DIAGNOSTICS.md), [S07 contract](production/S07_STREAM_CONTRACT.md), [S08 browser transport evidence](production/S08_BROWSER_TRANSPORT.md), [S09 truthful UI evidence](production/S09_TRUTHFUL_UI.md) and [S10 Android lifecycle evidence](production/S10_ANDROID_LIFECYCLE.md) are current. S10 now owns Android platform/lifecycle implementation; S11–S25 remain PENDING.
+**Completion now:** S00/S01 DONE; S02–S11 DEFERRED_TESTS; S12–S25 PENDING. [S11 native Files implementation/local verification](production/S11_NATIVE_FILES.md) passes with APK 1.15; actual provider/UI acceptance remains open. Prior evidence, including [S10's first lifecycle slice](production/S10_ANDROID_LIFECYCLE.md) published as `b56ddbac`, is preserved. Deferred status is not production approval. S12 is next PENDING/unclaimed.
 
 ## Non-negotiable execution rules
 
@@ -126,8 +126,8 @@ Work here starts only after Categories 1 and 2 have met their acceptance gates. 
 | [ ] | S07 | 1 | Repair streaming integrity, cleanup, and bounded memory | DEFERRED_TESTS |
 | [ ] | S08 | 1 | Restore transport-aware browser operations and protocol/auth parity | DEFERRED_TESTS |
 | [ ] | S09 | 1 | Eliminate false security/state behavior; verify critical regressions together | DEFERRED_TESTS |
-| [ ] | S10 | 2 | Migrate Android target/toolchain and prove production host lifecycle | ACTIVE |
-| [ ] | S11 | 2 | Complete native file browsing and management | PENDING |
+| [ ] | S10 | 2 | Migrate Android target/toolchain and prove production host lifecycle | DEFERRED_TESTS |
+| [ ] | S11 | 2 | Complete native file browsing and management | DEFERRED_TESTS |
 | [ ] | S12 | 2 | Wire accurate native node/transfer state and recovery | PENDING |
 | [ ] | S13 | 2 | Complete invitations, public links, deep links and scanner flows | PENDING |
 | [ ] | S14 | 2 | Complete encrypted-vault storage, unlock and key/data lifecycle | PENDING |

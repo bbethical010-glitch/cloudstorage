@@ -451,3 +451,28 @@
 - Full local S10 verification passes: **188 app tests/26 suites, 30 relay tests/4 suites, debug/release lint 104/103 warnings with no errors, screenshot validation 1/1, five-way asset parity, artifact/status checker and 139 local links**. `git diff --check` passes.
 - Fresh command `./gradlew :app:assembleDebug --rerun-tasks --console=plain` passes. Debug APK `app/build/outputs/apk/debug/app-debug.apk` SHA-256 is `7b87fda3048ab61ffc1815872dc089e072489bedc254d925313d197dce27730e`; v2 signature verification passes.
 - S10 remains ACTIVE: API 35/36 installation, FGS timeout, Doze, boot, notification-permission and process-kill behavior remain unexecuted without a target device/emulator.
+
+## 2026-10-11T19:56:28+0530 — S11 authorized and claimed
+
+- User explicitly requests S11 and postpones deferred tests. S10 published checkpoint `b56ddbac` preserved; master S10 DEFERRED_TESTS, S11 ACTIVE, S12+ PENDING.
+- Read plan/progress/handoff/state/recent timeline; Git tracked tree clean; private `__agent__/` preserved. Canonical native Files only renders a folder label and scan controls, with no listing/actions. Existing `SafShareStorage.children()` can convert unavailable traversal to an empty list, so native listing needs explicit query/permission failures.
+- Next: production native-file repository/controller, current owner/root guards and real SAF adapter; durable local boundary tests plus native UI wiring. No new commit/push/device pass.
+
+## 2026-10-11T20:20:53+0530 — S11 implementation ready for first verification
+
+- Native repository/SAF adapter/controller/ViewModel and Files Compose integration now local, with 16 initial JVM regression cases. Same session and user continuation authorization; all private/user work preserved.
+- Reads distinguish provider failure/loading from empty results; mutations retain provider identity, recheck root/owner/grants, preflight reserved descendants and report uncertain outcomes without retry. External open grants read access only.
+- Next command: `./gradlew :app:testDebugUnitTest --tests '*NativeFile*Test' :app:compileDebugAndroidTestKotlin --console=plain`. No compile/test result yet for S11; cancellation/root-change/device behavior still needs verification.
+
+## 2026-10-11T20:28:07+0530 — S11 review, regression and publication authorization
+
+- Initial 16, then expanded 22 production JVM cases pass; new real-provider + Compose instrumentation compiles, not executed. Added/inspected 360dp/1.3-font Files host render; corrected low-contrast action text caused by the existing theme's pale primary, wrapped controls and selection-mode row hints.
+- New `failedReadbackAfterCreateOrRenameReportsUncertainMutation` fails before fix: provider mutation succeeded but subsequent query revocation escaped as ordinary read denial. Readback is now inside the mutation uncertainty boundary; full verification follows.
+- User requests new APK and push when S11 code is complete. Bumped canonical APK to 1.15/code15. `adb devices -l` and SDK `emulator -list-avds` remain empty. Next: full app test/build/lint/screenshot gates, target failure evidence, then review/commit/push only intended source/tests/evidence; private `__agent__/` excluded.
+
+## 2026-10-11T20:32:41+0530 — S11 verified locally; target acceptance deferred
+
+- Final combined app command PASS in 1m9s: 211 tests/28 suites; 2 screenshot cases; debug/release/test APK and bundle builds; lint 104/103 warnings, no errors. Inspected corrected Files large-text render; original Home reference unchanged.
+- Artifact checker and debug v2 signature PASS. APK 1.15 SHA-256 `441d373e4764d804aab81451bcc88ce27f3d8cb5dbb4242a5aa259948438f656`; source/resource/test/build digest `1d18904133e5cdf83b54904b4abfce787a874813cb5548df15f964ef4eaff521` (295 files). Five embedded assets identical. Unchanged relay/browser suites were not rerun; prior results are historical.
+- Selected `NativeFilesInstrumentedTest` connected command FAILED in 31s, `DeviceException: No connected devices!`, zero executions. Recorded exact command, completion steps and full provider/root/grant/lifecycle/browser-consistency matrix in ledger S11-D01/D02.
+- S11 DEFERRED_TESTS, not DONE. Added S11 evidence and synchronized master/progress/handoff. Next review/stage intended S11 files and user-authorized commit/push; no S12 work or live infrastructure actions.

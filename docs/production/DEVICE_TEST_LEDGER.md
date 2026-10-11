@@ -1,6 +1,6 @@
 # Deferred Android Verification Ledger
 
-Updated: 2026-10-11 (S07 phone diagnostics evidence and local cold-start repair). Owner: production repair workflow. See [PROGRESS](PROGRESS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
+Updated: 2026-10-11 (S11 native Files local checkpoint and missing-device attempt). Owner: production repair workflow. See [PROGRESS](PROGRESS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
 
 ## Start with your manual phone test
 
@@ -224,3 +224,54 @@ Expected result and failure/recovery cases:
 Evidence path and device/build identity to record:
 Later attempts / final result / completion timestamp:
 ```
+
+## S08–S10 — preserved target gates
+
+These steps were explicitly deferred before S11; their earlier local evidence is preserved. The following required target behavior has **not been executed** in this continuation. Current target availability remains empty. No local build or host render closes these groups.
+
+| Check | ID | Completion procedure | Status |
+| --- | --- | --- | --- |
+| [ ] | S08-D01 | On matching phone/browser/relay, perform owner list/create/rename/delete/upload/download over direct WebRTC, forced TURN, and HTTP fallback; compare file hashes and role-denial statuses. Interrupt before/after mutation send, reconnect, revoke/expire session and switch node; verify accurate route state, safe offline handling and no duplicate writes. Record actual transports, bytes and outcomes. | DEFERRED_TESTS |
+| [ ] | S09-D01 | On actual phone/browser success/denial/offline paths, verify both vault entries remain unavailable without accepting a passkey/upload, security switches match enforced behavior, and no fabricated Connected/timeout/encryption claim or credential/raw payload appears. Re-run combined critical regressions on the accepted matching artifact; see [S09 evidence](S09_TRUTHFUL_UI.md). | DEFERRED_TESTS |
+| [ ] | S10-D01 | Clean/upgrade installs on minimum and API35/36 targets: check manifest/FGS declarations, notification permission/channel denial and recovery, start/stop, system user-stop/timeout, process kill, reboot, Doze and long idle. Observe actual service/network liveness, root/auth gates, resource cleanup and UI recovery; recheck current official platform/Play requirements (prior fetches timed out). See [S10 evidence](S10_ANDROID_LIFECYCLE.md). | DEFERRED_TESTS |
+
+## S11 — native files / C2-02
+
+Local commands, artifact hashes and manual phone steps: [S11 native files evidence](S11_NATIVE_FILES.md). Version **1.15/code15**. Root/owner/grant and provider-boundary JVM tests pass; actual provider, ViewModel preference-listener, URI handoff and installed UI acceptance remain open.
+
+| Check | ID | Required verification | Status |
+| --- | --- | --- | --- |
+| [ ] | S11-D01 | Real SAF repository/controller/Compose instrumentation, exact file bytes and filesystem effects | DEVICE-BLOCKED |
+| [ ] | S11-D02 | Supported provider matrix, root/owner/grant races, full disk, external viewing, lifecycle/back/accessibility and browser consistency | DEFERRED_TESTS |
+
+### S11-D01 — real provider/UI instrumentation
+
+**Attempt 2026-10-11, S11 source digest `1d18904133e5cdf83b54904b4abfce787a874813cb5548df15f964ef4eaff521`:**
+
+```bash
+adb devices -l
+/Users/prathampandey/Library/Android/sdk/emulator/emulator -list-avds
+./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pratham.cloudstorage.NativeFilesInstrumentedTest --console=plain
+```
+
+Target/AVD lists empty. Gradle **FAILED in 31s**, `com.android.builder.testing.api.DeviceException: No connected devices!`; zero instrumented cases executed. Matching debug and test APKs compiled and packaged. No automatic skip, grant, AVD download or creation.
+
+**Completion:** connect a disposable target; install the matching debug APK; establish the local owner and choose a disposable SAF tree in the app so read/write permission is persisted. Supply its exact tree URI:
+
+```bash
+./gradlew :app:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.pratham.cloudstorage.NativeFilesInstrumentedTest \
+  -Pandroid.testInstrumentationRunnerArguments.s11_tree_uri='<already-granted-disposable-tree-uri>' \
+  --console=plain
+```
+
+The test creates a UUID-named test folder, compares real file-open bytes, drives the production Compose create/navigation/selection/rename/delete controls, checks cancel/denial behavior and cleans only its test folder. Run on each supported local/removable/cloud provider that offers those capabilities; unsupported capabilities must be honestly disabled/refused, never silently skipped as a provider pass. Record executed counts, cleanup, provider/OS and artifact identities. URI handoff to another app and actual permission revocation need S11-D02.
+
+### S11-D02 — manual/fault-injected provider acceptance
+
+1. Use the phone procedure in S11 evidence with sharing stopped and running; compare Android file-manager names/bytes and refreshed browser listing after every new/rename/delete operation. Exercise empty, Unicode, deep and 10,000-entry directories; 10,001 must report the explicit limit rather than partial data.
+2. Exercise unavailable/slow cloud provider, partial-loading/error cursor, read-only grant/provider, revoked grant, removed storage and full disk. Failed queries must clear old entries without claiming empty; failed/partial writes must report uncertainty and never auto-repeat. Restore access and refresh successfully.
+3. With slow listing or multi-item deletion in progress, choose a different root, replace/reset the local owner, revoke/regrant the tree and perform A→B→A selection. Old entries/dialogs/selection cannot affect the new root. Already-dispatched effects may exist only in the original folder and must be disclosed; no subsequent stale batch writes. Externally replace selected files and introduce children during deletion; ensure conflict/partial feedback rather than false completion.
+4. Open supported files in an external app; compare bytes. Verify the intent grants read only to the selected file, not write/persistable/tree-wide access; test no-handler/denied-open feedback. Confirm permission lifetime after the viewer closes and behavior after root/grant changes. Do not infer revocation of bytes already read by another app.
+5. Rotate/background/return and kill/relaunch while navigating or mutating. No duplicate mutation is replayed; refresh reflects actual provider state. Hardware Back clears selection, goes up, then exits Files; pending confirmation can be cancelled. Exercise TalkBack, keyboard, landscape, narrow screen and 1.3/2.0 font scales without inaccessible controls.
+6. Capture device/OS/provider/browser/network, exact APK/source identities, expected/actual names/hashes, operation counts, confirmation/error text, cleanup and screenshots without private content. Mark each subcase independently; both groups must pass before S11 DONE.
