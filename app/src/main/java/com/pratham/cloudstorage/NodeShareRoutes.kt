@@ -160,7 +160,7 @@ fun Route.nodeShareRoutes(
             val input = storage.input(access.path) ?: return@action call.respond(HttpStatusCode.ServiceUnavailable)
             val safeName = target.name.replace(Regex("[\r\n\"\\\\]"), "_")
             call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"$safeName\"")
-            call.respondOutputStream(ContentType.Application.OctetStream) {
+            call.respondTrackedDownload(ContentType.Application.OctetStream) {
                 input.use { source ->
                     AuthorizedStorageIo.copy(source, this, access.path.relative, { path ->
                         shares.authorize(access.share.token, PublicShareAccess.Operation.DOWNLOAD, path, call.grant()) is PublicShareAccess.Result.Allowed
@@ -184,6 +184,9 @@ fun Route.nodeShareRoutes(
             val staged = storage.stage(listing.path, name) ?: return@action call.respond(HttpStatusCode.ServiceUnavailable)
             var committed = false
             var count = 0L
+            var publishing = false
+            val transferId = "share:${java.util.UUID.randomUUID()}"
+            TransferManager.startTransfer(transferId, name, declared ?: -1, false, TransferSource.HOST_API)
             try {
                 call.receiveChannel().toInputStream().use { input -> staged.output.use { output ->
                     val buffer = ByteArray(64 * 1024)
@@ -195,15 +198,21 @@ fun Route.nodeShareRoutes(
                         count += read
                         if (count > max) { call.respond(HttpStatusCode.PayloadTooLarge); return@action }
                         output.write(buffer, 0, read)
+                        TransferManager.updateProgress(transferId, count)
                     }
                     output.flush()
                 } }
                 if (declared != null && declared != count) throw java.io.IOException("Incomplete upload")
                 if (shares.authorize(access.share.token, PublicShareAccess.Operation.UPLOAD, destination.relative, call.grant()) !is PublicShareAccess.Result.Allowed) throw StorageDeniedException()
+                TransferManager.phase(transferId, TransferStatus.VERIFYING)
+                publishing = true
                 committed = staged.commit { shares.authorize(access.share.token, PublicShareAccess.Operation.UPLOAD, destination.relative, call.grant()) is PublicShareAccess.Result.Allowed }
                 if (!committed) throw java.io.IOException("Unable to commit upload")
                 call.respond(mapOf("success" to true, "bytesWritten" to count))
-            } finally { if (!committed) staged.abort() }
+            } finally {
+                TransferManager.finish(transferId, if (committed) TransferStatus.COMPLETED else if (publishing) TransferStatus.NEEDS_REVIEW else TransferStatus.FAILED)
+                if (!committed) staged.abort()
+            }
         }
     }
 }

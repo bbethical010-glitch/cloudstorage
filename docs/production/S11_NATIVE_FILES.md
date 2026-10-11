@@ -2,6 +2,10 @@
 
 Checkpoint: `2026-10-11T20:32:41+0530`, session `20261004_025831`, omnirush main agent. Issue **C2-02**. Status **DEFERRED_TESTS**, not DONE. User authorized S11 with device checks postponed, then authorized a fresh APK and Git publication after local implementation/checks. S12 remains PENDING.
 
+Publication `2026-10-11T20:46:10+0530`: S11 committed and pushed as **`903a9e70c253ecfc7e12bcd2745e872867d4d912`** (`feat: add guarded native file management`); HEAD and origin/main matched. APK/source identities below are unchanged. Subsequent user authorization starts S12; it does not close S11 target acceptance.
+
+Before S12 packaging, preserved the exact S11 debug APK locally as `app/build/outputs/apk/debug/app-debug-s11-1.15.apk`; SHA-256 matches the S11 debug identity below. The generic `app-debug.apk` path may hold a later build.
+
 ## Root cause and implemented behavior
 
 The canonical `TouchFirstDashboard.FilesScreen` only displayed a folder label and folder/scan buttons. It had no directory query, navigation, selection or file-management operations. Reusing `SafShareStorage.children()` would also have allowed failed provider traversal to look like an empty folder.

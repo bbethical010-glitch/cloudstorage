@@ -181,6 +181,9 @@ fun Route.nodeOfflineRoutes(prefs: SharedPreferences, storage: OfflineStorage, n
             val allowed = call.allowed(ticket)
             // Read the request channel only for a fresh ticket; duplicate requests never mutate.
             val source = if (fresh) call.receiveChannel().toInputStream() else null
+            val transferId = "offline:${UUID.randomUUID()}"
+            if (fresh) TransferManager.startTransfer(transferId, path.segments.last(), size, false, TransferSource.HOST_API,
+                cancel = { receipts.cancel(principal.session.tokenHash, ticket.id) })
             try { call.execute(ticket, fresh) {
                 requireCurrent(allowed, path)
                 if (storage.entry(path) != null) throw OfflineConflict()
@@ -212,11 +215,13 @@ fun Route.nodeOfflineRoutes(prefs: SharedPreferences, storage: OfflineStorage, n
                             count += read
                             if (count > size) throw IOException("Size mismatch")
                             digest.update(buffer, 0, read); output.write(buffer, 0, read)
+                            TransferManager.updateProgress(transferId, count)
                         }
                         output.flush()
                     } }
                     if (count != size || digest.digest().joinToString("") { "%02x".format(it) } != expectedHash) throw IOException("Source mismatch")
                     // Verify provider-staged bytes before publication, not merely bytes received.
+                    TransferManager.phase(transferId, TransferStatus.VERIFYING)
                     requireCurrent(allowed, path)
                     val stored = staged.input() ?: throw IOException("Staged bytes cannot be verified")
                     val verified = MessageDigest.getInstance("SHA-256")
@@ -238,7 +243,15 @@ fun Route.nodeOfflineRoutes(prefs: SharedPreferences, storage: OfflineStorage, n
                     if (!committed) throw IOException("Commit unconfirmed")
                     ticket.bytesWritten = count; ticket.sha256 = expectedHash
                 } finally { if (!committed) staged.abort() }
-            } } finally { source?.close() }
+            } } finally {
+                source?.close()
+                if (fresh) TransferManager.finish(transferId, when (ticket.state) {
+                    "COMPLETED" -> TransferStatus.COMPLETED
+                    "CANCELLED" -> TransferStatus.CANCELLED
+                    "CONFLICT" -> TransferStatus.FAILED
+                    else -> TransferStatus.NEEDS_REVIEW
+                })
+            }
         }
     }
 }

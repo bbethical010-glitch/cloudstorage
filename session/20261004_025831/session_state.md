@@ -4,13 +4,17 @@
 - Repo: `/Users/prathampandey/Desktop/AndroidCloudStorageApp`
 - Branch / baseline: `main` / `18ecc76d`
 - Started: `2026-10-04T02:58:31+0530`
-- Updated: `2026-10-11T20:32:41+0530`; S11 local verification complete, DEFERRED_TESTS; S02–S10 still deferred, S12 PENDING/unclaimed. Same conversation/session, main agent. Fresh APK 1.15 built; Git commit/push authorized and next, baseline `b56ddbac`.
+- Updated: `2026-10-11T20:46:10+0530`; S12 ACTIVE by explicit user request. S11 committed/pushed as `903a9e70`; S02–S11 DEFERRED_TESTS, S13+ PENDING. Same conversation/session, main agent; no S12 publication authorization.
 
 ## Goal
 
 Repair the project for production without the former one-month deadline. Categorize known issues into three severity tiers, work strictly sequentially, and mark completion only after all acceptance criteria pass. Make state recoverable by any subsequent agent.
 
 ## Current subtask
+
+**Current S12:** trace native node/transfer state producers/consumers and notifications, then reproduce premature byte-count completion, missing terminal failures/cancellation and process-recovery gaps. Claim recorded before code edits. S11 publication complete; APK 1.15 identity/evidence preserved. Next files: `TransferManager.kt`, `UploadNotificationManager.kt`, `MainActivity.kt`, `ServerService.kt`, verified upload routes/store, `WebRTCPeer.kt`, `P2PClientService.kt` and current transfer UI.
+
+**S12 final local checkpoint `2026-10-11T22:47:16+0530`:** implementation and local gates complete: 232 app tests/34 suites, 3 screenshots, APK/build/lint/signature/artifact parity PASS. Device instrumentation fails no connected devices, zero executed; S12-D01/D02 recorded in ledger. Evidence: `docs/production/S12_NATIVE_STATE.md`; APK 1.16 hash `ed0af4d2aebc3f91cf2c2a91ad03e2ad6cd8dcd634a44395b5c95430cffc5bb2`. S12 remains ACTIVE pending target acceptance; no commit/push authorization.
 
 **Current S11:** native Files implementation verified locally: 211 app tests, 2 host screenshots, debug/release/test APKs/bundle/lint/signature PASS. Real provider/UI test command fails no connected devices; ledger S11-D01/D02 remains open. Exact source/artifact identities and commands: `docs/production/S11_NATIVE_FILES.md`. User authorizes fresh APK and Git publication after checks. Next: review/stage only intended S11 files, commit and push; exclude private `__agent__/` and APK binaries. S12 remains unclaimed.
 
@@ -31,7 +35,7 @@ S05 C1-08 local implementation/regressions/build/review verified; **DEFERRED_TES
 - Runtime/client fixes and durable regression support are now present; prior workflow documentation is preserved.
 - Original audit report and old launch plan were already uncommitted when this task started; they belong to this conversation and have been preserved/updated intentionally.
 - Master authority: `docs/PRODUCTION_REPAIR_PLAN.md`; detail/evidence: `docs/production/PROGRESS.md`.
-- S00/S01 DONE; S02–S11 DEFERRED_TESTS; S12–S25 PENDING.
+- S00/S01 DONE; S02–S11 DEFERRED_TESTS; S12 ACTIVE with local gates passed and target gates deferred; S13–S25 PENDING.
 
 ## Plan
 

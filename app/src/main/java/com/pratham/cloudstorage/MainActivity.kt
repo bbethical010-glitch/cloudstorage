@@ -51,12 +51,14 @@ class MainActivity : ComponentActivity() {
     private var relayBaseUrlState = mutableStateOf("")
     private var isNodeRunningState = mutableStateOf(false)
     private var isNodeStartingState = mutableStateOf(false)
+    private val nativeNodeStatusState = mutableStateOf(NodeStatus.STOPPED)
+    private val transferOpenRequestState = mutableStateOf(0L)
     private var tunnelStatusState = mutableStateOf(TunnelStatus.Offline.name)
     
-    private var healthCpuState = mutableStateOf("0%")
-    private var healthMemState = mutableStateOf("0 MB")
-    private var healthPingState = mutableStateOf("0 ms")
-    private var healthIoState = mutableStateOf("Idle")
+    private var healthCpuState = mutableStateOf("Not sampled")
+    private var healthMemState = mutableStateOf("Not sampled")
+    private var healthPingState = mutableStateOf("Not measured")
+    private var healthIoState = mutableStateOf("Not sampled")
 
     private var guestAccessEnabledState = mutableStateOf(false)
     private var memoryModeState = mutableStateOf("Balanced")
@@ -96,7 +98,6 @@ class MainActivity : ComponentActivity() {
                     if (selectedUriState.value != uri) {
                         // Never leave a listener/tunnel serving a stale root behind the UI.
                         stopService(Intent(this@MainActivity, ServerService::class.java))
-                        isNodeRunningState.value = false
                         preferences.edit().putBoolean("node_was_running", false).apply()
                     }
                     selectedUriState.value = uri
@@ -134,6 +135,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        TransferManager.attachJournal(FileTransferJournal(filesDir))
+        UploadNotificationManager(this)
+        consumeTransferIntent(intent)
         DebugEventLogger.log("APP_ACTIVITY_CREATE version=${BuildConfig.VERSION_NAME} code=${BuildConfig.VERSION_CODE} restored=${savedInstanceState != null}")
         preferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -210,6 +214,8 @@ class MainActivity : ComponentActivity() {
                 TouchFirstDashboard(
                     isNodeRunning = isNodeRunningState.value,
                     isNodeStarting = isNodeStartingState.value,
+                    nodeStatus = nativeNodeStatusState.value,
+                    openTransfersRequest = transferOpenRequestState.value,
                     selectedUri = selectedUriState.value,
                     shareCode = shareCodeState.value,
                     relayBaseUrl = relayBaseUrlState.value,
@@ -512,12 +518,13 @@ class MainActivity : ComponentActivity() {
                 }
                 launch {
                     UploadNotificationManager.nodeStatus.collect { status ->
-                        isNodeStartingState.value = status == NodeStatus.STARTING
+                        nativeNodeStatusState.value = status
+                        isNodeStartingState.value = status == NodeStatus.STARTING || status == NodeStatus.STOPPING
                         isNodeRunningState.value = status == NodeStatus.ACTIVE
                         when (status) {
                             NodeStatus.ACTIVE -> preferences.edit().putBoolean("node_was_running", true).apply()
                             NodeStatus.STOPPED, NodeStatus.ERROR -> preferences.edit().putBoolean("node_was_running", false).apply()
-                            NodeStatus.STARTING -> Unit
+                            NodeStatus.STARTING, NodeStatus.STOPPING -> Unit
                         }
                     }
                 }
@@ -533,57 +540,31 @@ class MainActivity : ComponentActivity() {
         }
 
         lifecycleScope.launch(Dispatchers.IO) {
-            var lastAppRxBytes = android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid())
-            var lastAppTxBytes = android.net.TrafficStats.getUidTxBytes(android.os.Process.myUid())
-            var lastSampleTime = android.os.SystemClock.elapsedRealtime()
+            val sampler = NativeMetricSampler()
 
             while (isActive) {
                 val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-                val memInfo = android.app.ActivityManager.MemoryInfo()
-                am.getMemoryInfo(memInfo)
-                val usedMemMb = (memInfo.totalMem - memInfo.availMem) / (1024 * 1024)
-                
-                val cpuTime = android.os.Process.getElapsedCpuTime()
-                val uptime = android.os.SystemClock.elapsedRealtime()
-                val cpuPct = if (uptime > 0) ((cpuTime.toFloat() / uptime.toFloat()) * 10).toInt().coerceIn(1, 100) else 1
-                
+                val usedMemMb = runCatching { am.getProcessMemoryInfo(intArrayOf(android.os.Process.myPid())).firstOrNull()?.totalPss?.div(1024) }.getOrNull()
                 val uid = android.os.Process.myUid()
                 val currentRx = android.net.TrafficStats.getUidRxBytes(uid)
                 val currentTx = android.net.TrafficStats.getUidTxBytes(uid)
                 val now = android.os.SystemClock.elapsedRealtime()
-                val timeDiffSec = (now - lastSampleTime) / 1000.0
-
-                var ioString = "Idle"
-                if (timeDiffSec > 0 && currentRx != android.net.TrafficStats.UNSUPPORTED.toLong()) {
-                    val rxBps = ((currentRx - lastAppRxBytes) / timeDiffSec).toLong().coerceAtLeast(0L)
-                    val txBps = ((currentTx - lastAppTxBytes) / timeDiffSec).toLong().coerceAtLeast(0L)
-                    val totalBps = rxBps + txBps
-
-                    val formattedRate = if (totalBps >= 1024 * 1024) {
-                        String.format(java.util.Locale.US, "%.1f MB/s", totalBps / (1024.0 * 1024.0))
-                    } else if (totalBps >= 1024) {
-                        String.format(java.util.Locale.US, "%.1f KB/s", totalBps / 1024.0)
-                    } else {
-                        "$totalBps B/s"
-                    }
-                    ioString = if (totalBps > 1024) "Active ($formattedRate)" else "Idle"
-                }
-                lastAppRxBytes = currentRx
-                lastAppTxBytes = currentTx
-                lastSampleTime = now
+                val rates = sampler.sample(NativeCounterSample(now, android.os.Process.getElapsedCpuTime(), currentRx, currentTx))
+                val cpuString = rates.processCpuPercent?.let { String.format(java.util.Locale.US, "%.1f%%", it) } ?: "Not sampled"
+                val ioString = rates.networkBytesPerSecond?.let { "${transferBytes(it)}/s" } ?: "Unavailable"
 
                 val measuredPing = ServerService.relayPingMsFlow.value
-                val pingString = if (measuredPing != null && measuredPing > 0) {
+                val pingString = if (ServerService.tunnelStatusFlow.value != TunnelStatus.Connected) {
+                    "Disconnected"
+                } else if (measuredPing != null && measuredPing >= 0) {
                     "$measuredPing ms"
-                } else if (tunnelStatusState.value == TunnelStatus.Connected.name) {
-                    "Connected"
                 } else {
-                    "N/A"
+                    "Not measured"
                 }
 
                 withContext(Dispatchers.Main) {
-                    healthMemState.value = "$usedMemMb MB"
-                    healthCpuState.value = "$cpuPct%"
+                    healthMemState.value = usedMemMb?.let { "$it MiB" } ?: "Unavailable"
+                    healthCpuState.value = cpuString
                     healthIoState.value = ioString
                     healthPingState.value = pingString
                     
@@ -609,6 +590,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeTransferIntent(intent)
+    }
+
+    private fun consumeTransferIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(UploadNotificationManager.OPEN_TRANSFERS, false) == true) {
+            transferOpenRequestState.value++
+            intent.removeExtra(UploadNotificationManager.OPEN_TRANSFERS)
+        }
+    }
+
     private fun selectFolder() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
@@ -621,7 +615,7 @@ class MainActivity : ComponentActivity() {
     private fun toggleNode() {
         DebugEventLogger.log("UI_NODE_TOGGLE requested=${if (isNodeRunningState.value) "stop" else "start"}")
         if (isNodeStartingState.value) {
-            Toast.makeText(this, "Node is still starting", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Node state is changing; wait for it to finish", Toast.LENGTH_SHORT).show()
             return
         }
         if (shareCodeState.value.isBlank()) {
@@ -640,7 +634,6 @@ class MainActivity : ComponentActivity() {
                 action = ServerService.ACTION_STOP_SERVER
             }
             startService(stopIntent)
-            isNodeRunningState.value = false
             preferences.edit().putBoolean("node_was_running", false).apply()
         } else {
             if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {

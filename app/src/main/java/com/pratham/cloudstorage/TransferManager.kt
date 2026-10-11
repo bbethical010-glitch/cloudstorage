@@ -1,234 +1,183 @@
 package com.pratham.cloudstorage
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import com.google.gson.Gson
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import java.util.concurrent.ConcurrentHashMap
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
-// ──────────────────────────────────────────────────────────────────────────────
-// Transfer Manager — Native State Management for WebRTC Live Stats
-//
-// This singleton tracks the progress of binary file transfers (upload/download)
-// occurring over the WebRTC DataChannel. It now supports multiple concurrent
-// transfers and provides an aggregate view for the UI.
-// ──────────────────────────────────────────────────────────────────────────────
-
-/** Indicates where the transfer was initiated from */
-enum class TransferSource { LOCAL, WEBRTC, RELAY }
+enum class TransferSource { LOCAL, WEBRTC, RELAY, HOST_API, HOST_WEBRTC }
+enum class TransferStatus(val terminal: Boolean, val label: String) {
+    ACTIVE(false, "Transferring"), WAITING(false, "Waiting for sender"), VERIFYING(false, "Verifying"),
+    CANCEL_REQUESTED(false, "Cancellation requested"), COMPLETED(true, "Completed"),
+    FAILED(true, "Failed"), CANCELLED(true, "Cancelled"), INTERRUPTED(true, "Interrupted — check source"),
+    NEEDS_REVIEW(true, "Outcome unconfirmed — review required")
+}
 
 data class TransferItem(
-    val id: String,
-    val filename: String,
-    val bytesTransferred: Long,
-    val totalBytes: Long,
-    val isDownload: Boolean,
-    val lastUpdateMs: Long,
-    val source: TransferSource = TransferSource.LOCAL
-)
+    val id: String, val filename: String, val bytesTransferred: Long, val totalBytes: Long,
+    val isDownload: Boolean, val lastUpdateMs: Long, val source: TransferSource = TransferSource.LOCAL,
+    val status: TransferStatus = TransferStatus.ACTIVE, val speedBps: Long = 0,
+    val canCancel: Boolean = false
+) {
+    val percent: Int? get() = if (totalBytes > 0) (bytesTransferred.toDouble() / totalBytes * 100).toInt().coerceIn(0, 100) else null
+    fun recentSpeed(now: Long): Long = if (status == TransferStatus.ACTIVE && now - lastUpdateMs in 0..3000) speedBps else 0
+}
 
 data class TransferState(
-    val totalFiles: Int,
-    val activeFiles: Int,
-    val completedFiles: Int,
-    val totalBytesTransferred: Long,
-    val totalBytes: Long,
-    val speedBps: Long,
-    val primaryFileName: String, // The name of the most recent/largest active file
-    val isDownload: Boolean,
+    val totalFiles: Int, val activeFiles: Int, val completedFiles: Int, val totalBytesTransferred: Long,
+    val totalBytes: Long, val speedBps: Long, val primaryFileName: String, val isDownload: Boolean,
     val isComplete: Boolean
-) {
-    val progress: Float get() = if (totalBytes > 0) totalBytesTransferred.toFloat() / totalBytes else 0f
-    val percent: Int get() = (progress * 100).toInt()
+)
+data class TransferSnapshot(val items: List<TransferItem> = emptyList(), val warning: String? = null) {
+    val active get() = items.filter { !it.status.terminal }
+    val history get() = items.filter { it.status.terminal }
 }
 
-object TransferManager {
-    private val _transferState = MutableStateFlow<TransferState?>(null)
-    val transferState = _transferState.asStateFlow()
+interface TransferJournal {
+    fun load(): List<TransferItem>
+    fun save(items: List<TransferItem>)
+}
 
-    /** Per-item transfer state for UI showing individual file progress */
-    private val _transferItems = MutableStateFlow<Map<String, TransferItem>>(emptyMap())
-    val transferItems: StateFlow<Map<String, TransferItem>> = _transferItems.asStateFlow()
-
-    /** Recently completed transfers (last 10, kept for 30s) */
-    private val _transferHistory = MutableStateFlow<List<TransferItem>>(emptyList())
-    val transferHistory: StateFlow<List<TransferItem>> = _transferHistory.asStateFlow()
-
-    private val activeTransfers = ConcurrentHashMap<String, TransferItem>()
-    private var completedFilesCount = 0
-    private var totalBytesTransferredHistorical = 0L // Bytes from finished transfers in this session
-    
-    private var lastGlobalUpdateMs = 0L
-    private var lastGlobalBytesTransferred = 0L
-    private val UPDATE_INTERVAL_MS = 50L
-    private val HISTORY_RETENTION_MS = 30_000L
-
-    private val scope = CoroutineScope(Dispatchers.Main)
-    private var dismissalJob: kotlinx.coroutines.Job? = null
-
-    /**
-     * Initialize a new transfer in the queue.
-     */
-    fun startTransfer(
-        id: String,
-        filename: String,
-        totalBytes: Long,
-        isDownload: Boolean,
-        source: TransferSource = TransferSource.LOCAL
-    ) {
-        dismissalJob?.cancel()
-        
-        activeTransfers[id] = TransferItem(
-            id = id,
-            filename = filename,
-            bytesTransferred = 0L,
-            totalBytes = totalBytes,
-            isDownload = isDownload,
-            lastUpdateMs = System.currentTimeMillis(),
-            source = source
-        )
-        
-        publishItemsSnapshot()
-        updateAggregateState()
+/** Private metadata only. No credentials, full paths or file bytes; never replays an operation. */
+class FileTransferJournal(private val directory: File) : TransferJournal {
+    private val file = File(directory, "native-transfers-v1.json")
+    private val gson = Gson()
+    override fun load(): List<TransferItem> {
+        if (!file.exists()) return emptyList()
+        require(file.length() <= 512 * 1024) { "Transfer history too large" }
+        val items = gson.fromJson(file.readText(), Array<TransferItem>::class.java).toList()
+        require(items.size <= 228 && items.all {
+            it.id.length in 1..200 && it.filename.length <= 160 && it.bytesTransferred >= 0 &&
+                it.totalBytes >= -1 && it.status in TransferStatus.values() && it.source in TransferSource.values()
+        }) { "Invalid transfer history" }
+        return items
     }
+    override fun save(items: List<TransferItem>) {
+        if (!directory.isDirectory && !directory.mkdirs()) throw java.io.IOException("Transfer journal unavailable")
+        val temp = File.createTempFile("transfer-", ".tmp", directory)
+        try {
+            FileOutputStream(temp).use { it.write(gson.toJson(items).toByteArray()); it.fd.sync() }
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally { temp.delete() }
+    }
+}
 
-    /**
-     * Update progress for a specific transfer in the queue.
-     */
-    fun updateProgress(id: String, bytesTransferred: Long) {
-        val item = activeTransfers[id] ?: return
-        val updatedItem = item.copy(
-            bytesTransferred = bytesTransferred,
-            lastUpdateMs = System.currentTimeMillis()
-        )
-        
-        if (bytesTransferred >= item.totalBytes) {
-            activeTransfers.remove(id)
-            completedFilesCount++
-            totalBytesTransferredHistorical += item.totalBytes
+/** One synchronized state machine for producers, native UI and notification projections. */
+open class TransferTracker(private val now: () -> Long = System::currentTimeMillis) {
+    private val records = linkedMapOf<String, TransferItem>()
+    private val cancellation = mutableMapOf<String, () -> Unit>()
+    private var journal: TransferJournal? = null
+    private var lastPersisted = 0L
+    private var warning: String? = null
+    private val _snapshot = MutableStateFlow(TransferSnapshot())
+    val snapshot = _snapshot.asStateFlow()
+    private val _history = MutableStateFlow<List<TransferItem>>(emptyList())
+    val transferHistory = _history.asStateFlow()
+    private val _aggregate = MutableStateFlow<TransferState?>(null)
+    val transferState = _aggregate.asStateFlow()
 
-            // Add to history
-            addToHistory(updatedItem.copy(bytesTransferred = item.totalBytes))
-            
-            if (activeTransfers.isEmpty()) {
-                handleAllComplete()
+    @Synchronized fun attachJournal(store: TransferJournal) {
+        if (journal != null) return
+        journal = store
+        try {
+            store.load().forEach { item ->
+                if (item.id !in records) records[item.id] = item.copy(
+                    status = if (item.status.terminal) item.status else TransferStatus.INTERRUPTED,
+                    speedBps = 0, canCancel = false)
             }
-        } else {
-            activeTransfers[id] = updatedItem
+        } catch (_: Exception) { warning = "Saved transfer history is unavailable. Check original files before retrying." }
+        publish(true)
+    }
+
+    @Synchronized fun startTransfer(id: String, filename: String, totalBytes: Long, isDownload: Boolean,
+        source: TransferSource = TransferSource.LOCAL, cancel: (() -> Unit)? = null, restart: Boolean = false) {
+        require(id.length in 1..200 && totalBytes >= -1)
+        if (id in records && (records[id]?.status?.terminal == false || !restart)) return
+        if (records.values.count { !it.status.terminal } >= 128) {
+            warning = "Transfer display limit reached. Additional operations may be running; check their originating client."
+            publish(false); return
         }
-        
-        publishItemsSnapshot()
-        val now = System.currentTimeMillis()
-        if (now - lastGlobalUpdateMs >= UPDATE_INTERVAL_MS) {
-            updateAggregateState()
+        val name = filename.substringAfterLast('/').substringAfterLast('\\').filterNot { it.isISOControl() }.take(160).ifBlank { "File" }
+        records[id] = TransferItem(id, name, 0, totalBytes, isDownload, now(), source, canCancel = cancel != null)
+        if (cancel != null) cancellation[id] = cancel
+        publish(true)
+    }
+
+    @Synchronized fun updateProgress(id: String, bytesTransferred: Long) {
+        val item = records[id]?.takeUnless { it.status.terminal } ?: return
+        if (bytesTransferred < item.bytesTransferred || bytesTransferred < 0) return
+        val bytes = if (item.totalBytes >= 0) bytesTransferred.coerceAtMost(item.totalBytes) else bytesTransferred
+        val elapsed = now() - item.lastUpdateMs
+        val speed = if (elapsed > 0) ((bytes - item.bytesTransferred).toDouble() * 1000 / elapsed).toLong().coerceAtLeast(0) else item.speedBps
+        records[id] = item.copy(bytesTransferred = bytes, lastUpdateMs = now(), speedBps = speed)
+        publish(false) // Reaching total bytes is NOT a completion signal.
+    }
+
+    @Synchronized fun phase(id: String, status: TransferStatus) {
+        require(!status.terminal)
+        val item = records[id]?.takeUnless { it.status.terminal || it.status == TransferStatus.CANCEL_REQUESTED } ?: return
+        if (item.status == status) return
+        records[id] = item.copy(status = status, speedBps = 0, lastUpdateMs = now())
+        publish(false)
+    }
+
+    @Synchronized fun finish(id: String, status: TransferStatus) {
+        require(status.terminal)
+        val item = records[id]?.takeUnless { it.status.terminal } ?: return
+        records[id] = item.copy(status = status, speedBps = 0, lastUpdateMs = now(), canCancel = false,
+            bytesTransferred = if (status == TransferStatus.COMPLETED && item.totalBytes >= 0) item.totalBytes else item.bytesTransferred)
+        cancellation.remove(id)
+        publish(true)
+    }
+    fun completeTransfer(transferId: String, isSuccess: Boolean = true) =
+        finish(transferId, if (isSuccess) TransferStatus.COMPLETED else TransferStatus.FAILED)
+    fun cancelTransfer(id: String) = finish(id, TransferStatus.CANCELLED)
+
+    /** A resumed transport keeps its byte count but replaces the job which cancellation targets. */
+    @Synchronized fun bindCancellation(id: String, cancel: () -> Unit) {
+        val item = records[id]?.takeUnless { it.status.terminal } ?: return
+        cancellation[id] = cancel
+        records[id] = item.copy(canCancel = true)
+        publish(false)
+    }
+
+    fun requestCancellation(id: String) {
+        val callback = synchronized(this) {
+            val item = records[id]?.takeUnless { it.status.terminal || it.status == TransferStatus.CANCEL_REQUESTED } ?: return
+            val action = cancellation[id] ?: return
+            records[id] = item.copy(status = TransferStatus.CANCEL_REQUESTED, speedBps = 0)
+            publish(true); action
         }
+        try { callback() } catch (_: Exception) { finish(id, TransferStatus.NEEDS_REVIEW) }
     }
-
-    private fun addToHistory(item: TransferItem) {
-        val current = _transferHistory.value.toMutableList()
-        current.add(0, item)
-        // Keep last 10
-        if (current.size > 10) current.subList(10, current.size).clear()
-        _transferHistory.value = current
+    @Synchronized fun interrupt(source: TransferSource? = null) {
+        records.values.filter { !it.status.terminal && (source == null || it.source == source) }.toList()
+            .forEach { finish(it.id, TransferStatus.INTERRUPTED) }
     }
+    @Synchronized fun getActiveTransfers() = records.values.filter { !it.status.terminal }
+    @Synchronized fun clearHistory() { records.entries.removeAll { it.value.status.terminal }; publish(true) }
+    /** Only reset test/session metadata after producers have stopped. Never a user cancellation action. */
+    @Synchronized fun clear() { records.clear(); cancellation.clear(); publish(true) }
 
-    private fun cleanupHistory() {
-        val now = System.currentTimeMillis()
-        val cleaned = _transferHistory.value.filter { now - it.lastUpdateMs < HISTORY_RETENTION_MS }
-        if (cleaned.size != _transferHistory.value.size) {
-            _transferHistory.value = cleaned
+    private fun publish(forceSave: Boolean) {
+        records.values.filter { it.status.terminal }.sortedByDescending { it.lastUpdateMs }.drop(100).forEach { records.remove(it.id) }
+        val items = records.values.sortedByDescending { it.lastUpdateMs }
+        if (forceSave || now() - lastPersisted >= 1000) {
+            lastPersisted = now()
+            try { journal?.save(items.map { it.copy(canCancel = false, speedBps = 0) }) }
+            catch (_: Exception) { warning = "Transfer history could not be saved. Some progress may be missing after a restart." }
         }
-    }
-
-    fun cancelTransfer(id: String) {
-        val item = activeTransfers.remove(id)
-        if (item != null) {
-            publishItemsSnapshot()
-            updateAggregateState()
-        }
-    }
-
-    private fun publishItemsSnapshot() {
-        _transferItems.value = activeTransfers.toMap()
-    }
-
-    private fun updateAggregateState() {
-        val now = System.currentTimeMillis()
-        val currentActive = activeTransfers.values.toList()
-        
-        val totalActiveBytes = currentActive.sumOf { it.bytesTransferred }
-        val grandTotalTransferred = totalBytesTransferredHistorical + totalActiveBytes
-        
-        val totalBytes = totalBytesTransferredHistorical + currentActive.sumOf { it.totalBytes }
-        
-        val timeElapsedSec = (now - lastGlobalUpdateMs) / 1000.0
-        val bytesSinceLastTick = grandTotalTransferred - lastGlobalBytesTransferred
-        
-        val speed = if (timeElapsedSec > 0 && lastGlobalUpdateMs > 0) {
-            (bytesSinceLastTick / timeElapsedSec).toLong()
-        } else {
-            0L
-        }
-
-        val primaryFile = currentActive.maxByOrNull { it.totalBytes }?.filename ?: ""
-        val isDownload = currentActive.any { it.isDownload }
-
-        _transferState.value = TransferState(
-            totalFiles = activeTransfers.size + completedFilesCount,
-            activeFiles = activeTransfers.size,
-            completedFiles = completedFilesCount,
-            totalBytesTransferred = grandTotalTransferred,
-            totalBytes = totalBytes,
-            speedBps = speed,
-            primaryFileName = primaryFile,
-            isDownload = isDownload,
-            isComplete = activeTransfers.isEmpty() && completedFilesCount > 0
-        )
-
-        lastGlobalUpdateMs = now
-        lastGlobalBytesTransferred = grandTotalTransferred
-
-        // Clean old history entries
-        cleanupHistory()
-    }
-
-    fun completeTransfer(transferId: String, isSuccess: Boolean = true) {
-        val item = activeTransfers[transferId] ?: return
-        val updated = item.copy(bytesTransferred = if (isSuccess) item.totalBytes else item.bytesTransferred)
-        activeTransfers.remove(transferId)
-        _transferItems.value = activeTransfers.toMap()
-        
-        if (isSuccess) {
-            val history = _transferHistory.value.toMutableList()
-            history.add(0, updated)
-            if (history.size > 10) history.removeAt(history.lastIndex)
-            _transferHistory.value = history
-        }
-        updateAggregateState()
-    }
-
-    fun getActiveTransfers(): List<TransferItem> {
-        return activeTransfers.values.toList()
-    }
-
-    private fun handleAllComplete() {
-        updateAggregateState()
-        dismissalJob = scope.launch {
-            delay(5000) // Keep the "All Complete" state for 5 seconds
-            clear()
-        }
-    }
-
-    fun clear() {
-        activeTransfers.clear()
-        completedFilesCount = 0
-        totalBytesTransferredHistorical = 0L
-        lastGlobalBytesTransferred = 0L
-        lastGlobalUpdateMs = 0L
-        _transferState.value = null
-        publishItemsSnapshot()
+        _snapshot.value = TransferSnapshot(items, warning)
+        _history.value = items.filter { it.status.terminal }
+        val active = items.filter { !it.status.terminal }
+        _aggregate.value = if (items.isEmpty()) null else TransferState(items.size, active.size,
+            items.count { it.status == TransferStatus.COMPLETED }, items.sumOf { it.bytesTransferred },
+            if (items.any { it.totalBytes < 0 }) -1 else items.sumOf { it.totalBytes }, active.sumOf { it.recentSpeed(now()) },
+            active.firstOrNull()?.filename.orEmpty(), active.any { it.isDownload }, items.all { it.status == TransferStatus.COMPLETED })
     }
 }
+
+object TransferManager : TransferTracker()

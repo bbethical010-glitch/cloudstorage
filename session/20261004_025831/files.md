@@ -72,3 +72,12 @@
 - Host rendering: `app/src/screenshotTest/kotlin/com/pratham/cloudstorage/NativeFilesScreenScreenshotTest.kt` and generated Files reference PNG under `app/src/screenshotTestDebug/reference/com/pratham/cloudstorage/NativeFilesScreenScreenshotTest/`; original Home reference unchanged.
 - Evidence/workflow: `docs/production/S11_NATIVE_FILES.md`, DEVICE_TEST_LEDGER, PROGRESS, master plan and session state/timeline/files/handoff. S11 DEFERRED_TESTS; S12 PENDING.
 - Generated local artifacts: debug/release/test APKs and bundle, unit/screenshot/lint reports under `app/build/`; exact identities in S11 evidence. APKs/build caches/private `__agent__/` excluded from user-authorized source publication.
+
+## S12 native node/transfer state — 2026-10-11
+
+- Shared state/storage: `app/src/main/java/com/pratham/cloudstorage/{TransferManager,NativeUploadProgress,NativeDownloadFile,NativeMetricSampler,TrackedDownloadResponse}.kt`; native UI `NativeTransfersScreen.kt`; notification projection/receiver `UploadNotificationManager.kt`; manifest cancel receiver.
+- Lifecycle/producers: `MainActivity.kt`, `ServerService.kt`, `P2PClientService.kt`, `WebRTCPeer.kt`, `NodeOfflineRoutes.kt`, `NodeShareRoutes.kt`, `VerifiedUploadStore.kt`.
+- Tests: `TransferManagerTest.kt`, `TransferTrackerTest.kt`, `NativeUploadProgressTest.kt`, `TrackedDownloadResponseTest.kt`, `NativeDownloadFileTest.kt`, `NativeMetricSamplerTest.kt`; target `NativeTransfersInstrumentedTest.kt` compiled/unexecuted.
+- Host render: `NativeTransfersScreenshotTest.kt` and reference PNG; updated dashboard screenshot fixture/reference for truthful unsampled metric defaults.
+- Evidence/workflow: `docs/production/S12_NATIVE_STATE.md`, DEVICE_TEST_LEDGER, PROGRESS and session state/timeline/handoff. S12 ACTIVE; S13 PENDING.
+- APK 1.16/build outputs remain local and ignored; S11 1.15 debug APK preserved separately; no S12 source publication yet.

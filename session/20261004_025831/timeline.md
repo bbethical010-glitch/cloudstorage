@@ -476,3 +476,41 @@
 - Artifact checker and debug v2 signature PASS. APK 1.15 SHA-256 `441d373e4764d804aab81451bcc88ce27f3d8cb5dbb4242a5aa259948438f656`; source/resource/test/build digest `1d18904133e5cdf83b54904b4abfce787a874813cb5548df15f964ef4eaff521` (295 files). Five embedded assets identical. Unchanged relay/browser suites were not rerun; prior results are historical.
 - Selected `NativeFilesInstrumentedTest` connected command FAILED in 31s, `DeviceException: No connected devices!`, zero executions. Recorded exact command, completion steps and full provider/root/grant/lifecycle/browser-consistency matrix in ledger S11-D01/D02.
 - S11 DEFERRED_TESTS, not DONE. Added S11 evidence and synchronized master/progress/handoff. Next review/stage intended S11 files and user-authorized commit/push; no S12 work or live infrastructure actions.
+
+## 2026-10-11T20:46:10+0530 — S11 published; S12 authorized and claimed
+
+- Reviewed 20 staged S11 source/test/reference/evidence paths, no APKs/secrets/private agent state. Commit `903a9e70c253ecfc7e12bcd2745e872867d4d912` (`feat: add guarded native file management`), `git push origin main` PASS; HEAD/origin identical, only private `__agent__/` untracked.
+- User explicitly requests S12 and keeps device acceptance deferred. Recorded S12 ACTIVE before code edits; S13+ pending. S12 commit/push is not authorized by this new implementation request.
+- First trace: TransferManager equates byte count with success, has inconsistent complete/failure counters and no durable interrupted outcomes; UploadNotificationManager separately owns upload and card state. Next inspect all producers/consumers and service metrics before adding regressions.
+
+## 2026-10-11T21:12:42+0530 — S12 regressions and first runtime checkpoint
+
+- `./gradlew :app:testDebugUnitTest --tests '*TransferManagerTest' --console=plain` FAIL 2/2 on original runtime: failed record vanished; explicit successful completion count remained zero.
+- Implemented first unverified slice: synchronized TransferTracker, bounded FileTransferJournal/restart interruption, explicit terminal states/cancellation handshake, real native transfer list and v1 upload observer tied to chunk/journal/final publication states. Journal attached at Activity/server/client entry.
+- Next: expanded pure tracker/durable-store observer tests and compile, then shared notifications/real cancel producers, WebRTC/HTTP terminal callbacks, node lifecycle and measured metrics. Existing S11 APK remains the last verified packaged artifact; S12 ACTIVE/uncommitted, not complete.
+
+## 2026-10-11T21:41:35+0530 — S12 state/notification/lifecycle integration checkpoint
+
+- Focused tracker/journal/native upload observer plus existing verified-upload tests PASS; subsequent run including new metric sampler and Android-test compilation also PASS.
+- Shared notification projection now consumes TransferManager snapshots, uses tagged IDs and private visibility, offers cancellation only with a real producer callback, and opens native Transfers. MainActivity metrics now sample deltas/process PSS/UID traffic; node startup/stop/error notification and UI source reconciliation added.
+- Latest unverified edits: HTTP download-stage wrapper; WebRTC explicit terminal callbacks, cancellable running job, bounded ACK/backpressure waits and send-result checks; P2P client safe private copy/readback and concurrency-aware progress/wake-lock handling. These fix observed code paths which could stay active forever or select a partial destination file.
+- Next finish offline/public upload telemetry and tests, then full app test/build/lint/render review. Source is local/uncommitted; only S11 is pushed. No target acceptance or S12 completion claimed.
+
+## 2026-10-11T22:09:12+0530 — S12 ready for final local gate
+
+- First broad compile failed on missing `kotlinx.coroutines.Job` import in WebRTC; added explicit import. Full app tests, Android-test compilation and debug/release lint then PASS.
+- Added later real HTTP failure/native upload-cancel regressions, target UI/notification test and mixed-outcome host preview. Wired remaining offline/public upload observations; cancellation uses actual store/receipt/job handlers, guarded by current owner/root. Fenced stale relay status callbacks; startup failures preserve ERROR and clean up the listener.
+- Preserved prior S11 APK as `app/build/outputs/apk/debug/app-debug-s11-1.15.apk`; `shasum -a 256` equals `441d373e4764d804aab81451bcc88ce27f3d8cb5dbb4242a5aa259948438f656`. S12 local APK version bumped to 1.16/code16.
+- Next full app tests/APK/bundle/lint/render gate and render/artifact review, then ledger/evidence/handoff. S12 ACTIVE/local; no S12 publication or device acceptance.
+
+## S12 review after 2026-10-11T22:15 build
+
+- Intermediate complete gate PASS: 231 app tests/34 suites, 3 screenshot cases, APK/bundle packaging, lint 100/99 warnings +2 information each, no errors; artifact parity/debug signature pass.
+- Follow-up source review fixed resumed WebRTC cancellation callback ownership and suppressed stale replaced-session terminal effects; removed duplicated host bookkeeping from P2PClientService (host session retains its own wake lock and shared notification tracking). Added cancellation-rebind production regression.
+- Inspected both mixed-outcome transfer and changed Home render. Corrected low-contrast View logs, aligned idle preview metrics with real unsampled defaults and added summary notification's open action. Final app/build/lint/render rerun next; no production/device or S12 publication claim.
+
+## 2026-10-11T22:47:16+0530 — S12 final local gate and device deferral
+
+- Final combined command PASS: 232 app tests/34 suites, 30 relay/4, 3 screenshot cases; debug/release lint 100/99 warnings plus 2 information each, no errors; debug/release/test APK, bundle, asset parity, v2 signature and whitespace PASS.
+- Final 1.16/code16 APK SHA-256 `ed0af4d2aebc3f91cf2c2a91ad03e2ad6cd8dcd634a44395b5c95430cffc5bb2`; source digest `b4fdb44d725e9b5a6b1dbd10014b02492e5cc6682aa3073dc2cf5386cdf9a1f8` over 309 files. `verify_s04_artifacts.py` has 31 documents/141 links and ordered statuses PASS.
+- `NativeTransfersInstrumentedTest` target attempt failed in 2s with `DeviceException: No connected devices!`; zero instrumentation tests. Added S12-D01/D02 ledger procedures and S12 evidence. No commit/push; S12 ACTIVE under user-deferred target checks.

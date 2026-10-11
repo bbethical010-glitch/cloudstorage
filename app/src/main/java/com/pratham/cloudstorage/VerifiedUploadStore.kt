@@ -35,7 +35,8 @@ data class UploadRecord(val version: Int = 1, val id: String, val owner: UploadO
 
 /** Private, fsynced chunk/receipt journal. Provider publication happens only after full readback. */
 class VerifiedUploadStore(private val directory: File, private val storage: OfflineStorage,
-    private val now: () -> Long = System::currentTimeMillis, private val capacity: Int = 512) {
+    private val now: () -> Long = System::currentTimeMillis, private val capacity: Int = 512,
+    private val observer: (UploadRecord, TransferStatus, Long) -> Unit = { _, _, _ -> }) {
     private val gson = Gson()
     private val lock = directory.absolutePath.intern()
     init { if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Upload journal unavailable") }
@@ -44,6 +45,19 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
         return File(directory, id)
     }
     private fun chunk(id: String, index: Int) = File(work(id), "chunk_$index")
+    private fun acceptedBytes(row: UploadRecord) = row.hashes.keys.sumOf {
+        minOf(row.spec.chunkSize.toLong(), row.spec.size - it.toLong() * row.spec.chunkSize)
+    }
+    private fun observe(row: UploadRecord, status: TransferStatus = when (row.state) {
+        "COMPLETED" -> TransferStatus.COMPLETED
+        "CANCELLED" -> if (row.error == null) TransferStatus.CANCELLED else TransferStatus.NEEDS_REVIEW
+        "NEEDS_REVIEW" -> TransferStatus.NEEDS_REVIEW
+        "VERIFYING", "PUBLISHING" -> TransferStatus.VERIFYING
+        else -> if (row.error == null) TransferStatus.WAITING else TransferStatus.FAILED
+    }, bytes: Long = acceptedBytes(row)) {
+        // Display/notification failures must never alter the durable upload transaction.
+        runCatching { observer(row, status, bytes) }
+    }
     private fun save(row: UploadRecord) {
         val folder = work(row.id)
         if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Upload journal unavailable")
@@ -51,6 +65,7 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
         try {
             FileOutputStream(temporary).use { it.write(gson.toJson(row).toByteArray(Charsets.UTF_8)); it.fd.sync() }
             Files.move(temporary.toPath(), File(folder, "record.json").toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            observe(row)
         } finally { if (temporary.exists() && !temporary.delete()) throw IOException("Upload journal cleanup failed") }
     }
     private fun read(id: String, owner: UploadOwner): UploadRecord {
@@ -74,6 +89,7 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
         if (File(work(id), "record.json").exists()) {
             val old = read(id, owner)
             if (old.spec != spec) throw UploadConflict()
+            observe(old)
             return@synchronized old
         }
         if (directory.listFiles().orEmpty().count { File(it, "record.json").isFile } >= capacity) throw IllegalStateException("Upload receipt capacity reached")
@@ -81,7 +97,8 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
         val row = UploadRecord(id = id, owner = owner, spec = spec, createdAt = now())
         current(allowed, row); save(row); row
     }
-    private fun copyHash(input: InputStream, limit: Long, allowed: () -> Unit, output: java.io.OutputStream? = null): Pair<Long, String> {
+    private fun copyHash(input: InputStream, limit: Long, allowed: () -> Unit, output: java.io.OutputStream? = null,
+        progress: (Long) -> Unit = {}): Pair<Long, String> {
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(64 * 1024); var bytes = 0L
         while (true) {
@@ -90,6 +107,7 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
             bytes += count
             if (bytes > limit) throw IllegalArgumentException("Upload length mismatch")
             digest.update(buffer, 0, count); output?.write(buffer, 0, count)
+            progress(bytes)
         }
         return bytes to digest.digest().joinToString("") { "%02x".format(it) }
     }
@@ -100,9 +118,13 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
         if (row.hashes[index] != null && row.hashes[index] != hash) throw UploadConflict()
         val length = minOf(row.spec.chunkSize.toLong(), row.spec.size - index.toLong() * row.spec.chunkSize)
         val temporary = File.createTempFile("incoming_", ".tmp", work(id))
+        val base = acceptedBytes(row) - if (index in row.hashes) length else 0L
+        observe(row, TransferStatus.ACTIVE)
         try {
             val received = FileOutputStream(temporary).use { output ->
-                val result = input.use { copyHash(it, length, { current(allowed, row) }, output) }
+                val result = input.use { copyHash(it, length, { current(allowed, row) }, output) {
+                    bytes -> observe(row, TransferStatus.ACTIVE, base + bytes)
+                } }
                 output.fd.sync(); result
             }
             require(received.first == length && received.second == hash)
@@ -112,9 +134,13 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
                 if (previous != received) throw UploadConflict()
             } else {
                 Files.move(temporary.toPath(), chunk(id, index).toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-                row.hashes[index] = hash; save(row)
+                row.hashes[index] = hash
             }
+            row.error = null; save(row)
             row
+        } catch (error: Exception) {
+            observe(row, TransferStatus.FAILED)
+            throw error
         } finally { if (temporary.exists() && !temporary.delete()) throw IOException("Upload chunk cleanup failed") }
     }
     fun status(owner: UploadOwner, id: String, allowed: (String) -> Boolean): UploadRecord = synchronized(lock) {
@@ -122,11 +148,11 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
         if (row.state in setOf("VERIFYING", "PUBLISHING")) {
             row.state = "NEEDS_REVIEW"; row.error = "PUBLICATION_INTERRUPTED"; save(row)
         }
-        row
+        observe(row); row
     }
     fun complete(owner: UploadOwner, id: String, allowed: (String) -> Boolean): UploadRecord = synchronized(lock) {
         val row = read(id, owner); current(allowed, row)
-        if (row.state == "COMPLETED") return@synchronized row
+        if (row.state == "COMPLETED") { observe(row); return@synchronized row }
         if (row.state != "UPLOADING" || row.hashes.size != row.spec.chunks) throw UploadConflict()
         val target = CanonicalStoragePath.parse(row.spec.path)
         if (storage.entry(target) != null) throw UploadConflict()
@@ -190,14 +216,18 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
     }
     fun cancel(owner: UploadOwner, id: String, allowed: (String) -> Boolean): UploadRecord = synchronized(lock) {
         val row = read(id, owner); current(allowed, row)
-        if (row.state == "COMPLETED") return@synchronized row
+        if (row.state == "COMPLETED") { observe(row); return@synchronized row }
         if (row.state == "NEEDS_REVIEW") {
             val identity = row.stageIdentity ?: throw UploadConflict()
             if (!storage.discardStaged(identity, CanonicalStoragePath.parse(row.spec.path))) throw UploadConflict()
             row.stageIdentity = null
         } else if (row.stageIdentity != null || row.state in setOf("VERIFYING", "PUBLISHING")) throw UploadConflict()
-        row.state = "CANCELLED"; save(row)
-        row.hashes.keys.forEach { if (chunk(id, it).exists() && !chunk(id, it).delete()) throw IOException("Upload cleanup failed") }
+        row.state = "CANCELLED"; row.error = null; save(row)
+        try {
+            row.hashes.keys.forEach { if (chunk(id, it).exists() && !chunk(id, it).delete()) throw IOException("Upload cleanup failed") }
+        } catch (failure: IOException) {
+            row.error = "UPLOAD_CLEANUP_REQUIRED"; save(row); throw failure
+        }
         row
     }
 }

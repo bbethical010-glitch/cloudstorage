@@ -160,6 +160,7 @@ class ServerService : Service() {
     private val serverLifecycleLock = Any()
     @Volatile private var server: ApplicationEngine? = null
     private var relayTunnelClient: RelayTunnelClient? = null
+    private val relayStatusRevision = java.util.concurrent.atomic.AtomicLong()
     private var uploadNotificationManager: UploadNotificationManager? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val extractionDispatcher = newSingleThreadContext("ExtractionWorker")
@@ -216,6 +217,7 @@ class ServerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        TransferManager.attachJournal(FileTransferJournal(filesDir))
         uploadNotificationManager = UploadNotificationManager(this)
 
         // Background cleanup for stale archive staging older than 30 minutes
@@ -245,7 +247,7 @@ class ServerService : Service() {
         private const val UPLOAD_STORAGE_SAFETY_BUFFER_BYTES = 100L * 1024L * 1024L
 
 
-        var isServiceRunning = false
+        @Volatile var isServiceRunning = false
         val tunnelStatusFlow = kotlinx.coroutines.flow.MutableStateFlow(TunnelStatus.Offline)
         val relayPingMsFlow = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
 
@@ -433,11 +435,17 @@ class ServerService : Service() {
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                if (!NodeSecurity.withOwnerGeneration(authPrefs, ownerGeneration) {
-                        startForegroundNode(uri, shareCode, relayBaseUrl, ownerGeneration)
-                    }) {
-                    stopSelf()
-                    return START_NOT_STICKY
+                try {
+                    if (!NodeSecurity.withOwnerGeneration(authPrefs, ownerGeneration) {
+                            startForegroundNode(uri, shareCode, relayBaseUrl, ownerGeneration)
+                        }) {
+                        stopSelf()
+                        return START_NOT_STICKY
+                    }
+                } catch (failure: Exception) {
+                    DebugEventLogger.failure("FOREGROUND_START", failure)
+                    UploadNotificationManager.updateNodeStatus(NodeStatus.ERROR)
+                    stopServer()
                 }
             }
 
@@ -454,17 +462,15 @@ class ServerService : Service() {
     }
 
     private fun startForegroundNode(rootUri: Uri, shareCode: String, relayBaseUrl: String, ownerGeneration: String) {
+        if (UploadNotificationManager.nodeStatus.value in setOf(NodeStatus.STARTING, NodeStatus.ACTIVE, NodeStatus.STOPPING)) return
+        UploadNotificationManager.updateNodeStatus(NodeStatus.STARTING)
         DebugEventLogger.log("START_FOREGROUND_NODE")
         createNotificationChannel()
 
-        val publicUrl = NodeUrlBuilder.buildRelayBrowserUrl(shareCode)
-        val localUrl = buildLocalAccessUrl(DEFAULT_PORT)
-        val notificationText = publicUrl ?: localUrl ?: "Node online"
-
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("External storage node online")
-            .setContentText(notificationText)
+            .setContentTitle("Storage node starting")
+            .setContentText("Validating and starting the local service")
             .setOngoing(true)
             .build()
 
@@ -473,13 +479,11 @@ class ServerService : Service() {
         } else {
             startForeground(1, notification)
         }
-        isServiceRunning = true
-        getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE)
-            .edit().putBoolean("node_was_running", true).apply()
         DebugEventLogger.log("FOREGROUND_NOTIFICATION_STARTED")
-        startKtorServer(rootUri, ownerGeneration)
-        DebugEventLogger.log("START_RELAY_TUNNEL")
-        startRelayTunnel(relayBaseUrl, shareCode, rootUri)
+        startKtorServer(rootUri, ownerGeneration) {
+            DebugEventLogger.log("START_RELAY_TUNNEL")
+            startRelayTunnel(relayBaseUrl, shareCode, rootUri)
+        }
 
         // Broadcast activity events to all connected browsers for real-time updates
         scope.launch {
@@ -511,7 +515,7 @@ class ServerService : Service() {
         }
     }
 
-    private fun startKtorServer(rootUri: Uri, ownerGeneration: String) {
+    private fun startKtorServer(rootUri: Uri, ownerGeneration: String, onStarted: () -> Unit) {
         if (server != null) return
 
         DebugEventLogger.log("LOCAL_SERVER_START_REQUESTED port=$DEFAULT_PORT")
@@ -897,8 +901,26 @@ class ServerService : Service() {
                         }
 
                         val shareAuthority = PublicShareAccess(ownerGeneration = { if (selectedRootAvailable()) NodeSecurity.ownerGeneration(authorizationPrefs) else null })
+                        lateinit var verifiedUploads: VerifiedUploadStore
+                        val uploadProgress = NativeUploadProgress(current = { isServiceRunning && scope.isActive && selectedRootAvailable() }, cancel = { row ->
+                            scope.launch(Dispatchers.IO) {
+                                try {
+                                    fileOpMutex.withLock {
+                                        verifiedUploads.cancel(row.owner, row.id) { path ->
+                                            selectedRootAvailable() && NodeSecurity.ownerGeneration(authorizationPrefs) == row.owner.generation &&
+                                                StorageAccessPolicy.canAccess("OWNER", "", path)
+                                        }
+                                    }
+                                } catch (cancelled: CancellationException) {
+                                    TransferManager.finish("upload:${row.id}", TransferStatus.INTERRUPTED)
+                                    throw cancelled
+                                } catch (_: Exception) { TransferManager.finish("upload:${row.id}", TransferStatus.NEEDS_REVIEW) }
+                            }
+                        })
+                        verifiedUploads = VerifiedUploadStore(java.io.File(filesDir, "upload-journal-v1"),
+                            SafOfflineStorage(this@ServerService, rootUri), observer = uploadProgress::observe)
                         nodeVerifiedUploadRoutes(authorizationPrefs,
-                            VerifiedUploadStore(java.io.File(filesDir, "upload-journal-v1"), SafOfflineStorage(this@ServerService, rootUri)),
+                            verifiedUploads,
                             nodeId = { NodeIdentity.getOrCreate(this@ServerService).nodeId },
                             storageId = { offlineHash("${NodeIdentity.getOrCreate(this@ServerService).nodeId}\n${NodeSecurity.ownerGeneration(authorizationPrefs)}\n$rootUri".toByteArray()) },
                             rootAvailable = ::selectedRootAvailable, fileMutex = fileOpMutex)
@@ -1764,11 +1786,11 @@ class ServerService : Service() {
                                     call.response.header(io.ktor.http.HttpHeaders.AcceptRanges, "bytes")
                                     call.response.header(io.ktor.http.HttpHeaders.ContentLength, contentLength.toString())
 
-                                    call.respondOutputStream(
+                                    call.respondTrackedDownload(
                                         contentType = ContentType.parse(mimeType),
                                         status = HttpStatusCode.PartialContent
                                     ) {
-                                        contentResolver.openInputStream(targetFile.uri)?.use { input ->
+                                        (contentResolver.openInputStream(targetFile.uri) ?: throw java.io.IOException("Download source unavailable")).use { input ->
                                             call.requireCurrentStorage(targetPath)
                                             if (start > 0) input.skip(start)
                                             AuthorizedStorageIo.copy(input, this, targetPath, call.allowedStorage(), contentLength)
@@ -1777,11 +1799,11 @@ class ServerService : Service() {
                                 } else {
                                     call.response.header(io.ktor.http.HttpHeaders.AcceptRanges, "bytes")
                                     call.response.header(io.ktor.http.HttpHeaders.ContentLength, fileLength.toString())
-                                    call.respondOutputStream(
+                                    call.respondTrackedDownload(
                                         contentType = ContentType.parse(mimeType),
                                         status = HttpStatusCode.OK
                                     ) {
-                                        contentResolver.openInputStream(targetFile.uri)?.use { input ->
+                                        (contentResolver.openInputStream(targetFile.uri) ?: throw java.io.IOException("Download source unavailable")).use { input ->
                                             AuthorizedStorageIo.copy(input, this, targetPath, call.allowedStorage())
                                         }
                                     }
@@ -1824,7 +1846,7 @@ class ServerService : Service() {
                                 call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"${folderName}.zip\"")
                                 call.response.header(HttpHeaders.ContentType, "application/zip")
 
-                                call.respondOutputStream(
+                                call.respondTrackedDownload(
                                     contentType = ContentType.parse("application/zip"),
                                     status = HttpStatusCode.OK
                                 ) {
@@ -1857,7 +1879,7 @@ class ServerService : Service() {
                                 val safeFileName = folderName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
                                 call.response.header("Content-Disposition", "attachment; filename=\"${safeFileName}.zip\"")
 
-                                call.respondOutputStream(contentType = ContentType.parse("application/zip"), status = HttpStatusCode.OK) {
+                                call.respondTrackedDownload(contentType = ContentType.parse("application/zip"), status = HttpStatusCode.OK) {
                                     val zipOut = ZipOutputStream(this)
                                     call.writeScopedZip(zipOut, targetFolder, CanonicalStoragePath.parse(path).child(folderName).relative)
                                     zipOut.finish()
@@ -1873,7 +1895,7 @@ class ServerService : Service() {
 
                             val root = DocumentFile.fromTreeUri(this@ServerService, rootUri) ?: return@get call.respond(HttpStatusCode.NotFound)
 
-                            call.respondOutputStream(contentType = ContentType.parse("application/zip"), status = HttpStatusCode.OK) {
+                            call.respondTrackedDownload(contentType = ContentType.parse("application/zip"), status = HttpStatusCode.OK) {
                                 val zipOut = ZipOutputStream(this)
 
                                 for (i in 0 until items.length()) {
@@ -2773,7 +2795,11 @@ class ServerService : Service() {
                         DebugEventLogger.log("LOCAL_SERVER_STARTED port=$DEFAULT_PORT")
                         server = candidateServer
                         published = true
+                        isServiceRunning = true
+                        getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE).edit().putBoolean("node_was_running", true).apply()
                         UploadNotificationManager.updateNodeStatus(NodeStatus.ACTIVE)
+                        updateNodeNotification()
+                        onStarted()
                     }
                 }
             }
@@ -2782,11 +2808,7 @@ class ServerService : Service() {
                 if (error is CancellationException) throw error
                 DebugEventLogger.failure("LOCAL_SERVER_START", error)
                 UploadNotificationManager.updateNodeStatus(NodeStatus.ERROR)
-                isServiceRunning = false
-                getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE)
-                    .edit().putBoolean("node_was_running", false).apply()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
+                stopServer()
             }
         }.invokeOnCompletion { error ->
             if (error != null && error !is CancellationException) DebugEventLogger.failure("LOCAL_SERVER_START", error)
@@ -2795,7 +2817,11 @@ class ServerService : Service() {
 
     private fun stopServer() {
         DebugEventLogger.log("SERVICE_STOP")
+        val failed = UploadNotificationManager.nodeStatus.value == NodeStatus.ERROR
+        if (!failed) UploadNotificationManager.updateNodeStatus(NodeStatus.STOPPING)
         isServiceRunning = false
+        TransferManager.interrupt(TransferSource.HOST_API)
+        TransferManager.interrupt(TransferSource.HOST_WEBRTC)
         getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE)
             .edit().putBoolean("node_was_running", false).apply()
         // Transport shutdown is not logout/reset. Persisted sessions/invites keep their
@@ -2808,11 +2834,13 @@ class ServerService : Service() {
         }
         mediaTokens.clear()
         connectedPeersFlow.value = emptyList()
-        UploadNotificationManager.updateNodeStatus(NodeStatus.STOPPED)
+        relayStatusRevision.incrementAndGet()
         relayTunnelClient?.stop()
         relayTunnelClient = null
         tunnelStatusFlow.value = TunnelStatus.Offline
+        relayPingMsFlow.value = null
         stoppedServer?.stop(1000, 2000)
+        if (!failed) UploadNotificationManager.updateNodeStatus(NodeStatus.STOPPED)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -2845,6 +2873,7 @@ class ServerService : Service() {
             return
         }
 
+        val revision = relayStatusRevision.incrementAndGet()
         current?.stop()
         relayTunnelClient = RelayTunnelClient(
             context = this,
@@ -2852,8 +2881,11 @@ class ServerService : Service() {
             shareCode = shareCode,
             rootUri = rootUri,
             onStatusChange = { status ->
+                if (!isServiceRunning || revision != relayStatusRevision.get()) return@RelayTunnelClient
                 DebugEventLogger.log("TUNNEL_STATUS ${status.name}")
                 tunnelStatusFlow.value = status
+                if (status != TunnelStatus.Connected) relayPingMsFlow.value = null
+                updateNodeNotification()
             }
         ).also { client ->
             client.start()
@@ -2916,6 +2948,21 @@ class ServerService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun updateNodeNotification() {
+        if (!isServiceRunning) return
+        val open = android.app.PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+        val stop = android.app.PendingIntent.getService(this, 0, Intent(this, ServerService::class.java).setAction(ACTION_STOP_SERVER),
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_upload).setContentTitle("Local storage service running")
+            .setContentText("Relay: ${tunnelStatusFlow.value.name}").setContentIntent(open)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop node", stop)
+            .setOngoing(true).setOnlyAlertOnce(true).build()
+        try { (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(1, notification) }
+        catch (_: SecurityException) { /* Permission changed after start; UI state remains authoritative. */ }
+    }
 
     override fun onDestroy() {
         DebugEventLogger.log("SERVICE_DESTROY")

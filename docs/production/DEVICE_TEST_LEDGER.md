@@ -275,3 +275,35 @@ The test creates a UUID-named test folder, compares real file-open bytes, drives
 4. Open supported files in an external app; compare bytes. Verify the intent grants read only to the selected file, not write/persistable/tree-wide access; test no-handler/denied-open feedback. Confirm permission lifetime after the viewer closes and behavior after root/grant changes. Do not infer revocation of bytes already read by another app.
 5. Rotate/background/return and kill/relaunch while navigating or mutating. No duplicate mutation is replayed; refresh reflects actual provider state. Hardware Back clears selection, goes up, then exits Files; pending confirmation can be cancelled. Exercise TalkBack, keyboard, landscape, narrow screen and 1.3/2.0 font scales without inaccessible controls.
 6. Capture device/OS/provider/browser/network, exact APK/source identities, expected/actual names/hashes, operation counts, confirmation/error text, cleanup and screenshots without private content. Mark each subcase independently; both groups must pass before S11 DONE.
+
+## S12 — native node/transfer state and recovery / C2-03
+
+Local implementation, test/build results and artifact identities: [S12 native state evidence](S12_NATIVE_STATE.md). Version **1.16/code16**. S12 remains **ACTIVE** because the target/notification/foreground-service/network/process-recovery matrix is not executable on this host.
+
+| Check | ID | Required verification | Status |
+| --- | --- | --- | --- |
+| [ ] | S12-D01 | Installed native Transfers UI, notifications, cancellation, completion/failure and process-recovery agreement | DEVICE-BLOCKED |
+| [ ] | S12-D02 | Real local/remote transfer matrix, provider/storage/network faults, node lifecycle/timeout/restart and exact hashes | DEFERRED_TESTS |
+
+### S12-D01 — native Transfers and notification instrumentation
+
+**Attempt 2026-10-11, final S12 source digest `b4fdb44d725e9b5a6b1dbd10014b02492e5cc6682aa3073dc2cf5386cdf9a1f8`, APK 1.16/code16:**
+
+```bash
+adb devices -l
+/Users/prathampandey/Library/Android/sdk/emulator/emulator -list-avds
+./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pratham.cloudstorage.NativeTransfersInstrumentedTest --console=plain
+```
+
+`adb devices -l`/emulator list remain empty. Gradle **FAILED in 2s** with `com.android.builder.testing.api.DeviceException: No connected devices!`; zero instrumentation tests executed. Debug/test APKs compiled and packaged. No automatic skip, notification grant, emulator download or SDK mutation.
+
+**Completion:** connect a disposable API 26+ target, install matching debug APK/test APK 1.16, grant notifications, and rerun the command. The test seeds a real shared tracker row at total bytes but before terminal confirmation, verifies the UI says “Awaiting completion confirmation”, requests cancellation through the actual callback, acknowledges cancellation, and checks the system notification changes from ongoing to terminal. Then execute the manual/lifecycle matrix in S12 evidence.
+
+### S12-D02 — transfer/lifecycle/network/provider matrix
+
+1. With node stopped and running, perform local upload, local HTTP download, remote WebRTC upload/download, relay fallback and direct/forced-TURN paths. Compare source/destination hashes, declared/final lengths, completion state, notification text and the Transfers row. A byte count at the declared total is not success until the terminal proof arrives.
+2. Exercise empty/unknown-length files, Unicode names, concurrent jobs, duplicate callbacks, provider full/readback failure, staged publication failure, lost publication response, occupied destination, cloud-provider delay, network loss, DataChannel close, missing ACK, slow consumer and recipient disconnect. Expected outcomes are failed, interrupted or `NEEDS_REVIEW` with no false completion and no blind replay.
+3. Request cancellation before transfer, during chunk receive/send, during verification and after publication may have happened. Verify the real producer acknowledges cancellation or the row remains `NEEDS_REVIEW`; already written/published bytes are not rolled back or silently deleted.
+4. Background/rotate/re-enter, force-stop/relaunch and kill/restart the process. Unfinished journal rows appear as `INTERRUPTED`; no transfer resumes automatically; explicit user/source recovery is required. Verify notification permission denial/regrant, notification action navigation, foreground-service start/stop/timeout, stale relay callback rejection, node ERROR/STOPPING/STOPPED and wake-lock release.
+5. Validate metric meanings: process CPU delta, process PSS, UID network rate, and last relay health HTTP duration. Disconnected/unmeasured states remain visible; no zero/idle claim is treated as a measurement.
+6. Record device/OS/provider/browser/network, APK/test APK/source digest, executed/non-skipped counts, notifications, exact byte hashes, statuses, error/uncertainty text, cleanup and screenshots. Both S12 groups must pass before S12 can be DONE.

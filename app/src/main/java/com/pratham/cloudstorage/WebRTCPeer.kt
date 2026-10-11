@@ -23,6 +23,8 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -495,11 +497,12 @@ class WebRTCPeer(
 
     private suspend fun startDownloadStreaming(browserId: String, transferId: UUID, path: String, offset: Long, headers: Map<String, String>) {
         if (downloadControls[transferId]?.permits(browserId, path) != true) return
-        downloadSessions[transferId]?.cancel()
+        downloadSessions[transferId]?.cancel(report = false)
         
         val controlDc = controlChannels[browserId] ?: return
         val binaryDc = dataChannels[browserId] ?: return
 
+        var trackedSession: StreamingDownloadSession? = null
         try {
             require(offset >= 0 && downloadControls[transferId]?.permits(browserId, path) == true)
             val url = LocalForwardingPolicy.url(path)
@@ -541,7 +544,7 @@ class WebRTCPeer(
                     fileName = fileName,
                     channel = channel,
                     startOffset = offset,
-                    totalSize = totalLength + offset,
+                    totalSize = if (totalLength >= 0) totalLength + offset else -1L,
                     chunkSize = activeChunkSize,
                     onProgress = { currentOffset ->
                         TransferManager.updateProgress(transferId.toString(), currentOffset)
@@ -550,23 +553,35 @@ class WebRTCPeer(
                         downloadSessions.remove(transferId)
                         downloadControls.remove(transferId)
                         TransferManager.completeTransfer(transferId.toString(), true)
+                    },
+                    onFailure = { cancelled ->
+                        downloadSessions.remove(transferId)
+                        downloadControls.remove(transferId)
+                        finishTrackedDownload(transferId.toString(), cancelled)
                     }
                 )
                 downloadSessions[transferId] = session
+                trackedSession = session
                 
                 TransferManager.startTransfer(
                     transferId.toString(),
                     fileName,
-                    totalLength + offset,
+                    if (totalLength >= 0) totalLength + offset else -1L,
                     isDownload = true,
-                    source = TransferSource.WEBRTC
+                    source = TransferSource.HOST_WEBRTC,
+                    cancel = { session.cancel() }
                 )
+                TransferManager.bindCancellation(transferId.toString()) { session.cancel() }
 
                 session.start()
             }
-        } catch (cancelled: CancellationException) { throw cancelled }
+        } catch (cancelled: CancellationException) {
+            if (trackedSession == null) finishTrackedDownload(transferId.toString(), true)
+            throw cancelled
+        }
           catch (e: Exception) {
             Log.e(TAG, "Download stream failed (${e::class.simpleName})")
+            if (trackedSession == null) finishTrackedDownload(transferId.toString(), false)
             val errorMsg = gson.toJson(mapOf(
                 "type" to "download_error",
                 "transferId" to transferId.toString(),
@@ -639,7 +654,7 @@ class WebRTCPeer(
                             return@launch
                         }
 
-                        TransferManager.startTransfer(uploadId.toString(), fileName, fileSize, isDownload = false, source = TransferSource.WEBRTC)
+                        TransferManager.startTransfer(uploadId.toString(), fileName, fileSize, isDownload = false, source = TransferSource.HOST_WEBRTC)
                         
                         uploadSessions[uploadId]?.cancel()
                         val tempFile = LocalForwardingPolicy.uploadFile(context.cacheDir, uploadId)
@@ -654,13 +669,15 @@ class WebRTCPeer(
                             contentLength = fileSize,
                             tempFile = tempFile,
                             onProgress = { TransferManager.updateProgress(uploadId.toString(), it) },
-                            onResponse = { _, _, responseBody -> 
+                             onResponse = { status, _, responseBody ->
                                  val respText = String(responseBody, Charsets.UTF_8)
                                  if (!respText.contains("\"status\":\"extracting\"")) {
-                                     uploadSessions.remove(uploadId)
+                                      uploadSessions.remove(uploadId)
+                                      // Proxy completion is a transport result; legacy upload publication is contained.
+                                      TransferManager.completeTransfer(uploadId.toString(), status in 200..299)
                                  }
                              },
-                             onFailure = { uploadSessions.remove(uploadId) },
+                              onFailure = { uploadSessions.remove(uploadId); TransferManager.completeTransfer(uploadId.toString(), false) },
                             onSignal = { ackType: Int, ackPayload: ByteArray ->
                                 val packet = ByteBuffer.allocate(16 + 1 + 4 + ackPayload.size)
                                 
@@ -714,6 +731,7 @@ class WebRTCPeer(
             key to value
         }?.toMap() ?: emptyMap()
 
+        var legacyTransferStarted = false
         try {
             val url = LocalForwardingPolicy.url(path, query)
             bindBrowserSession(browserId, headers)
@@ -770,8 +788,6 @@ class WebRTCPeer(
                         fileName = path.substringAfterLast("/")
                     }
                     
-                    TransferManager.startTransfer(reqId, fileName, contentLength, isDownload = true)
-                    
                     val filesDc = dataChannels[browserId] ?: dc
 
                     if (requestId != null) {
@@ -793,12 +809,23 @@ class WebRTCPeer(
                             totalSize = contentLength,
                             chunkSize = CHUNK_SIZE,
                             onProgress = { totalSent -> TransferManager.updateProgress(reqId, totalSent) },
-                            onComplete = { downloadSessions.remove(requestId); downloadControls.remove(requestId) }
+                            onComplete = {
+                                downloadSessions.remove(requestId); downloadControls.remove(requestId)
+                                TransferManager.completeTransfer(reqId)
+                            },
+                            onFailure = { cancelled ->
+                                downloadSessions.remove(requestId); downloadControls.remove(requestId)
+                                finishTrackedDownload(reqId, cancelled)
+                            }
                         )
                         downloadSessions[requestId] = session
+                        TransferManager.startTransfer(reqId, fileName, contentLength, isDownload = true,
+                            source = TransferSource.HOST_WEBRTC, cancel = { session.cancel() })
                         session.start()
                     } else {
                         // Fallback logic for legacy string IDs (non-UUID)
+                        TransferManager.startTransfer(reqId, fileName, contentLength, isDownload = true, source = TransferSource.HOST_WEBRTC)
+                        legacyTransferStarted = true
                         val readBuffer = ByteArray(CHUNK_SIZE)
                         var totalSent = 0L
                         while (!channel.isClosedForRead) {
@@ -817,7 +844,10 @@ class WebRTCPeer(
                                 break
                             }
                         }
+                        channel.closedCause?.let { throw it }
+                        if (contentLength >= 0 && totalSent != contentLength) throw java.io.IOException("Download length mismatch")
                         sendText(dc, gson.toJson(mapOf("type" to "res-end", "id" to reqId)))
+                        TransferManager.completeTransfer(reqId)
                     }
                 } else {
                     // ── Small response — send as single JSON message ────────
@@ -836,9 +866,13 @@ class WebRTCPeer(
                     sendText(dc, resMsg)
                 }
             }
-        } catch (cancelled: CancellationException) { throw cancelled }
+        } catch (cancelled: CancellationException) {
+            if (legacyTransferStarted) finishTrackedDownload(reqId, true)
+            throw cancelled
+        }
           catch (e: Exception) {
             Log.e(TAG, "Local server request failed (${e::class.simpleName})")
+            if (legacyTransferStarted) finishTrackedDownload(reqId, false)
             val errMsg = gson.toJson(mapOf(
                 "type" to "res",
                 "id" to reqId,
@@ -1040,9 +1074,13 @@ class StreamingDownloadSession(
     private val totalSize: Long,
     private val chunkSize: Int,
     private val onProgress: (Long) -> Unit,
-    private val onComplete: () -> Unit
+    private val onComplete: () -> Unit,
+    private val onFailure: (cancelled: Boolean) -> Unit = {}
 ) {
-    private var currentOffset = startOffset
+    private val finished = java.util.concurrent.atomic.AtomicBoolean()
+    @Volatile private var runningJob: Job? = null
+    @Volatile private var currentOffset = startOffset
+    @Volatile private var lastAckNanos = System.nanoTime()
     @Volatile
     private var ackedOffset = startOffset
     
@@ -1050,15 +1088,15 @@ class StreamingDownloadSession(
     private var wakeLock: PowerManager.WakeLock? = null
 
     fun updateAckedOffset(offset: Long) {
-        if (offset > ackedOffset) {
+        if (offset > ackedOffset && offset <= currentOffset) {
             ackedOffset = offset
+            lastAckNanos = System.nanoTime()
         }
     }
 
     suspend fun start() {
-        // Register with P2PClientService if running
-        P2PClientService.getInstance()?.registerHostDownloadStarted(transferId.toString(), fileName, totalSize)
-        
+        if (finished.get()) return
+        runningJob = kotlinx.coroutines.currentCoroutineContext()[Job]
         // Acquire wake lock
         try {
             val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -1071,6 +1109,9 @@ class StreamingDownloadSession(
         val readBuffer = ByteArray(chunkSize)
         try {
                 while (!channel.isClosedForRead) {
+                    if (binaryDc.state() != DataChannel.State.OPEN) throw java.io.IOException("DataChannel closed")
+                    if (currentOffset > ackedOffset && System.nanoTime() - lastAckNanos > 30_000_000_000L)
+                        throw java.io.IOException("Download acknowledgement timeout")
                     // 1. Check sliding window (up to 64 unacked chunks of 16KB = 1MB in flight)
                     val unackedBytes = (currentOffset - ackedOffset)
                     val unackedChunks = unackedBytes / chunkSize
@@ -1081,8 +1122,11 @@ class StreamingDownloadSession(
 
                     // 2. Check bufferedAmount backpressure (pause > 4MB, resume < 1MB)
                     if (binaryDc.bufferedAmount() > 4 * 1024 * 1024) {
-                        while (binaryDc.bufferedAmount() > 1 * 1024 * 1024) {
-                            delay(50)
+                        kotlinx.coroutines.withTimeout(30_000) {
+                            while (binaryDc.bufferedAmount() > 1 * 1024 * 1024) {
+                                if (binaryDc.state() != DataChannel.State.OPEN) throw java.io.IOException("DataChannel closed")
+                                delay(50)
+                            }
                         }
                     }
 
@@ -1103,27 +1147,26 @@ class StreamingDownloadSession(
                         packet.put(readBuffer, 0, bytesRead)
                         packet.flip()
 
+                        currentOffset += bytesRead // Reserve the sent range before a synchronous receiver ACK.
                         try {
-                            binaryDc.send(DataChannel.Buffer(packet, true))
+                            if (!binaryDc.send(DataChannel.Buffer(packet, true))) throw java.io.IOException("DataChannel rejected frame")
                         } catch (e: Exception) {
                             Log.e("StreamingDownload", "Failed to send chunk", e)
-                            handleError("Failed to send chunk: ${e.message}")
-                            throw kotlinx.coroutines.CancellationException("Failed to send chunk")
+                            throw java.io.IOException("DataChannel send failed", e)
                         }
 
-                        currentOffset += bytesRead
                         onProgress(currentOffset)
                         
-                        // Notify P2PClientService
-                        P2PClientService.getInstance()?.updateHostDownloadProgress(transferId.toString(), currentOffset)
                     } else if (bytesRead == -1) {
                         break
                     }
                 }
 
-                // Wait for all sent bytes to be acknowledged
-                while (ackedOffset < currentOffset) {
-                    delay(50)
+                channel.closedCause?.let { throw it }
+                if (totalSize >= 0 && currentOffset != totalSize) throw java.io.IOException("Download length mismatch")
+                // A disconnected/absent receiver cannot leave a completed-byte job pending forever.
+                kotlinx.coroutines.withTimeout(30_000) {
+                    while (ackedOffset < currentOffset) delay(50)
                 }
 
                 // Send download_complete on control channel
@@ -1133,16 +1176,20 @@ class StreamingDownloadSession(
                     "transferId" to transferId.toString(),
                     "sha256" to sha256Hex
                 )
-                sendControlText(Gson().toJson(completeMsg))
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                if (!sendControlText(Gson().toJson(completeMsg))) throw java.io.IOException("Completion signal rejected")
                 
-                P2PClientService.getInstance()?.registerHostDownloadCompleted(transferId.toString())
-                onComplete()
+                if (finished.compareAndSet(false, true)) onComplete()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 Log.i("StreamingDownload", "Download cancelled")
+                if (finished.compareAndSet(false, true)) onFailure(true)
                 throw e
             } catch (e: Exception) {
                 Log.e("StreamingDownload", "Error in download streaming", e)
-                handleError(e.message ?: "Unknown error")
+                if (finished.compareAndSet(false, true)) {
+                    onFailure(false)
+                    handleError("DOWNLOAD_STREAM_FAILED")
+                }
             } finally {
                 releaseResources()
             }
@@ -1155,15 +1202,15 @@ class StreamingDownloadSession(
             "error" to error
         )
         sendControlText(Gson().toJson(errorMsg))
-        P2PClientService.getInstance()?.registerHostDownloadFailed(transferId.toString(), error)
     }
 
-    private fun sendControlText(text: String) {
-        try {
+    private fun sendControlText(text: String): Boolean {
+        return try {
             val buf = ByteBuffer.wrap(text.toByteArray(Charsets.UTF_8))
             controlDc.send(DataChannel.Buffer(buf, false))
         } catch (e: Exception) {
-            Log.e("StreamingDownload", "Failed to send control message", e)
+            Log.e("StreamingDownload", "Failed to send control message (${e::class.simpleName})")
+            false
         }
     }
 
@@ -1177,7 +1224,14 @@ class StreamingDownloadSession(
         scope.cancel()
     }
 
-    fun cancel() {
+    fun cancel(report: Boolean = true) {
+        if (finished.compareAndSet(false, true) && report) onFailure(true)
+        runningJob?.cancel()
         releaseResources()
     }
+}
+
+private fun finishTrackedDownload(id: String, cancelled: Boolean) {
+    val requested = TransferManager.snapshot.value.items.singleOrNull { it.id == id }?.status == TransferStatus.CANCEL_REQUESTED
+    TransferManager.finish(id, if (!cancelled) TransferStatus.FAILED else if (requested) TransferStatus.CANCELLED else TransferStatus.INTERRUPTED)
 }

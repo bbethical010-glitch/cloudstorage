@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.io.File
 import android.os.Environment
 
@@ -31,39 +32,6 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
         @Volatile
         private var instance: P2PClientService? = null
         fun getInstance(): P2PClientService? = instance
-    }
-
-    fun registerHostDownloadStarted(transferId: String, fileName: String, totalBytes: Long) {
-        fileNameMap[transferId] = fileName
-        totalBytesMap[transferId] = totalBytes
-        acquireWakeLock()
-        showForegroundNotification("Serving download $fileName...", 0)
-    }
-
-    fun updateHostDownloadProgress(transferId: String, sentBytes: Long) {
-        val total = totalBytesMap[transferId] ?: -1L
-        if (total > 0) {
-            val progress = sentBytes.toFloat() / total.toFloat()
-            // Throttle notifications slightly (every 512KB)
-            if (sentBytes % (1024 * 512) == 0L) {
-                val fileName = fileNameMap[transferId] ?: "file"
-                updateNotification("Serving download $fileName...", (progress * 100).toInt())
-            }
-        }
-    }
-
-    fun registerHostDownloadCompleted(transferId: String) {
-        val fileName = fileNameMap.remove(transferId) ?: "File"
-        totalBytesMap.remove(transferId)
-        updateNotification("Completed download service: $fileName")
-        releaseWakeLock()
-    }
-
-    fun registerHostDownloadFailed(transferId: String, error: String) {
-        val fileName = fileNameMap.remove(transferId) ?: "File"
-        totalBytesMap.remove(transferId)
-        updateNotification("Download service failed for $fileName: $error")
-        releaseWakeLock()
     }
 
     private val binder = LocalBinder()
@@ -100,6 +68,8 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
 
     override fun onCreate() {
         super.onCreate()
+        TransferManager.attachJournal(FileTransferJournal(filesDir))
+        UploadNotificationManager(this)
         instance = this
         createNotificationChannel()
     }
@@ -128,12 +98,15 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
         client?.disconnect()
         client = null
         _clientFlow.value = null
+        TransferManager.interrupt(TransferSource.WEBRTC)
+        fileNameMap.clear(); totalBytesMap.clear()
+        _downloadProgress.value = emptyMap(); _uploadProgress.value = emptyMap()
         stopForeground(true)
         releaseWakeLock()
     }
 
     fun cancelUpload(transferId: String) {
-        client?.cancelUpload(transferId)
+        TransferManager.requestCancellation(transferId)
     }
 
     private fun showForegroundNotification(text: String, progress: Int = -1) {
@@ -146,7 +119,9 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
     }
 
     private fun updateNotification(text: String, progress: Int = -1) {
-        val notification = createNotification(text, progress)
+        val active = TransferManager.getActiveTransfers().filter { it.source == TransferSource.WEBRTC }
+        val notification = if (active.isEmpty()) createNotification(text, -1)
+            else createNotification("${active.size} remote transfer(s) active — see Transfers", -1)
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.notify(NOTIFICATION_ID, notification)
     }
@@ -166,7 +141,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
     }
 
     private fun acquireWakeLock() {
-        if (wakeLock == null) {
+        if (wakeLock?.isHeld != true) {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "EasyStorage::P2PClientWakeLock")
             wakeLock?.acquire(30 * 60 * 1000L) // 30 min max for a single file
@@ -175,6 +150,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
     }
 
     private fun releaseWakeLock() {
+        if (fileNameMap.isNotEmpty()) return
         if (wakeLock?.isHeld == true) {
             wakeLock?.release()
             Log.i(TAG, "WakeLock released")
@@ -202,10 +178,10 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
 
     override fun onDownloadProgress(requestId: String, downloadedBytes: Long) {
         val total = totalBytesMap[requestId] ?: -1L
+        TransferManager.updateProgress(requestId, downloadedBytes)
         if (total > 0) {
             val progress = downloadedBytes.toFloat() / total.toFloat()
-            _downloadProgress.value = _downloadProgress.value + (requestId to progress)
-            TransferManager.updateProgress(requestId, downloadedBytes)
+            _downloadProgress.update { it + (requestId to progress) }
             
             // Throttle notification updates to prevent system lag
             if (downloadedBytes % (1024 * 512) == 0L) {
@@ -215,25 +191,13 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
     }
 
     override fun onDownloadCompleted(requestId: String, file: File) {
-        val totalBytes = totalBytesMap.remove(requestId) ?: file.length()
-        val originalName = fileNameMap.remove(requestId) ?: file.name
-        _downloadProgress.value = _downloadProgress.value - requestId
-
-        // Copy to Downloads/EasyStorage for persistence
-        val destDir = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            "EasyStorage"
-        )
-        destDir.mkdirs()
-        val destFile = File(destDir, originalName)
-        try {
-            file.copyTo(destFile, overwrite = true)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to copy to Downloads: ${e.message}")
-            // Fall back to the cache file
-        }
-
-        val finalFile = if (destFile.exists()) destFile else file
+        val totalBytes = totalBytesMap[requestId] ?: file.length()
+        val originalName = fileNameMap[requestId] ?: file.name
+        TransferManager.phase(requestId, TransferStatus.VERIFYING)
+        val finalFile = try { persistNativeDownload(file, File(filesDir, "downloads"), totalBytes) }
+            catch (_: Exception) { onDownloadFailed(requestId, "Download could not be saved and verified"); return }
+        totalBytesMap.remove(requestId); fileNameMap.remove(requestId)
+        _downloadProgress.update { it - requestId }
         val completed = CompletedDownload(
             requestId = requestId,
             name = originalName,
@@ -241,7 +205,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
             localFile = finalFile,
             size = totalBytes
         )
-        _completedDownloads.value = listOf(completed) + _completedDownloads.value.take(19)
+        _completedDownloads.update { listOf(completed) + it.take(19) }
 
         updateNotification("Downloaded: $originalName")
         TransferManager.completeTransfer(requestId, true)
@@ -258,7 +222,8 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
 
     override fun onDownloadFailed(requestId: String, error: String) {
         totalBytesMap.remove(requestId)
-        _downloadProgress.value = _downloadProgress.value - requestId
+        fileNameMap.remove(requestId)
+        _downloadProgress.update { it - requestId }
         TransferManager.completeTransfer(requestId, false)
         updateNotification("Download failed: $error")
         if (client?.getActiveStreamCount() == 0) {
@@ -270,15 +235,16 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
         acquireWakeLock()
         totalBytesMap[transferId] = totalBytes
         fileNameMap[transferId] = fileName
-        _uploadProgress.value = _uploadProgress.value + (transferId to 0f)
-        TransferManager.startTransfer(transferId, fileName, totalBytes, isDownload = false, source = TransferSource.WEBRTC)
+        _uploadProgress.update { it + (transferId to 0f) }
+        TransferManager.startTransfer(transferId, fileName, totalBytes, isDownload = false, source = TransferSource.WEBRTC,
+            cancel = { (client ?: error("Remote client unavailable")).cancelUpload(transferId) })
         showForegroundNotification("Uploading $fileName...", 0)
     }
 
     override fun onUploadProgress(transferId: String, uploadedBytes: Long) {
         val totalBytes = totalBytesMap[transferId] ?: return
         val progress = if (totalBytes > 0) uploadedBytes.toFloat() / totalBytes else 0f
-        _uploadProgress.value = _uploadProgress.value + (transferId to progress)
+        _uploadProgress.update { it + (transferId to progress) }
         TransferManager.updateProgress(transferId, uploadedBytes)
 
         if (uploadedBytes % (1024 * 512) == 0L) {
@@ -289,7 +255,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
     override fun onUploadCompleted(transferId: String) {
         val fileName = fileNameMap.remove(transferId) ?: "File"
         totalBytesMap.remove(transferId)
-        _uploadProgress.value = _uploadProgress.value - transferId
+        _uploadProgress.update { it - transferId }
         TransferManager.completeTransfer(transferId, true)
         updateNotification("Uploaded: $fileName")
         if (client?.getActiveStreamCount() == 0) {
@@ -302,8 +268,11 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
 
     override fun onUploadFailed(transferId: String, error: String) {
         totalBytesMap.remove(transferId)
-        _uploadProgress.value = _uploadProgress.value - transferId
-        TransferManager.completeTransfer(transferId, false)
+        fileNameMap.remove(transferId)
+        _uploadProgress.update { it - transferId }
+        val requested = TransferManager.snapshot.value.items.singleOrNull { it.id == transferId }?.status == TransferStatus.CANCEL_REQUESTED
+        if (requested && error == "Cancelled by user") TransferManager.cancelTransfer(transferId)
+        else TransferManager.completeTransfer(transferId, false)
         updateNotification("Upload failed: $error")
         if (client?.getActiveStreamCount() == 0) releaseWakeLock()
     }

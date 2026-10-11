@@ -4,15 +4,36 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
-- **Current implementation:** S11 local implementation verified; DEFERRED_TESTS pending real provider/UI acceptance. S12 next PENDING/unclaimed.
-- **State:** S00/S01 DONE; S02–S11 DEFERRED_TESTS; S12–S25 PENDING. Target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
+- **Current implementation:** S12 ACTIVE — authoritative native node/transfer state, terminal outcomes and recovery.
+- **State:** S00/S01 DONE; S02–S11 DEFERRED_TESTS; S12 ACTIVE; S13–S25 PENDING. Target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
 - **Acting session:** [20261004_025831](../../session/20261004_025831/handoff.md).
-- **Agent / checkpoint:** omnirush main agent, `2026-10-11T20:32:41+0530`, same conversation/session; S11 local verification complete, fresh APK 1.15 built; user-authorized Git publication next.
+- **Agent / checkpoint:** omnirush main agent, `2026-10-11T20:46:10+0530`, same conversation/session; S11 published, S12 explicitly authorized and claimed.
 - **Baseline:** `18ecc76d`, branch `main`.
-- **Published repair commit:** prior S01–S04 repair `d81496cf72c2130dc6f149725d2a3f2b732df77a`; current S07 source/evidence is published through `b95eec75` on origin/main (`43c3d14d` source checkpoint plus committed verification record). Private `__agent__/` remains untracked; no APK binaries or secrets are published.
+- **Published repair commit:** S11 `903a9e70c253ecfc7e12bcd2745e872867d4d912` is pushed to origin/main. Private `__agent__/` remains untracked; no APK binaries or secrets published.
 - **Product state:** NOT production-ready; C1-01/C1-02 repaired within S01's authoritative-validator scope. S02–S25 remain open.
-- **Current task / next action:** review/stage only S11 source/tests/reference/evidence, commit and push as authorized; retain S11-D01/D02 for later device execution. No S12 work started.
+- **Current task / next action:** trace S12 transfer producers, native consumers, notifications and service lifecycle; reproduce premature completion/concurrency/recovery defects before implementation. S12 publication is not yet authorized.
 - **Contract:** [S06_UPLOAD_CONTRACT](S06_UPLOAD_CONTRACT.md) defines the current v1 route, proof, collision and migration boundary. It records explicit legacy containment and remaining adapter/device work; it is not a completion claim.
+
+## S12 work card — ACTIVE
+
+**2026-10-11T20:46:10+0530 — claim:** user explicitly requests S12 while deferred tests remain postponed. S11 source/tests/evidence committed and pushed as `903a9e70`; tracked tree clean at claim, private `__agent__/` preserved. Initial source inspection: `TransferManager.updateProgress` marks a transfer complete merely on byte count, drops failed/cancelled items and uses unsynchronized aggregates; `UploadNotificationManager` separately tracks uploads/card state; native Transfers displays metrics/audit events instead of jobs. Next trace actual transfer routes/producers, notification observers and node service transitions. No S13 or new publication authorized.
+
+- [ ] S12.1 Trace/reproduce authoritative node lifecycle and all retained transfer producers/consumers, cancellation and recovery.
+- [x] S12.1 Trace/reproduce authoritative node lifecycle and all retained transfer producers/consumers, cancellation and recovery.
+- [x] S12.2 Add production regressions for completion proof, simultaneous jobs, failure/cancel/interruption and accurate metrics.
+- [x] S12.3 Implement shared native/UI/notification state, verified terminal transitions and safe recreation/process recovery.
+- [x] S12.4 Run affected tests/build/lint/render checks; record target matrix separately.
+- [ ] S12.5 Review/document exact semantics, evidence and handoff; DONE requires all acceptance including target checks.
+
+**2026-10-11T22:47:16+0530 — final local S12 checkpoint:** full app **232 tests/34 suites**, relay **30 tests/4 suites**, **3 screenshot cases**, debug/release lint **100/99 warnings + 2 information each, zero errors**, debug/release/test APK/bundle builds, asset parity, debug v2 signature and `git diff --check` PASS. APK **1.16/code16**, SHA-256 `ed0af4d2aebc3f91cf2c2a91ad03e2ad6cd8dcd634a44395b5c95430cffc5bb2`; source digest `b4fdb44d725e9b5a6b1dbd10014b02492e5cc6682aa3073dc2cf5386cdf9a1f8` over 309 files. Connected `NativeTransfersInstrumentedTest` attempt failed in 2s with no connected devices, zero execution. Full scope/semantics/artifacts and S12-D01/D02 procedures are in [S12_NATIVE_STATE](S12_NATIVE_STATE.md) and [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md). S12 remains ACTIVE pending user-deferred target acceptance; no commit/push.
+
+**2026-10-11T21:12:42+0530 — S12 first implementation checkpoint:** two new tests against the original TransferManager fail (failed job disappears; explicit completion count remains zero). Replaced it with a synchronized tracker and bounded private metadata journal that restores unfinished work as interrupted, requires explicit terminal outcomes and exposes one snapshot to native UI. Replaced audit-event Transfers view with real job rows/actions and wired v1 upload-store observation through its durable states; chunk byte count no longer implies published success. These runtime edits are not yet compiled/tested. Next: tracker/journal/real upload-store observer regressions, compile; then notifications, remaining transfer producers, service-state/metrics reconciliation. S12 remains ACTIVE; no new APK/publication claim.
+
+**2026-10-11T21:41:35+0530 — S12 continuation checkpoint:** initial tracker/journal/upload observer tests plus existing verified-upload tests and Android-test compilation PASS. Added shared snapshot-driven notifications (private tagged IDs, real cancel receiver, notification-to-Transfers navigation), sampled process CPU/PSS/UID network metrics, startup notification/local-running correction, preserved timeout ERROR and STOPPING state. Then added HTTP download-stage tracking, explicit WebRTC completion/failure/cancel cleanup and bounded ACK wait, and private verified native-download storage (old code could select a partial Downloads copy after failure). Latest producer edits are unverified. Next: finish offline/public upload observation and add response/native-copy regressions; run full app tests/compile/lint/render. S12 ACTIVE; real device checks still deferred, no S12 publication.
+
+**2026-10-11T22:09:12+0530 — S12 pre-final gate checkpoint:** full app JVM suite, Android-test compilation and debug/release lint passed after fixing a missing `Job` import in WebRTC cancellation code (the initial broad compile failed on that import). Added subsequent coverage for actual HTTP writer failure and native cancellation through the real upload store, a compiled-target UI/notification test and mixed-outcome screenshot fixture; final rerun next. Offline/public uploads, HTTP download stages and P2P lifecycle callbacks now feed the shared tracker; real upload cancellation rechecks current local owner/root and uses the durable store. Preserved S11's exact debug APK as `app-debug-s11-1.15.apk` (matching recorded hash); S12 local build version is 1.16/code16. Next exact command: full app tests/debug+release/test APK/bundle/lint/screenshot generation/validation, then inspect renders/artifacts, reconcile ledger/evidence. No S12 commit/push authorization.
+
+**S12 review after the 22:15 build:** full intermediate gate passed 231 app tests/34 suites, 3 host screenshots, APK/bundle builds and lint (100/99 warnings, 2 information each, zero errors). Source review identified resumed-peer cancellation still targeting the replaced session, and stale cancellation/error callbacks could affect the resumed row. Rebound cancellation to the current job, scoped terminal callbacks, and removed duplicate host bookkeeping from the unrelated remote-client service. Added a real tracker rebind regression. Inspected transfer/Home renders; updated idle metrics fixture and corrected the Home log action's pale text. Notification summary now opens Transfers as advertised. Final rerun required for these review edits; interim artifact hashes are superseded by that rerun.
 
 ## S11 work card — DEFERRED_TESTS
 

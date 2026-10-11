@@ -129,9 +129,14 @@ fun TouchFirstDashboard(
     onScanQr: () -> Unit,
     onOpenBattery: () -> Unit,
     onOpenNotifications: () -> Unit,
+    nodeStatus: NodeStatus = if (isNodeStarting) NodeStatus.STARTING else if (isNodeRunning) NodeStatus.ACTIVE else NodeStatus.STOPPED,
+    openTransfersRequest: Long = 0L,
 ) {
     var activeTab by rememberSaveable { mutableStateOf(TouchTab.Home) }
     var showLogs by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(openTransfersRequest) {
+        if (openTransfersRequest > 0) { activeTab = TouchTab.Transfers; showLogs = false }
+    }
     if (showLogs) {
         DiagnosticsScreen(onBack = { showLogs = false })
         return
@@ -165,6 +170,7 @@ fun TouchFirstDashboard(
                         recentEvents = recentEvents,
                         onToggleNode = onToggleNode,
                         onSelectFolder = onSelectFolder,
+                        nodeStatus = nodeStatus,
                         onOpenLogs = { showLogs = true }
                     )
                     TouchTab.Files -> NativeFilesScreen(
@@ -174,14 +180,7 @@ fun TouchFirstDashboard(
                         onScanQr = onScanQr,
                         onExit = { activeTab = TouchTab.Home }
                     )
-                    TouchTab.Transfers -> TransfersScreen(
-                        tunnelStatus = tunnelStatus,
-                        cpu = cpu,
-                        memory = memory,
-                        ping = ping,
-                        io = io,
-                        recentEvents = recentEvents
-                    )
+                    TouchTab.Transfers -> NativeTransfersScreen(onExit = { activeTab = TouchTab.Home })
                     TouchTab.Shared -> SharedScreen(
                         shareCode = shareCode,
                         relayBaseUrl = relayBaseUrl,
@@ -258,6 +257,7 @@ private fun HomeScreen(
     onToggleNode: () -> Unit,
     onSelectFolder: () -> Unit,
     onOpenLogs: () -> Unit,
+    nodeStatus: NodeStatus,
 ) {
     val scrollState = rememberScrollState()
     Column(
@@ -271,13 +271,18 @@ private fun HomeScreen(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Easy Storage Cloud", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    if (isNodeStarting) "Starting the node and validating its local services…"
+                    if (nodeStatus == NodeStatus.STOPPING) "Stopping local services and transfers…"
+                    else if (nodeStatus == NodeStatus.ERROR) "Node stopped after an error or platform timeout. Check View logs before restarting."
+                    else if (isNodeStarting) "Starting the node and validating its local services…"
+                    else if (isNodeRunning) "Local service running. Relay connectivity is shown separately below."
                     else if (selectedUri != null) "Storage ready. Launch the node when you are."
                     else "Pick a storage folder before starting the node.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 StatePill(
                     label = when {
+                        nodeStatus == NodeStatus.STOPPING -> "Stopping"
+                        nodeStatus == NodeStatus.ERROR -> "Error"
                         isNodeStarting -> "Starting"
                         isNodeRunning -> "Running"
                         else -> "Idle"
@@ -307,7 +312,8 @@ private fun HomeScreen(
         TouchCard {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Node health", style = MaterialTheme.typography.titleLarge)
-                OutlinedButton(onClick = onOpenLogs, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = onOpenLogs, modifier = Modifier.fillMaxWidth(),
+                    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
                     Text("View logs")
                 }
                 AnimatedVisibility(
@@ -325,11 +331,12 @@ private fun HomeScreen(
                     Banner(text = "Relay error. Check network or endpoint.", accent = ESCColors.Warning)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    MetricChip(label = "CPU", value = cpu, modifier = Modifier.weight(1f))
-                    MetricChip(label = "RAM", value = memory, modifier = Modifier.weight(1f))
-                    MetricChip(label = "Ping", value = ping, modifier = Modifier.weight(1f))
+                    MetricChip(label = "App CPU", value = cpu, modifier = Modifier.weight(1f))
+                    MetricChip(label = "App RAM", value = memory, modifier = Modifier.weight(1f))
+                    MetricChip(label = "Health HTTP", value = ping, modifier = Modifier.weight(1f))
                 }
-                MetricChip(label = "I/O", value = io, modifier = Modifier.fillMaxWidth())
+                MetricChip(label = "App network", value = io, modifier = Modifier.fillMaxWidth())
+                Text("CPU is sampled process usage (100% = one core). RAM is process PSS; network is app UID traffic, not disk I/O. Health HTTP is the last relay health-check duration.", style = MaterialTheme.typography.bodySmall)
             }
         }
 
@@ -358,75 +365,6 @@ private fun HomeScreen(
                                     Text(event.action.name.replace("_", " "), style = MaterialTheme.typography.titleMedium)
                                     Text(event.path.takeLast(36), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TransfersScreen(
-    tunnelStatus: String,
-    cpu: String,
-    memory: String,
-    ping: String,
-    io: String,
-    recentEvents: List<AuditEvent>,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        TouchCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Transfers", style = MaterialTheme.typography.headlineSmall)
-                AnimatedVisibility(
-                    visible = tunnelStatus == TunnelStatus.Connecting.name || tunnelStatus == TunnelStatus.Reconnecting.name,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Banner(text = "Transfer stack is syncing…")
-                }
-                MetricChip(label = "CPU", value = cpu, modifier = Modifier.fillMaxWidth())
-                MetricChip(label = "RAM", value = memory, modifier = Modifier.fillMaxWidth())
-                MetricChip(label = "Ping", value = ping, modifier = Modifier.fillMaxWidth())
-                MetricChip(label = "I/O", value = io, modifier = Modifier.fillMaxWidth())
-            }
-        }
-
-        TouchCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Queue", style = MaterialTheme.typography.titleLarge)
-                AnimatedVisibility(
-                    visible = recentEvents.isEmpty(),
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Banner(text = "No queued transfers right now.")
-                }
-                AnimatedVisibility(
-                    visible = recentEvents.isNotEmpty(),
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        recentEvents.take(5).forEach { event ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .border(BorderStroke(2.dp, ESCColors.DarkChambers), RoundedCornerShape(20.dp))
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(event.action.name.replace("_", " "), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(event.status.name)
                             }
                         }
                     }
