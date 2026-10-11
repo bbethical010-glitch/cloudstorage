@@ -514,3 +514,8 @@
 - Final combined command PASS: 232 app tests/34 suites, 30 relay/4, 3 screenshot cases; debug/release lint 100/99 warnings plus 2 information each, no errors; debug/release/test APK, bundle, asset parity, v2 signature and whitespace PASS.
 - Final 1.16/code16 APK SHA-256 `ed0af4d2aebc3f91cf2c2a91ad03e2ad6cd8dcd634a44395b5c95430cffc5bb2`; source digest `b4fdb44d725e9b5a6b1dbd10014b02492e5cc6682aa3073dc2cf5386cdf9a1f8` over 309 files. `verify_s04_artifacts.py` has 31 documents/141 links and ordered statuses PASS.
 - `NativeTransfersInstrumentedTest` target attempt failed in 2s with `DeviceException: No connected devices!`; zero instrumentation tests. Added S12-D01/D02 ledger procedures and S12 evidence. No commit/push; S12 ACTIVE under user-deferred target checks.
+
+## 2026-10-11T22:47:16+0530 — S12 published for Render deployment
+
+- User authorized Git publication after the S12 APK/local gate. Committed intended S12 source/tests/evidence as `ecb4417a4f38bacd7f2bd3c5ae059963de5d6f7f` (`feat: make native transfer state authoritative`) and pushed `main` to `origin/main` successfully.
+- Local HEAD and origin/main match. Only private `__agent__/` remains untracked; APK binaries/build outputs were not staged. S12 remains ACTIVE pending deferred device/lifecycle/network acceptance.

@@ -1,6 +1,6 @@
 # S12 — Native node and transfer state
 
-Checkpoint: `2026-10-11T22:47:16+0530`, session `20261004_025831`, omnirush main agent. Issue **C2-03**. Status **ACTIVE**: local implementation and verification pass; device/lifecycle/network acceptance is deferred by user direction. S12 has not been committed or pushed. S11 remains published as `903a9e70`; S13 remains PENDING.
+Checkpoint: `2026-10-11T22:47:16+0530`, session `20261004_025831`, omnirush main agent. Issue **C2-03**. Status **ACTIVE**: local implementation and verification pass; device/lifecycle/network acceptance is deferred by user direction. S12 source was published as `ecb4417a` and the follow-up evidence checkpoint is being published now. S11 remains published as `903a9e70`; S13 remains PENDING.
 
 ## Root causes
 
@@ -96,4 +96,4 @@ The target list remains empty. Gradle failed in 2s with `com.android.builder.tes
 
 Completion requires a disposable API 26+ target and notification permission. Install matching APK/test APK 1.16, run `NativeTransfersInstrumentedTest`, then exercise notification denial/regrant, foreground/background/rotation/process kill, cancellation before/during/after provider publication, exact file hashes, full/slow storage, network loss, direct WebRTC/relay/HTTP paths, recipient disconnect and node stop/timeout/restart. Confirm UI/notification agreement, no duplicate terminal result, no automatic replay of interrupted work, correct local copy/readback and honest `NEEDS_REVIEW` on ambiguous publication. Record device/OS/provider/network/build identities and executed counts in the ledger. These checks are not closed by JVM, screenshot, lint or APK-build evidence.
 
-No data-format migration or route contract change was introduced. The journal is new private app metadata and safely treats unfinished work as interrupted; it does not reconstruct or replay a transfer. No S12 commit/push was made.
+No data-format migration or route contract change was introduced. The journal is new private app metadata and safely treats unfinished work as interrupted; it does not reconstruct or replay a transfer. Publication was authorized by the user for Render deployment; APK binaries/build caches/private `__agent__/` state remain excluded.
