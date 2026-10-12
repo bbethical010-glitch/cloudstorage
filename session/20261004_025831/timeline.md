@@ -543,3 +543,9 @@
 - Review found duplicate persisted capability tokens were validated outside the corruption/fail-closed handler. Moved that validation inside the handler and added a regression; focused persistence tests and the full app suite now pass with **241 tests/35 suites**.
 - Rebuilt the debug/test/release APKs, release bundle, lint and screenshots; relay tests/build, artifact parity, 145 local links, ordered status invariants and debug v2 signature pass. Fresh APK 1.17/code17 SHA-256 `9f007c8253c8cb1d2e0413be0b7b0a4c4ecb36a1de138e655e1dd9ac9869fc88`.
 - Staged diff review excludes private `__agent__/`, APKs and build outputs. Next exact action is commit/push the intended S13 source/tests/docs/assets and verify local HEAD equals `origin/main`; S13-D01/D02/D03 remain deferred.
+
+## 2026-10-12T05:30:44+0530 — S13 source publication
+
+- Reviewed S13 source/tests/generated web assets/evidence were committed as `22c81e13acfa59eab74d0c8975b11623afc46b2a` (`feat: harden invitations and public links`) and pushed to `origin/main`.
+- Local HEAD and origin/main match. APKs/build outputs and private `__agent__/` were not staged or published.
+- S13 remains DEFERRED_TESTS; S13-D01/D02/D03 target/provider/live deployment procedures remain open.

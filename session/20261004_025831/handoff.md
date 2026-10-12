@@ -2,7 +2,7 @@
 
 ## Resume from here
 
-**Current 2026-10-12T05:28:27+0530:** S13 local implementation/evidence is complete and status is DEFERRED_TESTS. Full local app/relay/browser/build/lint/screenshot/artifact/signature gate passes; APK 1.17/code17 SHA-256 `9f007c8253c8cb1d2e0413be0b7b0a4c4ecb36a1de138e655e1dd9ac9869fc88`. Android target attempt still fails `No connected devices!`, and live v1 deployment acceptance is not run. User-authorized APK/Git publication is the next action after final diff review; preserve S13-D01/D02/D03 ledger procedures. Earlier notes below are historical.
+**Current 2026-10-12T05:30:44+0530:** S13 local implementation/evidence is complete and status is DEFERRED_TESTS. Full local app/relay/browser/build/lint/screenshot/artifact/signature gate passes; APK 1.17/code17 SHA-256 `9f007c8253c8cb1d2e0413be0b7b0a4c4ecb36a1de138e655e1dd9ac9869fc88`. Reviewed source/tests/assets/evidence were published as `22c81e13acfa59eab74d0c8975b11623afc46b2a`; local HEAD matches origin/main. Android target attempt still fails `No connected devices!`, and live v1 deployment acceptance is not run. Preserve S13-D01/D02/D03 ledger procedures. Earlier notes below are historical.
 
 **Latest checkpoint `2026-10-11T20:46:10+0530`: S12 ACTIVE by explicit user authorization.** S11 committed and pushed to origin/main as `903a9e70c253ecfc7e12bcd2745e872867d4d912`; APK 1.15/hash below preserved. All S02–S11 target checks remain deferred. Same session/main agent. Initial source trace finds TransferManager completes on byte count, drops failures/cancellation, races aggregate counters; upload notifications/card maintain separate state. Next trace actual producer routes and service status, add failing production tests, implement S12. No S13 or S12 publication authorized.
 

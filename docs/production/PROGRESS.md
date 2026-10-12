@@ -9,9 +9,9 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 - **Acting session:** [20261004_025831](../../session/20261004_025831/handoff.md).
 - **Agent / checkpoint:** omnirush main agent, `2026-10-12T05:01:00+0530`, same conversation/session; S13 local gate passed, target acceptance remains deferred.
 - **Baseline:** `18ecc76d`, branch `main`.
-- **Published repair commits:** S12 `ecb4417a4f38bacd7f2bd3c5ae059963de5d6f7f` plus evidence `65c81f42d39ac3f735321449ae0486b4e60ac769` are pushed to origin/main. Private `__agent__/` remains untracked; no APK binaries or secrets published.
+- **Published repair commits:** S12 `ecb4417a4f38bacd7f2bd3c5ae059963de5d6f7f` plus evidence `65c81f42d39ac3f735321449ae0486b4e60ac769`, then S13 `22c81e13acfa59eab74d0c8975b11623afc46b2a`, are pushed to origin/main. Private `__agent__/` remains untracked; no APK binaries or secrets published.
 - **Product state:** NOT production-ready; C1-01/C1-02 repaired within S01's authoritative-validator scope. S02–S25 remain open.
-- **Current task / next action:** publish the reviewed S13 source/evidence after user-authorized local gate; preserve S13-D01/D02/D03 target procedures and do not claim production approval.
+- **Current task / next action:** preserve S13-D01/D02/D03 target procedures and complete target/provider/live deployment acceptance when available; do not claim production approval.
 - **Contract:** [S06_UPLOAD_CONTRACT](S06_UPLOAD_CONTRACT.md) defines the current v1 route, proof, collision and migration boundary. It records explicit legacy containment and remaining adapter/device work; it is not a completion claim.
 
 ## S13 work card — DEFERRED_TESTS
@@ -27,6 +27,8 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 **2026-10-12T04:46:22+0530 — continuation review:** partial S13 changes are preserved. Prior focused app tests and offline-only typecheck passed; Chrome ran 20/21 focused browser tests then 2/2 invite cases after adding the error alert role. Default Playwright launch failed because its headless shell is absent; installed Chrome works. These checks do not close S13: `App.tsx` still intercepts fresh invitations with its independent password gate; component-only tests missed that. Persistence needs root/node binding, failure poisoning and corrupt-state handling before release; rollback after failed revoke can retain access. Public folder archive, versioned link parity, role-invite QR, activity recreation, and camera/provider flows remain implementation work. Next add reproductions at these production boundaries, then repair and rerun affected gates. No S13 APK/publication/target pass.
 
 **2026-10-12T05:28:27+0530 — local S13 gate:** implementation and review complete for the authorized local scope. Added `docs/production/S13_INVITATIONS_LINKS.md` and S13 ledger procedures. Full app **241 tests/35 suites**, relay **30/4**, Chrome **89/89**, strict UI typecheck, embedded build, APK/test APK/release APK/bundle, debug/release lint, screenshots, embedded asset parity, debug v2 signature and whitespace checks pass. Fresh APK is **1.17/code17**, SHA-256 `9f007c8253c8cb1d2e0413be0b7b0a4c4ecb36a1de138e655e1dd9ac9869fc88`. `adb devices -l` is empty and `connectedDebugAndroidTest` fails `DeviceException: No connected devices!`, zero instrumentation cases; S13-D01/D02/D03 remain open. S13 is DEFERRED_TESTS, not DONE. No publication yet in this checkpoint.
+
+**2026-10-12T05:30:44+0530 — S13 source publication:** reviewed S13 source/tests/generated web assets/evidence were committed as `22c81e13acfa59eab74d0c8975b11623afc46b2a` (`feat: harden invitations and public links`) and pushed to `origin/main`. Local HEAD matches origin/main. APKs/build outputs and private `__agent__/` were not published. S13 remains DEFERRED_TESTS pending S13-D01/D02/D03.
 
 ## S12 work card — DEFERRED_TESTS
 

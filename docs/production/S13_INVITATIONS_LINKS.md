@@ -72,6 +72,8 @@ git diff --check
 
 Fresh APK: `app/build/outputs/apk/debug/app-debug.apk`, version **1.17/code17**, SHA-256 `9f007c8253c8cb1d2e0413be0b7b0a4c4ecb36a1de138e655e1dd9ac9869fc88`.
 
+The reviewed source/tests/generated web assets/evidence were published in commit `22c81e13acfa59eab74d0c8975b11623afc46b2a` (`feat: harden invitations and public links`). APKs/build outputs and private session tooling were not published. Local `HEAD` matched `origin/main` after the push. This publication does not close S13; target/provider/live deployment evidence remains deferred below.
+
 ## Deferred target/deployment verification
 
 The following was attempted after the local gate:
