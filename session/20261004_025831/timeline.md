@@ -554,3 +554,7 @@
 
 - Final APK hash, local gate counts, publication record and handoff state were committed as `ed76e91572d56c73c340b0728138ef7c2eb516a4` (`docs: record S13 publication`) and pushed to `origin/main`.
 - Local HEAD and origin/main match at the final evidence checkpoint; no APK/build outputs or private `__agent__/` were published.
+
+## Final pointer correction
+
+- Corrected the final S13 evidence pointers so the implementation commit, evidence record commits and target/deployment deferrals are explicitly distinguished.
