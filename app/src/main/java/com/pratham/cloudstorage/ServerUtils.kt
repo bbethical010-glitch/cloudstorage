@@ -9,13 +9,30 @@ import java.util.Locale
 import java.util.UUID
 
 const val DEFAULT_PORT = 8080
+const val LOCAL_BIND_HOST = "127.0.0.1"
+private val NODE_ID_PATTERN = Regex("[A-Fa-f0-9]{64}")
 
-fun buildLocalAccessUrl(port: Int = DEFAULT_PORT): String? {
-    val ipAddress = getLocalIpv4Address() ?: return null
-    return "http://$ipAddress:$port"
+fun buildLocalAccessUrl(port: Int = DEFAULT_PORT): String {
+    require(port in 1..65535)
+    return "http://$LOCAL_BIND_HOST:$port"
 }
 
+/**
+ * The embedded server is intentionally loopback-only. This legacy helper must
+ * not turn host interface discovery into a false LAN advertisement.
+ */
 fun buildLocalAccessUrls(port: Int = DEFAULT_PORT): List<String> {
+    require(port in 1..65535)
+    return emptyList()
+}
+
+fun buildAdvertisedLocalAccessUrls(bindHost: String, port: Int = DEFAULT_PORT): List<String> {
+    if (bindHost == LOCAL_BIND_HOST || bindHost == "localhost") return emptyList()
+    return buildLanAccessUrls(port)
+}
+
+fun buildLanAccessUrls(port: Int = DEFAULT_PORT): List<String> {
+    require(port in 1..65535)
     val interfaces = NetworkInterface.getNetworkInterfaces() ?: return emptyList()
     return Collections.list(interfaces)
         .flatMap { Collections.list(it.inetAddresses) }
@@ -61,13 +78,17 @@ fun normalizeRelayBaseUrl(value: String): String {
 
 fun sanitizeUrl(url: String): String = normalizeRelayBaseUrl(url)
 
+fun isValidNodeId(value: String): Boolean = NODE_ID_PATTERN.matches(value.trim())
+
+fun normalizeNodeId(value: String): String? = value.trim().takeIf(::isValidNodeId)?.uppercase(Locale.US)
+
 fun isLocalDevelopmentRelayBaseUrl(value: String): Boolean {
     val normalized = normalizeRelayBaseUrl(value)
     if (normalized.isBlank()) {
         return false
     }
 
-    val host = runCatching { Uri.parse(normalized).host.orEmpty() }.getOrDefault("")
+    val host = runCatching { java.net.URI(normalized).host.orEmpty() }.getOrDefault("")
     return host.equals("127.0.0.1", ignoreCase = true) ||
         host.equals("localhost", ignoreCase = true) ||
         host.equals("0.0.0.0", ignoreCase = true) ||
@@ -106,32 +127,41 @@ object NodeUrlBuilder {
 
     fun buildWebConsoleUrl(relayBaseUrl: String, shareCode: String): String? {
         val normalized = normalizeRelayBaseUrl(relayBaseUrl)
-        if (normalized.isBlank()) {
+        val nodeId = normalizeNodeId(shareCode)
+        if (normalized.isBlank() || nodeId == null || !isAllowedRelayBaseUrl(normalized)) {
             return null
         }
-        return "$normalized/node/$shareCode"
+        return "$normalized/node/$nodeId"
     }
 
     fun buildRoleInviteUrl(relayBaseUrl: String, shareCode: String, inviteCode: String): String {
         val normalized = normalizeRelayBaseUrl(relayBaseUrl).ifBlank { RELAY_BASE_DOMAIN }
-        return "$normalized/#/console/$shareCode?invite=${encodeUrlSegment(inviteCode)}&v=$CONTRACT_VERSION"
+        require(isAllowedRelayBaseUrl(normalized)) { "Relay endpoint is not allowed" }
+        val nodeId = normalizeNodeId(shareCode) ?: throw IllegalArgumentException("Invalid node identity")
+        require(inviteCode.isNotBlank()) { "Invite code is required" }
+        return "$normalized/#/console/$nodeId?invite=${encodeUrlSegment(inviteCode)}&v=$CONTRACT_VERSION"
     }
 
     /**
      * Standard URL for remote access via the relay browser
      */
     fun buildRelayBrowserUrl(shareCode: String): String {
-        return "$RELAY_BASE_DOMAIN/node/$shareCode"
+        val nodeId = normalizeNodeId(shareCode) ?: throw IllegalArgumentException("Invalid node identity")
+        return "$RELAY_BASE_DOMAIN/node/$nodeId"
     }
 
+    fun buildRelayBrowserUrl(relayBaseUrl: String, shareCode: String): String? =
+        buildWebConsoleUrl(relayBaseUrl, shareCode)
+
     fun buildInviteLink(shareCode: String): String {
+        val nodeId = normalizeNodeId(shareCode) ?: throw IllegalArgumentException("Invalid node identity")
         val configuredHost = BuildConfig.APP_LINK_HOST.trim()
         return if (configuredHost.isNotBlank()) {
             Uri.Builder()
                 .scheme("https")
                 .authority(configuredHost)
                 .appendPath("join")
-                .appendQueryParameter("code", shareCode)
+                .appendQueryParameter("code", nodeId)
                 .appendQueryParameter("v", CONTRACT_VERSION)
                 .build()
                 .toString()
@@ -139,16 +169,16 @@ object NodeUrlBuilder {
             Uri.Builder()
                 .scheme("easystoragecloud")
                 .authority("join")
-                .appendQueryParameter("code", shareCode)
+                .appendQueryParameter("code", nodeId)
                 .appendQueryParameter("v", CONTRACT_VERSION)
                 .build()
                 .toString()
         }
     }
 
-    fun buildSharePayload(shareCode: String): String {
+    fun buildSharePayload(shareCode: String, relayBaseUrl: String = RELAY_BASE_DOMAIN): String {
         val inviteLink = buildInviteLink(shareCode)
-        val publicUrl = buildRelayBrowserUrl(shareCode)
+        val publicUrl = buildRelayBrowserUrl(relayBaseUrl, shareCode) ?: buildRelayBrowserUrl(shareCode)
         return buildString {
             appendLine("Easy Storage Cloud node invite")
             appendLine()

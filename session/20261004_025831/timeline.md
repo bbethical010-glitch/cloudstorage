@@ -611,6 +611,32 @@
 - Traced `SyncManager`, sync routes, WorkManager and browser dashboard. The existing implementation scans one folder, compares `lastModified`, emits logs, persists a snapshot and reports `SYNCED` without copying, hashing, verifying, conflict detection, deletion or honest worker outcomes.
 - S16 first scope is a source-authoritative same-root SAF contract with explicit source/destination, SHA-256 snapshots, verified staging/publication, safe deletion, conflict/review/error states and truthful UI/API; no remote adapter is inferred.
 
+## 2026-10-12T18:40:00+0530 — S17 claim
+
+- User authorized S17 implementation while S02–S16 deferred tests remain postponed.
+- S17 owns C2-10/C2-18: resolve canonical versus obsolete surfaces, make native remote access reachable or honestly document its boundary, normalize/configure endpoints safely, prevent loopback/LAN misadvertisement and enforce node/header scoping across generated assets/protocols.
+- The published S16 implementation/evidence remains `0a881bd4`/`ee7cec4c`; no S17 runtime edits have been made yet.
+
+## 2026-10-12T18:55:00+0530 — S17 reproduction and first implementation slice
+
+- Reproduced the native remote boundary defect in current source: no canonical caller starts/binds `P2PClientService`; `RemoteNodeClient` sends control JSON on a `files` channel even though `WebRTCPeer` handles requests on `control`; no public listing operation consumes responses.
+- Reproduced the endpoint defect: `ServerService` binds `127.0.0.1` while legacy helpers enumerate site-local LAN addresses, and `ShareQRDialog` prepends `https://` to already-schemed custom relay values.
+- Implemented the first S17 slice: `SupportedSurfaces`, `RemoteClientContract`, endpoint/node normalization and loopback-safe URL helpers, relay node-ID validation, native dual-channel remote request plumbing/service actions/snapshot state, authenticated remote listing and a canonical Compose Remote access entry point.
+- Verification has not yet run; S17 remains ACTIVE and all deferred target/network checks remain open.
+
+## 2026-10-13T02:35:00+0530 — S17 protocol hardening checkpoint
+
+- Focused app tests, Android-test compilation, relay authorization tests, UI offline typecheck, S17 endpoint browser tests **2/2**, Vite embedded build and app/relay asset packaging pass.
+- Added `RemoteListing` against the production `/api/files` envelope and regressions for empty/malformed/stale/sibling/duplicate/continuation cases.
+- Native remote auth/listing now waits for both control/files channels, uses bounded request lifecycle, canonical paginated listings, credential/state cleanup, foreground notification action and service timeout handling. Existing streaming transfer handlers remain in place.
+- Full release gate, fresh APK build, exact artifact evidence and publication remain next. S17-D01/D02/D03 remain deferred.
+
+## 2026-10-13T02:46:00+0530 — S17 final local gate
+
+- Full app **270/42**, relay **30/4**, Chrome **98/98**, offline typecheck, embedded build, debug/test/release APK and bundle, Android-test compilation, lint, five-way asset parity, artifact checker and `git diff --check` pass.
+- Fresh debug APK 1.18/code18: `e4bfae1fde8911450c2a9383e9e9dffe08af44461e55c260c322291387355d19`; source-set digest: `456b90de3f665e7cb205605df35b82b1dd0e37f4b0eb04d5b6def49a055c08bb`.
+- S17 remains ACTIVE pending D01 device/LAN/native lifecycle, D02 live browser/network and D03 independent review. User requested Git publication and a fresh APK; staging/push is next.
+
 ## 2026-10-12T18:34:00+0530 — S16 implementation publication
 
 - Committed the S16 implementation, regressions, generated web assets and evidence as `0a881bd4` (`feat: implement verified synchronization`).

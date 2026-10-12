@@ -21,6 +21,7 @@ import { P2PTransport } from './p2pTransport';
 import { RelayTransport } from '../lib/p2p/RelayTransport';
 import { useWebRTCStore } from '../stores/useWebRTCStore';
 import { consoleFetch } from "../lib/apiUtils";
+import { toWebSocketUrl } from "../lib/endpointContract";
 
 export type P2PConnectionState = 'disconnected' | 'connecting' | 'signaling' | 'ice-gathering' | 'dc-opening' | 'connected' | 'fallback' | 'failed';
 
@@ -216,9 +217,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
         }
       }, 10000);
 
-      const wsUrl = relayUrl
-        .replace('https://', 'wss://')
-        .replace('http://', 'ws://') + `/signal/${shareCode.toUpperCase()}`;
+      const wsUrl = `${toWebSocketUrl(relayUrl)}/signal/${shareCode.toUpperCase()}`;
 
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;

@@ -12,12 +12,14 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collect
 import java.io.File
-import android.os.Environment
 
 private const val TAG = "P2PClientService"
 private const val CHANNEL_ID = "P2PClientChannel"
@@ -29,9 +31,19 @@ private const val NOTIFICATION_ID = 101
 class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadListener {
 
     companion object {
+        const val ACTION_CONNECT_REMOTE = "com.pratham.cloudstorage.action.CONNECT_REMOTE"
+        const val ACTION_DISCONNECT_REMOTE = "com.pratham.cloudstorage.action.DISCONNECT_REMOTE"
+        const val EXTRA_REMOTE_NODE_ID = "EXTRA_REMOTE_NODE_ID"
+        const val EXTRA_REMOTE_RELAY_URL = "EXTRA_REMOTE_RELAY_URL"
+        const val EXTRA_REMOTE_USERNAME = "EXTRA_REMOTE_USERNAME"
+        const val EXTRA_REMOTE_PASSWORD = "EXTRA_REMOTE_PASSWORD"
+
         @Volatile
         private var instance: P2PClientService? = null
         fun getInstance(): P2PClientService? = instance
+
+        private val _remoteSnapshot = MutableStateFlow(RemoteClientSnapshot())
+        val remoteSnapshot = _remoteSnapshot.asStateFlow()
     }
 
     private val binder = LocalBinder()
@@ -39,6 +51,8 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
     private var wakeLock: PowerManager.WakeLock? = null
     
     private var client: RemoteNodeClient? = null
+    private var clientObservation: Job? = null
+    private var remoteOperation: Job? = null
     private val _clientFlow = MutableStateFlow<RemoteNodeClient?>(null)
     val clientFlow = _clientFlow.asStateFlow()
 
@@ -61,6 +75,28 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
     override fun onBind(intent: Intent?): IBinder = binder
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_CONNECT_REMOTE -> {
+                val nodeId = intent.getStringExtra(EXTRA_REMOTE_NODE_ID).orEmpty()
+                val relayUrl = intent.getStringExtra(EXTRA_REMOTE_RELAY_URL).orEmpty()
+                val username = intent.getStringExtra(EXTRA_REMOTE_USERNAME).orEmpty()
+                val password = intent.getStringExtra(EXTRA_REMOTE_PASSWORD).orEmpty()
+                intent.removeExtra(EXTRA_REMOTE_PASSWORD)
+                runCatching {
+                    showForegroundNotification("Starting remote access")
+                    startClient(nodeId, relayUrl, username, password)
+                }
+                    .onFailure { error ->
+                        stopClient()
+                        _remoteSnapshot.value = RemoteClientSnapshot(
+                            status = RemoteConnectionStatus.ERROR,
+                            error = error.message ?: "Remote connection configuration is invalid"
+                        )
+                    }
+            }
+            ACTION_DISCONNECT_REMOTE -> stopClient()
+            else -> stopClient()
+        }
         // A killed client has no safe way to reconstruct its remote node,
         // credentials or transfer state from a stale Intent.
         return START_NOT_STICKY
@@ -78,31 +114,59 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
      * Starts a P2P client connection for a specific share code.
      */
     fun startClient(shareCode: String, relayUrl: String, username: String, password: String) {
+        val config = RemoteClientContract.create(shareCode, relayUrl, username, password)
+        check(NotificationManagerCompat.from(this).areNotificationsEnabled()) { "Enable notifications before remote access" }
+        stopClient(stopService = false)
+        showForegroundNotification("Connecting to remote node")
         if (client != null) {
             client?.disconnect()
         }
+        clientObservation?.cancel()
 
-        client = RemoteNodeClient(this, relayUrl, shareCode, username, password, this).also {
+        client = RemoteNodeClient(this, config.relayBaseUrl, config.nodeId, config.username, config.password, this).also {
             it.uploadListener = this
             it.connect()
             _clientFlow.value = it
+            clientObservation = scope.launch {
+                val state = combine(it.connectionStatus, it.error, it.remoteFiles, it.remotePath, it.remoteLoading) { status, error, files, path, loading ->
+                    RemoteClientSnapshot(status, error, files, path, loading, false)
+                }
+                combine(state, it.remoteLoaded) { snapshot, loaded -> snapshot.copy(loaded = loaded) }
+                    .collect { snapshot -> _remoteSnapshot.value = snapshot }
+            }
         }
 
-        showForegroundNotification("Connecting to $shareCode...")
+        showForegroundNotification("Connecting to ${config.nodeId.take(12)}...")
     }
 
     /**
      * Disconnects the current client.
      */
-    fun stopClient() {
+    fun stopClient(stopService: Boolean = true) {
+        clientObservation?.cancel()
+        remoteOperation?.cancel()
+        clientObservation = null
         client?.disconnect()
         client = null
         _clientFlow.value = null
+        _remoteSnapshot.value = RemoteClientSnapshot()
         TransferManager.interrupt(TransferSource.WEBRTC)
         fileNameMap.clear(); totalBytesMap.clear()
         _downloadProgress.value = emptyMap(); _uploadProgress.value = emptyMap()
         stopForeground(true)
         releaseWakeLock()
+        if (stopService) stopSelf()
+    }
+
+    fun refreshRemoteFiles(path: String = "") {
+        val remote = client ?: return
+        remoteOperation?.cancel()
+        remoteOperation = scope.launch {
+            runCatching { remote.listFiles(path) }
+                .onFailure { error ->
+                    _remoteSnapshot.value = _remoteSnapshot.value.copy(error = error.message ?: "Remote file listing failed")
+                }
+        }
     }
 
     fun cancelUpload(transferId: String) {
@@ -127,10 +191,15 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
     }
 
     private fun createNotification(text: String, progress: Int): Notification {
+        val open = android.app.PendingIntent.getActivity(this, 101, Intent(this, MainActivity::class.java), android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+        val stop = android.app.PendingIntent.getService(this, 101, Intent(this, P2PClientService::class.java).setAction(ACTION_DISCONNECT_REMOTE), android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Remote Vault Link")
+            .setContentTitle("Remote node access")
             .setContentText(text)
+            .setContentIntent(open)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Disconnect", stop)
+            .setOnlyAlertOnce(true)
             .setOngoing(true)
         
         if (progress in 0..100) {
@@ -282,5 +351,13 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
         stopClient()
         scope.cancel()
         super.onDestroy()
+    }
+
+    override fun onTimeout(startId: Int) { timeoutRemote() }
+    override fun onTimeout(startId: Int, fgsType: Int) { timeoutRemote() }
+
+    private fun timeoutRemote() {
+        stopClient()
+        _remoteSnapshot.value = RemoteClientSnapshot(RemoteConnectionStatus.ERROR, "Android stopped remote access at its service time limit. Reconnect from the app.")
     }
 }

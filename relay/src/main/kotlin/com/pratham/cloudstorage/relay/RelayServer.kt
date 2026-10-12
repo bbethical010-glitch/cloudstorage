@@ -54,6 +54,7 @@ import io.ktor.utils.io.readAvailable
 
 private val gson = Gson()
 private const val AGENT_NODE_ID_PATTERN = "[A-F0-9]{64}"
+private val NODE_ID_REGEX = Regex(AGENT_NODE_ID_PATTERN)
 private const val AGENT_CHALLENGE_TTL_MILLIS = 30_000L
 private const val STREAM_CHANNEL_CAPACITY = 8
 private const val STREAM_MAX_PAYLOAD_BYTES = 256 * 1024
@@ -300,8 +301,8 @@ internal fun Application.relayModule(
 
         webSocket("/signal/{shareCode}") {
             val shareCode = call.parameters["shareCode"]?.trim()?.uppercase().orEmpty()
-            if (shareCode.isBlank()) {
-                close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, "Missing shareCode"))
+            if (!NODE_ID_REGEX.matches(shareCode)) {
+                close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, "Invalid node identity"))
                 return@webSocket
             }
 
@@ -345,6 +346,10 @@ internal fun Application.relayModule(
         route("/api") {
             get("/node/{shareCode}/status") {
                 val sc = call.parameters["shareCode"]?.trim()?.uppercase() ?: ""
+                if (!NODE_ID_REGEX.matches(sc)) {
+                    call.respond(HttpStatusCode.BadRequest, mapOf("error" to "invalid_node_id"))
+                    return@get
+                }
                 val isOnline = registry.isAgentHealthy(sc)
                 // Log only on changes or if offline to avoid too much spam, but enough to debug
                 if (!isOnline) {

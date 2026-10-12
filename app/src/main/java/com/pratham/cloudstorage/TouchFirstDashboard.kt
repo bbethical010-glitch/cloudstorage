@@ -99,6 +99,7 @@ private enum class TouchTab(val label: String) {
     Home("Home"),
     Files("Files"),
     Transfers("Transfers"),
+    Remote("Remote"),
     Shared("Shared"),
     Settings("Settings")
 }
@@ -131,6 +132,10 @@ fun TouchFirstDashboard(
     onOpenNotifications: () -> Unit,
     nodeStatus: NodeStatus = if (isNodeStarting) NodeStatus.STARTING else if (isNodeRunning) NodeStatus.ACTIVE else NodeStatus.STOPPED,
     openTransfersRequest: Long = 0L,
+    remoteSnapshot: RemoteClientSnapshot = RemoteClientSnapshot(),
+    onConnectRemote: (String, String, String, String) -> Unit = { _, _, _, _ -> },
+    onDisconnectRemote: () -> Unit = {},
+    onRefreshRemoteFiles: () -> Unit = {},
 ) {
     var activeTab by rememberSaveable { mutableStateOf(TouchTab.Home) }
     var showLogs by rememberSaveable { mutableStateOf(false) }
@@ -181,6 +186,12 @@ fun TouchFirstDashboard(
                         onExit = { activeTab = TouchTab.Home }
                     )
                     TouchTab.Transfers -> NativeTransfersScreen(onExit = { activeTab = TouchTab.Home })
+                    TouchTab.Remote -> RemoteAccessScreen(
+                        snapshot = remoteSnapshot,
+                        onConnect = onConnectRemote,
+                        onDisconnect = onDisconnectRemote,
+                        onRefreshFiles = onRefreshRemoteFiles
+                    )
                     TouchTab.Shared -> SharedScreen(
                         shareCode = shareCode,
                         relayBaseUrl = relayBaseUrl,
@@ -220,6 +231,7 @@ private fun TouchBottomBar(
             TouchTab.Home to Icons.Filled.Home,
             TouchTab.Files to Icons.Filled.Folder,
             TouchTab.Transfers to Icons.Filled.Send,
+            TouchTab.Remote to Icons.Filled.Cloud,
             TouchTab.Shared to Icons.Filled.Share,
             TouchTab.Settings to Icons.Filled.Settings
         )
@@ -365,6 +377,118 @@ private fun HomeScreen(
                                     Text(event.action.name.replace("_", " "), style = MaterialTheme.typography.titleMedium)
                                     Text(event.path.takeLast(36), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemoteAccessScreen(
+    snapshot: RemoteClientSnapshot,
+    onConnect: (String, String, String, String) -> Unit,
+    onDisconnect: () -> Unit,
+    onRefreshFiles: () -> Unit,
+) {
+    var nodeId by rememberSaveable { mutableStateOf("") }
+    var relayUrl by rememberSaveable { mutableStateOf("") }
+    var username by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
+
+    val connected = snapshot.status == RemoteConnectionStatus.CONNECTED
+    val busy = snapshot.status == RemoteConnectionStatus.CONNECTING || snapshot.status == RemoteConnectionStatus.AUTHENTICATING
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        TouchCard {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Remote access", style = MaterialTheme.typography.headlineSmall)
+                Text("Connect this Android app to another Easy Storage Cloud node. The node ID is a public address; authentication still happens on the remote node.")
+                StatePill(
+                    label = snapshot.status.name,
+                    accent = when (snapshot.status) {
+                        RemoteConnectionStatus.CONNECTED -> ESCColors.PrimaryCTA
+                        RemoteConnectionStatus.ERROR -> MaterialTheme.colorScheme.errorContainer
+                        else -> ESCColors.Canvas
+                    }
+                )
+                if (!snapshot.error.isNullOrBlank()) {
+                    Banner(snapshot.error, MaterialTheme.colorScheme.errorContainer)
+                }
+                OutlinedTextField(
+                    value = nodeId,
+                    onValueChange = { nodeId = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Remote node ID (64 hex characters)") },
+                    singleLine = true,
+                    enabled = !busy && !connected
+                )
+                OutlinedTextField(
+                    value = relayUrl,
+                    onValueChange = { relayUrl = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Relay endpoint (HTTPS)") },
+                    singleLine = true,
+                    enabled = !busy && !connected
+                )
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Remote username") },
+                    singleLine = true,
+                    enabled = !busy && !connected
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Remote password") },
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    singleLine = true,
+                    enabled = !busy && !connected
+                )
+                if (connected) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = onRefreshFiles, modifier = Modifier.weight(1f)) { Text("Refresh files") }
+                        OutlinedButton(onClick = onDisconnect, modifier = Modifier.weight(1f)) { Text("Disconnect") }
+                    }
+                } else {
+                    Button(
+                        onClick = { onConnect(nodeId, relayUrl, username, password) },
+                        enabled = !busy && nodeId.isNotBlank() && relayUrl.isNotBlank() && username.isNotBlank() && password.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (busy) "Connecting…" else "Connect remote node") }
+                }
+            }
+        }
+
+        if (connected) {
+            TouchCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Remote root", style = MaterialTheme.typography.titleLarge)
+                    if (snapshot.files.isEmpty()) {
+                        Text("No files returned yet. Select Refresh files to query the authenticated remote root.")
+                    } else {
+                        snapshot.files.forEach { file ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(file.path, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Text(if (file.isDirectory) "Folder" else transferBytes(file.size), style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }

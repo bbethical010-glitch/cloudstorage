@@ -37,12 +37,16 @@ interface DownloadListener {
  */
 class RemoteNodeClient(
     private val context: Context,
-    private val relayUrl: String,
-    private val shareCode: String,
-    private val username: String,
-    private val password: String,
+    relayUrl: String,
+    shareCode: String,
+    username: String,
+    password: String,
     private val downloadListener: DownloadListener? = null
 ) {
+    private val relayUrl = RemoteClientContract.create(shareCode, relayUrl, username, password).relayBaseUrl
+    private val shareCode = normalizeNodeId(shareCode)!!
+    private val username = username.trim()
+    private var password = password
     private val gson = Gson()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -57,6 +61,12 @@ class RemoteNodeClient(
 
     private val _remoteFiles = MutableStateFlow<List<RemoteFile>>(emptyList())
     val remoteFiles = _remoteFiles.asStateFlow()
+    private val _remotePath = MutableStateFlow("")
+    val remotePath = _remotePath.asStateFlow()
+    private val _remoteLoading = MutableStateFlow(false)
+    val remoteLoading = _remoteLoading.asStateFlow()
+    private val _remoteLoaded = MutableStateFlow(false)
+    val remoteLoaded = _remoteLoaded.asStateFlow()
 
     private val _storageStats = MutableStateFlow<StorageStats?>(null)
 
@@ -78,9 +88,14 @@ class RemoteNodeClient(
     val deleteResult = _deleteResult.asStateFlow()
 
     private var peerConnection: PeerConnection? = null
-    private var dataChannel: DataChannel? = null
+    private var controlChannel: DataChannel? = null
+    private var fileChannel: DataChannel? = null
+    private var responseBoundary: RemoteRequests? = null
     private var signalingWs: HttpClient? = null
     private var signalingJob: Job? = null
+    private var connectTimeout: Job? = null
+    @Volatile private var closed = false
+    private val queuedIce = java.util.concurrent.CopyOnWriteArrayList<IceCandidate>()
 
     // Tracking pending requests and their binary streams
     private val pendingRequests = ConcurrentHashMap<String, String>() // reqId -> type ("files", "download")
@@ -137,6 +152,10 @@ class RemoteNodeClient(
             _connectionStatus.value == RemoteConnectionStatus.CONNECTED) return
 
         _connectionStatus.value = RemoteConnectionStatus.CONNECTING
+        connectTimeout = scope.launch {
+            delay(60_000)
+            if (_connectionStatus.value != RemoteConnectionStatus.CONNECTED) failConnection("Remote connection timed out. Check the node and try again.")
+        }
         
         signalingJob = scope.launch {
             try {
@@ -148,19 +167,24 @@ class RemoteNodeClient(
                 }
 
                 signalingWs?.webSocket(wsUrl) {
-                    Log.i(TAG, "Signaling WebSocket connected to $wsUrl")
-                    initPeerConnection(this)
-                    
                     for (frame in incoming) {
                         if (frame is Frame.Text) {
-                            handleSignalingMessage(frame.readText(), this)
+                            val text = frame.readText()
+                            val message = gson.fromJson(text, com.google.gson.JsonObject::class.java)
+                            if (message["type"]?.asString == "status") {
+                                if (message["agentOnline"]?.asBoolean == true && peerConnection == null) initPeerConnection(this)
+                                else if (message["agentOnline"]?.asBoolean == false) {
+                                    failConnection("Remote node is offline")
+                                    break
+                                }
+                            } else handleSignalingMessage(text, this)
                         }
                     }
                 }
+                if (!closed) failConnection("Remote signaling disconnected")
             } catch (e: Exception) {
                 if (e !is CancellationException) {
-                    Log.e(TAG, "Signaling error", e)
-                    _connectionStatus.value = RemoteConnectionStatus.ERROR
+                    failConnection("Remote signaling failed (${e.javaClass.simpleName})")
                 }
             }
         }
@@ -193,6 +217,13 @@ class RemoteNodeClient(
 
             override fun onDataChannel(dc: DataChannel) {
                 Log.i(TAG, "DataChannel received: ${dc.label()}")
+                if (dc.label() == "control") {
+                    controlChannel = dc
+                    setupControlChannel(dc)
+                } else if (dc.label() == "files") {
+                    fileChannel = dc
+                    setupFilesChannel(dc)
+                }
             }
 
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
@@ -204,8 +235,7 @@ class RemoteNodeClient(
                     }
                     PeerConnection.IceConnectionState.DISCONNECTED,
                     PeerConnection.IceConnectionState.FAILED -> {
-                        _connectionStatus.value = RemoteConnectionStatus.DISCONNECTED
-                        disconnect()
+                        scope.launch { failConnection("Remote peer disconnected") }
                     }
                     else -> {}
                 }
@@ -226,8 +256,10 @@ class RemoteNodeClient(
         })
 
         val dcInit = DataChannel.Init().apply { ordered = true }
-        dataChannel = peerConnection?.createDataChannel("files", dcInit)
-        setupDataChannel(dataChannel)
+        controlChannel = peerConnection?.createDataChannel("control", dcInit)
+        fileChannel = peerConnection?.createDataChannel("files", dcInit)
+        setupControlChannel(controlChannel)
+        setupFilesChannel(fileChannel)
 
         peerConnection?.createOffer(object : SdpObserver {
             override fun onCreateSuccess(desc: SessionDescription) {
@@ -266,7 +298,10 @@ class RemoteNodeClient(
                 "answer" -> {
                     val sdp = signal["sdp"] as? String ?: return
                     peerConnection?.setRemoteDescription(object : SdpObserver {
-                        override fun onSetSuccess() {}
+                        override fun onSetSuccess() {
+                            queuedIce.toList().forEach { peerConnection?.addIceCandidate(it) }
+                            queuedIce.clear()
+                        }
                         override fun onSetFailure(e: String) { Log.e(TAG, "Remote SDP set failure: $e") }
                         override fun onCreateSuccess(p0: SessionDescription?) {}
                         override fun onCreateFailure(p0: String?) {}
@@ -276,7 +311,9 @@ class RemoteNodeClient(
                     val candidate = signal["candidate"] as? String ?: return
                     val sdpMid = signal["sdpMid"] as? String ?: return
                     val sdpMLineIndex = (signal["sdpMLineIndex"] as? Double)?.toInt() ?: return
-                    peerConnection?.addIceCandidate(IceCandidate(sdpMid, sdpMLineIndex, candidate))
+                    val ice = IceCandidate(sdpMid, sdpMLineIndex, candidate)
+                    if (peerConnection?.remoteDescription == null) queuedIce.add(ice)
+                    else peerConnection?.addIceCandidate(ice)
                 }
             }
         } catch (e: Exception) {
@@ -284,24 +321,47 @@ class RemoteNodeClient(
         }
     }
 
-    private fun setupDataChannel(dc: DataChannel?) {
+    private fun setupControlChannel(dc: DataChannel?) {
+        if (dc != null) {
+            responseBoundary = RemoteRequests(send = { payload ->
+                !closed && dc.state() == DataChannel.State.OPEN && dc.bufferedAmount() < 1024 * 1024 &&
+                    dc.send(DataChannel.Buffer(ByteBuffer.wrap(payload.toByteArray(Charsets.UTF_8)), false))
+            })
+        }
         dc?.registerObserver(object : DataChannel.Observer {
             override fun onBufferedAmountChange(p0: Long) {}
             override fun onStateChange() {
                 val state = dc.state()
                 Log.i(TAG, "DataChannel State: $state")
                 if (state == DataChannel.State.OPEN) {
-                    // DataChannel is open — perform auth handshake before doing anything else
-                    performAuthHandshake()
+                    maybeAuthenticate()
+                } else if (state == DataChannel.State.CLOSED && !closed) {
+                    scope.launch { failConnection("Remote control channel closed") }
                 }
             }
 
             override fun onMessage(buffer: DataChannel.Buffer) {
-                if (buffer.binary) {
-                    handleBinaryPacket(buffer.data)
-                } else {
+                if (!buffer.binary) {
                     val text = Charsets.UTF_8.decode(buffer.data).toString()
-                    handleTextResponse(text)
+                    try { responseBoundary?.text(gson.fromJson(text, com.google.gson.JsonObject::class.java)) }
+                    catch (_: Exception) { scope.launch { failConnection("Malformed remote response") } }
+                }
+            }
+        })
+    }
+
+    private fun setupFilesChannel(dc: DataChannel?) {
+        dc?.registerObserver(object : DataChannel.Observer {
+            override fun onBufferedAmountChange(p0: Long) {}
+            override fun onStateChange() {
+                if (dc.state() == DataChannel.State.OPEN) maybeAuthenticate()
+                else if (dc.state() == DataChannel.State.CLOSED && !closed) scope.launch { failConnection("Remote files channel closed") }
+            }
+
+            override fun onMessage(buffer: DataChannel.Buffer) {
+                if (buffer.binary) {
+                    try { responseBoundary?.binary(buffer.data) }
+                    catch (_: Exception) { scope.launch { failConnection("Malformed remote frame") } }
                 }
             }
         })
@@ -312,63 +372,63 @@ class RemoteNodeClient(
      * On success, stores the session token and transitions to CONNECTED.
      * On failure, emits an error and transitions to ERROR.
      */
-    private fun performAuthHandshake() {
-        val dc = dataChannel ?: return
-        if (dc.state() != DataChannel.State.OPEN) return
-
+    @Synchronized private fun maybeAuthenticate() {
+        if (closed || controlChannel?.state() != DataChannel.State.OPEN || fileChannel?.state() != DataChannel.State.OPEN ||
+            _connectionStatus.value != RemoteConnectionStatus.CONNECTING) return
         _connectionStatus.value = RemoteConnectionStatus.AUTHENTICATING
         _error.value = null
-
-        val requestId = UUID.randomUUID().toString()
-        authRequestId = requestId
-        pendingRequests[requestId] = "auth"
-
-        // Build the JSON body for /api/auth/login
         val bodyJson = gson.toJson(mapOf("username" to username, "password" to password))
+        password = ""
         val bodyB64 = Base64.getEncoder().encodeToString(bodyJson.toByteArray(Charsets.UTF_8))
-
-        val msg = mapOf(
-            "type" to "req",
-            "id" to requestId,
-            "method" to "POST",
-            "path" to "/api/auth/login",
-            "headers" to mapOf("Content-Type" to "application/json"),
-            "body" to bodyB64
-        )
-
-        Log.i(TAG, "Sending auth handshake request: $requestId")
-        val buf = ByteBuffer.wrap(gson.toJson(msg).toByteArray(Charsets.UTF_8))
-        dc.send(DataChannel.Buffer(buf, false))
+        scope.launch {
+            try {
+                val response = responseBoundary!!.request("/api/auth/login", "POST", mapOf("Content-Type" to "application/json"), bodyB64)
+                check(response.status == 200) { "Remote sign-in rejected (HTTP ${response.status})" }
+                val identity = gson.fromJson(String(response.body, Charsets.UTF_8), com.google.gson.JsonObject::class.java)
+                val token = identity["token"]?.asString ?: error("Remote session missing")
+                check(token.isNotBlank() && identity["role"]?.asString in setOf("OWNER", "MANAGER", "EDITOR", "VIEWER")) { "Invalid remote identity" }
+                ensureActive()
+                if (closed) return@launch
+                sessionToken = token
+                connectTimeout?.cancel()
+                _connectionStatus.value = RemoteConnectionStatus.CONNECTED
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) { failConnection(error.message ?: "Remote authentication failed") }
+        }
     }
 
     private suspend fun requestAwait(
         path: String,
         method: String,
         type: String,
+        query: String = "",
         headers: Map<String, String> = emptyMap(),
         bodyBase64: String? = null
     ): AwaitedResponse {
-        val dc = dataChannel ?: throw java.io.IOException("Data channel is not open")
+        val dc = controlChannel ?: throw java.io.IOException("Control data channel is not open")
         if (dc.state() != DataChannel.State.OPEN) throw java.io.IOException("Data channel is not open")
-        while (dc.bufferedAmount() > 512 * 1024) {
-            delay(50)
-            if (dataChannel?.state() != DataChannel.State.OPEN) throw java.io.IOException("Connection lost during upload")
+        withTimeout(30_000) {
+            while (dc.bufferedAmount() > 512 * 1024) {
+                delay(50)
+                if (controlChannel?.state() != DataChannel.State.OPEN) throw java.io.IOException("Connection lost during upload")
+            }
         }
-        val requestId = UUID.randomUUID().toString()
-        val waiter = CompletableDeferred<AwaitedResponse>()
-        pendingResponseWaiters[requestId] = waiter
-        try {
-            sendRequest(path, method, type, headers, bodyBase64, requestId)
-            return withTimeout(120_000L) { waiter.await() }
-        } finally {
-            pendingResponseWaiters.remove(requestId)
-            pendingRequests.remove(requestId)
-        }
+        val token = sessionToken ?: throw java.io.IOException("Remote session is not authenticated")
+        val response = (responseBoundary ?: error("Remote connection unavailable")).request(path, method,
+            headers + ("Authorization" to "Bearer $token"), bodyBase64, query)
+        if (response.status in setOf(401, 410)) failConnection("Remote session expired. Reconnect to sign in.")
+        return AwaitedResponse(response.status, response.body)
     }
 
     private fun handleTextResponse(json: String) {
         try {
             val msg = gson.fromJson(json, Map::class.java) as? Map<*, *> ?: return
+            responseBoundary?.let { boundary ->
+                runCatching {
+                    val objectMessage = gson.fromJson(json, com.google.gson.JsonObject::class.java)
+                    boundary.text(objectMessage)
+                }
+            }
             val type = msg["type"] as? String ?: return
             val id = msg["id"] as? String ?: return
             val status = (msg["status"] as? Double)?.toInt() ?: 200
@@ -612,15 +672,49 @@ class RemoteNodeClient(
     /**
      * Sends a request over the DataChannel with backpressure support.
      */
+    suspend fun listFiles(path: String = ""): List<RemoteFile> {
+        val canonical = CanonicalStoragePath.parse(path)
+        _remoteFiles.value = emptyList()
+        _remoteLoaded.value = false
+        _remoteLoading.value = true
+        _error.value = null
+        try {
+            val mapped = mutableListOf<RemoteFile>()
+            var more: Boolean
+            do {
+                val query = "path=${java.net.URLEncoder.encode(canonical.relative, Charsets.UTF_8.name())}&offset=${mapped.size}&limit=${RemoteListing.PAGE_SIZE}"
+                val response = requestAwait("/api/files", "GET", "files", query = query)
+                check(response.status == 200) { "Remote listing rejected (HTTP ${response.status})" }
+                val page = RemoteListing.parse(response.body, canonical, mapped.size)
+                mapped.addAll(page.items)
+                require(mapped.size <= RemoteListing.MAX_ENTRIES && mapped.map { it.path }.distinct().size == mapped.size) { "Remote folder changed during listing; refresh" }
+                more = page.hasMore
+            } while (more)
+            currentCoroutineContext().ensureActive()
+            check(!closed)
+            _remotePath.value = canonical.relative
+            _remoteFiles.value = mapped
+            _remoteLoaded.value = true
+            return mapped
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: Exception) {
+            _error.value = error.message ?: "Remote listing failed"
+            throw error
+        } finally {
+            _remoteLoading.value = false
+        }
+    }
+
     fun sendRequest(
         path: String, 
         method: String = "GET", 
         type: String = "files", 
         headers: Map<String, String> = emptyMap(),
         bodyBase64: String? = null,
-        requestId: String = UUID.randomUUID().toString()
+        requestId: String = UUID.randomUUID().toString(),
+        query: String = ""
     ) {
-        val dc = dataChannel ?: return
+        val dc = controlChannel ?: return
         if (dc.state() != DataChannel.State.OPEN) return
 
         // 1MB backpressure limit
@@ -648,6 +742,7 @@ class RemoteNodeClient(
             "path" to path,
             "headers" to authHeaders
         )
+        if (query.isNotBlank()) msg["query"] = query
         if (bodyBase64 != null) {
             msg["body"] = bodyBase64
         }
@@ -660,12 +755,31 @@ class RemoteNodeClient(
      * Disconnects and cleans up resources.
      */
     fun disconnect() {
+        if (closed) return
+        closed = true
+        password = ""
+        sessionToken = null
         scope.coroutineContext.cancelChildren()
         signalingJob?.cancel()
         signalingWs?.close()
-        dataChannel?.unregisterObserver()
-        dataChannel?.dispose()
+        controlChannel?.unregisterObserver()
+        controlChannel?.dispose()
+        fileChannel?.unregisterObserver()
+        fileChannel?.dispose()
+        responseBoundary?.close()
+        responseBoundary = null
+        _remoteLoading.value = false
+        _remotePath.value = ""
+        _remoteFiles.value = emptyList()
+        _remoteLoaded.value = false
         peerConnection?.dispose()
+        if (peerConnection != null) factory.dispose()
+        peerConnection = null
+        controlChannel = null
+        fileChannel = null
+        queuedIce.clear()
+        _remoteLoaded.value = false
+        _p2pPingMs.value = null
         _connectionStatus.value = RemoteConnectionStatus.IDLE
         activeStreams.values.forEach { 
             try { it.close() } catch (e: Exception) {}
@@ -674,6 +788,13 @@ class RemoteNodeClient(
         streamFiles.clear()
         cancelledUploads.clear()
         Log.i(TAG, "Disconnected and cleaned up")
+    }
+
+    private fun failConnection(message: String) {
+        if (closed) return
+        disconnect()
+        _error.value = message
+        _connectionStatus.value = RemoteConnectionStatus.ERROR
     }
 
     fun cancelUpload(transferId: String) {
@@ -721,8 +842,11 @@ class RemoteNodeClient(
                 val requestHeaders = mapOf("X-Storage-Context" to storageId)
                 val initBody = gson.toJson(mapOf("version" to 1, "filename" to fileName, "targetPath" to CanonicalStoragePath.parse(targetPath).relative,
                     "totalSize" to totalSize, "totalChunks" to totalChunks, "chunkSize" to chunkSize, "sha256" to sourceHash, "fingerprint" to fingerprint))
-                val init = requestAwait("/api/uploads/v1/init", "POST", "upload_init", requestHeaders + ("Content-Type" to "application/json"),
-                    Base64.getEncoder().encodeToString(initBody.toByteArray(Charsets.UTF_8)))
+                val init = requestAwait(
+                    "/api/uploads/v1/init", "POST", "upload_init",
+                    headers = requestHeaders + ("Content-Type" to "application/json"),
+                    bodyBase64 = Base64.getEncoder().encodeToString(initBody.toByteArray(Charsets.UTF_8))
+                )
                 if (init.status !in 200..299) throw java.io.IOException("Upload initialization rejected with status ${init.status}")
                 val initBodyMap = gson.fromJson(String(init.body, Charsets.UTF_8), Map::class.java) as? Map<*, *>
                     ?: throw java.io.IOException("Upload initialization was malformed")
@@ -743,9 +867,12 @@ class RemoteNodeClient(
                         }
                         val actualBytes = buffer.copyOf(expected)
                         val chunkHash = MessageDigest.getInstance("SHA-256").digest(actualBytes).joinToString("") { "%02x".format(it) }
-                        val response = requestAwait("/api/uploads/v1/$uploadId/chunk?chunkIndex=$chunkIndex", "PUT", "upload_chunk",
-                            requestHeaders + mapOf("Content-Type" to "application/octet-stream", "X-Chunk-Sha256" to chunkHash),
-                            Base64.getEncoder().encodeToString(actualBytes))
+                        val response = requestAwait(
+                            "/api/uploads/v1/$uploadId/chunk", "PUT", "upload_chunk",
+                            query = "chunkIndex=$chunkIndex",
+                            headers = requestHeaders + mapOf("Content-Type" to "application/octet-stream", "X-Chunk-Sha256" to chunkHash),
+                            bodyBase64 = Base64.getEncoder().encodeToString(actualBytes)
+                        )
                         if (response.status !in 200..299) throw java.io.IOException("Chunk $chunkIndex outcome was unconfirmed (HTTP ${response.status})")
                         val acknowledgement = gson.fromJson(String(response.body, Charsets.UTF_8), Map::class.java) as? Map<*, *>
                         if ((acknowledgement?.get("chunkIndex") as? Double)?.toInt() != chunkIndex) throw java.io.IOException("Chunk acknowledgement was mismatched")
@@ -754,7 +881,10 @@ class RemoteNodeClient(
                     }
                 } ?: throw java.io.IOException("Source file unavailable")
 
-                val complete = requestAwait("/api/uploads/v1/$uploadId/complete", "POST", "upload_complete", requestHeaders)
+                val complete = requestAwait(
+                    "/api/uploads/v1/$uploadId/complete", "POST", "upload_complete",
+                    headers = requestHeaders
+                )
                 if (complete.status !in 200..299) throw java.io.IOException("Upload finalization was unconfirmed (HTTP ${complete.status})")
                 val proof = gson.fromJson(String(complete.body, Charsets.UTF_8), Map::class.java) as? Map<*, *>
                     ?: throw java.io.IOException("Upload final proof was malformed")

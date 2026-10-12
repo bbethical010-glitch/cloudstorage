@@ -523,7 +523,7 @@ class ServerService : Service() {
         UploadNotificationManager.updateNodeStatus(NodeStatus.STARTING)
         scope.launch {
             try {
-            val candidateServer = embeddedServer(Netty, host = "127.0.0.1", port = DEFAULT_PORT, configure = {
+            val candidateServer = embeddedServer(Netty, host = LOCAL_BIND_HOST, port = DEFAULT_PORT, configure = {
                 // Request read timeout — time to read the full request body
                 // Set to -1 to disable timeout for large archive uploads
                 requestReadTimeoutSeconds = -1

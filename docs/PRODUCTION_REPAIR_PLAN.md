@@ -132,8 +132,8 @@ Work here starts only after Categories 1 and 2 have met their acceptance gates. 
 | [ ] | S13 | 2 | Complete invitations, public links, deep links and scanner flows | DEFERRED_TESTS |
 | [ ] | S14 | 2 | Complete encrypted-vault storage, unlock and key/data lifecycle | DEFERRED_TESTS |
 | [ ] | S15 | 2 | Complete real profiles and stable workspace identity | DEFERRED_TESTS |
-| [ ] | S16 | 2 | Complete real synchronization and conflict/recovery semantics | ACTIVE |
-| [ ] | S17 | 2 | Resolve supported surfaces, native remote access and endpoint/asset contracts | PENDING |
+| [ ] | S16 | 2 | Complete real synchronization and conflict/recovery semantics | DEFERRED_TESTS |
+| [ ] | S17 | 2 | Resolve supported surfaces, native remote access and endpoint/asset contracts | ACTIVE |
 | [ ] | S18 | 2 | Make relay/TURN deployment observable, durable and capacity-bounded | PENDING |
 | [ ] | S19 | 2 | Establish reproducible CI, useful tests, type checks and dependency hygiene | PENDING |
 | [ ] | S20 | 2 | Complete permissions/privacy/SDK behavior and signed artifact readiness | PENDING |

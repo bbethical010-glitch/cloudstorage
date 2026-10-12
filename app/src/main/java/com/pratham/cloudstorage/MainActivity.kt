@@ -5,8 +5,11 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.ComponentName
 import android.content.Intent
+import android.content.ServiceConnection
 import android.content.SharedPreferences
+import android.os.IBinder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -56,6 +59,23 @@ class MainActivity : ComponentActivity() {
     private val nativeNodeStatusState = mutableStateOf(NodeStatus.STOPPED)
     private val transferOpenRequestState = mutableStateOf(0L)
     private var tunnelStatusState = mutableStateOf(TunnelStatus.Offline.name)
+    private var remoteSnapshotState = mutableStateOf(RemoteClientSnapshot())
+    private var remoteClientService: P2PClientService? = null
+
+    private val remoteServiceConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            remoteClientService = (service as? P2PClientService.LocalBinder)?.getService()
+            remoteSnapshotState.value = P2PClientService.remoteSnapshot.value
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            remoteClientService = null
+            remoteSnapshotState.value = RemoteClientSnapshot(
+                status = RemoteConnectionStatus.DISCONNECTED,
+                error = "Remote client service disconnected"
+            )
+        }
+    }
     
     private var healthCpuState = mutableStateOf("Not sampled")
     private var healthMemState = mutableStateOf("Not sampled")
@@ -145,6 +165,7 @@ class MainActivity : ComponentActivity() {
         UploadNotificationManager(this)
         DebugEventLogger.log("APP_ACTIVITY_CREATE version=${BuildConfig.VERSION_NAME} code=${BuildConfig.VERSION_CODE} restored=${savedInstanceState != null}")
         preferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        bindService(Intent(this, P2PClientService::class.java), remoteServiceConnection, Context.BIND_AUTO_CREATE)
         consumeIncomingIntent(intent)
 
         val uriStr = preferences.getString(PREF_SELECTED_URI, null)
@@ -243,7 +264,11 @@ class MainActivity : ComponentActivity() {
                     onScanDocument = { scanDocument() },
                     onScanQr = { scanQRCode() },
                     onOpenBattery = { openBatterySettings() },
-                    onOpenNotifications = { openNotificationSettings() }
+                    onOpenNotifications = { openNotificationSettings() },
+                    remoteSnapshot = remoteSnapshotState.value,
+                    onConnectRemote = { nodeId, relayUrl, username, password -> connectRemoteClient(nodeId, relayUrl, username, password) },
+                    onDisconnectRemote = { disconnectRemoteClient() },
+                    onRefreshRemoteFiles = { refreshRemoteFiles() }
                 )
                 if (ownerSetupRequiredState.value && !ownerResetConfirmationState.value) {
                     var setupUsername by remember { mutableStateOf(NodeSecurity.getStoredUsername(authPrefs).orEmpty()) }
@@ -577,6 +602,11 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                launch {
+                    P2PClientService.remoteSnapshot.collect { snapshot ->
+                        remoteSnapshotState.value = snapshot
+                    }
+                }
             }
         }
 
@@ -637,7 +667,40 @@ class MainActivity : ComponentActivity() {
         consumeIncomingIntent(intent)
     }
 
+    override fun onDestroy() {
+        runCatching { unbindService(remoteServiceConnection) }
+        remoteClientService = null
+        super.onDestroy()
+    }
+
     private fun appLinkHost(): String = BuildConfig.APP_LINK_HOST.trim().ifBlank { "invite.easystoragecloud.app" }
+
+    private fun connectRemoteClient(nodeId: String, relayUrl: String, username: String, password: String) {
+        val config = runCatching { RemoteClientContract.create(nodeId, relayUrl, username, password) }
+            .getOrElse {
+                Toast.makeText(this, it.message ?: "Remote connection details are invalid", Toast.LENGTH_LONG).show()
+                return
+            }
+        val intent = Intent(this, P2PClientService::class.java).apply {
+            action = P2PClientService.ACTION_CONNECT_REMOTE
+            putExtra(P2PClientService.EXTRA_REMOTE_NODE_ID, config.nodeId)
+            putExtra(P2PClientService.EXTRA_REMOTE_RELAY_URL, config.relayBaseUrl)
+            putExtra(P2PClientService.EXTRA_REMOTE_USERNAME, config.username)
+            putExtra(P2PClientService.EXTRA_REMOTE_PASSWORD, config.password)
+        }
+        runCatching { ContextCompat.startForegroundService(this, intent) }
+            .onFailure { Toast.makeText(this, "Could not start remote client service", Toast.LENGTH_LONG).show() }
+    }
+
+    private fun disconnectRemoteClient() {
+        remoteClientService?.stopClient()
+            ?: stopService(Intent(this, P2PClientService::class.java).setAction(P2PClientService.ACTION_DISCONNECT_REMOTE))
+    }
+
+    private fun refreshRemoteFiles() {
+        remoteClientService?.refreshRemoteFiles()
+            ?: Toast.makeText(this, "Remote client service is unavailable", Toast.LENGTH_LONG).show()
+    }
 
     private fun showJoinTarget(target: JoinLinkContract.Target) {
         pendingJoinNodeState.value = target.nodeId

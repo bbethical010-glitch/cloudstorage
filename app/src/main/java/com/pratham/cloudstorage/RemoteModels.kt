@@ -25,6 +25,47 @@ enum class RemoteConnectionStatus {
     ERROR
 }
 
+class RemoteClientConfig(
+    val nodeId: String,
+    val relayBaseUrl: String,
+    val username: String,
+    val password: String
+)
+
+object RemoteClientContract {
+    fun create(
+        nodeId: String,
+        relayBaseUrl: String,
+        username: String,
+        password: String
+    ): RemoteClientConfig {
+        val normalizedNodeId = normalizeNodeId(nodeId)
+            ?: throw IllegalArgumentException("A 64-character node identity is required")
+        val normalizedRelay = normalizeRelayBaseUrl(relayBaseUrl)
+        require(isAllowedRelayBaseUrl(normalizedRelay)) {
+            "Relay endpoint must use HTTPS, or HTTP on a local development host"
+        }
+        require(username.trim().isNotEmpty()) { "Username is required" }
+        require(password.isNotEmpty()) { "Password is required" }
+        return RemoteClientConfig(
+            nodeId = normalizedNodeId,
+            relayBaseUrl = normalizedRelay,
+            username = username.trim(),
+            password = password
+        )
+    }
+}
+
+data class RemoteClientSnapshot(
+    val status: RemoteConnectionStatus = RemoteConnectionStatus.IDLE,
+    val error: String? = null,
+    val files: List<RemoteFile> = emptyList(),
+    val currentPath: String = "",
+    val loading: Boolean = false,
+    val loaded: Boolean = false,
+    val downloads: List<CompletedDownload> = emptyList()
+)
+
 /**
  * Sort modes for file listing.
  */

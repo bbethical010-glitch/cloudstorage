@@ -21,8 +21,7 @@ const queryClient = new QueryClient();
 
 import { ActivityEvent, AppStateContext, ActivityFeedContext } from "./contexts";
 import { consoleFetch } from "./lib/apiUtils";
-
-const LOCAL_NODE_ORIGIN = "http://127.0.0.1:8080";
+import { LOCAL_NODE_ORIGIN } from "./lib/endpointContract";
 
 function localNodeApi(endpoint: string) {
   // Android loads the bundle from https://app.local.cloud. Calling the local

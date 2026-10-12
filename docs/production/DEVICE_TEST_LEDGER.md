@@ -299,6 +299,20 @@ Local implementation and exact commands are recorded in [S16 synchronization evi
 
 **Completion:** record source/destination relative paths, statuses, operation counts and independent byte hashes without recording credentials, bearer tokens or raw provider payloads. A conflict or uncertain publication remains reviewable and is never auto-overwritten or auto-deleted.
 
+## S17 — supported surfaces / endpoint and native remote access
+
+Local implementation and exact commands are recorded in [S17 supported-surface evidence](S17_SUPPORTED_SURFACES.md). Native remote protocol and endpoint contracts are locally covered; device/network and independent review acceptance remain open.
+
+| Check | ID | Required verification | Status |
+| --- | --- | --- | --- |
+| [ ] | S17-D01 | On a disposable Android target, install the matching APK, open Remote, connect to a second node over the configured relay, verify auth success/denial/timeout/reconnect, paginated listing, empty folder, nested navigation, download/upload hashes, notification stop, service timeout and process death. On the same LAN, confirm loopback is not advertised and any separately enabled LAN bind advertises only a reachable address. | DEVICE-BLOCKED |
+| [ ] | S17-D02 | In matching Chrome and relay/node versions, verify custom relay path prefixes, HTTPS enforcement, node-ID rejection, direct WebRTC and relay fallback, remote list/status/error UI, asset/protocol version agreement and no stale remote listing after disconnect. | NOT RUN |
+| [ ] | S17-D03 | Independent review of `SupportedSurfaces`, retained wrapper boundary, endpoint normalization/trust policy, node/header scoping, DataChannel protocol compatibility, request bounds/hash/timeout behavior, foreground-service lifecycle and generated asset provenance. | NOT RUN |
+
+**S17-D01 device attempt:** no Android target/AVD is available in this session. No device/network result is claimed.
+
+**Completion:** use synthetic node IDs/credentials only; record device/OS/browser/relay/source/APK identities, executed counts, endpoint URLs without credentials, transport, remote status transitions and independent file hashes. Do not record passwords, session tokens or raw remote payloads.
+
 ## S11 — native files / C2-02
 
 Local commands, artifact hashes and manual phone steps: [S11 native files evidence](S11_NATIVE_FILES.md). Version **1.15/code15**. Root/owner/grant and provider-boundary JVM tests pass; actual provider, ViewModel preference-listener, URI handoff and installed UI acceptance remain open.

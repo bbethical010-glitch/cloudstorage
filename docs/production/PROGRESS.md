@@ -4,17 +4,33 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
-- **Current implementation:** S16 synchronization implementation is active; S14/S15 target/provider/cryptographic-review acceptance remains deferred.
-- **State:** S00/S01 DONE; S02–S15 DEFERRED_TESTS; S16 ACTIVE; S17–S25 PENDING. Target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
+- **Current implementation:** S17 supported-surfaces, native-remote, endpoint-scoping and asset-contract implementation is active; S14/S15/S16 acceptance remains deferred.
+- **State:** S00/S01 DONE; S02–S16 DEFERRED_TESTS; S17 ACTIVE; S18–S25 PENDING. Target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
 - **Acting session:** [20261004_025831](../../session/20261004_025831/handoff.md).
-- **Agent / checkpoint:** omnirush main agent, `2026-10-12T18:12:00+0530`, same conversation/session; S16 is claimed for truthful synchronization semantics, while S14/S15 target/provider/cryptographic review and S16 acceptance remain open.
+- **Agent / checkpoint:** omnirush main agent, `2026-10-13T02:46:00+0530`, same conversation/session; S17 local implementation/build gate passes, while S14/S15/S16 and S17 target/network/review acceptance remains open.
 - **Baseline:** `18ecc76d`, branch `main`.
 - **Published repair commits:** S12 `ecb4417a4f38bacd7f2bd3c5ae059963de5d6f7f` plus evidence `65c81f42d39ac3f735321449ae0486b4e60ac769`, S13 implementation `22c81e13acfa59eab74d0c8975b11623afc46b2a` plus final evidence/publication records `ed76e91572d56c73c340b0728138ef7c2eb516a4` and `ca19dc2c5f3967f96827f27b8d0bf2fbc7d6517b`, S14 implementation `2a4e52c29dad858cf3d93297d7b92c6e85c88b97`, and S15 implementation `4a6cd6cb` are pushed to origin/main. Private `__agent__/` remains untracked; no APK binaries or secrets published.
 - **Product state:** NOT production-ready; C1-01/C1-02 repaired within S01's authoritative-validator scope. S02–S25 remain open.
-- **Current task / next action:** implement and verify the S16 synchronization journal/transfer boundary; preserve S14-D01/D02/D03 and S15-D01/D02/D03 procedures; do not claim production approval.
+- **Current task / next action:** trace and repair the canonical/native/desktop surface and endpoint contracts, add production regressions, then verify S17 locally; preserve S14-D01/D02/D03, S15-D01/D02/D03 and S16-D01/D02/D03 procedures; do not claim production approval.
 - **Contract:** [S06_UPLOAD_CONTRACT](S06_UPLOAD_CONTRACT.md) defines the current v1 route, proof, collision and migration boundary. It records explicit legacy containment and remaining adapter/device work; it is not a completion claim.
 
-## S16 work card — ACTIVE
+## S17 work card — ACTIVE
+
+**2026-10-12T18:40:00+0530 — claim:** user explicitly requests S17 implementation while S02–S16 deferred tests remain postponed. S17 owns C2-10 and C2-18: define the canonical Android/native/browser/relay release surfaces, make native remote access reachable or explicitly documented as unavailable, enforce endpoint and node scoping, and keep generated assets/protocol versions aligned. S18–S25 remain PENDING.
+
+- [ ] S17.1 Trace/reproduce canonical versus obsolete surfaces, native remote-client reachability, loopback/LAN advertisement and endpoint/node/header/asset contracts.
+- [ ] S17.2 Add production regressions for supported-surface declarations, endpoint normalization/scoping, native remote lifecycle and generated asset/protocol parity.
+- [ ] S17.3 Implement the supported-surface contract, reachable native remote flow and safe endpoint/LAN behavior without deleting unfamiliar wrappers.
+- [ ] S17.4 Run affected app/browser/relay/build/artifact checks and document target/network evidence; deferred target checks remain separate.
+- [ ] S17.5 Review/document compatibility, migration/rollback, unsupported-wrapper boundaries and exact handoff; DONE requires all acceptance.
+
+**2026-10-12T18:55:00+0530 — S17 reproduction/implementation checkpoint:** source tracing confirmed the native remote engine was unreachable from the canonical Compose app: `P2PClientService` had no production start/bind caller, `RemoteNodeClient` created only a `files` DataChannel while `WebRTCPeer` accepts control requests on `control`, and no public list operation consumed its response state. The local listener bound to `127.0.0.1`, while legacy local-access helpers enumerated site-local LAN addresses; QR construction forced `https://` over already-schemed custom relay values. Added endpoint/surface/remote-config regressions, a canonical surface registry, safe loopback advertisement, custom relay/node URL normalization, relay node-ID validation, dual-channel native remote request plumbing, a service action/snapshot API, and a native Remote tab with authenticated connect/list/disconnect controls. Verification is next; S17 remains ACTIVE.
+
+**2026-10-13T02:35:00+0530 — S17 protocol hardening checkpoint:** focused app tests, Android-test compilation, relay authorization tests, offline UI typecheck, S17 browser endpoint tests (2/2), embedded Vite build and canonical asset packaging pass. Added the actual paginated `/api/files` envelope parser and regressions for empty folders, malformed arrays, stale offsets, sibling paths, duplicates and continuation integrity. Native remote auth/listing now uses the bounded request boundary only after both channels are open, clears credentials/state on disconnect, enforces service notification/start/timeout behavior and preserves the existing streaming download/upload handlers. Full release artifact gate and fresh APK build remain next; S17-D01/D02/D03 remain deferred.
+
+**2026-10-13T02:46:00+0530 — S17 final local gate:** full app **270 tests/42 suites**, relay **30/4**, Chrome **98/98**, offline typecheck, embedded build, debug/test/release APK and bundle builds, Android-test compilation, debug/release lint (**101/100 warnings, 2 information, zero errors**), five-way asset parity, artifact checker and `git diff --check` pass. Fresh debug APK 1.18/code18 SHA-256 `e4bfae1fde8911450c2a9383e9e9dffe08af44461e55c260c322291387355d19`; source-set SHA-256 `456b90de3f665e7cb205605df35b82b1dd0e37f4b0eb04d5b6def49a055c08bb`. Evidence: [S17_SUPPORTED_SURFACES](S17_SUPPORTED_SURFACES.md). S17-D01/D02/D03 remain open; no production approval claim.
+
+## S16 work card — DEFERRED_TESTS
 
 **2026-10-12T18:12:00+0530 — claim:** user explicitly requests S16 implementation while S02–S15 deferred tests remain postponed. S16 owns C2-09: replace the scan-and-log synchronization stub with explicit source/destination, verified byte publication, content-hash snapshots, conflict/deletion/error semantics, idempotent retry and honest WorkManager outcomes. S17–S25 remain PENDING.
 

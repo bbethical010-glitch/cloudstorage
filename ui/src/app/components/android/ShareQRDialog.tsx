@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Button } from "../ui/button";
 import { androidBridge } from "../../bridge";
+import { buildRelayNodeUrl } from "../../lib/endpointContract";
 
 type Tab = "lan" | "relay" | "permissions";
 
@@ -38,7 +39,10 @@ export function ShareQRDialog({ open, onClose, relayBaseUrl, shareCode, lanUrl, 
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
   const relayUrl = relayBaseUrl
-    ? `https://${relayBaseUrl.replace(/^https?:\/\//, '')}/node/${shareCode}`
+    ? (() => {
+        try { return buildRelayNodeUrl(relayBaseUrl, shareCode); }
+        catch { return ""; }
+      })()
     : "";
 
   const getQRValue = () => {
