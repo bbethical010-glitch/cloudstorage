@@ -17,7 +17,7 @@ function TurnProbe({ nodeId }: { nodeId: string }) {
 Object.assign(window, {
   mountPanel(nodeId: string) { root.render(<NodesPanel nodeId={nodeId} />); },
   mountTurn(nodeId: string) { root.render(<TurnProbe nodeId={nodeId} />); },
-  mountVault() { root.render(<VaultVisualScreen />); },
+  mountVault() { root.render(<VaultVisualScreen baseUrl={location.origin} role="OWNER" onOpen={() => {}} />); },
   mountSettings(transportMode: 'P2P' | 'Relay fallback' | 'Connecting' = 'Relay fallback') {
     root.render(<SettingsScreen isNodePublic={false} canTogglePublic={false} onTogglePublic={() => {}} onLogout={() => {}} transportMode={transportMode} />);
   },

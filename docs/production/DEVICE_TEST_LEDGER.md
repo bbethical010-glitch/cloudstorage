@@ -261,6 +261,20 @@ These steps were explicitly deferred before S11; their earlier local evidence is
 | [ ] | S09-D01 | On actual phone/browser success/denial/offline paths, verify both vault entries remain unavailable without accepting a passkey/upload, security switches match enforced behavior, and no fabricated Connected/timeout/encryption claim or credential/raw payload appears. Re-run combined critical regressions on the accepted matching artifact; see [S09 evidence](S09_TRUTHFUL_UI.md). | DEFERRED_TESTS |
 | [ ] | S10-D01 | Clean/upgrade installs on minimum and API35/36 targets: check manifest/FGS declarations, notification permission/channel denial and recovery, start/stop, system user-stop/timeout, process kill, reboot, Doze and long idle. Observe actual service/network liveness, root/auth gates, resource cleanup and UI recovery; recheck current official platform/Play requirements (prior fetches timed out). See [S10 evidence](S10_ANDROID_LIFECYCLE.md). | DEFERRED_TESTS |
 
+## S14 — encrypted vault / C2-07
+
+Local implementation and exact commands are recorded in [S14 encrypted vault evidence](S14_ENCRYPTED_VAULT.md). APK target/provider and cryptographic-review acceptance remains deferred; no local build substitutes for these checks.
+
+| Check | ID | Required verification | Status |
+| --- | --- | --- | --- |
+| [ ] | S14-D01 | On a disposable API 26+ Android target with a real SAF provider, install APK 1.18, create a v1 vault, wrong-passkey/tamper-deny, lock/logout/process-death key clearing, and verify metadata survives only the same selected root. Exercise changed root, revoked grant, provider loss/full disk and interrupted metadata publication without false configured state. | DEVICE-BLOCKED |
+| [ ] | S14-D02 | In a matching browser/node/relay session, create/unlock v1 vault, list encrypted names, upload one file under 64 MiB, download/decrypt exact bytes, rename/delete using stored encrypted identity, preview text/media, and verify malformed/non-v1 names fail closed. Confirm folder/archive and unsupported resumable cases are visibly refused. | NOT RUN |
+| [ ] | S14-D03 | Cryptographic review of the v1 format, PBKDF2 parameters, AES-GCM header/AAD/nonce/tag handling, metadata persistence/atomicity, memory-only key lifetime, recovery/loss wording and migration boundary. Record reviewer, date, reviewed commit and findings; unresolved findings block S14. | NOT RUN |
+
+**S14-D01 device attempt:** `adb devices -l` and emulator enumeration remain empty in this session. `connectedDebugAndroidTest` was not rerun after the S14 code slice because no target is available; no instrumentation case is claimed.
+
+**Completion:** run the exact matching 1.18 debug/test APKs against a disposable SAF tree and browser/node. Record device/OS/provider/browser/relay identities, APK hashes, executed/non-skipped counts, metadata/status responses, plaintext/encrypted file hashes, provider failure transitions, process transitions, migration outcome and cryptographic review evidence. Existing SecureVault data must remain untouched unless a separately reviewed migration is explicitly executed.
+
 ## S11 — native files / C2-02
 
 Local commands, artifact hashes and manual phone steps: [S11 native files evidence](S11_NATIVE_FILES.md). Version **1.15/code15**. Root/owner/grant and provider-boundary JVM tests pass; actual provider, ViewModel preference-listener, URI handoff and installed UI acceptance remain open.

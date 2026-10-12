@@ -1,4 +1,5 @@
 import { browserTransportController } from './p2p/TransportController';
+import { lockVault } from './crypto';
 
 export class ApiError extends Error {
   status: number;
@@ -34,6 +35,7 @@ export async function consoleFetch(url: string, options: RequestInit = {}): Prom
 
   if (response.status === 410) {
     // Gone — force session expiry immediately
+    lockVault();
     sessionStorage.clear();
     window.dispatchEvent(new CustomEvent('session-expired'));
     return response;
@@ -46,6 +48,7 @@ export async function consoleFetch(url: string, options: RequestInit = {}): Prom
       const loginTimestamp = Number(sessionStorage.getItem('node_login_timestamp') || '0');
       const timeSinceLogin = Date.now() - loginTimestamp;
       if (timeSinceLogin > 3000) {
+        lockVault();
         sessionStorage.clear();
         window.dispatchEvent(new CustomEvent('session-expired'));
       } else {

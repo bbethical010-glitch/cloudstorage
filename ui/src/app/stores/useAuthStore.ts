@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
+import { lockVault } from '../lib/crypto';
 
 type AuthMode = 'login' | 'signup' | 'none';
 type UserRole = 'VIEWER' | 'EDITOR' | 'MANAGER' | 'OWNER';
@@ -34,6 +35,7 @@ export const useAuthStore = create<AuthState>()(
       setAuthMode: (mode) => set({ authMode: mode }, false, 'Auth/setAuthMode'),
       setUsername: (username) => set({ username }, false, 'Auth/setUsername'),
       logout: () => {
+        lockVault();
         // Clear tokens from storage
         sessionStorage.removeItem("cloud_storage_token");
         sessionStorage.removeItem("cloud_storage_android_token");

@@ -1,6 +1,7 @@
 import { useWebRTCStore } from '../../stores/useWebRTCStore';
 import type { P2PResponse } from './RelayTransport';
 import type { P2PTransport } from '../../hooks/p2pTransport';
+import { getVaultKey, decryptVaultFile } from '../crypto';
 
 export type BrowserTransportMode = 'p2p' | 'relay' | 'offline';
 
@@ -150,6 +151,19 @@ export class BrowserTransportController {
     const parsed = new URL(url.toString(), globalThis.location?.href || 'http://localhost/');
     const p2p = this.getP2PTransport();
     const isSecureVault = parsed.pathname.includes('SecureVault') || (parsed.searchParams.get('path') || '').includes('SecureVault');
+    const vaultKey = isSecureVault ? await getVaultKey() : null;
+    if (isSecureVault && !vaultKey) throw new Error('VAULT_UNAVAILABLE');
+
+    // Vault files are authenticated containers, not plaintext P2P stream
+    // chunks. Keep the current bounded v1 container on the authenticated HTTP
+    // path until a framed encrypted P2P protocol is available.
+    if (isSecureVault) {
+      const response = await this.fetch(url, { method: 'GET', headers, bypassP2P: true });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const encrypted = await response.blob();
+      onProgress(encrypted.size);
+      return decryptVaultFile(vaultKey!, encrypted);
+    }
     if (p2p?.ready && parsed.origin === globalThis.location?.origin) {
       try {
         const blob = await p2p.downloadFile(toP2PPath(parsed), fileName, onProgress, true);
@@ -159,11 +173,8 @@ export class BrowserTransportController {
       } catch {
         // Downloads are read-only and the P2P receiver is in-memory here, so a
         // failed direct transfer can safely retry over the authenticated relay.
-        if (isSecureVault) throw new Error('VAULT_UNAVAILABLE');
       }
     }
-
-    if (isSecureVault) throw new Error('VAULT_UNAVAILABLE');
 
     const response = await this.fetch(url, { method: 'GET', headers, bypassP2P: true });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -180,7 +191,7 @@ export class BrowserTransportController {
         onProgress(received);
       }
     }
-    return new Blob(chunks, { type: response.headers.get('content-type') || 'application/octet-stream' });
+    return new Blob(chunks.map(chunk => { const copy = new Uint8Array(chunk.length); copy.set(chunk); return copy.buffer; }), { type: response.headers.get('content-type') || 'application/octet-stream' });
   }
 }
 

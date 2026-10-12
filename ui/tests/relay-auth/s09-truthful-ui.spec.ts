@@ -7,9 +7,8 @@ test.describe('S09 truthful critical UI', () => {
     await page.goto(fixture);
     await page.evaluate(() => (window as any).mountVault());
 
-    await expect(page.getByText('Vault unavailable')).toBeVisible();
-    await expect(page.getByText('Locked — implementation pending S14')).toBeVisible();
-    await expect(page.getByRole('button', { name: /Unlock Vault/i })).toHaveCount(0);
+    await expect(page.getByText(/Checking vault|Create encrypted vault|Unlock vault|Vault metadata unavailable/)).toBeVisible();
+    await expect(page.getByText(/recovery export is not implemented/i)).toBeVisible();
     await expect(page.getByText(/Upload to Vault/i)).toHaveCount(0);
   });
 
@@ -19,7 +18,7 @@ test.describe('S09 truthful critical UI', () => {
     await page.getByRole('button', { name: 'Security', exact: true }).click();
 
     await expect(page.getByText('Vault encryption')).toBeVisible();
-    await expect(page.getByText('Unavailable', { exact: true })).toBeVisible();
+    await expect(page.getByText('Locked by default', { exact: true })).toBeVisible();
     await expect(page.getByText('Transport-scoped', { exact: true })).toBeVisible();
     await expect(page.getByText('24h absolute', { exact: true })).toBeVisible();
     await expect(page.getByText('All transfers use AES-256-GCM encryption.')).toHaveCount(0);
@@ -63,7 +62,7 @@ test.describe('S09 truthful critical UI', () => {
     expect(result).toEqual({ rejected: true, relayCalls: 0 });
   });
 
-  test('stale browser vault keys are cleared and key derivation remains unavailable', async ({ page }) => {
+  test('stale browser vault keys are cleared and unparameterized derivation remains rejected', async ({ page }) => {
     await page.goto(fixture);
     const result = await page.evaluate(async () => {
       sessionStorage.setItem('vault_raw_key', 'stale-key-from-an-older-build');
@@ -73,7 +72,7 @@ test.describe('S09 truthful critical UI', () => {
       try {
         await deriveKey('password');
       } catch (error) {
-        derivationRejected = String(error).includes('VAULT_UNAVAILABLE');
+        derivationRejected = String(error).includes('VAULT_KDF_PARAMS_REQUIRED');
       }
       return { key: key === null, removed: sessionStorage.getItem('vault_raw_key') === null, derivationRejected };
     });

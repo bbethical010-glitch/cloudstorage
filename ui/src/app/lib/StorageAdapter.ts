@@ -80,11 +80,9 @@ export const StorageAdapter = {
       }
       items = await Promise.all(items.map(async (item: any) => {
         item.originalName = item.name;
-        try {
-          item.name = await decryptFilename(key, item.name);
-        } catch (e) {
-          console.error("Failed to decrypt item name", e);
-        }
+        // A SecureVault listing must never display a malformed stored name as
+        // plaintext. The original encrypted name remains the lookup identity.
+        item.name = await decryptFilename(key, item.name);
         return item;
       }));
     }
@@ -115,7 +113,8 @@ export const StorageAdapter = {
     if (isSecureVault) {
       const key = await getVaultKey();
       if (!key) throw new Error("VAULT_UNAVAILABLE");
-      if (targetId) targetId = await encryptFilename(key, targetId);
+      // targetId is the exact encrypted stored name returned by listing. A
+      // fresh randomized encryption cannot locate the existing object.
     }
 
     const endpoint = `/api/delete`;
@@ -148,7 +147,8 @@ export const StorageAdapter = {
     if (isSecureVault) {
       const key = await getVaultKey();
       if (!key) throw new Error("VAULT_UNAVAILABLE");
-      if (targetId) targetId = await encryptFilename(key, targetId);
+      // Keep the existing encrypted name as the lookup identity; only the new
+      // display name receives a fresh authenticated encrypted name.
       if (targetNewName) targetNewName = await encryptFilename(key, targetNewName);
     }
 

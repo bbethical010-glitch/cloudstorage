@@ -350,7 +350,9 @@ export class RelayTransport {
       async text() { return new TextDecoder().decode(body); },
       async blob() {
         const ct = headers?.['Content-Type'] || headers?.['content-type'] || 'application/octet-stream';
-        return new Blob([body], { type: ct });
+        const copy = new Uint8Array(body.length);
+        copy.set(body);
+        return new Blob([copy.buffer], { type: ct });
       }
     };
   }

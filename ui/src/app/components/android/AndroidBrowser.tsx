@@ -30,11 +30,10 @@ import { AppStateContext } from "../../contexts";
 import { toast } from "sonner";
 import { FileDetails } from "./FileDetails";
 import { androidBridge } from "../../bridge";
-import { getVaultKey, encryptChunk } from '../../lib/crypto';
+import { getVaultKey, encryptFilename, encryptVaultFile, VAULT_MAX_SINGLE_FILE_BYTES } from '../../lib/crypto';
 import { FileNode } from "../web/console/types";
 import { FileListMobile } from "../shared/FileListMobile";
 import ResumableUploadManager from "../../lib/upload/ResumableUploadManager";
-import { sha256 } from '../../lib/offline/OfflineContext';
 
 export function formatSize(bytes: number) {
   if (bytes === 0) return "0 B";
@@ -207,17 +206,21 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
         const isVault = currentPath?.includes('SecureVault');
         const key = isVault ? await getVaultKey() : null;
         if (isVault && !key) throw new Error('Vault is locked. No plaintext upload was started.');
-        const transformationId = key ? `legacy-aesgcm-chunk-v1:${await sha256(new Blob([await crypto.subtle.exportKey('raw', key)]))}` : 'identity-v1';
+        if (isVault && file.size > VAULT_MAX_SINGLE_FILE_BYTES) throw new Error('Vault files are limited to 64 MiB in this v1 container.');
+        const uploadFile = key
+          ? new File([await encryptVaultFile(key, file)], await encryptFilename(key, file.name), { type: 'application/octet-stream', lastModified: file.lastModified })
+          : file;
+        const transformationId = key ? 'vault-aesgcm-envelope-v1' : 'identity-v1';
         const manager = new ResumableUploadManager({
           baseUrl: window.Android ? 'http://127.0.0.1:8080' : location.origin,
           getHeaders: () => ({ 'X-Node-Id': nodeIdRef.current, Authorization: `Bearer ${sessionStorage.getItem('cloud_storage_android_token') || sessionStorage.getItem('node_session_token') || ''}` }),
-          transformationId, chunkOverhead: key ? 28 : 0,
+          transformationId, chunkOverhead: 0,
           signal: preparation.signal,
           assertSourceCurrent: async () => { if (key && await getVaultKey() !== key) throw new Error('Vault key changed. Remaining chunks were stopped.'); },
         });
         setUploadProgress({ fileName: `Uploading ${file.name}...`, progress: 0, state: 'uploading' });
 
-        const controller = await manager.upload(file, currentPath || '', {
+        const controller = await manager.upload(uploadFile, currentPath || '', {
           onProgress: (percent: number) => {
             setUploadProgress((prev: any) => ({ ...(prev || {}), fileName: `Uploading ${file.name}...`, progress: percent, state: 'uploading' }));
           },
@@ -235,7 +238,7 @@ export function AndroidBrowser({ initialPath = "" }: { initialPath?: string } = 
           },
           onError: message => { setUploadProgress((prev: any) => ({ ...(prev || {}), error: message })); toast.error(message); },
           onNotice: message => toast(message),
-        }, key ? async chunk => encryptChunk(key, new Uint8Array(await chunk.arrayBuffer())) : undefined);
+        });
 
         resumableControllerRef.current = controller;
         if (fileInputRef.current) fileInputRef.current.value = "";

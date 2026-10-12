@@ -4,15 +4,27 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
-- **Current implementation:** S13 local implementation complete; target/provider acceptance deferred.
-- **State:** S00/S01 DONE; S02–S13 DEFERRED_TESTS; S14–S25 PENDING. Target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
+- **Current implementation:** S14 local encrypted-vault implementation complete; target/provider/cryptographic-review acceptance deferred.
+- **State:** S00/S01 DONE; S02–S14 DEFERRED_TESTS; S15–S25 PENDING. Target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
 - **Acting session:** [20261004_025831](../../session/20261004_025831/handoff.md).
-- **Agent / checkpoint:** omnirush main agent, `2026-10-12T05:01:00+0530`, same conversation/session; S13 local gate passed, target acceptance remains deferred.
+- **Agent / checkpoint:** omnirush main agent, `2026-10-12T16:47:38+0530`, same conversation/session; S14 local implementation/build gate passed, target/provider/cryptographic review remains deferred.
 - **Baseline:** `18ecc76d`, branch `main`.
 - **Published repair commits:** S12 `ecb4417a4f38bacd7f2bd3c5ae059963de5d6f7f` plus evidence `65c81f42d39ac3f735321449ae0486b4e60ac769`, then S13 implementation `22c81e13acfa59eab74d0c8975b11623afc46b2a` plus final evidence/publication records `ed76e91572d56c73c340b0728138ef7c2eb516a4` and `ca19dc2c5f3967f96827f27b8d0bf2fbc7d6517b`, are pushed to origin/main. Private `__agent__/` remains untracked; no APK binaries or secrets published.
 - **Product state:** NOT production-ready; C1-01/C1-02 repaired within S01's authoritative-validator scope. S02–S25 remain open.
-- **Current task / next action:** preserve S13-D01/D02/D03 target procedures and complete target/provider/live deployment acceptance when available; do not claim production approval.
+- **Current task / next action:** preserve S14-D01/D02/D03 acceptance procedures and complete target/provider/cryptographic review when available; do not claim production approval.
 - **Contract:** [S06_UPLOAD_CONTRACT](S06_UPLOAD_CONTRACT.md) defines the current v1 route, proof, collision and migration boundary. It records explicit legacy containment and remaining adapter/device work; it is not a completion claim.
+
+## S14 work card — DEFERRED_TESTS
+
+**2026-10-12T05:46:41+0530 — claim:** user explicitly requests S14 implementation while S02–S13 deferred tests remain postponed. S14 owns C2-07: define the authenticated/versioned vault envelope, per-vault KDF metadata, unlock verification, memory-only key lifetime and explicit loss/recovery semantics before any user-data migration. Existing `SecureVault` contents are not migrated or treated as encrypted by inference. S15+ remain PENDING.
+
+- [x] S14.1 Trace current vault/crypto/storage paths and review the proposed format boundary.
+- [x] S14.2 Add known-vector, wrong-key, tamper, metadata, filename and key-lifecycle regressions.
+- [x] S14.3 Implement versioned authenticated envelopes, per-vault KDF metadata, unlock verification and explicit lock/logout clearing.
+- [x] S14.4 Integrate encrypted create/list/upload/download/rename/delete and bounded preview paths; retain stored encrypted names for lookup and explicitly reject unsupported folder/resumable cases.
+- [ ] S14.5 Complete cryptographic review, target/provider acceptance, migration/recovery evidence and exact production handoff; DONE requires all acceptance.
+
+**2026-10-12T16:47:38+0530 — S14 local implementation/build gate:** added Android SAF-backed `.VaultCryptoSettings` metadata persistence with bounded reads, atomic pending publication, owner-only creation, explicit `UNCONFIGURED`/`CONFIGURED`/`LEGACY_DATA_PRESENT`/`CORRUPT` states and centralized GET/PUT authorization. Added browser create/unlock/lock UI, exact authenticated metadata handling, encrypted SecureVault name listing, stored-name rename/delete lookup, bounded 64 MiB authenticated file containers for browser/native upload, authenticated HTTP download/decrypt and text/media preview, and explicit folder/archive/resume limitation messaging. Added Node route-policy and metadata regressions; focused S14 browser **5/5**, full Chrome relay-auth **94/94**, app **243 tests/36 suites**, relay **30/4**, Android-test compilation, offline/UI typechecks, embedded build, APK 1.18/code18, debug v2 signature and artifact checks pass. S14 is DEFERRED_TESTS: device/provider behavior and cryptographic review remain open; no existing `SecureVault` data is migrated.
 
 ## S13 work card — DEFERRED_TESTS
 

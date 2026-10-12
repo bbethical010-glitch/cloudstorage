@@ -760,6 +760,12 @@ class ServerService : Service() {
                                 finish()
                             }
                         }
+                        vaultMetadataRoutes(
+                            context = this@ServerService,
+                            rootUri = rootUri,
+                            prefs = authorizationPrefs,
+                            rootAvailable = ::selectedRootAvailable,
+                        )
                         // Initialize search index manager once using the rootUri
                         val searchIndexManager = SearchIndexManager(this@ServerService, rootUri)
                         // Build initial index asynchronously

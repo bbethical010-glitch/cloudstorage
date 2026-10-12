@@ -26,6 +26,7 @@ object NodeRoutePolicy {
         "GET" to mapOf(
             "/api/status" to Rule(public = true), "/api/health" to Rule(public = true), "/api/guest/files" to Rule(public = true),
             "/api/files" to any, "/api/search" to any, "/api/storage" to any,
+            "/api/vault/metadata" to any,
             "/api/offline/context" to any, "/api/offline/inspect" to any,
             "/api/uploads/v1/context" to upload,
             "/api/file-content" to download, "/api/media/token" to download,
@@ -45,7 +46,8 @@ object NodeRoutePolicy {
             "/api/shares" to manager, "/api/sync/folders" to owner, "/api/sync/trigger" to owner,
             "/api/node/public" to owner, "/api/peers/role" to owner
         ),
-        "DELETE" to mapOf("/api/delete" to Rule(VaultPermission.DELETE), "/api/sync/folders" to owner)
+        "DELETE" to mapOf("/api/delete" to Rule(VaultPermission.DELETE), "/api/sync/folders" to owner),
+        "PUT" to mapOf("/api/vault/metadata" to owner)
     )
     fun rule(method: String, path: String): Rule? {
         val m = if (method == "HEAD") "GET" else method

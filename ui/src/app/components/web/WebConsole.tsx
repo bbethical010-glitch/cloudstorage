@@ -34,12 +34,24 @@ import { toast } from "sonner";
 import { useWebRTC } from "../../hooks/useWebRTC";
 import { useWebRTCStore } from "../../stores/useWebRTCStore";
 import { browserTransportController } from "../../lib/p2p/TransportController";
+import {
+  createVaultMetadata,
+  decryptFilename,
+  encryptFilename,
+  encryptVaultFile,
+  getVaultKey,
+  lockVault,
+  unlockVault,
+  VAULT_MAX_SINGLE_FILE_BYTES,
+  type VaultMetadata,
+} from "../../lib/crypto";
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
 interface FileEntry {
   name: string;
   path: string;
+  storedName?: string;
   isDirectory: boolean;
   size?: number;
   modifiedAt?: number;
@@ -356,11 +368,12 @@ const AuthGate: React.FC<{
 
 const FileBrowserInterface: React.FC<{
   baseUrl: string;
+  initialPath?: string;
   userInfo?: UserInfo;
   onTransferLog: (msg: string) => void;
   onActiveTransfer: (name: string, pct: number | null, transferred?: number, total?: number) => void;
-}> = ({ baseUrl, userInfo, onTransferLog, onActiveTransfer }) => {
-  const [path, setPath] = useState("/");
+}> = ({ baseUrl, initialPath = "/", userInfo, onTransferLog, onActiveTransfer }) => {
+  const [path, setPath] = useState(initialPath);
   const [files, setFiles] = useState<FileEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -420,6 +433,8 @@ const FileBrowserInterface: React.FC<{
     return `${baseUrl}/api/file-content?${params.toString()}`;
   };
 
+  const isVaultPath = (value: string) => /(^|\/)SecureVault(?:\/|$)/i.test(value);
+
   const loadFiles = useCallback(async (p: string, loadMore: boolean = false, retries: number = 3) => {
     if (isFetchingRef.current) return;
     isFetchingRef.current = true;
@@ -446,7 +461,16 @@ const FileBrowserInterface: React.FC<{
       if (!res.ok) { setError(`Failed to list files (${res.status})`); if (!loadMore) setFiles([]); }
       else {
         const data = await res.json();
-        const fileList = Array.isArray(data) ? data : (data.items || data.entries || data.files || []);
+        let fileList = Array.isArray(data) ? data : (data.items || data.entries || data.files || []);
+        if (isVaultPath(p)) {
+          const key = await getVaultKey();
+          if (!key) throw new Error("VAULT_LOCKED");
+          fileList = await Promise.all(fileList.map(async (item: FileEntry) => ({
+            ...item,
+            storedName: item.name,
+            name: await decryptFilename(key, item.name),
+          })));
+        }
         
         if (data.warning === "storage_low") {
           setStorageWarning({ percentage: data.percentage || 0, remainingBytes: data.remainingBytes || 0 });
@@ -487,7 +511,7 @@ const FileBrowserInterface: React.FC<{
     }
   }, [hasMore, loadFiles, path]);
 
-  useEffect(() => { loadFiles("/"); }, [loadFiles]);
+  useEffect(() => { loadFiles(initialPath); }, [initialPath, loadFiles]);
 
   // Listen for connection state changes from WebRTC
   useEffect(() => {
@@ -736,6 +760,10 @@ const FileBrowserInterface: React.FC<{
     const name = newFolderName.trim();
     if (!name) return;
     const fullPath = path === "/" ? `/${name}` : `${path}/${name}`;
+    const vaultPath = isVaultPath(path);
+    const key = vaultPath ? await getVaultKey() : null;
+    if (vaultPath && !key) { alert('Vault is locked. Unlock it before creating folders.'); return; }
+    const storedName = key ? await encryptFilename(key, name) : name;
     
     // Check connection status - if not connected, enqueue instead
     if (!navigator.onLine || !['connected', 'relay'].includes(connectionStatus)) {
@@ -744,7 +772,7 @@ const FileBrowserInterface: React.FC<{
         type: 'mkdir' as const,
         payload: {
           path: path === "/" ? "" : path,
-          name,
+           name: storedName,
         },
         queuedAt: Date.now(),
         status: 'PENDING' as const,
@@ -757,7 +785,7 @@ const FileBrowserInterface: React.FC<{
     try {
       const params = new URLSearchParams();
       params.append("path", path === "/" ? "" : path);
-      params.append("name", name);
+       params.append("name", storedName);
       const res = await consoleFetch(`${baseUrl}/api/mkdir`, {
         method: "POST",
         headers: { ...getHeaders(), "Content-Type": "application/x-www-form-urlencoded" },
@@ -774,6 +802,11 @@ const FileBrowserInterface: React.FC<{
 
   const handleRename = async () => {
     if (!renaming || !renameTo.trim()) return;
+    const vaultPath = isVaultPath(path);
+    const key = vaultPath ? await getVaultKey() : null;
+    if (vaultPath && !key) { alert('Vault is locked. Unlock it before renaming files.'); return; }
+    const storedOldName = renaming.storedName || renaming.name;
+    const storedNewName = key ? await encryptFilename(key, renameTo.trim()) : renameTo.trim();
     
     // Check connection status - if not connected, enqueue instead
     if (!navigator.onLine || !['connected', 'relay'].includes(connectionStatus)) {
@@ -782,8 +815,8 @@ const FileBrowserInterface: React.FC<{
         type: 'rename' as const,
         payload: {
           path: path === "/" ? "" : path,
-          oldName: renaming.name,
-          newName: renameTo.trim(),
+          oldName: storedOldName,
+          newName: storedNewName,
         },
         queuedAt: Date.now(),
         status: 'PENDING' as const,
@@ -796,8 +829,8 @@ const FileBrowserInterface: React.FC<{
     try {
       const params = new URLSearchParams();
       params.append("path", path === "/" ? "" : path);
-      params.append("oldName", renaming.name);
-      params.append("newName", renameTo.trim());
+      params.append("oldName", storedOldName);
+      params.append("newName", storedNewName);
       const res = await consoleFetch(`${baseUrl}/api/rename`, {
         method: "POST",
         headers: { ...getHeaders(), "Content-Type": "application/x-www-form-urlencoded" },
@@ -820,9 +853,18 @@ const FileBrowserInterface: React.FC<{
     const selectedFiles = Array.from(fs);
     const isFolderUpload = selectedFiles.some((file) => getWebkitRelativePath(file).length > 0);
     const displayName = getUploadDisplayName(selectedFiles, isFolderUpload);
+    const vaultPath = isVaultPath(path);
+    const vaultKey = vaultPath ? await getVaultKey() : null;
+    if (vaultPath && !vaultKey) { toast.error('Vault is locked. Unlock it before uploading.'); e.target.value = ""; return; }
+    if (vaultPath && (selectedFiles.length !== 1 || isFolderUpload)) {
+      toast.error('Vault uploads support one file at a time; folder/archive resume is not available.'); e.target.value = ""; return;
+    }
+    if (vaultPath && selectedFiles[0].size > VAULT_MAX_SINGLE_FILE_BYTES) {
+      toast.error('Vault files are limited to 64 MiB in this v1 container.'); e.target.value = ""; return;
+    }
 
     // Check connection status - if not connected, enqueue instead
-    if (!navigator.onLine || !['connected', 'relay'].includes(connectionStatus)) {
+    if (!vaultPath && (!navigator.onLine || !['connected', 'relay'].includes(connectionStatus))) {
       const action = {
         id: crypto.randomUUID(),
         type: 'upload' as const,
@@ -843,7 +885,7 @@ const FileBrowserInterface: React.FC<{
     setError("");
     setUploadName(displayName);
     setUploadPct(0);
-    setUploadBytes({ transferred: 0, total: selectedFiles.reduce((sum, file) => sum + file.size, 0) });
+    setUploadBytes({ transferred: 0, total: selectedFiles.reduce((sum, file) => sum + file.size, 0) + (vaultPath ? 34 : 0) });
 
     try {
       if (isFolderUpload) {
@@ -852,8 +894,11 @@ const FileBrowserInterface: React.FC<{
         setUploadBytes({ transferred: 0, total: selectedFiles.reduce((sum, file) => sum + file.size, 0) });
       }
 
+      const uploadFiles = vaultPath
+        ? [new File([await encryptVaultFile(vaultKey!, selectedFiles[0])], await encryptFilename(vaultKey!, selectedFiles[0].name), { type: 'application/octet-stream', lastModified: selectedFiles[0].lastModified })]
+        : selectedFiles;
       await uploadManager.enqueue(
-        selectedFiles,
+        uploadFiles,
         path,
         sessionStorage.getItem(SESSION_KEY),
         baseUrl,
@@ -870,11 +915,11 @@ const FileBrowserInterface: React.FC<{
             setUploadPct(pct);
             setUploadBytes({ transferred: sent, total });
           },
-          onComplete: () => {
+           onComplete: () => {
             setUploadPct(null);
             setUploadBytes(null);
             setUploadName("");
-            onTransferLog(`Uploaded: ${displayName}`);
+             onTransferLog(vaultPath ? `Uploaded encrypted: ${displayName}` : `Uploaded: ${displayName}`);
             loadFiles(path);
           },
           onError: (uploadError) => {
@@ -912,11 +957,26 @@ const FileBrowserInterface: React.FC<{
       }
     } catch(e) {}
     const url = buildFileUrl(file, false, mediaToken);
-    setPreviewUrl(url);
-    setPreviewDownloadUrl(buildFileUrl(file, true, mediaToken));
     setPreviewName(file.name);
     const ext = file.name.split('.').pop()?.toLowerCase() || '';
     const isTextPreview = ["js", "ts", "tsx", "jsx", "py", "java", "kt", "go", "rs", "c", "cpp", "h", "css", "scss", "html", "htm", "xml", "json", "yaml", "yml", "toml", "md", "txt", "log"].includes(ext);
+    if (isVaultPath(path)) {
+      const key = await getVaultKey();
+      if (!key) { setError('Vault is locked. Unlock it before previewing files.'); return; }
+      setPreviewLoading(true);
+      try {
+        const blob = await browserTransportController.downloadFile(url, file.name, () => {}, getHeaders());
+        const objectUrl = URL.createObjectURL(blob);
+        setPreviewUrl(objectUrl);
+        setPreviewDownloadUrl(objectUrl);
+        setPreviewText(isTextPreview ? await blob.text() : '');
+      } finally {
+        setPreviewLoading(false);
+      }
+      return;
+    }
+    setPreviewUrl(url);
+    setPreviewDownloadUrl(buildFileUrl(file, true, mediaToken));
     if (isTextPreview) {
       setPreviewLoading(true);
       try {
@@ -1773,7 +1833,7 @@ const ActivityScreen: React.FC<{ baseUrl: string; canView: boolean; getHeaders: 
   </div>
 );
 
-export const VaultVisualScreen: React.FC = () => (
+const VaultUnavailableScreen: React.FC = () => (
   <div>
     <SectionHeader title="Vault" eyebrow="Encrypted storage" />
     <div className="esc-card-dark min-h-[480px] grid place-items-center text-center">
@@ -1787,6 +1847,69 @@ export const VaultVisualScreen: React.FC = () => (
     </div>
   </div>
 );
+
+export const VaultVisualScreen: React.FC<{ baseUrl: string; role: string; onOpen: () => void }> = ({ baseUrl, role, onOpen }) => {
+  const [status, setStatus] = React.useState<'loading' | 'unconfigured' | 'configured' | 'legacy' | 'corrupt' | 'unlocked'>('loading');
+  const [metadata, setMetadata] = React.useState<VaultMetadata | null>(null);
+  const [password, setPassword] = React.useState('');
+  const [error, setError] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+
+  const loadMetadata = React.useCallback(async () => {
+    setStatus('loading'); setError('');
+    try {
+      const response = await consoleFetch(`${baseUrl}/api/vault/metadata`, { headers: getHeaders() });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) { setStatus('corrupt'); setError(body.error || `Vault metadata unavailable (HTTP ${response.status}).`); return; }
+      if (body.status === 'UNCONFIGURED') { setStatus('unconfigured'); setMetadata(null); return; }
+      if (body.status === 'LEGACY_DATA_PRESENT') { setStatus('legacy'); setMetadata(null); return; }
+      if (body.status !== 'CONFIGURED' || !body.metadata) { setStatus('corrupt'); setError('The host returned an invalid vault metadata response.'); return; }
+      setMetadata(body.metadata as VaultMetadata); setStatus('configured');
+    } catch (failure) { setStatus('corrupt'); setError(failure instanceof Error ? failure.message : 'Cannot reach the vault metadata endpoint.'); }
+  }, [baseUrl]);
+
+  React.useEffect(() => { void loadMetadata(); }, [loadMetadata]);
+
+  const create = async () => {
+    setBusy(true); setError('');
+    try {
+      const created = await createVaultMetadata(password);
+      const response = await consoleFetch(`${baseUrl}/api/vault/metadata`, { method: 'PUT', headers: { ...getHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(created.metadata) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) { lockVault(); setError(body.error === 'VAULT_MIGRATION_REQUIRED' ? 'Existing vault data requires an explicit migration before encryption can be enabled.' : body.error || `Vault setup failed (HTTP ${response.status}).`); return; }
+      setMetadata(created.metadata); setStatus('unlocked'); setPassword('');
+    } catch (failure) { lockVault(); setError(failure instanceof Error ? failure.message : 'Vault setup failed.'); }
+    finally { setBusy(false); }
+  };
+
+  const unlock = async () => {
+    if (!metadata) return;
+    setBusy(true); setError('');
+    try { await unlockVault(password, metadata); setStatus('unlocked'); setPassword(''); }
+    catch { lockVault(); setStatus('configured'); setError('Vault unlock failed. The passkey or authenticated metadata is invalid.'); }
+    finally { setBusy(false); }
+  };
+
+  const card = (title: string, message: string, action?: React.ReactNode) => (
+    <div className="esc-card-dark min-h-[480px] grid place-items-center text-center"><div className="max-w-xl">
+      <div className="mx-auto mb-8 grid h-24 w-24 place-items-center rounded-full bg-[var(--esc-primary)] text-4xl">🔒</div>
+      <h2 className="mb-4" style={{ fontFamily: 'var(--font-display)', fontSize: '48px', lineHeight: 1, color: 'var(--esc-canvas)' }}>{title}</h2>
+      <p className="mb-6 text-lg" style={{ color: 'var(--esc-divider)' }}>{message}</p>
+      {error && <p role="alert" className="mb-5 text-sm text-red-300">{error}</p>}
+      {action}
+    </div></div>
+  );
+
+  let body: React.ReactNode;
+  if (status === 'loading') body = card('Checking vault', 'Reading authenticated vault metadata from this node.');
+  else if (status === 'legacy') body = card('Migration required', 'Existing SecureVault data was found without v1 metadata. It remains untouched and cannot be treated as encrypted by inference.', <button className="esc-btn-ghost" onClick={() => void loadMetadata()}>Refresh status</button>);
+  else if (status === 'corrupt') body = card('Vault metadata unavailable', 'Authenticated metadata is missing, corrupt, or the host is unavailable. No encrypted operation is enabled.', <button className="esc-btn-ghost" onClick={() => void loadMetadata()}>Retry</button>);
+  else if (status === 'unconfigured') body = card('Create encrypted vault', 'Choose a passkey of at least 12 characters. The passkey is never sent to or stored by the node.', <div className="mx-auto grid max-w-sm gap-3 text-left"><input aria-label="Vault passkey" type="password" className="esc-input" value={password} onChange={event => setPassword(event.target.value)} disabled={busy} placeholder="At least 12 characters" /><button className="esc-btn-primary w-full" disabled={busy} onClick={() => void create()}>{busy ? 'Creating…' : 'Create vault'}</button></div>);
+  else if (status === 'configured') body = card('Unlock vault', 'Files are stored as authenticated encrypted containers. Unlocking keeps the derived key in memory only.', <div className="mx-auto grid max-w-sm gap-3 text-left"><input aria-label="Vault passkey" type="password" className="esc-input" value={password} onChange={event => setPassword(event.target.value)} disabled={busy} placeholder="Vault passkey" /><button className="esc-btn-primary w-full" disabled={busy} onClick={() => void unlock()}>{busy ? 'Unlocking…' : 'Unlock vault'}</button></div>);
+  else body = card('Vault unlocked', `The v1 authenticated vault key is active in memory for ${role}. Existing encrypted names remain stable lookup identities.`, <div className="flex justify-center gap-3"><button className="esc-btn-primary" onClick={onOpen}>Open encrypted files</button><button className="esc-btn-ghost" onClick={() => { lockVault(); setStatus('configured'); }}>Lock vault</button></div>);
+
+  return <div><SectionHeader title="Vault" eyebrow="Encrypted storage"><span className={`esc-badge ${status === 'unlocked' ? 'success' : 'neutral'}`}>{status === 'unlocked' ? 'Unlocked' : 'Locked'}</span></SectionHeader>{body}<p className="mt-4 text-sm text-[var(--esc-muted)]">v1 format · PBKDF2-HMAC-SHA-256 · AES-256-GCM · 64 MiB single-file container limit · recovery export is not implemented.</p></div>;
+};
 
 const ProfilesScreen: React.FC<{ canCreate: boolean; role: string }> = ({ canCreate, role }) => {
   const roles = ['OWNER', 'MANAGER', 'EDITOR', 'VIEWER'];
@@ -1839,7 +1962,7 @@ export const SettingsScreen: React.FC<{ isNodePublic: boolean; canTogglePublic: 
       case 'Security': return (
         <>
           <h3 className="esc-section-heading mb-6">Security</h3>
-          <SettingsRow title="Vault encryption" description="The encrypted-vault format and key lifecycle are unavailable until S14." action={<span className="esc-badge neutral">Unavailable</span>} />
+          <SettingsRow title="Vault encryption" description="Versioned AES-256-GCM vault is available from the Vault section; files remain locked until explicitly unlocked." action={<span className="esc-badge neutral">Locked by default</span>} />
           <SettingsRow title="Transfer protection" description="Protection depends on the active HTTPS, relay or WebRTC transport path; no blanket end-to-end claim is made." action={<span className="esc-badge neutral">Transport-scoped</span>} />
           <SettingsRow title="Session lifetime" description="Authenticated sessions use the node's absolute session policy." tooltip="The current node contract uses a 24-hour absolute session lifetime; inactivity timeout is not guaranteed." action={<span className="esc-mono text-sm">24h absolute</span>} />
         </>
@@ -1999,6 +2122,7 @@ const WebConsoleMain: React.FC<{
   const storageKnown = typeof used === 'number' && typeof total === 'number' && total > 0;
 
   const [activeSection, setActiveSection] = useState<ConsoleSection>('Dashboard');
+  const [vaultFilesPath, setVaultFilesPath] = useState('/');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const role = perms.role;
@@ -2009,11 +2133,11 @@ const WebConsoleMain: React.FC<{
   const content = (() => {
     switch (activeSection) {
       case 'Dashboard': return <DashboardScreen storage={storage} usedPct={usedPct} activeTransferName={activeTransferName} activeTransferPct={activeTransferPct} transportMode={transportMode} />;
-      case 'Files': return <FileBrowserInterface key={`${nodeId}:${getToken()}`} baseUrl={baseUrl} userInfo={userInfo} onTransferLog={addTransferLog} onActiveTransfer={handleActiveTransfer} />;
+      case 'Files': return <FileBrowserInterface key={`${nodeId}:${getToken()}:${vaultFilesPath}`} initialPath={vaultFilesPath} baseUrl={baseUrl} userInfo={userInfo} onTransferLog={addTransferLog} onActiveTransfer={handleActiveTransfer} />;
       case 'Transfers': return <TransfersScreen activeTransferName={activeTransferName} activeTransferPct={activeTransferPct} logs={transferLog} />;
       case 'Shared': return <SharedScreen baseUrl={baseUrl} nodeId={nodeId} canManage={perms.canViewSharedLinks} getHeaders={getHeaders} role={role} />;
       case 'Activity': return <ActivityScreen baseUrl={baseUrl} canView={perms.canViewActivityFeed} getHeaders={getHeaders} role={role} />;
-      case 'Vault': return <VaultVisualScreen />;
+      case 'Vault': return <VaultVisualScreen baseUrl={baseUrl} role={role} onOpen={() => { setVaultFilesPath('SecureVault'); setActiveSection('Files'); }} />;
       case 'Profiles': return <ProfilesScreen canCreate={perms.canCreateProfile} role={role} />;
       case 'Settings': return <SettingsScreen isNodePublic={isNodePublic} canTogglePublic={perms.canTogglePublic} onTogglePublic={toggleNodePublic} onLogout={handleLogout} transportMode={transportMode} />;
       default: return null;

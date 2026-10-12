@@ -4,7 +4,7 @@
  */
 
 import { uuidToBytes, bytesToUuid } from '../lib/p2p/uuidUtils';
-import { encryptChunk, decryptChunk, getVaultKey, encryptFilename } from '../lib/crypto';
+import { encryptChunk, decryptChunk, getVaultKey, getVaultKeyId, encryptFilename } from '../lib/crypto';
 import { assertVersionedUploadPath } from '../lib/upload/uploadContract';
 import { sha256 as nobleSha256 } from '@noble/hashes/sha2.js';
 
@@ -16,6 +16,12 @@ let currentChunkSize = DEFAULT_CHUNK_SIZE;
 const MIN_CHUNK_SIZE = 8 * 1024;   // 8 KB min
 const MAX_CHUNK_SIZE = isSafari ? 16348 : 65536;
 const MAX_STREAM_RESPONSE_BYTES = 50 * 1024 * 1024;
+
+function ownedBytes(value: Uint8Array): Uint8Array<ArrayBuffer> {
+  const copy = new Uint8Array(value.length);
+  copy.set(value);
+  return copy;
+}
 
 // Binary Protocol Message Types (used for Uploads)
 const MSG_TYPE_DATA = 0;
@@ -146,7 +152,7 @@ export class P2PFileReceiver {
         }
         this.onComplete();
       } else {
-        const blob = new Blob(this.chunks, { type: 'application/octet-stream' });
+        const blob = new Blob(this.chunks.map(ownedBytes).map(value => value.buffer), { type: 'application/octet-stream' });
         this.chunks = []; // free memory immediately
         
         if (receivedSha256) {
@@ -335,7 +341,7 @@ export class P2PTransport {
     }
 
     if (this.filesDc.readyState === 'open') {
-      this.filesDc.send(data);
+      this.filesDc.send(ownedBytes(data).buffer);
     } else {
       throw new Error('DataChannel closed before send');
     }
@@ -457,7 +463,7 @@ export class P2PTransport {
                 if (isSecureVault) {
                   const key = await getVaultKey();
                   if (!key) throw new Error('VAULT_UNAVAILABLE');
-                  chunkSlice = await encryptChunk(key, chunkSlice);
+                  chunkSlice = ownedBytes(await encryptChunk(key, chunkSlice));
                 }
                 
                 const packet = new Uint8Array(16 + 1 + 4 + chunkSlice.length);
@@ -816,7 +822,7 @@ function createP2PResponse(status: number, headers: any, body: Uint8Array | Uint
     async text() { return new TextDecoder().decode(getFlattened()); },
     async blob() {
       const ct = headers['Content-Type'] || headers['content-type'] || 'application/octet-stream';
-      return new Blob(Array.isArray(body) ? body : [body], { type: ct });
+      return new Blob(Array.isArray(body) ? body.map(ownedBytes).map(value => value.buffer) : [ownedBytes(body).buffer], { type: ct });
     },
   };
 }

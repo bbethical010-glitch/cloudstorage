@@ -4,7 +4,7 @@
 - Repo: `/Users/prathampandey/Desktop/AndroidCloudStorageApp`
 - Branch / baseline: `main` / `18ecc76d`
 - Started: `2026-10-04T02:58:31+0530`
-- Updated: `2026-10-12T05:28:27+0530`; S13 local implementation/evidence complete, target/deployment checks deferred. S12 implementation/evidence published as `ecb4417a` and `65c81f42`; S02–S13 DEFERRED_TESTS, S14+ PENDING. Same conversation/session, main agent; S13 APK/build/push authorized after local gate.
+- Updated: `2026-10-12T16:47:38+0530`; S14 local implementation/evidence/build complete, S02–S14 target/provider/cryptographic-review checks deferred. S14 APK/Git publication is authorized and pending final diff review. Same conversation/session, main agent.
 
 ## Goal
 
@@ -12,9 +12,9 @@ Repair the project for production without the former one-month deadline. Categor
 
 ## Current subtask
 
-**2026-10-12T05:30:44+0530 final S13 local/publication checkpoint:** fixed the outer invite gate, public POST redemption/session isolation, v1 node-bound URLs, fail-closed node/root-bound durable share persistence, public folder ZIP archive, Android VIEW intent/QR validation/confirmation and share-management validation. Full local verification is recorded in `docs/production/S13_INVITATIONS_LINKS.md`; reviewed source/tests/assets were pushed as `22c81e13acfa59eab74d0c8975b11623afc46b2a`, final evidence/status records as `ed76e91572d56c73c340b0728138ef7c2eb516a4` and `ca19dc2c5f3967f96827f27b8d0bf2fbc7d6517b`, and local HEAD matches origin/main. S13 is DEFERRED_TESTS pending S13-D01/D02/D03. APKs/build outputs/private `__agent__/` were not published. Next exact action: execute the ledger target/provider/live deployment procedures when the required environment is available.
+**2026-10-12T16:47:38+0530 S14 local implementation/build checkpoint:** implemented the Android metadata endpoint and SAF persistence/migration gate, browser/native encrypted file integration, locked-by-default Vault UI, secure download/preview, stored-name lookup, and policy regressions. Local app/relay/browser/build/artifact gates pass; APK 1.18/code18 debug hash is `c7f133a536887d456c69073923167b63b46d46bab9b57829cc6f91e4668b65f5`. S14 remains DEFERRED_TESTS pending device/provider/cryptographic review; next exact action is final diff review, commit and push.
 
-**Current S13:** trace and repair invitation/public-share/deep-link/QR contract parity across `ui/`, Android `MainActivity`, `ServerService`/share routes and relay-visible URLs. Implement one versioned, node-routable contract with fail-closed malformed/expired/revoked/limited handling, durable restart semantics and fresh/reused intent handling. Add production tests before edits. S13 publication is authorized after local APK gate; S14 remains unclaimed.
+**Historical S13 scope:** traced and repaired invitation/public-share/deep-link/QR contract parity across `ui/`, Android `MainActivity`, `ServerService`/share routes and relay-visible URLs. S13 implementation/evidence is published; S13-D01/D02/D03 remain deferred. S14 now owns the active encrypted-vault implementation.
 
 **Current S12:** trace native node/transfer state producers/consumers and notifications, then reproduce premature byte-count completion, missing terminal failures/cancellation and process-recovery gaps. Claim recorded before code edits. S11 publication complete; APK 1.15 identity/evidence preserved. Next files: `TransferManager.kt`, `UploadNotificationManager.kt`, `MainActivity.kt`, `ServerService.kt`, verified upload routes/store, `WebRTCPeer.kt`, `P2PClientService.kt` and current transfer UI.
 
@@ -39,7 +39,7 @@ S05 C1-08 local implementation/regressions/build/review verified; **DEFERRED_TES
 - Runtime/client fixes and durable regression support are now present; prior workflow documentation is preserved.
 - Original audit report and old launch plan were already uncommitted when this task started; they belong to this conversation and have been preserved/updated intentionally.
 - Master authority: `docs/PRODUCTION_REPAIR_PLAN.md`; detail/evidence: `docs/production/PROGRESS.md`.
-- S00/S01 DONE; S02–S13 DEFERRED_TESTS; S14–S25 PENDING.
+- S00/S01 DONE; S02–S14 DEFERRED_TESTS; S15–S25 PENDING.
 
 ## Plan
 

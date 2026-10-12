@@ -1,6 +1,6 @@
 # Production Repair Plan — Single Source of Truth
 
-Updated: 2026-10-11. Baseline audited: `18ecc76d`. **There is no calendar deadline.**
+Updated: 2026-10-12. Baseline audited: `18ecc76d`. **There is no calendar deadline.**
 
 ## Start here
 
@@ -11,7 +11,7 @@ Updated: 2026-10-11. Baseline audited: `18ecc76d`. **There is no calendar deadli
 
 The [codebase report](../CODEBASE_REPORT.md) holds the original evidence and architecture. It is a dated baseline, not a live task board. The [old launch plan](PLAY_STORE_LAUNCH_PLAN.md) is superseded. This plan governs production remediation across future sessions and agents.
 
-**Completion now:** S00/S01 DONE; S02–S13 DEFERRED_TESTS with local S13 implementation/evidence in [S13_INVITATIONS_LINKS](production/S13_INVITATIONS_LINKS.md); S12 implementation/evidence is published as `ecb4417a`; S14–S25 PENDING. S11–S13 target/provider acceptance remains open. Deferred status is not production approval. S13 owns invitation, public-link, deep-link and scanner contracts.
+**Completion now:** S00/S01 DONE; S02–S14 DEFERRED_TESTS with local S14 implementation/evidence in [S14_ENCRYPTED_VAULT](production/S14_ENCRYPTED_VAULT.md); S12/S13 implementation/evidence is published and S14 source/APK publication is recorded after the local gate; S15–S25 PENDING. S11–S14 target/provider/cryptographic-review acceptance remains open. Deferred status is not production approval.
 
 ## Non-negotiable execution rules
 
@@ -130,7 +130,7 @@ Work here starts only after Categories 1 and 2 have met their acceptance gates. 
 | [ ] | S11 | 2 | Complete native file browsing and management | DEFERRED_TESTS |
 | [ ] | S12 | 2 | Wire accurate native node/transfer state and recovery | DEFERRED_TESTS |
 | [ ] | S13 | 2 | Complete invitations, public links, deep links and scanner flows | DEFERRED_TESTS |
-| [ ] | S14 | 2 | Complete encrypted-vault storage, unlock and key/data lifecycle | PENDING |
+| [ ] | S14 | 2 | Complete encrypted-vault storage, unlock and key/data lifecycle | DEFERRED_TESTS |
 | [ ] | S15 | 2 | Complete real profiles and stable workspace identity | PENDING |
 | [ ] | S16 | 2 | Complete real synchronization and conflict/recovery semantics | PENDING |
 | [ ] | S17 | 2 | Resolve supported surfaces, native remote access and endpoint/asset contracts | PENDING |

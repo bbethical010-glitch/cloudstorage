@@ -558,3 +558,17 @@
 ## Final pointer correction
 
 - Corrected the final S13 evidence pointers so the implementation commit, evidence record commits and target/deployment deferrals are explicitly distinguished.
+
+## 2026-10-12T05:55:13+0530 — S14 initial contract implementation
+
+- User explicitly authorized starting S14 while deferred tests remain postponed. S14 claimed ACTIVE for C2-07; no commit or push was authorized.
+- Traced disabled browser crypto, SecureVault callers, P2P/resumable transformations, logout/session-expiry clearing and randomized encrypted-name operations. Added `docs/production/S14_ENCRYPTED_VAULT.md` with the v1 proposed format and no-migration boundary.
+- Implemented authenticated `ESCV` v1 envelopes with PBKDF2-HMAC-SHA-256 metadata, non-extractable AES-256-GCM key derivation, encrypted unlock verifier, explicit lock/logout/pagehide clearing, legacy raw-key removal, `.vault1` names and stable non-secret transformation identity. Stored encrypted IDs are now reused for rename/delete lookup.
+- Verification PASS: S14 focused browser **5/5**, full Chrome relay-auth **94/94**, app **241/35**, relay **30/4**, offline/crypto typechecks, embedded build, debug/release APK asset parity, artifact/link/status checks and `git diff --check`. S14 remains open for metadata persistence, migration, encrypted storage integration, recovery/export, preview/resume and cryptographic review.
+
+## 2026-10-12T07:15:00+0530 — S14 local implementation gate
+
+- Added `VaultMetadataContract`, Android SAF-backed `VaultMetadataRoutes`, exact node authorization for GET browse/PUT owner metadata, bounded metadata reads, atomic pending publication and legacy-data detection. Existing SecureVault content is never silently adopted.
+- Added browser Vault create/unlock/lock UI, authenticated metadata exchange, encrypted SecureVault listing/names, stored encrypted-name rename/delete lookup, bounded 64 MiB authenticated file containers for browser/native uploads, relay HTTP decrypting downloads and previews, and explicit one-file/no-folder-resume limits.
+- Fixed strict TypeScript ArrayBuffer ownership at P2P/Blob boundaries exposed by the new encrypted download path. Added policy and metadata contract regressions.
+- Local verification: focused S14 **5/5**, full Chrome **94/94**, app **243/36**, relay **30/4**, Android-test compile, offline/UI typechecks, embedded build, full APK 1.18/debug v2 signature, lint, screenshots and artifact/status checks pass. Debug APK SHA-256 `c7f133a536887d456c69073923167b63b46d46bab9b57829cc6f91e4668b65f5`. S14 is DEFERRED_TESTS pending device/provider/cryptographic review. APK/source publication is next.
