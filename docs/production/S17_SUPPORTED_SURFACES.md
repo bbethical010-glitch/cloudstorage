@@ -58,23 +58,23 @@ cd ui && PLAYWRIGHT_CHANNEL=chrome npm run typecheck:offline && PLAYWRIGHT_CHANN
   PASS; offline typecheck and Chrome 98/98
 
 python3 session/20261004_025831/verify_s04_artifacts.py
-  PASS; app 270/42 suites, relay 30/4, lint with zero errors, five embedded assets, 37 documents/151 links and ordered status invariants
+  PASS; app 270/42 suites, relay 30/4, lint with zero errors, five embedded assets, 37 documents/152 links and ordered status invariants
 
 git diff --check
   PASS
 ```
 
-Fresh local artifacts:
+Exact-commit local artifacts (source revision `6a1ddfbef6f2eac587671ebc17a45782249dd3ee`):
 
 ```text
 version: 1.18 / code18
 debug APK: app/build/outputs/apk/debug/app-debug.apk
-debug APK SHA-256: e4bfae1fde8911450c2a9383e9e9dffe08af44461e55c260c322291387355d19
+debug APK SHA-256: d36ba007b56a451aeaf733579783e0806053d98fa796420f811bcfc852c7233c
 debug APK size: 74336877 bytes
 test APK SHA-256: 0a2aeafdce11170cd773aecc4623563587960f5da313c0fa8493359c2f9c5963
-release unsigned APK SHA-256: 8423ab11cfdfad22a77e3a5d8402ac79d3ba5a67860433a92414972e821e829f
+release unsigned APK SHA-256: 03e81e05ee3a50818e104d1b7d75916f371b4ea843734dda9096f40ffcf914f1
 relay JAR SHA-256: df4217ef34c1620ca62a41f569ea6b168e16fca4825f5bba655c3cb6d742991b
-source-set SHA-256: 456b90de3f665e7cb205605df35b82b1dd0e37f4b0eb04d5b6def49a055c08bb
+source-set SHA-256: 47019651542e8a73da0c47e2c868b243b36cb2f4f8e977cc8043b1a44fb21061
 ```
 
 ## Remaining acceptance

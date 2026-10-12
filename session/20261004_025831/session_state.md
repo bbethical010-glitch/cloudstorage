@@ -4,10 +4,11 @@
 - Repo: `/Users/prathampandey/Desktop/AndroidCloudStorageApp`
 - Branch / baseline: `main` / `18ecc76d`
 - Started: `2026-10-04T02:58:31+0530`
-- Updated: `2026-10-12T18:40:00+0530`; S17 is ACTIVE by explicit user authorization while S02–S16 deferred tests remain open. S16 implementation/docs are published as `0a881bd4` plus evidence `ee7cec4c`; S16 target/provider/process-death checks remain deferred. S17 owns the supported-surface declaration, reachable native remote-client flow, safe endpoint/LAN advertisement, node/header scoping and generated asset/protocol contract. Same conversation/session, main agent.
+- Updated: `2026-10-13T03:19:02+0530`; S17 is ACTIVE by explicit user authorization while S02–S16 deferred tests remain open. S16 implementation/docs are published as `0a881bd4` plus evidence `ee7cec4c`; S16 target/provider/process-death checks remain deferred. S17 source is locally committed as `6a1ddfbef6f2eac587671ebc17a45782249dd3ee`, rebuilt exactly and ready for source/evidence publication. Same conversation/session, main agent.
 - **2026-10-12T18:55:00+0530 S17 reproduction/implementation checkpoint:** native remote access was unreachable because no canonical UI/service caller existed, the client used one `files` channel for control traffic while the node expects `control` plus `files`, and it had no consumed list operation. The local listener was loopback-only but helpers enumerated LAN URLs; QR URL construction could corrupt custom relay origins. Added real endpoint/remote/surface regressions and first production repair slice; compile/UI verification is next.
-- **2026-10-13T02:35:00+0530 S17 hardening checkpoint:** focused app/Android-test/relay checks, UI typecheck, S17 browser endpoint tests and embedded packaging pass. Added actual paginated remote listing parser and safety tests; native auth/listing now uses bounded dual-channel request lifecycle with state/credential cleanup and service timeout/notification handling. Full gate/APK build/publication is next; S17 device/network/review rows remain deferred.
-- **2026-10-13T02:46:00+0530 S17 local gate:** app 270/42, relay 30/4, Chrome 98/98, typecheck, embedded build, APK/bundle/lint/Android-test compilation, asset/artifact checks and whitespace pass. Debug APK 1.18/code18 SHA-256 `e4bfae1fde8911450c2a9383e9e9dffe08af44461e55c260c322291387355d19`; source digest `456b90de3f665e7cb205605df35b82b1dd0e37f4b0eb04d5b6def49a055c08bb`. Publication review is next; target/network/review checks remain deferred.
+- **2026-10-13T02:35:00+0530 S17 hardening checkpoint:** focused app/Android-test/relay checks, UI typecheck, S17 browser endpoint tests and embedded packaging pass. Added actual paginated remote listing parser and safety tests; native auth/listing now uses bounded dual-channel request lifecycle with state/credential cleanup and service timeout/notification handling. The exact-commit gate is recorded below; S17 device/network/review rows remain deferred.
+- **2026-10-13T02:46:00+0530 S17 pre-publication local gate:** app 270/42, relay 30/4, Chrome 98/98, typecheck, embedded build, APK/bundle/lint/Android-test compilation, asset/artifact checks and whitespace pass. The pre-rebuild debug/source identities are superseded by the exact-commit evidence below; target/network/review checks remain deferred.
+- **2026-10-13T03:19:02+0530 S17 exact-commit evidence:** source revision `6a1ddfbef6f2eac587671ebc17a45782249dd3ee` rebuilt successfully. Debug APK 1.18/code18 SHA-256 `d36ba007b56a451aeaf733579783e0806053d98fa796420f811bcfc852c7233c`; source-set digest `47019651542e8a73da0c47e2c868b243b36cb2f4f8e977cc8043b1a44fb21061`. Artifact checker reports 37 documents/152 local links and ordered statuses `DONE:2`, `DEFERRED_TESTS:15`, `ACTIVE:1`, `PENDING:8`. Next: publish source/evidence and verify origin alignment; target/network/review checks remain deferred.
 
 ## Goal
 
@@ -15,7 +16,7 @@ Repair the project for production without the former one-month deadline. Categor
 
 ## Current subtask
 
-**2026-10-12T16:47:38+0530 S14 local implementation/build checkpoint:** implemented the Android metadata endpoint and SAF persistence/migration gate, browser/native encrypted file integration, locked-by-default Vault UI, secure download/preview, stored-name lookup, and policy regressions. Local app/relay/browser/build/artifact gates pass; APK 1.18/code18 debug hash is `c7f133a536887d456c69073923167b63b46d46bab9b57829cc6f91e4668b65f5`. S14 remains DEFERRED_TESTS pending device/provider/cryptographic review.
+**Historical 2026-10-12T16:47:38+0530 S14 local implementation/build checkpoint:** implemented the Android metadata endpoint and SAF persistence/migration gate, browser/native encrypted file integration, locked-by-default Vault UI, secure download/preview, stored-name lookup, and policy regressions. Local app/relay/browser/build/artifact gates pass; APK 1.18/code18 debug hash is `c7f133a536887d456c69073923167b63b46d46bab9b57829cc6f91e4668b65f5`. S14 remains DEFERRED_TESTS pending device/provider/cryptographic review.
 
 **2026-10-12T16:59:24+0530 S14 publication checkpoint:** source/tests/docs/generated assets were committed as `2a4e52c29dad858cf3d93297d7b92c6e85c88b97` (`feat: implement encrypted vault v1`) and pushed to `origin/main`; local `HEAD` matches remote. APKs/build outputs and private `__agent__/` were excluded. S14-D01/D02/D03 remain deferred and are not a production-approval claim.
 
@@ -52,7 +53,7 @@ S05 C1-08 local implementation/regressions/build/review verified; **DEFERRED_TES
 - Runtime/client fixes and durable regression support are now present; prior workflow documentation is preserved.
 - Original audit report and old launch plan were already uncommitted when this task started; they belong to this conversation and have been preserved/updated intentionally.
 - Master authority: `docs/PRODUCTION_REPAIR_PLAN.md`; detail/evidence: `docs/production/PROGRESS.md`.
-- S00/S01 DONE; S02–S14 DEFERRED_TESTS; S15–S25 PENDING.
+- S00/S01 DONE; S02–S16 DEFERRED_TESTS; S17 ACTIVE; S18–S25 PENDING.
 
 ## Plan
 

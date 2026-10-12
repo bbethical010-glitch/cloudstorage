@@ -634,8 +634,15 @@
 ## 2026-10-13T02:46:00+0530 — S17 final local gate
 
 - Full app **270/42**, relay **30/4**, Chrome **98/98**, offline typecheck, embedded build, debug/test/release APK and bundle, Android-test compilation, lint, five-way asset parity, artifact checker and `git diff --check` pass.
-- Fresh debug APK 1.18/code18: `e4bfae1fde8911450c2a9383e9e9dffe08af44461e55c260c322291387355d19`; source-set digest: `456b90de3f665e7cb205605df35b82b1dd0e37f4b0eb04d5b6def49a055c08bb`.
+- Pre-rebuild debug APK 1.18/code18: `e4bfae1fde8911450c2a9383e9e9dffe08af44461e55c260c322291387355d19`; source-set digest: `456b90de3f665e7cb205605df35b82b1dd0e37f4b0eb04d5b6def49a055c08bb`. These identities are superseded by the exact-commit rebuild recorded at `2026-10-13T03:19:02+0530` below.
 - S17 remains ACTIVE pending D01 device/LAN/native lifecycle, D02 live browser/network and D03 independent review. User requested Git publication and a fresh APK; staging/push is next.
+
+## 2026-10-13T03:19:02+0530 — S17 exact-commit rebuild and evidence refresh
+
+- Rebuilt the exact committed S17 source revision `6a1ddfbef6f2eac587671ebc17a45782249dd3ee` with the full Gradle app/relay test, APK/bundle, Android-test compilation and lint command; build passed.
+- Ran UI offline typecheck, the full installed-Chrome relay-auth suite (**98/98**), embedded Vite build/packaging and `verify_s04_artifacts.py`; all passed. Artifact verification reports app **270/42**, relay **30/4**, debug/release lint **101/100 warnings plus 2 information, zero errors**, five-way asset parity and **37 documents/152 local links**.
+- Exact local artifact identities: debug APK `d36ba007b56a451aeaf733579783e0806053d98fa796420f811bcfc852c7233c` (74,336,877 bytes), test APK `0a2aeafdce11170cd773aecc4623563587960f5da313c0fa8493359c2f9c5963` (1,040,349 bytes), release unsigned APK `03e81e05ee3a50818e104d1b7d75916f371b4ea843734dda9096f40ffcf914f1` (65,456,738 bytes), relay JAR `df4217ef34c1620ca62a41f569ea6b168e16fca4825f5bba655c3cb6d742991b` (1,421,792 bytes), source-set digest `47019651542e8a73da0c47e2c868b243b36cb2f4f8e977cc8043b1a44fb21061` over 330 files.
+- S17-D01/D02/D03 remain deferred; next action is publication of the source and refreshed evidence, followed by local/remote commit-alignment verification.
 
 ## 2026-10-12T18:34:00+0530 — S16 implementation publication
 
