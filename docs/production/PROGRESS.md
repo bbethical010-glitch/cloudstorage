@@ -28,6 +28,8 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 **2026-10-12T18:30:00+0530 — S16 local implementation checkpoint:** added `SyncContract` planning with SHA-256 fingerprints, source-authoritative copy/delete/conflict decisions and destination-drift protection. Replaced the scan-only manager with bounded staged SAF copies, readback verification, atomic publication, safe deletion, checked journal/snapshot writes, interruption review states, retryable worker outcomes and explicit source/destination API configuration. Updated the dashboard to require a destination and display conflict/review/error state. App **257/38**, relay **30/4**, Chrome **96/96**, S16 UI **1/1**, Android-test compilation, offline typecheck, embedded build, lint, rebuilt APK/JAR artifacts, artifact checks and whitespace review pass. S16 remains ACTIVE pending S16-D01/D02/D03.
 
+**2026-10-12T18:34:00+0530 — S16 publication checkpoint:** implementation, tests, generated web assets and evidence were committed as `0a881bd4` (`feat: implement verified synchronization`) and pushed to `origin/main`. S16 remains ACTIVE; device/live/review evidence is still deferred and no production approval is claimed.
+
 ## S15 work card — DEFERRED_TESTS
 
 **2026-10-12T17:07:49+0530 — claim:** user explicitly requests S15 implementation while S02–S14 deferred tests remain postponed. S15 owns C2-08: replace hardcoded/session-derived profile identity with stable persisted profiles, protected credential metadata, transaction-safe profile changes, role/deletion revocation and workspace isolation. S16–S25 remain PENDING.

@@ -63,6 +63,17 @@ Durable regressions cover new/changed copies, destination drift conflicts, safe 
 
 S16 remains ACTIVE and is not production approval.
 
+## Publication
+
+The local S16 implementation, tests, generated web assets and evidence were committed and pushed:
+
+```text
+0a881bd4 feat: implement verified synchronization
+remote: origin/main
+```
+
+The commit publishes the implementation checkpoint only. S16-D01, S16-D02 and S16-D03 remain open.
+
 ## Rebuilt local artifacts
 
 ```text
