@@ -549,3 +549,8 @@
 - Reviewed S13 source/tests/generated web assets/evidence were committed as `22c81e13acfa59eab74d0c8975b11623afc46b2a` (`feat: harden invitations and public links`) and pushed to `origin/main`.
 - Local HEAD and origin/main match. APKs/build outputs and private `__agent__/` were not staged or published.
 - S13 remains DEFERRED_TESTS; S13-D01/D02/D03 target/provider/live deployment procedures remain open.
+
+## 2026-10-12T05:30:44+0530 — S13 final evidence publication
+
+- Final APK hash, local gate counts, publication record and handoff state were committed as `ed76e91572d56c73c340b0728138ef7c2eb516a4` (`docs: record S13 publication`) and pushed to `origin/main`.
+- Local HEAD and origin/main match at the final evidence checkpoint; no APK/build outputs or private `__agent__/` were published.

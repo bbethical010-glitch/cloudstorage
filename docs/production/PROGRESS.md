@@ -9,7 +9,7 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 - **Acting session:** [20261004_025831](../../session/20261004_025831/handoff.md).
 - **Agent / checkpoint:** omnirush main agent, `2026-10-12T05:01:00+0530`, same conversation/session; S13 local gate passed, target acceptance remains deferred.
 - **Baseline:** `18ecc76d`, branch `main`.
-- **Published repair commits:** S12 `ecb4417a4f38bacd7f2bd3c5ae059963de5d6f7f` plus evidence `65c81f42d39ac3f735321449ae0486b4e60ac769`, then S13 `22c81e13acfa59eab74d0c8975b11623afc46b2a`, are pushed to origin/main. Private `__agent__/` remains untracked; no APK binaries or secrets published.
+- **Published repair commits:** S12 `ecb4417a4f38bacd7f2bd3c5ae059963de5d6f7f` plus evidence `65c81f42d39ac3f735321449ae0486b4e60ac769`, then S13 implementation `22c81e13acfa59eab74d0c8975b11623afc46b2a` plus final evidence/publication record `ed76e91572d56c73c340b0728138ef7c2eb516a4`, are pushed to origin/main. Private `__agent__/` remains untracked; no APK binaries or secrets published.
 - **Product state:** NOT production-ready; C1-01/C1-02 repaired within S01's authoritative-validator scope. S02–S25 remain open.
 - **Current task / next action:** preserve S13-D01/D02/D03 target procedures and complete target/provider/live deployment acceptance when available; do not claim production approval.
 - **Contract:** [S06_UPLOAD_CONTRACT](S06_UPLOAD_CONTRACT.md) defines the current v1 route, proof, collision and migration boundary. It records explicit legacy containment and remaining adapter/device work; it is not a completion claim.
