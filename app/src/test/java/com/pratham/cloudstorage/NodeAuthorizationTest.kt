@@ -141,6 +141,7 @@ class NodeAuthorizationTest {
         val rename = NodeRequestPaths.paths("/api/rename", emptyMap(), mapOf("path" to listOf("/Common"), "id" to listOf("old"), "newName" to listOf("new")))
         assertEquals(listOf("Common/old", "Common/new"), rename)
         assertEquals(listOf("Private/other/folder"), NodeRequestPaths.paths("/api/folder_delete", emptyMap(), mapOf("path" to listOf("Private/other"), "name" to listOf("folder"))))
+        assertEquals(listOf("Common/source", "Common/backup"), NodeRequestPaths.paths("/api/sync/folders", emptyMap(), json = JsonParser.parseString("{\"path\":\"Common/source\",\"destinationPath\":\"Common/backup\"}")))
     }
     data class Node(val name: String, val children: List<Node>? = null)
     @Test fun `recursive archive filters private members and mutation preflight denies entire tree`() {

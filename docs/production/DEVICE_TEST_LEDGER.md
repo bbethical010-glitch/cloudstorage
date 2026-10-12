@@ -287,6 +287,18 @@ Local implementation and exact commands are recorded in [S15 profile/workspace e
 
 **Completion:** use synthetic credentials/files only; record profile IDs, revisions, statuses and workspace hashes without recording passwords, hashes, tokens or raw auth state. Confirm no legacy SAF profile file is imported or served and that every failed/conflicting mutation remains visible.
 
+## S16 — synchronization / C2-09
+
+Local implementation and exact commands are recorded in [S16 synchronization evidence](S16_SYNCHRONIZATION.md). The source-authoritative same-root SAF slice is locally implemented; target/provider/process-death and broader endpoint acceptance remain open.
+
+| Check | ID | Required verification | Status |
+| --- | --- | --- | --- |
+| [ ] | S16-D01 | On a disposable Android target/provider, configure source and destination folders, sync new/changed/deleted files, verify destination hashes, edit a destination to force conflict, fill/revoke provider and interrupt process between staging/publication/verification. Confirm no false SYNCED or destructive overwrite. | DEVICE-BLOCKED |
+| [ ] | S16-D02 | In a matching browser/node session, configure explicit source/destination, run Sync Now, verify HTTP status and destination bytes, inspect conflict/review/error UI, retry a no-op and remove/re-add configuration. | NOT RUN |
+| [ ] | S16-D03 | Review snapshot/journal atomicity, SHA-256 identity, deletion/conflict policy, WorkManager result mapping, offline/metered semantics and whether a separate remote endpoint adapter is required. Record reviewer, date, reviewed revision and findings. | NOT RUN |
+
+**Completion:** record source/destination relative paths, statuses, operation counts and independent byte hashes without recording credentials, bearer tokens or raw provider payloads. A conflict or uncertain publication remains reviewable and is never auto-overwritten or auto-deleted.
+
 ## S11 — native files / C2-02
 
 Local commands, artifact hashes and manual phone steps: [S11 native files evidence](S11_NATIVE_FILES.md). Version **1.15/code15**. Root/owner/grant and provider-boundary JVM tests pass; actual provider, ViewModel preference-listener, URI handoff and installed UI acceptance remain open.

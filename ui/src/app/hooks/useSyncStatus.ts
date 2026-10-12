@@ -1,9 +1,10 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { consoleFetch } from '../lib/apiUtils';
 
-export type SyncStatus = 'IDLE' | 'SYNCING' | 'SYNCED' | 'ERROR';
+export type SyncStatus = 'IDLE' | 'SYNCING' | 'SYNCED' | 'CONFLICT' | 'NEEDS_REVIEW' | 'ERROR';
 export interface SyncEntry {
   path: string;
+  destinationPath: string;
   status: SyncStatus;
   lastSyncTimestamp: number;
   nextSyncTimestamp: number;

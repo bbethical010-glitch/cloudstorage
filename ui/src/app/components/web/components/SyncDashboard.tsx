@@ -16,6 +16,7 @@ export const SyncDashboard: React.FC<{
 }> = ({ baseUrl, getHeaders }) => {
   const { entries, refresh } = useSyncStatus(baseUrl, getHeaders);
   const [addingPath, setAddingPath] = useState('');
+  const [addingDestination, setAddingDestination] = useState('');
   const [addingInterval, setAddingInterval] = useState(24);
   const [loading, setLoading] = useState(false);
   const [showAddInput, setShowAddInput] = useState(false);
@@ -25,7 +26,9 @@ export const SyncDashboard: React.FC<{
     if (!path) return alert('Enter a folder path');
     setLoading(true);
     try {
-      const body = JSON.stringify({ path, intervalHours: addingInterval });
+      const destinationPath = addingDestination.trim();
+      if (!destinationPath) return alert('Enter a destination folder path');
+      const body = JSON.stringify({ path, destinationPath, intervalHours: addingInterval });
       const res = await consoleFetch(`${baseUrl}/api/sync/folders`, { 
         method: 'POST', 
         headers: { 'Content-Type': 'application/json', ...(getHeaders ? getHeaders() : {}) }, 
@@ -33,6 +36,7 @@ export const SyncDashboard: React.FC<{
       });
       if (!res.ok) throw new Error(`Failed (${res.status})`);
       setAddingPath('');
+      setAddingDestination('');
       setShowAddInput(false);
       refresh();
     } catch (e) {
@@ -74,6 +78,8 @@ export const SyncDashboard: React.FC<{
     const s = (status || '').toUpperCase();
     if (s === 'SYNCED') return <span className="w-2.5 h-2.5 rounded-full bg-green-500 shrink-0" title="SYNCED" />;
     if (s === 'SYNCING') return <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-spin shrink-0" title="SYNCING" />;
+    if (s === 'CONFLICT') return <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" title="CONFLICT" />;
+    if (s === 'NEEDS_REVIEW') return <span className="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0" title="NEEDS_REVIEW" />;
     if (s === 'ERROR') return <span className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" title="ERROR" />;
     return <span className="w-2.5 h-2.5 rounded-full bg-gray-400 shrink-0" title="IDLE" />;
   };
@@ -99,6 +105,12 @@ export const SyncDashboard: React.FC<{
               placeholder="Folder path (e.g. /Photos)" 
               className="w-full px-2.5 py-1.5 border border-border rounded bg-surface text-xs text-foreground focus:outline-none focus:border-primary" 
             />
+            <input
+              value={addingDestination}
+              onChange={(e) => setAddingDestination(e.target.value)}
+              placeholder="Destination folder (e.g. Backup/Photos)"
+              className="w-full px-2.5 py-1.5 border border-border rounded bg-surface text-xs text-foreground focus:outline-none focus:border-primary"
+            />
             <div className="flex gap-2">
               <select 
                 value={addingInterval} 
@@ -112,7 +124,7 @@ export const SyncDashboard: React.FC<{
               </select>
               <button 
                 onClick={addFolder} 
-                disabled={loading || !addingPath.trim()} 
+                disabled={loading || !addingPath.trim() || !addingDestination.trim()}
                 className="px-3 py-1 bg-primary text-primary-foreground font-medium rounded text-xs hover:bg-primary/90 transition-colors disabled:opacity-50"
               >
                 Enable
@@ -134,7 +146,7 @@ export const SyncDashboard: React.FC<{
                   <span className="font-medium text-foreground truncate" title={e.path}>{e.path}</span>
                 </div>
                 <div className="text-[10px] text-muted-foreground mt-0.5">
-                  Synced {relativeTime(e.lastSyncTimestamp)}
+                   → {e.destinationPath || 'destination required'} · {e.status === 'SYNCED' ? `Synced ${relativeTime(e.lastSyncTimestamp)}` : (e.errorMessage || e.status)}
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">

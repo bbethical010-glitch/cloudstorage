@@ -169,7 +169,11 @@ object NodeRequestPaths {
                 child(obj["targetPath"]?.asString, obj["filename"]?.asString)
             }
             "/api/sync/folders", "/api/sync/trigger", "/api/shares" -> {
-                add(json?.takeIf { it.isJsonObject }?.asJsonObject?.get("path")?.asString ?: path)
+                val objectBody = json?.takeIf { it.isJsonObject }?.asJsonObject
+                add(objectBody?.get("path")?.asString ?: path)
+                if (endpoint == "/api/sync/folders" && objectBody?.has("destinationPath") == true) {
+                    add(objectBody.get("destinationPath").asString)
+                }
             }
             else -> if (endpoint in setOf("/api/files", "/api/media/token", "/api/download-folder")) add(path.orEmpty())
         }

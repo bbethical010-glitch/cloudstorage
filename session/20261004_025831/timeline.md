@@ -604,3 +604,21 @@
 - Reviewed and committed the S15 implementation, tests, docs and regenerated embedded assets as `4a6cd6cb` (`feat: add stable profiles and workspaces`).
 - Pushed to `origin/main`; APKs/build outputs and private `__agent__/` were excluded.
 - S15 remains `ACTIVE` with S15-D01/D02/D03 deferred.
+
+## 2026-10-12T18:12:00+0530 — S16 claimed
+
+- User explicitly authorized S16 while S02–S15 deferred tests remain postponed; master status changed S15 to `DEFERRED_TESTS`, S16 to `ACTIVE`, and S17–S25 remain `PENDING`.
+- Traced `SyncManager`, sync routes, WorkManager and browser dashboard. The existing implementation scans one folder, compares `lastModified`, emits logs, persists a snapshot and reports `SYNCED` without copying, hashing, verifying, conflict detection, deletion or honest worker outcomes.
+- S16 first scope is a source-authoritative same-root SAF contract with explicit source/destination, SHA-256 snapshots, verified staging/publication, safe deletion, conflict/review/error states and truthful UI/API; no remote adapter is inferred.
+
+## 2026-10-12T18:30:00+0530 — S16 local implementation checkpoint
+
+- Added `SyncContract` planning with SHA-256 fingerprints, source-authoritative copy/delete/conflict decisions and destination-drift protection.
+- Replaced scan-only sync with bounded staged SAF copies, readback verification, atomic publication, safe deletion, checked journal/snapshot writes, interruption review states, retryable WorkManager outcomes and explicit source/destination API configuration.
+- Updated the browser dashboard to require a destination and display conflict/review/error state. Verification: app **257/38**, relay **30/4**, Chrome **96/96**, S16 UI **1/1**, Android-test compilation, typecheck, embedded build, lint, rebuilt artifacts, artifact checker and `git diff --check` pass. S16 remains ACTIVE with S16-D01/D02/D03 open.
+
+## 2026-10-12T18:12:00+0530 — S16 claimed
+
+- User explicitly authorized S16 while S02–S15 deferred tests remain postponed; master status changed S15 to `DEFERRED_TESTS`, S16 to `ACTIVE`, and S17–S25 remain `PENDING`.
+- Traced `SyncManager`, sync routes, WorkManager and browser dashboard. The existing implementation scans one folder, compares `lastModified`, emits logs, persists a snapshot and reports `SYNCED` without copying, hashing, verifying, conflict detection, deletion or honest worker outcomes.
+- S16 first scope is a source-authoritative same-root SAF contract with explicit source/destination, SHA-256 snapshots, verified staging/publication, safe deletion, conflict/review/error states and truthful UI/API; no remote adapter is inferred.

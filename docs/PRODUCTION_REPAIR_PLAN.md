@@ -11,7 +11,7 @@ Updated: 2026-10-12. Baseline audited: `18ecc76d`. **There is no calendar deadli
 
 The [codebase report](../CODEBASE_REPORT.md) holds the original evidence and architecture. It is a dated baseline, not a live task board. The [old launch plan](PLAY_STORE_LAUNCH_PLAN.md) is superseded. This plan governs production remediation across future sessions and agents.
 
-**Completion now:** S00/S01 DONE; S02–S14 DEFERRED_TESTS with local S14 implementation/evidence in [S14_ENCRYPTED_VAULT](production/S14_ENCRYPTED_VAULT.md); S12/S13 implementation/evidence, the S14 source publication and the S15 implementation publication are recorded as pushed; S15 is ACTIVE for the authorized stable-profile/workspace implementation; S16–S25 PENDING. S11–S14 target/provider/cryptographic-review acceptance remains open. Deferred status is not production approval.
+**Completion now:** S00/S01 DONE; S02–S14 DEFERRED_TESTS with local S14 implementation/evidence in [S14_ENCRYPTED_VAULT](production/S14_ENCRYPTED_VAULT.md); S12/S13 implementation/evidence, the S14 source publication and the S15 implementation publication are recorded as pushed; S16 is ACTIVE for the authorized synchronization implementation; S17–S25 PENDING. S11–S15 target/provider/cryptographic-review acceptance remains open. Deferred status is not production approval.
 
 ## Non-negotiable execution rules
 
@@ -131,8 +131,8 @@ Work here starts only after Categories 1 and 2 have met their acceptance gates. 
 | [ ] | S12 | 2 | Wire accurate native node/transfer state and recovery | DEFERRED_TESTS |
 | [ ] | S13 | 2 | Complete invitations, public links, deep links and scanner flows | DEFERRED_TESTS |
 | [ ] | S14 | 2 | Complete encrypted-vault storage, unlock and key/data lifecycle | DEFERRED_TESTS |
-| [ ] | S15 | 2 | Complete real profiles and stable workspace identity | ACTIVE |
-| [ ] | S16 | 2 | Complete real synchronization and conflict/recovery semantics | PENDING |
+| [ ] | S15 | 2 | Complete real profiles and stable workspace identity | DEFERRED_TESTS |
+| [ ] | S16 | 2 | Complete real synchronization and conflict/recovery semantics | ACTIVE |
 | [ ] | S17 | 2 | Resolve supported surfaces, native remote access and endpoint/asset contracts | PENDING |
 | [ ] | S18 | 2 | Make relay/TURN deployment observable, durable and capacity-bounded | PENDING |
 | [ ] | S19 | 2 | Establish reproducible CI, useful tests, type checks and dependency hygiene | PENDING |

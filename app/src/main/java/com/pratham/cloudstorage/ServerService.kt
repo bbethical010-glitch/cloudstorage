@@ -784,14 +784,15 @@ class ServerService : Service() {
                             val body = call.receiveText().ifBlank { "{}" }
                             try {
                                 val obj = org.json.JSONObject(body)
-                                val path = obj.optString("path", "").trim()
-                                val intervalHours = obj.optInt("intervalHours", 24).coerceAtLeast(1)
+                                 val path = obj.optString("path", "").trim()
+                                 val destinationPath = obj.optString("destinationPath", "").trim()
+                                 val intervalHours = obj.optInt("intervalHours", 24).coerceAtLeast(1)
                                 val requestedRoot = obj.optString("rootUri", "").takeIf { it.isNotBlank() }
                                 if (requestedRoot != null && requestedRoot != rootUri.toString()) return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "ROOT_NOT_ALLOWED"))
                                 val rootUriStr = rootUri.toString()
-                                if (path.isBlank()) return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_path"))
-                                val mgr = SyncManager(this@ServerService)
-                                val entry = mgr.addEntry(path, intervalHours, rootUriStr)
+                                 if (path.isBlank() || destinationPath.isBlank()) return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_source_or_destination"))
+                                 val mgr = SyncManager(this@ServerService)
+                                 val entry = mgr.addEntry(path, destinationPath, intervalHours, rootUriStr)
                                 call.respond(entry)
                             } catch (e: Exception) {
                                 Log.e("SyncAPI", "add folder error", e)
@@ -821,9 +822,16 @@ class ServerService : Service() {
                                 val obj = org.json.JSONObject(body)
                                 val path = obj.optString("path", "").trim()
                                 if (path.isBlank()) return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_path"))
-                                val mgr = SyncManager(this@ServerService)
-                                scope.launch { try { mgr.triggerSync(path) } catch (e: Exception) { Log.e("SyncAPI", "trigger error", e) } }
-                                call.respond(mapOf("accepted" to true))
+                                 val mgr = SyncManager(this@ServerService)
+                                 val result = mgr.triggerSync(path)
+                                 val status = when (result.status) {
+                                     SyncStatus.SYNCED -> HttpStatusCode.OK
+                                     SyncStatus.CONFLICT -> HttpStatusCode.Conflict
+                                     SyncStatus.NEEDS_REVIEW -> HttpStatusCode.Conflict
+                                     SyncStatus.ERROR -> if (result.retryable) HttpStatusCode.ServiceUnavailable else HttpStatusCode.BadRequest
+                                     else -> HttpStatusCode.OK
+                                 }
+                                 call.respond(status, mapOf("status" to result.status.name, "retryable" to result.retryable, "message" to (result.message ?: "")))
                             } catch (e: Exception) {
                                 call.respond(HttpStatusCode.BadRequest, mapOf("error" to "invalid_json"))
                             }
