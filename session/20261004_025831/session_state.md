@@ -4,7 +4,7 @@
 - Repo: `/Users/prathampandey/Desktop/AndroidCloudStorageApp`
 - Branch / baseline: `main` / `18ecc76d`
 - Started: `2026-10-04T02:58:31+0530`
-- Updated: `2026-10-12T16:47:38+0530`; S14 local implementation/evidence/build complete, S02–S14 target/provider/cryptographic-review checks deferred. S14 APK/Git publication is authorized and pending final diff review. Same conversation/session, main agent.
+- Updated: `2026-10-12T16:59:24+0530`; S14 local implementation/evidence/build complete and source/tests/docs/assets published as `2a4e52c29dad858cf3d93297d7b92c6e85c88b97`, with S02–S14 target/provider/cryptographic-review checks deferred. Same conversation/session, main agent.
 
 ## Goal
 
@@ -12,7 +12,9 @@ Repair the project for production without the former one-month deadline. Categor
 
 ## Current subtask
 
-**2026-10-12T16:47:38+0530 S14 local implementation/build checkpoint:** implemented the Android metadata endpoint and SAF persistence/migration gate, browser/native encrypted file integration, locked-by-default Vault UI, secure download/preview, stored-name lookup, and policy regressions. Local app/relay/browser/build/artifact gates pass; APK 1.18/code18 debug hash is `c7f133a536887d456c69073923167b63b46d46bab9b57829cc6f91e4668b65f5`. S14 remains DEFERRED_TESTS pending device/provider/cryptographic review; next exact action is final diff review, commit and push.
+**2026-10-12T16:47:38+0530 S14 local implementation/build checkpoint:** implemented the Android metadata endpoint and SAF persistence/migration gate, browser/native encrypted file integration, locked-by-default Vault UI, secure download/preview, stored-name lookup, and policy regressions. Local app/relay/browser/build/artifact gates pass; APK 1.18/code18 debug hash is `c7f133a536887d456c69073923167b63b46d46bab9b57829cc6f91e4668b65f5`. S14 remains DEFERRED_TESTS pending device/provider/cryptographic review.
+
+**2026-10-12T16:59:24+0530 S14 publication checkpoint:** source/tests/docs/generated assets were committed as `2a4e52c29dad858cf3d93297d7b92c6e85c88b97` (`feat: implement encrypted vault v1`) and pushed to `origin/main`; local `HEAD` matches remote. APKs/build outputs and private `__agent__/` were excluded. Next work is deferred S14-D01/D02/D03 acceptance, not a production-approval claim.
 
 **Historical S13 scope:** traced and repaired invitation/public-share/deep-link/QR contract parity across `ui/`, Android `MainActivity`, `ServerService`/share routes and relay-visible URLs. S13 implementation/evidence is published; S13-D01/D02/D03 remain deferred. S14 now owns the active encrypted-vault implementation.
 

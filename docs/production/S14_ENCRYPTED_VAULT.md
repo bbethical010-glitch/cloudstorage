@@ -111,7 +111,7 @@ git diff --check
   PASS
 ```
 
-The implementation is now authorized for APK/Git publication by the user. APKs/build outputs and private `__agent__/` content are not staged. Device/provider and cryptographic review evidence remain deferred and do not become production approval through local build success.
+The implementation was authorized for APK/Git publication by the user and was published in commit `2a4e52c29dad858cf3d93297d7b92c6e85c88b97` (`feat: implement encrypted vault v1`). `HEAD` matched `origin/main` after the push. APKs/build outputs and private `__agent__/` content were not staged. Device/provider and cryptographic review evidence remain deferred and do not become production approval through local build success.
 
 ## APK 1.18 local artifact
 

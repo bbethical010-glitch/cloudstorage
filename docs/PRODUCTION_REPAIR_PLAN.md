@@ -11,7 +11,7 @@ Updated: 2026-10-12. Baseline audited: `18ecc76d`. **There is no calendar deadli
 
 The [codebase report](../CODEBASE_REPORT.md) holds the original evidence and architecture. It is a dated baseline, not a live task board. The [old launch plan](PLAY_STORE_LAUNCH_PLAN.md) is superseded. This plan governs production remediation across future sessions and agents.
 
-**Completion now:** S00/S01 DONE; S02–S14 DEFERRED_TESTS with local S14 implementation/evidence in [S14_ENCRYPTED_VAULT](production/S14_ENCRYPTED_VAULT.md); S12/S13 implementation/evidence is published and S14 source/APK publication is recorded after the local gate; S15–S25 PENDING. S11–S14 target/provider/cryptographic-review acceptance remains open. Deferred status is not production approval.
+**Completion now:** S00/S01 DONE; S02–S14 DEFERRED_TESTS with local S14 implementation/evidence in [S14_ENCRYPTED_VAULT](production/S14_ENCRYPTED_VAULT.md); S12/S13 implementation/evidence and the S14 source publication are recorded as pushed; S15–S25 PENDING. S11–S14 target/provider/cryptographic-review acceptance remains open. Deferred status is not production approval.
 
 ## Non-negotiable execution rules
 

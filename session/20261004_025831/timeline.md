@@ -572,3 +572,9 @@
 - Added browser Vault create/unlock/lock UI, authenticated metadata exchange, encrypted SecureVault listing/names, stored encrypted-name rename/delete lookup, bounded 64 MiB authenticated file containers for browser/native uploads, relay HTTP decrypting downloads and previews, and explicit one-file/no-folder-resume limits.
 - Fixed strict TypeScript ArrayBuffer ownership at P2P/Blob boundaries exposed by the new encrypted download path. Added policy and metadata contract regressions.
 - Local verification: focused S14 **5/5**, full Chrome **94/94**, app **243/36**, relay **30/4**, Android-test compile, offline/UI typechecks, embedded build, full APK 1.18/debug v2 signature, lint, screenshots and artifact/status checks pass. Debug APK SHA-256 `c7f133a536887d456c69073923167b63b46d46bab9b57829cc6f91e4668b65f5`. S14 is DEFERRED_TESTS pending device/provider/cryptographic review. APK/source publication is next.
+
+## 2026-10-12T16:59:24+0530 — S14 source publication
+
+- Reviewed S14 source, tests, docs and regenerated embedded assets; excluded APK/build outputs and private `__agent__/`.
+- Committed as `2a4e52c29dad858cf3d93297d7b92c6e85c88b97` (`feat: implement encrypted vault v1`) and pushed to `origin/main`.
+- Verified local `HEAD` equals `origin/main`; S14 remains `DEFERRED_TESTS` with S14-D01/D02/D03 open.
