@@ -598,3 +598,9 @@
 - Added the concurrent profile revision compare-and-swap regression and reran the full app unit suite: **253 tests/37 suites**, zero failures/errors/skips.
 - Reran artifact verification: app/relay/lint/assets/APK/JAR/link/status checks pass; source-set SHA-256 `305048510a680c87902556fd1a855f0046557448c854b940228d20399f93488c`.
 - S15 remains `ACTIVE`; S15-D01/D02/D03 remain open.
+
+## 2026-10-12T18:04:00+0530 — S15 source publication
+
+- Reviewed and committed the S15 implementation, tests, docs and regenerated embedded assets as `4a6cd6cb` (`feat: add stable profiles and workspaces`).
+- Pushed to `origin/main`; APKs/build outputs and private `__agent__/` were excluded.
+- S15 remains `ACTIVE` with S15-D01/D02/D03 deferred.

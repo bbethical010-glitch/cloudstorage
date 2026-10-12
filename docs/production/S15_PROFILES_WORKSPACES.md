@@ -1,6 +1,6 @@
 # S15 — Stable profiles and workspaces
 
-Checkpoint: `2026-10-12T17:48:13+0530`, session `20261004_025831`, omnirush main agent. Issue **C2-08**. Status **ACTIVE**: the stable profile authority/API/UI slice is implemented locally; final migration/restart/device/browser acceptance and complete credential-management UX remain open.
+Checkpoint: `2026-10-12T18:04:00+0530`, session `20261004_025831`, omnirush main agent. Issue **C2-08**. Status **ACTIVE**: the stable profile authority/API/UI slice was published in commit `4a6cd6cb`; final migration/restart/device/browser acceptance and complete credential-management UX remain open.
 
 ## Root cause and boundary
 
@@ -76,4 +76,4 @@ source-set SHA-256: 305048510a680c87902556fd1a855f0046557448c854b940228d20399f93
 debug APK signature: v2 verified
 ```
 
-S15 remains ACTIVE and is not production approval.
+S15 implementation commit `4a6cd6cb` is pushed to `origin/main`. S15 remains ACTIVE and is not production approval.

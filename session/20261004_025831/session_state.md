@@ -4,7 +4,7 @@
 - Repo: `/Users/prathampandey/Desktop/AndroidCloudStorageApp`
 - Branch / baseline: `main` / `18ecc76d`
 - Started: `2026-10-04T02:58:31+0530`
-- Updated: `2026-10-12T17:59:34+0530`; S15 is ACTIVE by explicit user authorization. Stable app-private profiles, credentialed profile login, revision-safe API/UI mutations, concurrent session revocation and workspace authorization are locally implemented and verified. Matching APK/JAR assets were rebuilt and artifact parity passed; app aggregate is 253 tests/37 suites and debug APK SHA-256 is `6dd4b77a9d649d920c6b3bb9cd0c18e87e2c525fe845920b1856db64a978e669`. S14 source/tests/docs/assets remain published as `2a4e52c29dad858cf3d93297d7b92c6e85c88b97`; S02–S14 target/provider/cryptographic-review checks and S15 target/migration checks remain deferred. Same conversation/session, main agent.
+- Updated: `2026-10-12T18:04:00+0530`; S15 is ACTIVE by explicit user authorization and source/tests/docs/assets are published as `4a6cd6cb`. Stable app-private profiles, credentialed profile login, revision-safe API/UI mutations, concurrent session revocation and workspace authorization are locally implemented and verified. Matching APK/JAR assets were rebuilt and artifact parity passed; app aggregate is 253 tests/37 suites and debug APK SHA-256 is `6dd4b77a9d649d920c6b3bb9cd0c18e87e2c525fe845920b1856db64a978e669`. S14 source/tests/docs/assets remain published as `2a4e52c29dad858cf3d93297d7b92c6e85c88b97`; S02–S14 target/provider/cryptographic-review checks and S15 target/migration checks remain deferred. Same conversation/session, main agent.
 
 ## Goal
 
@@ -19,6 +19,8 @@ Repair the project for production without the former one-month deadline. Categor
 **2026-10-12T17:07:49+0530 S15 claim checkpoint:** user authorized implementation of S15 while deferred tests remain postponed. The first scope is stable persisted profile identity and workspace authorization: inspect `ProfileManager`, `NodeSecurity`, `StorageAccessPolicy`, auth routes and the hardcoded Profiles UI; add production regressions before runtime edits.
 
 **2026-10-12T17:59:34+0530 S15 local implementation checkpoint:** replaced the unused/plaintext SAF profile manager with NodeSecurity state v4 and stable profile IDs. Added protected app-private credentials, profile-ID login, profile API/UI, revision conflict handling, immediate role/password/delete session revocation, owner restrictions, legacy v3 invalidation, concurrent mutation coverage and metadata reserved-path isolation. App 253/37, relay 30/4, Chrome 95/95, S15 UI 1/1, Android-test compile, typecheck, embedded build, lint, rebuilt matching assets and artifact parity pass. Debug APK 1.18 SHA-256 is `6dd4b77a9d649d920c6b3bb9cd0c18e87e2c525fe845920b1856db64a978e669`; S15 remains ACTIVE.
+
+**2026-10-12T18:04:00+0530 S15 publication checkpoint:** implementation commit `4a6cd6cb` (`feat: add stable profiles and workspaces`) was pushed to `origin/main`; APK/build outputs and private `__agent__/` were excluded. S15-D01/D02/D03 remain deferred.
 
 **Historical S13 scope:** traced and repaired invitation/public-share/deep-link/QR contract parity across `ui/`, Android `MainActivity`, `ServerService`/share routes and relay-visible URLs. S13 implementation/evidence is published; S13-D01/D02/D03 remain deferred. S14 now owns the active encrypted-vault implementation.
 
