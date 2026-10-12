@@ -1,6 +1,7 @@
 package com.pratham.cloudstorage
 
 import com.google.gson.JsonParser
+import io.ktor.client.call.body
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
@@ -97,6 +98,17 @@ class NodeShareRoutesTest {
         assertEquals(HttpStatusCode.Forbidden,client.post("/api/share/$token/upload?path=CommonSibling&filename=file") { setBody("x") }.status)
         assertEquals(HttpStatusCode.PayloadTooLarge,client.post("/api/share/$token/upload?filename=big") { setBody(ByteArray(25*1024*1024+1)) }.status)
         assertFalse(storage.files.containsKey("Common/big"))
+    }
+    @Test fun `folder share archive is authorized and streamed as a zip`() = testApplication {
+        val (prefs, owner) = owner(); val storage = Storage(); val shares = PublicShareAccess({ NodeSecurity.ownerGeneration(prefs) }); setup(prefs, shares, storage)
+        val token = client.post("/api/shares") { bearerAuth(owner); setBody("""{"path":"Common"}""") }.json()["token"].asString
+        val archive = client.get("/api/share/$token/download-archive?path=Common")
+        assertEquals(HttpStatusCode.OK, archive.status)
+        assertTrue(archive.headers[HttpHeaders.ContentDisposition]!!.contains("attachment"))
+        val bytes: ByteArray = archive.body()
+        assertTrue(bytes.size > 4)
+        assertEquals('P'.code.toByte(), bytes[0])
+        assertEquals('K'.code.toByte(), bytes[1])
     }
     @Test fun `read only share rejects writes and root share filters private metadata`() = testApplication {
         val (prefs,owner)=owner();val storage=Storage();val shares=PublicShareAccess({NodeSecurity.ownerGeneration(prefs)});setup(prefs,shares,storage)

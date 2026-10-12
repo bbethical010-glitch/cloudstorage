@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage
 
+import com.google.gson.Gson
 import org.junit.Assert.*
 import org.junit.Test
 import java.util.concurrent.Executors
@@ -282,5 +283,74 @@ class PublicShareAccessTest {
         }
         val share = create(access)
         denied(PublicShareAccess.Error.SHARE_GONE, manager().authorize(share.token, PublicShareAccess.Operation.LIST))
+    }
+
+    @Test fun `persisted public links survive manager recreation while grants remain ephemeral`() {
+        val prefs = MemoryPreferences()
+        val persistence = PublicShareAccess.SharedPreferencesPersistence(prefs)
+        val first = PublicShareAccess({ generation }, { now }, persistence = persistence)
+        val share = create(first, password = "persistent share password")
+
+        val recreated = PublicShareAccess({ generation }, { now }, persistence = persistence)
+        denied(PublicShareAccess.Error.SHARE_PASSWORD_REQUIRED,
+            recreated.authorize(share.token, PublicShareAccess.Operation.LIST))
+        val grant = allowed(recreated.unlock(share.token, "persistent share password"))
+        allowed(recreated.authorize(share.token, PublicShareAccess.Operation.LIST, accessToken = grant.accessToken))
+
+        generation = "replacement-generation"
+        val afterOwnerReplacement = PublicShareAccess({ generation }, { now }, persistence = persistence)
+        denied(PublicShareAccess.Error.SHARE_GONE,
+            afterOwnerReplacement.authorize(share.token, PublicShareAccess.Operation.LIST))
+        assertEquals(0, afterOwnerReplacement.usage().shares)
+    }
+
+    @Test fun `failed durable revoke cannot keep serving a capability`() {
+        val prefs = MemoryPreferences()
+        val store = PublicShareAccess.SharedPreferencesPersistence(prefs)
+        val access = PublicShareAccess({ generation }, { now }, persistence = store)
+        val share = create(access)
+        prefs.failCommit = true
+        runCatching { access.revoke(principal("OWNER"), share.token) }
+        val afterFailure = runCatching { access.authorize(share.token, PublicShareAccess.Operation.LIST) }
+        assertTrue(afterFailure.isFailure || afterFailure.getOrNull() !is PublicShareAccess.Result.Allowed)
+    }
+
+    @Test fun `corrupt durable state is reported without erasing evidence`() {
+        val prefs = MemoryPreferences(mapOf(PublicShareAccess.PERSISTENCE_KEY to "{broken"))
+        val access = PublicShareAccess({ generation }, { now }, persistence = PublicShareAccess.SharedPreferencesPersistence(prefs))
+        val before = prefs.snapshot()
+        val result = runCatching { access.list(principal("OWNER")) }
+        assertTrue(result.isFailure || result.getOrNull() is PublicShareAccess.Result.Denied)
+        assertEquals(before, prefs.snapshot())
+    }
+
+    @Test fun `duplicate persisted capability tokens fail closed without rewriting state`() {
+        val prefs = MemoryPreferences()
+        val store = PublicShareAccess.SharedPreferencesPersistence(prefs)
+        val first = PublicShareAccess({ generation }, { now }, persistence = store)
+        create(first)
+        val state = Gson().fromJson(
+            prefs.getString(PublicShareAccess.PERSISTENCE_KEY, null),
+            PublicShareAccess.PersistedState::class.java
+        )
+        prefs.edit().putString(
+            PublicShareAccess.PERSISTENCE_KEY,
+            Gson().toJson(state.copy(shares = state.shares + state.shares.single()))
+        ).commit()
+        val before = prefs.snapshot()
+        val recreated = PublicShareAccess({ generation }, { now }, persistence = store)
+        val result = runCatching { recreated.list(principal("OWNER")) }
+        assertTrue(result.isFailure || result.getOrNull() is PublicShareAccess.Result.Denied)
+        assertEquals(before, prefs.snapshot())
+    }
+
+    @Test fun `temporary authority unavailability does not erase durable links`() {
+        val prefs = MemoryPreferences()
+        val access = PublicShareAccess({ generation }, { now }, persistence = PublicShareAccess.SharedPreferencesPersistence(prefs))
+        val share = create(access)
+        generation = null
+        assertFalse(access.authorize(share.token, PublicShareAccess.Operation.LIST) is PublicShareAccess.Result.Allowed)
+        generation = "owner-generation"
+        allowed(access.authorize(share.token, PublicShareAccess.Operation.LIST))
     }
 }

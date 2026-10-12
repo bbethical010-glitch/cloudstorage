@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage
 
+import android.content.SharedPreferences
+import com.google.gson.Gson
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
@@ -7,15 +9,73 @@ import java.util.Locale
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
-/** Memory-only public capabilities. S13 owns persistence; reconstructing this manager loses links.
+class PublicShareStateUnavailableException(cause: Throwable? = null) : IllegalStateException("Public share state is unavailable", cause)
+
+/** Public capabilities with optional durable share metadata.
  * Principals must come from a freshly validated NodeSecurity session, never request headers.
  * No session lookup is required for public access: creator logout does not revoke a share.
  */
 class PublicShareAccess(
     private val ownerGeneration: () -> String?,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val limits: Limits = Limits()
+    private val limits: Limits = Limits(),
+    private val persistence: Persistence? = null,
+    private val authorityId: () -> String? = ownerGeneration
 ) {
+    interface Persistence {
+        fun load(): PersistedState?
+        fun save(state: PersistedState)
+        fun clear()
+    }
+
+    data class PersistedState(
+        val version: Int = 1,
+        val ownerGeneration: String,
+        val authorityId: String? = null,
+        val shares: List<PersistedShare>
+    )
+
+    data class PersistedShare(
+        val token: String,
+        val creatorSessionHash: String,
+        val creatorRole: String,
+        val creatorProfileId: String,
+        val path: String,
+        val isDirectory: Boolean,
+        val permission: String,
+        val passwordProtected: Boolean,
+        val createdAt: Long,
+        val expiresAt: Long,
+        val verifierSalt: String? = null,
+        val verifierHash: String? = null
+    )
+
+    /** SharedPreferences persistence stores only capability metadata and password verifier bytes.
+     * Bearer grants remain deliberately process-memory-only and must be reissued after restart.
+     */
+    class SharedPreferencesPersistence(
+        private val preferences: SharedPreferences,
+        private val key: String = PERSISTENCE_KEY
+    ) : Persistence {
+        private val gson = Gson()
+
+        override fun load(): PersistedState? = preferences.getString(key, null)?.let {
+            gson.fromJson(it, PersistedState::class.java)
+        }
+
+        override fun save(state: PersistedState) {
+            check(preferences.edit().putString(key, gson.toJson(state)).commit()) {
+                "Public share state could not be saved"
+            }
+        }
+
+        override fun clear() {
+            check(preferences.edit().remove(key).commit()) {
+                "Public share state could not be cleared"
+            }
+        }
+    }
+
     data class Limits(
         val maxShares: Int = 1024,
         val maxGrants: Int = 4096,
@@ -81,6 +141,9 @@ class PublicShareAccess(
     // Store grant hashes rather than bearer credentials. Neither passwords nor grants are logged.
     private val grants = LinkedHashMap<String, GrantRecord>()
     private var generation: String? = null
+    private var persistedAuthorityId: String? = null
+    private var initialized = false
+    private var unavailable = false
     private var globalFailures = Window(clock())
 
     companion object {
@@ -88,21 +151,115 @@ class PublicShareAccess(
         const val MAX_EXPIRY_HOURS = 720
         const val PASSWORD_MIN_LENGTH = 8
         const val PASSWORD_MAX_LENGTH = 1024
+        const val PERSISTENCE_KEY = "public_share_state_v1"
         private const val PBKDF2_ITERATIONS = 120_000
         private val TOKEN_PATTERN = Regex("[A-Za-z0-9_-]{43}")
     }
 
     private fun synchronizeGeneration(now: Long): String? {
+        if (unavailable) throw PublicShareStateUnavailableException()
         val current = ownerGeneration()
-        if (current != generation) {
+        val currentAuthority = authorityId()
+        if (current == null || currentAuthority == null) {
+            shares.clear()
+            grants.clear()
+            globalFailures = Window(now)
+            generation = null
+            persistedAuthorityId = null
+            initialized = false
+            return null
+        }
+        if (!initialized || current != generation || currentAuthority != persistedAuthorityId) {
             shares.clear()
             grants.clear()
             globalFailures = Window(now)
             generation = current
+            persistedAuthorityId = currentAuthority
+            initialized = true
+            restore(current, currentAuthority, now)
+            persist(current, currentAuthority)
         }
+        val beforeShares = shares.size
         shares.entries.removeAll { it.value.share.expiresAt <= now }
         grants.entries.removeAll { it.value.expiresAt <= now || it.value.shareToken !in shares }
+        if (beforeShares != shares.size) persist(current, currentAuthority)
         return current
+    }
+
+    private fun restore(current: String, currentAuthority: String, now: Long) {
+        val state = try { persistence?.load() } catch (failure: Exception) {
+            unavailable = true
+            shares.clear()
+            grants.clear()
+            throw PublicShareStateUnavailableException(failure)
+        } ?: return
+        // A valid state from another owner generation, node identity, or SAF
+        // root is stale and is replaced by an empty state. It is never reused.
+        if (state.version != 1 || state.ownerGeneration != current || state.authorityId != currentAuthority) return
+        val restored = try {
+            require(state.shares.size <= limits.maxShares)
+            val records = state.shares.map { raw -> restoreRecord(raw, current, now) ?: error("invalid persisted share") }
+                .associateBy { it.share.token }
+            require(records.size == state.shares.size && records.keys.all(TOKEN_PATTERN::matches))
+            records
+        } catch (failure: Exception) {
+            unavailable = true
+            shares.clear()
+            grants.clear()
+            throw PublicShareStateUnavailableException(failure)
+        }
+        shares.putAll(restored)
+    }
+
+    private fun restoreRecord(raw: PersistedShare, current: String, now: Long): Record? = runCatching {
+        require(TOKEN_PATTERN.matches(raw.token))
+        require(raw.creatorSessionHash.isNotBlank() && raw.creatorSessionHash.length <= 256)
+        require(raw.creatorRole in setOf("OWNER", "MANAGER"))
+        require(raw.creatorProfileId.isNotBlank() && raw.creatorProfileId.length <= 256)
+        require(raw.createdAt >= 0 && raw.expiresAt > raw.createdAt &&
+            raw.expiresAt - raw.createdAt <= MAX_EXPIRY_HOURS * 3_600_000L)
+        val path = CanonicalStoragePath.parse(raw.path)
+        val permission = Permission.valueOf(raw.permission)
+        val salt = raw.verifierSalt?.let { Base64.getDecoder().decode(it) }
+        val hash = raw.verifierHash?.let { Base64.getDecoder().decode(it) }
+        require(raw.passwordProtected == (salt != null && hash != null))
+        if (raw.passwordProtected) require(salt!!.size == 32 && hash!!.size == 32)
+        val share = Share(raw.token, current, raw.creatorSessionHash, raw.creatorRole, raw.creatorProfileId,
+            path, raw.isDirectory, permission, raw.passwordProtected, raw.createdAt, raw.expiresAt)
+        Record(share, if (raw.passwordProtected) PasswordVerifier(salt!!, hash!!) else null, Window(now))
+    }.getOrNull()
+
+    private fun persist(current: String?, currentAuthority: String? = current?.let { authorityId() }) {
+        val store = persistence ?: return
+        try {
+            require(!current.isNullOrBlank() && !currentAuthority.isNullOrBlank())
+            store.save(PersistedState(
+                ownerGeneration = current,
+                authorityId = currentAuthority,
+                shares = shares.values.map { record ->
+                    val verifier = record.verifier
+                    PersistedShare(
+                        token = record.share.token,
+                        creatorSessionHash = record.share.creatorSessionHash,
+                        creatorRole = record.share.creatorRole,
+                        creatorProfileId = record.share.creatorProfileId,
+                        path = record.share.path.relative,
+                        isDirectory = record.share.isDirectory,
+                        permission = record.share.permission.name,
+                        passwordProtected = record.share.passwordProtected,
+                        createdAt = record.share.createdAt,
+                        expiresAt = record.share.expiresAt,
+                        verifierSalt = verifier?.salt?.let { Base64.getEncoder().encodeToString(it) },
+                        verifierHash = verifier?.hash?.let { Base64.getEncoder().encodeToString(it) }
+                    )
+                }
+            ))
+        } catch (failure: Exception) {
+            unavailable = true
+            shares.clear()
+            grants.clear()
+            throw PublicShareStateUnavailableException(failure)
+        }
     }
 
     private fun validPrincipal(principal: Principal, current: String, now: Long): Boolean =
@@ -156,6 +313,7 @@ class PublicShareAccess(
         val share = Share(token, current, principal.sessionHash, principal.role, principal.profileId,
             scope, isDirectory, permission, passwordProtected, now, now + expiresInHours * 3_600_000L)
         shares[token] = Record(share, verifier, Window(now))
+        runCatching { persist(current) }.getOrElse { return Result.Denied(Error.OWNER_UNAVAILABLE) }
         return Result.Allowed(snapshot(share))
     }
 
@@ -183,6 +341,7 @@ class PublicShareAccess(
         if (!canManage(principal, record.share)) return Result.Denied(Error.PERMISSION_DENIED)
         shares.remove(token)
         grants.entries.removeAll { it.value.shareToken == token }
+        runCatching { persist(current) }.getOrElse { return Result.Denied(Error.OWNER_UNAVAILABLE) }
         return Result.Allowed(true)
     }
 

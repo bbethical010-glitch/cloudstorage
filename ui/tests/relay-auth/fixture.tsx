@@ -1,11 +1,14 @@
 // Test entry point only; mounts production components/hooks without copying their logic.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { HashRouter, Route, Routes } from 'react-router';
 import NodesPanel from '../../src/app/components/web/NodesPanel';
 import { useWebRTC } from '../../src/app/hooks/useWebRTC';
 import { DashboardScreen, SettingsScreen, VaultVisualScreen } from '../../src/app/components/web/WebConsole';
+import WebConsole from '../../src/app/components/web/WebConsole';
 
 const root = createRoot(document.getElementById('root')!);
+let consoleRenderKey = 0;
 function TurnProbe({ nodeId }: { nodeId: string }) {
   const { reconnect } = useWebRTC({ relayUrl: location.origin, shareCode: nodeId });
   return <button onClick={reconnect}>Reconnect</button>;
@@ -20,5 +23,8 @@ Object.assign(window, {
   },
   mountDashboard() {
     root.render(<DashboardScreen storage={{}} usedPct={0} activeTransferName="" activeTransferPct={null} transportMode="Relay fallback" />);
+  },
+  mountConsole() {
+    root.render(<HashRouter key={++consoleRenderKey}><Routes><Route path="/console/:shareCode" element={<WebConsole />} /></Routes></HashRouter>);
   },
 });

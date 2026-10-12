@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { useParams } from "react-router";
+import { useLocation, useParams } from "react-router";
 import { useAuth } from "./components/web/hooks/useAuth";
 import { uploadManager } from "../../lib/upload/UploadManager";
 import { filesToArchiveEntries } from "../../lib/upload/tarStream";
-import { consoleFetch } from "../../lib/apiUtils";
+import { consoleFetch, publicFetch } from "../../lib/apiUtils";
 import SyncDashboard from "./components/SyncDashboard";
 import AdvancedSearch from "./AdvancedSearch";
 import { useSyncStatus } from "../../hooks/useSyncStatus";
@@ -209,25 +209,49 @@ const AuthGate: React.FC<{
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [manualInviteCode, setManualInviteCode] = useState("");
+  const [showInviteForm, setShowInviteForm] = useState(false);
+
+  const redeemInvite = useCallback(async (rawCode: string) => {
+    const code = rawCode.trim();
+    if (!/^[A-Za-z0-9_-]{32}$/.test(code)) {
+      setError("Enter a valid 32-character invite code.");
+      return;
+    }
+    setError("");
+    setLoading(true);
+    try {
+      // Invite redemption is a public one-time exchange. Never attach an
+      // unrelated stored console session to it.
+      const res = await publicFetch(`${baseUrl}/api/auth/redeem-invite?nodeId=${encodeURIComponent(nodeId)}`, {
+        method: "POST",
+        headers: { "X-Node-Id": nodeId, "Content-Type": "application/json" },
+        body: JSON.stringify({ inviteCode: code, displayName: "Guest" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(res.status === 429 ? "Too many invite attempts. Please wait and try again."
+          : res.status === 410 ? "This invite has expired."
+          : "This invite is invalid, revoked, or already used.");
+        return;
+      }
+      if (typeof data.token !== "string" || data.token.length < 16 || data.token.length > 4096 ||
+        typeof data.role !== "string" || !Array.isArray(data.permissions)) {
+        setError("The host returned an invalid invite response.");
+        return;
+      }
+      setToken(data.token);
+      onSuccess(data.role, data.permissions);
+    } catch {
+      setError("Cannot reach the node to redeem this invite.");
+    } finally {
+      setLoading(false);
+    }
+  }, [baseUrl, nodeId, onSuccess]);
 
   useEffect(() => {
-    if (!inviteCode) return;
-    (async () => {
-      try {
-        const res = await consoleFetch(`${baseUrl}/api/auth/invite/${encodeURIComponent(inviteCode)}`, {
-          headers: getHeaders(),
-        });
-        if (!res.ok) { setError(`Invite invalid or expired (${res.status})`); return; }
-        const data = await res.json();
-        if (data.token) {
-          setToken(data.token);
-          onSuccess(data.role || "viewer", data.permissions || []);
-        }
-      } catch (e) {
-        setError("Failed to redeem invite: " + String(e));
-      }
-    })();
-  }, [inviteCode, baseUrl, onSuccess]);
+    if (inviteCode) void redeemInvite(inviteCode);
+  }, [inviteCode, redeemInvite]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -292,7 +316,7 @@ const AuthGate: React.FC<{
         </div>
 
         {error && (
-          <div className="esc-card mb-4 border-[var(--esc-error)] text-[var(--esc-error)]">
+          <div role="alert" className="esc-card mb-4 border-[var(--esc-error)] text-[var(--esc-error)]">
             {error}
           </div>
         )}
@@ -310,8 +334,19 @@ const AuthGate: React.FC<{
             {loading ? "Connecting" : "Connect to Node"}
           </button>
           <div className="flex items-center gap-3 text-sm text-[var(--esc-muted)]"><span className="h-px flex-1 bg-[var(--esc-divider)]" />or join via invite<span className="h-px flex-1 bg-[var(--esc-divider)]" /></div>
-          <button type="button" className="esc-btn-ghost">Enter invite code</button>
-        </form>
+           {showInviteForm ? (
+             <div className="grid gap-3">
+               <label className="grid gap-2 text-sm font-semibold">Invite code
+                 <input className="esc-input mono" value={manualInviteCode} onChange={(e) => setManualInviteCode(e.target.value)} maxLength={32} disabled={loading} />
+               </label>
+               <button type="button" className="esc-btn-primary w-full" disabled={loading} onClick={() => void redeemInvite(manualInviteCode)}>
+                 {loading ? "Redeeming" : "Redeem invite"}
+               </button>
+             </div>
+           ) : (
+             <button type="button" className="esc-btn-ghost" onClick={() => setShowInviteForm(true)}>Enter invite code</button>
+           )}
+         </form>
       </div>
     </div>
   );
@@ -1724,10 +1759,10 @@ const PermissionState: React.FC<{ role: string }> = ({ role }) => (
   </div>
 );
 
-const SharedScreen: React.FC<{ baseUrl: string; canManage: boolean; getHeaders: typeof getHeaders; role: string }> = ({ baseUrl, canManage, getHeaders, role }) => (
+const SharedScreen: React.FC<{ baseUrl: string; nodeId: string; canManage: boolean; getHeaders: typeof getHeaders; role: string }> = ({ baseUrl, nodeId, canManage, getHeaders, role }) => (
   <div>
     <SectionHeader title="Shared Files" eyebrow="Share link management" />
-    {!canManage ? <PermissionState role={role} /> : <div className="grid gap-6"><ShareManager baseUrl={baseUrl} getHeaders={getHeaders as any} /></div>}
+    {!canManage ? <PermissionState role={role} /> : <div className="grid gap-6"><ShareManager baseUrl={baseUrl} nodeId={nodeId} getHeaders={getHeaders as any} /></div>}
   </div>
 );
 
@@ -1976,7 +2011,7 @@ const WebConsoleMain: React.FC<{
       case 'Dashboard': return <DashboardScreen storage={storage} usedPct={usedPct} activeTransferName={activeTransferName} activeTransferPct={activeTransferPct} transportMode={transportMode} />;
       case 'Files': return <FileBrowserInterface key={`${nodeId}:${getToken()}`} baseUrl={baseUrl} userInfo={userInfo} onTransferLog={addTransferLog} onActiveTransfer={handleActiveTransfer} />;
       case 'Transfers': return <TransfersScreen activeTransferName={activeTransferName} activeTransferPct={activeTransferPct} logs={transferLog} />;
-      case 'Shared': return <SharedScreen baseUrl={baseUrl} canManage={perms.canViewSharedLinks} getHeaders={getHeaders} role={role} />;
+      case 'Shared': return <SharedScreen baseUrl={baseUrl} nodeId={nodeId} canManage={perms.canViewSharedLinks} getHeaders={getHeaders} role={role} />;
       case 'Activity': return <ActivityScreen baseUrl={baseUrl} canView={perms.canViewActivityFeed} getHeaders={getHeaders} role={role} />;
       case 'Vault': return <VaultVisualScreen />;
       case 'Profiles': return <ProfilesScreen canCreate={perms.canCreateProfile} role={role} />;
@@ -2060,7 +2095,7 @@ const WebConsoleMain: React.FC<{
               )}
               {perms.canViewConnectedUsers && <ConnectedUsersPanel baseUrl={baseUrl} />}
               {perms.canManageSync && <SyncDashboard baseUrl={baseUrl} getHeaders={getHeaders as any} />}
-              {perms.canViewSharedLinks && <ShareManager baseUrl={baseUrl} getHeaders={getHeaders as any} />}
+              {perms.canViewSharedLinks && <ShareManager baseUrl={baseUrl} nodeId={nodeId} getHeaders={getHeaders as any} />}
               {perms.canViewNodeStatus && <NodesPanel nodeId={nodeId} />}
               {perms.canViewActivityFeed && <ActivityDashboard baseUrl={baseUrl} getHeaders={getHeaders} />}
             </aside>
@@ -2081,6 +2116,8 @@ const WebConsoleMain: React.FC<{
 
 // ─── Node ID Entry ────────────────────────────────────────────────────────
 
+const NODE_ID_PATTERN = /^[A-F0-9]{64}$/;
+
 const NodeIdEntry: React.FC<{ onSubmit: (id: string) => void }> = ({ onSubmit }) => {
   const [inputId, setInputId] = useState("");
   const [error, setError] = useState("");
@@ -2088,8 +2125,8 @@ const NodeIdEntry: React.FC<{ onSubmit: (id: string) => void }> = ({ onSubmit })
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = inputId.trim();
-    if (!trimmed) { setError("Node ID is required"); return; }
-    onSubmit(trimmed);
+    if (!NODE_ID_PATTERN.test(trimmed.toUpperCase())) { setError("Enter the 64-character node ID from the Android app"); return; }
+    onSubmit(trimmed.toUpperCase());
   };
 
   return (
@@ -2123,21 +2160,25 @@ const WebConsole: React.FC = () => {
   const [nodeId, setNodeId] = useState("");
   const [inviteCode, setInviteCode] = useState<string | undefined>();
 
-  const { shareCode: routeShareCode, subview: routeSubview } = useParams<{ shareCode?: string; subview?: string }>();
+  const { shareCode: routeShareCode } = useParams<{ shareCode?: string; subview?: string }>();
+  const location = useLocation();
 
   useEffect(() => {
     const { origin } = window.location;
     const base = origin;
     setBaseUrl(base);
 
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(location.search || window.location.search);
     const resolvedNodeId = (routeShareCode || params.get("nodeId") || "").trim().toUpperCase();
-    const inviteFromQuery = params.get("invite") || routeSubview || undefined;
+    const rawInvite = params.get("invite");
+    const inviteFromQuery = rawInvite
+      ? (params.getAll("v").length === 1 && params.get("v") === "1" ? rawInvite : "invalid-invite-version")
+      : undefined;
     setNodeId(resolvedNodeId);
     _currentNodeId = resolvedNodeId;
     setInviteCode(inviteFromQuery);
 
-    if (!resolvedNodeId) {
+    if (!NODE_ID_PATTERN.test(resolvedNodeId)) {
       setPhase("need_node_id");
       return;
     }
@@ -2173,7 +2214,7 @@ const WebConsole: React.FC = () => {
     } else {
       setPhase("login");
     }
-  }, [routeShareCode, routeSubview]);
+  }, [location.search, routeShareCode]);
 
   const handleAuthSuccess = (role: string, permissions: string[]) => {
     notifyRoleChanged(role);

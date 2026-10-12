@@ -60,3 +60,15 @@ export async function consoleFetch(url: string, options: RequestInit = {}): Prom
 
   return response;
 }
+
+/** Public capability/auth exchanges must never inherit a console session. */
+export async function publicFetch(url: string, options: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(options.headers as Record<string, string> || {});
+  headers.delete('Authorization');
+  headers.delete('X-Session-Token');
+  return browserTransportController.fetch(url, {
+    ...options,
+    credentials: 'omit',
+    headers: Object.fromEntries(headers.entries()),
+  });
+}

@@ -11,7 +11,7 @@ Updated: 2026-10-11. Baseline audited: `18ecc76d`. **There is no calendar deadli
 
 The [codebase report](../CODEBASE_REPORT.md) holds the original evidence and architecture. It is a dated baseline, not a live task board. The [old launch plan](PLAY_STORE_LAUNCH_PLAN.md) is superseded. This plan governs production remediation across future sessions and agents.
 
-**Completion now:** S00/S01 DONE; S02–S11 DEFERRED_TESTS; S12 ACTIVE by explicit user authorization on 2026-10-11; S13–S25 PENDING. [S11 native Files implementation/local verification](production/S11_NATIVE_FILES.md) is published as `903a9e70` with APK 1.15; actual provider/UI acceptance remains open. Prior evidence is preserved. Deferred status is not production approval. S12 owns authoritative native node/transfer state and recovery.
+**Completion now:** S00/S01 DONE; S02–S13 DEFERRED_TESTS with local S13 implementation/evidence in [S13_INVITATIONS_LINKS](production/S13_INVITATIONS_LINKS.md); S12 implementation/evidence is published as `ecb4417a`; S14–S25 PENDING. S11–S13 target/provider acceptance remains open. Deferred status is not production approval. S13 owns invitation, public-link, deep-link and scanner contracts.
 
 ## Non-negotiable execution rules
 
@@ -128,8 +128,8 @@ Work here starts only after Categories 1 and 2 have met their acceptance gates. 
 | [ ] | S09 | 1 | Eliminate false security/state behavior; verify critical regressions together | DEFERRED_TESTS |
 | [ ] | S10 | 2 | Migrate Android target/toolchain and prove production host lifecycle | DEFERRED_TESTS |
 | [ ] | S11 | 2 | Complete native file browsing and management | DEFERRED_TESTS |
-| [ ] | S12 | 2 | Wire accurate native node/transfer state and recovery | ACTIVE |
-| [ ] | S13 | 2 | Complete invitations, public links, deep links and scanner flows | PENDING |
+| [ ] | S12 | 2 | Wire accurate native node/transfer state and recovery | DEFERRED_TESTS |
+| [ ] | S13 | 2 | Complete invitations, public links, deep links and scanner flows | DEFERRED_TESTS |
 | [ ] | S14 | 2 | Complete encrypted-vault storage, unlock and key/data lifecycle | PENDING |
 | [ ] | S15 | 2 | Complete real profiles and stable workspace identity | PENDING |
 | [ ] | S16 | 2 | Complete real synchronization and conflict/recovery semantics | PENDING |

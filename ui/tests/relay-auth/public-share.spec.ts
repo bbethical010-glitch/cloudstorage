@@ -13,7 +13,7 @@ const folder = { path: 'Shared/docs', permission: 'READ_ONLY', isDirectory: true
 ] };
 
 async function load(page: Page, withNode = true, baseUrl = '') {
-  await page.goto(`${fixture}#/share/${token}${withNode ? `?nodeId=${nodeId}` : ''}`);
+  await page.goto(`${fixture}#/share/${token}${withNode ? `?nodeId=${nodeId}&v=1` : ''}`);
   await page.waitForFunction(() => 'mountPublicShare' in window);
   await page.evaluate(url => {
     sessionStorage.setItem('node_session_token', 'unrelated-owner-secret');
@@ -148,7 +148,7 @@ test('ordinary URL node parameter also routes the public link explicitly', async
     selected = route.request().headers()['x-node-id'];
     return route.fulfill({ json: folder });
   });
-  await page.goto(`${fixture}?nodeId=${nodeId}#/share/${token}`);
+  await page.goto(`${fixture}?nodeId=${nodeId}&v=1#/share/${token}`);
   await page.waitForFunction(() => 'mountPublicShare' in window);
   await page.evaluate(() => (window as any).mountPublicShare());
   await expect(page.getByText('notes.txt', { exact: true })).toBeVisible();
@@ -229,7 +229,7 @@ test('identity change cannot reuse another share grant', async ({ page }) => {
   await page.getByLabel('Share password').fill('test password');
   await page.getByRole('button', { name: 'Unlock share' }).click();
   await expect(page.getByText('notes.txt', { exact: true })).toBeVisible();
-  await page.evaluate(({ token, node }) => { window.location.hash = `/share/${token}?nodeId=${node}`; }, { token: otherToken, node: otherNode });
+  await page.evaluate(({ token, node }) => { window.location.hash = `/share/${token}?nodeId=${node}&v=1`; }, { token: otherToken, node: otherNode });
   await expect(page.getByRole('heading', { name: 'Password required' })).toBeVisible();
   expect(secondHeaders!['x-share-access']).toBeUndefined();
   expect(secondHeaders!['x-node-id']).toBe(otherNode);
@@ -296,7 +296,7 @@ test('creation closes clear typed passwords and backend denial never produces a 
 test('backend protection or selected node mismatch cannot be presented as link success', async ({ page }) => {
   let wrongNode = false;
   await page.route('**/api/shares', route => route.fulfill({ json: {
-    token, shareUrl: `http://127.0.0.1:4175/#/share/${token}?nodeId=${wrongNode ? 'B'.repeat(64) : nodeId}`,
+     token, shareUrl: `http://127.0.0.1:4175/#/share/${token}?nodeId=${wrongNode ? 'B'.repeat(64) : nodeId}&v=1`,
     permission: 'READ_ONLY', passwordProtected: wrongNode, expiresAt: Date.now() + 86_400_000,
   } }));
   await creation(page);
@@ -317,7 +317,7 @@ test('password creation cannot send an empty password or claim protection withou
   await page.route('**/api/shares', route => {
     bodies.push(route.request().postDataJSON());
     return route.fulfill({ json: malformed ? { token, shareUrl: '' } : {
-      token, shareUrl: `http://127.0.0.1:4175/#/share/${token}?nodeId=${nodeId}`,
+       token, shareUrl: `http://127.0.0.1:4175/#/share/${token}?nodeId=${nodeId}&v=1`,
       permission: 'READ_WRITE', passwordProtected: true, expiresAt: Date.now() + 86_400_000,
     } });
   });

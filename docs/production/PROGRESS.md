@@ -4,17 +4,31 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
-- **Current implementation:** S12 ACTIVE — authoritative native node/transfer state, terminal outcomes and recovery.
-- **State:** S00/S01 DONE; S02–S11 DEFERRED_TESTS; S12 ACTIVE; S13–S25 PENDING. Target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
+- **Current implementation:** S13 local implementation complete; target/provider acceptance deferred.
+- **State:** S00/S01 DONE; S02–S13 DEFERRED_TESTS; S14–S25 PENDING. Target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
 - **Acting session:** [20261004_025831](../../session/20261004_025831/handoff.md).
-- **Agent / checkpoint:** omnirush main agent, `2026-10-11T20:46:10+0530`, same conversation/session; S11 published, S12 explicitly authorized and claimed.
+- **Agent / checkpoint:** omnirush main agent, `2026-10-12T05:01:00+0530`, same conversation/session; S13 local gate passed, target acceptance remains deferred.
 - **Baseline:** `18ecc76d`, branch `main`.
-- **Published repair commit:** S11 `903a9e70c253ecfc7e12bcd2745e872867d4d912` is pushed to origin/main. Private `__agent__/` remains untracked; no APK binaries or secrets published.
+- **Published repair commits:** S12 `ecb4417a4f38bacd7f2bd3c5ae059963de5d6f7f` plus evidence `65c81f42d39ac3f735321449ae0486b4e60ac769` are pushed to origin/main. Private `__agent__/` remains untracked; no APK binaries or secrets published.
 - **Product state:** NOT production-ready; C1-01/C1-02 repaired within S01's authoritative-validator scope. S02–S25 remain open.
-- **Current task / next action:** trace S12 transfer producers, native consumers, notifications and service lifecycle; reproduce premature completion/concurrency/recovery defects before implementation. S12 publication is not yet authorized.
+- **Current task / next action:** publish the reviewed S13 source/evidence after user-authorized local gate; preserve S13-D01/D02/D03 target procedures and do not claim production approval.
 - **Contract:** [S06_UPLOAD_CONTRACT](S06_UPLOAD_CONTRACT.md) defines the current v1 route, proof, collision and migration boundary. It records explicit legacy containment and remaining adapter/device work; it is not a completion claim.
 
-## S12 work card — ACTIVE
+## S13 work card — DEFERRED_TESTS
+
+**2026-10-11T22:47:16+0530 — claim:** user explicitly requests S13, postponing deferred tests, and authorizes a fresh APK plus Git publication after implementation. S12 local implementation/evidence is published as `ecb4417a` with evidence checkpoint `65c81f42`; S02–S12 target checks remain open. Scope is C2-04/C2-05/C2-06: unify invite URL parsing/redemption, make public links routable and durable, handle Android intents, and validate QR payloads without navigating to untrusted actions. No S14 work started.
+
+- [x] S13.1 Trace/reproduce browser/server/native invite, share, deep-link and QR contracts.
+- [x] S13.2 Add production regressions for fresh/reused intents, malformed/expired/revoked/limited invites, node identity and restart persistence.
+- [x] S13.3 Implement one versioned contract across Android, browser, server and retained public-share flows.
+- [x] S13.4 Run app/relay/browser tests, build/lint/screenshot/artifact checks and record target matrix separately.
+- [ ] S13.5 Review/document security scope, restart/expiry/revoke semantics and exact evidence; DONE requires target acceptance.
+
+**2026-10-12T04:46:22+0530 — continuation review:** partial S13 changes are preserved. Prior focused app tests and offline-only typecheck passed; Chrome ran 20/21 focused browser tests then 2/2 invite cases after adding the error alert role. Default Playwright launch failed because its headless shell is absent; installed Chrome works. These checks do not close S13: `App.tsx` still intercepts fresh invitations with its independent password gate; component-only tests missed that. Persistence needs root/node binding, failure poisoning and corrupt-state handling before release; rollback after failed revoke can retain access. Public folder archive, versioned link parity, role-invite QR, activity recreation, and camera/provider flows remain implementation work. Next add reproductions at these production boundaries, then repair and rerun affected gates. No S13 APK/publication/target pass.
+
+**2026-10-12T05:28:27+0530 — local S13 gate:** implementation and review complete for the authorized local scope. Added `docs/production/S13_INVITATIONS_LINKS.md` and S13 ledger procedures. Full app **241 tests/35 suites**, relay **30/4**, Chrome **89/89**, strict UI typecheck, embedded build, APK/test APK/release APK/bundle, debug/release lint, screenshots, embedded asset parity, debug v2 signature and whitespace checks pass. Fresh APK is **1.17/code17**, SHA-256 `9f007c8253c8cb1d2e0413be0b7b0a4c4ecb36a1de138e655e1dd9ac9869fc88`. `adb devices -l` is empty and `connectedDebugAndroidTest` fails `DeviceException: No connected devices!`, zero instrumentation cases; S13-D01/D02/D03 remain open. S13 is DEFERRED_TESTS, not DONE. No publication yet in this checkpoint.
+
+## S12 work card — DEFERRED_TESTS
 
 **2026-10-11T20:46:10+0530 — claim:** user explicitly requests S12 while deferred tests remain postponed. S11 source/tests/evidence committed and pushed as `903a9e70`; tracked tree clean at claim, private `__agent__/` preserved. Initial source inspection: `TransferManager.updateProgress` marks a transfer complete merely on byte count, drops failed/cancelled items and uses unsynchronized aggregates; `UploadNotificationManager` separately tracks uploads/card state; native Transfers displays metrics/audit events instead of jobs. Next trace actual transfer routes/producers, notification observers and node service transitions. No S13 or new publication authorized.
 

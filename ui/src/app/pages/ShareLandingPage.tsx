@@ -8,6 +8,8 @@ type ShareItem = { name: string; path: string; isDirectory: boolean; size: numbe
 type ShareData = { path: string; permission: 'READ_ONLY' | 'READ_WRITE'; isDirectory: boolean; items: ShareItem[] };
 type Grant = { accessToken: string; expiresAt: number };
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+const NODE_ID_PATTERN = /^[A-F0-9]{64}$/;
+const SHARE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 function segments(path: string): string[] | null {
   if (path.length > 4096 || /[\u0000-\u001f\u007f]/.test(path) || /\\/.test(path)) return null;
@@ -41,9 +43,12 @@ export const ShareLandingPage: React.FC<{ baseUrl?: string }> = ({ baseUrl: supp
   const { token } = useParams<{ token?: string }>();
   const location = useLocation();
   const selectors = [...new URLSearchParams(location.search).getAll('nodeId'),
-    ...new URLSearchParams(window.location.search).getAll('nodeId')];
+    ...new URLSearchParams(window.location.search).getAll('nodeId')].map(value => value.trim().toUpperCase());
+  const versions = [...new URLSearchParams(location.search).getAll('v'),
+    ...new URLSearchParams(window.location.search).getAll('v')];
   const nodeId = selectors[0] || '';
-  const validNode = selectors.length > 0 && selectors.every(value => value === nodeId) && /^[A-Za-z0-9_-]{1,128}$/.test(nodeId);
+  const validNode = selectors.length > 0 && selectors.every(value => value === nodeId) && NODE_ID_PATTERN.test(nodeId) &&
+    versions.length === 1 && versions[0] === '1';
   const baseUrl = suppliedBaseUrl ?? (window.Android ? 'http://127.0.0.1:8080' : '');
   const identity = `${baseUrl}:${token}:${nodeId}`;
   const identityRef = useRef(identity);
@@ -63,7 +68,7 @@ export const ShareLandingPage: React.FC<{ baseUrl?: string }> = ({ baseUrl: supp
 
   const clearGrant = useCallback(() => { grantRef.current = null; setGrant(null); }, []);
   const url = useCallback((endpoint: string, params?: Record<string, string>) => {
-    const query = new URLSearchParams({ nodeId, ...params });
+    const query = new URLSearchParams({ nodeId, v: '1', ...params });
     return `${baseUrl}/api/share/${encodeURIComponent(token || '')}/${endpoint}?${query}`;
   }, [baseUrl, nodeId, token]);
   const headers = useCallback((): Record<string, string> => {
@@ -79,7 +84,7 @@ export const ShareLandingPage: React.FC<{ baseUrl?: string }> = ({ baseUrl: supp
     setLoading(true);
     setError('');
     setShareData(null); // A failed refresh cannot leave active stale download links.
-    if (!token || !/^[A-Za-z0-9_-]{32,128}$/.test(token) || !validNode) {
+    if (!token || !SHARE_TOKEN_PATTERN.test(token) || !validNode) {
       setError(!validNode ? 'This link is missing its node ID or has an invalid node selector. Ask the sender for a new link.' : 'Invalid share link.');
       setLoading(false);
       return;
@@ -250,7 +255,7 @@ export const ShareLandingPage: React.FC<{ baseUrl?: string }> = ({ baseUrl: supp
       <section className="mb-6 flex flex-wrap justify-between gap-4">
         <div><h2 className="text-2xl font-bold">Shared {shareData.isDirectory ? 'folder' : 'file'}</h2>
           <p className="text-muted-foreground">{shareData.path || '/'} · {shareData.permission === 'READ_WRITE' ? 'Read & upload' : 'Read only'}</p>
-          {shareData.isDirectory && <p className="text-sm mt-2">Download files individually. Folder archive downloads are not available.</p>}
+          {shareData.isDirectory && <p className="text-sm mt-2">Download the complete shared folder as a verified ZIP archive.</p>}
         </div>
         <Button variant="outline" disabled={busy} onClick={() => void fetchShareData(currentPath.current)} aria-label="Refresh shared files"><RefreshCw className="w-4 h-4 mr-2" />Refresh</Button>
       </section>
@@ -261,6 +266,12 @@ export const ShareLandingPage: React.FC<{ baseUrl?: string }> = ({ baseUrl: supp
         <label htmlFor="share-upload">Upload file</label><input id="share-upload" type="file" disabled={busy} onChange={upload} className="block my-2" />
         <p className="text-sm text-muted-foreground">Single file, up to 25 MiB. Existing files cannot be overwritten.</p>
       </div>}
+      {shareData.isDirectory && <a href={url('download-archive', {
+        ...(grant && grant.expiresAt > Date.now() ? { shareAccess: grant.accessToken } : {}),
+        path: shareData.path,
+      })} download referrerPolicy="no-referrer" className="inline-flex items-center gap-2 underline mb-4" aria-label="Download All">
+        <Download className="w-4 h-4" aria-hidden="true" />Download All
+      </a>}
       <ul className="border rounded-xl divide-y">
         {shareData.items.map(item => <li key={item.path} className="flex items-center justify-between gap-4 p-4">
           <div className="flex items-center gap-3 min-w-0">{item.isDirectory ? <Folder aria-hidden="true" /> : <FileIcon aria-hidden="true" />}

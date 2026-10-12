@@ -5,8 +5,9 @@ import { usePermissions } from '../../../hooks/usePermissions';
 
 export const ShareManager: React.FC<{ 
   baseUrl: string; 
+  nodeId?: string;
   getHeaders?: (extra?: Record<string,string>) => Record<string,string> 
-}> = ({ baseUrl, getHeaders }) => {
+}> = ({ baseUrl, nodeId, getHeaders }) => {
   const [shares, setShares] = useState<Array<{token: string; path: string; shareUrl: string; permission: string; expiresAt: number; passwordProtected: boolean}>>([]);
   const [listError, setListError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -18,7 +19,18 @@ export const ShareManager: React.FC<{
       const res = await consoleFetch(`${baseUrl}/api/shares`, { headers: getHeaders ? getHeaders() : undefined });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      if (!Array.isArray(data.shares) || data.shares.some((share: any) => typeof share.token !== 'string' || typeof share.shareUrl !== 'string')) throw new Error('Invalid share response');
+      if (!Array.isArray(data.shares) || data.shares.some((share: any) => {
+        if (typeof share.token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(share.token) || typeof share.shareUrl !== 'string') return true;
+        try {
+          const url = new URL(share.shareUrl);
+          const [path, query = ''] = url.hash.slice(1).split('?');
+          const token = path.match(/^\/share\/([A-Za-z0-9_-]{43})$/)?.[1];
+          const params = new URLSearchParams(query);
+          const selected = params.getAll('nodeId').map(value => value.trim().toUpperCase());
+          return !['http:', 'https:'].includes(url.protocol) || token !== share.token || params.getAll('v').length !== 1 || params.get('v') !== '1' ||
+            selected.length !== 1 || !/^[A-F0-9]{64}$/.test(selected[0]) || (!!nodeId && selected[0] !== nodeId.trim().toUpperCase());
+        } catch { return true; }
+      })) throw new Error('Invalid share response');
       setShares(data.shares);
       setListError(null);
     } catch (e) {
@@ -30,7 +42,7 @@ export const ShareManager: React.FC<{
     fetchList(); 
     const t = setInterval(fetchList, 10000); 
     return () => clearInterval(t); 
-  }, [baseUrl, getHeaders]);
+  }, [baseUrl, getHeaders, nodeId]);
 
   const revoke = async (token: string, path: string) => {
     if (!window.confirm(`Revoke share link for "${path}"?`)) return;
@@ -52,7 +64,11 @@ export const ShareManager: React.FC<{
   const copyShareUrl = async (shareUrl: string) => {
     try {
       const url = new URL(shareUrl);
-      if (!['http:', 'https:'].includes(url.protocol) || !url.hash.startsWith('#/share/') || !new URLSearchParams(url.hash.split('?')[1]).get('nodeId')) throw new Error('Invalid node-bound share link');
+      const [hashPath, hashQuery = ''] = url.hash.slice(1).split('?');
+      const token = hashPath?.match(/^\/share\/([A-Za-z0-9_-]{43})$/)?.[1];
+      const nodeIds = new URLSearchParams(hashQuery).getAll('nodeId').map(value => value.trim().toUpperCase());
+      const versions = new URLSearchParams(hashQuery).getAll('v');
+      if (!['http:', 'https:'].includes(url.protocol) || !token || nodeIds.length !== 1 || versions.length !== 1 || versions[0] !== '1' || !/^[A-F0-9]{64}$/.test(nodeIds[0]) || (nodeId && nodeIds[0] !== nodeId.trim().toUpperCase())) throw new Error('Invalid node-bound share link');
       await navigator.clipboard.writeText(url.toString());
       alert('Share URL copied to clipboard!');
     } catch (error) {

@@ -158,10 +158,11 @@
 
   <script>
     const params = new URLSearchParams(window.location.search);
-    const code = params.get("code") || "";
-    const fallbackLink = code
-      ? `easystoragecloud://join?code=${encodeURIComponent(code)}`
-      : "easystoragecloud://join";
+     const rawCode = params.get("code") || "";
+     const code = /^[A-Fa-f0-9]{64}$/.test(rawCode) ? rawCode.toUpperCase() : "";
+     const fallbackLink = code
+       ? `easystoragecloud://join?code=${encodeURIComponent(code)}&v=1`
+       : "easystoragecloud://join";
 
     document.getElementById("shareCode").textContent = code || "missing";
     document.getElementById("fallbackLink").textContent = fallbackLink;
@@ -177,11 +178,11 @@
       }
     });
 
-    if (code) {
-      setTimeout(() => {
-        window.location.href = fallbackLink;
-      }, 350);
-    }
+     if (code) {
+       setTimeout(() => {
+         window.location.href = fallbackLink;
+       }, 350);
+     }
   </script>
 </body>
 </html>

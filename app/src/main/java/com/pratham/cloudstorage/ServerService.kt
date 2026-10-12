@@ -900,7 +900,18 @@ class ServerService : Service() {
                             }
                         }
 
-                        val shareAuthority = PublicShareAccess(ownerGeneration = { if (selectedRootAvailable()) NodeSecurity.ownerGeneration(authorizationPrefs) else null })
+                        val shareAuthority = PublicShareAccess(
+                            ownerGeneration = { if (selectedRootAvailable()) NodeSecurity.ownerGeneration(authorizationPrefs) else null },
+                            persistence = PublicShareAccess.SharedPreferencesPersistence(
+                                getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE)
+                            ),
+                            authorityId = {
+                                if (!selectedRootAvailable()) null else runCatching {
+                                    "${NodeIdentity.getOrCreate(this@ServerService).nodeId}\n" +
+                                        "${NodeSecurity.ownerGeneration(authorizationPrefs)}\n$rootUri"
+                                }.getOrNull()
+                            }
+                        )
                         lateinit var verifiedUploads: VerifiedUploadStore
                         val uploadProgress = NativeUploadProgress(current = { isServiceRunning && scope.isActive && selectedRootAvailable() }, cancel = { row ->
                             scope.launch(Dispatchers.IO) {
@@ -930,7 +941,7 @@ class ServerService : Service() {
                         nodeShareRoutes(authorizationPrefs, shareAuthority, SafShareStorage(this@ServerService, rootUri)) { request, token ->
                             val configured = getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE).getString("relay_base_url", BuildConfig.RELAY_BASE_URL).orEmpty()
                             val origin = trustedShareOrigin(request.request.headers["Origin"], configured)
-                            "$origin/#/share/$token?nodeId=${NodeIdentity.getOrCreate(this@ServerService).nodeId}"
+                            "$origin/#/share/$token?nodeId=${NodeIdentity.getOrCreate(this@ServerService).nodeId}&v=${NodeUrlBuilder.CONTRACT_VERSION}"
                         }
 
                         nodeAuthRoutes(

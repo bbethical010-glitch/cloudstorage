@@ -159,12 +159,23 @@ function Main() {
             return;
           }
 
+          // Invite redemption is a public exchange owned by WebConsole. The
+          // outer app gate must not turn a fresh invite into a password prompt
+          // or attach an unrelated stored session before that exchange runs.
+          const hashString = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
+          if (new URLSearchParams(hashString).has('invite')) {
+            setAuthChecked(true);
+            setAuthMode('none');
+            setIsAuthenticated(false);
+            setStep('app');
+            return;
+          }
+
           // Check if we have a stored session token
           const storedToken = sessionStorage.getItem('node_session_token') || 
                               sessionStorage.getItem("cloud_storage_token") || 
                               sessionStorage.getItem("cloud_storage_android_token") || '';
           // Get nodeId from URL hash if present
-          const hashString = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
           let nodeId = new URLSearchParams(hashString).get('nodeId') || new URLSearchParams(hashString).get('code') || new URLSearchParams(hashString).get('shareCode') || '';
           
           if (!nodeId) {

@@ -8,6 +8,8 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CancellationException
 import io.ktor.utils.io.jvm.javaio.toInputStream
 
@@ -63,6 +65,7 @@ fun Route.nodeShareRoutes(
         response.header("Referrer-Policy", "no-referrer")
         try { block() }
         catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: PublicShareStateUnavailableException) { respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "SHARE_STATE_UNAVAILABLE")) }
         catch (_: StorageDeniedException) { respond(HttpStatusCode.Forbidden, mapOf("error" to "SHARE_PATH_OUT_OF_SCOPE")) }
         catch (_: IllegalArgumentException) { respond(HttpStatusCode.BadRequest, mapOf("error" to "INVALID_SHARE_REQUEST")) }
         catch (_: java.io.IOException) { respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "SHARE_STORAGE_UNAVAILABLE")) }
@@ -86,6 +89,43 @@ fun Route.nodeShareRoutes(
             is PublicShareAccess.Result.Allowed -> result.value
             is PublicShareAccess.Result.Denied -> { denied(result); null }
         }
+    }
+    suspend fun writeArchive(zip: ZipOutputStream, shareToken: String, accessToken: String?, entry: ShareStorage.Entry,
+                             archivePath: String, counters: LongArray) {
+        if (archivePath.length > 512 || archivePath.contains(Regex("[\\u0000-\\u001f\\u007f]")) || archivePath.contains('\\')) {
+            throw IllegalArgumentException("Invalid archive entry")
+        }
+        if (shares.authorize(shareToken, PublicShareAccess.Operation.DOWNLOAD, entry.path, accessToken = accessToken) !is PublicShareAccess.Result.Allowed) {
+            throw StorageDeniedException()
+        }
+        if (entry.isDirectory) {
+            zip.putNextEntry(ZipEntry("$archivePath/"))
+            zip.closeEntry()
+            storage.children(CanonicalStoragePath.parse(entry.path)).forEach { child ->
+                val childName = child.name
+                require(childName.isNotBlank() && childName !in setOf(".", "..") && !childName.contains('/') && !childName.contains('\\'))
+                writeArchive(zip, shareToken, accessToken, child, "$archivePath/$childName", counters)
+            }
+            return
+        }
+        counters[0]++
+        require(counters[0] <= 10_000) { "Share archive contains too many files" }
+        val input = storage.input(CanonicalStoragePath.parse(entry.path)) ?: throw java.io.IOException("Share file unavailable")
+        zip.putNextEntry(ZipEntry(archivePath))
+        input.use { source ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                if (shares.authorize(shareToken, PublicShareAccess.Operation.DOWNLOAD, entry.path, accessToken = accessToken) !is PublicShareAccess.Result.Allowed) {
+                    throw StorageDeniedException()
+                }
+                val read = source.read(buffer)
+                if (read < 0) break
+                counters[1] = counters[1] + read
+                require(counters[1] <= 5L * 1024L * 1024L * 1024L) { "Share archive is too large" }
+                zip.write(buffer, 0, read)
+            }
+        }
+        zip.closeEntry()
     }
     post("/shares") {
         call.action {
@@ -165,6 +205,27 @@ fun Route.nodeShareRoutes(
                     AuthorizedStorageIo.copy(source, this, access.path.relative, { path ->
                         shares.authorize(access.share.token, PublicShareAccess.Operation.DOWNLOAD, path, call.grant()) is PublicShareAccess.Result.Allowed
                     })
+                }
+            }
+        }
+    }
+    get("/share/{token}/download-archive") {
+        call.action {
+            val requested = call.request.queryParameters["path"]
+            val access = call.access(PublicShareAccess.Operation.DOWNLOAD, requested) ?: return@action
+            val target = storage.entry(access.path) ?: return@action call.respond(HttpStatusCode.NotFound)
+            if (!target.isDirectory || !access.share.isDirectory) {
+                return@action call.respond(HttpStatusCode.BadRequest, mapOf("error" to "SHARE_ARCHIVE_REQUIRES_FOLDER"))
+            }
+            val safeName = target.name.replace(Regex("[\\r\\n\"\\\\/]"), "_").ifBlank { "shared-folder" }
+            call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"$safeName.zip\"")
+            call.respondTrackedDownload(ContentType.Application.Zip) {
+                ZipOutputStream(this).use { zip ->
+                    val counters = longArrayOf(0L, 0L)
+                    storage.children(access.path).forEach { child ->
+                        require(child.name.isNotBlank() && child.name !in setOf(".", "..") && !child.name.contains('/') && !child.name.contains('\\'))
+                        writeArchive(zip, access.share.token, call.grant(), child, child.name, counters)
+                    }
                 }
             }
         }

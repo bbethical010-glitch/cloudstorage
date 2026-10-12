@@ -66,11 +66,12 @@ export const ShareModal: React.FC<{
       // Never synthesize a successful URL from an absent/malformed response.
       const parsed = typeof data.shareUrl === 'string' ? new URL(data.shareUrl) : null;
       const hash = parsed?.hash.match(/^#\/share\/([A-Za-z0-9_-]{43})\?(.+)$/);
-      const nodes = hash ? new URLSearchParams(hash[2]).getAll('nodeId') : [];
+      const params = hash ? new URLSearchParams(hash[2]) : null;
+      const nodes = params?.getAll('nodeId') || [];
       const selectedNode = requestHeaders.get('X-Node-Id');
       if (!parsed || !['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password ||
         typeof data.token !== 'string' || hash?.[1] !== data.token ||
-        nodes.length !== 1 || !/^[A-Za-z0-9_-]{1,128}$/.test(nodes[0]) || (selectedNode && nodes[0] !== selectedNode) ||
+        nodes.length !== 1 || params?.getAll('v').length !== 1 || params?.get('v') !== '1' || !/^[A-Fa-f0-9]{64}$/.test(nodes[0]) || (selectedNode && nodes[0] !== selectedNode) ||
         data.permission !== permission || data.passwordProtected !== passwordProtected ||
         !Number.isSafeInteger(data.expiresAt) || data.expiresAt <= Date.now()) {
         setError('The host did not return a valid share link with the requested protection and permissions.');

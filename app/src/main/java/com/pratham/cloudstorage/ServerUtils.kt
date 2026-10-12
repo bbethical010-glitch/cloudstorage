@@ -102,6 +102,7 @@ fun resolveRelayBaseUrl(
 
 object NodeUrlBuilder {
     private const val RELAY_BASE_DOMAIN = "https://relay.easystorage.cloud"
+    const val CONTRACT_VERSION = "1"
 
     fun buildWebConsoleUrl(relayBaseUrl: String, shareCode: String): String? {
         val normalized = normalizeRelayBaseUrl(relayBaseUrl)
@@ -113,7 +114,7 @@ object NodeUrlBuilder {
 
     fun buildRoleInviteUrl(relayBaseUrl: String, shareCode: String, inviteCode: String): String {
         val normalized = normalizeRelayBaseUrl(relayBaseUrl).ifBlank { RELAY_BASE_DOMAIN }
-        return "$normalized/#/console/$shareCode?invite=$inviteCode"
+        return "$normalized/#/console/$shareCode?invite=${encodeUrlSegment(inviteCode)}&v=$CONTRACT_VERSION"
     }
 
     /**
@@ -131,6 +132,7 @@ object NodeUrlBuilder {
                 .authority(configuredHost)
                 .appendPath("join")
                 .appendQueryParameter("code", shareCode)
+                .appendQueryParameter("v", CONTRACT_VERSION)
                 .build()
                 .toString()
         } else {
@@ -138,6 +140,7 @@ object NodeUrlBuilder {
                 .scheme("easystoragecloud")
                 .authority("join")
                 .appendQueryParameter("code", shareCode)
+                .appendQueryParameter("v", CONTRACT_VERSION)
                 .build()
                 .toString()
         }

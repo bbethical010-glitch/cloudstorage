@@ -1,6 +1,6 @@
 # Deferred Android Verification Ledger
 
-Updated: 2026-10-11 (S11 native Files local checkpoint and missing-device attempt). Owner: production repair workflow. See [PROGRESS](PROGRESS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
+Updated: 2026-10-12 (S13 local checkpoint and missing-device attempt). Owner: production repair workflow. See [PROGRESS](PROGRESS.md), [S13 evidence](S13_INVITATIONS_LINKS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
 
 ## Start with your manual phone test
 
@@ -202,6 +202,32 @@ The local stream contract and target procedure are documented in [S07 stream con
 No S07 stream-matrix device attempt has been executed. Required prerequisites are a matching deployed relay, the `1.14` debug APK/test APK, a disposable SAF tree, and a device/browser pair. The phone report confirms only the startup/retry handshake; do not mark a partial stream, timeout fallback or UI completion as PASS. Record exact bytes/hash/status/error/cleanup for every subcase.
 
 ## Append future device-blocked tests here
+
+### S13-D01 — Deep links, QR validation and intent recreation
+
+**Status: DEVICE-BLOCKED.** Attempted after S13 local APK 1.17/code17 gate at `2026-10-12T05:01:00+0530`:
+
+```bash
+adb devices -l
+/Users/prathampandey/Library/Android/sdk/emulator/emulator -list-avds
+./gradlew :app:connectedDebugAndroidTest --console=plain
+```
+
+ADB printed only `List of devices attached`; the AVD list was empty. Gradle failed with `com.android.builder.testing.api.DeviceException: No connected devices!`; zero instrumentation cases executed. No emulator/system image download, AVD creation or SDK mutation was performed.
+
+**Completion steps:** connect a disposable API 26+ phone/emulator; install the matching 1.17 debug APK and test APK; issue fresh custom-scheme and verified HTTPS `/join?code=<64-hex>&v=1` links, then deliver each while the app is cold, backgrounded, rotated/recreated and already running (`singleTop`). Confirm one validated node target, no duplicate action, cancel/open behavior and browser handoff. Repeat with missing/duplicate/wrong-host/wrong-version/fragment/non-hex input and confirm no privileged navigation. Scan a raw 64-hex node QR and a v1 join URI; deny/grant camera permission, scan malformed/foreign payloads, cancel, rescan and confirm only validated inputs reach the confirmation/open action. Record OS, device, APK/test APK hashes, executed/non-skipped counts and redacted screenshots/logs.
+
+### S13-D02 — Durable public links, archive and provider boundaries
+
+**Status: DEVICE-BLOCKED.** Same empty-target attempt and exact failure are recorded in S13-D01 above; no SAF/provider or installed UI case executed.
+
+**Completion steps:** on the matching 1.17 APK/node/browser/relay, use a disposable SAF tree and owner/manager sessions to create v1 file/folder shares with and without passwords. Verify listing, wrong/blank/correct password, grant expiry, read-only/read-write scope, sibling/traversal/private paths, revoke, owner reset and selected-root/node changes. Stop/restart the host service/process and prove durable share metadata survives only for the same node/root/generation; password grants must be reissued. Download a folder archive and compare ZIP entries and exact file bytes, including nested folders, empty folders, Unicode names, provider errors and full/changed roots. Verify list/revoke failures are visible and never fabricate empty success. Record provider, path scope, exact hashes/statuses, process transitions and cleanup.
+
+### S13-D03 — Live relay/browser v1 deployment contract
+
+**Status: NOT RUN.** Local Chrome 89/89 and embedded asset checks passed, but no live deployment check was run in this local continuation.
+
+**Completion steps:** after the matching source is deployed, record relay/UI/Android artifact identities. In a fresh browser profile, open a v1 role invite and verify POST redemption, role/permissions, reload behavior and single-use/concurrent denial. Open v1 public links with explicit node ID, test protected unlock, restart the host process, archive download, expiry/revoke and wrong-node denial. Confirm deployed assets match the current embedded Vite output and no console token is sent on public flows. Record browser/relay/node versions, request methods/statuses, byte hashes and redacted evidence.
 
 ### S07-D03 — Native diagnostics UI, clipboard and document export
 

@@ -519,3 +519,27 @@
 
 - User authorized Git publication after the S12 APK/local gate. Committed intended S12 source/tests/evidence as `ecb4417a4f38bacd7f2bd3c5ae059963de5d6f7f` (`feat: make native transfer state authoritative`) and pushed `main` to `origin/main` successfully.
 - Local HEAD and origin/main match. Only private `__agent__/` remains untracked; APK binaries/build outputs were not staged. S12 remains ACTIVE pending deferred device/lifecycle/network acceptance.
+
+## 2026-10-11T22:47:16+0530 — S13 authorized and claimed
+
+- User explicitly requests S13, postpones deferred tests, and authorizes a fresh APK plus Git publication after local verification. S12 source/evidence is published as `ecb4417a` and `65c81f42`.
+- Master status changed S12 to `DEFERRED_TESTS`, S13 to `ACTIVE`; S14+ remain PENDING. Existing target gates remain open and no device/browser pass is inferred.
+- Next trace: browser invite/share landing and management, server invite/share/auth routes, Android fresh/reused intents and QR result handling, manifest association and node-routable URLs. Add failing contract regressions before runtime edits.
+
+## 2026-10-12T04:46:22+0530 — S13 continuation review
+
+- Preserved partial implementation and tests; prior focused app tests/typecheck pass, Chrome 20/21 plus invite rerun 2/2. Default Playwright browser missing; installed Chrome works.
+- Source review finds actual App still blocks fresh invites; component-only test omitted outer gate. Persistence still needs fail-closed commit/read/corruption semantics and node/root binding. Folder archive, versioned URL parity, role-invite QR, activity recreation and document-camera/provider acceptance remain open.
+- Continuing in this session; no APK/publication/target success claimed. Android CLI docs search timed out downloading its knowledge base (20s); no device acceptance implied.
+
+## 2026-10-12T05:18:47+0530 — S13 local gate and target deferral
+
+- Full local gate PASS: app **240 tests/35 suites**, relay **30/4**, Chrome **89/89**, strict offline typecheck, embedded assets, debug/release/test APKs, release bundle, lint, screenshots, artifact parity, debug v2 signature and `git diff --check`.
+- Fresh APK 1.17/code17 SHA-256 `6206c5f298a426d68be4a59c630ab5eddb94b2566aadbcd1ed4bd88affce2ef0`; source/artifact identities and scope are in `docs/production/S13_INVITATIONS_LINKS.md`.
+- Android target attempt printed an empty `adb devices -l`, empty emulator list and failed `:app:connectedDebugAndroidTest` with `DeviceException: No connected devices!`; zero instrumentation cases. Added S13-D01/D02/D03 procedures to the ledger. S13 is DEFERRED_TESTS, not DONE.
+
+## 2026-10-12T05:28:27+0530 — final S13 local gate after persistence hardening
+
+- Review found duplicate persisted capability tokens were validated outside the corruption/fail-closed handler. Moved that validation inside the handler and added a regression; focused persistence tests and the full app suite now pass with **241 tests/35 suites**.
+- Rebuilt the debug/test/release APKs, release bundle, lint and screenshots; relay tests/build, artifact parity, 145 local links, ordered status invariants and debug v2 signature pass. Fresh APK 1.17/code17 SHA-256 `9f007c8253c8cb1d2e0413be0b7b0a4c4ecb36a1de138e655e1dd9ac9869fc88`.
+- Staged diff review excludes private `__agent__/`, APKs and build outputs. Next exact action is commit/push the intended S13 source/tests/docs/assets and verify local HEAD equals `origin/main`; S13-D01/D02/D03 remain deferred.

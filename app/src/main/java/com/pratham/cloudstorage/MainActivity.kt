@@ -49,6 +49,8 @@ class MainActivity : ComponentActivity() {
     private var selectedUriState = mutableStateOf<Uri?>(null)
     private var shareCodeState = mutableStateOf("")
     private var relayBaseUrlState = mutableStateOf("")
+    private var pendingJoinNodeState = mutableStateOf<String?>(null)
+    private var pendingJoinSourceState = mutableStateOf<JoinLinkContract.Source?>(null)
     private var isNodeRunningState = mutableStateOf(false)
     private var isNodeStartingState = mutableStateOf(false)
     private val nativeNodeStatusState = mutableStateOf(NodeStatus.STOPPED)
@@ -128,8 +130,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private val scanQrLauncher = registerForActivityResult(ScanContract()) { result ->
-        if (result.contents != null) {
-            Toast.makeText(this, "Scanned: ${result.contents}", Toast.LENGTH_LONG).show()
+        val contents = result.contents ?: return@registerForActivityResult
+        val target = JoinLinkContract.parseQr(contents, appLinkHost())
+        if (target == null) {
+            Toast.makeText(this, "Unsupported or invalid node QR code", Toast.LENGTH_LONG).show()
+        } else {
+            showJoinTarget(target)
         }
     }
 
@@ -137,9 +143,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         TransferManager.attachJournal(FileTransferJournal(filesDir))
         UploadNotificationManager(this)
-        consumeTransferIntent(intent)
         DebugEventLogger.log("APP_ACTIVITY_CREATE version=${BuildConfig.VERSION_NAME} code=${BuildConfig.VERSION_CODE} restored=${savedInstanceState != null}")
         preferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        consumeIncomingIntent(intent)
 
         val uriStr = preferences.getString(PREF_SELECTED_URI, null)
         selectedUriState.value = uriStr?.let(Uri::parse)
@@ -278,6 +284,41 @@ class MainActivity : ComponentActivity() {
                         },
                         dismissButton = {
                             TextButton(onClick = { ownerResetConfirmationState.value = false }) { Text("Cancel") }
+                        }
+                    )
+                }
+                pendingJoinNodeState.value?.let { nodeId ->
+                    AlertDialog(
+                        onDismissRequest = {
+                            pendingJoinNodeState.value = null
+                            pendingJoinSourceState.value = null
+                        },
+                        title = { Text("Join storage node?") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("A validated ${pendingJoinSourceState.value?.name?.lowercase()?.replace('_', ' ') ?: "node"} link selected this node address.")
+                                Text(nodeId, fontWeight = FontWeight.Medium)
+                                Text("The node address is not a password. You will still authenticate before accessing files.")
+                            }
+                        },
+                        confirmButton = {
+                            Button(onClick = {
+                                pendingJoinNodeState.value = null
+                                pendingJoinSourceState.value = null
+                                val targetUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrlState.value, nodeId)
+                                    ?: NodeUrlBuilder.buildRelayBrowserUrl(nodeId)
+                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))) }
+                                    .onFailure { Toast.makeText(this@MainActivity, "No browser can open this node link", Toast.LENGTH_LONG).show() }
+                            }) { Text("Open node") }
+                        },
+                        dismissButton = {
+                            Row {
+                                TextButton(onClick = { copyToClipboard(nodeId, "Node ID copied") }) { Text("Copy ID") }
+                                TextButton(onClick = {
+                                    pendingJoinNodeState.value = null
+                                    pendingJoinSourceState.value = null
+                                }) { Text("Cancel") }
+                            }
                         }
                     )
                 }
@@ -593,7 +634,30 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        consumeIncomingIntent(intent)
+    }
+
+    private fun appLinkHost(): String = BuildConfig.APP_LINK_HOST.trim().ifBlank { "invite.easystoragecloud.app" }
+
+    private fun showJoinTarget(target: JoinLinkContract.Target) {
+        pendingJoinNodeState.value = target.nodeId
+        pendingJoinSourceState.value = target.source
+    }
+
+    private fun consumeIncomingIntent(intent: Intent?) {
         consumeTransferIntent(intent)
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val raw = intent.dataString?.trim().orEmpty()
+        if (raw.isBlank()) return
+        val target = JoinLinkContract.parseUri(raw, appLinkHost())
+        if (target == null) {
+            Toast.makeText(this, "Invalid node join link", Toast.LENGTH_LONG).show()
+        } else {
+            showJoinTarget(target)
+            // A singleTop activity may receive the same VIEW intent again from
+            // the launcher. Consume its data so it cannot replay silently.
+            intent.data = null
+        }
     }
 
     private fun consumeTransferIntent(intent: Intent?) {
@@ -694,7 +758,7 @@ class MainActivity : ComponentActivity() {
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, "Easy Storage Cloud Invite")
-            putExtra(Intent.EXTRA_TEXT, shareText as String)
+            putExtra(Intent.EXTRA_TEXT, shareText)
         }
         startActivity(Intent.createChooser(sendIntent, "Share App Invite"))
     }

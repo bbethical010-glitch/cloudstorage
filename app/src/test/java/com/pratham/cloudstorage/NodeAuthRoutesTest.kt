@@ -154,6 +154,10 @@ class NodeAuthRoutesTest {
         val created = client.post("/api/auth/create-invite") { bearerAuth(ownerToken); setBody("""{"role":"MANAGER"}""") }.json()
         val code = created["code"].asString
         assertEquals(code, created["inviteCode"].asString)
+        val preview = client.get("/api/auth/invite/$code")
+        assertEquals(HttpStatusCode.OK, preview.status)
+        assertEquals("MANAGER", preview.json()["role"].asString)
+        assertFalse(preview.json().has("token"))
         val redeemed = client.post("/api/auth/redeem-invite") { setBody("""{"inviteCode":"$code","displayName":"manager"}""") }
         assertEquals(HttpStatusCode.OK, redeemed.status)
         assertEquals("MANAGER", redeemed.json()["role"].asString)

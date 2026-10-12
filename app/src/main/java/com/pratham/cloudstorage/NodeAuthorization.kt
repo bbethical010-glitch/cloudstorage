@@ -53,7 +53,7 @@ object NodeRoutePolicy {
         if (path in setOf("/api/auth/signup", "/api/auth/login", "/api/auth/verify", "/api/auth/logout", "/api/auth/create-invite", "/api/auth/redeem-invite") && m == "POST") return Rule(public = true)
         if (Regex("^/api/auth/invite/[^/]+$").matches(path) && m == "GET") return Rule(public = true)
         if (Regex("^/api/auth/invites/[^/]+$").matches(path) && m == "DELETE") return Rule(public = true)
-        if (Regex("^/api/share/[^/]+/(files|download)$").matches(path) && m == "GET") return Rule(public = true)
+        if (Regex("^/api/share/[^/]+/(files|download|download-archive)$").matches(path) && m == "GET") return Rule(public = true)
         if (Regex("^/api/share/[^/]+/(upload|unlock)$").matches(path) && m == "POST") return Rule(public = true)
         if (Regex("^/api/shares/[^/]+$").matches(path) && m == "DELETE") return manager
         if (Regex("^/api/offline/actions/[A-Za-z0-9_-]{1,128}$").matches(path) && m in setOf("GET", "POST", "DELETE")) return any // POST enforces its operation-specific permission in the handler.
