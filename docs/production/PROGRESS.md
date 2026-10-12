@@ -4,15 +4,27 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
-- **Current implementation:** S14 local encrypted-vault implementation complete; target/provider/cryptographic-review acceptance deferred.
-- **State:** S00/S01 DONE; S02–S14 DEFERRED_TESTS; S15–S25 PENDING. Target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
+- **Current implementation:** S15 stable profile/workspace identity implementation is active; S14 target/provider/cryptographic-review acceptance remains deferred.
+- **State:** S00/S01 DONE; S02–S14 DEFERRED_TESTS; S15 ACTIVE; S16–S25 PENDING. Target-verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
 - **Acting session:** [20261004_025831](../../session/20261004_025831/handoff.md).
-- **Agent / checkpoint:** omnirush main agent, `2026-10-12T16:59:24+0530`, same conversation/session; S14 local implementation/build gate passed and source publication is complete, while target/provider/cryptographic review remains deferred.
+- **Agent / checkpoint:** omnirush main agent, `2026-10-12T17:59:34+0530`, same conversation/session; S15 local profile authority/API/UI checks pass, while S14 target/provider/cryptographic review and S15 acceptance remain open.
 - **Baseline:** `18ecc76d`, branch `main`.
 - **Published repair commits:** S12 `ecb4417a4f38bacd7f2bd3c5ae059963de5d6f7f` plus evidence `65c81f42d39ac3f735321449ae0486b4e60ac769`, S13 implementation `22c81e13acfa59eab74d0c8975b11623afc46b2a` plus final evidence/publication records `ed76e91572d56c73c340b0728138ef7c2eb516a4` and `ca19dc2c5f3967f96827f27b8d0bf2fbc7d6517b`, and S14 implementation `2a4e52c29dad858cf3d93297d7b92c6e85c88b97` are pushed to origin/main. Private `__agent__/` remains untracked; no APK binaries or secrets published.
 - **Product state:** NOT production-ready; C1-01/C1-02 repaired within S01's authoritative-validator scope. S02–S25 remain open.
-- **Current task / next action:** preserve S14-D01/D02/D03 acceptance procedures and complete target/provider/cryptographic review when available; do not claim production approval.
+- **Current task / next action:** rebuild matching S15 artifacts, complete S15 acceptance evidence and preserve S14-D01/D02/D03 procedures; do not claim production approval.
 - **Contract:** [S06_UPLOAD_CONTRACT](S06_UPLOAD_CONTRACT.md) defines the current v1 route, proof, collision and migration boundary. It records explicit legacy containment and remaining adapter/device work; it is not a completion claim.
+
+## S15 work card — ACTIVE
+
+**2026-10-12T17:07:49+0530 — claim:** user explicitly requests S15 implementation while S02–S14 deferred tests remain postponed. S15 owns C2-08: replace hardcoded/session-derived profile identity with stable persisted profiles, protected credential metadata, transaction-safe profile changes, role/deletion revocation and workspace isolation. S16–S25 remain PENDING.
+
+- [x] S15.1 Trace the existing ProfileManager, NodeSecurity, session, storage-policy and Profiles UI contracts; identify migration boundaries.
+- [x] S15.2 Add regressions for stable identity, duplicate/display-name changes, workspace isolation, concurrent updates, credential changes and deletion revocation.
+- [x] S15.3 Implement the persisted profile authority and connect authenticated sessions/storage authorization to stable profile IDs.
+- [x] S15.4 Integrate profile management UI/API and preserve owner/role safeguards.
+- [ ] S15.5 Run affected app/browser/relay checks and document migration/restart/remaining target evidence; DONE requires all acceptance.
+
+**2026-10-12T17:59:34+0530 — S15 local implementation checkpoint:** replaced the unused/plaintext SAF profile manager with app-private NodeSecurity profile state v4. Added stable `profile_<hex>` IDs to sessions, `/auth/me`/login responses, storage authorization, share/activity principals and profile API routes. Added salted profile credentials, profile-ID login, revision compare-and-swap, immediate session revocation on update/delete, owner safeguards, v3 invalidation migration, reserved metadata isolation, concurrent mutation coverage and a production Profiles UI. Full app **253 tests/37 suites**, relay **30/4**, Chrome **95/95**, S15 UI **1/1**, offline typecheck, embedded build, Android-test compilation, lint, rebuilt matching APK/JAR assets, artifact verification and `git diff --check` pass. Debug APK SHA-256 is `6dd4b77a9d649d920c6b3bb9cd0c18e87e2c525fe845920b1856db64a978e669`; S15 remains ACTIVE.
 
 ## S14 work card — DEFERRED_TESTS
 

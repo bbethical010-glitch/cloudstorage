@@ -144,6 +144,62 @@ fun Route.nodeAuthRoutes(
             }
         }
     }
+
+    route("/profiles") {
+        intercept(ApplicationCallPipeline.Call) {
+            call.response.header("Cache-Control", "no-store")
+            call.response.header("Pragma", "no-cache")
+        }
+        get {
+            call.authAction {
+                val session = call.authSession(prefs, now()) ?: return@authAction
+                if (session.role !in setOf("OWNER", "MANAGER")) {
+                    call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PERMISSION_DENIED"))
+                    return@authAction
+                }
+                val profiles = NodeSecurity.withSession(prefs, call.nodeSessionToken(), now = now()) {
+                    if (it.role !in setOf("OWNER", "MANAGER")) throw AuthInputException(HttpStatusCode.Forbidden)
+                    NodeSecurity.listProfiles(prefs).map(::profilePayload)
+                } ?: return@authAction call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "AUTH_FAILED"))
+                call.respond(mapOf("profiles" to profiles))
+            }
+        }
+        post {
+            call.authAction {
+                call.authSession(prefs, now(), ownerOnly = true) ?: return@authAction
+                val body = call.authBody()
+                require(body.keys == setOf("displayName", "role", "password"))
+                val profile = NodeSecurity.withSession(prefs, call.nodeSessionToken(), "OWNER", now()) {
+                    NodeSecurity.createProfile(prefs, body["displayName"].orEmpty(), body["role"].orEmpty(), body["password"].orEmpty(), now())
+                } ?: return@authAction call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "AUTH_FAILED"))
+                call.respond(HttpStatusCode.Created, profilePayload(profile))
+            }
+        }
+        patch("/{profileId}") {
+            call.authAction {
+                call.authSession(prefs, now(), ownerOnly = true) ?: return@authAction
+                val body = call.authBody()
+                require(body.keys.all { it in setOf("displayName", "role", "password", "revision") } && body.size >= 2)
+                val revision = body["revision"]?.toLongOrNull()?.takeIf { it > 0 } ?: throw AuthInputException()
+                val result = NodeSecurity.withSession(prefs, call.nodeSessionToken(), "OWNER", now()) {
+                    listOf(NodeSecurity.updateProfile(prefs, call.parameters["profileId"].orEmpty(), body["displayName"], body["role"], now(), body["password"], revision))
+                } ?: return@authAction call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "AUTH_FAILED"))
+                val profile = result.single() ?: return@authAction call.respond(HttpStatusCode.NotFound, mapOf("error" to "PROFILE_NOT_FOUND"))
+                call.respond(profilePayload(profile))
+            }
+        }
+        delete("/{profileId}") {
+            call.authAction {
+                call.authSession(prefs, now(), ownerOnly = true) ?: return@authAction
+                val revisions = call.request.queryParameters.getAll("revision")
+                val revision = revisions?.singleOrNull()?.toLongOrNull()?.takeIf { it > 0 } ?: throw AuthInputException()
+                val deleted = NodeSecurity.withSession(prefs, call.nodeSessionToken(), "OWNER", now()) {
+                    NodeSecurity.deleteProfile(prefs, call.parameters["profileId"].orEmpty(), revision)
+                } ?: return@authAction call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "AUTH_FAILED"))
+                call.respond(if (deleted) HttpStatusCode.OK else HttpStatusCode.NotFound, mapOf("success" to deleted))
+            }
+        }
+    }
 }
 
 /** Accept only unambiguous session headers; node IDs, passwords and peer IDs are not tokens. */
@@ -177,12 +233,22 @@ private suspend fun ApplicationCall.authSession(prefs: SharedPreferences, now: L
 private suspend fun ApplicationCall.respondSession(token: String, session: SecuritySession) {
     response.header("X-Vault-Role", session.role)
     respond(mapOf("token" to token, "role" to session.role, "username" to session.displayName,
+        "profileId" to session.profileId,
         "expiresAt" to session.expiresAt, "permissions" to VaultRole.fromName(session.role).permissions.map { it.name }))
 }
 
 private fun invitePayload(invite: SecurityInvite): Map<String, Any> = mapOf(
     "code" to invite.code, "role" to invite.role, "createdAt" to invite.createdAt, "expiresAt" to invite.expiresAt,
     "redemptionLimit" to invite.redemptionLimit, "redemptionCount" to invite.redemptionCount, "singleUse" to invite.isSingleUse
+)
+
+private fun profilePayload(profile: SecurityProfile): Map<String, Any> = mapOf(
+    "profileId" to profile.profileId,
+    "displayName" to profile.displayName,
+    "role" to profile.role,
+    "createdAt" to profile.createdAt,
+    "updatedAt" to profile.updatedAt,
+    "isOwner" to profile.isOwner, "revision" to profile.revision, "canLogin" to profile.canLogin
 )
 
 private class AuthInputException(val status: HttpStatusCode = HttpStatusCode.BadRequest) : Exception()
@@ -199,7 +265,7 @@ private suspend fun ApplicationCall.authBody(allowEmpty: Boolean = false): Map<S
             while (reader.hasNext()) {
                 val name = reader.nextName()
                 if (fields.containsKey(name)) throw AuthInputException()
-                if (reader.peek() != JsonToken.STRING && !(name == "expiryHours" && reader.peek() == JsonToken.NUMBER)) throw AuthInputException()
+                if (reader.peek() != JsonToken.STRING && !(name in setOf("expiryHours", "revision") && reader.peek() == JsonToken.NUMBER)) throw AuthInputException()
                 fields[name] = reader.nextString()
             }
             reader.endObject()
@@ -221,6 +287,8 @@ private suspend fun ApplicationCall.authAction(block: suspend () -> Unit) {
     try { block() }
     catch (cancelled: CancellationException) { throw cancelled }
     catch (input: AuthInputException) { respond(input.status, mapOf("error" to "INVALID_AUTH_REQUEST")) }
+    catch (_: ProfileConflictException) { respond(HttpStatusCode.Conflict, mapOf("error" to "PROFILE_CHANGED")) }
+    catch (_: IllegalArgumentException) { respond(HttpStatusCode.BadRequest, mapOf("error" to "INVALID_AUTH_REQUEST")) }
     catch (_: IOException) { respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "AUTH_STORAGE_UNAVAILABLE")) }
     catch (_: IllegalStateException) { respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "AUTH_UNAVAILABLE")) }
 }

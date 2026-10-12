@@ -147,7 +147,8 @@ data class SessionRecord(
     val role: String,
     val createdAt: Long,
     val expiresAt: Long,
-    val displayName: String
+    val displayName: String,
+    val profileId: String
 )
 
 class ServerService : Service() {
@@ -340,7 +341,7 @@ class ServerService : Service() {
             val prefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
             return when (val status = NodeSecurity.sessionStatus(prefs, token)) {
                 is NodeSecurity.SessionStatus.Valid -> SessionStatus.Valid(
-                    SessionRecord(status.record.tokenHash, status.record.role, status.record.createdAt, status.record.expiresAt, status.record.displayName)
+                    SessionRecord(status.record.tokenHash, status.record.role, status.record.createdAt, status.record.expiresAt, status.record.displayName, status.record.profileId)
                 )
                 NodeSecurity.SessionStatus.Expired -> SessionStatus.Expired
                 NodeSecurity.SessionStatus.Invalid -> SessionStatus.Invalid
@@ -609,7 +610,7 @@ class ServerService : Service() {
 
                     fun io.ktor.server.application.ApplicationCall.getCallerProfileId(): String {
                         val status = getSessionStatus()
-                        if (status is SessionStatus.Valid) return StorageAccessPolicy.profileId(status.record.tokenHash)
+                        if (status is SessionStatus.Valid) return status.record.profileId
                         return ""
                     }
 
@@ -631,7 +632,7 @@ class ServerService : Service() {
                     suspend fun io.ktor.server.application.ApplicationCall.isPathAllowedForUser(path: String): Boolean {
                         val status = getSessionStatus()
                         if (status is SessionStatus.Valid) {
-                            return StorageAccessPolicy.canAccess(status.record.role, StorageAccessPolicy.profileId(status.record.tokenHash), path)
+                            return StorageAccessPolicy.canAccess(status.record.role, status.record.profileId, path)
                         }
                         // A preview capability was issued only after scope authorization and
                         // still revalidates its issuing session on every request.

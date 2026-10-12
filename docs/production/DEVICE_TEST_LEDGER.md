@@ -275,6 +275,18 @@ Local implementation and exact commands are recorded in [S14 encrypted vault evi
 
 **Completion:** run the exact matching 1.18 debug/test APKs against a disposable SAF tree and browser/node. Record device/OS/provider/browser/relay identities, APK hashes, executed/non-skipped counts, metadata/status responses, plaintext/encrypted file hashes, provider failure transitions, process transitions, migration outcome and cryptographic review evidence. Existing SecureVault data must remain untouched unless a separately reviewed migration is explicitly executed.
 
+## S15 — profiles and workspaces / C2-08
+
+Local implementation and exact commands are recorded in [S15 profile/workspace evidence](S15_PROFILES_WORKSPACES.md). Stable profile authority is implemented locally, but target/restart/migration acceptance remains open and no build-only result closes S15.
+
+| Check | ID | Required verification | Status |
+| --- | --- | --- | --- |
+| [ ] | S15-D01 | On a disposable Android install with a selected SAF root, establish the owner, create/manage two profiles with duplicate display names, stop/restart/reboot the node, and verify stable profile IDs, root binding, role/session revocation and owner safeguards across process recreation. | DEVICE-BLOCKED |
+| [ ] | S15-D02 | In a matching browser/node/relay session, create a credentialed profile, login by stable profile ID, change display name/role/password with a current revision, verify stale revision conflict, exact private workspace isolation and immediate old-session denial, then delete and verify revocation. | NOT RUN |
+| [ ] | S15-D03 | Review v3 auth-state migration, legacy `.profiles.json` non-import boundary, app-private credential metadata, transaction/failure behavior and concurrent profile updates. Record reviewer, date, reviewed revision and findings. | NOT RUN |
+
+**Completion:** use synthetic credentials/files only; record profile IDs, revisions, statuses and workspace hashes without recording passwords, hashes, tokens or raw auth state. Confirm no legacy SAF profile file is imported or served and that every failed/conflicting mutation remains visible.
+
 ## S11 — native files / C2-02
 
 Local commands, artifact hashes and manual phone steps: [S11 native files evidence](S11_NATIVE_FILES.md). Version **1.15/code15**. Root/owner/grant and provider-boundary JVM tests pass; actual provider, ViewModel preference-listener, URI handoff and installed UI acceptance remain open.

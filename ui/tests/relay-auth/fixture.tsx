@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { HashRouter, Route, Routes } from 'react-router';
 import NodesPanel from '../../src/app/components/web/NodesPanel';
 import { useWebRTC } from '../../src/app/hooks/useWebRTC';
-import { DashboardScreen, SettingsScreen, VaultVisualScreen } from '../../src/app/components/web/WebConsole';
+import { DashboardScreen, ProfilesScreen, SettingsScreen, VaultVisualScreen } from '../../src/app/components/web/WebConsole';
 import WebConsole from '../../src/app/components/web/WebConsole';
 
 const root = createRoot(document.getElementById('root')!);
@@ -24,6 +24,7 @@ Object.assign(window, {
   mountDashboard() {
     root.render(<DashboardScreen storage={{}} usedPct={0} activeTransferName="" activeTransferPct={null} transportMode="Relay fallback" />);
   },
+  mountProfiles() { root.render(<ProfilesScreen baseUrl={location.origin} canCreate={true} role="OWNER" />); },
   mountConsole() {
     root.render(<HashRouter key={++consoleRenderKey}><Routes><Route path="/console/:shareCode" element={<WebConsole />} /></Routes></HashRouter>);
   },

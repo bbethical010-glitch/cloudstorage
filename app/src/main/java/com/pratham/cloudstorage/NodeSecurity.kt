@@ -19,8 +19,23 @@ data class SecuritySession(
     val createdAt: Long,
     val expiresAt: Long,
     val displayName: String,
-    val generation: String
+    val generation: String,
+    /** Stable profile identity; blank is accepted only for legacy test/record construction. */
+    val profileId: String = ""
 )
+
+data class SecurityProfile(
+    val profileId: String,
+    val displayName: String,
+    val role: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val isOwner: Boolean = false,
+    val revision: Long = 1,
+    val canLogin: Boolean = false
+)
+
+class ProfileConflictException : IllegalStateException("Profile changed; refresh before retrying")
 
 data class SecurityInvite(
     val code: String,
@@ -38,6 +53,7 @@ data class SecurityInvite(
 object NodeSecurity {
     const val PREFS_NAME = "NodeAuthSettings"
     internal const val STATE_KEY = "auth_state_v3"
+    private const val STATE_VERSION = 4
     const val SESSION_TTL_MS = 24L * 60L * 60L * 1000L
     private const val ITERATIONS = 120_000
     private val gson = Gson()
@@ -48,11 +64,28 @@ object NodeSecurity {
     private val failedStores = Collections.newSetFromMap(IdentityHashMap<SharedPreferences, Boolean>())
 
     private data class State(
-        val version: Int = 3,
+        val version: Int = STATE_VERSION,
         val generation: String = UUID.randomUUID().toString(),
         val locallyConfirmed: Boolean = false,
         val sessions: Map<String, SecuritySession> = emptyMap(),
-        val invites: Map<String, SecurityInvite> = emptyMap()
+        val invites: Map<String, SecurityInvite> = emptyMap(),
+        val profiles: Map<String, SecurityProfile> = emptyMap(),
+        val ownerProfileId: String? = null,
+        val credentials: Map<String, ProfileCredential> = emptyMap()
+    )
+
+    private data class ProfileCredential(val salt: String, val hash: String, val iterations: Int = ITERATIONS)
+
+    /** Nullable fields let v3 auth state migrate without trusting missing profile IDs. */
+    private data class PersistedState(
+        val version: Int = STATE_VERSION,
+        val generation: String? = null,
+        val locallyConfirmed: Boolean = false,
+        val sessions: Map<String, SecuritySession>? = null,
+        val invites: Map<String, SecurityInvite>? = null,
+        val profiles: Map<String, SecurityProfile>? = null,
+        val ownerProfileId: String? = null,
+        val credentials: Map<String, ProfileCredential>? = null
     )
 
     sealed class SessionStatus {
@@ -71,36 +104,111 @@ object NodeSecurity {
     private fun SharedPreferences.Editor.removeLegacySessions(): SharedPreferences.Editor =
         remove("active_token").remove("active_token_hash").remove("active_token_expires_at").remove("role_sessions")
 
+    private fun newProfileId(): String = "profile_" + UUID.randomUUID().toString().replace("-", "")
+
+    private fun normalizeDisplayName(value: String): String {
+        val normalized = value.trim()
+        require(normalized.length in 1..64 && normalized.none { it.isISOControl() }) { "Invalid profile display name" }
+        return normalized
+    }
+
+    private fun ownerProfile(profileId: String, displayName: String, now: Long = System.currentTimeMillis()): SecurityProfile =
+        SecurityProfile(profileId, normalizeDisplayName(displayName), "OWNER", now, now, isOwner = true, canLogin = true)
+
     private fun state(prefs: SharedPreferences): State {
         check(prefs !in failedStores) { "Authentication storage requires recovery" }
         val encoded = prefs.getString(STATE_KEY, null)
         if (encoded == null) {
             // Old sessions have no shared revocation generation. Retain password credentials,
             // require local confirmation once, and force every client to sign in again.
-            val migrated = State()
-            commit(prefs, prefs.edit().removeLegacySessions().putString(STATE_KEY, gson.toJson(migrated)))
-            return migrated
+            val fresh = State()
+            commit(prefs, prefs.edit().removeLegacySessions().putString(STATE_KEY, gson.toJson(fresh)))
+            return fresh
         }
         require(encoded.length <= 2_000_000) { "Invalid authentication state" }
-        val loaded = gson.fromJson(encoded, State::class.java) ?: throw IOException("Invalid authentication state")
-        require(loaded.version == 3 && loaded.generation.length in 1..128) { "Unsupported authentication state" }
-        require(loaded.sessions.size <= 1024 && loaded.invites.size <= 1024) { "Invalid authentication state" }
-        require(loaded.sessions.all { (hash, record) ->
-            record.tokenHash == hash && decode(hash).size == 32 && record.generation == loaded.generation &&
+        val json = strictAuthorizationJson(encoded).asJsonObject
+        require(json.has("version") && json.has("generation") && json.has("locallyConfirmed") &&
+            json["sessions"]?.isJsonObject == true && json["invites"]?.isJsonObject == true) { "Invalid authentication state" }
+        val persisted = gson.fromJson(json, PersistedState::class.java) ?: throw IOException("Invalid authentication state")
+        val generation = persisted.generation ?: throw IOException("Invalid authentication state")
+        require(generation.length in 1..128) { "Invalid authentication generation" }
+        val sessions = persisted.sessions.orEmpty()
+        val invites = persisted.invites.orEmpty()
+        val profiles = persisted.profiles.orEmpty()
+        val credentials = persisted.credentials.orEmpty()
+
+        // Validate old authority BEFORE migration; corrupt input must never become valid state.
+        require(sessions.size <= 1024 && invites.size <= 1024) { "Invalid authentication state" }
+        require(sessions.all { (hash, record) ->
+            record.tokenHash == hash && decode(hash).size == 32 && record.generation == generation &&
                 record.role in roles && record.displayName.length in 1..64 && record.createdAt >= 0 &&
                 record.expiresAt > record.createdAt && record.expiresAt - record.createdAt <= SESSION_TTL_MS
         }) { "Invalid authentication session" }
-        require(loaded.invites.all { (code, invite) ->
-            invite.code == code && code.matches(Regex("[A-Za-z0-9_-]{32}")) && invite.generation == loaded.generation &&
+        require(invites.all { (code, invite) ->
+            invite.code == code && code.matches(Regex("[A-Za-z0-9_-]{32}")) && invite.generation == generation &&
                 invite.role in roles && invite.createdAt >= 0 && invite.expiresAt > invite.createdAt &&
                 invite.expiresAt - invite.createdAt <= 168L * 3_600_000L && invite.redemptionLimit > 0 &&
                 invite.redemptionCount in 0..invite.redemptionLimit
         }) { "Invalid authentication invitation" }
-        return loaded
+
+        if (persisted.version == 3) {
+            // v3 sessions were keyed only by token/display name. Invalidate them rather than
+            // guessing which stable profile they belonged to; preserve only the local owner.
+            val migratedOwner = if (hasAccount(prefs)) {
+                val id = newProfileId()
+                id to ownerProfile(id, prefs.getString("username", "owner").orEmpty())
+            } else null
+            val migrated = State(
+                generation = UUID.randomUUID().toString(),
+                locallyConfirmed = persisted.locallyConfirmed,
+                profiles = migratedOwner?.let { mapOf(it.first to it.second) }.orEmpty(),
+                ownerProfileId = migratedOwner?.first
+            )
+            save(prefs, migrated)
+            return migrated
+        }
+
+        require(persisted.version == STATE_VERSION) { "Unsupported authentication state" }
+        require(json["profiles"]?.isJsonObject == true && json["credentials"]?.isJsonObject == true) { "Invalid profile state" }
+        require(sessions.size <= 1024 && invites.size <= 1024 && profiles.size <= 1024) { "Invalid authentication state" }
+        require(profiles.all { (id, profile) ->
+            profile.profileId == id && id.matches(Regex("profile_[a-f0-9]{32}")) &&
+                profile.displayName.length in 1..64 && profile.displayName.none { it.isISOControl() } &&
+                profile.role in roles && profile.createdAt >= 0 && profile.updatedAt >= profile.createdAt &&
+                profile.isOwner == (id == persisted.ownerProfileId) && profile.revision > 0 &&
+                (!profile.isOwner || profile.role == "OWNER") &&
+                profile.canLogin == (profile.isOwner || credentials.containsKey(id))
+        }) { "Invalid profile metadata" }
+        require(credentials.all { (id, credential) ->
+            profiles.containsKey(id) && !profiles.getValue(id).isOwner && credential.iterations == ITERATIONS &&
+                decode(credential.salt).size == 32 && decode(credential.hash).size == 32
+        }) { "Invalid profile credentials" }
+        require((persisted.ownerProfileId == null || profiles[persisted.ownerProfileId]?.isOwner == true) &&
+            (!persisted.locallyConfirmed || persisted.ownerProfileId != null)) { "Invalid owner profile" }
+        require(sessions.all { (hash, record) ->
+            record.tokenHash == hash && decode(hash).size == 32 && record.generation == generation &&
+                record.profileId.matches(Regex("profile_[a-f0-9]{32}")) && profiles.containsKey(record.profileId) &&
+                profiles[record.profileId]?.role == record.role && profiles[record.profileId]?.displayName == record.displayName &&
+                record.role in roles && record.displayName.length in 1..64 && record.createdAt >= 0 &&
+                record.expiresAt > record.createdAt && record.expiresAt - record.createdAt <= SESSION_TTL_MS
+        }) { "Invalid authentication session" }
+        require(invites.all { (code, invite) ->
+            invite.code == code && code.matches(Regex("[A-Za-z0-9_-]{32}")) && invite.generation == generation &&
+                invite.role in roles && invite.createdAt >= 0 && invite.expiresAt > invite.createdAt &&
+                invite.expiresAt - invite.createdAt <= 168L * 3_600_000L && invite.redemptionLimit > 0 &&
+                invite.redemptionCount in 0..invite.redemptionLimit
+        }) { "Invalid authentication invitation" }
+        return State(STATE_VERSION, generation, persisted.locallyConfirmed, sessions, invites, profiles, persisted.ownerProfileId, credentials)
     }
 
-    private fun save(prefs: SharedPreferences, state: State) =
-        commit(prefs, prefs.edit().removeLegacySessions().putString(STATE_KEY, gson.toJson(state)))
+    private fun save(prefs: SharedPreferences, state: State) {
+        val encoded = gson.toJson(state)
+        check(encoded.length <= 2_000_000) { "Authentication capacity reached" }
+        commit(prefs, prefs.edit().removeLegacySessions().putString(STATE_KEY, encoded))
+    }
+
+    private fun currentOrFreshState(prefs: SharedPreferences): State =
+        if (prefs.contains(STATE_KEY)) state(prefs) else State()
 
     @Synchronized fun prepare(prefs: SharedPreferences) { state(prefs) }
 
@@ -139,7 +247,12 @@ object NodeSecurity {
         require(!canServe(prefs)) { "Owner already established" }
         if (hasAccount(prefs)) {
             require(verifyPasswordAndUpgradeIfNeeded(prefs, username, password)) { "Existing owner credentials did not match" }
-            save(prefs, state(prefs).copy(locallyConfirmed = true))
+            val current = state(prefs)
+            val ownerId = current.ownerProfileId ?: newProfileId()
+            val owner = current.profiles[ownerId]?.copy(
+                displayName = normalizeDisplayName(username), updatedAt = System.currentTimeMillis(), role = "OWNER", isOwner = true
+            ) ?: ownerProfile(ownerId, username)
+            save(prefs, current.copy(locallyConfirmed = true, profiles = current.profiles + (ownerId to owner), ownerProfileId = ownerId))
         } else {
             storePassword(prefs, username, password)
         }
@@ -150,7 +263,15 @@ object NodeSecurity {
         validateCredentials(username, password)
         val salt = randomBytes(32)
         val hash = pbkdf2(password, salt, ITERATIONS)
-        val next = State(locallyConfirmed = true)
+        val current = currentOrFreshState(prefs)
+        val ownerId = current.ownerProfileId ?: newProfileId()
+        val owner = current.profiles[ownerId]?.copy(
+            displayName = normalizeDisplayName(username), updatedAt = System.currentTimeMillis(), role = "OWNER", isOwner = true
+        ) ?: ownerProfile(ownerId, username)
+        val next = current.copy(
+            generation = UUID.randomUUID().toString(), locallyConfirmed = true,
+            sessions = emptyMap(), invites = emptyMap(), profiles = current.profiles + (ownerId to owner), ownerProfileId = ownerId
+        )
         commit(prefs, prefs.edit()
             .putString("username", username.trim().lowercase(Locale.ROOT))
             .putString("password_salt", encode(salt)).putString("password_hash", encode(hash))
@@ -190,12 +311,20 @@ object NodeSecurity {
     }
 
     @Synchronized fun login(prefs: SharedPreferences, username: String, password: String, now: Long = System.currentTimeMillis()): String? {
-        if (!canServe(prefs) || !verifyPasswordAndUpgradeIfNeeded(prefs, username, password)) return null
-        return issueRoleSessionInternal(prefs, "OWNER", getStoredUsername(prefs)!!, null, now)
+        if (!canServe(prefs) || password.length !in 12..1024) return null
+        val current = state(prefs)
+        val profile = current.profiles[username.trim()]
+        if (profile != null && !profile.isOwner) {
+            val credential = current.credentials[profile.profileId] ?: return null
+            if (!MessageDigest.isEqual(pbkdf2(password, decode(credential.salt), credential.iterations), decode(credential.hash))) return null
+            return issueRoleSessionInternal(prefs, profile.role, profile.displayName, null, now, profile.profileId)
+        }
+        if (!verifyPasswordAndUpgradeIfNeeded(prefs, if (profile?.isOwner == true) getStoredUsername(prefs)!! else username, password)) return null
+        return issueRoleSessionInternal(prefs, "OWNER", getStoredUsername(prefs)!!, null, now, state(prefs).ownerProfileId)
     }
 
     @Synchronized fun issueSessionToken(prefs: SharedPreferences): String =
-        issueRoleSessionInternal(prefs, "OWNER", getStoredUsername(prefs).orEmpty(), null)
+        issueRoleSessionInternal(prefs, "OWNER", getStoredUsername(prefs).orEmpty(), null, profileId = state(prefs).ownerProfileId)
 
     @Synchronized fun isValidSessionToken(prefs: SharedPreferences, token: String?): Boolean =
         sessionStatus(prefs, token) is SessionStatus.Valid
@@ -208,7 +337,9 @@ object NodeSecurity {
         now: Long = System.currentTimeMillis()
     ): String = issueRoleSessionInternal(prefs, role, displayName, existingToken, now)
 
-    @Synchronized private fun issueRoleSessionInternal(prefs: SharedPreferences, role: String, displayName: String, existingToken: String?, now: Long = System.currentTimeMillis()): String {
+    @Synchronized private fun issueRoleSessionInternal(
+        prefs: SharedPreferences, role: String, displayName: String, existingToken: String?, now: Long = System.currentTimeMillis(), profileId: String? = null
+    ): String {
         check(canServe(prefs)) { "Local owner setup required" }
         require(role in roles) { "Unknown role" }
         if (existingToken != null) {
@@ -217,12 +348,19 @@ object NodeSecurity {
             return existingToken // Reauthentication does not change role, identity or expiry.
         }
         val current = state(prefs)
+        check(profileId != null || current.profiles.size < 1024) { "Too many profiles" }
+        val safeName = normalizeDisplayName(displayName.trim().take(64).ifBlank { "Guest" })
+        val authoritativeProfileId = profileId ?: if (role == "OWNER") current.ownerProfileId else null
+        val profile = authoritativeProfileId?.let { id ->
+            current.profiles[id]?.also { require(it.role == role) { "Profile role does not match session role" } }
+                ?: throw IllegalArgumentException("Unknown profile")
+        } ?: SecurityProfile(newProfileId(), safeName, role, now, now)
         val sessions = current.sessions.filterValues { it.expiresAt > now }.toMutableMap()
         check(sessions.size < 1024) { "Too many active sessions" }
         val token = encode(randomBytes(32))
         val hash = hashToken(token)
-        sessions[hash] = SecuritySession(hash, role, now, now + SESSION_TTL_MS, displayName.trim().take(64).ifBlank { "Guest" }, current.generation)
-        save(prefs, current.copy(sessions = sessions))
+        sessions[hash] = SecuritySession(hash, profile.role, now, now + SESSION_TTL_MS, profile.displayName, current.generation, profile.profileId)
+        save(prefs, current.copy(sessions = sessions, profiles = current.profiles + (profile.profileId to profile)))
         return token
     }
 
@@ -233,7 +371,9 @@ object NodeSecurity {
             val hash = hashToken(token)
             val record = current.sessions[hash] ?: return SessionStatus.Invalid
             if (record.tokenHash != hash || record.generation != current.generation || record.role !in roles ||
-                record.displayName.isBlank() || record.createdAt > now || record.expiresAt <= record.createdAt ||
+                record.profileId.isBlank() || current.profiles[record.profileId]?.role != record.role ||
+                current.profiles[record.profileId]?.displayName != record.displayName || record.displayName.isBlank() ||
+                record.createdAt > now || record.expiresAt <= record.createdAt ||
                 record.expiresAt - record.createdAt > SESSION_TTL_MS) return SessionStatus.Invalid
             if (record.expiresAt <= now) SessionStatus.Expired else SessionStatus.Valid(record)
         }.getOrDefault(SessionStatus.Invalid)
@@ -284,6 +424,67 @@ object NodeSecurity {
     @Synchronized fun sessionCount(prefs: SharedPreferences): Int =
         if (canServe(prefs)) state(prefs).sessions.values.count { it.createdAt <= System.currentTimeMillis() && it.expiresAt > System.currentTimeMillis() } else 0
 
+    @Synchronized fun listProfiles(prefs: SharedPreferences): List<SecurityProfile> {
+        check(canServe(prefs)) { "Profile authority unavailable" }
+        return state(prefs).profiles.values.sortedWith(compareBy<SecurityProfile> { !it.isOwner }.thenBy { it.createdAt })
+    }
+
+    private fun profileCredential(password: String): ProfileCredential {
+        require(password.length in 12..1024) { "Use a password of 12–1024 characters" }
+        val salt = randomBytes(32)
+        return ProfileCredential(encode(salt), encode(pbkdf2(password, salt, ITERATIONS)))
+    }
+
+    @Synchronized fun createProfile(prefs: SharedPreferences, displayName: String, role: String, password: String, now: Long = System.currentTimeMillis()): SecurityProfile {
+        check(canServe(prefs)) { "Local owner setup required" }
+        require(role in roles - "OWNER") { "Only the local owner profile may have OWNER role" }
+        val current = state(prefs)
+        check(current.profiles.size < 1024) { "Too many profiles" }
+        val profile = SecurityProfile(newProfileId(), normalizeDisplayName(displayName), role, now, now, canLogin = true)
+        val credential = profileCredential(password)
+        save(prefs, current.copy(profiles = current.profiles + (profile.profileId to profile), credentials = current.credentials + (profile.profileId to credential)))
+        return profile
+    }
+
+    @Synchronized fun updateProfile(
+        prefs: SharedPreferences, profileId: String, displayName: String? = null, role: String? = null,
+        now: Long = System.currentTimeMillis(), password: String? = null, expectedRevision: Long? = null
+    ): SecurityProfile? {
+        check(canServe(prefs)) { "Local owner setup required" }
+        val current = state(prefs)
+        val existing = current.profiles[profileId] ?: return null
+        if (expectedRevision != null && expectedRevision != existing.revision) throw ProfileConflictException()
+        if (existing.isOwner) {
+            require(role == null || role == "OWNER") { "Owner role cannot be changed remotely" }
+            require(displayName == null || normalizeDisplayName(displayName) == existing.displayName) { "Owner profile is managed locally" }
+            require(password == null) { "Owner credentials are managed locally" }
+            return existing
+        }
+        val updated = existing.copy(
+            displayName = displayName?.let(::normalizeDisplayName) ?: existing.displayName,
+            role = role?.also { require(it in roles - "OWNER") { "Invalid profile role" } } ?: existing.role,
+            updatedAt = maxOf(now, existing.updatedAt), revision = Math.addExact(existing.revision, 1),
+            canLogin = existing.canLogin || password != null
+        )
+        // A changed role/name revokes every existing session for that profile. The next
+        // authenticated flow must issue a session from the updated authoritative record.
+        val credentials = password?.let { current.credentials + (profileId to profileCredential(it)) } ?: current.credentials
+        save(prefs, current.copy(profiles = current.profiles + (profileId to updated), credentials = credentials,
+            sessions = current.sessions.filterValues { it.profileId != profileId }))
+        return updated
+    }
+
+    @Synchronized fun deleteProfile(prefs: SharedPreferences, profileId: String, expectedRevision: Long? = null): Boolean {
+        check(canServe(prefs)) { "Local owner setup required" }
+        val current = state(prefs)
+        val profile = current.profiles[profileId] ?: return false
+        if (expectedRevision != null && expectedRevision != profile.revision) throw ProfileConflictException()
+        require(!profile.isOwner) { "Cannot delete owner profile" }
+        save(prefs, current.copy(profiles = current.profiles - profileId, credentials = current.credentials - profileId,
+            sessions = current.sessions.filterValues { it.profileId != profileId }))
+        return true
+    }
+
     @Synchronized fun createInvite(prefs: SharedPreferences, role: String, expiryHours: Int = 24, now: Long = System.currentTimeMillis()): SecurityInvite {
         check(canServe(prefs)) { "Local owner setup required" }
         require(role in roles)
@@ -323,10 +524,16 @@ object NodeSecurity {
         if (invite.role !in roles || invite.generation != current.generation || invite.expiresAt <= now || invite.redemptionCount >= invite.redemptionLimit) return null
         val sessions = current.sessions.filterValues { it.expiresAt > now }.toMutableMap()
         check(sessions.size < 1024) { "Too many active sessions" }
+        check(current.profiles.size < 1024) { "Too many profiles" }
+        val profile = SecurityProfile(newProfileId(), normalizeDisplayName(displayName.trim().take(64).ifBlank { "Guest" }), invite.role, now, now)
         val token = encode(randomBytes(32))
         val hash = hashToken(token)
-        sessions[hash] = SecuritySession(hash, invite.role, now, now + SESSION_TTL_MS, displayName.trim().take(64).ifBlank { "Guest" }, current.generation)
-        save(prefs, current.copy(sessions = sessions, invites = current.invites + (code to invite.copy(redemptionCount = invite.redemptionCount + 1))))
+        sessions[hash] = SecuritySession(hash, profile.role, now, now + SESSION_TTL_MS, profile.displayName, current.generation, profile.profileId)
+        save(prefs, current.copy(
+            sessions = sessions,
+            profiles = current.profiles + (profile.profileId to profile),
+            invites = current.invites + (code to invite.copy(redemptionCount = invite.redemptionCount + 1))
+        ))
         return token to invite.role
     }
 

@@ -212,4 +212,87 @@ class NodeAuthRoutesTest {
             assertEquals("no-store", response.headers["Cache-Control"])
         }
     }
+
+    @Test fun `profiles endpoint exposes stable metadata and owner-only mutations`() = testApplication {
+        val prefs = owner()
+        auth(prefs)
+        val ownerToken = login()
+
+        val created = client.post("/api/profiles") {
+            bearerAuth(ownerToken)
+            contentType(ContentType.Application.Json)
+            setBody("""{"displayName":"same name","role":"EDITOR","password":"synthetic member password"}""")
+        }
+        assertEquals(HttpStatusCode.Created, created.status)
+        val profileId = created.json()["profileId"].asString
+        assertTrue(profileId.startsWith("profile_"))
+
+        val listed = client.get("/api/profiles") { bearerAuth(ownerToken) }
+        assertEquals(HttpStatusCode.OK, listed.status)
+        assertTrue(listed.json()["profiles"].asJsonArray.any { it.asJsonObject["profileId"].asString == profileId })
+
+        val renamed = client.patch("/api/profiles/$profileId") {
+            bearerAuth(ownerToken)
+            contentType(ContentType.Application.Json)
+            setBody("""{"displayName":"renamed","revision":1}""")
+        }
+        assertEquals(HttpStatusCode.OK, renamed.status)
+        assertEquals(profileId, renamed.json()["profileId"].asString)
+        assertEquals("renamed", renamed.json()["displayName"].asString)
+
+        val deleted = client.delete("/api/profiles/$profileId?revision=2") { bearerAuth(ownerToken) }
+        assertEquals(HttpStatusCode.OK, deleted.status)
+        assertTrue(deleted.json()["success"].asBoolean)
+    }
+
+    @Test fun `profiles endpoint denies viewer mutation and rejects owner role creation`() = testApplication {
+        val prefs = owner()
+        auth(prefs)
+        val ownerToken = login()
+        val viewerToken = NodeSecurity.issueRoleSessionForContext(prefs, "VIEWER", "viewer")
+
+        assertEquals(HttpStatusCode.Forbidden, client.post("/api/profiles") {
+            bearerAuth(viewerToken)
+            setBody("""{"displayName":"blocked","role":"EDITOR"}""")
+        }.status)
+        assertEquals(HttpStatusCode.BadRequest, client.post("/api/profiles") {
+            bearerAuth(ownerToken)
+            setBody("""{"displayName":"second owner","role":"OWNER"}""")
+        }.status)
+    }
+
+    @Test fun `credentialed profile signs in by id across rename password change and restart`() = testApplication {
+        val prefs = owner()
+        auth(prefs)
+        val ownerToken = login()
+        val created = client.post("/api/profiles") {
+            bearerAuth(ownerToken)
+            setBody("""{"displayName":"Member","role":"EDITOR","password":"member synthetic password"}""")
+        }.json()
+        val id = created["profileId"].asString
+        val signedIn = client.post("/api/auth/login") {
+            setBody("""{"username":"$id","password":"member synthetic password"}""")
+        }
+        assertEquals(HttpStatusCode.OK, signedIn.status)
+        val token = signedIn.json()["token"].asString
+        assertEquals(id, client.get("/api/auth/me") { bearerAuth(token) }.json()["profileId"].asString)
+        val revision = created["revision"].asLong
+        val changed = client.patch("/api/profiles/$id") {
+            bearerAuth(ownerToken)
+            setBody("""{"displayName":"Renamed","role":"VIEWER","password":"replacement member password","revision":"$revision"}""")
+        }
+        assertEquals(HttpStatusCode.OK, changed.status)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/auth/me") { bearerAuth(token) }.status)
+        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/auth/login") {
+            setBody("""{"username":"$id","password":"member synthetic password"}""")
+        }.status)
+        val reload = MemoryPreferences(prefs.snapshot())
+        val next = NodeSecurity.login(reload, id, "replacement member password")!!
+        val record = (NodeSecurity.sessionStatus(reload, next) as NodeSecurity.SessionStatus.Valid).record
+        assertEquals(id, record.profileId)
+        assertEquals("VIEWER", record.role)
+        assertEquals("Renamed", record.displayName)
+        assertFalse(changed.bodyAsText().contains("password"))
+        assertFalse(prefs.getString(NodeSecurity.STATE_KEY, "")!!.contains("replacement member password"))
+    }
 }

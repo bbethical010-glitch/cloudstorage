@@ -27,6 +27,7 @@ object NodeRoutePolicy {
             "/api/status" to Rule(public = true), "/api/health" to Rule(public = true), "/api/guest/files" to Rule(public = true),
             "/api/files" to any, "/api/search" to any, "/api/storage" to any,
             "/api/vault/metadata" to any,
+            "/api/profiles" to manager,
             "/api/offline/context" to any, "/api/offline/inspect" to any,
             "/api/uploads/v1/context" to upload,
             "/api/file-content" to download, "/api/media/token" to download,
@@ -44,7 +45,7 @@ object NodeRoutePolicy {
             "/api/upload/archive" to upload, "/api/upload/archive/chunk" to upload,
             "/api/upload_chunk" to upload, "/api/upload_complete" to upload, "/api/uploads/init" to upload,
             "/api/shares" to manager, "/api/sync/folders" to owner, "/api/sync/trigger" to owner,
-            "/api/node/public" to owner, "/api/peers/role" to owner
+            "/api/node/public" to owner, "/api/peers/role" to owner, "/api/profiles" to owner
         ),
         "DELETE" to mapOf("/api/delete" to Rule(VaultPermission.DELETE), "/api/sync/folders" to owner),
         "PUT" to mapOf("/api/vault/metadata" to owner)
@@ -55,6 +56,7 @@ object NodeRoutePolicy {
         if (path in setOf("/api/auth/signup", "/api/auth/login", "/api/auth/verify", "/api/auth/logout", "/api/auth/create-invite", "/api/auth/redeem-invite") && m == "POST") return Rule(public = true)
         if (Regex("^/api/auth/invite/[^/]+$").matches(path) && m == "GET") return Rule(public = true)
         if (Regex("^/api/auth/invites/[^/]+$").matches(path) && m == "DELETE") return Rule(public = true)
+        if (Regex("^/api/profiles/[^/]+$").matches(path) && m in setOf("PATCH", "DELETE")) return owner
         if (Regex("^/api/share/[^/]+/(files|download|download-archive)$").matches(path) && m == "GET") return Rule(public = true)
         if (Regex("^/api/share/[^/]+/(upload|unlock)$").matches(path) && m == "POST") return Rule(public = true)
         if (Regex("^/api/shares/[^/]+$").matches(path) && m == "DELETE") return manager

@@ -1911,16 +1911,110 @@ export const VaultVisualScreen: React.FC<{ baseUrl: string; role: string; onOpen
   return <div><SectionHeader title="Vault" eyebrow="Encrypted storage"><span className={`esc-badge ${status === 'unlocked' ? 'success' : 'neutral'}`}>{status === 'unlocked' ? 'Unlocked' : 'Locked'}</span></SectionHeader>{body}<p className="mt-4 text-sm text-[var(--esc-muted)]">v1 format · PBKDF2-HMAC-SHA-256 · AES-256-GCM · 64 MiB single-file container limit · recovery export is not implemented.</p></div>;
 };
 
-const ProfilesScreen: React.FC<{ canCreate: boolean; role: string }> = ({ canCreate, role }) => {
-  const roles = ['OWNER', 'MANAGER', 'EDITOR', 'VIEWER'];
+interface ProfileView {
+  profileId: string;
+  displayName: string;
+  role: string;
+  createdAt: number;
+  updatedAt: number;
+  isOwner: boolean;
+  revision: number;
+  canLogin: boolean;
+}
+
+export const ProfilesScreen: React.FC<{ baseUrl: string; canCreate: boolean; role: string }> = ({ baseUrl, canCreate, role }) => {
+  const roles = ['MANAGER', 'EDITOR', 'VIEWER'];
+  const [profiles, setProfiles] = React.useState<ProfileView[]>([]);
+  const [displayName, setDisplayName] = React.useState('');
+  const [password, setPassword] = React.useState('');
+  const [profileRole, setProfileRole] = React.useState('VIEWER');
+  const [editing, setEditing] = React.useState<Record<string, { displayName: string; role: string }>>({});
+  const [loading, setLoading] = React.useState(true);
+  const [busy, setBusy] = React.useState<string | null>(null);
+  const [error, setError] = React.useState('');
+
+  const readError = async (response: Response): Promise<string> => {
+    const body = await response.json().catch(() => ({}));
+    return body.error || `Profile request failed (HTTP ${response.status}).`;
+  };
+
+  const loadProfiles = React.useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      const response = await consoleFetch(`${baseUrl}/api/profiles`, { headers: getHeaders() });
+      if (!response.ok) throw new Error(await readError(response));
+      const body = await response.json();
+      const next = Array.isArray(body.profiles) ? body.profiles as ProfileView[] : [];
+      setProfiles(next);
+      setEditing(Object.fromEntries(next.map((profile) => [profile.profileId, { displayName: profile.displayName, role: profile.role }])));
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Cannot load profiles.');
+    } finally { setLoading(false); }
+  }, [baseUrl]);
+
+  React.useEffect(() => { void loadProfiles(); }, [loadProfiles]);
+
+  const createProfile = async () => {
+    setBusy('create'); setError('');
+    try {
+      const response = await consoleFetch(`${baseUrl}/api/profiles`, {
+        method: 'POST', headers: { ...getHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayName, role: profileRole, password }),
+      });
+      if (!response.ok) throw new Error(await readError(response));
+      setDisplayName(''); setPassword(''); setProfileRole('VIEWER'); await loadProfiles();
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Profile creation failed.'); }
+    finally { setBusy(null); }
+  };
+
+  const updateProfile = async (profile: ProfileView) => {
+    const values = editing[profile.profileId];
+    if (!values || profile.isOwner) return;
+    setBusy(profile.profileId); setError('');
+    try {
+      const response = await consoleFetch(`${baseUrl}/api/profiles/${encodeURIComponent(profile.profileId)}`, {
+        method: 'PATCH', headers: { ...getHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ ...values, revision: profile.revision }),
+      });
+      if (!response.ok) throw new Error(await readError(response));
+      await loadProfiles();
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Profile update failed.'); }
+    finally { setBusy(null); }
+  };
+
+  const deleteProfile = async (profile: ProfileView) => {
+    if (profile.isOwner || !window.confirm(`Delete profile “${profile.displayName}”? Active sessions will be revoked.`)) return;
+    setBusy(profile.profileId); setError('');
+    try {
+      const response = await consoleFetch(`${baseUrl}/api/profiles/${encodeURIComponent(profile.profileId)}?revision=${profile.revision}`, { method: 'DELETE', headers: getHeaders() });
+      if (!response.ok) throw new Error(await readError(response));
+      await loadProfiles();
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Profile deletion failed.'); }
+    finally { setBusy(null); }
+  };
+
   if (!canCreate && role !== 'MANAGER') return <PermissionState role={role} />;
   return (
     <div>
-      <SectionHeader title="Profiles" eyebrow="RBAC" />
-      <div className="grid gap-6 md:grid-cols-3">
-        {roles.map((r) => <div className="esc-card" key={r}><div className="mb-4 grid h-16 w-16 place-items-center rounded-full border-2 border-[var(--esc-border)] bg-[var(--esc-primary)] text-xl font-bold">{r[0]}</div><h3 className="text-xl font-bold">{r.toLowerCase()}</h3><span className={`esc-badge mt-3 ${roleBadgeClass(r)}`}>{r}</span><p className="esc-mono mt-4 text-sm text-[var(--esc-muted)]">created 2026-08-08</p></div>)}
-        {canCreate && <button className="esc-card border-dashed text-center"><span className="text-4xl">+</span><p className="font-semibold">Add Profile</p></button>}
-      </div>
+      <SectionHeader title="Profiles" eyebrow="Stable workspaces" />
+      {error && <p role="alert" className="mb-4 rounded-lg border border-red-400/50 bg-red-100/20 p-3 text-sm text-red-700">{error}</p>}
+      {canCreate && <div className="esc-card mb-6 grid gap-3 md:grid-cols-[1fr_1fr_180px_auto] md:items-end">
+        <label className="grid gap-1 text-sm font-semibold">Display name<input className="esc-input" value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="e.g. Research team" maxLength={64} /></label>
+        <label className="grid gap-1 text-sm font-semibold">Passkey<input type="password" className="esc-input" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 12 characters" maxLength={1024} /></label>
+        <label className="grid gap-1 text-sm font-semibold">Role<select className="esc-input" value={profileRole} onChange={(event) => setProfileRole(event.target.value)}>{roles.map((profileRoleOption) => <option key={profileRoleOption}>{profileRoleOption}</option>)}</select></label>
+        <button className="esc-btn-primary" disabled={busy !== null || !displayName.trim() || password.length < 12} onClick={() => void createProfile()}>{busy === 'create' ? 'Creating…' : 'Add profile'}</button>
+      </div>}
+      {loading ? <div className="esc-card">Loading profiles…</div> : <div className="grid gap-4">
+        {profiles.map((profile) => {
+          const values = editing[profile.profileId] || { displayName: profile.displayName, role: profile.role };
+          return <div className="esc-card grid gap-4 md:grid-cols-[auto_1fr_180px_auto] md:items-center" key={profile.profileId}>
+            <div className="grid h-12 w-12 place-items-center rounded-full border-2 border-[var(--esc-border)] bg-[var(--esc-primary)] text-lg font-bold">{profile.displayName.slice(0, 1).toUpperCase()}</div>
+            <div className="grid gap-1"><input className="esc-input" value={values.displayName} disabled={profile.isOwner || busy !== null} onChange={(event) => setEditing((current) => ({ ...current, [profile.profileId]: { ...values, displayName: event.target.value } }))} /><span className="esc-mono text-xs text-[var(--esc-muted)]">{profile.profileId} · created {formatDate(profile.createdAt)}</span></div>
+            <select className="esc-input" value={values.role} disabled={profile.isOwner || busy !== null} onChange={(event) => setEditing((current) => ({ ...current, [profile.profileId]: { ...values, role: event.target.value } }))}>{(profile.isOwner ? ['OWNER'] : roles).map((profileRoleOption) => <option key={profileRoleOption}>{profileRoleOption}</option>)}</select>
+            <div className="flex gap-2"><span className={`esc-badge ${roleBadgeClass(profile.role)}`}>{profile.role}</span>{canCreate && !profile.isOwner && <><button className="esc-btn-secondary" disabled={busy !== null} onClick={() => void updateProfile(profile)}>Save</button><button className="esc-btn-ghost" disabled={busy !== null} onClick={() => void deleteProfile(profile)}>Delete</button></>}</div>
+          </div>;
+        })}
+        {!profiles.length && <div className="esc-card text-[var(--esc-muted)]">No profiles are configured.</div>}
+      </div>}
     </div>
   );
 };
@@ -2138,7 +2232,7 @@ const WebConsoleMain: React.FC<{
       case 'Shared': return <SharedScreen baseUrl={baseUrl} nodeId={nodeId} canManage={perms.canViewSharedLinks} getHeaders={getHeaders} role={role} />;
       case 'Activity': return <ActivityScreen baseUrl={baseUrl} canView={perms.canViewActivityFeed} getHeaders={getHeaders} role={role} />;
       case 'Vault': return <VaultVisualScreen baseUrl={baseUrl} role={role} onOpen={() => { setVaultFilesPath('SecureVault'); setActiveSection('Files'); }} />;
-      case 'Profiles': return <ProfilesScreen canCreate={perms.canCreateProfile} role={role} />;
+      case 'Profiles': return <ProfilesScreen baseUrl={baseUrl} canCreate={perms.canCreateProfile} role={role} />;
       case 'Settings': return <SettingsScreen isNodePublic={isNodePublic} canTogglePublic={perms.canTogglePublic} onTogglePublic={toggleNodePublic} onLogout={handleLogout} transportMode={transportMode} />;
       default: return null;
     }

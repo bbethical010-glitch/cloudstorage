@@ -34,7 +34,10 @@ object StorageAccessPolicy {
     fun canAccess(role: String, profileId: String, path: String): Boolean = runCatching {
         if (role !in roles) return false
         val canonical = CanonicalStoragePath.parse(path)
-        if (canonical.segments.any { it.lowercase(Locale.ROOT) in reserved || it.startsWith(".partial_", ignoreCase = true) }) return false
+        if (canonical.segments.any { segment ->
+            val name = segment.lowercase(Locale.ROOT)
+            reserved.any { name == it || name.startsWith("$it.") } || name.startsWith(".partial_")
+        }) return false
         if (role == "OWNER") return true
         canonical.segments.withIndex().all { (index, segment) ->
             segment.lowercase(Locale.ROOT) !in setOf("private", "workspace") ||
@@ -42,11 +45,8 @@ object StorageAccessPolicy {
         }
     }.getOrDefault(false)
 
-    /** Until S15 wires persistent profiles, never trust a client-chosen display name as identity.
-     * Session-scoped workspace IDs survive reconnect/restart but not a new session. OWNER retains
-     * access to legacy files; no automatic migration/claim of display-name workspaces is allowed.
-     */
-    fun profileId(session: SecuritySession): String = profileId(session.tokenHash)
+    /** Stable profile IDs are authoritative; token-derived IDs remain only for legacy test/record compatibility. */
+    fun profileId(session: SecuritySession): String = session.profileId.takeIf { it.isNotBlank() } ?: profileId(session.tokenHash)
 
     fun profileId(tokenHash: String): String = "session_" + MessageDigest.getInstance("SHA-256")
         .digest(tokenHash.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }

@@ -578,3 +578,23 @@
 - Reviewed S14 source, tests, docs and regenerated embedded assets; excluded APK/build outputs and private `__agent__/`.
 - Committed as `2a4e52c29dad858cf3d93297d7b92c6e85c88b97` (`feat: implement encrypted vault v1`) and pushed to `origin/main`.
 - Verified local `HEAD` equals `origin/main`; S14 remains `DEFERRED_TESTS` with S14-D01/D02/D03 open.
+
+## 2026-10-12T17:07:49+0530 — S15 claimed
+
+- User explicitly authorized starting S15 while S02–S14 deferred tests remain postponed.
+- Master status changed S15 to `ACTIVE`; S16–S25 remain `PENDING` and earlier deferred rows remain open.
+- Initial trace found `ProfileManager` is unused and stores plaintext `.profiles.json` with unsafe read/write fallback; `NodeSecurity` sessions carry only display names; `/auth/me` and `StorageAccessPolicy` derive profile IDs from session tokens; the Profiles screen renders hardcoded role cards.
+- Next exact action: add production regressions for stable identity, workspace isolation and profile mutation/revocation, then implement the persisted authority boundary.
+
+## 2026-10-12T17:48:13+0530 — S15 local implementation checkpoint
+
+- Replaced the unused/plaintext SAF `ProfileManager` with app-private `NodeSecurity` profile state v4. Stable profile IDs now flow through sessions, `/auth/me`, storage authorization, share/activity principals and profile login.
+- Added salted profile credential metadata, owner-only profile API routes, revision compare-and-swap, immediate session revocation on profile update/password change/delete, v3 state invalidation migration and reserved metadata-file isolation.
+- Replaced hardcoded Profiles cards with a production API-backed UI for persisted records, credentialed creation, name/role updates and deletion.
+- Verification: app **252/37**, relay **30/4**, Chrome **95/95**, S15 UI **1/1**, Android-test compilation, offline typecheck, embedded build, lint, rebuilt matching APK/JAR assets, artifact parity and `git diff --check` pass. Debug APK 1.18 SHA-256 `6dd4b77a9d649d920c6b3bb9cd0c18e87e2c525fe845920b1856db64a978e669`. S15 remains `ACTIVE` with S15-D01/D02/D03 open.
+
+## 2026-10-12T17:59:34+0530 — S15 aggregate evidence refresh
+
+- Added the concurrent profile revision compare-and-swap regression and reran the full app unit suite: **253 tests/37 suites**, zero failures/errors/skips.
+- Reran artifact verification: app/relay/lint/assets/APK/JAR/link/status checks pass; source-set SHA-256 `305048510a680c87902556fd1a855f0046557448c854b940228d20399f93488c`.
+- S15 remains `ACTIVE`; S15-D01/D02/D03 remain open.
