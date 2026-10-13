@@ -11,7 +11,7 @@ Updated: 2026-10-13. Baseline audited: `18ecc76d`. **There is no calendar deadli
 
 The [codebase report](../CODEBASE_REPORT.md) holds the original evidence and architecture. It is a dated baseline, not a live task board. The [old launch plan](PLAY_STORE_LAUNCH_PLAN.md) is superseded. This plan governs production remediation across future sessions and agents.
 
-**Completion now:** S00/S01 DONE; S02–S16 DEFERRED_TESTS with local implementation/evidence records; S12/S13 implementation/evidence, the S14 source publication and the S15/S16 implementation publications are recorded as pushed; S17 is ACTIVE with its implementation and exact local gate recorded in [S17_SUPPORTED_SURFACES](production/S17_SUPPORTED_SURFACES.md); S18–S25 PENDING. S11–S17 target/provider/network/cryptographic-review acceptance remains open. Deferred status is not production approval.
+**Completion now:** S00/S01 DONE; S02–S17 DEFERRED_TESTS with local implementation/evidence records; S12/S13 implementation/evidence, the S14 source publication, the S15/S16 implementation publications and the S17 implementation/evidence publications are recorded as pushed; S18 is ACTIVE for the authorized relay/TURN operations implementation; S19–S25 PENDING. S11–S18 target/provider/network/cryptographic-review and infrastructure acceptance remains open. Deferred status is not production approval.
 
 ## Non-negotiable execution rules
 
@@ -133,8 +133,8 @@ Work here starts only after Categories 1 and 2 have met their acceptance gates. 
 | [ ] | S14 | 2 | Complete encrypted-vault storage, unlock and key/data lifecycle | DEFERRED_TESTS |
 | [ ] | S15 | 2 | Complete real profiles and stable workspace identity | DEFERRED_TESTS |
 | [ ] | S16 | 2 | Complete real synchronization and conflict/recovery semantics | DEFERRED_TESTS |
-| [ ] | S17 | 2 | Resolve supported surfaces, native remote access and endpoint/asset contracts | ACTIVE |
-| [ ] | S18 | 2 | Make relay/TURN deployment observable, durable and capacity-bounded | PENDING |
+| [ ] | S17 | 2 | Resolve supported surfaces, native remote access and endpoint/asset contracts | DEFERRED_TESTS |
+| [ ] | S18 | 2 | Make relay/TURN deployment observable, durable and capacity-bounded | ACTIVE |
 | [ ] | S19 | 2 | Establish reproducible CI, useful tests, type checks and dependency hygiene | PENDING |
 | [ ] | S20 | 2 | Complete permissions/privacy/SDK behavior and signed artifact readiness | PENDING |
 | [ ] | S21 | 2 | Complete store/reviewer/domain/account prerequisites | PENDING |

@@ -3,7 +3,7 @@ FROM node:20-alpine AS frontend-build
 WORKDIR /ui
 # Copy package files for layer caching
 COPY ui/package.json ui/package-lock.json* ./
-RUN npm install
+RUN npm ci
 # Copy the rest of the frontend source
 COPY ui/ ./
 # Build the Vite React app
@@ -51,7 +51,7 @@ RUN chmod +x ./bin/relay && ls -l ./bin/
 
 # Keep container healthy so Render doesn't evict it.
 # Pings /health every 5 minutes; 3 consecutive failures = unhealthy.
-HEALTHCHECK --interval=5m --timeout=10s --start-period=30s --retries=3 \
-  CMD curl -f http://localhost:${PORT:-10000}/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD curl -f http://localhost:${PORT:-10000}/health/live || exit 1
 
 CMD ["./bin/relay"]

@@ -44,6 +44,34 @@ class RelaySessionAuthorizationTest {
     }
 
     @Test
+    fun `authenticated browser gets validated static TURN without invoking provider`() = testApplication {
+        val providerCalls = AtomicInteger()
+        val staticCredentials =
+            "[{\"urls\":\"turn:static.example:3478\",\"username\":\"static-user\",\"credential\":\"static-secret\"}]"
+        val config = RelayConfig.fromEnvironment(
+            mapOf(
+                "RELAY_DATA_DIR" to "build/test-work/s18-static-turn",
+                "TURN_ICE_SERVERS_JSON" to staticCredentials
+            )
+        )
+        application {
+            relayModule(
+                fetchTurnCredentials = { providerCalls.incrementAndGet(); "[]" },
+                relayConfig = config
+            )
+        }
+        withNode { nodeId ->
+            val response = client.get("/api/turn-credentials") {
+                header("X-Node-Id", nodeId)
+                header("X-Session-Token", "valid-$nodeId")
+            }
+            assertEquals(HttpStatusCode.OK, response.status)
+            assertEquals(staticCredentials, response.bodyAsText())
+            assertEquals(0, providerCalls.get())
+        }
+    }
+
+    @Test
     fun `random token cannot list nodes`() = testApplication {
         application { relayModule() }
         withNode { nodeId ->

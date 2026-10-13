@@ -4,7 +4,7 @@
 - Repo: `/Users/prathampandey/Desktop/AndroidCloudStorageApp`
 - Branch / baseline: `main` / `18ecc76d`
 - Started: `2026-10-04T02:58:31+0530`
-- Updated: `2026-10-13T03:19:02+0530`; S17 is ACTIVE by explicit user authorization while S02–S16 deferred tests remain open. S16 implementation/docs are published as `0a881bd4` plus evidence `ee7cec4c`; S16 target/provider/process-death checks remain deferred. S17 source is locally committed as `6a1ddfbef6f2eac587671ebc17a45782249dd3ee`, rebuilt exactly and ready for source/evidence publication. Same conversation/session, main agent.
+- Updated: `2026-10-13T19:22:07+0530`; S18 is ACTIVE by explicit user authorization while S02–S17 deferred tests remain open. S17 implementation/evidence are published as `6a1ddfbe`/`fe2f8c81`; S17 target/network/review checks remain deferred. Fixed public browser signaling so configured static TURN credentials are not exposed; authenticated static TURN retrieval and public redaction have regressions. Fresh full gate reports 55 relay tests, 270 app tests, lint/packaging/artifact parity pass; Docker is unavailable and live Render/TURN/load/restart/rollback acceptance remains open. Same conversation/session, main agent.
 - **2026-10-12T18:55:00+0530 S17 reproduction/implementation checkpoint:** native remote access was unreachable because no canonical UI/service caller existed, the client used one `files` channel for control traffic while the node expects `control` plus `files`, and it had no consumed list operation. The local listener was loopback-only but helpers enumerated LAN URLs; QR URL construction could corrupt custom relay origins. Added real endpoint/remote/surface regressions and first production repair slice; compile/UI verification is next.
 - **2026-10-13T02:35:00+0530 S17 hardening checkpoint:** focused app/Android-test/relay checks, UI typecheck, S17 browser endpoint tests and embedded packaging pass. Added actual paginated remote listing parser and safety tests; native auth/listing now uses bounded dual-channel request lifecycle with state/credential cleanup and service timeout/notification handling. The exact-commit gate is recorded below; S17 device/network/review rows remain deferred.
 - **2026-10-13T02:46:00+0530 S17 pre-publication local gate:** app 270/42, relay 30/4, Chrome 98/98, typecheck, embedded build, APK/bundle/lint/Android-test compilation, asset/artifact checks and whitespace pass. The pre-rebuild debug/source identities are superseded by the exact-commit evidence below; target/network/review checks remain deferred.
@@ -53,7 +53,7 @@ S05 C1-08 local implementation/regressions/build/review verified; **DEFERRED_TES
 - Runtime/client fixes and durable regression support are now present; prior workflow documentation is preserved.
 - Original audit report and old launch plan were already uncommitted when this task started; they belong to this conversation and have been preserved/updated intentionally.
 - Master authority: `docs/PRODUCTION_REPAIR_PLAN.md`; detail/evidence: `docs/production/PROGRESS.md`.
-- S00/S01 DONE; S02–S16 DEFERRED_TESTS; S17 ACTIVE; S18–S25 PENDING.
+- S00/S01 DONE; S02–S17 DEFERRED_TESTS; S18 ACTIVE; S19–S25 PENDING.
 
 ## Plan
 

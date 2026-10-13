@@ -27,7 +27,10 @@ tasks.test {
     environment("METERED_API_KEY", "")
     // The real registry writes relative to the process directory; isolate synthetic test data.
     val testWorkDir = layout.buildDirectory.dir("test-work")
-    doFirst { testWorkDir.get().asFile.mkdirs() }
+    doFirst {
+        delete(testWorkDir)
+        testWorkDir.get().asFile.mkdirs()
+    }
     workingDir(testWorkDir)
 }
 

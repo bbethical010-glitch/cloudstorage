@@ -644,6 +644,24 @@
 - Exact local artifact identities: debug APK `d36ba007b56a451aeaf733579783e0806053d98fa796420f811bcfc852c7233c` (74,336,877 bytes), test APK `0a2aeafdce11170cd773aecc4623563587960f5da313c0fa8493359c2f9c5963` (1,040,349 bytes), release unsigned APK `03e81e05ee3a50818e104d1b7d75916f371b4ea843734dda9096f40ffcf914f1` (65,456,738 bytes), relay JAR `df4217ef34c1620ca62a41f569ea6b168e16fca4825f5bba655c3cb6d742991b` (1,421,792 bytes), source-set digest `47019651542e8a73da0c47e2c868b243b36cb2f4f8e977cc8043b1a44fb21061` over 330 files.
 - S17-D01/D02/D03 remain deferred; next action is publication of the source and refreshed evidence, followed by local/remote commit-alignment verification.
 
+## 2026-10-13T17:21:34+0530 — S18 claimed
+
+- User explicitly authorized S18 implementation while S02–S17 deferred tests remain postponed. Master status changed S17 to `DEFERRED_TESTS`, S18 to `ACTIVE`, and S19–S25 remain `PENDING`.
+- S18 scope is relay/TURN deployment observability, durability, bounded capacity and recovery semantics. Initial inventory found static health/readiness, no metrics endpoint, process-local active state, non-atomic relative-path registry persistence without retention/caps, unbounded ordinary request bodies, hardcoded public TURN fallback credentials and an underspecified Render deployment.
+- First implementation slice: explicit supported single-instance configuration, validated managed-TURN or honest degraded behavior, separate liveness/readiness, redacted metrics, bounded request/connection state and atomic bounded registry persistence. Live Render/TURN/load/restart/rollback checks remain infrastructure acceptance blockers.
+
+## 2026-10-13T17:48:27+0530 — S18 local implementation checkpoint
+
+- Implemented `RelayConfig`/`RelayMetrics` and the local S18 runtime contract: single-instance topology, configurable data directory and retention, global agent/browser/pending/stream caps, ordinary request-body and inline-response bounds, `/health/live`, dependency-aware `/health/ready`, expanded relay status and redacted `/metrics`.
+- Replaced relative whole-file registry writes with configured-directory temp-file replacement, retention/cap cleanup and persistence-health tracking. Added bounded/validated TURN provider responses and removed hardcoded OpenRelay credentials from relay signaling and native `RemoteNodeClient`; configured relay ICE servers are now the only TURN source.
+- Updated Render/Docker configuration for one process, secret references, bounded environment settings, `npm ci`, liveness health checks and context hygiene. Added `docs/production/S18_RELAY_OPERATIONS.md` with restart, persistence, TURN, limits, deployment and remaining acceptance semantics.
+- Added `RelayOperationsTest` for health/metrics redaction, configuration rejection, required-TURN degradation, provider/ICE validation, no public TURN fallback, agent capacity and ordinary request-body rejection. Full relay **37 tests/5 suites**, app **270 tests/42 suites**, Android-test compilation, artifact checker (**38 documents/151 local links**, source digest `86b8d2793b10be9ca3fbbf766c19f3362aa33d89f35d133963f702ec372a404b`, relay JAR `4a0c9d724678df732621c95e1c198a5ef94848e31042da7c0841dd3b547b6193`) and whitespace checks pass. Docker is unavailable (`docker: command not found`); live Render/TURN/load/restart/rollback checks remain open. S18 remains ACTIVE.
+
+## 2026-10-13T19:22:07+0530 — S18 authorization/ICE exposure checkpoint
+
+- Review confirmed configured static TURN credentials were exposed in the public `/signal/{shareCode}` browser status payload. Changed public browser status to STUN-only, kept configured ICE in the authenticated agent `connected` payload, and made authenticated `/api/turn-credentials` return validated static ICE without invoking the managed provider when static TURN is configured.
+- Added regressions for public static-TURN redaction and authenticated static-TURN retrieval. Focused relay tests and the full Gradle gate pass: relay **55 tests/7 suites**, app **270 tests/42 suites**, debug/release lint **102/101 warnings plus 2 information, zero errors**, five-way asset parity and `git diff --check` pass. Fresh source-set digest `5cd9e3ebc73e243b8c65b2352a65334377b232b52f8356e35b95356d3d5ec64e`; relay JAR `694b7589a3817d9ded1af43692abdf45af20dfa40d9f6e199412a2fae5f099c2`; debug APK `c6e5601eb04a3e700fc191fea5ff1b5733d382fd270279a97b45b757c7aed7ae`. Docker is unavailable; live Render/TURN/load/restart/rollback checks remain open. S18 remains ACTIVE.
+
 ## 2026-10-12T18:34:00+0530 — S16 implementation publication
 
 - Committed the S16 implementation, regressions, generated web assets and evidence as `0a881bd4` (`feat: implement verified synchronization`).

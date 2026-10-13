@@ -4,12 +4,31 @@ services:
     runtime: docker
     dockerContext: .
     dockerfilePath: ./relay/Dockerfile
-    healthCheckPath: /health
+    healthCheckPath: /health/live
     region: singapore
     plan: free
+    numInstances: 1 # S18 supports one process; WebSocket registries are process-local.
     autoDeployTrigger: commit
     env:
+      - key: RELAY_TOPOLOGY
+        value: single-instance
+      - key: RELAY_DATA_DIR
+        value: /tmp/easy-storage-relay
+      - key: RELAY_REQUIRE_TURN
+        value: "false" # Change only with managed TURN configuration and TURN-required evidence.
+      - key: RELAY_MAX_AGENTS
+        value: "100"
+      - key: RELAY_MAX_BROWSERS_PER_NODE
+        value: "100"
+      - key: RELAY_MAX_PENDING_REQUESTS
+        value: "256"
+      - key: RELAY_MAX_ACTIVE_STREAMS
+        value: "64"
+      - key: RELAY_MAX_BUFFERED_REQUEST_BYTES
+        value: "1048576"
+      - key: RELAY_MAX_INLINE_RESPONSE_BYTES
+        value: "1048576"
       - key: METERED_APP_NAME
-        value: your-metered-app-name  # Replace with actual Metered app name
+        sync: false
       - key: METERED_API_KEY
-        value: your-metered-api-key   # Replace with actual Metered API key
+        sync: false

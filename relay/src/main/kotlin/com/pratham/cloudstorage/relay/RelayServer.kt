@@ -61,7 +61,6 @@ private const val STREAM_MAX_PAYLOAD_BYTES = 256 * 1024
 private const val STREAM_MAX_BYTES = 50L * 1024 * 1024
 private const val STREAM_BACKPRESSURE_TIMEOUT_MILLIS = 10_000L
 private const val STREAM_IDLE_TIMEOUT_MILLIS = 30_000L
-private val RELAY_ORIGIN: String = System.getenv("RELAY_ORIGIN")?.trim().orEmpty().ifBlank { "easy-storage-relay" }
 
 private class StreamProtocolException(message: String) : Exception(message)
 
@@ -80,9 +79,13 @@ fun Application.relayModule() {
 
 internal fun Application.relayModule(
     fetchTurnCredentials: suspend () -> String,
-    sessionValidationTimeoutMillis: Long = 5_000L
+    sessionValidationTimeoutMillis: Long = 5_000L,
+    relayConfig: RelayConfig? = null
 ) {
     require(sessionValidationTimeoutMillis > 0)
+    val config = relayConfig ?: RelayConfig.fromEnvironment()
+    val metrics = RelayMetrics()
+    DurableRegistry.configure(config, metrics)
     install(IgnoreTrailingSlash)
     install(ForwardedHeaders)
     install(XForwardedHeaders)
@@ -134,7 +137,12 @@ internal fun Application.relayModule(
         maxFrameSize = 8 * 1024 * 1024L
     }
 
-    val registry = SignalingRegistry()
+    val registry = SignalingRegistry(config, metrics)
+
+    fun readinessReasons(): List<String> = buildList {
+        if (config.requireTurn && !config.turnConfigured) add("turn_not_configured")
+        if (!DurableRegistry.persistenceHealthy()) add("registry_persistence_unavailable")
+    }
 
     routing {
         // 1. HEALTH CHECK MUST BE AT THE VERY TOP
@@ -142,19 +150,54 @@ internal fun Application.relayModule(
             call.respondText("OK", status = HttpStatusCode.OK)
         }
 
+        get("/health/live") {
+            call.respondJson(mapOf("status" to "live", "timestamp" to System.currentTimeMillis()))
+        }
+
+        get("/health/ready") {
+            val reasons = readinessReasons()
+            call.respondJson(
+                mapOf(
+                    "status" to if (reasons.isEmpty()) "ready" else "degraded",
+                    "ready" to reasons.isEmpty(),
+                    "reasons" to reasons,
+                    "topology" to config.topology
+                ),
+                if (reasons.isEmpty()) HttpStatusCode.OK else HttpStatusCode.ServiceUnavailable
+            )
+        }
+
         get("/api/health") {
             call.respondText("ok", status = HttpStatusCode.OK)
         }
 
-        // Relay-level status: always 200 when relay itself is running.
-        // Clients use this to distinguish "relay cold-starting" (connection refused/503)
-        // from "node offline" (relay returns 503 on /api/* with error:node_offline).
         get("/api/relay/status") {
+            val reasons = readinessReasons()
             call.respondJson(mapOf(
-                "status" to "ready",
+                "status" to if (reasons.isEmpty()) "ready" else "degraded",
+                "ready" to reasons.isEmpty(),
+                "degradedReasons" to reasons,
+                "topology" to config.topology,
                 "connectedNodes" to registry.connectedAgentCount(),
+                "connectedBrowsers" to registry.connectedBrowserCount(),
+                "pendingRequests" to registry.pendingRequestCount(),
+                "activeStreams" to registry.activeStreamCount(),
                 "timestamp" to System.currentTimeMillis()
             ))
+        }
+
+        get("/metrics") {
+            call.respondText(
+                metrics.render(
+                    connectedAgents = registry.connectedAgentCount(),
+                    connectedBrowsers = registry.connectedBrowserCount(),
+                    pendingRequests = registry.pendingRequestCount(),
+                    activeStreams = registry.activeStreamCount(),
+                    persistenceHealthy = DurableRegistry.persistenceHealthy(),
+                    turnConfigured = config.turnConfigured
+                ),
+                ContentType.Text.Plain
+            )
         }
 
         // 2. STATIC ASSETS SECOND
@@ -180,19 +223,11 @@ internal fun Application.relayModule(
                 return@webSocket
             }
 
-            val DEFAULT_ICE_SERVERS = listOf(
-                mapOf("urls" to "stun:stun.l.google.com:19302"),
-                mapOf("urls" to "stun:stun1.l.google.com:19302"),
-                mapOf("urls" to "stun:stun.cloudflare.com:3478"),
-                mapOf("urls" to "turn:openrelay.metered.ca:80", "username" to "openrelayproject", "credential" to "openrelayproject"),
-                mapOf("urls" to "turn:openrelay.metered.ca:443?transport=tcp", "username" to "openrelayproject", "credential" to "openrelayproject")
-            )
-            
             val challenge = AgentChallenge(
                 challengeId = UUID.randomUUID().toString(),
                 nonce = randomNonce(),
                 nodeId = requestedNodeId,
-                relayOrigin = RELAY_ORIGIN,
+                relayOrigin = config.relayOrigin,
                 expiresAt = System.currentTimeMillis() + AGENT_CHALLENGE_TTL_MILLIS
             )
             send(Frame.Text(gson.toJson(challenge)))
@@ -216,11 +251,16 @@ internal fun Application.relayModule(
                     return@webSocket
                 }
 
-                authenticatedAgent = registry.registerAgent(requestedNodeId, this)
+                authenticatedAgent = try {
+                    registry.registerAgent(requestedNodeId, this)
+                } catch (_: RelayCapacityExceeded) {
+                    close(CloseReason(CloseReason.Codes.TRY_AGAIN_LATER, "relay_capacity"))
+                    return@webSocket
+                }
                 send(Frame.Text(gson.toJson(mapOf(
                     "type" to "connected",
                     "shareCode" to requestedNodeId,
-                    "iceServers" to DEFAULT_ICE_SERVERS
+                    "iceServers" to config.iceServers
                 ))))
 
                 for (frame in incoming) {
@@ -307,21 +347,19 @@ internal fun Application.relayModule(
             }
 
             val browserId = java.util.UUID.randomUUID().toString()
-            registry.registerBrowser(shareCode, browserId, this)
-
-            val DEFAULT_ICE_SERVERS = listOf(
-                mapOf("urls" to "stun:stun.l.google.com:19302"),
-                mapOf("urls" to "stun:stun1.l.google.com:19302"),
-                mapOf("urls" to "stun:stun.cloudflare.com:3478"),
-                mapOf("urls" to "turn:openrelay.metered.ca:80", "username" to "openrelayproject", "credential" to "openrelayproject"),
-                mapOf("urls" to "turn:openrelay.metered.ca:443?transport=tcp", "username" to "openrelayproject", "credential" to "openrelayproject")
-            )
+            if (!registry.registerBrowser(shareCode, browserId, this)) {
+                close(CloseReason(CloseReason.Codes.TRY_AGAIN_LATER, "relay_capacity"))
+                return@webSocket
+            }
 
             send(Frame.Text(gson.toJson(mapOf(
                 "type" to "status",
                 "agentOnline" to registry.isAgentHealthy(shareCode),
                 "browserId" to browserId,
-                "iceServers" to DEFAULT_ICE_SERVERS
+                // Browser signaling is intentionally public for share links. Only
+                // publish STUN here; the authenticated /api/turn-credentials route
+                // is the browser's source for TURN credentials.
+                "iceServers" to config.publicIceServers
             ))))
 
             try {
@@ -372,13 +410,20 @@ internal fun Application.relayModule(
             get("/turn-credentials") {
                 call.requireNodeSession(registry, SESSION_ROLES, sessionValidationTimeoutMillis) ?: return@get
                 try {
-                    call.respondText(fetchTurnCredentials(), ContentType.Application.Json)
+                    val credentials = if (config.staticTurnConfigured) {
+                        gson.toJson(config.iceServers)
+                    } else {
+                        fetchTurnCredentials()
+                    }
+                    call.respondText(validateTurnCredentialsJson(credentials), ContentType.Application.Json)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: TurnCredentialsUnavailable) {
+                    metrics.providerFailure()
                     call.respondJson(mapOf("error" to e.errorCode), e.status)
                 } catch (e: Exception) {
                     // Provider exceptions can contain the API-key-bearing URL.
+                    metrics.providerFailure()
                     call.respondJson(mapOf("error" to "turn_provider_unavailable"), HttpStatusCode.BadGateway)
                 }
             }
@@ -425,11 +470,11 @@ internal fun Application.relayModule(
             }
 
             route("{...}") {
-                get { call.proxyApiRequest(registry) }
-                post { call.proxyApiRequest(registry) }
-                put { call.proxyApiRequest(registry) }
-                delete { call.proxyApiRequest(registry) }
-                head { call.proxyApiRequest(registry) }
+                get { call.proxyApiRequest(registry, config, metrics) }
+                post { call.proxyApiRequest(registry, config, metrics) }
+                put { call.proxyApiRequest(registry, config, metrics) }
+                delete { call.proxyApiRequest(registry, config, metrics) }
+                head { call.proxyApiRequest(registry, config, metrics) }
                 options { call.respond(HttpStatusCode.OK) }
             }
         }
@@ -592,81 +637,42 @@ private fun RelayEnvelope.validatedRoleOrNull(): String? {
     }
 }
 
-private data class NodeRecord(
-    val nodeId: String,
-    var lastHeartbeat: Long,
-    var storageUsedBytes: Long = 0L,
-    var storageTotalBytes: Long = 0L,
-    var isPublic: Boolean = true
-)
-
 private object DurableRegistry {
-    private val file = java.io.File("nodes_registry.json")
-    private val records = ConcurrentHashMap<String, NodeRecord>()
-    private var lastSave = 0L
-    
-    init {
-        load()
-    }
-    
-    private fun load() {
-        if (file.exists()) {
-            try {
-                val type = object : com.google.gson.reflect.TypeToken<Map<String, NodeRecord>>() {}.type
-                val map: Map<String, NodeRecord> = gson.fromJson(file.readText(), type) ?: emptyMap()
-                records.putAll(map)
-                println("DURABLE_LOAD: Loaded ${map.size} nodes")
-            } catch (e: Exception) {
-                println("DURABLE_WRITE_FAILED (Load): ${e.javaClass.simpleName ?: "unknown"}")
-            }
-        } else {
-            println("DURABLE_LOAD: File does not exist")
-        }
-    }
-    
-    private fun save() {
-        println("DURABLE_SAVE: Saving ${records.size} nodes")
-        try {
-            file.writeText(gson.toJson(records))
-            println("REGISTRY_SAVED")
-            println("DURABLE_WRITE_SUCCESS")
-        } catch (e: Exception) {
-            println("DURABLE_WRITE_FAILED: ${e.javaClass.simpleName ?: "unknown"}")
-        }
-    }
-    
-    fun updateHeartbeat(nodeId: String, storageUsedBytes: Long? = null, storageTotalBytes: Long? = null, isPublic: Boolean? = null) {
-        println("DURABLE_REGISTRY_UPDATED")
-        val now = System.currentTimeMillis()
-        val existing = records[nodeId]
-        if (existing == null) {
-            records[nodeId] = NodeRecord(nodeId, now, storageUsedBytes ?: 0L, storageTotalBytes ?: 0L, isPublic ?: true)
-        } else {
-            existing.lastHeartbeat = now
-            storageUsedBytes?.let { existing.storageUsedBytes = it }
-            storageTotalBytes?.let { existing.storageTotalBytes = it }
-            isPublic?.let { existing.isPublic = it }
-            records[nodeId] = existing
-        }
+    private val lock = Any()
+    private var store: NodeRegistryStore? = null
 
-        if (now - lastSave > 10000) { // Save at most every 10s
-            save()
-            lastSave = now
+    fun configure(newConfig: RelayConfig, metrics: RelayMetrics) {
+        synchronized(lock) {
+            store?.close()
+            store = NodeRegistryStore(newConfig, metrics)
         }
     }
-    
-    fun getRecord(nodeId: String): NodeRecord? = records[nodeId]
-    fun getActiveNodeIds(): Set<String> = records.keys
-    fun getAllRecords(): List<NodeRecord> = records.values.toList()
+
+    fun updateHeartbeat(nodeId: String, storageUsedBytes: Long? = null, storageTotalBytes: Long? = null, isPublic: Boolean? = null) {
+        synchronized(lock) {
+            store?.updateHeartbeat(nodeId, storageUsedBytes, storageTotalBytes, isPublic)
+            store?.maintain()
+        }
+    }
+
+    fun getRecord(nodeId: String): NodeRegistryStore.NodeRecord? = synchronized(lock) { store?.getRecord(nodeId) }
+    fun persistenceHealthy(): Boolean = synchronized(lock) { store?.persistenceHealthy() == true }
 }
 
-private class SignalingRegistry {
+private class SignalingRegistry(
+    private val config: RelayConfig,
+    private val metrics: RelayMetrics
+) {
     private val agents = ConcurrentHashMap<String, AgentConnection>()
     private val browsers = ConcurrentHashMap<String, ConcurrentHashMap<String, DefaultWebSocketSession>>()
     private val pendingResponses = ConcurrentHashMap<String, PendingResponse>()
     private val activeStreams = ConcurrentHashMap<String, ActiveStream>()
 
     fun registerStreamChannel(requestId: String, agent: AgentConnection): Channel<Frame> {
+        if (!activeStreams.containsKey(requestId) && activeStreams.size >= config.maxActiveStreams) {
+            metrics.capacityReject()
+            throw RelayCapacityExceeded("active_streams")
+        }
         val channel = Channel<Frame>(STREAM_CHANNEL_CAPACITY)
         activeStreams.put(requestId, ActiveStream(agent, channel))?.channel?.close(
             StreamProtocolException("STREAM_REQUEST_REPLACED")
@@ -723,7 +729,14 @@ private class SignalingRegistry {
 
     suspend fun registerAgent(shareCode: String, session: DefaultWebSocketSession): AgentConnection {
         val agent = AgentConnection(shareCode, session)
-        val previous = agents.put(shareCode, agent)
+        val previous = synchronized(agents) {
+            if (!agents.containsKey(shareCode) && agents.size >= minOf(config.maxAgents, config.maxAgentSockets)) {
+                metrics.capacityReject()
+                metrics.rejectConnection()
+                throw RelayCapacityExceeded("agents")
+            }
+            agents.put(shareCode, agent)
+        }
         previous?.session?.close(CloseReason(CloseReason.Codes.NORMAL, "Replaced by newer connection"))
         // Fix 4: Push "agent online" to all browsers waiting on this shareCode
         forwardToAllBrowsers(shareCode, """{"type":"status","agentOnline":true}""")
@@ -746,8 +759,17 @@ private class SignalingRegistry {
             forwardToAllBrowsers(agent.shareCode, """{"type":"status","agentOnline":false}""")
         }
     }
-    fun registerBrowser(shareCode: String, browserId: String, session: DefaultWebSocketSession) {
-        browsers.getOrPut(shareCode) { ConcurrentHashMap() }[browserId] = session
+    fun registerBrowser(shareCode: String, browserId: String, session: DefaultWebSocketSession): Boolean {
+        synchronized(browsers) {
+            val forNode = browsers.getOrPut(shareCode) { ConcurrentHashMap() }
+            if (forNode.size >= config.maxBrowsersPerNode || connectedBrowserCount() >= config.maxBrowsers) {
+                metrics.capacityReject()
+                metrics.rejectConnection()
+                return false
+            }
+            forNode[browserId] = session
+            return true
+        }
     }
     fun unregisterBrowser(shareCode: String, browserId: String) { browsers[shareCode]?.remove(browserId) }
     fun isAgentHealthy(shareCode: String): Boolean {
@@ -755,6 +777,9 @@ private class SignalingRegistry {
         return session != null && session.session.isActive && !session.session.outgoing.isClosedForSend
     }
     fun connectedAgentCount(): Int = agents.size
+    fun connectedBrowserCount(): Int = browsers.values.sumOf { it.size }
+    fun pendingRequestCount(): Int = pendingResponses.size
+    fun activeStreamCount(): Int = activeStreams.size
     fun connectedShareCodes(): List<String> = agents.keys().toList().sorted()
     fun getAgent(shareCode: String): AgentConnection? = agents[shareCode]
     fun isAgentConnectionCurrent(shareCode: String, agent: AgentConnection): Boolean =
@@ -773,7 +798,7 @@ private class SignalingRegistry {
     suspend fun forwardEnvelope(agent: AgentConnection, request: RelayEnvelope): RelayEnvelope? {
         val requestId = request.requestId ?: return null
         val deferred = CompletableDeferred<RelayEnvelope>()
-        pendingResponses[requestId] = PendingResponse(agent, deferred)
+        addPending(requestId, PendingResponse(agent, deferred))
 
         return try {
             agent.sendEnvelope(request)
@@ -791,7 +816,7 @@ private class SignalingRegistry {
     ): RelayEnvelope? {
         val requestId = request.requestId ?: return null
         val deferred = CompletableDeferred<RelayEnvelope>()
-        pendingResponses[requestId] = PendingResponse(agent, deferred)
+        addPending(requestId, PendingResponse(agent, deferred))
 
         var ended = false
         return try {
@@ -840,7 +865,12 @@ private class SignalingRegistry {
         val requestId = request.requestId ?: return null
         val deferred = CompletableDeferred<RelayEnvelope>()
         registerStreamChannel(requestId, agent)
-        pendingResponses[requestId] = PendingResponse(agent, deferred)
+        try {
+            addPending(requestId, PendingResponse(agent, deferred))
+        } catch (error: Throwable) {
+            unregisterStreamChannel(requestId)
+            throw error
+        }
 
         val startResponse = try {
             // Send the request envelope (headers only, no body for downloads)
@@ -871,6 +901,16 @@ private class SignalingRegistry {
         }
         if (pendingResponses.remove(requestId, pending)) {
             pending.deferred.complete(response)
+        }
+    }
+
+    private fun addPending(requestId: String, pending: PendingResponse) {
+        synchronized(pendingResponses) {
+            if (pendingResponses.size >= minOf(config.maxPendingRequests, config.maxHttpRequests)) {
+                metrics.capacityReject()
+                throw RelayCapacityExceeded("pending_requests")
+            }
+            pendingResponses[requestId] = pending
         }
     }
 }
@@ -1028,7 +1068,9 @@ private data class RelayEnvelope(
 private class OfflineRelayBodyLimit : Exception()
 
 private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
-    registry: SignalingRegistry
+    registry: SignalingRegistry,
+    config: RelayConfig,
+    metrics: RelayMetrics
 ) {
     if (request.path().startsWith("/api/offline/")) {
         // These selectors are scalar, including when HTTP combines repeated fields with commas.
@@ -1090,6 +1132,7 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
     }
 
     val requestId = UUID.randomUUID().toString()
+    metrics.request()
     val forwardedQuery = request.queryParameters.flattenEntries()
         .filterNot { (key, _) -> key.equals("nodeId", ignoreCase = true) }
         .formUrlEncode()
@@ -1140,13 +1183,26 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
         )
     } else {
         // Standard request with Base64 body (small payloads only)
-        val requestBody = receive<ByteArray>()
+        if ((request.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: 0L) > config.maxBufferedRequestBytes) {
+            metrics.requestBodyReject()
+            respondJson(mapOf("error" to "REQUEST_BODY_TOO_LARGE"), HttpStatusCode.PayloadTooLarge); return
+        }
+        val requestBody = try {
+            receiveChannel().readBounded(config.maxBufferedRequestBytes)
+        } catch (_: BufferedRequestBodyLimit) {
+            metrics.requestBodyReject()
+            respondJson(mapOf("error" to "REQUEST_BODY_TOO_LARGE"), HttpStatusCode.PayloadTooLarge); return
+        }
         registry.forwardEnvelope(agent, relayRequest.copy(bodyBase64 = requestBody.encodeBase64()))
     } } catch (_: OfflineRelayBodyLimit) {
         respondJson(mapOf("error" to "OFFLINE_BODY_TOO_LARGE"), HttpStatusCode.PayloadTooLarge); return
+    } catch (error: RelayCapacityExceeded) {
+        metrics.rejectRequest()
+        respondJson(mapOf("error" to "RELAY_CAPACITY", "metric" to error.metric), HttpStatusCode.TooManyRequests); return
     }
 
     if (relayResponse == null) {
+        metrics.timeout()
         println("PROXY_FAIL: timeout")
         respondJson(mapOf("error" to "NODE_UNREACHABLE"), HttpStatusCode.GatewayTimeout)
         return
@@ -1158,13 +1214,16 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
 
     // Handle streaming response for downloads
     if (shouldStream && relayResponse.isStreaming == true) {
-        respondStreamingRelayResponse(relayResponse, registry, requestId, nodeId, agent)
+        respondStreamingRelayResponse(relayResponse, registry, requestId, nodeId, agent, metrics)
     } else {
-        respondRelayResponse(relayResponse)
+        respondRelayResponse(relayResponse, config.maxInlineResponseBytes)
     }
 }
 
-private suspend fun io.ktor.server.application.ApplicationCall.respondRelayResponse(relayResponse: RelayEnvelope) {
+private suspend fun io.ktor.server.application.ApplicationCall.respondRelayResponse(
+    relayResponse: RelayEnvelope,
+    maxInlineResponseBytes: Int
+) {
     val status = relayResponse.status?.let(HttpStatusCode::fromValue) ?: HttpStatusCode.BadGateway
     relayResponse.headers.orEmpty()
         .filterNot { (key, _) ->
@@ -1174,8 +1233,13 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondRelayRespo
             response.headers.append(key, value, safeOnly = false)
         }
 
-    val bodyBytes = relayResponse.bodyBase64.decodeBase64()
-    if (bodyBytes.size > 1 * 1024 * 1024) {
+    val encodedBody = relayResponse.bodyBase64.orEmpty()
+    if (encodedBody.length > (maxInlineResponseBytes * 4L / 3L + 4L)) {
+        respondJson(mapOf("error" to "INLINE_RESPONSE_TOO_LARGE"), HttpStatusCode.BadGateway)
+        return
+    }
+    val bodyBytes = encodedBody.decodeBase64()
+    if (bodyBytes.size > maxInlineResponseBytes) {
         respondJson(mapOf("error" to "INLINE_RESPONSE_TOO_LARGE"), HttpStatusCode.BadGateway)
         return
     }
@@ -1197,7 +1261,8 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondStreamingR
     registry: SignalingRegistry,
     requestId: String,
     nodeId: String,
-    agent: AgentConnection
+    agent: AgentConnection,
+    metrics: RelayMetrics
 ) {
     val status = relayResponse.status?.let(HttpStatusCode::fromValue) ?: HttpStatusCode.BadGateway
     val contentType = relayResponse.headers?.entries
@@ -1265,6 +1330,7 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondStreamingR
                 }
             }
             println("STREAM_COMPLETE: total bytes=$totalBytes")
+            metrics.addStreamedBytes(totalBytes)
         }
     } finally {
         registry.unregisterStreamChannel(requestId)

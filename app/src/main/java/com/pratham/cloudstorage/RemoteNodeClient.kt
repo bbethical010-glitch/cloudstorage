@@ -108,18 +108,10 @@ class RemoteNodeClient(
     private val cancelledUploads = ConcurrentHashMap.newKeySet<String>()
     private val is25ByteHeaderMap = ConcurrentHashMap<String, Boolean>()
 
-    private val iceServers = listOf(
+    private val fallbackIceServers = listOf(
         PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
         PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer(),
-        PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer(),
-        PeerConnection.IceServer.builder("turn:openrelay.metered.ca:80")
-            .setUsername("openrelayproject")
-            .setPassword("openrelayproject")
-            .createIceServer(),
-        PeerConnection.IceServer.builder("turn:openrelay.metered.ca:443?transport=tcp")
-            .setUsername("openrelayproject")
-            .setPassword("openrelayproject")
-            .createIceServer()
+        PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer()
     )
 
     companion object {
@@ -172,7 +164,9 @@ class RemoteNodeClient(
                             val text = frame.readText()
                             val message = gson.fromJson(text, com.google.gson.JsonObject::class.java)
                             if (message["type"]?.asString == "status") {
-                                if (message["agentOnline"]?.asBoolean == true && peerConnection == null) initPeerConnection(this)
+                                if (message["agentOnline"]?.asBoolean == true && peerConnection == null) {
+                                    initPeerConnection(this, parseIceServers(message["iceServers"]))
+                                }
                                 else if (message["agentOnline"]?.asBoolean == false) {
                                     failConnection("Remote node is offline")
                                     break
@@ -190,8 +184,11 @@ class RemoteNodeClient(
         }
     }
 
-    private suspend fun initPeerConnection(session: io.ktor.websocket.WebSocketSession) {
-        val rtcConfig = PeerConnection.RTCConfiguration(iceServers).apply {
+    private suspend fun initPeerConnection(
+        session: io.ktor.websocket.WebSocketSession,
+        configuredIceServers: List<PeerConnection.IceServer>?
+    ) {
+        val rtcConfig = PeerConnection.RTCConfiguration(configuredIceServers ?: fallbackIceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
         }
 
@@ -286,6 +283,22 @@ class RemoteNodeClient(
             override fun onSetSuccess() {}
             override fun onSetFailure(p0: String?) {}
         }, MediaConstraints())
+    }
+
+    private fun parseIceServers(value: com.google.gson.JsonElement?): List<PeerConnection.IceServer>? {
+        val array = value as? com.google.gson.JsonArray ?: return null
+        val parsed = array.mapNotNull { element ->
+            runCatching {
+                val server = element.asJsonObject
+                val urls = server["urls"]?.asString?.trim() ?: return@runCatching null
+                require(urls.startsWith("stun:") || urls.startsWith("turn:"))
+                val builder = PeerConnection.IceServer.builder(urls)
+                server["username"]?.asString?.let { builder.setUsername(it) }
+                server["credential"]?.asString?.let { builder.setPassword(it) }
+                builder.createIceServer()
+            }.getOrNull()
+        }
+        return parsed.takeIf { it.isNotEmpty() }
     }
 
     private fun handleSignalingMessage(json: String, session: io.ktor.websocket.WebSocketSession) {
