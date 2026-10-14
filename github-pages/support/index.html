@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support & Contact — Easy Storage Cloud</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #071018;
+      --panel: #0c1622;
+      --line: #18435f;
+      --text: #e4eef7;
+      --muted: #90a8bb;
+      --accent: #37c7ff;
+      --accent-2: #33e1c6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at top right, rgba(55,199,255,.12), transparent 28%), linear-gradient(180deg, #050b12, var(--bg));
+      color: var(--text);
+      min-height: 100vh;
+      padding: 40px 20px;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: rgba(12, 22, 34, 0.95);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 36px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    }
+    h1, h2, h3 { color: #fff; margin-top: 1.5em; }
+    h1 { margin-top: 0; font-size: 2rem; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+    h2 { font-size: 1.35rem; color: var(--accent); }
+    p, li { color: var(--muted); }
+    ul { padding-left: 24px; }
+    strong { color: var(--text); }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      background: rgba(55, 199, 255, 0.15);
+      color: var(--accent);
+      border-radius: 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+    .nav { margin-bottom: 24px; font-size: 0.9rem; }
+    .card {
+      background: rgba(7, 16, 24, 0.9);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 20px;
+      margin: 16px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="nav"><a href="../">&larr; Easy Storage Cloud</a></div>
+    <div class="badge">Support & Security</div>
+    <h1>Support & Contact Resources</h1>
+
+    <h2>1. General Support and Help</h2>
+    <p>Easy Storage Cloud is self-hosted personal storage software designed to run on your personal Android device.</p>
+    <div class="card">
+      <p><strong>Technical Inquiries & Assistance:</strong></p>
+      <p>For technical questions, issue reports, or troubleshooting assistance, please open an issue on our official GitHub repository or contact our team via the repository maintainer contact:</p>
+      <p><a href="https://github.com/bbethical010-glitch/cloudstorage/issues">github.com/bbethical010-glitch/cloudstorage/issues</a></p>
+    </div>
+
+    <h2>2. Frequently Asked Troubleshooting Scenarios</h2>
+    <ul>
+      <li><strong>Node Disconnected / Unreachable:</strong> Ensure the host Android phone has an active Wi-Fi or cellular network connection and that the ongoing foreground notification "Easy Storage Cloud — Node Running" is visible. If the device enters aggressive battery saving, check your system battery settings to ensure background activity is allowed.</li>
+      <li><strong>OTG Drive Not Showing:</strong> When plugging in a USB OTG drive or external SSD, ensure Android displays the drive notification. Tap "Select Storage Folder" in the app and choose the root or subfolder of the USB drive using the system picker.</li>
+      <li><strong>App Links Not Opening the App:</strong> If clicking an invite link (<code>/join?code=...</code>) opens your web browser instead of the Android app, go to Android Settings &rarr; Apps &rarr; Easy Storage Cloud &rarr; Open by default, and ensure "Open supported links" is toggled on.</li>
+    </ul>
+
+    <h2>3. Security Vulnerability Reporting</h2>
+    <p>We treat security and data privacy with utmost priority. If you believe you have discovered a security vulnerability or cryptographic flaw:</p>
+    <ul>
+      <li>Please submit a detailed security report privately via GitHub Security Advisories or by emailing the project maintainer directly.</li>
+      <li>Provide a description of the issue, reproduction steps, affected software version, and proof-of-concept where possible.</li>
+      <li>We adhere to coordinated vulnerability disclosure and will acknowledge reports within 48 hours.</li>
+    </ul>
+  </div>
+</body>
+</html>

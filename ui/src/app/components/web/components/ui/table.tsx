@@ -1,6 +1,8 @@
 import * as React from 'react';
-import { Checkbox } from '@/components/ui/checkbox';
-import { cn } from '@/lib/utils';
+import { Checkbox } from './checkbox';
+import { cn } from '../../../ui/utils';
+
+type DataTableKey<T> = T[keyof T];
 
 interface DataTableProps<T> {
   columns: {
@@ -9,7 +11,7 @@ interface DataTableProps<T> {
     className?: string;
   }[];
   data: T[];
-  selectedRows: Set<keyof T>;
+  selectedRows: Set<DataTableKey<T>>;
   onRowSelect: (row: T, selected: boolean) => void;
   onSelectAll: (selected: boolean) => void;
   className?: string;
@@ -26,7 +28,7 @@ interface DataTableBodyProps<T> {
     className?: string;
   }[];
   data: T[];
-  selectedRows: Set<keyof T>;
+  selectedRows: Set<DataTableKey<T>>;
   onRowSelect: (row: T, selected: boolean) => void;
 }
 
@@ -42,7 +44,10 @@ export const DataTable = <T,>({
   onSelectAll,
   className = '',
 }: DataTableProps<T>) => {
-  const isAllSelected = data.every(row => selectedRows.has(row[columns[0].accessorKey] as unknown as keyof T));
+  const rowKey = (row: T): DataTableKey<T> => row[columns[0].accessorKey];
+  const selectedCount = data.reduce((count, row) => count + (selectedRows.has(rowKey(row)) ? 1 : 0), 0);
+  const isAllSelected = data.length > 0 && selectedCount === data.length;
+  const isPartiallySelected = selectedCount > 0 && !isAllSelected;
 
   return (
     <div className={cn('w-full overflow-hidden rounded-border border border-divider', className)}>
@@ -61,9 +66,8 @@ export const DataTable = <T,>({
                   <div className="flex items-center space-x-2">
                     {index === 0 && (
                       <Checkbox
-                        checked={isAllSelected}
-                        indeterminate ={data.some(row => selectedRows.has(row[columns[0].accessorKey] as unknown as keyof T)) && !isAllSelected}
-                        onCheckedChange={({ target: { checked } }) => onSelectAll(checked)}
+                        checked={isPartiallySelected ? 'indeterminate' : isAllSelected}
+                        onCheckedChange={(checked) => onSelectAll(checked === true)}
                         aria-label="Select all"
                       />
                     )}
@@ -86,14 +90,12 @@ export const DataTable = <T,>({
                   >
                     {colIndex === 0 && (
                       <Checkbox
-                        checked={selectedRows.has(row[columns[0].accessorKey] as unknown as keyof T)}
-                        onCheckedChange={({ target: { checked } }) =>
-                          onRowSelect(row, checked)
-                        }
-                        aria-label={`Select ${(row as any).name}`}
+                        checked={selectedRows.has(rowKey(row))}
+                        onCheckedChange={(checked) => onRowSelect(row, checked === true)}
+                        aria-label={`Select row ${index + 1}`}
                       />
                     )}
-                    {colIndex > 0 && String((row as any)[column.accessorKey])}
+                    {colIndex > 0 && String(row[column.accessorKey])}
                   </td>
                 ))}
               </tr>

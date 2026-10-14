@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { Share2, Copy, Loader2, ChevronRight, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { qrcode } from 'qrcode.react';
+import { Input } from './input';
+import QRCode from 'react-qr-code';
 
 interface ShareLinkModalProps {
   isOpen: boolean;
@@ -21,7 +21,27 @@ export const ShareLinkModal = ({
   isCopied,
   onGenerate,
 }: ShareLinkModalProps) => {
+  const [copied, setCopied] = React.useState(false);
+  const [copyError, setCopyError] = React.useState('');
+
+  React.useEffect(() => {
+    setCopied(false);
+    setCopyError('');
+  }, [isOpen, shareUrl]);
+
   if (!isOpen) return null;
+
+  const handleCopy = async () => {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setCopyError('');
+    } catch {
+      setCopied(false);
+      setCopyError('Copy failed. Select the link and copy it manually.');
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
@@ -42,16 +62,16 @@ export const ShareLinkModal = ({
         <div className="space-y-4">
           {/* QR Code Preview */}
           <div className="text-center">
-            <div className="inline-flex items-center justify-center w-24 h-24 bg-primary/10 rounded-lg">
+            <div data-testid="share-qr" className="inline-flex items-center justify-center w-24 h-24 bg-primary/10 rounded-lg">
               {isGenerating ? (
                 <Loader2 className="h-4 w-4 animate-spin text-primary" />
               ) : (
-                <qrcode
+                <QRCode
                   value={shareUrl}
                   size={120}
-                  level="Q"
-                  includeMargin={false}
-                  svgProps={{ className: 'h-6 w-6 text-primary' }}
+                  bgColor="transparent"
+                  fgColor="currentColor"
+                  style={{ width: '100%', height: '100%' }}
                 />
               )}
             </div>
@@ -71,16 +91,14 @@ export const ShareLinkModal = ({
                 placeholder="https://example.com/share/abc123"
               />
               <button
-                onClick={() => navigator.clipboard.writeText(shareUrl).then(() => {
-                  // In a real app, we'd update isCopied state
-                  alert('Link copied to clipboard!');
-                })}
+                onClick={() => void handleCopy()}
                 className="px-4 py-2 text-sm rounded-md hover:bg-muted/50 transition-colors"
                 disabled={!shareUrl}
               >
-                {isCopied ? 'Copied!' : 'Copy'}
+                {isCopied || copied ? 'Copied!' : 'Copy'}
               </button>
             </div>
+            {copyError && <p role="alert" className="text-sm text-destructive">{copyError}</p>}
           </div>
 
           {/* Action Buttons */}

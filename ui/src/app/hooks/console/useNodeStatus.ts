@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { fetchJson, ApiError } from "../../lib/apiUtils";
+import { consoleFetch, ApiError } from "../../lib/apiUtils";
 
 export type NodeStatusState = 'CONNECTING' | 'ONLINE' | 'NODE_OFFLINE' | 'RELAY_DOWN' | 'SESSION_EXPIRED' | 'AUTH_FAILED' | 'NODE_UNREACHABLE';
 
@@ -14,6 +14,7 @@ export function useNodeStatus(shareCode: string) {
   const relayFailureCount = useRef(0);
   const statusRef = useRef<NodeStatusState>('CONNECTING');
   const lastWsStatusTime = useRef(0);
+  const requestSequence = useRef(0);
   
   // Dynamic polling interval (fast when normal, slow backoff when relay is down)
   const pollingIntervalMs = statusRef.current === 'RELAY_DOWN' ? 30000 : 5000;
@@ -21,14 +22,20 @@ export function useNodeStatus(shareCode: string) {
   const checkStatus = useCallback(async (forceTimestampUpdate = false) => {
     if (!shareCode) return;
     const checkedAt = Date.now();
+    const requestId = ++requestSequence.current;
     let nextStatus: NodeStatusState = statusRef.current;
 
     try {
-      const response = await consoleFetch(localNodeApi(`/api/node/${shareCode}/status`));
-      if (!response.ok) throw new ApiError(response.statusText, response.status);
+      const response = await consoleFetch(`/api/node/${encodeURIComponent(shareCode)}/status`);
+      if (!response.ok) throw new ApiError(response.status, response.statusText);
+      const payload: unknown = await response.json();
+      if (!payload || typeof payload !== 'object' || typeof (payload as { online?: unknown }).online !== 'boolean') {
+        throw new ApiError(response.status, 'Invalid node status payload');
+      }
       relayFailureCount.current = 0;
-      nextStatus = 'ONLINE';
-    } catch (err: any) {
+      nextStatus = (payload as { online: boolean }).online ? 'ONLINE' : 'NODE_OFFLINE';
+    } catch (err: unknown) {
+      if (requestId !== requestSequence.current) return;
       if (err instanceof ApiError) {
         if (err.status === 503 || err.status === 502) {
           relayFailureCount.current++;
@@ -53,6 +60,8 @@ export function useNodeStatus(shareCode: string) {
         }
       }
     }
+
+    if (requestId !== requestSequence.current) return;
 
     // Suppress status flicker if fresh WS status event was received within 10 seconds
     if (nextStatus !== 'ONLINE' && checkedAt - lastWsStatusTime.current < 10000) {

@@ -6,10 +6,13 @@ on:
   pull_request:
     branches: [ "main" ]
 
+permissions:
+  contents: read
+
 jobs:
   instrumentation:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     steps:
       - name: Checkout
@@ -25,30 +28,53 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
 
-      - name: Install root npm deps
-        run: npm install
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Install UI deps
+      - name: Install Android SDK 35
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Pin npm 10.9.8
         run: |
-          cd ui
-          npm install
-
-      - name: Build UI and sync into APK assets
-        run: npm run build:ui
+          npm install --global npm@10.9.8
+          test "$(npm --version)" = "10.9.8"
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      - name: Install root npm deps
+        run: npm ci
+
+      - name: Install UI deps
+        run: npm --prefix ui ci
+
+      - name: Build UI and sync into APK assets
+        run: npm run build:embedded
+
       - name: Run instrumentation tests on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
+          api-level: 35
           target: google_apis
           arch: x86_64
           emulator-options: -no-window -no-audio -gpu swiftshader_indirect
           script: |
             ./gradlew :app:assembleDebug
-            ./gradlew :app:connectedAndroidTest
+            ./gradlew :app:connectedDebugAndroidTest --console=plain
+
+      - name: Upload instrumentation reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-instrumentation-reports
+          if-no-files-found: warn
+          path: |
+            app/build/outputs/apk/androidTest/**
+            app/build/reports/androidTests/**
+            app/build/outputs/androidTest-results/**

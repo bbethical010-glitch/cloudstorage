@@ -1,0 +1,179 @@
+package com.pratham.cloudstorage
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class PermissionAndPrivacyPolicyTest {
+
+    private fun resolveProjectFile(relativePath: String): File {
+        val candidates = listOf(
+            File(relativePath),
+            File("app", relativePath),
+            File("..", relativePath)
+        )
+        return candidates.firstOrNull { it.exists() }
+            ?: throw IllegalStateException("Could not resolve project file: $relativePath in $candidates")
+    }
+
+    @Test
+    fun testUnjustifiedPermissionsRemovedFromManifest() {
+        val manifestFile = resolveProjectFile("src/main/AndroidManifest.xml")
+        val content = manifestFile.readText()
+
+        // Unjustified storage and media permissions must not be declared
+        assertFalse(
+            "READ_EXTERNAL_STORAGE must be removed as SAF is used exclusively",
+            content.contains("android.permission.READ_EXTERNAL_STORAGE")
+        )
+        assertFalse(
+            "READ_MEDIA_IMAGES must be removed as broad media access is prohibited",
+            content.contains("android.permission.READ_MEDIA_IMAGES")
+        )
+        assertFalse(
+            "READ_MEDIA_VIDEO must be removed as broad media access is prohibited",
+            content.contains("android.permission.READ_MEDIA_VIDEO")
+        )
+        assertFalse(
+            "READ_MEDIA_AUDIO must be removed as broad media access is prohibited",
+            content.contains("android.permission.READ_MEDIA_AUDIO")
+        )
+        assertFalse(
+            "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS must be removed as foreground service is used",
+            content.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
+        )
+
+        // Dead SDK metadata must not be declared
+        assertFalse(
+            "AdMob application ID meta-data must be removed",
+            content.contains("com.google.android.gms.ads.APPLICATION_ID")
+        )
+
+        // Required and justified permissions must remain
+        assertTrue(
+            "INTERNET permission must be declared",
+            content.contains("android.permission.INTERNET")
+        )
+        assertTrue(
+            "ACCESS_NETWORK_STATE permission must be declared",
+            content.contains("android.permission.ACCESS_NETWORK_STATE")
+        )
+        assertTrue(
+            "FOREGROUND_SERVICE permission must be declared",
+            content.contains("android.permission.FOREGROUND_SERVICE")
+        )
+        assertTrue(
+            "FOREGROUND_SERVICE_DATA_SYNC permission must be declared",
+            content.contains("android.permission.FOREGROUND_SERVICE_DATA_SYNC")
+        )
+        assertTrue(
+            "POST_NOTIFICATIONS permission must be declared",
+            content.contains("android.permission.POST_NOTIFICATIONS")
+        )
+        assertTrue(
+            "RECEIVE_BOOT_COMPLETED permission must be declared",
+            content.contains("android.permission.RECEIVE_BOOT_COMPLETED")
+        )
+        assertTrue(
+            "WAKE_LOCK permission must be declared",
+            content.contains("android.permission.WAKE_LOCK")
+        )
+    }
+
+    @Test
+    fun testLauncherIconsAndBackupAttributesDeclaredInManifest() {
+        val manifestFile = resolveProjectFile("src/main/AndroidManifest.xml")
+        val content = manifestFile.readText()
+
+        assertTrue(
+            "android:icon must be declared in AndroidManifest.xml",
+            content.contains("android:icon=\"@mipmap/ic_launcher\"")
+        )
+        assertTrue(
+            "android:roundIcon must be declared in AndroidManifest.xml",
+            content.contains("android:roundIcon=\"@mipmap/ic_launcher_round\"")
+        )
+        assertTrue(
+            "android:allowBackup must be false",
+            content.contains("android:allowBackup=\"false\"")
+        )
+        assertTrue(
+            "android:dataExtractionRules must point to data_extraction_rules",
+            content.contains("android:dataExtractionRules=\"@xml/data_extraction_rules\"")
+        )
+        assertTrue(
+            "android:fullBackupContent must point to backup_rules",
+            content.contains("android:fullBackupContent=\"@xml/backup_rules\"")
+        )
+    }
+
+    @Test
+    fun testBackupAndDataExtractionRulesExcludeSensitiveState() {
+        val dataExtractionRulesFile = resolveProjectFile("src/main/res/xml/data_extraction_rules.xml")
+        val rulesContent = dataExtractionRulesFile.readText()
+
+        assertTrue(
+            "cloud-backup must exclude NodeAuthSettings.xml",
+            rulesContent.contains("<exclude domain=\"sharedpref\" path=\"NodeAuthSettings.xml\"")
+        )
+        assertTrue(
+            "cloud-backup must exclude cloud_storage_app.xml",
+            rulesContent.contains("<exclude domain=\"sharedpref\" path=\"cloud_storage_app.xml\"")
+        )
+        assertTrue(
+            "device-transfer must exclude NodeAuthSettings.xml",
+            rulesContent.contains("<exclude domain=\"sharedpref\" path=\"NodeAuthSettings.xml\"")
+        )
+        assertTrue(
+            "device-transfer must exclude cloud_storage_app.xml",
+            rulesContent.contains("<exclude domain=\"sharedpref\" path=\"cloud_storage_app.xml\"")
+        )
+
+        val legacyBackupRulesFile = resolveProjectFile("src/main/res/xml/backup_rules.xml")
+        val legacyContent = legacyBackupRulesFile.readText()
+        assertTrue(
+            "Legacy backup rules must exclude NodeAuthSettings.xml",
+            legacyContent.contains("<exclude domain=\"sharedpref\" path=\"NodeAuthSettings.xml\"")
+        )
+        assertTrue(
+            "Legacy backup rules must exclude cloud_storage_app.xml",
+            legacyContent.contains("<exclude domain=\"sharedpref\" path=\"cloud_storage_app.xml\"")
+        )
+    }
+
+    @Test
+    fun testLocalOwnerResetRevokesAllSecurityState() {
+        val prefs = MemoryPreferences()
+        NodeSecurity.prepare(prefs)
+
+        // Set up initial owner
+        NodeSecurity.establishLocalOwner(prefs, "owner", "TestPassword123!")
+        assertTrue("Owner setup should succeed", NodeSecurity.hasAccount(prefs))
+        assertTrue("Node should be capable of serving", NodeSecurity.canServe(prefs))
+
+        // Create role invite
+        val invite = NodeSecurity.createInvite(prefs, "EDITOR", expiryHours = 24)
+        assertNotNull("Invite must be created", invite)
+
+        // Issue session
+        val sessionToken = NodeSecurity.login(prefs, "owner", "TestPassword123!")
+        assertNotNull("Session must be issued", sessionToken)
+
+        // Reset owner locally
+        NodeSecurity.resetLocalOwner(prefs)
+
+        // Serving must now be prohibited
+        assertFalse("Node cannot serve after owner reset", NodeSecurity.canServe(prefs))
+        assertFalse("Account must be removed after owner reset", NodeSecurity.hasAccount(prefs))
+
+        // Old session must be invalid
+        val sessionValidation = NodeSecurity.sessionStatus(prefs, sessionToken!!)
+        assertTrue("Old session must be revoked", sessionValidation is NodeSecurity.SessionStatus.Invalid)
+
+        // Old invite must be revoked
+        val foundInvite = NodeSecurity.findInvite(prefs, invite.code)
+        assertTrue("Old invite must be revoked", foundInvite == null)
+    }
+}

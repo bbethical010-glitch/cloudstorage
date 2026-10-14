@@ -611,6 +611,13 @@
 - Traced `SyncManager`, sync routes, WorkManager and browser dashboard. The existing implementation scans one folder, compares `lastModified`, emits logs, persists a snapshot and reports `SYNCED` without copying, hashing, verifying, conflict detection, deletion or honest worker outcomes.
 - S16 first scope is a source-authoritative same-root SAF contract with explicit source/destination, SHA-256 snapshots, verified staging/publication, safe deletion, conflict/review/error states and truthful UI/API; no remote adapter is inferred.
 
+## 2026-10-14T03:09:01+0530 — S19 final local hardening checkpoint
+
+- Added a strict typecheck boundary for the new S19 Playwright fixture/spec and a production-entry browser smoke that mounts the actual `WebConsole`, navigates to Files and verifies the real file list/download surface. Full installed-Chrome coverage is **110/110**; both `npm --prefix ui run typecheck` and `npm --prefix ui run typecheck:s19` pass.
+- Hardened the stable artifact verifier to compare JUnit aggregate counts with observed testcase outcomes and reject empty/contradictory reports; its regression suite is **6/6**. Added a separate CI/container contract digest `85ca3695d4c192a306692a6f72824e2fac54df7f62e6de375d4888899ddf2e4b` over 9 workflow/Docker/smoke inputs.
+- Hardened Docker smoke to choose a fresh port per image, require a healthy declared Docker healthcheck and request every asset referenced by the live index. `bash -n scripts/docker_smoke.sh` passes; execution remains unavailable with exit 127 because Docker is not installed.
+- Final local artifact/audit/whitespace checks pass. S19.5 remains open for Docker-capable container execution, external GitHub CI execution, residual moderate root `uuid@7.0.3` decision and final diff/publication review. No commit, push, deployment or production approval claim.
+
 ## 2026-10-12T18:40:00+0530 — S17 claim
 
 - User authorized S17 implementation while S02–S16 deferred tests remain postponed.
@@ -650,6 +657,22 @@
 - S18 scope is relay/TURN deployment observability, durability, bounded capacity and recovery semantics. Initial inventory found static health/readiness, no metrics endpoint, process-local active state, non-atomic relative-path registry persistence without retention/caps, unbounded ordinary request bodies, hardcoded public TURN fallback credentials and an underspecified Render deployment.
 - First implementation slice: explicit supported single-instance configuration, validated managed-TURN or honest degraded behavior, separate liveness/readiness, redacted metrics, bounded request/connection state and atomic bounded registry persistence. Live Render/TURN/load/restart/rollback checks remain infrastructure acceptance blockers.
 
+## 2026-10-14T02:36:43+0530 — S19 local gate and dependency checkpoint
+
+- Restored clean locked installs with `npm ci && npm --prefix ui ci` after the dependency audit. Updated the direct Capacitor family to `8.5.3`, UI `react-router` to `7.18.4`, Vite to `6.4.4`, refreshed compatible transitive fixes (`@xmldom/xmldom 0.8.15`, `brace-expansion 5.0.12`, `tar 7.5.22`) and removed the stale pnpm Vite override. No forced major downgrade or `npm audit fix --force` was used.
+- `PLAYWRIGHT_CHANNEL=chrome npm run check:ci` passed: strict full-source UI typecheck plus the dedicated S19 fixture/spec typecheck, embedded build, browser **110/110** (including a production `WebConsole` route/file-list smoke), app **270/42**, relay **55/7**, debug/release lint **99/98 warnings plus 2 information, zero errors**, five exact UI/app/relay/APK/AAB/JAR asset trees and the stable artifact verifier. Verifier negative tests passed **6/6**. Artifact evidence reports **39 documents/151 links**, ordered statuses `DONE:2`, `DEFERRED_TESTS:17`, `ACTIVE:1`, `PENDING:6`, source-set digest `9d0867d68b089994174ac7072f5df8b65b69f5cc8c7886a79cd9cdd71e2cd2c2` over 168 inputs, and CI/container contract digest `85ca3695d4c192a306692a6f72824e2fac54df7f62e6de375d4888899ddf2e4b` over 9 inputs.
+- Hardened the artifact verifier to reject contradictory/empty JUnit aggregates and extended Docker smoke to use a fresh port per image, require a healthy Docker healthcheck and request every indexed static asset. `bash -n scripts/docker_smoke.sh` passes.
+- `npm run audit:high` exits 0: high/critical findings are cleared and the UI audit reports zero vulnerabilities. Root retains three moderate `uuid@7.0.3` advisories through Capacitor CLI/xcode; the proposed forced fix is incompatible/older and remains intentionally unapplied. `scripts/docker_smoke.sh` exits 127 because Docker is not installed. The plain bundled Playwright browser is also absent locally; installed Chrome is the recorded browser environment and CI installs Chromium.
+- S19.1–S19.4 implementation/check surfaces are complete locally. S19.5 remains open for Docker-capable CI/container evidence, external GitHub CI execution and final diff/production-test signal review. No production approval claim.
+
+## 2026-10-14T03:46:42+0530 — S19 dependency/container/final-review checkpoint
+
+- Confirmed local toolchain versions: Node `v22.23.2`, npm `10.9.8` and Java `17.0.15`.
+- `npm audit --json` confirms only the three moderate `@capacitor/cli@8.5.3 -> xcode@3.0.1 -> uuid@7.0.3` advisory nodes; UI audit is clean. `npm audit fix --dry-run --json` proposes zero package changes and only the incompatible/older Capacitor CLI `8.4.3` path; no downgrade or forced repair was applied.
+- `bash -n scripts/docker_smoke.sh` passes. The smoke script exits `127` before image build because Docker is unavailable; final Dockerfile review confirms both image definitions declare the `/health/live` healthcheck required by the smoke contract.
+- `python3 -m unittest discover -s scripts -p 'test_*.py'` passes **6/6**, and `git diff --check` passes. Final status/diff review found only intended S19 changes; generated Python cache files were removed and private `__agent__/` state preserved.
+- S19.5 remains open for Docker-capable container execution, GitHub-hosted CI on this unpushed tree and final production-test signal review. No production approval claim.
+
 ## 2026-10-13T17:48:27+0530 — S18 local implementation checkpoint
 
 - Implemented `RelayConfig`/`RelayMetrics` and the local S18 runtime contract: single-instance topology, configurable data directory and retention, global agent/browser/pending/stream caps, ordinary request-body and inline-response bounds, `/health/live`, dependency-aware `/health/ready`, expanded relay status and redacted `/metrics`.
@@ -661,6 +684,12 @@
 
 - Review confirmed configured static TURN credentials were exposed in the public `/signal/{shareCode}` browser status payload. Changed public browser status to STUN-only, kept configured ICE in the authenticated agent `connected` payload, and made authenticated `/api/turn-credentials` return validated static ICE without invoking the managed provider when static TURN is configured.
 - Added regressions for public static-TURN redaction and authenticated static-TURN retrieval. Focused relay tests and the full Gradle gate pass: relay **55 tests/7 suites**, app **270 tests/42 suites**, debug/release lint **102/101 warnings plus 2 information, zero errors**, five-way asset parity and `git diff --check` pass. Fresh source-set digest `5cd9e3ebc73e243b8c65b2352a65334377b232b52f8356e35b95356d3d5ec64e`; relay JAR `694b7589a3817d9ded1af43692abdf45af20dfa40d9f6e199412a2fae5f099c2`; debug APK `c6e5601eb04a3e700fc191fea5ff1b5733d382fd270279a97b45b757c7aed7ae`. Docker is unavailable; live Render/TURN/load/restart/rollback checks remain open. S18 remains ACTIVE.
+
+## 2026-10-13T20:06:18+0530 — S19 claimed
+
+- User explicitly authorized starting S19 while S02–S18 deferred tests and infrastructure acceptance remain postponed. Master status moves S18 to `DEFERRED_TESTS` and S19 to `ACTIVE`; no prior evidence is erased and no production approval is claimed.
+- Initial inventory: CI used Node 20 and `npm install`, ran only a debug APK build, and skipped relay tests/build, full UI typechecking, embedded asset parity, lint, dependency audit and the artifact checker. Root `npm test` was a deliberate failure, UI only had a narrow offline TypeScript project, and Docker is unavailable locally.
+- First S19 implementation slice: add lockfile-based install/runtime declarations, expose a canonical local check command, add full UI typechecking and align CI to the same check surface. Dependency/audit and Docker verification remain separately recorded when their prerequisites exist.
 
 ## 2026-10-12T18:34:00+0530 — S16 implementation publication
 
@@ -678,3 +707,26 @@
 - User explicitly authorized S16 while S02–S15 deferred tests remain postponed; master status changed S15 to `DEFERRED_TESTS`, S16 to `ACTIVE`, and S17–S25 remain `PENDING`.
 - Traced `SyncManager`, sync routes, WorkManager and browser dashboard. The existing implementation scans one folder, compares `lastModified`, emits logs, persists a snapshot and reports `SYNCED` without copying, hashing, verifying, conflict detection, deletion or honest worker outcomes.
 - S16 first scope is a source-authoritative same-root SAF contract with explicit source/destination, SHA-256 snapshots, verified staging/publication, safe deletion, conflict/review/error states and truthful UI/API; no remote adapter is inferred.
+
+## 2026-10-14T18:07:00+0530 — S20 privacy, permissions and signed artifact readiness checkpoint
+
+- Executed S20 per `docs/production/S20_S25_AI_REPAIR_PLANS.md`. Created data/permission/SDK inventory in `docs/production/S20_PRIVACY_ARTIFACTS.md`.
+- Removed unjustified permissions (`READ_EXTERNAL_STORAGE`, `READ_MEDIA_*`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) and removed dead SDKs (AdMob, Firebase).
+- Configured data extraction and backup exclusion rules for sensitive state. Added protected release signing with fail-closed enforcement.
+- Added adaptive and legacy launcher icons. Added `PermissionAndPrivacyPolicyTest` and extended artifact verifier with 16 KB ELF PT_LOAD checks (all native libraries 16 KB aligned). S20 recorded as `DEFERRED_TESTS`.
+
+## 2026-10-14T18:19:00+0530 — S21 distribution prerequisites checkpoint
+
+- Executed S21 per `docs/production/S20_S25_AI_REPAIR_PLANS.md`. Created distribution fact sheet in `docs/production/S21_DISTRIBUTION_PREREQUISITES.md`.
+- Published static HTTPS pages in `github-pages/`: `privacy/index.html`, `support/index.html`, `deletion/index.html`, `terms/index.html`, and `index.html`.
+- Verified `assetlinks.json` schema and App Links intent filters. Added Play Store reviewer runbook, Data Safety questionnaire, and FGS justifications.
+- Added `DistributionPrerequisitesTest` (4/4 pass) and extended `verify_artifacts.py` with `verify_distribution_prerequisites` (11/11 negative tests pass). S21 recorded as `DEFERRED_TESTS`.
+
+## 2026-10-14T18:35:00+0530 — S22 acceptance matrix and limit reconciliation checkpoint
+
+- Executed S22 per `docs/production/S20_S25_AI_REPAIR_PLANS.md`. Created comprehensive durable matrix in `docs/production/S22_ACCEPTANCE_MATRIX.md` with 21 cases across 5 categories.
+- Reconciled and measured system limits: WebRTC 64 KiB chunks, 64 MiB vault container, 25 MiB offline queue, 5 MiB inline JSON relay message ceiling, zero full-file in-memory buffering.
+- Triaged and resolved WCAG 1.4.4 viewport zoom defect in `ui/index.html`. Packaged byte-identical embedded web assets across UI, app, and relay.
+- Rebuilt target artifacts: `app-debug.apk`, `app-release-unsigned.apk`, `app-release.aab`, and `relay.jar`.
+- Automated test suites pass: app 278 JVM tests, relay 55 tests, browser 110 Playwright tests, zero lint errors, 16 KB ELF alignment verified.
+- Appended missing physical hardware, cellular NAT, USB OTG, and TalkBack checks to `docs/production/DEVICE_TEST_LEDGER.md` (S22-D01..D05). S22 recorded as `DEFERRED_TESTS`.

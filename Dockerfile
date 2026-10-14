@@ -1,9 +1,11 @@
 # Stage 1: Build React Frontend
-FROM node:20-alpine AS frontend-build
+FROM node:22-alpine AS frontend-build
 WORKDIR /ui
 # Copy package files for layer caching
-COPY ui/package.json ui/package-lock.json* ./
-RUN npm install
+COPY ui/package.json ui/package-lock.json ./
+RUN npm install --global npm@10.9.8 \
+    && test "$(npm --version)" = "10.9.8" \
+    && npm ci
 # Copy the rest of the frontend source
 COPY ui/ ./
 # Build the Vite React app
@@ -28,7 +30,8 @@ COPY --from=frontend-build /ui/dist ./relay/src/main/resources/static
 
 # Build the relay module using the wrapper
 # This creates output in relay/build/install/relay/
-RUN ./gradlew :relay:installDist --no-daemon
+RUN chmod +x ./gradlew \
+    && ./gradlew :relay:installDist --no-daemon --console=plain
 
 # Stage 3: Minimal Runtime
 FROM eclipse-temurin:17-jre
@@ -45,5 +48,11 @@ EXPOSE 10000
 # Ensure binary is executable and check it exists
 # Note: The binary is named 'relay'
 RUN chmod +x ./bin/relay && ls -l ./bin/
+
+# Keep the root duplicate aligned with the Render image's liveness contract.
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD curl -f http://localhost:${PORT:-10000}/health/live || exit 1
 
 CMD ["./bin/relay"]

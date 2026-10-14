@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useLocation, useParams } from "react-router";
-import { useAuth } from "./components/web/hooks/useAuth";
+import { useAuth } from "./hooks/useAuth";
 import { uploadManager } from "../../lib/upload/UploadManager";
 import { filesToArchiveEntries } from "../../lib/upload/tarStream";
 import { consoleFetch, publicFetch } from "../../lib/apiUtils";
@@ -25,6 +25,9 @@ import {
   reviewAction, approveReviewedAction, reconcileAction, discardLocalQueues,
   type OfflineContext,
   type UploadPayload,
+  type DeletePayload,
+  type RenamePayload,
+  type MkdirPayload,
   type QueuedAction,
   type ActionStatus 
 } from "./console/ActionQueue";
@@ -45,6 +48,27 @@ import {
   VAULT_MAX_SINGLE_FILE_BYTES,
   type VaultMetadata,
 } from "../../lib/crypto";
+
+function queuedActionDescription(action: QueuedAction): React.ReactNode {
+  switch (action.type) {
+    case 'upload': {
+      const payload = action.payload as UploadPayload;
+      return <>Upload {payload.displayName} to {!payload.targetPath || payload.targetPath === '/' ? 'root' : payload.targetPath}</>;
+    }
+    case 'delete': {
+      const payload = action.payload as DeletePayload;
+      return <>Delete {payload.name}</>;
+    }
+    case 'rename': {
+      const payload = action.payload as RenamePayload;
+      return <>Rename {payload.oldName} to {payload.newName}</>;
+    }
+    case 'mkdir': {
+      const payload = action.payload as MkdirPayload;
+      return <>Create folder {payload.name} in {payload.path === '' ? 'root' : payload.path}</>;
+    }
+  }
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
@@ -1069,21 +1093,10 @@ const FileBrowserInterface: React.FC<{
                     )}
                   </div>
                   
-                  {/* Description */}
+                    {/* Description */}
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-foreground truncate">
-                      {action.type === 'upload' && (
-                        <>Upload {action.payload.displayName} to {!action.payload.targetPath || action.payload.targetPath === '/' ? 'root' : action.payload.targetPath}</>
-                      )}
-                      {action.type === 'delete' && (
-                        <>Delete {action.payload.name}</>
-                      )}
-                      {action.type === 'rename' && (
-                        <>Rename {action.payload.oldName} to {action.payload.newName}</>
-                      )}
-                      {action.type === 'mkdir' && (
-                        <>Create folder {action.payload.name} in {action.payload.path === '' ? 'root' : action.payload.path}</>
-                      )}
+                      {queuedActionDescription(action)}
                     </p>
                     <p className="text-xs text-muted-foreground font-mono">
                       Queued: {new Date(action.queuedAt).toLocaleTimeString()}
@@ -1261,7 +1274,7 @@ const FileBrowserInterface: React.FC<{
               </button>
             </div>
             <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleUploadFiles} />
-            <input ref={dirInputRef} type="file" multiple webkitdirectory="" className="hidden" onChange={handleUploadFiles} />
+             <input ref={dirInputRef} type="file" multiple webkitdirectory="" className="hidden" onChange={handleUploadFiles} />
           </>
         )}
         <button
@@ -2153,7 +2166,9 @@ const WebConsoleMain: React.FC<{
       }
     `;
     document.head.appendChild(style);
-    return () => document.head.removeChild(style);
+     return () => {
+       document.head.removeChild(style);
+     };
   }, []);
 
   const handleActiveTransfer = useCallback((name: string, pct: number | null, transferred?: number, total?: number) => {

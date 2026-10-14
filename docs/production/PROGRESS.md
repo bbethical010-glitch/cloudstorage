@@ -4,19 +4,102 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
-- **Current implementation:** S18 relay/TURN operations implementation is active; S14–S17 acceptance remains deferred.
-- **State:** S00/S01 DONE; S02–S17 DEFERRED_TESTS; S18 ACTIVE; S19–S25 PENDING. Target/infrastructure verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
+- **Current implementation:** S22 full-functional acceptance matrix checkpoint complete; S02–S22 acceptance deferred to [DEVICE_TEST_LEDGER.md](DEVICE_TEST_LEDGER.md); S23 visual consistency, motion and benign cleanup PENDING.
+- **State:** S00/S01 DONE; S02–S22 DEFERRED_TESTS; S23–S25 PENDING. Target/infrastructure verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
 - **Acting session:** [20261004_025831](../../session/20261004_025831/handoff.md).
-- **Agent / checkpoint:** omnirush main agent, `2026-10-13T19:22:07+0530`, same conversation/session; the local S18 relay/TURN operations slice is implemented and verified while S14–S17 acceptance and S18 infrastructure acceptance remain open.
+- **Agent / checkpoint:** omnirush main agent, `2026-10-14T18:35:00+0530`, same conversation/session; S22 work packages executed per `docs/production/S20_S25_AI_REPAIR_PLANS.md`. Created durable matrix in `docs/production/S22_ACCEPTANCE_MATRIX.md` with 21 cases across 5 functional groups. Reconciled and measured supported limits (WebRTC 64 KiB chunks, Vault 64 MiB container, Offline Queue 25 MiB, Relay JSON inline ceiling 5 MiB, streaming buffer zero full-file in-memory buffering). Fixed viewport zoom constraint in `ui/index.html` (WCAG 1.4.4). Built and packaged byte-identical embedded web assets across UI, app, and relay. Rebuilt release APK, debug APK, test APK, release AAB, and relay JAR. Automated test suites pass: app 278 JVM tests, relay 55 tests, browser 110 Playwright tests, zero lint errors, 16 KB ELF alignment verified. Physical hardware/device-dependent rows appended to `DEVICE_TEST_LEDGER.md` (S22-D01..D05).
 - **Baseline:** `18ecc76d`, branch `main`.
-- **Published repair commits:** S12 `ecb4417a4f38bacd7f2bd3c5ae059963de5d6f7f` plus evidence `65c81f42d39ac3f735321449ae0486b4e60ac769`, S13 implementation `22c81e13acfa59eab74d0c8975b11623afc46b2a` plus final evidence/publication records `ed76e91572d56c73c340b0728138ef7c2eb516a4` and `ca19dc2c5f3967f96827f27b8d0bf2fbc7d6517b`, S14 implementation `2a4e52c29dad858cf3d93297d7b92c6e85c88b97`, and S15 implementation `4a6cd6cb` are pushed to origin/main. S16 implementation `0a881bd4` plus evidence `ee7cec4c`, and S17 implementation `6a1ddfbe` plus evidence `fe2f8c81`, are pushed; no APK binaries or secrets published.
+- **Published repair commits:** S12 `ecb4417a4f38bacd7f2bd3c5ae059963de5d6f7f` plus evidence `65c81f42d39ac3f735321449ae0486b4e60ac769`, S13 implementation `22c81e13acfa59eab74d0c8975b11623afc46b2a` plus final evidence/publication records `ed76e91572d56c73c340b0728138ef7c2eb516a4` and `ca19dc2c5f3967f96827f27b8d0bf2fbc7d6517b`, S14 implementation `2a4e52c29dad858cf3d93297d7b92c6e85c88b97`, and S15 implementation `4a6cd6cb` are pushed to origin/main. S16 implementation `0a881bd4` plus evidence `ee7cec4c`, S17 implementation `6a1ddfbe` plus evidence `fe2f8c81`, and S18 implementation `2950f370`, are pushed; no APK binaries or secrets published.
 - **Product state:** NOT production-ready; C1-01/C1-02 repaired within S01's authoritative-validator scope. S02–S25 remain open.
-- **Current task / next action:** review the S18 local diff and, if authorized, add more local fault/load harnesses; preserve S14-D01/D02/D03, S15-D01/D02/D03, S16-D01/D02/D03 and S17-D01/D02/D03 procedures, and execute S18 infrastructure procedures only when Render/TURN/load/restart/rollback access exists; do not claim production approval.
-- **Contract:** [S06_UPLOAD_CONTRACT](S06_UPLOAD_CONTRACT.md) defines the current v1 route, proof, collision and migration boundary. It records explicit legacy containment and remaining adapter/device work; it is not a completion claim.
+- **Current task / next action:** S23 visual consistency, motion and benign cleanup (`docs/production/S20_S25_AI_REPAIR_PLANS.md`).
+- **Contract:** [S22_ACCEPTANCE_MATRIX](S22_ACCEPTANCE_MATRIX.md) and [S20_S25_AI_REPAIR_PLANS](S20_S25_AI_REPAIR_PLANS.md) define the S22 requirements and boundaries.
 
-## S18 work card — ACTIVE
+## S22 work card — DEFERRED_TESTS
 
-**2026-10-13T17:21:34+0530 — claim:** user explicitly requests S18 implementation while S02–S17 deferred tests remain postponed. S18 owns C2-11 relay/TURN operations: establish a supported single-instance deployment contract, truthful liveness/readiness, bounded request/connection state, durable bounded registry persistence, operational metrics and validated managed-TURN/degraded behavior. Live Render/TURN/load/restart/rollback acceptance requires infrastructure access and remains open. S19–S25 remain PENDING.
+**2026-10-14T18:35:00+0530 — claim:** user explicitly authorized S22 following the plan and prompt in `docs/production/S20_S25_AI_REPAIR_PLANS.md`. S22 owns full Android lifecycle, SAF/storage, browser/transport, network/NAT and accessibility acceptance. S23–S25 remain PENDING.
+
+- [x] S22.1 Exact artifact and deployment preparation (tested artifact identities, byte-identical embedded assets, rebuilt release bundle and relay JAR).
+- [x] S22.2 Android lifecycle/OEM matrix (documented cases S22-L01 to S22-L05; process kill recovery automated pass; physical target deferred to S22-D01).
+- [x] S22.3 SAF/provider and storage matrix (documented cases S22-S01 to S22-S04; automated passes on file integrity, directory traversal bounds, overwrite conflicts; physical USB dismount deferred to S22-D02).
+- [x] S22.4 Browser and transport matrix (documented cases S22-B01 to S22-B05; automated passes on role boundaries, bounded chunk streaming, public share password challenge, 64 MiB encrypted vault, 25 MiB offline queue).
+- [x] S22.5 Network/NAT/relay matrix (documented cases S22-N01 to S22-N03; automated pass on HTTPS streaming fallback; direct Wi-Fi and cellular NAT deferred to S22-D03/D04).
+- [x] S22.6 Accessibility/responsiveness matrix (documented cases S22-A01 to S22-A04; viewport zoom fixed in `ui/index.html` for WCAG 1.4.4; keyboard navigation automated pass; TalkBack and 2.0x font scaling deferred to S22-D05).
+- [x] S22.7 Triage and repair loop (resolved viewport scaling defect, durable regression verified, device test ledger synchronized).
+
+**2026-10-14T18:35:00+0530 — S22 local acceptance checkpoint:**
+1. Formulated comprehensive acceptance matrix in [S22_ACCEPTANCE_MATRIX](S22_ACCEPTANCE_MATRIX.md) covering 21 detailed cases across 5 critical product dimensions: Android lifecycle/OEM (5), SAF/storage (4), Browser/transport (5), Network/NAT/relay (3), and Accessibility/scaling (4).
+2. Reconciled and documented measured system limits: WebRTC DataChannel chunking (64 KiB framing), Encrypted Vault container (64 MiB ceiling), Offline Action Queue (25 MiB payload bound), Relay inline signaling message ceiling (5 MiB), Role session duration (24h absolute), and Streaming buffer (bounded forward streaming with zero full-file in-memory buffering).
+3. Triaged and resolved WCAG 1.4.4 accessibility defect: removed restrictive `maximum-scale=1, user-scalable=0` from `ui/index.html`, allowing seamless mobile zoom up to 200%+. Rebuilt embedded web assets (`npm run build:embedded`) and synchronized byte-identical copies across `ui/dist/`, `app/src/main/assets/web/`, and `relay/src/main/resources/static/`.
+4. Rebuilt all target artifacts: `app-debug.apk`, `app-debug-androidTest.apk`, `app-release-unsigned.apk`, `app-release.aab`, and `relay.jar`.
+5. Verified 12 automated and local architectural cases PASS across full test suite: app 278 JVM unit tests (44 suites), relay 55 JVM unit tests (7 suites), browser 110 Playwright end-to-end tests (1 suite), zero lint errors (91 warnings debug, 92 release), and ELF 16 KB page-size alignment.
+6. Synchronized [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md) with missing physical device, external cellular network, physical USB dismount, and TalkBack verification cases under S22-D01 through S22-D05. Step S22 is recorded as `DEFERRED_TESTS`.
+
+## S21 work card — DEFERRED_TESTS
+
+**2026-10-14T18:19:00+0530 — claim:** user explicitly authorized S21 following the plan and prompt in `docs/production/S20_S25_AI_REPAIR_PLANS.md`. S21 owns actual privacy/support/deletion resources, App Links/domain association, store listing/declarations, reviewer access and current Play account/testing eligibility. S22–S25 remain PENDING.
+
+- [x] S21.1 Final distribution fact sheet in `docs/production/S21_DISTRIBUTION_PREREQUISITES.md`.
+- [x] S21.2 Publish real privacy, support, deletion, and terms resources in `github-pages/`.
+- [x] S21.3 Complete App Links manifest configuration, JoinLinkContract validation, and assetlinks schema.
+- [x] S21.4 Prepare store declarations, descriptions, Data Safety, and FGS justifications.
+- [x] S21.5 Define deterministic reviewer access runbook for Play Store review team.
+- [ ] S21.6 Verify account and testing eligibility (BLOCKED: requires live Google Play Console account ownership, 20 testers for 14 days closed testing track, and live HTTPS domain deployment).
+- [x] S21.7 Add durable repository checks (`DistributionPrerequisitesTest` and `verify_artifacts.py`).
+
+**2026-10-14T18:19:00+0530 — S21 local preparation checkpoint:**
+1. Created [S21_DISTRIBUTION_PREREQUISITES](S21_DISTRIBUTION_PREREQUISITES.md) containing the authoritative distribution fact sheet (package `com.pratham.cloudstorage`, version 1.18 / 18, API 26–35, WebRTC/SAF/Ktor canonical platforms, 64 KiB chunk bounds, hardware KeyStore identities, zero cloud databases, zero third-party telemetry).
+2. Prepared production HTTPS static web resources in `github-pages/`: `privacy/index.html` (zero tracking, SAF scoped access, relay memory buffers), `support/index.html` (contact and coordinated vulnerability reporting), `deletion/index.html` (non-applicability of remote account deletion and self-service local reset), `terms/index.html` (acceptable use and peer-to-peer terms), and `index.html` (root navigation).
+3. Verified `assetlinks.json` structure, target namespace `android_app`, package `com.pratham.cloudstorage`, and relation `delegate_permission/common.handle_all_urls`.
+4. Reconciled store listing materials: truthful app title and short/full descriptions without exaggerated marketing claims, Data Safety questionnaire answers, No-Ads declaration, and Foreground Service `DATA_SYNC` justification.
+5. Formulated deterministic Play Store reviewer runbook using clean device onboarding, local owner password initialization, and SAF folder selection.
+6. Added `DistributionPrerequisitesTest` unit test suite (4/4 passed) testing manifest App Link intent filters, assetlinks JSON schema, public web pages, and strict `JoinLinkContract` attack vector rejection.
+7. Extended `scripts/verify_artifacts.py` with `verify_distribution_prerequisites` ensuring all public pages, assetlinks schema, App Links intent filters, and secret-free public resources are verified.
+8. Step is **BLOCKED** on external Google Play Console account setup, live HTTPS domain publication, release certificate registration, and personal developer account 14-day 20-tester closed testing eligibility.
+
+## S20 work card — DEFERRED_TESTS
+
+**2026-10-14T17:51:00+0530 — claim:** user explicitly authorized starting S20 following the plan and prompt in `docs/production/S20_S25_AI_REPAIR_PLANS.md`. S20 owns permissions/privacy/SDK behavior, reset/backup/deletion semantics, protected release signing, launcher icon, release manifest and 16 KB artifact readiness. S21–S25 remain PENDING.
+
+- [x] S20.1 Build a data, permission, and SDK inventory in `S20_PRIVACY_ARTIFACTS.md`.
+- [x] S20.2 Remove unjustified permissions (`READ_EXTERNAL_STORAGE`, `READ_MEDIA_*`, battery optimization direct prompt) and justify retained ones.
+- [x] S20.3 Remove unused AdMob and Firebase dependencies, plugins, and metadata.
+- [x] S20.4 Align reset, deletion, backup, and transfer semantics (data extraction rules, backup rules, session/profile/vault cleanup).
+- [x] S20.5 Configure protected release signing with fail-closed behavior when required.
+- [x] S20.6 Add adaptive and legacy Android launcher icons in `app/src/main/res/`.
+- [x] S20.7 Extend release artifact verifier and 16 KB ELF checks.
+- [x] S20.8 Verify production test suite, APK/bundle build, lint, and update evidence.
+
+**2026-10-14T18:07:00+0530 — S20 local implementation checkpoint:**
+1. Completed comprehensive data, identity, permission, and SDK audit in `docs/production/S20_PRIVACY_ARTIFACTS.md`.
+2. Removed unjustified permissions from `AndroidManifest.xml` and `MainActivity.kt`: `READ_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO`, and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`. Retained only justified permissions (`INTERNET`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`).
+3. Removed unused dead third-party SDKs: Google Mobile Ads (AdMob `play-services-ads:23.0.0` and application ID metadata) and Firebase (`firebase-bom`, `firebase-messaging`, `com.google.gms.google-services` plugin).
+4. Configured backup exclusion rules in `data_extraction_rules.xml` and `backup_rules.xml` excluding sensitive state (`NodeAuthSettings.xml`, `cloud_storage_app.xml`, and storage directories) to prevent credential/grant leaks during cloud backup or device transfer.
+5. Added protected release signing config in `app/build.gradle.kts` supporting environment variables and local properties, with fail-closed enforcement when `REQUIRE_RELEASE_SIGNING=true`.
+6. Added adaptive launcher icons (`ic_launcher.xml`, `ic_launcher_round.xml` in `mipmap-anydpi-v26/`, background color `#0F7896`, vector foreground) and legacy mipmap densities (`mdpi`, `hdpi`, `xhdpi`, `xxhdpi`, `xxxhdpi`).
+7. Added unit test suite `PermissionAndPrivacyPolicyTest` validating manifest permissions, backup exclusions, icon attributes, and dead SDK absence.
+8. Extended `scripts/verify_artifacts.py` with `verify_manifest_privacy` and `verify_elf_16kb_alignment`. All 64-bit native libraries (`arm64-v8a`, `x86_64`) verify PT_LOAD segment alignment `0x4000` (16,384 bytes, 16 KB page-size ready). Added negative tests in `scripts/test_verify_artifacts.py` (9/9 pass).
+9. Full Gradle suite (`:app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease :app:bundleRelease :relay:test :relay:build`) succeeded in 2m 57s: app 274 tests (43 suites), relay 55 tests (7 suites), zero fatal lint issues, debug/release APKs and release AAB packaged.
+10. `python3 scripts/verify_artifacts.py` passes all 41 workflow documents, 161 local links, 5 exact embedded web assets, ELF 16 KB alignment, and step status invariants. S20 physical device and 16 KB runtime verification added to `DEVICE_TEST_LEDGER.md` under S20-D01/D02/D03. S20 is DEFERRED_TESTS.
+
+## S19 work card — DEFERRED_TESTS
+
+**2026-10-13T20:06:18+0530 — claim:** user explicitly authorized starting S19 while S02–S18 deferred tests and infrastructure acceptance remain postponed. S19 owns reproducible CI, useful production-oriented checks, full UI type checks, dependency/package-manager hygiene, Docker context/compatibility checks and artifact/report promotion. S20–S25 remain PENDING.
+
+- [x] S19.1 Inventory existing Gradle/npm/UI/relay/browser/container checks and identify misleading or missing CI coverage.
+- [x] S19.2 Add one deterministic local check surface with pinned runtime/package-manager expectations, lockfile-based installs, full UI typecheck and embedded asset packaging.
+- [x] S19.3 Align GitHub Actions with the canonical local gate and upload useful reports/artifacts without hiding failures.
+- [x] S19.4 Add dependency/audit and Docker/artifact compatibility checks where the environment permits; record unavailable external prerequisites separately.
+- [ ] S19.5 Review production-test signal, generated assets and exact handoff; DONE requires clean-environment and dependency/container evidence.
+
+**2026-10-13T20:06:18+0530 — S19 initial inventory:** root and UI package scripts did not expose a complete check; CI used Node 20 and `npm install`, built only the app debug APK and skipped relay tests, UI typechecking, embedded asset parity, lint, dependency audit and artifact checks. The UI only had a narrow offline TypeScript project, no full `tsconfig.json`, and Render's relay Dockerfile was not covered by a local container smoke. The first implementation slice will add a full UI typecheck, lockfile-based root/UI install commands, a canonical local gate and CI alignment; clean dependency/audit and Docker checks will remain explicitly observable when network/Docker are available.
+
+**2026-10-14T02:36:43+0530 — S19 local gate/dependency checkpoint:** refreshed the root/UI lockfiles and direct Capacitor/router/Vite versions, removed the stale pnpm Vite override, and restored both installs with `npm ci`. The strict full-source UI typecheck plus the dedicated S19 fixture/spec typecheck, embedded build, installed-Chrome browser suite (**110/110**, including a production `WebConsole` route/file-list smoke), app (**270/42**) and relay (**55/7**) Gradle tests/builds, debug/release lint (**99/98 warnings, 2 information, zero errors**), artifact parity/freshness and verifier negative tests (**6/6**) pass. The stable artifact verifier reports **39 documents/151 local links**, five exact embedded assets, source-set digest `9d0867d68b089994174ac7072f5df8b65b69f5cc8c7886a79cd9cdd71e2cd2c2` over 168 build-input files, and CI/container contract digest `85ca3695d4c192a306692a6f72824e2fac54df7f62e6de375d4888899ddf2e4b` over 9 inputs. `npm run audit:high` exits 0: high/critical findings are cleared and the UI reports zero vulnerabilities; root retains three moderate `uuid@7.0.3` findings through Capacitor CLI/xcode, for which `npm audit fix --force` proposes an incompatible/older CLI and was not used. `bash -n scripts/docker_smoke.sh` passes; the script now checks Docker health and every indexed static asset. The script itself fails closed with exit 127 because Docker is unavailable. Plain Playwright Chromium is also absent locally, so the installed Chrome channel is the recorded browser environment; CI installs Chromium. S19.5 and external CI/container evidence remain open; no production approval claim.
+
+**2026-10-14T03:46:42+0530 — S19 dependency/container/final-review checkpoint:** Node `v22.23.2`, npm `10.9.8` and Java `17.0.15` are available. Root `npm audit --json` confirms only the three moderate `@capacitor/cli@8.5.3 -> xcode@3.0.1 -> uuid@7.0.3` advisory nodes; UI audit is clean, and `npm audit fix --dry-run --json` proposes zero changes except the incompatible/older Capacitor CLI `8.4.3` path, which remains unapplied. `bash -n scripts/docker_smoke.sh` passes, but the script exits `127` before image build because Docker is unavailable; both Dockerfiles have the required `/health/live` healthcheck. Artifact-verifier regressions pass **6/6**, `git diff --check` passes, and the final diff/status review found only intended S19 changes; generated Python cache files were removed and private `__agent__/` state preserved. S19.5 remains open for Docker-capable execution, GitHub-hosted CI on this unpushed tree and final production-test signal review.
+
+## S18 work card — DEFERRED_TESTS
+
+**2026-10-13T17:21:34+0530 — historical claim:** user explicitly requests S18 implementation while S02–S17 deferred tests remain postponed. S18 owns C2-11 relay/TURN operations: establish a supported single-instance deployment contract, truthful liveness/readiness, bounded request/connection state, durable bounded registry persistence, operational metrics and validated managed-TURN/degraded behavior. Live Render/TURN/load/restart/rollback acceptance requires infrastructure access and remains open. S19–S25 remain PENDING.
 
 - [ ] S18.1 Trace/reproduce relay deployment, registry persistence, health/readiness, TURN provider, request-body, connection/stream limits and operational observability boundaries.
 - [ ] S18.2 Add production-route regressions for readiness versus liveness, invalid/degraded TURN configuration, metrics redaction, persistence/retention, capacity limits and body bounds.

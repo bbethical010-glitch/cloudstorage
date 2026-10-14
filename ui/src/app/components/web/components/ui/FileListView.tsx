@@ -1,9 +1,19 @@
 import React from 'react';
-import { Checkbox } from '@/components/ui/checkbox';
+import { Checkbox } from './checkbox';
+
+interface FileListItem {
+  id?: string;
+  name: string;
+  path: string;
+  isDirectory: boolean;
+  size: number;
+  modifiedAt?: number;
+  mimeType?: string;
+}
 
 interface FileListViewProps {
-  files: Array<any>;
-  onSelect: (file: any) => void;
+  files: FileListItem[];
+  onSelect: (file: FileListItem) => void;
   selectedIds: string[];
 }
 
@@ -12,13 +22,7 @@ export const FileListView = ({
   onSelect,
   selectedIds
 }: FileListViewProps) => {
-  const handleRowClick = (file: any) => {
-    // Don't trigger selection if click was on checkbox
-    // This would be handled differently in a real implementation
-  };
-
-  const handleCheckboxChange = (file: any, e: React.ChangeEvent<HTMLInputElement>) => {
-    e.stopPropagation(); // Prevent row selection when checkbox changes
+  const handleCheckboxChange = (file: FileListItem) => {
     onSelect(file);
   };
 
@@ -42,11 +46,13 @@ export const FileListView = ({
             >
               {/* Checkbox */}
               <div className="shrink-0">
-                <Checkbox
-                  checked={selectedIds.includes(file.id || file.path)}
-                  onChange={(e) => handleCheckboxChange(file, e)}
-                  aria-label={`Select ${file.name}`}
-                />
+                <div onClick={(e) => e.stopPropagation()}>
+                  <Checkbox
+                    checked={selectedIds.includes(file.id || file.path)}
+                    onCheckedChange={() => handleCheckboxChange(file)}
+                    aria-label={`Select ${file.name}`}
+                  />
+                </div>
               </div>
 
               {/* File Icon & Name */}

@@ -258,7 +258,7 @@ function iteratorToStream(iterator: AsyncGenerator<Uint8Array, void, void>): Rea
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
       const { done, value } = await iterator.next();
-      if (done) {
+      if (done || !value) {
         controller.close();
         return;
       }

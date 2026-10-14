@@ -3,7 +3,6 @@ import java.util.Properties
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("com.google.gms.google-services")
     id("com.android.compose.screenshot")
 }
 
@@ -38,10 +37,32 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            val keystorePath = readConfig("RELEASE_KEYSTORE_PATH").ifBlank { readConfig("RELEASE_STORE_FILE") }
+            val keystorePassword = readConfig("RELEASE_KEYSTORE_PASSWORD").ifBlank { readConfig("RELEASE_STORE_PASSWORD") }
+            val keyAlias = readConfig("RELEASE_KEY_ALIAS")
+            val keyPassword = readConfig("RELEASE_KEY_PASSWORD")
+
+            if (keystorePath.isNotBlank() && file(keystorePath).exists()) {
+                storeFile = file(keystorePath)
+                storePassword = keystorePassword
+                this.keyAlias = keyAlias
+                this.keyPassword = keyPassword.ifBlank { keystorePassword }
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            val releaseConfig = signingConfigs.getByName("release")
+            if (releaseConfig.storeFile != null && releaseConfig.storeFile!!.exists()) {
+                signingConfig = releaseConfig
+            } else if (readConfig("REQUIRE_RELEASE_SIGNING").toBoolean()) {
+                throw GradleException("Release build requires valid signing configuration (RELEASE_KEYSTORE_PATH/RELEASE_STORE_FILE), but none was found.")
+            }
         }
     }
 
@@ -94,8 +115,6 @@ dependencies {
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
-    implementation(platform("com.google.firebase:firebase-bom:32.4.0"))
-    implementation("com.google.firebase:firebase-messaging")
 
     // WorkManager for background sync jobs
     implementation("androidx.work:work-runtime-ktx:2.8.1")
@@ -116,9 +135,6 @@ dependencies {
     // WebRTC for peer-to-peer data channel file transfer
     implementation("io.getstream:stream-webrtc-android:1.3.10")
     implementation("org.apache.commons:commons-compress:1.26.1")
-
-    // AdMob
-    implementation("com.google.android.gms:play-services-ads:23.0.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("io.ktor:ktor-server-test-host:2.2.4")

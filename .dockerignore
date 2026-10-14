@@ -14,4 +14,15 @@ __agent__
 __agent__/
 *.apk
 *.aab
-*.jar
+ui/dist
+ui/test-results
+ui/playwright-report
+ui/blob-report
+app/build
+relay/build
+android/build
+ios/App/build
+docs
+session
+github-pages
+src/design-system

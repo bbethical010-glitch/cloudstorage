@@ -9,6 +9,7 @@
 export interface FileNode {
   id: string;
   name: string;
+  originalName?: string;
   path: string;
   isDirectory: boolean;
   size: number;

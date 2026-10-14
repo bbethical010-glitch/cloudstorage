@@ -200,16 +200,13 @@ class MainActivity : ComponentActivity() {
 
         val requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
         val requiredPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            arrayOf(
-                Manifest.permission.READ_MEDIA_IMAGES,
-                Manifest.permission.READ_MEDIA_VIDEO,
-                Manifest.permission.READ_MEDIA_AUDIO,
-                Manifest.permission.POST_NOTIFICATIONS
-            )
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+            emptyArray()
         }
-        requestPermissionLauncher.launch(requiredPermissions)
+        if (requiredPermissions.isNotEmpty()) {
+            requestPermissionLauncher.launch(requiredPermissions)
+        }
 
         val savedRelayUrl = preferences.getString(PREF_RELAY_BASE_URL, null).orEmpty()
         if (savedRelayUrl.isBlank()) {
@@ -796,7 +793,6 @@ class MainActivity : ComponentActivity() {
                 Toast.makeText(this, "Could not start node. Open View logs for diagnostics.", Toast.LENGTH_LONG).show()
                 return
             }
-            promptBatteryOptimization()
         }
     }
 
@@ -866,31 +862,15 @@ class MainActivity : ComponentActivity() {
         scanQrLauncher.launch(options)
     }
 
-    private fun promptBatteryOptimization() {
-        try {
-            val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
-            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
-                val intent = Intent(
-                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                    Uri.parse("package:$packageName")
-                )
-                startActivity(intent)
-            }
-        } catch (e: Exception) {
-            android.util.Log.e("NODE_DEBUG", "Battery optimization prompt failed", e)
-        }
-    }
-
     private fun openBatterySettings() {
         try {
-            val intent = Intent().apply {
-                action = android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
-                data = Uri.parse("package:$packageName")
-            }
+            val intent = Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             startActivity(intent)
         } catch (e: Exception) {
             try {
-                val fallback = Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                val fallback = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:$packageName")
+                }
                 startActivity(fallback)
             } catch (e2: Exception) {
                 e2.printStackTrace()

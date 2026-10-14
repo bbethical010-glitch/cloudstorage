@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy — Easy Storage Cloud</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #071018;
+      --panel: #0c1622;
+      --line: #18435f;
+      --text: #e4eef7;
+      --muted: #90a8bb;
+      --accent: #37c7ff;
+      --accent-2: #33e1c6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at top right, rgba(55,199,255,.12), transparent 28%), linear-gradient(180deg, #050b12, var(--bg));
+      color: var(--text);
+      min-height: 100vh;
+      padding: 40px 20px;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: rgba(12, 22, 34, 0.95);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 36px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    }
+    h1, h2, h3 { color: #fff; margin-top: 1.5em; }
+    h1 { margin-top: 0; font-size: 2rem; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+    h2 { font-size: 1.35rem; color: var(--accent); }
+    p, li { color: var(--muted); }
+    ul { padding-left: 24px; }
+    strong { color: var(--text); }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      background: rgba(51, 225, 198, 0.15);
+      color: var(--accent-2);
+      border-radius: 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+    .nav { margin-bottom: 24px; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="nav"><a href="../">&larr; Easy Storage Cloud</a></div>
+    <div class="badge">Privacy Policy</div>
+    <h1>Easy Storage Cloud Privacy Policy</h1>
+    <p><em>Last updated: October 14, 2026</em></p>
+
+    <h2>1. Overview and Core Privacy Commitment</h2>
+    <p>Easy Storage Cloud is built on a <strong>local-first, peer-to-peer architecture</strong>. We do not operate central cloud databases, user tracking services, or file storage servers. Your files reside exclusively on your physical Android hardware and connected external storage devices (such as USB OTG drives, portable SSDs, or SD cards).</p>
+
+    <h2>2. Data Collection and Processing</h2>
+    <ul>
+      <li><strong>User Files and Content:</strong> We do not collect, read, analyze, or upload your files to our servers. Files are shared directly between your Android device and authorized client devices over local Wi-Fi or WebRTC peer-to-peer DataChannels.</li>
+      <li><strong>Account Information:</strong> Easy Storage Cloud does not require an email address, phone number, or central account. Owner authentication credentials and encryption salts remain strictly on your Android device in app-private storage.</li>
+      <li><strong>Telemetry and Analytics:</strong> The application contains <strong>zero third-party analytics SDKs, zero advertising libraries (AdMob has been completely removed), and zero tracking cookies</strong>. We do not collect device identifiers, advertising IDs, or usage metrics.</li>
+    </ul>
+
+    <h2>3. Android Permissions and Usage</h2>
+    <p>Easy Storage Cloud requests only the minimum permissions necessary to function as a personal storage server:</p>
+    <ul>
+      <li><strong>Storage Access (SAF):</strong> Uses Android's Storage Access Framework (<code>ACTION_OPEN_DOCUMENT_TREE</code>) to access only the folder you explicitly grant. We do not request broad legacy external storage access (<code>READ_EXTERNAL_STORAGE</code>) or media gallery permissions.</li>
+      <li><strong>Foreground Service (<code>FOREGROUND_SERVICE_DATA_SYNC</code>):</strong> Required to keep the background storage server running and process active file transfers without operating system termination. An ongoing notification is always displayed.</li>
+      <li><strong>Notifications (<code>POST_NOTIFICATIONS</code>):</strong> Used exclusively to display server status, connection URLs, and active file transfer progress.</li>
+      <li><strong>Network Access (<code>INTERNET</code>):</strong> Used to host the local HTTP server, establish WebRTC peer connections, and communicate with the signaling relay.</li>
+    </ul>
+
+    <h2>4. Public Signaling Relay and Transient Data</h2>
+    <p>When connecting from outside your local network, the app connects to an open-source signaling relay (<code>easy-storage-relay.onrender.com</code>). The relay facilitates WebRTC session establishment (SDP offers and ICE candidates) using random, self-certifying 64-hex node addresses. In fallback mode where direct peer-to-peer connections are blocked by symmetric NAT, encrypted file chunks are proxied through transient memory buffers. <strong>The relay does not persist file chunks to disk or log file contents.</strong></p>
+
+    <h2>5. Security and Cryptography</h2>
+    <ul>
+      <li><strong>Hardware KeyStore:</strong> Node identity keypairs are generated inside the Android KeyStore and cannot be extracted from the device.</li>
+      <li><strong>Encrypted Vaults:</strong> Vault encryption keys are kept in memory only while unlocked and are purged immediately upon locking, logging out, or stopping the server.</li>
+      <li><strong>Transmission Security:</strong> All data in transit is protected by TLS 1.3 or DTLS 1.2 WebRTC encryption.</li>
+    </ul>
+
+    <h2>6. Data Retention and Deletion Controls</h2>
+    <p>Because your data is stored locally on your device, you have complete control over its retention and deletion:</p>
+    <ul>
+      <li><strong>Deleting Files:</strong> You can delete files anytime through the app's Files interface or using your Android file manager.</li>
+      <li><strong>Resetting Credentials:</strong> Selecting <em>"Reset owner locally"</em> in Settings permanently wipes all local credentials, active sessions, invitations, profiles, and KeyStore keys.</li>
+      <li><strong>Uninstalling the App:</strong> Removing the app completely erases all app-private storage and configuration.</li>
+    </ul>
+
+    <h2>7. Contact and Inquiries</h2>
+    <p>If you have any questions regarding this Privacy Policy or data security practices, please review our <a href="../support/">Support & Security Contact</a>.</p>
+  </div>
+</body>
+</html>

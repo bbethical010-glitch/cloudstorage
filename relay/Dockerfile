@@ -1,9 +1,11 @@
 # Stage 1: Build React Frontend
-FROM node:20-alpine AS frontend-build
+FROM node:22-alpine AS frontend-build
 WORKDIR /ui
 # Copy package files for layer caching
-COPY ui/package.json ui/package-lock.json* ./
-RUN npm ci
+COPY ui/package.json ui/package-lock.json ./
+RUN npm install --global npm@10.9.8 \
+    && test "$(npm --version)" = "10.9.8" \
+    && npm ci
 # Copy the rest of the frontend source
 COPY ui/ ./
 # Build the Vite React app
@@ -28,7 +30,7 @@ COPY --from=frontend-build /ui/dist ./relay/src/main/resources/static
 
 # Build the relay module using the wrapper
 # This creates output in relay/build/install/relay/
-RUN ./gradlew :relay:installDist --no-daemon
+RUN chmod +x ./gradlew && ./gradlew :relay:installDist --no-daemon --console=plain
 
 # Stage 3: Minimal Runtime
 FROM eclipse-temurin:17-jre

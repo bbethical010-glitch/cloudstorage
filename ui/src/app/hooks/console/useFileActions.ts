@@ -14,10 +14,18 @@ interface UseFileActionsProps {
   clearSelection: () => void;
   filteredAndSortedFiles: FileNode[];
   selectedFiles: Set<string>;
-  webrtc: any;
+  webrtc: {
+    isDataChannelReady: boolean;
+    transport: {
+      ready: boolean;
+      downloadFile: (path: string, fileName: string, onProgress: (bytes: number) => void) => Promise<Blob | null>;
+    } | null;
+  };
   isLocalSession: boolean;
-  getAuthenticatedUrl: (path: string) => string;
-  buildApiUrl: (endpoint: string) => string;
+}
+
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
 }
 
 export function useFileActions({
@@ -32,8 +40,6 @@ export function useFileActions({
   selectedFiles,
   webrtc,
   isLocalSession,
-  getAuthenticatedUrl,
-  buildApiUrl,
 }: UseFileActionsProps) {
   const [deleteCandidate, setDeleteCandidate] = useState<FileNode | null>(null);
   const [renameCandidate, setRenameCandidate] = useState<FileNode | null>(null);
@@ -49,6 +55,46 @@ export function useFileActions({
     localStorage.setItem("cloud_storage_skip_delete_confirm", String(skipDeleteConfirm));
   }, [skipDeleteConfirm]);
 
+  const saveBlob = useCallback((blob: Blob, fileName: string) => {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = fileName;
+    document.body.appendChild(anchor);
+    try {
+      anchor.click();
+    } finally {
+      document.body.removeChild(anchor);
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    }
+  }, []);
+
+  const requestMediaToken = useCallback(async (path: string): Promise<string> => {
+    const response = await apiFetch(`/api/media/token?path=${encodeURIComponent(path)}`);
+    if (!response.ok) {
+      throw new Error(`Download authorization failed (HTTP ${response.status})`);
+    }
+    const payload: unknown = await response.json();
+    if (!payload || typeof payload !== "object" || typeof (payload as { token?: unknown }).token !== "string") {
+      throw new Error("Download authorization returned no media token");
+    }
+    const token = (payload as { token: string }).token.trim();
+    if (!token) throw new Error("Download authorization returned an empty media token");
+    return token;
+  }, [apiFetch]);
+
+  const downloadRelay = useCallback(async (endpoint: string, fileName: string, tokenPath: string) => {
+    const token = await requestMediaToken(tokenPath);
+    const separator = endpoint.includes("?") ? "&" : "?";
+    const response = await apiFetch(`${endpoint}${separator}token=${encodeURIComponent(token)}`, { method: "GET" });
+    if (!response.ok) {
+      throw new Error(`Download failed (HTTP ${response.status})`);
+    }
+    const blob = await response.blob();
+    if (!(blob instanceof Blob)) throw new Error("Download returned no file bytes");
+    saveBlob(blob, fileName);
+  }, [apiFetch, requestMediaToken, saveBlob]);
+
   const handleDelete = useCallback(
     async (file: FileNode) => {
       try {
@@ -58,8 +104,8 @@ export function useFileActions({
         if (selectedFile?.id === file.id) setSelectedFile(null);
         refreshFiles();
         loadStorageStats();
-      } catch (error: any) {
-        toast.error(error.message || "Failed to delete");
+      } catch (error: unknown) {
+        toast.error(errorMessage(error, "Failed to delete"));
       }
     },
     [currentPath, selectedFile, setSelectedFile, refreshFiles, loadStorageStats, deleteMutation]
@@ -73,8 +119,8 @@ export function useFileActions({
         toast.success("Renamed successfully");
         if (selectedFile?.id === file.id) setSelectedFile({ ...file, name: newName });
         refreshFiles();
-      } catch (error: any) {
-        toast.error(error.message || "Failed to rename");
+      } catch (error: unknown) {
+        toast.error(errorMessage(error, "Failed to rename"));
       }
     },
     [currentPath, selectedFile, setSelectedFile, refreshFiles, renameMutation]
@@ -87,8 +133,8 @@ export function useFileActions({
         await createFolderMutation.mutateAsync({ path: currentPath, name });
         toast.success("Folder created!");
         refreshFiles();
-      } catch (error: any) {
-        toast.error(error.message || "Failed to create folder");
+      } catch (error: unknown) {
+        toast.error(errorMessage(error, "Failed to create folder"));
       }
     },
     [currentPath, refreshFiles, createFolderMutation]
@@ -113,8 +159,8 @@ export function useFileActions({
         }
         clearSelection();
         refreshFiles();
-      } catch (error: any) {
-        toast.error(error.message || `Bulk ${action} failed`);
+      } catch (error: unknown) {
+        toast.error(errorMessage(error, `Bulk ${action} failed`));
       }
     },
     [currentPath, filteredAndSortedFiles, selectedFiles, clearSelection, refreshFiles, moveItemsMutation, deleteMutation]
@@ -141,16 +187,8 @@ export function useFileActions({
           const blob = await webrtc.transport.downloadFile(endpoint, `${file.name}.zip`, (bytes: number) => {
             // Progress can be tracked here
           });
-          if (blob) {
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `${file.name}.zip`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(() => URL.revokeObjectURL(url), 5000);
-          }
+          if (!blob) throw new Error("P2P folder download completed without file bytes");
+          saveBlob(blob, `${file.name}.zip`);
           toast.success("Folder download complete");
         } catch (err) {
           toast.error("P2P folder download failed");
@@ -159,18 +197,15 @@ export function useFileActions({
         return;
       }
 
-      if (getAuthenticatedUrl) {
-        const url = getAuthenticatedUrl(endpoint);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `${file.name}.zip`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
+      try {
+        await downloadRelay(endpoint, `${file.name}.zip`, file.path || file.originalName || file.name);
         toast.info(`Downloading "${file.name}" as ZIP...`);
+      } catch (err) {
+        toast.error("Folder download failed");
+        console.error(err);
       }
     },
-    [webrtc, isLocalSession, getAuthenticatedUrl]
+    [downloadRelay, saveBlob, webrtc, isLocalSession]
   );
 
   const handleBulkDownload = useCallback(async () => {
@@ -184,21 +219,13 @@ export function useFileActions({
       toast.info("Bulk download via P2P started...");
       try {
         const zipName = `archive-${Date.now()}.zip`;
-        const blob = await webrtc.transport.downloadFile(endpoint, zipName, (bytes: number) => {
-          // Progress can be tracked here
-        });
-        if (blob) {
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = zipName;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          setTimeout(() => URL.revokeObjectURL(url), 5000);
-        }
-        toast.success("Bulk download complete");
-        clearSelection();
+          const blob = await webrtc.transport.downloadFile(endpoint, zipName, (bytes: number) => {
+            // Progress can be tracked here
+          });
+          if (!blob) throw new Error("P2P bulk download completed without file bytes");
+          saveBlob(blob, zipName);
+          toast.success("Bulk download complete");
+          clearSelection();
       } catch (err) {
         toast.error("P2P bulk download failed");
         console.error(err);
@@ -206,26 +233,15 @@ export function useFileActions({
       return;
     }
 
-    if (buildApiUrl) {
-        let url = buildApiUrl(endpoint);
-        try {
-          const res = await consoleFetch(`/api/media/token?path=${encodeURIComponent(file.path || file.originalName || file.name)}`);
-          if (res.ok) {
-            const data = await res.json();
-            const char = url.includes("?") ? "&" : "?";
-            url = `${url}${char}token=${data.token}`;
-          }
-        } catch(e) {}
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `archive-${Date.now()}.zip`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+    try {
+      await downloadRelay(endpoint, `archive-${Date.now()}.zip`, currentPath || "/");
       toast.info("Bulk download started");
       clearSelection();
+    } catch (err) {
+      toast.error("Bulk download failed");
+      console.error(err);
     }
-  }, [filteredAndSortedFiles, selectedFiles, currentPath, webrtc, isLocalSession, buildApiUrl, clearSelection]);
+  }, [filteredAndSortedFiles, selectedFiles, currentPath, webrtc, isLocalSession, downloadRelay, saveBlob, clearSelection]);
 
   const handleDownload = useCallback(
     async (file: FileNode) => {
@@ -234,22 +250,7 @@ export function useFileActions({
         : `/api/file-content?path=${encodeURIComponent(file.path || file.originalName || file.name)}&download=true`;
 
       const triggerRelayDownload = async () => {
-        let url = getAuthenticatedUrl(endpoint);
-        try {
-          const res = await consoleFetch(`/api/media/token?path=${encodeURIComponent(file.path || file.originalName || file.name)}`);
-          if (res.ok) {
-            const data = await res.json();
-            // Replace the query param or append it
-            const char = url.includes("?") ? "&" : "?";
-            url = `${url}${char}token=${data.token}`;
-          }
-        } catch(e) {}
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = file.isDirectory ? `${file.name}.zip` : file.name;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
+        await downloadRelay(endpoint, file.isDirectory ? `${file.name}.zip` : file.name, file.path || file.originalName || file.name);
         toast.info(file.isDirectory ? `Downloading "${file.name}" as ZIP...` : "Download started");
       };
 
@@ -259,28 +260,30 @@ export function useFileActions({
           const blob = await webrtc.transport.downloadFile(endpoint, file.isDirectory ? `${file.name}.zip` : file.name, (bytes: number) => {
             // Progress can be tracked here
           });
-          if (blob) {
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = file.isDirectory ? `${file.name}.zip` : file.name;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(() => URL.revokeObjectURL(url), 5000);
-          }
+          if (!blob) throw new Error("P2P download completed without file bytes");
+          saveBlob(blob, file.isDirectory ? `${file.name}.zip` : file.name);
           toast.success("Download complete");
         } catch (err) {
           console.error('[Download] P2P failed, falling back to relay:', err);
           toast.warning("P2P download failed, trying relay...");
-          await triggerRelayDownload();
+          try {
+            await triggerRelayDownload();
+          } catch (relayError) {
+            toast.error("Download failed");
+            console.error(relayError);
+          }
         }
         return;
       }
 
-      await triggerRelayDownload();
+      try {
+        await triggerRelayDownload();
+      } catch (err) {
+        toast.error("Download failed");
+        console.error(err);
+      }
     },
-    [webrtc, isLocalSession, getAuthenticatedUrl]
+    [downloadRelay, saveBlob, webrtc, isLocalSession]
   );
 
   return {

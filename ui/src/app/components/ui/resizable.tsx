@@ -18,6 +18,7 @@ function ResizablePanelGroup({
         className,
       )}
       {...props}
+    />
     );
 }
 

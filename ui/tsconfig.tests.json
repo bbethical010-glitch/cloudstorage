@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "@playwright/test"]
+  },
+  "include": [
+    "tests/relay-auth/s19-behavior.spec.ts",
+    "tests/relay-auth/s19-fixture.tsx"
+  ]
+}

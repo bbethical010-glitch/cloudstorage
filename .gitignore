@@ -32,6 +32,7 @@ bin/
 node_modules
 
 # AI Agents
+__agent__/
 .agent/
 .claude/
 .codebuddy/
@@ -51,3 +52,8 @@ node_modules
 walkthrough.md
 task.md
 implementation_plan.md
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class

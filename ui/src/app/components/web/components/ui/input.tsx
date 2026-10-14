@@ -26,7 +26,7 @@ const inputVariants = cva(
   }
 );
 
-interface InputProps extends React.InputHTMLAttributes<HTMLInputElement>,
+interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'>,
   VariantProps<typeof inputVariants> {
   asChild?: boolean;
 }

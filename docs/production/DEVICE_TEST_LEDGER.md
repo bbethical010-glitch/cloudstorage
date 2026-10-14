@@ -385,3 +385,80 @@ adb devices -l
 4. Background/rotate/re-enter, force-stop/relaunch and kill/restart the process. Unfinished journal rows appear as `INTERRUPTED`; no transfer resumes automatically; explicit user/source recovery is required. Verify notification permission denial/regrant, notification action navigation, foreground-service start/stop/timeout, stale relay callback rejection, node ERROR/STOPPING/STOPPED and wake-lock release.
 5. Validate metric meanings: process CPU delta, process PSS, UID network rate, and last relay health HTTP duration. Disconnected/unmeasured states remain visible; no zero/idle claim is treated as a measurement.
 6. Record device/OS/provider/browser/network, APK/test APK/source digest, executed/non-skipped counts, notifications, exact byte hashes, statuses, error/uncertainty text, cleanup and screenshots. Both S12 groups must pass before S12 can be DONE.
+
+## S20 — privacy, permissions, SDK behavior and signed artifact readiness
+
+Local implementation, inventory, test/build results and artifact identities: [S20 privacy artifacts](S20_PRIVACY_ARTIFACTS.md). S20 is **DEFERRED_TESTS** because physical/emulator device verification (fresh install, runtime notification permission prompt, 16 KB page-size runtime load, backup exclusion verification, and signed upgrade) requires a connected Android target.
+
+| Check | ID | Required verification | Status |
+| --- | --- | --- | --- |
+| [ ] | S20-D01 | Fresh install on Android 15/16 target, launcher icon display, and 16 KB page-size runtime library load | DEVICE-BLOCKED |
+| [ ] | S20-D02 | Notification permission grant/denial and graceful foreground service notification display | DEFERRED_TESTS |
+| [ ] | S20-D03 | Device-to-device transfer and cloud backup exclusion verification (`NodeAuthSettings.xml` and `cloud_storage_app.xml`) | DEFERRED_TESTS |
+
+### S20-D01 — Android 15/16 16 KB install and runtime load
+
+```bash
+adb devices -l
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Attempted 2026-10-14: `adb devices -l` reports no connected devices.
+**Completion:** connect an Android 15+ target configured with 16 KB page size (`adb shell getconf PAGE_SIZE` outputs `16384`), install the APK, launch the app, verify launcher and round icons render properly, and confirm native WebRTC libraries load without segmentation fault or alignment errors.
+
+### S20-D02 — Notification runtime prompt and battery settings
+
+Verify on API 33+ that the user is prompted for notification permissions only when required, and that denying notifications does not crash the app or prevent the node from serving requests. Verify battery optimization button opens the system settings dialog without automated intrusive prompts.
+
+### S20-D03 — Backup and device transfer exclusion
+
+Run `bmgr backupnow com.pratham.cloudstorage` and verify via `bmgr restore` or adb backup inspection that `NodeAuthSettings.xml` and `cloud_storage_app.xml` are excluded.
+
+## S22 — full Android, SAF, browser, network, lifecycle and accessibility acceptance
+
+Acceptance matrix and measured limits: [S22 acceptance matrix](S22_ACCEPTANCE_MATRIX.md). Version **1.18/code18**. S22 is **DEFERRED_TESTS** because physical multi-device WebRTC P2P networking, physical USB OTG storage dismount, TalkBack screen reader hardware inspection, and cellular NAT traversal require connected physical hardware and live network topologies.
+
+| Check | ID | Required verification | Status |
+| --- | --- | --- | --- |
+| [ ] | S22-D01 | Real device lifecycle (first-run setup, SAF picker, rotation, Doze, process kill recovery, hardware Back) | DEVICE-BLOCKED |
+| [ ] | S22-D02 | Physical USB OTG drive dismount and storage provider failure recovery | DEVICE-BLOCKED |
+| [ ] | S22-D03 | Direct local Wi-Fi P2P DataChannel transfer between physical phone and laptop | DEFERRED_TESTS |
+| [ ] | S22-D04 | Live cellular restrictive NAT traversal via public relay TURN | DEFERRED_TESTS |
+| [ ] | S22-D05 | Physical TalkBack screen reader navigation and 2.0x font scaling inspection | DEFERRED_TESTS |
+
+### S22-D01 — Physical device lifecycle and process recovery
+
+1. Install signed `app-debug.apk` on Android 15/16 target.
+2. Complete first-run owner setup and select storage folder via SAF picker.
+3. Start node; verify ongoing foreground service notification appears with server status.
+4. Rotate device to landscape; confirm no state loss or control clipping.
+5. Trigger system Doze mode via `adb shell dumpsys deviceidle force-idle`; verify active transfer continues without interruption.
+6. Kill process via `adb shell am kill com.pratham.cloudstorage`; relaunch app and confirm interrupted transfer state is presented without silent corruption.
+7. Test hardware Back from every primary native screen and modal.
+
+### S22-D02 — Physical USB OTG drive dismount
+
+1. Connect physical USB OTG drive / portable SSD to phone; grant SAF tree permission.
+2. Initiate a file read or write operation; unceremoniously disconnect the physical drive.
+3. Verify the app displays clear "Storage volume unavailable" notification without uncaught crashes.
+4. Reinsert drive and confirm safe recovery.
+
+### S22-D03 — Direct local Wi-Fi P2P DataChannel transfer
+
+1. Connect Android phone and laptop to same Wi-Fi router.
+2. Open Web Console on laptop; connect to phone node.
+3. Verify connection indicator displays "Direct P2P".
+4. Transfer 25 MiB test file; verify transfer speed matches local network capacity and exact SHA-256 matches.
+
+### S22-D04 — Live cellular restrictive NAT traversal via public relay TURN
+
+1. Put Android phone on cellular data (metered mobile carrier).
+2. Connect from remote desktop over separate network via `https://easy-storage-relay.onrender.com`.
+3. Verify TURN relay allocation succeeds and WebRTC DataChannel connects.
+4. Transfer test file; compare source and destination byte hashes.
+
+### S22-D05 — TalkBack and font scaling inspection
+
+1. Set Android system font size to 200% (2.0x); verify all Compose controls reflow legibly.
+2. Enable TalkBack screen reader; navigate through onboarding, dashboard, files list, and settings.
+3. Verify all buttons, statuses, and modals have accurate spoken content descriptions and logical focus order.

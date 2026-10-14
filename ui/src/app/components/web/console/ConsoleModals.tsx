@@ -120,7 +120,7 @@ export function BulkActionModal({
             Cancel
           </Button>
           <Button
-            variant={action === 'move' ? 'primary' : 'destructive'}
+            variant={action === 'move' ? 'default' : 'destructive'}
             onClick={() => onConfirm(dest)}
             disabled={action === 'move' && !dest}
             className="rounded-lg"

@@ -3,6 +3,5 @@ plugins {
     id("com.android.application") version "8.6.1" apply false
     id("org.jetbrains.kotlin.android") version "1.9.22" apply false
     id("org.jetbrains.kotlin.jvm") version "1.9.22" apply false
-    id("com.google.gms.google-services") version "4.4.2" apply false
     id("com.android.compose.screenshot") version "0.0.1-alpha10" apply false
 }
