@@ -1,59 +1,57 @@
+> **Production Documentation:** For authoritative technical architecture, exact measured limits, and repair records, see [PRODUCTION_REPAIR_PLAN.md](PRODUCTION_REPAIR_PLAN.md) and [production/S24_DOCUMENTATION_RECONCILIATION.md](production/S24_DOCUMENTATION_RECONCILIATION.md).
+
 # Easy Storage Cloud — Your Phone is Your Cloud 🚀
 
-Imagine if your Android phone could do everything Google Drive, Dropbox, or iCloud do—but without monthly subscription fees, without artificial storage limits, and **without your files ever being copied onto a big tech corporation's servers.**
-
-That is the power of **Easy Storage Cloud**. 
-
-This document explains how the app works in everyday language, highlighting our **latest 2026 upgrades** that make file sharing faster, more secure, and more fun than ever before!
+Easy Storage Cloud transforms an Android device into a private, self-hosted personal storage node accessible directly from any modern web browser or second Android device.
 
 ---
 
-## 🌟 The Big Idea: What Makes it Different?
+## 🌟 The Core Concept: How It Works
 
-### 🏢 The Old Way (Centralized Cloud)
-When you upload a photo to a standard cloud service, you send it over the internet to a massive computer "warehouse" (a data center) owned by a tech company. If their servers crash, or if your monthly credit card payment fails, you are locked out of your own memories until they fix it or you pay up.
+### 🏢 The Centralized Cloud
+Conventional cloud services require you to upload your personal files to corporate data centers. If network connectivity to their servers fails or subscription tiers lapse, access is restricted, and files may be indexed or scanned for marketing analytics.
 
-### 📱 The Easy Storage Way (Decentralized Peer-to-Peer)
-Easy Storage Cloud skips the middleman entirely. Instead of uploading your files to a corporate server on the internet, **your Android phone acts as your personal cloud warehouse.** 
-When you want to download a movie from your phone to your laptop at work, your laptop speaks **directly** to your phone across the internet. Your files stay exactly where you put them—on your physical device.
-
----
-
-## ✨ The Latest 2026 Upgrades (Your New Superpowers)
-
-We have recently overhauled the core engines of the app to add powerful new capabilities:
-
-### 🚀 1. Real-Time Multi-User Activity Feeds
-Your personal cloud is no longer a silent folder. Now, when friends or coworkers access your files, you will see a live dashboard update instantly! You can see **how many users are connected right now** and track shared uploads as they happen. It makes your personal phone feel like a living, breathing collaborative workspace.
-
-### 🧩 2. "Jigsaw Puzzle" File Delivery (Smart Chunking)
-Previously, sending extremely large files (like long 4K vacation videos or massive zip archives) across the internet was risky; a tiny internet hiccup could ruin the whole transfer. 
-Now, the app uses **5MB Smart Chunking**:
-* Think of your huge file as a jigsaw puzzle.
-* The app breaks the file into 5MB "pieces."
-* Each piece is numbered and sent across securely.
-* If your Wi-Fi blinks for a second, the transfer doesn't fail! It simply picks back up where it left off and reassembles the puzzle perfectly on your phone.
-
-### 🔋 3. Unstoppable Background Transfers (Foreground Service)
-On older apps, if you closed the screen or locked your phone, your file transfers would suddenly freeze. 
-With our new **Native Foreground Service**, your transfers are protected! A steady notification icon will appear at the top of your phone, ensuring Android grants the app maximum power to finish your heavy downloads, even while your phone is sitting locked in your pocket.
-
-### 🛑 4. Auto-Lock Safeguards (24-Hour Expiry)
-Security is now stronger and smarter. If you log in to grab a file from a public library computer or a friend's laptop, the app will automatically expire that specific access token after **24 hours**. You never have to worry about accidentally leaving a device permanently connected to your personal cloud.
+### 📱 The Easy Storage Way (Self-Hosted Peer-to-Peer)
+Easy Storage Cloud hosts your files directly on your physical Android hardware:
+- **Direct P2P Transfer**: When both devices negotiate a direct WebRTC connection, file bytes stream directly between browser and phone without touching cloud servers.
+- **Relay Fallback**: When restrictive cellular firewalls or symmetric NAT prevent direct P2P, encrypted file chunks transit an ephemeral relay proxy memory without persistent cloud storage.
+- **No Third-Party Telemetry**: Zero ads, zero analytics trackers, and zero external cloud databases.
 
 ---
 
-## 🚀 The Everyday Benefits
+## ✨ System Capabilities & Truthful Limits
 
-### 💸 1. Truly Unlimited Free Storage
-No more "Storage Almost Full" alerts asking for $9.99/month. As long as your phone has empty space, or you plug in a USB-C external SSD or thumb drive, you have that exact amount of cloud storage ready to go. 
-*Have a spare 1 Terabyte hard drive? Plug it in, and congratulations: you have a 1,000-Gigabyte private cloud for zero dollars.*
+### 🧩 1. Reliable Transport Chunking
+- WebRTC DataChannel payloads use strict **64 KiB transport framing** to prevent buffer bloat and mobile Out-Of-Memory exceptions.
+- Chunked streaming ensures transfers are verified byte-for-byte with cryptographic SHA-256 validation.
 
-### 🔒 2. Total Privacy
-Because no central company holds your files, nobody can scan your photos for advertising, use them to train AI models, or lose them in a massive corporate hack. Your personal taxes, private videos, and family pictures belong to you and you alone.
+### 🔋 2. Android Foreground Service
+- Node execution runs as a compliant Android **Foreground Service (`dataSync`)** with an ongoing persistent status notification.
+- Keeps file transfers running reliably while the screen is locked, subject to standard Android OS battery optimization and thermal management.
 
-### 🌍 3. Universal Access (No Installation Required)
-You don’t need to download a special app on your computer or iPad to fetch your files. You can open any standard web browser (Safari on an iPhone, Chrome on a Windows laptop, Edge on a tablet) and log into your phone immediately from across the globe.
+### 🛑 3. Role-Based Access & 24-Hour Session Expiry
+- Authentication tokens automatically expire after **24 hours** from issuance.
+- Granular permissions: **Viewer** (read/download only), **Contributor** (upload new files), **Manager** (create/rename/delete within root), and **Owner** (full control).
+
+### 🔒 4. Client-Side Encrypted Vault
+- Encrypted vault supports client-side **AES-256-GCM** encryption for confidential documents up to the **64 MiB container ceiling**.
+- Passkeys are evaluated client-side in memory and never transmitted across the network or stored in plaintext.
+
+---
+
+## 🚀 Everyday Storage Profile
+
+### 💾 1. Hardware-Bounded Capacity
+Storage capacity is physically determined by your Android device's available internal storage or attached USB-C / OTG external drive (SSD or flash drive) formatted with a supported filesystem and granted through Android's Storage Access Framework (SAF).
+
+### 🔒 2. Privacy Architecture
+- File storage remains on your physical hardware.
+- No commercial telemetry, ad networks, or cloud database sync.
+- Relay infrastructure handles signaling, NAT traversal, and memory-buffered HTTP fallback.
+
+### 🌍 3. Universal Browser Access
+- Access your files from Chrome, Safari, Firefox, or Edge without installing client desktop software.
+- The web management console is served directly from the node or static relay gateway.
 
 ---
 

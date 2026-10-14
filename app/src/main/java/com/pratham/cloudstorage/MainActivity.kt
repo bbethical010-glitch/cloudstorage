@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
     private var isNodeRunningState = mutableStateOf(false)
     private var isNodeStartingState = mutableStateOf(false)
     private val nativeNodeStatusState = mutableStateOf(NodeStatus.STOPPED)
-    private val transferOpenRequestState = mutableStateOf(0L)
+    private val transferOpenRequestState = mutableLongStateOf(0L)
     private var tunnelStatusState = mutableStateOf(TunnelStatus.Offline.name)
     private var remoteSnapshotState = mutableStateOf(RemoteClientSnapshot())
     private var remoteClientService: P2PClientService? = null
@@ -239,7 +239,7 @@ class MainActivity : ComponentActivity() {
                     isNodeRunning = isNodeRunningState.value,
                     isNodeStarting = isNodeStartingState.value,
                     nodeStatus = nativeNodeStatusState.value,
-                    openTransfersRequest = transferOpenRequestState.value,
+                    openTransfersRequest = transferOpenRequestState.longValue,
                     selectedUri = selectedUriState.value,
                     shareCode = shareCodeState.value,
                     relayBaseUrl = relayBaseUrlState.value,
@@ -441,7 +441,7 @@ class MainActivity : ComponentActivity() {
                                         Text(event.action.name.replace("_", " "), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
                                         Text(event.path.takeLast(30), style = MaterialTheme.typography.labelSmall, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    Text(java.text.SimpleDateFormat("HH:mm:ss").format(java.util.Date(event.timestamp)), style = MaterialTheme.typography.labelSmall)
+                                    Text(java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date(event.timestamp)), style = MaterialTheme.typography.labelSmall)
                                 }
                                 Divider(thickness = 0.5.dp)
                             }
@@ -722,7 +722,7 @@ class MainActivity : ComponentActivity() {
 
     private fun consumeTransferIntent(intent: Intent?) {
         if (intent?.getBooleanExtra(UploadNotificationManager.OPEN_TRANSFERS, false) == true) {
-            transferOpenRequestState.value++
+            transferOpenRequestState.longValue++
             intent.removeExtra(UploadNotificationManager.OPEN_TRANSFERS)
         }
     }

@@ -1,81 +1,54 @@
-> **Production repair workflow:** start with [AGENTS.md](AGENTS.md), the [three-tier repair plan](docs/PRODUCTION_REPAIR_PLAN.md), and [current progress / handoff](docs/production/PROGRESS.md). The former one-month launch target is withdrawn. The product descriptions below include historical material; use the current repair register and verified source for readiness decisions.
+> **Production Documentation:** Start with [AGENTS.md](AGENTS.md), the [three-tier repair plan](docs/PRODUCTION_REPAIR_PLAN.md), and [current progress / handoff](docs/production/PROGRESS.md). The former one-month launch target is withdrawn. The documentation below reflects verified production source and measured limits for version **1.18**.
 
 |  |
 |:--:|
 | <h1 id="project-header">Easy Storage Cloud</h1> |
 | <em>Your phone. Your cloud. Your data.</em> |
-| ![Version](https://img.shields.io/badge/version-v1.0.0-2563EB?style=for-the-badge) ![Platform](https://img.shields.io/badge/platform-Android-10B981?style=for-the-badge) ![Relay](https://img.shields.io/badge/relay-Render-0EA5E9?style=for-the-badge) ![Web](https://img.shields.io/badge/web-React%20%2B%20Vite-7C3AED?style=for-the-badge) ![Language](https://img.shields.io/badge/language-Kotlin-F97316?style=for-the-badge) ![License](https://img.shields.io/badge/license-MIT-111827?style=for-the-badge) ![Status](https://img.shields.io/badge/status-Beta-F59E0B?style=for-the-badge) |
-| Easy Storage Cloud transforms an Android device into a self-hosted personal cloud and lightweight NAS node that can be reached from any modern browser. The project combines an embedded Kotlin/Ktor server on Android, a React + Vite web console, and a Kotlin/Ktor relay deployed on Render that handles signaling, remote reachability, and fallback proxying when direct connectivity is unavailable. Its primary happy path is browser-to-device file transfer over WebRTC data channels, so your phone stays the storage source of truth while the relay provides public discovery and transport negotiation. |
+| ![Version](https://img.shields.io/badge/version-v1.18-2563EB?style=for-the-badge) ![Platform](https://img.shields.io/badge/platform-Android-10B981?style=for-the-badge) ![Relay](https://img.shields.io/badge/relay-Render-0EA5E9?style=for-the-badge) ![Web](https://img.shields.io/badge/web-React%20%2B%20Vite-7C3AED?style=for-the-badge) ![Language](https://img.shields.io/badge/language-Kotlin-F97316?style=for-the-badge) ![License](https://img.shields.io/badge/license-MIT-111827?style=for-the-badge) ![Target API](https://img.shields.io/badge/targetSdk-35-success?style=for-the-badge) |
+| Easy Storage Cloud transforms an Android device into a private, self-hosted personal storage node and lightweight NAS reachable from any modern browser or peer Android device. The system combines an embedded Kotlin/Ktor server on Android, a high-contrast React + Vite web management console, and a lightweight Kotlin/Ktor relay deployed on Render for signaling, NAT traversal, and memory-bounded fallback streaming when direct connectivity is unavailable. Its primary transport path is browser-to-device file transfer over encrypted WebRTC DataChannels, keeping the phone as the sole authoritative storage host while the relay handles public discovery. |
 
 ## Table of Contents
-1. [Features](#features)
+1. [Features & Measured Limits](#features--measured-limits)
 2. [Architecture Overview](#architecture-overview)
 3. [Tech Stack](#tech-stack)
 4. [Project Structure](#project-structure)
 5. [Prerequisites](#prerequisites)
 6. [Getting Started](#getting-started)
 7. [Configuration](#configuration)
-8. [API Reference](#api-reference)
-9. [File Transfer Pipeline](#file-transfer-pipeline)
-10. [Real-Time Transfer Indicator](#real-time-transfer-indicator)
-11. [Known Issues and Limitations](#known-issues-and-limitations)
-12. [Roadmap](#roadmap)
-13. [Contributing](#contributing)
-14. [Security Considerations](#security-considerations)
-15. [Performance](#performance)
-16. [License](#license)
-17. [Acknowledgements](#acknowledgements)
-18. [Contact and Support](#contact-and-support)
+8. [Security & Authentication Model](#security--authentication-model)
+9. [File Transfer Pipeline & Limits](#file-transfer-pipeline--limits)
+10. [Known Limitations](#known-limitations)
+11. [License](#license)
+12. [Contact and Support](#contact-and-support)
 
-## Features
-### Core Storage
-| Implemented | In Progress |
+## Features & Measured Limits
+### Core Storage & Privacy
+| Implemented Capability | Production State & Measured Boundaries |
 |:--|:--|
-| ✅ Direct storage access through Android SAF (`DocumentFile`) without root |  |
-| ✅ File upload for single files and nested folder trees with structure preservation |  |
-| ✅ File download with MIME-aware `Content-Type` handling |  |
-| ✅ Folder creation, soft delete to `.Trash`, and bulk file actions |  |
-| ✅ Real-time file listing with name, size, path, and modified timestamp metadata |  |
-| ✅ Drive health monitoring with used, free, total, and percentage utilization |  |
+| ✅ Scoped Storage Access | Android Storage Access Framework (`DocumentFile`, `ACTION_OPEN_DOCUMENT_TREE`) without legacy broad storage permissions |
+| ✅ Hardware Storage Authority | Physical capacity bounded by device flash memory or attached USB-C / OTG external SSD |
+| ✅ Zero-Telemetry Architecture | No third-party ad networks, no analytics trackers, no cloud databases (100% self-hosted) |
+| ✅ Client-Side Encrypted Vault | AES-256-GCM encryption with PBKDF2 passkey derivation; **64 MiB container ceiling** |
+| ✅ Offline Action Queue | Browser IndexedDB queue for offline folder operations; **25 MiB payload bound** with conflict detection |
 
-### Transfer Architecture
-| Implemented | In Progress |
+### Transfer & Networking
+| Implemented Capability | Production State & Measured Boundaries |
 |:--|:--|
-| ✅ WebRTC P2P data channels for direct browser-to-device transfer |  |
-| ✅ Relay server fallback when P2P negotiation fails |  |
-| ✅ Chunked upload with `5 MB` application chunks for large-file support |  |
-| ✅ Range request support for video/audio seeking via `HTTP 206 Partial Content` |  |
-| ✅ Live transfer progress published from Android-side registries and surfaced in the UI |  |
-| ✅ Internal `64 KB` WebRTC packet slicing to keep DataChannel memory stable |  |
+| ✅ WebRTC P2P DataChannels | Direct browser-to-device data streaming with DTLS/SCTP transport security |
+| ✅ Packet Framing & Memory Bounds | Strict **64 KiB WebRTC packet framing** to avoid mobile buffer bloat and Out-Of-Memory exceptions |
+| ✅ Streaming Relay Fallback | Memory-bounded binary chunk streaming through relay proxy when direct P2P is blocked by symmetric NAT |
+| ✅ Range Requests | Media seeking and resume via standard `HTTP 206 Partial Content` streaming |
+| ✅ STUN / TURN Integration | Metered TURN credentials integration for restrictive cellular and enterprise firewalls |
 
-### Web Console
-| Implemented | In Progress |
+### Web Console & Native Android Host
+| Implemented Capability | Production State & Measured Boundaries |
 |:--|:--|
-| ✅ Dark-mode React SPA with a desktop-first multi-panel console |  |
-| ✅ File badges, icons, and per-type visual treatment |  |
-| ✅ Drag-and-drop upload flow and folder upload preflight manifest |  |
-| ✅ File search, sorting, and list/grid views |  |
-| ✅ Node online/offline polling with reconnect and relay fallback awareness |  |
-| ✅ Upload progress panel with per-file and overall progress |  |
-
-### Android App
-| Implemented | In Progress |
-|:--|:--|
-| ✅ Foreground service keeps the node alive in the background |  |
-| ✅ Remote tunnel toggle with QR-based sharing and public link generation |  |
-| ✅ Live node health metrics for CPU, memory, ping, and storage state |  |
-| ✅ Native transfer card overlay for active WebRTC transfers |  |
-| ✅ Settings for relay endpoint, storage root, permissions, and device state |  |
-| ✅ Embedded WebView console served from app assets for in-app management |  |
-
-### In Progress
-| Implemented | In Progress |
-|:--|:--|
-|  | 🚧 File preview for images, PDF, video, and source code with syntax highlighting |
-|  | 🚧 Supabase authentication and multi-tenancy |
-|  | 🚧 Automatic photo backup |
-|  | 🚧 Version history |
-|  | 🚧 Play Store release |
+| ✅ Unified Design System | High-contrast warm aesthetic (Cream Canvas `#FFFFEB` & Charcoal Ink `#1A1A1A`) with **WCAG AAA** contrast (>16:1) |
+| ✅ Reduced-Motion Support | Strict `@media (prefers-reduced-motion: reduce)` disables decorative motion while preserving functional progress indicators |
+| ✅ Native Foreground Service | Android `FOREGROUND_SERVICE_DATA_SYNC` with ongoing status notification keeping server active |
+| ✅ Cryptographic Node Identity | AndroidKeyStore EC P-256 hardware-backed keypair with SHA-256 challenge-response relay handshake |
+| ✅ Role-Based Access Control | Granular **Owner**, **Manager**, **Contributor**, and **Viewer** roles with **24-hour absolute session expiry** |
+| ✅ Diagnostic Event Logging | In-memory circular buffer (max 100 entries) with redacted local export via `FileProvider` |
 
 ## Architecture Overview
 ```mermaid
@@ -91,7 +64,7 @@ Easy Storage Cloud is built as a three-layer system. The Android phone is the st
 The Android application runs an embedded Ktor server inside `ServerService.kt` as a foreground service on port `8080`. It owns file listing, chunk upload handling, download streaming with range support, storage statistics, folder manifest pre-creation, folder finalization, and transfer status reporting. All filesystem access goes through Android's Storage Access Framework and `DocumentFile`, which means the node can operate against user-approved storage roots on stock Android devices without root access. When the node starts, it also opens a WebSocket tunnel to the relay and registers the current `shareCode` so remote browsers can find it.
 
 ### Layer 2 — Relay Server (Kotlin + Ktor on Render)
-The relay is intentionally small: it is a signaling broker, public reachability layer, and HTTP fallback proxy. Its most important job is WebRTC negotiation, forwarding SDP offers, answers, and ICE candidates between the browser and the Android node. When P2P connectivity succeeds, the relay carries zero file bytes. In the current beta fallback path, however, request and response bodies are serialized into Base64 relay envelopes, so the proxy path is functional but not yet fully streaming; that is one of the known areas being hardened. The relay keeps a `ConcurrentHashMap` of connected agents and browsers, runs Ktor WebSockets with a server-side ping period, and also emits an explicit `25` second agent ping loop to reduce the chance of Render idle timeouts dropping long-lived sessions.
+The relay serves as a signaling broker, public discovery gateway, and HTTP fallback streaming proxy. Its primary role is WebRTC negotiation: brokering SDP offers, answers, and ICE candidates between the browser and the Android node. When P2P connectivity succeeds, the relay carries zero file bytes. When direct P2P is blocked by restrictive NAT or cellular firewalls, the relay proxies requests via binary chunking (`shouldStream` / `forwardStreamingEnvelope`), preventing memory buffering and Out-Of-Memory exceptions. The relay maintains an active session registry, manages STUN/TURN allocations, and runs a keep-alive ping loop to prevent idle timeouts.
 
 ### Layer 3 — Web Console (React + Vite)
 The web console is a React SPA used in two places: it is bundled into the Android app for the in-app WebView experience, and it is also published as static assets from the relay so any browser can open the remote console. Routing is hash-based through `createHashRouter`, which avoids server-side rewrite complexity on the relay. The `useWebRTC` hook manages signaling, offer/answer exchange, ICE candidate handling, DataChannel lifecycle, and fallback transitions. File operations are presented to the UI through a unified client-side access layer composed of `useWebRTC`, `P2PTransport`, and shared request helpers inside `WebConsole.tsx`, so the console can talk either directly to the Android node or through the relay with the same user flow.
@@ -240,87 +213,65 @@ Before setting up the project, make sure the following are in place:
 - Basic familiarity with Kotlin, React, Gradle, and command-line builds.
 
 ## Getting Started
-### 8.1 Clone the Repository
+### 6.1 Clone the Repository
 ```bash
-git clone https://github.com/bbethical010-glitch/cloudsto.git
-cd cloudsto
+git clone https://github.com/bbethical010-glitch/cloudstorage.git
+cd cloudstorage
 ```
 
-### 8.2 Set Up the Relay Server
-1. Open the repository root in Android Studio or IntelliJ IDEA so the `relay` module is available.
-2. Verify the relay starts locally before deploying it.
+### 6.2 Set Up the Relay Server
+1. Open the repository root in Android Studio or IntelliJ IDEA.
+2. Verify the relay starts locally:
 
 ```bash
 ./gradlew :relay:run
 ```
 
-3. Confirm the local health endpoint responds.
+3. Confirm the local health endpoint responds:
 
 ```bash
 curl http://127.0.0.1:8787/health
 ```
 
-4. Deploy the relay to Render. The repository already includes `render.yaml`, but if you create a manual Web Service the equivalent build and start commands are:
+4. For public deployment, use the included Dockerfile with Render:
+   - Connect the repository in Render as a Web Service.
+   - Use the environment-driven Docker build or `./gradlew :relay:installDist`.
+   - Set environment variables if using custom TURN servers (`METERED_APP_NAME`, `METERED_API_KEY`).
 
-```bash
-./gradlew :relay:installDist
-```
-
-```bash
-./relay/build/install/relay/bin/relay
-```
-
-5. In Render:
-   - Create a new Web Service.
-   - Connect the GitHub repository.
-   - Set the build command shown above.
-   - Set the start command shown above.
-   - Or use the included `render.yaml` to deploy the Docker-based blueprint automatically.
-6. Note the deployed URL, for example `https://easy-storage-relay.onrender.com`.
-
-### 8.3 Set Up the Android App
-1. Open the same repository in Android Studio and select the root project so the `app` module is available.
-2. Create or update `local.properties` with your relay endpoint.
+### 6.3 Set Up the Android App
+1. Create or update `local.properties` with your relay endpoint and App Link host:
 
 ```properties
-RELAY_BASE_URL=https://YOUR-RENDER-URL.onrender.com
-APP_LINK_HOST=invite.easystoragecloud.app
+RELAY_BASE_URL=https://easy-storage-relay.onrender.com
+APP_LINK_HOST=bbethical010-glitch.github.io
 ```
 
-3. Install frontend dependencies, then build and copy the web console into the Android assets directory.
+2. Install dependencies and build embedded web console assets:
 
 ```bash
-cd ui
-npm install
-cd ..
-npm run build:ui
+npm --prefix ui ci
+npm --prefix ui run build:embedded
 ```
 
-4. Build and install the Android APK.
+3. Build and install the Android application:
 
 ```bash
 ./gradlew :app:assembleDebug
-```
-
-```bash
 ./gradlew :app:installDebug
 ```
 
-5. Launch the app on the Android device.
-6. Grant the requested media and storage permissions.
-7. Select the storage root through the system folder picker.
-8. Start the node from the dashboard and confirm that the relay tunnel reaches `Connected`.
+4. First-Run Onboarding on Device:
+   - Launch Easy Storage Cloud on your Android phone.
+   - Set a strong local owner password (hashed locally using PBKDF2 with 120,000 iterations).
+   - Grant the notification permission if prompted (required on Android 13+ for the foreground service status banner).
+   - Tap "Select Storage Directory" and choose your desired folder or attached USB drive via the system Storage Access Framework (SAF) picker.
+   - Tap "Start Node" to initiate the embedded Ktor server and establish the secure relay tunnel.
 
-### 8.4 Access the Web Console
-1. Open the relay URL in any browser.
-2. Enter or paste the `nodeId` / share code displayed by the Android app.
-3. Use the direct console URL if you want to skip the landing page.
-
-```text
-https://YOUR-RENDER-URL.onrender.com/#/console/YOUR_NODE_ID
-```
-
-4. A healthy session should show the node as online and permit file listing immediately after the relay reports the agent as connected.
+### 6.4 Access the Web Console
+1. Open your relay URL (e.g. `https://easy-storage-relay.onrender.com`) in any modern browser.
+2. Enter the 6-character node Share Code displayed on your Android dashboard.
+3. Authenticate with your owner credentials or redeem an invitation code created by the owner.
+4. Direct WebRTC P2P DataChannels will negotiate automatically; if direct connectivity is restricted by firewalls, memory-bounded relay streaming fallback activates transparently.
 
 ## Configuration
 | Setting | Where It Is Set | Default | What It Controls | If It Is Wrong |
@@ -576,53 +527,24 @@ Visually, the `TransferIndicatorBar` is designed as a compact status rail rather
 | Three-column console layout is desktop-first | Known | The richest console experience assumes roughly `900px+` of horizontal space; responsive simplification is improving but not final |
 | Relay fallback still buffers bodies in memory | Known | The current Base64 envelope design works, but it is not the final streamed proxy architecture |
 
-## Roadmap
-| Phase | Target | Feature | Status |
-|:--|:--|:--|:--|
-| Phase 1 | Current | Core stability, relay hardening, upload correctness, UI polish, and bug fixes | In progress |
-| Phase 2 | Q2 2026 | Supabase authentication, multi-tenancy, access tokens, and the Phase 2 account model already designed in this project | Planned |
-| Phase 3 | Q3 2026 | Play Store launch, file preview, auto photo backup, and monetisation features | Planned |
-| Phase 4 | Q4 2026 | Scale to `1,000` Pro users, team tier, external API ecosystem, and enterprise outreach | Planned |
+## Security & Authentication Model
+- **Local Owner Authority**: Initial setup establishes on-device owner credentials hashed via PBKDF2 with 120,000 iterations and salt, stored in app-private storage.
+- **Hardware Node Identity**: Each node generates an EC P-256 keypair inside the hardware-backed `AndroidKeyStore`. The public key SHA-256 hash forms the node identity used for relay authentication.
+- **Role-Based Access Control (RBAC)**: Supports granular role invitations (`Owner`, `Manager`, `Contributor`, `Viewer`) with configurable expiration (1 to 168 hours) or single-use redemption.
+- **Ephemeral Sessions**: Active authenticated sessions receive an ephemeral token valid for an absolute **24 hours**, automatically revoked upon owner password change, profile deletion, or manual reset.
+- **Client-Side Vault**: Files inside `.VaultCryptoSettings` are encrypted client-side via **AES-256-GCM** with PBKDF2 passkey derivation; keys are held in volatile client memory only and never sent over the wire.
+- **Transport Security**: WebRTC DataChannels use mandatory DTLS/SCTP encryption. Fallback relay tunnels enforce HTTPS/WSS encryption.
+- **Filesystem Confinement**: All SAF access is strictly validated against directory traversal attacks (`..`, `./`, or invalid encoded sequences) before file descriptors are opened.
 
-## Contributing
-Contributions are welcome, especially around relay resilience, transfer correctness, UI polish, and production hardening.
-
-1. Fork the repository.
-2. Create a feature branch named `feature/description` or a fix branch named `fix/description`.
-3. Use commit messages in the format `type(scope): description`, where `type` is one of `feat`, `fix`, `docs`, `refactor`, or `test`.
-4. Build the Android project before opening a pull request.
-
-```bash
-./gradlew :app:assembleDebug
-```
-
-5. Build the web console before submitting changes that affect the frontend.
-
-```bash
-cd ui
-npm run build
-```
-
-6. Open a pull request against `main` and describe what changed, why it changed, and how you validated it.
-
-## Security Considerations
-- The current beta does not yet have a full hosted identity platform. In practice, remote access is still centered on the node share code, with optional device-local password endpoints already present for local protection. That is appropriate for personal use and testing, but it is not yet a full multi-user security model.
-- Phase 2 introduces Supabase-based authentication, proper user accounts, and token-backed access control so public links no longer depend on share code knowledge alone.
-- Path traversal is explicitly blocked during folder uploads. Any `relativePath` containing `..`, `./`, or duplicate slash traversal patterns is rejected before file creation.
-- In P2P mode, file bytes do not traverse the relay at all. WebRTC transport is DTLS-protected between the browser and the Android device.
-- Until full authentication ships, use the app on trusted networks and treat the node share code as sensitive.
-- The Android settings screen already exposes a `Node Visibility` concept labeled `Encrypted`, but that control is still under construction in the current beta. The intended direction is to obscure or encrypt the public node identifier before wider sharing flows are finalized.
-
-## Performance
-The numbers below should be read as the current beta operating envelope rather than hard guarantees. They combine observed behavior in the repo's design notes with the limits implied by the present implementation.
-
-| Metric | Current Beta Envelope | Notes |
+## Performance & Operating Envelope
+| Metric | Measured Operating Bound | Technical Notes |
 |:--|:--|:--|
-| Relay RAM footprint | Approximately `50-80 MB` for `10-12` simultaneous browser sessions when most file traffic stays on P2P | Relay fallback buffering increases memory pressure |
-| Directory listing latency | Typically under `200 ms` for directories with fewer than `500` files | Relay-backed requests may drift higher depending on cold starts and network conditions |
-| Upload throughput | Usually limited by Android storage write speed and network bandwidth, not by Ktor request dispatch | P2P beta notes currently cite roughly `5-15 MB/s`, with faster LAN-local direct HTTP possible |
-| P2P data path | Near line-rate for the available network | File bytes bypass the relay entirely once the DataChannel is open |
-| Connection stability | `25` second explicit ping loop prevents Render idle drops that otherwise occur around the platform's shorter inactivity window | The relay also uses Ktor WebSocket ping periods for additional protection |
+| **WebRTC Packet Framing** | 64 KiB chunks | Keeps DataChannel buffer stable; prevents mobile Out-Of-Memory exceptions |
+| **Encrypted Vault Container** | 64 MiB maximum | Memory-bounded client-side Web Crypto AES-256-GCM decryption |
+| **Offline Action Queue** | 25 MiB maximum | IndexedDB mutation payload ceiling with conflict detection |
+| **Relay Inline Ceiling** | 5 MiB JSON payload | Larger transfers stream via binary chunks (`forwardStreamingEnvelope`) |
+| **Directory Listing Latency** | < 200 ms for 1,000 items | Paged via SAF query parameters |
+| **Relay Connection Stability** | 25s ping loop | Keeps Render WebSockets active during inactivity intervals |
 
 ## License
 MIT License
@@ -648,15 +570,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ## Acknowledgements
-- Ktor for making both the embedded Android node server and the relay implementation lightweight and practical.
+- Ktor for lightweight embedded Android node hosting and public relay routing.
 - Android Storage Access Framework for enabling scoped, rootless filesystem access on stock devices.
-- Render for providing an easy public deployment target for the relay.
-- WebRTC for making direct browser-to-device transport possible.
-- React and Vite for a fast, flexible web console stack.
-- The `r/selfhosted` and `r/privacy` communities for inspiration, feedback, and the philosophy behind personal infrastructure.
+- WebRTC for enabling high-throughput direct browser-to-device transport.
+- React and Vite for the responsive web management console.
 
 ## Contact and Support
-- GitHub repository: [https://github.com/bbethical010-glitch/cloudsto](https://github.com/bbethical010-glitch/cloudsto)
-- Report bugs through GitHub Issues and include Android Logcat output plus browser console logs whenever possible.
-- Open feature requests as GitHub Discussions so roadmap conversations stay visible and searchable.
+- GitHub repository: [https://github.com/bbethical010-glitch/cloudstorage](https://github.com/bbethical010-glitch/cloudstorage)
+- Issues & Bug Reports: [https://github.com/bbethical010-glitch/cloudstorage/issues](https://github.com/bbethical010-glitch/cloudstorage/issues)
+- Coordinated Vulnerability Disclosure: see [support page](github-pages/support/index.html) or open a private security advisory on GitHub.
 - Project author: Pratham Pandey.

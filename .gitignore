@@ -46,6 +46,9 @@ __agent__/
 .roo/
 .trae/
 .windsurf/
+.grok/
+.hermes/
+DESIGN*.md
 .github/prompts/
 .planning/
 .brain/

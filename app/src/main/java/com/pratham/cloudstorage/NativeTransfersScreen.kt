@@ -31,7 +31,7 @@ fun NativeTransfersScreen(onExit: () -> Unit) {
 @Composable
 internal fun NativeTransfersContent(snapshot: TransferSnapshot, node: String, relay: String,
     onCancel: (String) -> Unit, onClearHistory: () -> Unit) {
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var cancelId by remember { mutableStateOf<String?>(null) }
     val textColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
     LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }

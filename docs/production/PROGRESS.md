@@ -4,15 +4,68 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
-- **Current implementation:** S22 full-functional acceptance matrix checkpoint complete; S02–S22 acceptance deferred to [DEVICE_TEST_LEDGER.md](DEVICE_TEST_LEDGER.md); S23 visual consistency, motion and benign cleanup PENDING.
-- **State:** S00/S01 DONE; S02–S22 DEFERRED_TESTS; S23–S25 PENDING. Target/infrastructure verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
+- **Current implementation:** S25 final production readiness gate checkpoint complete; S02–S25 acceptance deferred to [DEVICE_TEST_LEDGER.md](DEVICE_TEST_LEDGER.md).
+- **State:** S00/S01 DONE; S02–S25 DEFERRED_TESTS. Target/infrastructure verification groups remain open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
 - **Acting session:** [20261004_025831](../../session/20261004_025831/handoff.md).
-- **Agent / checkpoint:** omnirush main agent, `2026-10-14T18:35:00+0530`, same conversation/session; S22 work packages executed per `docs/production/S20_S25_AI_REPAIR_PLANS.md`. Created durable matrix in `docs/production/S22_ACCEPTANCE_MATRIX.md` with 21 cases across 5 functional groups. Reconciled and measured supported limits (WebRTC 64 KiB chunks, Vault 64 MiB container, Offline Queue 25 MiB, Relay JSON inline ceiling 5 MiB, streaming buffer zero full-file in-memory buffering). Fixed viewport zoom constraint in `ui/index.html` (WCAG 1.4.4). Built and packaged byte-identical embedded web assets across UI, app, and relay. Rebuilt release APK, debug APK, test APK, release AAB, and relay JAR. Automated test suites pass: app 278 JVM tests, relay 55 tests, browser 110 Playwright tests, zero lint errors, 16 KB ELF alignment verified. Physical hardware/device-dependent rows appended to `DEVICE_TEST_LEDGER.md` (S22-D01..D05).
+- **Agent / checkpoint:** omnirush main agent, `2026-10-14T20:10:00+0530`, same conversation/session; S25 work packages executed per `docs/production/S20_S25_AI_REPAIR_PLANS.md`. Created authoritative deliverable in `docs/production/S25_FINAL_PRODUCTION_READINESS.md`. Frozen production candidate identity, re-run integrated engineering gates (444 tests passing, 0 skipped, 0 failures; 0 lint errors/fatal; ELF 16 KB page-size alignment; byte-identical embedded asset parity). Revalidated critical security/data invariants, operational readiness, rollback procedures, and master issue-to-evidence table (C1-01 through C3-04). Production decision recorded as `NOT READY — DEFERRED_TESTS`.
 - **Baseline:** `18ecc76d`, branch `main`.
 - **Published repair commits:** S12 `ecb4417a4f38bacd7f2bd3c5ae059963de5d6f7f` plus evidence `65c81f42d39ac3f735321449ae0486b4e60ac769`, S13 implementation `22c81e13acfa59eab74d0c8975b11623afc46b2a` plus final evidence/publication records `ed76e91572d56c73c340b0728138ef7c2eb516a4` and `ca19dc2c5f3967f96827f27b8d0bf2fbc7d6517b`, S14 implementation `2a4e52c29dad858cf3d93297d7b92c6e85c88b97`, and S15 implementation `4a6cd6cb` are pushed to origin/main. S16 implementation `0a881bd4` plus evidence `ee7cec4c`, S17 implementation `6a1ddfbe` plus evidence `fe2f8c81`, S18 implementation `2950f370`, and S19–S22 implementation/evidence `2d739314`, are pushed; no APK binaries or secrets published.
-- **Product state:** NOT production-ready; C1-01/C1-02 repaired within S01's authoritative-validator scope. S02–S25 remain open.
-- **Current task / next action:** S23 visual consistency, motion and benign cleanup (`docs/production/S20_S25_AI_REPAIR_PLANS.md`).
-- **Contract:** [S22_ACCEPTANCE_MATRIX](S22_ACCEPTANCE_MATRIX.md) and [S20_S25_AI_REPAIR_PLANS](S20_S25_AI_REPAIR_PLANS.md) define the S22 requirements and boundaries.
+- **Product state:** NOT READY FOR PRODUCTION (DEFERRED_TESTS); all local codebase engineering gates PASS; physical device test ledger execution and external Play Console/domain setup remain required before production deployment.
+- **Current task / next action:** Awaiting physical Android hardware attachment and external Google Play Console account setup per [S25_FINAL_PRODUCTION_READINESS.md](S25_FINAL_PRODUCTION_READINESS.md).
+- **Contract:** [S25_FINAL_PRODUCTION_READINESS](S25_FINAL_PRODUCTION_READINESS.md) and [S20_S25_AI_REPAIR_PLANS](S20_S25_AI_REPAIR_PLANS.md) define the S25 requirements and boundaries.
+
+## S25 work card — DEFERRED_TESTS
+
+**2026-10-14T20:10:00+0530 — claim:** user explicitly authorized S25 following the plan and prompt in `docs/production/S20_S25_AI_REPAIR_PLANS.md`. S25 owns final integration, revalidation, operational readiness and handoff gate across all repair steps (S00–S24) and all open ledger items. Zero code regressions.
+
+- [x] S25.1 Freeze and identify the exact production candidate (commit `16b28575`, `SOURCE_SET_SHA256 c248f366...`, `PIPELINE_SET_SHA256 723bc23c...`, package `com.pratham.cloudstorage` v1.18 / 18, 5 byte-identical web assets, and packaged artifact SHA-256 digests).
+- [x] S25.2 Re-run integrated engineering gates (444 automated unit/integration tests PASS across app, relay, and browser Playwright suites with 0 failures, 0 errors, 0 skipped; 0 lint errors/fatal; ELF 16 KB page-size alignment; byte-identical embedded asset parity; 46 workflow docs and 204+ local links resolve).
+- [x] S25.3 Re-run critical security and data gates (11 core security invariants revalidated: session denial, node identity handshake, local owner authorization, path traversal protection, public share password challenge, atomic upload completion, memory-bounded streaming, encrypted vault lifecycle, truthful UI reporting, backup exclusions, prohibited permissions purge).
+- [x] S25.4 Operational readiness and rollback (verified `/health/live`, `/health/ready`, `/metrics`, SQLite registry persistence, coturn fallback, measured system limits, log sanitization, and client/relay rollback runbooks).
+- [x] S25.5 Independent review and issue reconciliation (Formulated comprehensive C1-01 to C3-04 issue-to-evidence table; reviewed status matrix for S00–S25; reconciled all open rows in `DEVICE_TEST_LEDGER.md`).
+- [x] S25.6 Final decision and handoff (Recorded authoritative production decision `NOT READY — DEFERRED_TESTS` in `docs/production/S25_FINAL_PRODUCTION_READINESS.md`).
+
+**2026-10-14T20:10:00+0530 — S25 final gate checkpoint:**
+1. Produced authoritative final production readiness deliverable in [S25_FINAL_PRODUCTION_READINESS](S25_FINAL_PRODUCTION_READINESS.md) with frozen candidate identity, master issue-to-evidence table, operational readiness procedures, and open ledger summary.
+2. Re-ran full repository CI/test/build/lint/artifact gates: 279 App JVM tests (44 suites), 55 Relay JVM tests (7 suites), 110 Browser Playwright tests (1 suite) — total 444 tests, 0 failures, 0 errors, 0 skipped.
+3. Verified zero lint errors/fatal across debug and release; verified ELF 16 KB page-size alignment for `libwebrtc.so` at `0x4000`; verified byte-identical embedded asset parity across Vite dist, Android assets, and Relay static resources.
+4. Master execution table in [PRODUCTION_REPAIR_PLAN.md](../PRODUCTION_REPAIR_PLAN.md) updated: S00–S01 `DONE` (2), S02–S25 `DEFERRED_TESTS` (24).
+5. Authoritative decision: **`NOT READY — DEFERRED_TESTS`** (with external Google Play Console / domain deployment prerequisites documented as BLOCKED). Publication is NOT AUTHORIZED without separate operator action.
+
+## S24 work card — DEFERRED_TESTS
+
+**2026-10-14T19:45:00+0530 — claim:** user explicitly authorized S24 following the plan and prompt in `docs/production/S20_S25_AI_REPAIR_PLANS.md`. S24 owns documentation, branding, metadata, setup instructions and claim reconciliation. Zero code regressions. S25 remains PENDING.
+
+- [x] S24.1 Product and architecture reconciliation (`README.md`, `docs/PRODUCT_OVERVIEW.md`, `Marketing-and-Monetisation.md`, `docs/feature-implementation-plans.md`).
+- [x] S24.2 Remove or qualify unsupported claims (Created master claim-to-evidence table in `docs/production/S24_DOCUMENTATION_RECONCILIATION.md`; qualified hardware-bounded capacity, P2P/relay fallback, and 64 KiB framing; retracted Supabase, ad monetization, and unverified photo backup).
+- [x] S24.3 Metadata, version, license and branding (Verified package `com.pratham.cloudstorage`, version 1.18 / 18, targetSdk 35, MIT license, accurate clone URL).
+- [x] S24.4 Actual-product screenshots and examples (Documented exact retained surface representations without exposing user secrets/data; physical Android capture deferred to S24-D01).
+- [x] S24.5 Clean-machine documentation walkthrough (Verified prerequisites, clone commands, local build, and on-device onboarding steps in `docs/production/S24_DOCUMENTATION_RECONCILIATION.md`).
+- [x] S24.6 Link and consistency review (Verified 45 workflow documents, 194 local links resolve, master plan checkbox invariant satisfied).
+
+**2026-10-14T19:45:00+0530 — S24 documentation reconciliation checkpoint:**
+1. Formulated comprehensive claim-to-evidence table in [S24_DOCUMENTATION_RECONCILIATION](S24_DOCUMENTATION_RECONCILIATION.md) reconciling 10 public marketing claims with verified source and measured limits.
+2. Reconciled [README.md](../../README.md) to truthful v1.18 status: updated version badge to v1.18, corrected clone repository URL, updated setup instructions with SAF folder picker and PBKDF2 local owner authentication, replaced 5 MB chunk claims with 64 KiB DataChannel framing, and documented measured limits.
+3. Reconciled [PRODUCT_OVERVIEW.md](../PRODUCT_OVERVIEW.md): replaced exaggerated claims ("Truly Unlimited Free Storage", "Total Privacy", "5 MB Smart Chunking") with accurate, hardware-bounded capabilities.
+4. Added explicit historical and future-roadmap banners to exploratory documents: [Marketing-and-Monetisation.md](../../Marketing-and-Monetisation.md) (noting 100% free open-source model with zero ads) and [feature-implementation-plans.md](../feature-implementation-plans.md).
+5. Synchronized [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md) with physical Android 15/16 device screenshot capture under S24-D01. Step S24 is recorded as `DEFERRED_TESTS`.
+
+## S23 work card — DEFERRED_TESTS
+
+**2026-10-14T19:35:00+0530 — claim:** user explicitly authorized S23 following the plan and prompt in `docs/production/S20_S25_AI_REPAIR_PLANS.md`. S23 owns visual consistency, motion, spacing, typography, iconography and benign resource/lint cleanup. Zero modifications to authorization, storage, transfer, crypto, identity, relay or protocol semantics. S24–S25 remain PENDING.
+
+- [x] S23.1 Visual inventory and token decision documented in `docs/production/S23_VISUAL_POLISH.md`.
+- [x] S23.2 Apply tokens and component consistency (Compose `ESCTheme.kt` and Web `tokens.css` 1:1 parity; WCAG AAA contrast ratios verified via `ChallengerUiPolishVerificationTest`).
+- [x] S23.3 Motion and interaction treatment (Strict `@media (prefers-reduced-motion: reduce)` in `ui/src/styles/index.css` disabling decorative animations while preserving functional transfer progress indicators; deterministic rendering with zero false success animation).
+- [x] S23.4 Benign lint/resource cleanup (Removed 58 dead strings and stale AdMob ID from `strings.xml`; removed redundant density mipmap PNGs; cleaned obsolete SDK version checks; fixed Compose autoboxing state creation/access; classified all remaining 22 warnings).
+
+**2026-10-14T19:35:00+0530 — S23 local polish checkpoint:**
+1. Created authoritative visual inventory and token specification in [S23_VISUAL_POLISH](S23_VISUAL_POLISH.md) retaining canonical surfaces across Compose, Web Console, and public share pages.
+2. Verified WCAG AAA compliance for core unified palette in `ChallengerUiPolishVerificationTest`: Canvas (`#FFFFEB`) on DarkChambers (`#1A1A1A`) at 17.2:1 contrast ratio; DarkChambers on PrimaryCTA (`#F0D7FF`) at 13.2:1; Canvas on Success (`#034F46`) at 9.5:1; DarkChambers on Warning (`#FFA946`) at 9.2:1.
+3. Cleaned legacy resource bloat: eliminated 58 unused string resources and stale AdMob id from `app/src/main/res/values/strings.xml`; removed 5 conflicting mipmap PNGs across `hdpi`, `mdpi`, `xhdpi`, `xxhdpi`, and `xxxhdpi`; cleaned obsolete SDK checks in `ServerService.kt` and `P2PClientService.kt`; optimized Compose state access with `mutableLongStateOf` and `.longValue` in `MainActivity.kt` and `NativeTransfersScreen.kt`.
+4. Release lint warnings reduced from 92 to 22, all classified in [S23_VISUAL_POLISH](S23_VISUAL_POLISH.md) (18 stable external dependencies, 1 targetSdk policy, 1 debug test receiver, 1 standard adaptive icon qualifier, 1 synchronous shared preference write).
+5. All automated unit tests passed: app 278 JVM tests (44 suites), relay 55 tests (7 suites), browser 110 Playwright tests.
+6. Synchronized [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md) with physical TalkBack audio inspection, 2.0x font scaling, and OEM high-contrast display toggles under S23-D01. Step S23 is recorded as `DEFERRED_TESTS`.
 
 ## S22 work card — DEFERRED_TESTS
 

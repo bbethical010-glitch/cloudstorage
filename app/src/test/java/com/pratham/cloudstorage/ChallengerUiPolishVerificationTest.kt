@@ -80,4 +80,34 @@ class ChallengerUiPolishVerificationTest {
         println("CharcoalInk text on SkyCrayon button contrast: $charcoalOnSkyContrast")
         assertTrue("CharcoalInk text on SkyCrayon CTA button contrast ratio should exceed 4.5 (WCAG AA)", charcoalOnSkyContrast >= 4.5)
     }
+
+    @Test
+    fun testESCDesignSystemContrastRatios() {
+        // ESC Theme unified tokens:
+        // Canvas: #FFFFEB (255, 255, 235)
+        // DarkChambers: #1A1A1A (26, 26, 26)
+        // PrimaryCTA: #F0D7FF (240, 215, 255)
+        // Success: #034F46 (3, 79, 70)
+        // Warning: #FFA946 (255, 169, 70)
+
+        // 1. DarkChambers on Canvas (Body / Heading text on Cream background)
+        val textOnCanvas = getContrastRatio(255, 255, 235, 26, 26, 26)
+        println("ESC DarkChambers on Canvas contrast: $textOnCanvas")
+        assertTrue("DarkChambers on Canvas contrast ratio must exceed 7.0 (WCAG AAA)", textOnCanvas >= 7.0)
+
+        // 2. DarkChambers on PrimaryCTA (Button text on Soft Lavender)
+        val textOnPrimaryCta = getContrastRatio(240, 215, 255, 26, 26, 26)
+        println("ESC DarkChambers on PrimaryCTA contrast: $textOnPrimaryCta")
+        assertTrue("DarkChambers on PrimaryCTA contrast ratio must exceed 7.0 (WCAG AAA)", textOnPrimaryCta >= 7.0)
+
+        // 3. Canvas on Success (Status badge text on Deep Pine Teal)
+        val canvasOnSuccess = getContrastRatio(255, 255, 235, 3, 79, 70)
+        println("ESC Canvas on Success contrast: $canvasOnSuccess")
+        assertTrue("Canvas on Success contrast ratio must exceed 7.0 (WCAG AAA)", canvasOnSuccess >= 7.0)
+
+        // 4. DarkChambers on Warning (Alert text on Amber)
+        val textOnWarning = getContrastRatio(255, 169, 70, 26, 26, 26)
+        println("ESC DarkChambers on Warning contrast: $textOnWarning")
+        assertTrue("DarkChambers on Warning contrast ratio must exceed 7.0 (WCAG AAA)", textOnWarning >= 7.0)
+    }
 }

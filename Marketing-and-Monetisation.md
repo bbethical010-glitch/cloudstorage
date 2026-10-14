@@ -1,4 +1,6 @@
-# Easy Storage Cloud — Marketing & Monetisation Strategy
+# ARCHIVED — Historical Marketing & Monetisation Strategy Exploration
+
+> **Historical document:** This document records exploratory monetization, pricing, and marketing concepts considered during early prototyping. The current production release (v1.18) is a **100% free, open-source peer-to-peer personal cloud tool** with **zero ads, zero subscriptions, zero in-app purchases, and no commercial data collection**. AdMob dependencies were completely purged in S20. For current production architecture and limits, see [PRODUCTION_REPAIR_PLAN.md](docs/PRODUCTION_REPAIR_PLAN.md) and [docs/production/S24_DOCUMENTATION_RECONCILIATION.md](docs/production/S24_DOCUMENTATION_RECONCILIATION.md).
 
 ## The one-line pitch
 

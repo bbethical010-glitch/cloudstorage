@@ -462,3 +462,39 @@ Acceptance matrix and measured limits: [S22 acceptance matrix](S22_ACCEPTANCE_MA
 1. Set Android system font size to 200% (2.0x); verify all Compose controls reflow legibly.
 2. Enable TalkBack screen reader; navigate through onboarding, dashboard, files list, and settings.
 3. Verify all buttons, statuses, and modals have accurate spoken content descriptions and logical focus order.
+
+## S23 — ornamental finish and visual/accessibility polish acceptance
+
+Visual audit and unified design tokens: [S23 visual polish](S23_VISUAL_POLISH.md). S23 is **DEFERRED_TESTS** because physical TalkBack hardware audio traversal, OEM system dark-theme toggles, and OS-level accessibility display magnification (<360dp narrow viewport) require connected physical hardware.
+
+| Check | ID | Required verification | Status |
+| --- | --- | --- | --- |
+| [ ] | S23-D01 | Physical TalkBack navigation, screen-reader announcements, 2.0x font scaling, and OEM high-contrast / reduced-motion OS toggles | DEFERRED_TESTS |
+
+### S23-D01 — Physical TalkBack and OS accessibility inspection
+
+1. Enable TalkBack on physical Android 15/16 device.
+2. Verify spoken content descriptions and accessibility traversal order on `TouchFirstDashboard`, `NativeFilesScreen`, and `NativeTransfersScreen`.
+3. Toggle OS "Remove animations" / "Reduced motion" in Android Accessibility settings; confirm Compose animations and web browser console disable decorative transitions while preserving functional progress indicators.
+4. Toggle Android system high-contrast text and dark/light themes; confirm text remains fully legible with contrast ratios exceeding WCAG AAA (≥ 7.0:1).
+5. Inspect narrow viewport (<360dp width) with display zoom set to maximum; ensure no primary CTA or status indicator is clipped or inaccessible.
+
+## S24 — documentation, branding and actual-product screenshot acceptance
+
+Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentation reconciliation](S24_DOCUMENTATION_RECONCILIATION.md). S24 is **DEFERRED_TESTS** because physical device release screenshot capture across Android 15/16 OEM display environments requires connected physical hardware.
+
+| Check | ID | Required verification | Status |
+| --- | --- | --- | --- |
+| [ ] | S24-D01 | Physical device release screenshot capture across canonical Compose and Web Console surfaces without exposing secrets/user data | DEFERRED_TESTS |
+
+### S24-D01 — Physical device release screenshot capture
+
+1. Deploy signed release APK on physical Android 15/16 phone.
+2. Capture high-resolution screenshots of canonical retained screens using clean, disposable test storage:
+   - `TouchFirstDashboard`: Server running state, connection card (Direct P2P vs Relay fallback), and node health telemetry.
+   - `NativeFilesScreen`: SAF file tree, breadcrumb navigation, and selection bar.
+   - `NativeTransfersScreen`: Active upload/download progress bar and speed stats.
+   - `EncryptedVault`: Passphrase entry sheet and unlocked vault explorer.
+   - `WebConsole`: Desktop and mobile browser views with active node status.
+3. Inspect captured screenshots to ensure zero exposure of private credentials, personal filenames, auth tokens, or mock states.
+

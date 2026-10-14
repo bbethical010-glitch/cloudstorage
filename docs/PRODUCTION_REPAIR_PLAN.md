@@ -139,9 +139,9 @@ Work here starts only after Categories 1 and 2 have met their acceptance gates. 
 | [ ] | S20 | 2 | Complete permissions/privacy/SDK behavior and signed artifact readiness | DEFERRED_TESTS |
 | [ ] | S21 | 2 | Complete store/reviewer/domain/account prerequisites | DEFERRED_TESTS |
 | [ ] | S22 | 2 | Pass complete device/browser/network/accessibility acceptance | DEFERRED_TESTS |
-| [ ] | S23 | 3 | Finish visual consistency, motion and benign resource/lint cleanup | PENDING |
-| [ ] | S24 | 3 | Reconcile documentation, branding, metadata and actual-product screenshots | PENDING |
-| [ ] | S25 | Final gate | Revalidate the exact production artifact and operational handoff | PENDING |
+| [ ] | S23 | 3 | Finish visual consistency, motion and benign resource/lint cleanup | DEFERRED_TESTS |
+| [ ] | S24 | 3 | Reconcile documentation, branding, metadata and actual-product screenshots | DEFERRED_TESTS |
+| [ ] | S25 | Final gate | Revalidate the exact production artifact and operational handoff | DEFERRED_TESTS |
 
 Setup/final gate are workflow boundaries, not additional issue categories.
 

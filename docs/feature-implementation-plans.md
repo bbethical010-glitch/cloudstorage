@@ -1,5 +1,7 @@
 # Feature Implementation Plans — Easy Storage Cloud
 
+> **Future Roadmap & Design Exploration:** This document records speculative implementation plans and architectural proposals for potential post-v1.18 enhancements (e.g. background sync workers, media preview players, resumable chunk manifests). For the authoritative production implementation and measured limits, see [PRODUCTION_REPAIR_PLAN.md](PRODUCTION_REPAIR_PLAN.md) and [production/S24_DOCUMENTATION_RECONCILIATION.md](production/S24_DOCUMENTATION_RECONCILIATION.md).
+
 This document contains detailed implementation plans for feature ideas applicable to both the web console (ui/) and the Android app (app/). Each feature includes scope, backend/APIs, UI changes, tests, risks & mitigations, and difficulty/time estimates. A difficulty legend and sequencing recommendations are included.
 
 ---

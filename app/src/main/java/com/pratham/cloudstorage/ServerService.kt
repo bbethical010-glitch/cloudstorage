@@ -505,15 +505,13 @@ class ServerService : Service() {
     }
 
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Node Status",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.createNotificationChannel(channel)
-        }
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "Node Status",
+            NotificationManager.IMPORTANCE_LOW
+        )
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(channel)
     }
 
     private fun startKtorServer(rootUri: Uri, ownerGeneration: String, onStarted: () -> Unit) {
@@ -1129,19 +1127,17 @@ class ServerService : Service() {
                                         val storageManager = getSystemService(Context.STORAGE_SERVICE) as android.os.storage.StorageManager
 
                                         var targetDir: java.io.File? = null
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                                            for (volume in storageManager.storageVolumes) {
-                                                val volUuid = volume.uuid
-                                                if (volUuid != null && volUuid.equals(uuidStr, ignoreCase = true)) {
-                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                                        targetDir = volume.directory
-                                                        break
-                                                    }
-                                                } else if (volUuid == null && uuidStr.equals("primary", ignoreCase = true)) {
-                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                                        targetDir = volume.directory
-                                                        break
-                                                    }
+                                        for (volume in storageManager.storageVolumes) {
+                                            val volUuid = volume.uuid
+                                            if (volUuid != null && volUuid.equals(uuidStr, ignoreCase = true)) {
+                                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                                    targetDir = volume.directory
+                                                    break
+                                                }
+                                            } else if (volUuid == null && uuidStr.equals("primary", ignoreCase = true)) {
+                                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                                    targetDir = volume.directory
+                                                    break
                                                 }
                                             }
                                         }
@@ -1759,21 +1755,15 @@ class ServerService : Service() {
                                     if (action == "move") call.requireCurrentStorage(CanonicalStoragePath.parse(destPath).child(name).relative)
 
                                     if (action == "delete" && finalTrashDir != null) {
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                                            try {
-                                                android.provider.DocumentsContract.moveDocument(contentResolver, targetFile.uri, targetDir.uri, finalTrashDir.uri)
-                                            } catch (e: Exception) {
-                                                targetFile.renameTo(".trash_$name")
-                                            }
-                                        } else {
+                                        try {
+                                            android.provider.DocumentsContract.moveDocument(contentResolver, targetFile.uri, targetDir.uri, finalTrashDir.uri)
+                                        } catch (e: Exception) {
                                             targetFile.renameTo(".trash_$name")
                                         }
                                     } else if (action == "move" && destDir != null) {
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                                            try {
-                                                android.provider.DocumentsContract.moveDocument(contentResolver, targetFile.uri, targetDir.uri, destDir.uri)
-                                            } catch (e: Exception) {}
-                                        }
+                                        try {
+                                            android.provider.DocumentsContract.moveDocument(contentResolver, targetFile.uri, targetDir.uri, destDir.uri)
+                                        } catch (e: Exception) {}
                                     }
                                 }
                                 emitActivity("bulk_$action", "${items.length()} items", bulkActor)
@@ -2682,7 +2672,7 @@ class ServerService : Service() {
                                 return@get call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PERMISSION_DENIED"))
                             }
                             val csv = AuditLogger.exportCsv()
-                            val date = java.text.SimpleDateFormat("yyyy-MM-dd").format(java.util.Date())
+                            val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
                             call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=audit-log-$date.csv")
                             call.respondText(csv, ContentType.Text.CSV)
                         }
@@ -3364,9 +3354,9 @@ class ServerService : Service() {
 
     private fun formatBytes(bytes: Long): String {
         return when {
-            bytes >= 1_073_741_824L -> String.format("%.1f GB", bytes / 1_073_741_824.0)
-            bytes >= 1_048_576L -> String.format("%.1f MB", bytes / 1_048_576.0)
-            bytes >= 1_024L -> String.format("%.1f KB", bytes / 1_024.0)
+            bytes >= 1_073_741_824L -> String.format(java.util.Locale.ROOT, "%.1f GB", bytes / 1_073_741_824.0)
+            bytes >= 1_048_576L -> String.format(java.util.Locale.ROOT, "%.1f MB", bytes / 1_048_576.0)
+            bytes >= 1_024L -> String.format(java.util.Locale.ROOT, "%.1f KB", bytes / 1_024.0)
             else -> "$bytes B"
         }
     }
@@ -3418,16 +3408,12 @@ class ServerService : Service() {
 
         return try {
             val storageManager = getSystemService(Context.STORAGE_SERVICE) as android.os.storage.StorageManager
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                storageManager.storageVolumes.firstNotNullOfOrNull { volume ->
-                    if (volume.uuid.equals(volumeId, ignoreCase = true) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        volume.directory
-                    } else {
-                        null
-                    }
+            storageManager.storageVolumes.firstNotNullOfOrNull { volume ->
+                if (volume.uuid.equals(volumeId, ignoreCase = true) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    volume.directory
+                } else {
+                    null
                 }
-            } else {
-                null
             }
         } catch (e: Exception) {
             android.util.Log.w("UploadChunk", "Unable to resolve storage volume root for $volumeId", e)
