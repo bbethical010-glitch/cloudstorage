@@ -4,6 +4,8 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -220,37 +222,51 @@ private fun TouchBottomBar(
     activeTab: TouchTab,
     onTabChange: (TouchTab) -> Unit,
 ) {
-    NavigationBar(
-        containerColor = ESCColors.Canvas,
-        contentColor = ESCColors.DarkChambers,
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .border(BorderStroke(2.dp, ESCColors.DarkChambers))
+            .border(BorderStroke(0.75.dp, ESCColors.AppleGlassBorder)),
+        color = ESCColors.AppleGlassSurface.copy(alpha = 0.94f),
+        tonalElevation = 8.dp
     ) {
-        val items = listOf(
-            TouchTab.Home to Icons.Filled.Home,
-            TouchTab.Files to Icons.Filled.Folder,
-            TouchTab.Transfers to Icons.Filled.Send,
-            TouchTab.Remote to Icons.Filled.Cloud,
-            TouchTab.Shared to Icons.Filled.Share,
-            TouchTab.Settings to Icons.Filled.Settings
-        )
-
-        items.forEach { (tab, icon) ->
-            NavigationBarItem(
-                selected = activeTab == tab,
-                onClick = { onTabChange(tab) },
-                alwaysShowLabel = true,
-                icon = { androidx.compose.material3.Icon(icon, contentDescription = tab.label) },
-                label = { Text(tab.label) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = ESCColors.DarkChambers,
-                    selectedTextColor = ESCColors.DarkChambers,
-                    unselectedIconColor = ESCColors.DarkChambers.copy(alpha = 0.72f),
-                    unselectedTextColor = ESCColors.DarkChambers.copy(alpha = 0.72f),
-                    indicatorColor = ESCColors.PrimaryCTA
-                )
+        NavigationBar(
+            containerColor = Color.Transparent,
+            contentColor = Color.White,
+            modifier = Modifier.fillMaxWidth(),
+            tonalElevation = 0.dp
+        ) {
+            val items = listOf(
+                TouchTab.Home to Icons.Filled.Home,
+                TouchTab.Files to Icons.Filled.Folder,
+                TouchTab.Transfers to Icons.Filled.Send,
+                TouchTab.Remote to Icons.Filled.Cloud,
+                TouchTab.Shared to Icons.Filled.Share,
+                TouchTab.Settings to Icons.Filled.Settings
             )
+
+            items.forEach { (tab, icon) ->
+                val selected = activeTab == tab
+                NavigationBarItem(
+                    selected = selected,
+                    onClick = { onTabChange(tab) },
+                    alwaysShowLabel = true,
+                    icon = { androidx.compose.material3.Icon(icon, contentDescription = tab.label) },
+                    label = {
+                        Text(
+                            tab.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color.White,
+                        selectedTextColor = Color.White,
+                        unselectedIconColor = ESCColors.AppleTextSecondary,
+                        unselectedTextColor = ESCColors.AppleTextSecondary,
+                        indicatorColor = ESCColors.AppleSystemBlue
+                    )
+                )
+            }
         }
     }
 }
@@ -370,12 +386,12 @@ private fun HomeScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         recentEvents.take(4).forEach { event ->
                             TouchCard(
-                                background = ESCColors.PrimaryCTA.copy(alpha = 0.45f),
-                                shape = RoundedCornerShape(24.dp)
+                                background = ESCColors.AppleGlassCard,
+                                shape = RoundedCornerShape(16.dp)
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(event.action.name.replace("_", " "), style = MaterialTheme.typography.titleMedium)
-                                    Text(event.path.takeLast(36), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(event.action.name.replace("_", " "), style = MaterialTheme.typography.titleMedium, color = Color.White)
+                                    Text(event.path.takeLast(36), maxLines = 1, overflow = TextOverflow.Ellipsis, color = ESCColors.AppleTextSecondary)
                                 }
                             }
                         }
@@ -415,9 +431,9 @@ private fun RemoteAccessScreen(
                 StatePill(
                     label = snapshot.status.name,
                     accent = when (snapshot.status) {
-                        RemoteConnectionStatus.CONNECTED -> ESCColors.PrimaryCTA
-                        RemoteConnectionStatus.ERROR -> MaterialTheme.colorScheme.errorContainer
-                        else -> ESCColors.Canvas
+                        RemoteConnectionStatus.CONNECTED -> ESCColors.AppleSystemGreen
+                        RemoteConnectionStatus.ERROR -> ESCColors.AppleSystemRed
+                        else -> ESCColors.AppleSystemIndigo
                     }
                 )
                 if (!snapshot.error.isNullOrBlank()) {
@@ -624,148 +640,121 @@ private fun BonfireStartButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val transition = androidx.compose.animation.core.updateTransition(targetState = isRunning, label = "bonfire_state")
-    val borderGlow by transition.animateFloat(label = "borderGlow") { if (it) 1f else 0f }
-    val fillLift by animateFloatAsState(targetValue = if (isRunning) 1f else 0f, label = "fillLift")
-    val infinite = rememberInfiniteTransition(label = "ember_loop")
-    val emberPhase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (Math.PI * 2).toFloat(),
-        animationSpec = infiniteRepeatable(tween(2600)),
-        label = "emberPhase"
+    val infiniteTransition = rememberInfiniteTransition(label = "pulse_loop")
+    val pulseAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.85f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseAlpha"
+    )
+    val pulseScale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseScale"
     )
 
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(22.dp)
+    val containerBrush = when {
+        isRunning -> Brush.horizontalGradient(
+            colors = listOf(
+                Color(0xFF0F5B38),
+                Color(0xFF137A4B),
+                Color(0xFF0D6E5A)
+            )
+        )
+        enabled -> Brush.horizontalGradient(
+            colors = listOf(
+                ESCColors.AppleSystemBlue,
+                Color(0xFF0066CC),
+                ESCColors.AppleSystemIndigo
+            )
+        )
+        else -> Brush.horizontalGradient(
+            colors = listOf(
+                Color(0x22FFFFFF),
+                Color(0x14FFFFFF)
+            )
+        )
+    }
+
+    val borderColor = when {
+        isRunning -> ESCColors.AppleSystemGreen.copy(alpha = 0.6f * pulseAlpha + 0.2f)
+        enabled -> ESCColors.AppleSystemBlue.copy(alpha = 0.5f)
+        else -> ESCColors.AppleGlassBorder
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(176.dp)
+            .height(116.dp)
             .clip(shape)
-            .pointerInput(enabled, isRunning) {
-                detectTapGestures(onTap = { if (enabled) onClick() })
-            }
-            .border(BorderStroke(2.dp, ESCColors.DarkChambers), shape)
+            .background(containerBrush)
+            .border(BorderStroke(1.5.dp, borderColor), shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        contentAlignment = Alignment.CenterStart
     ) {
-        Canvas(
-            modifier = Modifier.fillMaxSize()
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            val inset = 12.dp.toPx()
-            val buttonHeight = 112.dp.toPx()
-            val top = (size.height - buttonHeight) / 2f
-            val left = inset
-            val right = size.width - inset
-            val bottom = top + buttonHeight
-            val radius = 12.dp.toPx()
-            val ember = Color(0xFFFFA946)
-            val emberBright = Color(0xFFFFD89B)
-            val smoke = Color(0xFFF0D7FF)
-            val buttonFill = if (isRunning) {
-                Brush.linearGradient(
-                    listOf(
-                        ESCColors.PrimaryCTA.copy(alpha = 0.96f),
-                        ESCColors.Canvas,
-                        Color(0xFFFFE0B8)
-                    )
-                )
-            } else {
-                Brush.linearGradient(listOf(ESCColors.PrimaryCTA, ESCColors.PrimaryCTA))
-            }
-
-            if (isRunning) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(ember.copy(alpha = 0.34f * borderGlow), ember.copy(alpha = 0.0f)),
-                        center = Offset(size.width / 2f, top + buttonHeight / 2f),
-                        radius = size.width * 0.58f
-                    ),
-                    radius = size.width * 0.58f,
-                    center = Offset(size.width / 2f, top + buttonHeight / 2f)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(smoke.copy(alpha = 0.16f), Color.Transparent),
-                        center = Offset(size.width / 2f, top + 6.dp.toPx()),
-                        radius = size.width * 0.42f
-                    ),
-                    radius = size.width * 0.42f,
-                    center = Offset(size.width / 2f, top + 6.dp.toPx())
-                )
-            }
-
-            drawRoundRect(
-                brush = buttonFill,
-                topLeft = Offset(left, top),
-                size = Size(right - left, buttonHeight),
-                cornerRadius = CornerRadius(radius, radius)
-            )
-
-            val borderColor = if (isRunning) emberBright.copy(alpha = 0.95f) else ESCColors.DarkChambers
-            val borderStroke = 2.dp.toPx()
-            drawRoundRect(
-                color = borderColor,
-                topLeft = Offset(left, top),
-                size = Size(right - left, buttonHeight),
-                cornerRadius = CornerRadius(radius, radius),
-                style = Stroke(width = borderStroke)
-            )
-
-            if (isRunning) {
-                val center = Offset(size.width / 2f, top + buttonHeight / 2f)
-                repeat(8) { index ->
-                    val step = index / 8f
-                    val angle = emberPhase + step * (Math.PI * 2).toFloat()
-                    val orbitX = center.x + cos(angle.toDouble()).toFloat() * (52.dp.toPx() + (index % 3) * 9.dp.toPx())
-                    val orbitY = center.y + sin((angle * 1.2f).toDouble()).toFloat() * (18.dp.toPx() + (index % 4) * 4.dp.toPx())
-                    val sparkRadius = 5.dp.toPx() + (index % 4) * 1.8f.dp.toPx()
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                emberBright.copy(alpha = 0.9f),
-                                ember.copy(alpha = 0.3f),
-                                Color.Transparent
-                            ),
-                            center = Offset(orbitX, orbitY),
-                            radius = sparkRadius * 3f
-                        ),
-                        radius = sparkRadius * 3f,
-                        center = Offset(orbitX, orbitY)
-                    )
-                    drawArc(
-                        color = ember.copy(alpha = 0.45f),
-                        startAngle = (index * 34f + emberPhase * 20f) % 360f,
-                        sweepAngle = 52f,
-                        useCenter = false,
-                        topLeft = Offset(center.x - 42.dp.toPx(), center.y - 24.dp.toPx() + index * 1.5f),
-                        size = Size(84.dp.toPx(), 48.dp.toPx()),
-                        style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White.copy(alpha = if (enabled) 0.18f else 0.08f))
+                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)), RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isRunning) {
+                    Canvas(modifier = Modifier.size(24.dp)) {
+                        drawCircle(
+                            color = Color(0xFF30D158).copy(alpha = pulseAlpha),
+                            radius = size.minDimension / 2f * pulseScale
+                        )
+                        drawCircle(
+                            color = Color.White,
+                            radius = size.minDimension / 4f
+                        )
+                    }
+                } else {
+                    androidx.compose.material3.Icon(
+                        imageVector = if (enabled) Icons.Filled.Bolt else Icons.Filled.Storage,
+                        contentDescription = null,
+                        tint = if (enabled) Color.White else ESCColors.AppleTextSecondary,
+                        modifier = Modifier.size(28.dp)
                     )
                 }
             }
 
-            val title = if (isRunning) "Node Running" else "Start Node"
-            val subtitle = if (enabled) {
-                if (isRunning) "Bonfire active" else "Tap to launch the node"
-            } else {
-                "Select storage first"
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = if (isRunning) "Node Running" else "Start Node",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (enabled || isRunning) Color.White else ESCColors.AppleTextSecondary
+                )
+                Text(
+                    text = when {
+                        !enabled -> "Select storage folder first"
+                        isRunning -> "Local server active • Serving files & relay"
+                        else -> "Tap to launch server & relay network"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (enabled || isRunning) Color.White.copy(alpha = 0.84f) else ESCColors.AppleTextTertiary
+                )
             }
-            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = ESCColors.DarkChambers.toArgb()
-                textAlign = Paint.Align.CENTER
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-                textSize = 24.sp.toPx()
-            }
-            val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = ESCColors.DarkChambers.copy(alpha = 0.78f).toArgb()
-                textAlign = Paint.Align.CENTER
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-                textSize = 14.sp.toPx()
-            }
-            val titleMetrics = titlePaint.fontMetrics
-            val subtitleMetrics = subtitlePaint.fontMetrics
-            val titleBaseline = top + 36.dp.toPx() - titleMetrics.ascent
-            val subtitleBaseline = titleBaseline + (titleMetrics.descent - titleMetrics.ascent) + 10.dp.toPx() - subtitleMetrics.ascent
-            drawContext.canvas.nativeCanvas.drawText(title, size.width / 2f, titleBaseline, titlePaint)
-            drawContext.canvas.nativeCanvas.drawText(subtitle, size.width / 2f, subtitleBaseline, subtitlePaint)
         }
     }
 }
@@ -773,35 +762,47 @@ private fun BonfireStartButton(
 @Composable
 private fun TouchCard(
     modifier: Modifier = Modifier,
-    background: Color = ESCColors.Canvas,
-    shape: RoundedCornerShape = RoundedCornerShape(32.dp),
+    background: Color = ESCColors.AppleGlassSurface,
+    shape: RoundedCornerShape = RoundedCornerShape(22.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = background),
-        border = BorderStroke(2.dp, ESCColors.DarkChambers),
+        border = BorderStroke(1.dp, ESCColors.AppleGlassBorder),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp), content = content)
+        Column(modifier = Modifier.padding(18.dp), content = content)
     }
 }
 
 @Composable
 private fun Banner(
     text: String,
-    accent: Color = ESCColors.PrimaryCTA,
+    accent: Color = ESCColors.AppleSystemBlue,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .border(BorderStroke(2.dp, ESCColors.DarkChambers), RoundedCornerShape(24.dp))
-            .background(accent.copy(alpha = 0.42f), RoundedCornerShape(24.dp))
-            .padding(12.dp),
+            .clip(RoundedCornerShape(14.dp))
+            .background(accent.copy(alpha = 0.12f))
+            .border(BorderStroke(1.dp, accent.copy(alpha = 0.32f)), RoundedCornerShape(14.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = text)
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(RoundedCornerShape(9999.dp))
+                .background(accent)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White
+        )
     }
 }
 
@@ -809,12 +810,25 @@ private fun Banner(
 private fun StatePill(label: String, accent: Color) {
     Row(
         modifier = Modifier
-            .border(BorderStroke(2.dp, ESCColors.DarkChambers), RoundedCornerShape(9999.dp))
-            .background(accent.copy(alpha = 0.36f), RoundedCornerShape(9999.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .clip(RoundedCornerShape(9999.dp))
+            .background(accent.copy(alpha = 0.14f))
+            .border(BorderStroke(1.dp, accent.copy(alpha = 0.32f)), RoundedCornerShape(9999.dp))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(RoundedCornerShape(9999.dp))
+                .background(accent)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White
+        )
     }
 }
 
@@ -826,14 +840,26 @@ private fun MetricChip(
 ) {
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = ESCColors.PrimaryCTA.copy(alpha = 0.42f)),
-        border = BorderStroke(2.dp, ESCColors.DarkChambers),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = ESCColors.AppleGlassCard),
+        border = BorderStroke(1.dp, ESCColors.AppleGlassBorder),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium)
-            Text(value, style = MaterialTheme.typography.titleMedium)
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = ESCColors.AppleTextSecondary
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = ESCColors.AppleTextPrimary
+            )
         }
     }
 }

@@ -1,13 +1,17 @@
 package com.pratham.cloudstorage
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.pratham.cloudstorage.ui.theme.ESCColors
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -46,22 +50,36 @@ internal fun NativeTransfersContent(snapshot: TransferSnapshot, node: String, re
             if (snapshot.items.isEmpty()) Text("No recorded transfers.")
         }
         items(snapshot.active + snapshot.history, key = { it.id }) { item ->
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = ESCColors.AppleGlassSurface),
+                border = BorderStroke(1.dp, ESCColors.AppleGlassBorder)
+            ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(item.filename, style = MaterialTheme.typography.titleMedium)
-                    Text("${if (item.isDownload) "Download" else "Upload"} • ${item.source.name.replace('_', ' ')}")
+                    Text(item.filename, style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    Text("${if (item.isDownload) "Download" else "Upload"} • ${item.source.name.replace('_', ' ')}", color = ESCColors.AppleTextSecondary)
                     val label = if (item.status == TransferStatus.ACTIVE && item.totalBytes >= 0 && item.bytesTransferred == item.totalBytes)
                         "Awaiting completion confirmation" else item.status.label
-                    Text(label)
-                    Text("${transferBytes(item.bytesTransferred)} / ${transferBytes(item.totalBytes)}")
+                    Text(label, color = if (item.status == TransferStatus.ACTIVE) ESCColors.AppleSystemBlue else ESCColors.AppleTextSecondary)
+                    Text("${transferBytes(item.bytesTransferred)} / ${transferBytes(item.totalBytes)}", color = ESCColors.AppleTextSecondary)
                     if (!item.status.terminal) {
-                        if (item.percent != null) LinearProgressIndicator(progress = item.percent!! / 100f, modifier = Modifier.fillMaxWidth())
-                        else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        Text("${transferBytes(item.recentSpeed(now))}/s — recent app-observed rate")
+                        if (item.percent != null) LinearProgressIndicator(
+                            progress = item.percent!! / 100f,
+                            modifier = Modifier.fillMaxWidth(),
+                            color = ESCColors.AppleSystemBlue,
+                            trackColor = Color(0x22FFFFFF)
+                        )
+                        else LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = ESCColors.AppleSystemBlue,
+                            trackColor = Color(0x22FFFFFF)
+                        )
+                        Text("${transferBytes(item.recentSpeed(now))}/s — recent app-observed rate", color = ESCColors.AppleTextTertiary)
                         if (item.canCancel && item.status != TransferStatus.CANCEL_REQUESTED) {
-                            TextButton(colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                            TextButton(colors = ButtonDefaults.textButtonColors(contentColor = ESCColors.AppleSystemRed),
                                 onClick = { cancelId = item.id }) { Text("Cancel transfer") }
-                        } else if (!item.canCancel) Text("Control this transfer from its originating client.", style = MaterialTheme.typography.bodySmall)
+                        } else if (!item.canCancel) Text("Control this transfer from its originating client.", style = MaterialTheme.typography.bodySmall, color = ESCColors.AppleTextTertiary)
                     }
                 }
             }
