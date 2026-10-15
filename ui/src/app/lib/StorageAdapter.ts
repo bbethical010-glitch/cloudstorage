@@ -57,7 +57,7 @@ export const StorageAdapter = {
       const res = await apiFetch(endpoint);
       if (!res.ok) throw new Error("Failed to fetch files");
       const data = await res.json();
-      items = Array.isArray(data) ? data : (data.items || []);
+      items = Array.isArray(data) ? data : (data.files || data.items || []);
     } else {
       const token = getAuthToken();
       const res = await consoleFetch(endpoint, {
@@ -68,7 +68,7 @@ export const StorageAdapter = {
       });
       if (!res.ok) throw new Error("Failed to fetch files");
       const data = await res.json();
-      items = Array.isArray(data) ? data : (data.items || []);
+      items = Array.isArray(data) ? data : (data.files || data.items || []);
     }
 
     const isSecureVault = path.includes("SecureVault") || endpoint.includes("SecureVault");

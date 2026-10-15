@@ -17,6 +17,15 @@ fun buildLocalAccessUrl(port: Int = DEFAULT_PORT): String {
     return "http://$LOCAL_BIND_HOST:$port"
 }
 
+fun transferBytes(bytes: Long): String = when {
+    bytes < 0 -> "unknown total"
+    bytes >= 1024L * 1024 * 1024 -> String.format(Locale.US, "%.1f GiB", bytes / (1024.0 * 1024 * 1024))
+    bytes >= 1024 * 1024 -> String.format(Locale.US, "%.1f MiB", bytes / (1024.0 * 1024))
+    bytes >= 1024 -> String.format(Locale.US, "%.1f KiB", bytes / 1024.0)
+    else -> "$bytes B"
+}
+
+
 /**
  * The embedded server is intentionally loopback-only. This legacy helper must
  * not turn host interface discovery into a false LAN advertisement.

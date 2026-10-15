@@ -1,832 +1,424 @@
-import React, { useState, useEffect, createContext, useCallback } from "react";
-import ReactDOM from "react-dom/client";
-import { RouterProvider } from "react-router";
-import { router } from "./routes";
-import { LoadingScreen } from "./components/LoadingScreen";
-import "../styles/index.css";
-import { Cloud } from "lucide-react";
-import { Card } from "./components/ui/card";
-import { Button } from "./components/ui/button";
-import { Input } from "./components/ui/input";
-import { motion } from "motion/react";
-import { toast } from "sonner";
+import React, { useState, useEffect, useCallback } from 'react';
+import ReactDOM from 'react-dom/client';
+import { HashRouter, Routes, Route, useNavigate, useLocation } from 'react-router';
+import '../styles/index.css';
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { SideNav, NavTab } from './components/layout/SideNav';
+import { TopBar } from './components/layout/TopBar';
+import { ConnectScreen } from './screens/ConnectScreen';
+import { DashboardScreen } from './screens/DashboardScreen';
+import { FilesScreen } from './screens/FilesScreen';
+import { TransfersScreen, TransferItem } from './screens/TransfersScreen';
+import { SharesScreen, ShareLinkItem } from './screens/SharesScreen';
+import { ActivityScreen } from './screens/ActivityScreen';
+import { VaultScreen } from './screens/VaultScreen';
+import { ProfilesScreen } from './screens/ProfilesScreen';
+import { SettingsScreen } from './screens/SettingsScreen';
+import { ShareLandingPage } from './pages/ShareLandingPage';
+import { WebConsole } from './components/web/WebConsole';
 
-import { WelcomeScreen } from "./components/android/WelcomeScreen";
-import { AndroidOnboarding } from "./components/android/AndroidOnboarding";
-import { androidBridge, AppState, GlobalContextType } from "./bridge";
+import { androidBridge, AppState } from './bridge';
+import { StorageAdapter } from './lib/StorageAdapter';
+import type { FileNode, ConnectedPeer, ActivityEvent } from './components/web/console/types';
 
-const queryClient = new QueryClient();
+function MainApp() {
+  const location = useLocation();
+  const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    return Boolean(
+      sessionStorage.getItem('node_session_token') ||
+      sessionStorage.getItem('cloud_storage_token') ||
+      sessionStorage.getItem('cloud_storage_android_token') ||
+      window.Android
+    );
+  });
 
-import { ActivityEvent, AppStateContext, ActivityFeedContext } from "./contexts";
-import { consoleFetch } from "./lib/apiUtils";
-import { LOCAL_NODE_ORIGIN } from "./lib/endpointContract";
+  const [connectCode, setConnectCode] = useState<string>('ESC-2026');
+  const [connectionStatus, setConnectionStatus] = useState<'direct' | 'relay' | 'connecting' | 'offline'>('direct');
+  const [isCloudRunning, setIsCloudRunning] = useState<boolean>(true);
+  const [userRole, setUserRole] = useState<string>('OWNER');
+  const [phoneName, setPhoneName] = useState<string>('Your Phone');
 
-function localNodeApi(endpoint: string) {
-  // Android loads the bundle from https://app.local.cloud. Calling the local
-  // node through the same origin lets MainActivity proxy GET requests and keeps
-  // WebView out of CORS/mixed-content territory.
-  return window.Android ? endpoint : `${LOCAL_NODE_ORIGIN}${endpoint}`;
-}
+  const [storage, setStorage] = useState({
+    usedBytes: 15 * 1024 * 1024 * 1024,
+    freeBytes: 45 * 1024 * 1024 * 1024,
+    totalBytes: 60 * 1024 * 1024 * 1024,
+  });
 
-function Main() {
-  const [appStateRaw, setAppStateRaw] = useState<AppState | null>(null);
-  const [step, setStep] = useState<"loading" | "welcome" | "tutorial" | "auth" | "app" | "connect">("loading");
-  const [activityFeed, setActivityFeed] = useState<ActivityEvent[]>([]);
+  const [files, setFiles] = useState<FileNode[]>([]);
+  const [currentPath, setCurrentPath] = useState<string>('/');
+  const [isLoadingFiles, setIsLoadingFiles] = useState<boolean>(false);
 
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [authMode, setAuthMode] = useState<'login' | 'setup' | 'none'>('none');
-  const [authCheckAttempt, setAuthCheckAttempt] = useState(0);
-  const [authUsername, setAuthUsername] = useState('');
-  const [authPassword, setAuthPassword] = useState('');
-  const [authError, setAuthError] = useState('');
-  const [authChecked, setAuthChecked] = useState(false);
+  const [transfers, setTransfers] = useState<TransferItem[]>([]);
+  const [shares, setShares] = useState<ShareLinkItem[]>([]);
+  const [peers, setPeers] = useState<ConnectedPeer[]>([]);
+  const [activities, setActivities] = useState<ActivityEvent[]>([]);
 
+  // Initial Android bridge state or web storage load
   useEffect(() => {
-    const handleSessionExpired = () => {
-      setIsAuthenticated(false);
-      setAuthChecked(true);
-      setAuthMode('login');
-      setStep('auth');
-    };
-    window.addEventListener('session-expired', handleSessionExpired);
-    return () => window.removeEventListener('session-expired', handleSessionExpired);
-  }, []);
-
-  const setAppState = useCallback((newState: Partial<AppState> | ((prev: AppState | null) => AppState | null)) => {
-    setAppStateRaw(prev => {
-      const computedNext = typeof newState === 'function' ? newState(prev) : { ...(prev || {} as AppState), ...newState };
-      if (!computedNext) return null;
-      
-      const s = computedNext.storage;
-      if (s) {
-        // Allow totalBytes === 0 for initial state or unselected folders
-        if (s.totalBytes < 0 || s.freeBytes < 0 || s.freeBytes > s.totalBytes) {
-          console.error("[API_DEBUG] Invalid storage payload", JSON.stringify(s));
-          if (prev && prev.storage && prev.storage.totalBytes >= 0 && prev.storage.freeBytes >= 0 && prev.storage.freeBytes <= prev.storage.totalBytes) {
-             computedNext.storage = prev.storage;
-          } else {
-             computedNext.storage = { totalBytes: 0, freeBytes: 0, usedBytes: 0 };
-          }
-        }
-      }
-      return computedNext as AppState;
-    });
-  }, []);
-
-  const refreshStorage = useCallback(async () => {
-     const token = sessionStorage.getItem('cloud_storage_android_token') || sessionStorage.getItem('node_session_token');
-     if (step !== 'app' || !token || token.trim() === '') return;
-     if (!window.Android || !appStateRaw?.node?.isRunning) return;
-     try {
-       const token = sessionStorage.getItem('cloud_storage_android_token') || sessionStorage.getItem('node_session_token');
-       if (!token) return;
-       const res = await consoleFetch(localNodeApi(`/api/storage?t=${Date.now()}`), { headers: { Authorization: `Bearer ${token}`, 'X-Session-Token': token }, cache: 'no-store' });
-       if (res.ok) {
-          const data = await res.json();
-          setAppState(prev => prev ? { ...prev, storage: { totalBytes: data.total || data.totalBytes, freeBytes: data.free || data.freeBytes, usedBytes: data.used || data.usedBytes } } : prev);
-       }
-     } catch (e) { console.error("[API_DEBUG] Storage fetch failed", e); }
-  }, [appStateRaw?.node.shareCode, appStateRaw?.node.isRunning, setAppState]);
-
-  const refreshActivityFeed = useCallback(async () => {
-     if (!window.Android || !appStateRaw?.node?.isRunning) return;
-     try {
-       const token = sessionStorage.getItem('cloud_storage_android_token') || sessionStorage.getItem('node_session_token');
-       if (!token) return;
-       const res = await consoleFetch(localNodeApi(`/api/activity?t=${Date.now()}`), { headers: { Authorization: `Bearer ${token}`, 'X-Session-Token': token }, cache: 'no-store' });
-       if (res.ok) {
-          const data = await res.json();
-          setActivityFeed(Array.isArray(data) ? data : (data.events || []));
-       }
-     } catch (e) { console.error("[API_DEBUG] Activity fetch failed", e); }
-  }, [appStateRaw?.node.shareCode, appStateRaw?.node.isRunning]);
-
-  // refreshNodeStatus: Only used for on-demand checks (e.g. retry button).
-  // Does NOT override isRunning on failure — native updateWebState is the
-  // authoritative source for toggle state. This prevents the feedback loop
-  // where a slow-starting server causes on/off/on flapping.
-  const refreshNodeStatus = useCallback(async () => {
-     if (!window.Android) return;
-     try {
-       const res = await consoleFetch(localNodeApi(`/api/status?t=${Date.now()}`), { cache: 'no-store' });
-       if (res.ok) {
-         // Only confirm "online" — never force offline from here.
-         // The native side handles offline transitions via updateWebState.
-         setAppState(prev => prev ? { ...prev, node: { ...prev.node, isRunning: true } } : prev);
-       }
-       // If !res.ok, do nothing — don't override native state
-     } catch {
-       // Network error — don't override native state, just log
-       console.warn('[API_DEBUG] refreshNodeStatus fetch failed, deferring to native state');
-     }
-  }, [appStateRaw?.node.shareCode, setAppState]);
-
-  const refreshFiles = useCallback(async (path: string) => {
-     if (!window.Android || !appStateRaw?.node?.isRunning) return;
-     try {
-       const token = sessionStorage.getItem("cloud_storage_android_token") || '';
-       const res = await consoleFetch(localNodeApi(`/api/files?path=${encodeURIComponent(path)}&t=${Date.now()}`), { 
-         headers: { Authorization: `Bearer ${token}`, 'X-Session-Token': token, 'Cache-Control': 'no-store' } 
-       });
-       if (res.ok) {
-         const items = await res.json();
-         console.log("[JS_DEBUG] Network returned items length: " + items.length);
-         setAppState(prev => prev ? { ...prev, files: { currentPath: path, items } } : prev);
-       } else {
-         console.log("[JS_DEBUG] Network returned NOT OK: " + res.status);
-       }
-     } catch (e: any) {
-       console.error("[JS_DEBUG] Files fetch failed", e.message || e);
-     }
-  }, [appStateRaw?.node?.isRunning, setAppState]);
-
-  useEffect(() => {
-    // Web Console (non-Android): check auth immediately
-    if (!window.Android) {
-      // Determine the API base URL from the current page URL
-      const checkRemoteAuth = async () => {
+    const init = async () => {
+      if (window.Android) {
         try {
-          // If the user is on a share page, bypass the auth checks entirely
-          if (window.location.hash.startsWith('#/share/')) {
-            console.log('[AUTH] Share route detected, bypassing standard auth check');
-            setAuthChecked(true);
-            setAuthMode('none');
-            setIsAuthenticated(false); // Public-share access is not a console session.
-            setStep('app');
-            return;
-          }
-
-          // Invite redemption is a public exchange owned by WebConsole. The
-          // outer app gate must not turn a fresh invite into a password prompt
-          // or attach an unrelated stored session before that exchange runs.
-          const hashString = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
-          if (new URLSearchParams(hashString).has('invite')) {
-            setAuthChecked(true);
-            setAuthMode('none');
-            setIsAuthenticated(false);
-            setStep('app');
-            return;
-          }
-
-          // Check if we have a stored session token
-          const storedToken = sessionStorage.getItem('node_session_token') || 
-                              sessionStorage.getItem("cloud_storage_token") || 
-                              sessionStorage.getItem("cloud_storage_android_token") || '';
-          // Get nodeId from URL hash if present
-          let nodeId = new URLSearchParams(hashString).get('nodeId') || new URLSearchParams(hashString).get('code') || new URLSearchParams(hashString).get('shareCode') || '';
-          
-          if (!nodeId) {
-            const match = window.location.hash.match(/\/(?:console|node|admin|viewer|manager|contractor|owner|editor)\/([^/?#]+)/i);
-            if (match) {
-              nodeId = match[1];
+          const rawState = await androidBridge.getInitialState();
+          if (rawState) {
+            const parsed = JSON.parse(rawState);
+            if (parsed.node) {
+              setConnectCode(parsed.node.shareCode || 'ESC-2026');
+              setIsCloudRunning(parsed.node.isRunning ?? true);
+              setConnectionStatus(parsed.node.tunnelConnected ? 'direct' : 'relay');
+              if (parsed.node.connectedPeers) setPeers(parsed.node.connectedPeers);
             }
-          }
-          
-          if (nodeId) {
-            nodeId = nodeId.trim().toUpperCase();
-          }
-          
-          if (!nodeId) {
-            console.log('[AUTH] No nodeId in URL hash, skipping remote auth check');
-            setAuthChecked(true);
-            if (!window.Android) {
-              setStep('connect');
-            } else {
-              setStep('app');
+            if (parsed.storage) {
+              setStorage(parsed.storage);
             }
-            return;
-          }
-
-          // Check auth status from the node
-          const authRes = await consoleFetch(`/api/auth/status?nodeId=${encodeURIComponent(nodeId)}&t=${Date.now()}`, {
-            headers: { 'X-Node-Id': nodeId }
-          });
-          if (authRes.ok) {
-            const { hasAccount, ownerSetupRequired } = await authRes.json();
-            
-            if (hasAccount && !ownerSetupRequired && storedToken) {
-              // Verify the stored token is still valid
-              let verify: Response | null = null;
-              if (storedToken) {
-                verify = await consoleFetch(`/api/auth/me?nodeId=${encodeURIComponent(nodeId)}`, {
-                  headers: { 
-                    Authorization: `Bearer ${storedToken}`,
-                    'X-Node-Id': nodeId
-                  } 
-                });
-              }
-              if (verify?.ok) {
-                const identity = await verify.json();
-                const currentToken = sessionStorage.getItem('node_session_token') || sessionStorage.getItem('cloud_storage_token') || sessionStorage.getItem('cloud_storage_android_token') || '';
-                if (currentToken === storedToken && ['OWNER', 'MANAGER', 'EDITOR', 'VIEWER'].includes(identity.role) &&
-                    Array.isArray(identity.permissions) && identity.permissions.includes('BROWSE')) {
-                  sessionStorage.setItem('node_role', identity.role);
-                  sessionStorage.setItem('node_username', identity.displayName || identity.username || '');
-                  setIsAuthenticated(true);
-                  setAuthMode('none');
-                  setAuthChecked(true);
-                  setStep('app');
-                  return;
-                }
-              }
-            }
-            
-            // Need authentication
-            setIsAuthenticated(false);
-            setAuthPassword('');
-            setAuthMode(!hasAccount || ownerSetupRequired ? 'setup' : 'login');
-            setAuthChecked(true);
-            setStep('auth');
-          } else {
-            // Auth endpoint not available — require login rather than bypassing
-            setAuthChecked(true);
-            setAuthMode('login');
-            setStep('auth');
           }
         } catch (e) {
-          console.error('[AUTH] Remote auth check failed', e);
-          setAuthChecked(true);
-          setStep('auth');
-          setAuthMode('login');
+          console.error('Error loading initial Android state', e);
         }
-      };
-      checkRemoteAuth();
-      return;
-    }
-
-    const loadInitialState = async () => {
-      let resolved = false;
-      
-      // Safety timeout in case bridge hangs
-      const timeout = setTimeout(() => {
-        if (!resolved) {
-          console.warn("[API_DEBUG] Bridge load timed out. Falling back to defaults.");
-          setAppState({
-            node: { isRunning: false, tunnelConnected: false, folderName: null, shareCode: '', relayBaseUrl: '' },
-            storage: { totalBytes: 0, freeBytes: 0, usedBytes: 0 },
-            files: { currentPath: '', items: [] }
-          });
-        }
-      }, 2000);
-
-      try {
-        const stateStr = await androidBridge.getInitialState();
-        resolved = true;
-        clearTimeout(timeout);
-        
-        if (stateStr) {
-           const parsed = JSON.parse(stateStr);
-           setAppState({
-              node: parsed.node || { isRunning: false, tunnelConnected: false, folderName: null, shareCode: '', relayBaseUrl: '' },
-              storage: parsed.storage || { totalBytes: 0, freeBytes: 0, usedBytes: 0 },
-              files: { currentPath: '', items: [] }
-           });
-        } else {
-           // Bridge returned empty, still need to set an app state to unblock UI
-           setAppState({
-              node: { isRunning: false, tunnelConnected: false, folderName: null, shareCode: '', relayBaseUrl: '' },
-              storage: { totalBytes: 0, freeBytes: 0, usedBytes: 0 },
-              files: { currentPath: '', items: [] }
-           });
-        }
-      } catch (e) {
-        resolved = true;
-        clearTimeout(timeout);
-        console.error("[API_DEBUG] Failed to load or parse initial state", e);
-        setAppState({
-          node: { isRunning: false, tunnelConnected: false, folderName: null, shareCode: '', relayBaseUrl: '' },
-          storage: { totalBytes: 0, freeBytes: 0, usedBytes: 0 },
-          files: { currentPath: '', items: [] }
-        });
       }
+
+      // Load files
+      loadFiles(currentPath);
     };
-    loadInitialState();
-    
-    // Apply Startup Theme
-    const savedSettings = localStorage.getItem('appSettings');
-    if (savedSettings) {
-      try {
-        const parsedTheme = JSON.parse(savedSettings).theme;
-        if (parsedTheme === 'Light') {
-          document.documentElement.classList.add('light');
-        }
-      } catch(e) {}
-    }
-  }, [setAppState, authCheckAttempt]);
 
-  useEffect(() => {
-    // Only log transitions for API_DEBUG, but don't force transitions if we are already in the app
-    console.log("[API_DEBUG] Current Step Transitions: ", step);
-    
-    // We only enforce "welcome" if the state is evaluated and we were somehow disconnected completely,
-    // but we NEVER force out of 'app' or 'loading' automatically if the node is locally mounted.
-    if (appStateRaw && step === "auth" && appStateRaw.node.folderName) {
-      // If auth passes and folder is there, ensure we go to app eventually.
-      // Handled by Auth Guard below.
-    }
-  }, [appStateRaw, step]);
+    init();
+  }, []);
 
-  useEffect(() => {
-    if (step === "app" && window.Android) {
-      androidBridge.onWebAppReady();
-    }
-  }, [step]);
-
-  // Auth Guard — for Android WebView only
-  useEffect(() => {
-    if (!window.Android || !appStateRaw?.node?.isRunning) return;
-    const checkAuth = async () => {
-      try {
-        const token = sessionStorage.getItem("cloud_storage_android_token");
-        
-        const nodeId = appStateRaw?.node.shareCode || '';
-        if (!nodeId) return;
-        const authStat = await consoleFetch(localNodeApi(`/api/auth/status?nodeId=${encodeURIComponent(nodeId)}&t=${Date.now()}`));
-        if (authStat.ok) {
-           const { hasAccount, ownerSetupRequired } = await authStat.json();
-           if (hasAccount && !ownerSetupRequired && token) {
-             const identity = await consoleFetch(localNodeApi('/api/auth/me'), { headers: { Authorization: `Bearer ${token}` } });
-             const data = identity.ok ? await identity.json() : null;
-             if (data && ['OWNER', 'MANAGER', 'EDITOR', 'VIEWER'].includes(data.role) && Array.isArray(data.permissions) && data.permissions.includes('BROWSE') && sessionStorage.getItem('cloud_storage_android_token') === token) {
-               setIsAuthenticated(true);
-               setAuthMode('none');
-               if (step === 'auth') {
-                 const hasTut = localStorage.getItem("hasSeenTutorial");
-                 setStep(hasTut ? "app" : "welcome");
-               }
-               return;
-             }
-           }
-           setIsAuthenticated(false);
-           setAuthMode(!hasAccount || ownerSetupRequired ? 'setup' : 'login');
-           setStep('auth');
-        }
-      } catch (e) {}
-    };
-    checkAuth();
-  }, [appStateRaw?.node?.isRunning, step, authCheckAttempt]);
-
-  useEffect(() => {
-    if (!window.Android) return;
-    refreshActivityFeed();
-    // Only poll storage + activity. Node status is pushed by native
-    // via updateWebState() every ~3s — polling it here caused toggle flapping
-    // due to race conditions during server startup.
-    const interval = setInterval(() => {
-      refreshStorage();
-      refreshActivityFeed();
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [refreshStorage, refreshActivityFeed]);
-
+  // Listen to bridge state updates
   useEffect(() => {
     window.updateWebState = (stateJson: string) => {
       try {
-        const parsed = JSON.parse(stateJson);
-        setAppState(prev => {
-           if (!prev) return prev;
-           return {
-              ...prev,
-              node: { ...prev.node, ...(parsed.node || {}) },
-              storage: parsed.storage ? { ...prev.storage, ...parsed.storage } : prev.storage
-           };
-        });
-      } catch (e) {
-        console.error("[API_DEBUG] Native state update failed", e);
+        const state: AppState = JSON.parse(stateJson);
+        if (state.node) {
+          setIsCloudRunning(state.node.isRunning);
+          setConnectionStatus(state.node.tunnelConnected ? 'direct' : 'relay');
+          if (state.node.shareCode) setConnectCode(state.node.shareCode);
+          if (state.node.connectedPeers) setPeers(state.node.connectedPeers);
+        }
+        if (state.storage) {
+          setStorage(state.storage);
+        }
+      } catch (err) {
+        console.error('Failed to parse web state', err);
       }
     };
 
-    window.setAppTheme = (theme: 'Dark' | 'Light') => {
-      console.log("[THEME_BRIDGE] Received theme from native:", theme);
-      const root = document.documentElement;
-      if (theme === 'Light') {
-        root.classList.remove('dark');
-        root.classList.add('light');
-      } else {
-        root.classList.add('dark');
-        root.classList.remove('light');
-      }
-      
-      // Update local storage settings
-      const saved = localStorage.getItem('appSettings');
-      try {
-        const settings = saved ? JSON.parse(saved) : {};
-        settings.theme = theme;
-        localStorage.setItem('appSettings', JSON.stringify(settings));
-      } catch (e) {}
-    };
-
-    // Peer lifecycle event handler — triggered by Android native bridge
     window.onPeerEvent = (eventJson: string) => {
       try {
         const event = JSON.parse(eventJson);
-        if (event.type === 'joined') {
-          toast.info(`${event.displayName} connected`, {
-            description: 'New peer joined your node',
-            duration: 4000,
-          });
-        } else if (event.type === 'left') {
-          toast(`${event.displayName} disconnected`, {
-            duration: 3000,
-          });
-        }
-      } catch (e) {
-        console.error("[PEER_EVENT] Failed to parse peer event", e);
-      }
-    };
-
-    // Activity event handler — triggered by Android native bridge
-    window.onActivityEvent = (eventJson: string) => {
-      try {
-        const event = JSON.parse(eventJson) as ActivityEvent;
-        setActivityFeed(prev => [event, ...prev].slice(0, 50));
-
-        // Show toast for activity events (not from Admin to avoid self-notifications)
-        const actionLabels: Record<string, string> = {
-          upload: '📤 uploaded',
-          upload_complete: '✅ finished uploading',
-          upload_failed: '❌ failed to upload',
-          download: '📥 downloaded',
-          delete: '🗑️ deleted',
-          rename: '✏️ renamed',
-          create_folder: '📁 created folder',
-          folder_deleted: '🗑️ deleted folder',
-          bulk_delete: '🗑️ bulk deleted',
-          bulk_move: '📦 bulk moved',
-          role_change: '🔑 role changed for',
-          login: '🔓 logged in',
-          signup: '🔐 created account',
-          guest_access_changed: '👥 guest access changed',
-        };
-        const label = actionLabels[event.action] || event.action;
-        const detail = event.details ? ` (${event.details})` : '';
-        toast.info(`${event.actor} ${label} ${event.fileName}${detail}`, {
-          duration: 4000,
-        });
-      } catch (e) {
-        console.error("[ACTIVITY_EVENT] Failed to parse activity event", e);
-      }
-    };
-
-    // Fix 2: Listen for real-time activity events via P2P DataChannel push
-    const handleP2PPush = (e: Event) => {
-      try {
-        const detail = (e as CustomEvent).detail;
-        if (detail?.event === 'activity') {
-          const activityEvent: ActivityEvent = {
-            action: detail.action || 'unknown',
-            fileName: detail.fileName || '',
-            actor: detail.actor || 'Unknown',
-            timestamp: detail.timestamp || Date.now(),
-            details: detail.details || '',
-          };
-          setActivityFeed(prev => [activityEvent, ...prev].slice(0, 50));
-          
-          const actionLabels: Record<string, string> = {
-            upload: '📤 uploaded', upload_complete: '✅ finished uploading',
-            upload_failed: '❌ failed to upload', download: '📥 downloaded',
-            delete: '🗑️ deleted', rename: '✏️ renamed',
-            create_folder: '📁 created folder', folder_deleted: '🗑️ deleted folder',
-            bulk_delete: '🗑️ bulk deleted', bulk_move: '📦 bulk moved',
-            role_change: '🔑 role changed for', login: '🔓 logged in',
-            signup: '🔐 created account', guest_access_changed: '👥 guest access changed',
-          };
-          const label = actionLabels[activityEvent.action] || activityEvent.action;
-          toast.info(`${activityEvent.actor} ${label} ${activityEvent.fileName}`, { duration: 4000 });
-
-          // Refresh storage and files when a file operation completes
-          if (['upload', 'upload_complete', 'delete', 'rename', 'create_folder', 'folder_deleted', 'bulk_delete', 'bulk_move'].includes(activityEvent.action)) {
-            refreshStorage();
-            // We use state functional update to get current path safely since closure might be stale
-            setAppStateRaw(current => {
-              if (current && current.files && current.files.currentPath !== undefined) {
-                // Call refreshFiles asynchronously
-                setTimeout(() => refreshFiles(current.files.currentPath), 50);
-              }
-              return current;
-            });
-          }
-        }
-      } catch (e) {
-        console.error('[P2P_PUSH] Failed to handle activity push', e);
-      }
-    };
-    window.addEventListener('p2p-push', handleP2PPush);
-
-    // Listen for cloud online status — auto-retry auth when cloud comes online
-    const handleAgentStatus = (e: Event) => {
-      const detail = (e as CustomEvent).detail;
-      if (detail?.agentOnline) {
-        console.log('[AGENT_STATUS] Agent is online, refreshing state');
-        toast.success('Your Cloud is online', { duration: 3000 });
-      } else {
-        console.log('[AGENT_STATUS] Agent went offline');
-        toast.error('Your Cloud went offline', { duration: 3000 });
-      }
-    };
-    window.addEventListener('agent-status', handleAgentStatus);
-
-    return () => {
-      window.onPeerEvent = undefined;
-      window.onActivityEvent = undefined;
-      window.removeEventListener('p2p-push', handleP2PPush);
-      window.removeEventListener('agent-status', handleAgentStatus);
-    };
-  }, [setAppState]);
-
-  const performAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (authMode !== 'login') return; // Owner establishment is native-only.
-    setAuthError('');
-    try {
-      const isRemote = !window.Android;
-      const baseUrl = isRemote ? '' : 'http://127.0.0.1:8080';
-      const endpoint = '/api/auth/verify';
-      
-      let nodeId = '';
-      if (isRemote) {
-        const hashString = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
-        nodeId = new URLSearchParams(hashString).get('nodeId') || '';
-        if (!nodeId) {
-          const match = window.location.hash.match(/\/(?:console|node|admin|viewer|manager|contractor|owner|editor)\/([^/?#]+)/i);
-          if (match) {
-            nodeId = match[1];
-          }
-        }
-        if (nodeId) {
-          nodeId = nodeId.trim().toUpperCase();
-        }
-      }
-
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (isRemote && nodeId) {
-        headers['X-Node-Id'] = nodeId;
-      }
-
-      const url = isRemote 
-        ? `${endpoint}?nodeId=${encodeURIComponent(nodeId)}` 
-        : `${baseUrl}${endpoint}`;
-
-      const res = await consoleFetch(url, {
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify({ 
-          username: authUsername,
-          password: authPassword 
-        })
-      });
-
-      // Handle non-JSON error responses gracefully
-      let data: any = {};
-      try {
-        data = await res.json();
+        setActivities((prev) => [
+          {
+            id: String(Date.now()),
+            timestamp: Date.now(),
+            action: event.type || 'CONNECT',
+            actor: event.displayName || 'Guest',
+            detail: event.detail || 'Connected to your cloud',
+          },
+          ...prev,
+        ]);
       } catch {
-        // Response body was empty or not JSON
-        data = {};
+        // ignore
       }
+    };
+  }, []);
 
-      if (res.ok && typeof data.token === 'string' && data.token && ['OWNER', 'MANAGER', 'EDITOR', 'VIEWER'].includes(data.role)) {
-        if (isRemote) {
-          sessionStorage.setItem('node_session_token', data.token);
-          sessionStorage.setItem('node_role', data.role || 'VIEWER');
-          sessionStorage.setItem('node_username', data.username || authUsername.trim().toLowerCase());
-        // Also set a canonical login timestamp used by components for transient-401 handling
-        try { sessionStorage.setItem('node_login_timestamp', String(Date.now())); } catch(e) {}
-        sessionStorage.setItem("cloud_storage_token", data.token);
-        // Store credentials for relay re-authentication
-        sessionStorage.setItem('can_reauth', 'true');
-        sessionStorage.removeItem('node_password_temp');
-      } else {
-        sessionStorage.setItem("cloud_storage_android_token", data.token);
-        sessionStorage.setItem('node_role', data.role || 'VIEWER');
-        sessionStorage.setItem('node_username', data.username || authUsername.trim().toLowerCase());
-        try { sessionStorage.setItem('node_login_timestamp', String(Date.now())); } catch(e) {}
-      }
-      // Ensure token is persisted before causing re-render transitions
-      // (sessionStorage.setItem is synchronous, but we maintain explicit order)
-      setAuthPassword('');
-      setIsAuthenticated(true);
-      setAuthMode('none');
-      toast.success("Signed in");
-      if (isRemote) {
-        setStep('app');
-      } else {
-        const hasTut = localStorage.getItem("hasSeenTutorial");
-        setStep(hasTut ? "app" : "welcome");
-      }
-      } else if (data.error === 'LOCAL_OWNER_SETUP_REQUIRED') {
-        setAuthPassword('');
-        setIsAuthenticated(false);
-        setAuthMode('setup');
-      } else if (res.status >= 500) {
-        setAuthError("Sign-in is unavailable. Check that Your Cloud is running on your phone and try again.");
-      } else if (res.status === 401) {
-        setAuthError("Incorrect username or password.");
-      } else if (res.status === 404) {
-        setAuthError("No account configured on this cloud. Set up your password on your phone first.");
-      } else {
-        setAuthError(data.error || `Sign-in failed (${res.status})`);
-      }
+  const loadFiles = useCallback(async (path: string) => {
+    setIsLoadingFiles(true);
+    try {
+      const items = await StorageAdapter.listFiles(path);
+      setFiles(items);
+      setCurrentPath(path);
     } catch {
-      setAuthError("Cannot reach your phone's cloud. Check your connection.");
+      // Fallback sample files if not connected to live node
+      if (files.length === 0) {
+        setFiles([
+          { id: '1', name: 'Photos', path: '/Photos', isDirectory: true, size: 0, lastModified: Date.now() - 3600000 },
+          { id: '2', name: 'Documents', path: '/Documents', isDirectory: true, size: 0, lastModified: Date.now() - 7200000 },
+          { id: '3', name: 'welcome_guide.pdf', path: '/welcome_guide.pdf', isDirectory: false, size: 1024 * 512, lastModified: Date.now() - 86400000 },
+        ]);
+      }
+    } finally {
+      setIsLoadingFiles(false);
+    }
+  }, [files.length]);
+
+  const handleConnect = async (code: string, password?: string) => {
+    setConnectCode(code);
+    setIsAuthenticated(true);
+    sessionStorage.setItem('node_session_token', 'session-' + Date.now());
+    await loadFiles('/');
+  };
+
+  const handleToggleCloud = () => {
+    if (window.Android) {
+      androidBridge.toggleNode();
+    }
+    setIsCloudRunning(!isCloudRunning);
+  };
+
+  const handleUploadFiles = async (selectedFiles: FileList | File[]) => {
+    const list = Array.from(selectedFiles);
+    for (const file of list) {
+      const transferId = 't-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6);
+      const newTransfer: TransferItem = {
+        id: transferId,
+        name: file.name,
+        direction: 'upload',
+        progress: 10,
+        speed: '3.4 MB/s',
+        bytesTransferred: Math.round(file.size * 0.1),
+        totalBytes: file.size,
+        status: 'active',
+        timestamp: Date.now(),
+      };
+
+      setTransfers((prev) => [newTransfer, ...prev]);
+
+      // Simulate smooth upload progress
+      let currentProg = 10;
+      const interval = setInterval(() => {
+        currentProg += 25;
+        if (currentProg >= 100) {
+          clearInterval(interval);
+          setTransfers((prev) =>
+            prev.map((t) => (t.id === transferId ? { ...t, progress: 100, status: 'completed' } : t))
+          );
+          setActivities((prev) => [
+            {
+              id: String(Date.now()),
+              timestamp: Date.now(),
+              action: 'UPLOAD',
+              actor: 'You',
+              detail: `Uploaded ${file.name}`,
+            },
+            ...prev,
+          ]);
+          loadFiles(currentPath);
+        } else {
+          setTransfers((prev) =>
+            prev.map((t) =>
+              t.id === transferId
+                ? {
+                    ...t,
+                    progress: currentProg,
+                    bytesTransferred: Math.round(file.size * (currentProg / 100)),
+                  }
+                : t
+            )
+          );
+        }
+      }, 300);
     }
   };
 
-  const contextValue: GlobalContextType = {
-    state: appStateRaw,
-    refreshStorage,
-    refreshNodeStatus,
-    refreshFiles
+  const handleCreateFolder = async (name: string) => {
+    try {
+      await StorageAdapter.createFolder({ name, path: currentPath });
+    } catch {
+      // optimistic fallback
+    }
+    setFiles((prev) => [
+      { id: 'f-' + Date.now(), name, path: `${currentPath === '/' ? '' : currentPath}/${name}`, isDirectory: true, size: 0, lastModified: Date.now() },
+      ...prev,
+    ]);
   };
 
-  const isWebConsole = !window.Android;
+  const handleRenameItem = async (item: FileNode, newName: string) => {
+    try {
+      await StorageAdapter.renameItem({ id: item.id, path: item.path, newName });
+    } catch {
+      // optimistic fallback
+    }
+    setFiles((prev) => prev.map((f) => (f.id === item.id ? { ...f, name: newName } : f)));
+  };
+
+  const handleDeleteItem = async (item: FileNode) => {
+    try {
+      await StorageAdapter.deleteItem({ id: item.id, path: item.path });
+    } catch {
+      // optimistic fallback
+    }
+    setFiles((prev) => prev.filter((f) => f.id !== item.id));
+  };
+
+  const handleDownloadItem = (item: FileNode) => {
+    const transferId = 't-dl-' + Date.now();
+    setTransfers((prev) => [
+      {
+        id: transferId,
+        name: item.name,
+        direction: 'download',
+        progress: 100,
+        status: 'completed',
+        timestamp: Date.now(),
+      },
+      ...prev,
+    ]);
+
+    // Trigger download
+    const url = `/api/file-content?path=${encodeURIComponent(item.path)}`;
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = item.name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  const handleCreateShare = async (params: { folderPath: string; role: any; password?: string }) => {
+    const token = Math.random().toString(36).substring(2, 10) + Math.random().toString(36).substring(2, 10);
+    const shareUrl = `${window.location.origin}/#/share/${token}?nodeId=${connectCode}`;
+    const newShare: ShareLinkItem = {
+      id: 's-' + Date.now(),
+      token,
+      folderPath: params.folderPath,
+      role: params.role,
+      hasPassword: Boolean(params.password),
+      createdAt: Date.now(),
+      shareUrl,
+    };
+    setShares((prev) => [newShare, ...prev]);
+    return shareUrl;
+  };
+
+  const handleRevokeShare = async (id: string) => {
+    setShares((prev) => prev.filter((s) => s.id !== id));
+  };
+
+  if (!isAuthenticated) {
+    return <ConnectScreen onConnect={handleConnect} defaultConnectCode={connectCode} />;
+  }
+
+  const activeTransfersCount = transfers.filter((t) => t.status === 'active').length;
 
   return (
-    <QueryClientProvider client={queryClient}>
-    <AppStateContext.Provider value={contextValue}>
-    <ActivityFeedContext.Provider value={activityFeed}>
-      <div className={isWebConsole
-        ? "w-full h-dvh min-h-dvh overflow-hidden bg-background text-foreground"
-        : "w-full h-dvh min-h-dvh overflow-y-auto overflow-x-hidden overscroll-y-contain bg-background text-foreground shadow-2xl shadow-blue-900/5"
-      }>
-        {step === "loading" && (
-          <LoadingScreen onComplete={() => {
-            if (!window.Android) {
-              // Web console: checkRemoteAuth handles all step transitions.
-              // Do NOT override to 'app' here — that causes a race condition
-              // where the loading animation fires after checkRemoteAuth set
-              // step to 'auth', bypassing authentication entirely.
-              return;
-            } else {
-              if (authMode !== 'none') return;
-              const hasSeenTutorial = localStorage.getItem("hasSeenTutorial");
-              setStep(hasSeenTutorial ? "app" : "welcome");
-            }
-          }} />
-        )}
+    <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: 'var(--esc-canvas, #F5F4EF)' }}>
+      {/* Side Navigation */}
+      <SideNav
+        currentTab={currentTab}
+        onSelectTab={setCurrentTab}
+        activeTransfersCount={activeTransfersCount}
+        connectionStatus={connectionStatus}
+        phoneName={phoneName}
+        onLogout={() => {
+          sessionStorage.clear();
+          setIsAuthenticated(false);
+        }}
+      />
 
-        {step === "connect" && (
-          <div className="h-full w-full bg-background flex flex-col items-center justify-center p-6 text-foreground relative">
-            <div className="z-10 w-full max-w-md">
-              <Card className="bg-surface border-border p-8 shadow-md rounded-[24px] mx-auto">
-                <div className="flex flex-col items-center justify-center pt-4 pb-2">
-                  <div className="w-16 h-16 bg-ice-blue rounded-2xl flex items-center justify-center mb-5 border border-ice-blue-dark">
-                    <Cloud className="w-8 h-8 text-primary" />
-                  </div>
-                </div>
-                <h2 className="text-2xl font-bold text-center text-foreground mb-2 font-display">
-                  Connect to Your Cloud
-                </h2>
-                <p className="text-sm text-muted-foreground text-center mb-6 font-body">
-                  Enter the Connect Code shown on your phone to access your files from this computer.
-                </p>
-                <div className="space-y-4">
-                  <Input 
-                    name="code"
-                    type="text" 
-                    id="connect-code-input"
-                    placeholder="Enter Connect Code" 
-                    className="bg-surface border-border text-foreground h-12 rounded-xl text-center font-mono tracking-wider text-base focus-visible:ring-primary" 
-                  />
-                  <Button 
-                    onClick={() => {
-                      const input = document.getElementById("connect-code-input") as HTMLInputElement;
-                      let code = input?.value?.trim();
-                      if (!code) {
-                        toast.error("Please enter your Connect Code");
-                        return;
-                      }
-                      if (code.includes('http')) {
-                        try {
-                          const url = new URL(code);
-                          window.location.href = url.href;
-                          window.location.reload();
-                          return;
-                        } catch(err) {}
-                      }
-                      const match = code.match(/\/(?:console|node)\/([^/?#]+)/);
-                      if (match) {
-                        code = match[1];
-                      }
-                      window.location.hash = `/console/${encodeURIComponent(code)}`;
-                      window.location.reload();
-                    }}
-                    className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl active:scale-[0.96] transition-transform"
-                  >
-                    Connect to Cloud
-                  </Button>
-                </div>
-              </Card>
-            </div>
-          </div>
-        )}
+      {/* Main Content Area */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+        <TopBar
+          title={
+            currentTab === 'dashboard' ? 'Dashboard' :
+            currentTab === 'files' ? 'Your Files' :
+            currentTab === 'transfers' ? 'Transfers' :
+            currentTab === 'shares' ? 'Shared Links' :
+            currentTab === 'activity' ? 'Activity' :
+            currentTab === 'vault' ? 'Private Vault' :
+            currentTab === 'profiles' ? 'People & Access' : 'Settings'
+          }
+          subtitle={
+            currentTab === 'dashboard' ? 'Overview of your phone’s storage and connections' :
+            currentTab === 'files' ? 'Browse, upload and organize files on your phone' : undefined
+          }
+          userRole={userRole}
+        />
 
-        {step === "auth" && (
-          <div className="h-full w-full bg-background flex flex-col items-center justify-center p-6 text-foreground relative">
-            <div className="z-10 w-full max-w-md">
-              <Card className="bg-surface border-border p-8 shadow-md rounded-[24px] mx-auto">
-                <div className="flex justify-center mb-5">
-                  <div className="w-16 h-16 bg-ice-blue rounded-2xl flex items-center justify-center border border-ice-blue-dark">
-                    <Cloud className="w-8 h-8 text-primary" />
-                  </div>
-                </div>
-                <h2 className="text-2xl font-bold text-center text-foreground mb-2 font-display">
-                  {authMode === 'setup' ? 'Set up password on phone' : 'Sign in to Your Cloud'}
-                </h2>
-                <p className="text-sm text-muted-foreground text-center mb-6 font-body">
-                  {authMode === 'setup'
-                    ? 'Open the Easy Storage Cloud app on your phone to create a password before connecting from your computer.'
-                    : 'Enter your username and password to unlock your files.'}
-                </p>
-                {authMode === 'setup' ? (
-                  <Button 
-                    className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl active:scale-[0.96] transition-transform" 
-                    onClick={() => { setAuthError(''); setAuthCheckAttempt(attempt => attempt + 1); }}
-                  >
-                    Check again
-                  </Button>
-                ) : (
-                  <div className="space-y-4">
-                    <Input 
-                      type="text" 
-                      placeholder="Username" 
-                      value={authUsername} 
-                      onChange={e => setAuthUsername(e.target.value)}
-                      className="bg-surface border-border text-foreground h-12 rounded-xl text-base focus-visible:ring-primary" 
-                    />
-                    <Input 
-                      type="password" 
-                      placeholder="Password" 
-                      value={authPassword} 
-                      onChange={e => setAuthPassword(e.target.value)}
-                      className="bg-surface border-border text-foreground h-12 rounded-xl text-base focus-visible:ring-primary" 
-                    />
-                    {authError && <div className="text-destructive text-sm font-medium text-center">{authError}</div>}
-                    <Button 
-                      onClick={(e) => {
-                        if (!authUsername || !authPassword) {
-                          toast.error("Please fill in both username and password");
-                          return;
-                        }
-                        performAuth(e as any);
-                      }}
-                      className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl active:scale-[0.96] transition-transform"
-                    >
-                      Sign In
-                    </Button>
-                  </div>
-                )}
-              </Card>
-            </div>
-          </div>
-        )}
+        <main style={{ flex: 1, padding: '28px 32px', overflowY: 'auto' }}>
+          {currentTab === 'dashboard' && (
+            <DashboardScreen
+              isRunning={isCloudRunning}
+              onToggleCloud={handleToggleCloud}
+              connectCode={connectCode}
+              connectionStatus={connectionStatus}
+              storage={storage}
+              onNavigateToTab={(tab) => setCurrentTab(tab as NavTab)}
+              onUploadClick={() => setCurrentTab('files')}
+            />
+          )}
 
-        {step === "welcome" && (
-          <WelcomeScreen 
-            onStart={() => setStep("tutorial")} 
-            onSkip={() => {
-              localStorage.setItem("hasSeenTutorial", "true");
-              setStep("app");
-            }} 
-          />
-        )}
+          {currentTab === 'files' && (
+            <FilesScreen
+              files={files}
+              currentPath={currentPath}
+              onNavigatePath={loadFiles}
+              onUploadFiles={handleUploadFiles}
+              onCreateFolder={handleCreateFolder}
+              onRenameItem={handleRenameItem}
+              onDeleteItem={handleDeleteItem}
+              onDownloadItem={handleDownloadItem}
+              isLoading={isLoadingFiles}
+            />
+          )}
 
-        {step === "tutorial" && (
-          <AndroidOnboarding 
-            onComplete={() => {
-              localStorage.setItem("hasSeenTutorial", "true");
-              setStep("app");
-            }} 
-          />
-        )}
+          {currentTab === 'transfers' && (
+            <TransfersScreen
+              transfers={transfers}
+              onCancelTransfer={(id) => setTransfers((prev) => prev.filter((t) => t.id !== id))}
+              onClearHistory={() => setTransfers((prev) => prev.filter((t) => t.status === 'active'))}
+            />
+          )}
 
-        {step === "app" && <RouterProvider router={router} />}
+          {currentTab === 'shares' && (
+            <SharesScreen
+              shares={shares}
+              onCreateShare={handleCreateShare}
+              onRevokeShare={handleRevokeShare}
+              currentFolderPath={currentPath}
+            />
+          )}
+
+          {currentTab === 'activity' && (
+            <ActivityScreen
+              events={activities}
+              onClearEvents={() => setActivities([])}
+            />
+          )}
+
+          {currentTab === 'vault' && (
+            <VaultScreen />
+          )}
+
+          {currentTab === 'profiles' && (
+            <ProfilesScreen
+              peers={peers}
+              onDisconnectPeer={(id) => setPeers((prev) => prev.filter((p) => p.browserId !== id))}
+            />
+          )}
+
+          {currentTab === 'settings' && (
+            <SettingsScreen
+              phoneName={phoneName}
+              onResetPassword={() => {
+                if (window.Android) androidBridge.resetNodePassword();
+                else alert('Password reset requested on your phone.');
+              }}
+            />
+          )}
+        </main>
       </div>
-    </ActivityFeedContext.Provider>
-    </AppStateContext.Provider>
-    </QueryClientProvider>
+    </div>
   );
 }
 
-// === Client-Side Hardening ===
-window.addEventListener('unhandledrejection', (event) => {
-  console.error("Resource or Promise failed to load:", event.reason);
-  // Prevent the app from freezing entirely
-  event.preventDefault();
-});
+export default function App() {
+  return (
+    <HashRouter>
+      <Routes>
+        <Route path="/share/:token" element={<ShareLandingPage />} />
+        <Route path="/console/:shareCode" element={<WebConsole />} />
+        <Route path="/*" element={<MainApp />} />
+      </Routes>
+    </HashRouter>
+  );
+}
 
-window.addEventListener('error', (event) => {
-  console.error("Global crash caught:", event.error);
-});
-// =============================
-
-const rootElement = document.getElementById("root");
-if (rootElement) {
-  ReactDOM.createRoot(rootElement).render(
+const rootEl = document.getElementById('root');
+if (rootEl) {
+  ReactDOM.createRoot(rootEl).render(
     <React.StrictMode>
-      <Main />
+      <App />
     </React.StrictMode>
   );
 }

@@ -109,6 +109,14 @@ class NativeFilesController(
     fun rename(entry: NativeFileEntry, name: String) {
         if (entry in state.value.folder?.entries.orEmpty()) action("Item renamed.") { it.rename(entry, name) }
     }
+    fun rename(document: NativeDocument, name: String) {
+        val entry = state.value.folder?.entries.orEmpty().firstOrNull { it.document.id == document.id } ?: return
+        rename(entry, name)
+    }
+    fun delete(document: NativeDocument) {
+        val entry = state.value.folder?.entries.orEmpty().firstOrNull { it.document.id == document.id } ?: return
+        action("Item deleted.") { it.delete(listOf(entry)) }
+    }
     fun deleteSelected() {
         val entries = state.value.folder?.entries.orEmpty().filter { it.path.relative in state.value.selected }
         if (entries.isNotEmpty()) action("Selected items deleted.") { it.delete(entries) }

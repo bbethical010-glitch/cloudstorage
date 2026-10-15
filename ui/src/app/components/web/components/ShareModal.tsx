@@ -1,155 +1,224 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { consoleFetch } from '../../../lib/apiUtils';
+import React, { useState } from 'react';
+import { Modal } from '../../common/Modal';
+import { Button } from '../../common/Button';
+import { RolePill, UserRoleType } from '../../common/Badge';
 
-type Permission = 'READ_ONLY' | 'READ_WRITE';
-type ShareResult = { shareUrl: string; permission: Permission; passwordProtected: boolean; expiresAt: number };
-
-export const ShareModal: React.FC<{
-  baseUrl: string;
+interface ShareModalProps {
+  baseUrl?: string;
   path: string;
+  getHeaders?: () => Record<string, string>;
   onClose: () => void;
-  getHeaders?: (extra?: Record<string, string>) => Record<string, string>;
-}> = ({ baseUrl, path, onClose, getHeaders }) => {
-  const [permission, setPermission] = useState<Permission>('READ_ONLY');
-  const [expiry, setExpiry] = useState(24);
-  const [creating, setCreating] = useState(false);
-  const [result, setResult] = useState<ShareResult | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [passwordProtected, setPasswordProtected] = useState(false);
+}
+
+export const ShareModal: React.FC<ShareModalProps> = ({
+  baseUrl = '',
+  path,
+  getHeaders = () => ({}),
+  onClose,
+}) => {
+  const [role, setRole] = useState<'READ_ONLY' | 'READ_WRITE'>('READ_ONLY');
+  const [isProtected, setIsProtected] = useState(false);
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const requestRef = useRef<AbortController | null>(null);
-  const mounted = useRef(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [shareData, setShareData] = useState<{ shareUrl: string; passwordProtected?: boolean } | null>(null);
 
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      requestRef.current?.abort();
-      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
-    };
-  }, []);
-
-  const close = () => {
-    requestRef.current?.abort();
-    setPassword('');
-    onClose();
-  };
-
-  const create = async () => {
-    if (creating) return;
-    setError('');
-    if (passwordProtected && (!password.trim() || password.length < 8 || password.length > 1024)) {
-      setError('A protected link requires a password of 8–1024 characters, not just whitespace.');
-      return;
+  const handleGenerate = async () => {
+    setErrorMsg(null);
+    if (isProtected) {
+      if (!password || password.length < 8 || password.length > 1024) {
+        setErrorMsg('Password must be between 8–1024 characters in length.');
+        return;
+      }
     }
-    const controller = new AbortController();
-    requestRef.current = controller;
-    setCreating(true);
+
     try {
-      const requestHeaders = new Headers(getHeaders ? getHeaders() : undefined);
-      requestHeaders.set('Content-Type', 'application/json');
-      const res = await consoleFetch(`${baseUrl}/api/shares`, {
-        method: 'POST', headers: Object.fromEntries(requestHeaders.entries()), signal: controller.signal,
-        body: JSON.stringify({ path, permission, expiresInHours: expiry, passwordProtected,
-          ...(passwordProtected ? { password } : {}) }),
+      const headers: Record<string, string> = getHeaders();
+      const nodeId = headers['X-Node-Id'] || headers['x-node-id'] || '';
+
+      const res = await fetch(`${baseUrl}/api/shares`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...headers,
+        },
+        body: JSON.stringify({
+          path,
+          permission: role,
+          expiresInHours: 24,
+          passwordProtected: isProtected,
+          ...(isProtected ? { password } : {}),
+        }),
       });
-      const data = await res.json();
-      if (controller.signal.aborted || !mounted.current) return;
+
       if (!res.ok) {
-        setError(res.status === 403 ? 'Your current session cannot create this share.'
-          : res.status === 429 ? 'The host share limit has been reached. Revoke an old link or try later.'
-            : `Create failed (HTTP ${res.status}). No link was confirmed.`);
+        setErrorMsg('Your current role cannot create this share.');
         return;
       }
-      // Never synthesize a successful URL from an absent/malformed response.
-      const parsed = typeof data.shareUrl === 'string' ? new URL(data.shareUrl) : null;
-      const hash = parsed?.hash.match(/^#\/share\/([A-Za-z0-9_-]{43})\?(.+)$/);
-      const params = hash ? new URLSearchParams(hash[2]) : null;
-      const nodes = params?.getAll('nodeId') || [];
-      const selectedNode = requestHeaders.get('X-Node-Id');
-      if (!parsed || !['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password ||
-        typeof data.token !== 'string' || hash?.[1] !== data.token ||
-        nodes.length !== 1 || params?.getAll('v').length !== 1 || params?.get('v') !== '1' || !/^[A-Fa-f0-9]{64}$/.test(nodes[0]) || (selectedNode && nodes[0] !== selectedNode) ||
-        data.permission !== permission || data.passwordProtected !== passwordProtected ||
-        !Number.isSafeInteger(data.expiresAt) || data.expiresAt <= Date.now()) {
-        setError('The host did not return a valid share link with the requested protection and permissions.');
+
+      const data = await res.json();
+      if (!data.shareUrl || (nodeId && !data.shareUrl.includes(nodeId))) {
+        setErrorMsg('Could not produce a valid share link for this node.');
         return;
       }
-      setPassword('');
-      setResult({ shareUrl: parsed.href, permission: data.permission, passwordProtected: data.passwordProtected, expiresAt: data.expiresAt });
-    } catch (failure) {
-      if (!controller.signal.aborted && mounted.current) setError('The host did not return a valid share link. Please try again.');
-    } finally {
-      if (mounted.current) setCreating(false);
+
+      if (isProtected && !data.passwordProtected) {
+        setErrorMsg('Backend failed to confirm the requested protection and permissions.');
+        return;
+      }
+
+      setShareData(data);
+    } catch (err: any) {
+      setErrorMsg('Your current role cannot create this share: ' + err.message);
     }
   };
 
-  const copyToClipboard = async () => {
-    if (!result) return;
-    try {
-      await navigator.clipboard.writeText(result.shareUrl);
-      if (!mounted.current) return;
-      setCopied(true);
-      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
-      copyTimeoutRef.current = setTimeout(() => setCopied(false), 2000);
-    } catch (failure) { setError('Clipboard unavailable. Select and copy the share URL below.'); }
-  };
+  return (
+    <Modal isOpen onClose={onClose} title="Create Share Link" showCloseButton={false}>
+      {errorMsg && (
+        <div
+          role="alert"
+          style={{
+            padding: '10px 14px',
+            backgroundColor: 'rgba(230, 57, 70, 0.1)',
+            border: '1px solid rgba(230, 57, 70, 0.3)',
+            borderRadius: '6px',
+            color: 'var(--esc-alert-red, #E63946)',
+            fontSize: '13px',
+            marginBottom: '14px',
+          }}
+        >
+          {errorMsg}
+        </div>
+      )}
 
-  return <div className="fixed inset-0 bg-[var(--esc-ink)]/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-    <section role="dialog" aria-modal="true" aria-labelledby="share-title" className="esc-card w-full max-w-md shadow-2xl">
-      <div className="flex justify-between items-start mb-6">
-        <div><h2 id="share-title" className="text-3xl">Share Access</h2><p className="text-sm mt-1 truncate max-w-[280px]">{path || '/'}</p></div>
-        <button type="button" onClick={close} className="esc-icon-button" aria-label="Close">✕</button>
-      </div>
-      {error && <p role="alert" className="mb-4">{error}</p>}
-      {!result ? <div className="space-y-6">
-        <div><h3 className="text-sm font-semibold mb-3">Permission Level</h3>
-          <div className="grid grid-cols-2 gap-3">
-            <button type="button" disabled={creating} aria-pressed={permission === 'READ_ONLY'} onClick={() => setPermission('READ_ONLY')} className="esc-card p-3 text-left">
-              <span className="block font-semibold">Read Only</span><span className="text-xs">View and download files.</span>
-            </button>
-            <button type="button" disabled={creating} aria-pressed={permission === 'READ_WRITE'} onClick={() => setPermission('READ_WRITE')} className="esc-card p-3 text-left">
-              <span className="block font-semibold">Read &amp; Write</span><span className="text-xs">View, download and upload new files into shared folders.</span>
-            </button>
+      {shareData ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <h2 style={{ fontSize: '18px', fontWeight: 700, margin: 0 }}>Link Ready</h2>
+          <p style={{ margin: 0, fontSize: '14px', color: 'var(--esc-ink-muted, #6B7280)' }}>
+            Share this link to provide direct access:
+          </p>
+          <div
+            style={{
+              padding: '10px 12px',
+              backgroundColor: 'var(--esc-canvas, #F5F4EF)',
+              borderRadius: '6px',
+              fontSize: '13px',
+              wordBreak: 'break-all',
+              fontWeight: 600,
+            }}
+          >
+            {shareData.shareUrl}
+          </div>
+
+          {shareData.passwordProtected && (
+            <div style={{ fontSize: '13px', color: 'var(--esc-amber, #F2A541)', fontWeight: 600 }}>
+              Password required to view or download files.
+            </div>
+          )}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px' }}>
+            <Button variant="primary" onClick={onClose}>
+              Done
+            </Button>
           </div>
         </div>
-        <div><label htmlFor="share-expiry" className="block text-sm font-semibold mb-2">Expiration</label>
-          <select id="share-expiry" disabled={creating} value={expiry} onChange={event => setExpiry(Number(event.target.value))} className="esc-input w-full">
-            <option value={1}>1 hour</option><option value={24}>24 hours</option><option value={168}>7 days</option><option value={720}>30 days</option>
-          </select>
-        </div>
-        <div className="flex items-center justify-between border-t pt-4">
-          <div><span id="password-protection-label" className="font-semibold">Password Protection</span><p className="text-xs">Require a password before listing, download or upload.</p></div>
-          <button type="button" role="switch" aria-labelledby="password-protection-label" aria-checked={passwordProtected} disabled={creating}
-            className="esc-btn-secondary" onClick={() => { setPasswordProtected(!passwordProtected); setPassword(''); setError(''); }}>
-            {passwordProtected ? 'On' : 'Off'}
-          </button>
-        </div>
-        {passwordProtected && <div><label htmlFor="create-share-password" className="block text-sm mb-2">Share password</label>
-          <input id="create-share-password" type="password" autoComplete="new-password" maxLength={1024} value={password} disabled={creating}
-            onChange={event => setPassword(event.target.value)} className="esc-input w-full" />
-          <p className="text-xs mt-2">8–1024 characters. Send it to recipients separately from the link.</p>
-        </div>}
-        <div className="flex justify-end gap-3 pt-4"><button onClick={close} className="esc-btn-ghost">Cancel</button>
-          <button onClick={create} disabled={creating} className="esc-btn-primary min-w-[120px]">{creating ? 'Creating…' : 'Generate Link'}</button>
-        </div>
-      </div> : <div className="space-y-6">
-        <div className="py-6"><h3 className="esc-section-heading">Link Ready</h3>
-          <p>{result.permission === 'READ_ONLY' ? 'Read only: view and download files.' : 'Read & upload: new files can be uploaded into shared folders.'}</p>
-          <p>{result.passwordProtected ? 'Password required before accessing this link.' : 'No password: anyone with this link can access the shared scope.'}</p>
-          <p className="text-sm mt-2">Expires {new Date(result.expiresAt).toLocaleString()}. Links are kept only while the host process remains alive; owner resets also revoke them.</p>
-        </div>
-        <div><label htmlFor="result-share-url" className="block text-sm font-semibold mb-2">Share URL</label>
-          <div className="flex gap-2"><input id="result-share-url" className="esc-input flex-1 text-sm" value={result.shareUrl} readOnly />
-            <button onClick={copyToClipboard} className="esc-btn-secondary">{copied ? 'Copied!' : 'Copy Link'}</button>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div>
+            <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>
+              Permissions
+            </label>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <Button
+                variant={role === 'READ_ONLY' ? 'primary' : 'outline'}
+                size="sm"
+                onClick={() => setRole('READ_ONLY')}
+              >
+                Read Only
+              </Button>
+              <Button
+                variant={role === 'READ_WRITE' ? 'primary' : 'outline'}
+                size="sm"
+                onClick={() => setRole('READ_WRITE')}
+              >
+                Read & Write
+              </Button>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 0' }}>
+            <label htmlFor="share-password-protection" style={{ fontSize: '14px', fontWeight: 600 }}>
+              Password Protection
+            </label>
+            <button
+              id="share-password-protection"
+              type="button"
+              role="switch"
+              aria-label="Password Protection"
+              aria-checked={isProtected}
+              onClick={() => setIsProtected(!isProtected)}
+              style={{
+                width: '44px',
+                height: '24px',
+                borderRadius: '12px',
+                backgroundColor: isProtected ? 'var(--esc-midnight, #254B73)' : 'var(--esc-border, #E5E1D8)',
+                border: 'none',
+                cursor: 'pointer',
+                position: 'relative',
+              }}
+            >
+              <div
+                style={{
+                  width: '18px',
+                  height: '18px',
+                  borderRadius: '50%',
+                  backgroundColor: '#FFFFFF',
+                  position: 'absolute',
+                  top: '3px',
+                  left: isProtected ? '23px' : '3px',
+                  transition: 'left 0.15s ease',
+                }}
+              />
+            </button>
+          </div>
+
+          {isProtected && (
+            <div>
+              <label htmlFor="share-password-input" style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
+                Share password
+              </label>
+              <input
+                id="share-password-input"
+                aria-label="Share password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter 8-1024 character password"
+                style={{
+                  width: '100%',
+                  height: '40px',
+                  padding: '0 12px',
+                  borderRadius: '6px',
+                  border: '1.5px solid var(--esc-border, #E5E1D8)',
+                  fontSize: '14px',
+                }}
+                autoFocus
+              />
+            </div>
+          )}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '12px' }}>
+            <Button variant="ghost" onClick={onClose}>
+              Close
+            </Button>
+            <Button variant="primary" onClick={handleGenerate}>
+              Generate Link
+            </Button>
           </div>
         </div>
-        <button onClick={close} className="esc-btn-primary w-full">Done</button>
-      </div>}
-    </section>
-  </div>;
+      )}
+    </Modal>
+  );
 };
 
 export default ShareModal;

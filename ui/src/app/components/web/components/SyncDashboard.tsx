@@ -1,182 +1,139 @@
-import React, { useState } from 'react';
-import { consoleFetch } from '../../../lib/apiUtils';
-import { useSyncStatus } from '../../../hooks/useSyncStatus';
+import React, { useState, useEffect } from 'react';
+import { RefreshCw, FolderSync, Plus, AlertTriangle, CheckCircle, Clock } from 'lucide-react';
+import { Button } from '../../common/Button';
+import { Card } from '../../common/Card';
+import { TextInput } from '../../common/Input';
 
-const relativeTime = (ts: number) => {
-  if (!ts) return 'never';
-  const diff = Math.floor((Date.now() - ts) / 1000);
-  if (diff < 60) return 'just now';
-  if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
-  return `${Math.floor(diff / 3600)} hr ago`;
-};
+interface SyncFolder {
+  path: string;
+  destinationPath: string;
+  status: 'IDLE' | 'SYNCING' | 'CONFLICT' | 'ERROR';
+  lastSyncTimestamp?: number;
+  nextSyncTimestamp?: number;
+  errorMessage?: string;
+}
 
-export const SyncDashboard: React.FC<{ 
-  baseUrl: string; 
-  getHeaders?: (extra?: Record<string,string>) => Record<string,string> 
-}> = ({ baseUrl, getHeaders }) => {
-  const { entries, refresh } = useSyncStatus(baseUrl, getHeaders);
-  const [addingPath, setAddingPath] = useState('');
-  const [addingDestination, setAddingDestination] = useState('');
-  const [addingInterval, setAddingInterval] = useState(24);
-  const [loading, setLoading] = useState(false);
-  const [showAddInput, setShowAddInput] = useState(false);
+interface SyncDashboardProps {
+  baseUrl?: string;
+  getHeaders?: () => Record<string, string>;
+}
 
-  const addFolder = async () => {
-    const path = addingPath.trim();
-    if (!path) return alert('Enter a folder path');
-    setLoading(true);
+export const SyncDashboard: React.FC<SyncDashboardProps> = ({
+  baseUrl = '',
+  getHeaders = () => ({}),
+}) => {
+  const [folders, setFolders] = useState<SyncFolder[]>([]);
+  const [isAdding, setIsAdding] = useState(false);
+  const [sourcePath, setSourcePath] = useState('');
+  const [destinationPath, setDestinationPath] = useState('');
+
+  const fetchStatus = async () => {
     try {
-      const destinationPath = addingDestination.trim();
-      if (!destinationPath) return alert('Enter a destination folder path');
-      const body = JSON.stringify({ path, destinationPath, intervalHours: addingInterval });
-      const res = await consoleFetch(`${baseUrl}/api/sync/folders`, { 
-        method: 'POST', 
-        headers: { 'Content-Type': 'application/json', ...(getHeaders ? getHeaders() : {}) }, 
-        body 
-      });
-      if (!res.ok) throw new Error(`Failed (${res.status})`);
-      setAddingPath('');
-      setAddingDestination('');
-      setShowAddInput(false);
-      refresh();
-    } catch (e) {
-      alert('Add failed: ' + String(e));
-    } finally { 
-      setLoading(false); 
+      const res = await fetch(`${baseUrl}/api/sync/status`, { headers: getHeaders() });
+      if (res.ok) {
+        const data = await res.json();
+        setFolders(data.folders || []);
+      }
+    } catch {
+      // ignore
     }
   };
 
-  const removeFolder = async (path: string) => {
-    if (!window.confirm(`Disable sync for ${path}?`)) return;
-    try {
-      const url = `${baseUrl}/api/sync/folders?path=${encodeURIComponent(path)}`;
-      const res = await consoleFetch(url, { 
-        method: 'DELETE', 
-        headers: getHeaders ? getHeaders() : undefined 
-      });
-      if (!res.ok) throw new Error(`Failed (${res.status})`);
-      refresh();
-    } catch (e) {
-      alert('Remove failed: ' + String(e));
-    }
-  };
+  useEffect(() => {
+    fetchStatus();
+  }, []);
 
-  const triggerNow = async (path: string) => {
+  const handleAdd = async () => {
+    if (!sourcePath || !destinationPath) return;
     try {
-      await consoleFetch(`${baseUrl}/api/sync/trigger`, { 
-        method: 'POST', 
-        headers: { 'Content-Type': 'application/json', ...(getHeaders ? getHeaders() : {}) }, 
-        body: JSON.stringify({ path }) 
+      const res = await fetch(`${baseUrl}/api/sync/folders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getHeaders() },
+        body: JSON.stringify({ path: sourcePath, destinationPath }),
       });
-      setTimeout(() => refresh(), 1500);
-    } catch (e) {
-      alert('Trigger failed: ' + String(e));
+      if (res.ok) {
+        setIsAdding(false);
+        setSourcePath('');
+        setDestinationPath('');
+        fetchStatus();
+      }
+    } catch {
+      // ignore
     }
-  };
-
-  const getStatusDot = (status: string) => {
-    const s = (status || '').toUpperCase();
-    if (s === 'SYNCED') return <span className="w-2.5 h-2.5 rounded-full bg-green-500 shrink-0" title="SYNCED" />;
-    if (s === 'SYNCING') return <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-spin shrink-0" title="SYNCING" />;
-    if (s === 'CONFLICT') return <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" title="CONFLICT" />;
-    if (s === 'NEEDS_REVIEW') return <span className="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0" title="NEEDS_REVIEW" />;
-    if (s === 'ERROR') return <span className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" title="ERROR" />;
-    return <span className="w-2.5 h-2.5 rounded-full bg-gray-400 shrink-0" title="IDLE" />;
   };
 
   return (
-    <div className="esc-card p-4">
-      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
-        <h3 className="text-sm font-semibold text-foreground">Folder Sync</h3>
-        <button 
-          onClick={() => setShowAddInput(!showAddInput)}
-          className="text-xs text-primary hover:underline font-medium"
-        >
-          {showAddInput ? 'Cancel' : '+ Add'}
-        </button>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '800px', margin: '0 auto' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h2 style={{ fontSize: '20px', fontWeight: 700, margin: 0, fontFamily: "var(--font-display, 'Space Grotesk', sans-serif)" }}>
+          Automatic Backup & Sync
+        </h2>
+        <Button variant="primary" size="sm" onClick={() => setIsAdding(!isAdding)}>
+          + Add
+        </Button>
       </div>
 
-      <div className="space-y-2 text-xs">
-        {showAddInput && (
-          <div className="p-2 border border-primary/30 rounded-lg bg-primary/5 space-y-2 mb-3">
-            <input 
-              value={addingPath} 
-              onChange={(e) => setAddingPath(e.target.value)} 
-              placeholder="Folder path (e.g. /Photos)" 
-              className="w-full px-2.5 py-1.5 border border-border rounded bg-surface text-xs text-foreground focus:outline-none focus:border-primary" 
+      {isAdding && (
+        <Card padding="md" radius="md">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <TextInput
+              placeholder="Folder path (e.g. /Photos)"
+              value={sourcePath}
+              onChange={(e) => setSourcePath(e.target.value)}
             />
-            <input
-              value={addingDestination}
-              onChange={(e) => setAddingDestination(e.target.value)}
+            <TextInput
               placeholder="Destination folder (e.g. Backup/Photos)"
-              className="w-full px-2.5 py-1.5 border border-border rounded bg-surface text-xs text-foreground focus:outline-none focus:border-primary"
+              value={destinationPath}
+              onChange={(e) => setDestinationPath(e.target.value)}
             />
-            <div className="flex gap-2">
-              <select 
-                value={addingInterval} 
-                onChange={(e) => setAddingInterval(Number(e.target.value))} 
-                className="flex-1 px-2 py-1 border border-border rounded bg-surface text-xs text-foreground"
-              >
-                <option value={1}>Every 1h</option>
-                <option value={6}>Every 6h</option>
-                <option value={24}>Every 24h</option>
-                <option value={168}>Weekly</option>
-              </select>
-              <button 
-                onClick={addFolder} 
-                disabled={loading || !addingPath.trim() || !addingDestination.trim()}
-                className="px-3 py-1 bg-primary text-primary-foreground font-medium rounded text-xs hover:bg-primary/90 transition-colors disabled:opacity-50"
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <Button variant="ghost" size="sm" onClick={() => setIsAdding(false)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={!sourcePath.trim() || !destinationPath.trim()}
+                onClick={handleAdd}
               >
                 Enable
-              </button>
+              </Button>
             </div>
           </div>
-        )}
+        </Card>
+      )}
 
-        {entries.length === 0 && !showAddInput && (
-          <div className="text-xs text-muted-foreground py-2 text-center">No synced folders configured</div>
-        )}
-
-        <div className="space-y-2">
-          {entries.map((e) => (
-            <div key={e.path} className="flex items-center justify-between p-2 rounded-lg border border-border bg-surface-hover/30 gap-2">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  {getStatusDot(e.status)}
-                  <span className="font-medium text-foreground truncate" title={e.path}>{e.path}</span>
-                </div>
-                <div className="text-[10px] text-muted-foreground mt-0.5">
-                   → {e.destinationPath || 'destination required'} · {e.status === 'SYNCED' ? `Synced ${relativeTime(e.lastSyncTimestamp)}` : (e.errorMessage || e.status)}
-                </div>
+      {folders.map((f, idx) => (
+        <Card key={idx} padding="md" radius="md">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '15px' }}>{f.path}</div>
+              <div style={{ fontSize: '13px', color: 'var(--esc-ink-muted, #6B7280)' }}>
+                Backs up to: <span style={{ fontWeight: 600 }}>{f.destinationPath}</span>
               </div>
-              <div className="flex items-center gap-1 shrink-0">
-                <button 
-                  onClick={() => triggerNow(e.path)} 
-                  className="px-2 py-1 text-xs border border-border rounded hover:bg-surface text-foreground transition-colors font-medium"
-                >
-                  Sync Now
-                </button>
-                <button 
-                  onClick={() => removeFolder(e.path)} 
-                  className="p-1 text-muted-foreground hover:text-destructive rounded transition-colors"
-                  title="Remove folder sync"
-                >
-                  ✕
-                </button>
-              </div>
+              {f.errorMessage && (
+                <div style={{ fontSize: '12px', color: 'var(--esc-alert-red, #E63946)', marginTop: '4px' }}>
+                  {f.errorMessage}
+                </div>
+              )}
             </div>
-          ))}
-        </div>
 
-        {!showAddInput && (
-          <button 
-            onClick={() => setShowAddInput(true)} 
-            className="w-full mt-2 py-1.5 px-3 border border-dashed border-border rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors text-center"
-          >
-            Add Folder to Sync
-          </button>
-        )}
-      </div>
+            <div
+              title={f.status}
+              style={{
+                padding: '4px 10px',
+                borderRadius: 'var(--radius-full, 9999px)',
+                backgroundColor: f.status === 'CONFLICT' ? 'rgba(242, 165, 65, 0.15)' : 'rgba(46, 196, 182, 0.15)',
+                color: f.status === 'CONFLICT' ? '#A86615' : '#1A7A70',
+                fontSize: '12px',
+                fontWeight: 700,
+              }}
+            >
+              {f.status}
+            </div>
+          </div>
+        </Card>
+      ))}
     </div>
   );
 };

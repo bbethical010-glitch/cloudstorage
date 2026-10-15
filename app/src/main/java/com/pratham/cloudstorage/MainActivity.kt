@@ -18,6 +18,9 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import com.pratham.cloudstorage.ui.screens.MainAppContainer
+import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +51,7 @@ import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
 
+    private val filesViewModel: NativeFilesViewModel by viewModels()
     private lateinit var preferences: SharedPreferences
 
     private var selectedUriState = mutableStateOf<Uri?>(null)
@@ -236,419 +240,66 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             ESCTheme {
-                TouchFirstDashboard(
+                val filesState by filesViewModel.controller.state.collectAsState()
+                val transferSnapshot by TransferManager.snapshot.collectAsState()
+                val authPrefs = remember { getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE) }
+                var hasAccount by remember { mutableStateOf(NodeSecurity.hasAccount(authPrefs)) }
+
+                MainAppContainer(
                     isNodeRunning = isNodeRunningState.value,
                     isNodeStarting = isNodeStartingState.value,
-                    nodeStatus = nativeNodeStatusState.value,
-                    openTransfersRequest = transferOpenRequestState.longValue,
+                    tunnelStatus = tunnelStatusState.value,
                     selectedUri = selectedUriState.value,
                     shareCode = shareCodeState.value,
                     relayBaseUrl = relayBaseUrlState.value,
-                    tunnelStatus = tunnelStatusState.value,
                     cpu = healthCpuState.value,
                     memory = healthMemState.value,
-                    ping = healthPingState.value,
-                    io = healthIoState.value,
+                    speed = healthIoState.value,
                     recentEvents = recentEventsState.toList(),
                     guestAccessEnabled = guestAccessEnabledState.value,
                     memoryMode = memoryModeState.value,
+                    remoteSnapshot = remoteSnapshotState.value,
+                    filesState = filesState,
+                    transferSnapshot = transferSnapshot,
+                    hasOwnerAccount = hasAccount,
                     onToggleNode = { toggleNode() },
                     onSelectFolder = { selectFolder() },
-                    onUpdateRelayBaseUrl = { updateRelayBaseUrl(it) },
+                    onCopyCode = { copyToClipboard(shareCodeState.value, "Connect Code copied") },
+                    onShareInvite = { role -> shareInviteForRole(role) },
+                    onScanQr = { scanQRCode() },
+                    onUploadFile = { scanDocument() },
+                    onNavigateFiles = { path -> filesViewModel.controller.refresh(path) },
+                    onRefreshFiles = { filesViewModel.controller.refresh() },
+                    onCreateFolder = { name -> filesViewModel.controller.create(name) },
+                    onRenameFile = { doc, newName -> filesViewModel.controller.rename(doc, newName) },
+                    onDeleteFile = { doc -> filesViewModel.controller.delete(doc) },
+                    onCancelTransfer = { id -> TransferManager.requestCancellation(id) },
+                    onClearTransferHistory = { TransferManager.clearHistory() },
+                    onConnectRemote = { nodeId, relayUrl, username, pass -> connectRemoteClient(nodeId, relayUrl, username, pass) },
+                    onDisconnectRemote = { disconnectRemoteClient() },
+                    onRefreshRemoteFiles = { refreshRemoteFiles() },
                     onToggleGuestAccess = { toggleGuestAccess(it) },
                     onSetMemoryMode = { setMemoryMode(it) },
+                    onUpdateRelayBaseUrl = { updateRelayBaseUrl(it) },
                     onResetPassword = { resetNodePassword() },
-                    onShareInvite = { shareInviteForRole(it) },
-                    onScanDocument = { scanDocument() },
-                    onScanQr = { scanQRCode() },
-                    onOpenBattery = { openBatterySettings() },
-                    onOpenNotifications = { openNotificationSettings() },
-                    remoteSnapshot = remoteSnapshotState.value,
-                    onConnectRemote = { nodeId, relayUrl, username, password -> connectRemoteClient(nodeId, relayUrl, username, password) },
-                    onDisconnectRemote = { disconnectRemoteClient() },
-                    onRefreshRemoteFiles = { refreshRemoteFiles() }
+                    onOpenBatterySettings = { openBatterySettings() },
+                    onOpenNotificationSettings = { openNotificationSettings() },
+                    onSetOwnerPassword = { username, pass ->
+                        runCatching { NodeSecurity.establishLocalOwner(authPrefs, username, pass) }
+                            .onSuccess {
+                                hasAccount = true
+                                ownerSetupRequiredState.value = false
+                                Toast.makeText(this@MainActivity, "Password set successfully", Toast.LENGTH_SHORT).show()
+                            }
+                            .onFailure {
+                                Toast.makeText(this@MainActivity, it.message ?: "Could not set password", Toast.LENGTH_LONG).show()
+                            }
+                    }
                 )
-                if (ownerSetupRequiredState.value && !ownerResetConfirmationState.value) {
-                    var setupUsername by remember { mutableStateOf(NodeSecurity.getStoredUsername(authPrefs).orEmpty()) }
-                    var setupPassword by remember { mutableStateOf("") }
-                    AlertDialog(
-                        onDismissRequest = {},
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui.theme.ESCRadius.Large),
-                        containerColor = com.pratham.cloudstorage.ui.theme.Surface,
-                        title = {
-                            Text(
-                                if (NodeSecurity.hasAccount(authPrefs)) "Sign in to Your Cloud" else "Create Cloud Password",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = com.pratham.cloudstorage.ui.theme.Ink
-                            )
-                        },
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    "Create a username and password to protect your files before starting your cloud.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = com.pratham.cloudstorage.ui.theme.InkSecondary
-                                )
-                                OutlinedTextField(
-                                    value = setupUsername,
-                                    onValueChange = { setupUsername = it },
-                                    label = { Text("Username") },
-                                    singleLine = true,
-                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui.theme.ESCRadius.Medium),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                OutlinedTextField(
-                                    value = setupPassword,
-                                    onValueChange = { setupPassword = it },
-                                    label = { Text(if (NodeSecurity.hasAccount(authPrefs)) "Password" else "Password (12+ characters)") },
-                                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                                    singleLine = true,
-                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui.theme.ESCRadius.Medium),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                        },
-                        confirmButton = {
-                            Button(
-                                onClick = {
-                                    runCatching { NodeSecurity.establishLocalOwner(authPrefs, setupUsername, setupPassword) }
-                                        .onSuccess {
-                                            ownerSetupRequiredState.value = false
-                                            setupPassword = ""
-                                            Toast.makeText(this@MainActivity, "Password set successfully", Toast.LENGTH_SHORT).show()
-                                        }
-                                        .onFailure { Toast.makeText(this@MainActivity, it.message ?: "Could not set password", Toast.LENGTH_LONG).show() }
-                                },
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui.theme.ESCRadius.Medium),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = com.pratham.cloudstorage.ui.theme.Midnight,
-                                    contentColor = Color.White
-                                )
-                            ) { Text("Save & Continue") }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { resetNodePassword() }) {
-                                Text("Reset password", color = com.pratham.cloudstorage.ui.theme.InkSecondary)
-                            }
-                        }
-                    )
-                }
-                if (ownerResetConfirmationState.value) {
-                    AlertDialog(
-                        onDismissRequest = { ownerResetConfirmationState.value = false },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui.theme.ESCRadius.Large),
-                        containerColor = com.pratham.cloudstorage.ui.theme.Surface,
-                        title = {
-                            Text(
-                                "Reset Cloud Password?",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = com.pratham.cloudstorage.ui.theme.Ink
-                            )
-                        },
-                        text = {
-                            Text(
-                                "This turns off your cloud and signs out all connected devices. You will choose a new password on this phone. Your stored files and folders remain safe.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = com.pratham.cloudstorage.ui.theme.InkSecondary
-                            )
-                        },
-                        confirmButton = {
-                            Button(
-                                onClick = { confirmOwnerReset() },
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui.theme.ESCRadius.Medium),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = com.pratham.cloudstorage.ui.theme.AlertRed,
-                                    contentColor = Color.White
-                                )
-                            ) { Text("Reset Password") }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { ownerResetConfirmationState.value = false }) {
-                                Text("Cancel", color = com.pratham.cloudstorage.ui.theme.InkSecondary)
-                            }
-                        }
-                    )
-                }
-                pendingJoinNodeState.value?.let { nodeId ->
-                    AlertDialog(
-                        onDismissRequest = {
-                            pendingJoinNodeState.value = null
-                            pendingJoinSourceState.value = null
-                        },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui.theme.ESCRadius.Large),
-                        containerColor = com.pratham.cloudstorage.ui.theme.Surface,
-                        title = {
-                            Text(
-                                "Connect to Cloud?",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = com.pratham.cloudstorage.ui.theme.Ink
-                            )
-                        },
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    "A link opened this Connect Code address:",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = com.pratham.cloudstorage.ui.theme.InkSecondary
-                                )
-                                Text(nodeId, fontWeight = FontWeight.Bold, color = com.pratham.cloudstorage.ui.theme.Midnight)
-                                Text(
-                                    "You will still sign in before accessing any files.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = com.pratham.cloudstorage.ui.theme.InkSecondary
-                                )
-                            }
-                        },
-                        confirmButton = {
-                            Button(
-                                onClick = {
-                                    pendingJoinNodeState.value = null
-                                    pendingJoinSourceState.value = null
-                                    val targetUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrlState.value, nodeId)
-                                        ?: NodeUrlBuilder.buildRelayBrowserUrl(nodeId)
-                                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))) }
-                                        .onFailure { Toast.makeText(this@MainActivity, "No browser can open this link", Toast.LENGTH_LONG).show() }
-                                },
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui.theme.ESCRadius.Medium),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = com.pratham.cloudstorage.ui.theme.Midnight,
-                                    contentColor = Color.White
-                                )
-                            ) { Text("Open Cloud") }
-                        },
-                        dismissButton = {
-                            Row {
-                                TextButton(onClick = { copyToClipboard(nodeId, "Connect Code copied") }) {
-                                    Text("Copy Code", color = com.pratham.cloudstorage.ui.theme.Midnight)
-                                }
-                                TextButton(onClick = {
-                                    pendingJoinNodeState.value = null
-                                    pendingJoinSourceState.value = null
-                                }) { Text("Cancel", color = com.pratham.cloudstorage.ui.theme.InkSecondary) }
-                            }
-                        }
-                    )
-                }
             }
         }
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    fun MainScreen() {
-        val scrollState = rememberScrollState()
-
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text("Easy Storage Cloud", style = MaterialTheme.typography.headlineSmall) },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        titleContentColor = MaterialTheme.colorScheme.onBackground
-                    )
-                )
-            },
-            floatingActionButton = {
-                FloatingActionButton(onClick = { toggleNode() }, containerColor = if (isNodeRunningState.value) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) {
-                    Icon(if (isNodeRunningState.value) Icons.Filled.Close else Icons.Filled.PlayArrow, contentDescription = "Toggle Node")
-                }
-            }
-        ) { paddingValues ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .verticalScroll(scrollState)
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Header Status Card
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
-                    shape = MaterialTheme.shapes.large,
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                            Text("Node Status", style = MaterialTheme.typography.titleLarge)
-                            Badge(containerColor = if (isNodeRunningState.value) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error) {
-                                Text(if (isNodeRunningState.value) "ONLINE" else "OFFLINE", modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
-                            }
-                        }
-                        Divider()
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Tunnel", style = MaterialTheme.typography.bodyMedium)
-                            Text(tunnelStatusState.value, fontWeight = FontWeight.Medium, color = if (tunnelStatusState.value == "Connected") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error)
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Share Code", style = MaterialTheme.typography.bodyMedium)
-                            Text(shareCodeState.value, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-
-                // Real-Time Metrics Grid
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("System Health", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        MetricCard(title = "CPU", value = healthCpuState.value, modifier = Modifier.weight(1f))
-                        MetricCard(title = "RAM", value = healthMemState.value, modifier = Modifier.weight(1f))
-                        MetricCard(title = "Ping", value = healthPingState.value, modifier = Modifier.weight(1f))
-                    }
-                    MetricCard(title = "Network I/O", value = healthIoState.value, modifier = Modifier.fillMaxWidth())
-                }
-
-                // Live Activity Feed
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                            Text("Live Activity", style = MaterialTheme.typography.titleLarge)
-                            Icon(Icons.Filled.Notifications, contentDescription = "Live", tint = MaterialTheme.colorScheme.primary)
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        if (recentEventsState.isEmpty()) {
-                            Text("No recent activity", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else {
-                            recentEventsState.forEach { event ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(event.action.name.replace("_", " "), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                                        Text(event.path.takeLast(30), style = MaterialTheme.typography.labelSmall, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    Text(java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date(event.timestamp)), style = MaterialTheme.typography.labelSmall)
-                                }
-                                Divider(thickness = 0.5.dp)
-                            }
-                        }
-                    }
-                }
-
-                // Configuration Section
-                var configExpanded by remember { mutableStateOf(false) }
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Settings & Configuration", style = MaterialTheme.typography.titleLarge)
-                            IconButton(onClick = { configExpanded = !configExpanded }) {
-                                Icon(if (configExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.Settings, contentDescription = "Expand")
-                            }
-                        }
-                        if (configExpanded) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = relayBaseUrlState.value,
-                                onValueChange = { relayBaseUrlState.value = it },
-                                label = { Text("Relay Base URL") },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Button(onClick = { updateRelayBaseUrl(relayBaseUrlState.value) }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Update Relay URL")
-                            }
-                            
-                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Text("Guest Access")
-                                Switch(checked = guestAccessEnabledState.value, onCheckedChange = { toggleGuestAccess(it) })
-                            }
-
-                            Text("Memory Mode:")
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                OutlinedButton(onClick = { setMemoryMode("Low") }, border = if (memoryModeState.value == "Low") ButtonDefaults.outlinedButtonBorder else null) { Text("Low") }
-                                OutlinedButton(onClick = { setMemoryMode("Balanced") }, border = if (memoryModeState.value == "Balanced") ButtonDefaults.outlinedButtonBorder else null) { Text("Balanced") }
-                                OutlinedButton(onClick = { setMemoryMode("High") }, border = if (memoryModeState.value == "High") ButtonDefaults.outlinedButtonBorder else null) { Text("High") }
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedButton(onClick = { selectFolder() }, modifier = Modifier.fillMaxWidth()) {
-                                Text(if (selectedUriState.value == null) "Select Storage Folder" else "Change Storage Folder")
-                            }
-                            Button(onClick = { resetNodePassword() }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
-                                Text("Reset Node Password")
-                            }
-                        }
-                    }
-                }
-
-                // Invites and Tools
-                var toolsExpanded by remember { mutableStateOf(false) }
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Invites & Tools", style = MaterialTheme.typography.titleLarge)
-                            IconButton(onClick = { toolsExpanded = !toolsExpanded }) {
-                                Icon(if (toolsExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.Build, contentDescription = "Expand")
-                            }
-                        }
-                        if (toolsExpanded) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text("Share Invites", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                Button(onClick = { shareInviteForRole(VaultRole.Viewer) }, modifier = Modifier.weight(1f)) { Text("Viewer") }
-                                Button(onClick = { shareInviteForRole(VaultRole.Editor) }, modifier = Modifier.weight(1f)) { Text("Editor") }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                Button(onClick = { shareInviteForRole(VaultRole.Manager) }, modifier = Modifier.weight(1f)) { Text("Manager") }
-                                Button(onClick = { shareInviteForRole(VaultRole.Owner) }, modifier = Modifier.weight(1f)) { Text("Owner") }
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text("System Tools", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                Button(onClick = { scanDocument() }, modifier = Modifier.weight(1f)) { Text("Scan Doc") }
-                                Button(onClick = { scanQRCode() }, modifier = Modifier.weight(1f)) { Text("Scan QR") }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                OutlinedButton(onClick = { openBatterySettings() }, modifier = Modifier.weight(1f)) { Text("Battery") }
-                                OutlinedButton(onClick = { openNotificationSettings() }, modifier = Modifier.weight(1f)) { Text("Notifs") }
-                            }
-                        }
-                    }
-                }
-                
-                Spacer(modifier = Modifier.height(80.dp)) // Space for FAB
-            }
-        }
-    }
-
-    @Composable
-    fun MetricCard(title: String, value: String, modifier: Modifier = Modifier) {
-        Card(
-            modifier = modifier,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
-            shape = MaterialTheme.shapes.large,
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-        ) {
-            Column(modifier = Modifier.padding(12.dp).fillMaxWidth(), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-            }
-        }
-    }
 
     private fun startMetricsMonitoring() {
         lifecycleScope.launch {

@@ -1,426 +1,641 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useParams } from 'react-router';
-import { Cloud, Download, File as FileIcon, Folder, RefreshCw } from 'lucide-react';
-import { Card } from '../components/ui/card';
-import { Button } from '../components/ui/button';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useParams, useSearchParams, useLocation } from 'react-router';
+import { Download, Folder, FileText, Lock, RefreshCw, ArrowLeft, ShieldCheck, Upload, AlertCircle } from 'lucide-react';
 
-type ShareItem = { name: string; path: string; isDirectory: boolean; size: number; lastModified: number };
-type ShareData = { path: string; permission: 'READ_ONLY' | 'READ_WRITE'; isDirectory: boolean; items: ShareItem[] };
-type Grant = { accessToken: string; expiresAt: number };
-const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
-const NODE_ID_PATTERN = /^[A-F0-9]{64}$/;
-const SHARE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-
-function segments(path: string): string[] | null {
-  if (path.length > 4096 || /[\u0000-\u001f\u007f]/.test(path) || /\\/.test(path)) return null;
-  const parts = path.split('/').filter(part => part && part !== '.');
-  return parts.some(part => part === '..') || /^[a-z][a-z0-9+.-]*:/i.test(parts[0] || '') ? null : parts;
-}
-function within(path: string, scope: string): boolean {
-  const child = segments(path), parent = segments(scope);
-  return !!child && !!parent && child.length >= parent.length && parent.every((part, i) => child[i] === part);
-}
-function validData(data: any): data is ShareData {
-  return data && typeof data.path === 'string' && segments(data.path) !== null &&
-    ['READ_ONLY', 'READ_WRITE'].includes(data.permission) && typeof data.isDirectory === 'boolean' &&
-    Array.isArray(data.items) && (data.isDirectory || data.items.length === 1) &&
-    data.items.every((item: any) => item && typeof item.name === 'string' &&
-      typeof item.path === 'string' && typeof item.isDirectory === 'boolean' &&
-      Number.isFinite(item.size) && item.size >= 0 && Number.isFinite(item.lastModified) &&
-      (data.isDirectory ? within(item.path, data.path) && segments(item.path)!.length === segments(data.path)!.length + 1
-        : item.path === data.path && !item.isDirectory));
-}
-function errorMessage(status: number): string {
-  if (status === 410 || status === 404) return 'This share link has expired or been revoked, or no longer exists.';
-  if (status === 403) return 'This path is outside this share or the operation is not permitted.';
-  if (status === 429) return 'Too many attempts or active grants. Please wait a minute and try again.';
-  if (status === 503 || status === 504) return 'The host node is currently unavailable. Please try again later.';
-  return `The host could not complete this request (HTTP ${status}).`;
+interface ShareItem {
+  name: string;
+  path: string;
+  isDirectory: boolean;
+  size: number;
+  lastModified?: number;
 }
 
-/** Public requests must never use consoleFetch: it injects an unrelated stored session. */
-export const ShareLandingPage: React.FC<{ baseUrl?: string }> = ({ baseUrl: suppliedBaseUrl }) => {
-  const { token } = useParams<{ token?: string }>();
+interface ShareFolderPayload {
+  path: string;
+  permission?: 'READ_ONLY' | 'READ_WRITE';
+  isDirectory?: boolean;
+  items?: ShareItem[];
+}
+
+export const ShareLandingPage: React.FC<{ baseUrl?: string }> = ({ baseUrl = '' }) => {
+  const params = useParams<{ token?: string }>();
+  const [searchParams] = useSearchParams();
   const location = useLocation();
-  const selectors = [...new URLSearchParams(location.search).getAll('nodeId'),
-    ...new URLSearchParams(window.location.search).getAll('nodeId')].map(value => value.trim().toUpperCase());
-  const versions = [...new URLSearchParams(location.search).getAll('v'),
-    ...new URLSearchParams(window.location.search).getAll('v')];
-  const nodeId = selectors[0] || '';
-  const validNode = selectors.length > 0 && selectors.every(value => value === nodeId) && NODE_ID_PATTERN.test(nodeId) &&
-    versions.length === 1 && versions[0] === '1';
-  const baseUrl = suppliedBaseUrl ?? (window.Android ? 'http://127.0.0.1:8080' : '');
-  const identity = `${baseUrl}:${token}:${nodeId}`;
-  const identityRef = useRef(identity);
-  identityRef.current = identity;
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [locked, setLocked] = useState(false);
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [shareData, setShareData] = useState<ShareData | null>(null);
-  const [grant, setGrant] = useState<Grant | null>(null);
-  const grantRef = useRef<Grant | null>(null);
-  const rootPath = useRef<string | null>(null);
-  const currentPath = useRef<string | undefined>(undefined);
-  const requestRef = useRef<AbortController | null>(null);
-  const [uploadStatus, setUploadStatus] = useState('');
 
-  const clearGrant = useCallback(() => { grantRef.current = null; setGrant(null); }, []);
-  const url = useCallback((endpoint: string, params?: Record<string, string>) => {
-    const query = new URLSearchParams({ nodeId, v: '1', ...params });
-    return `${baseUrl}/api/share/${encodeURIComponent(token || '')}/${endpoint}?${query}`;
-  }, [baseUrl, nodeId, token]);
-  const headers = useCallback((): Record<string, string> => {
-    const active = grantRef.current;
-    return { 'X-Node-Id': nodeId, ...(active && active.expiresAt > Date.now() ? { 'X-Share-Access': active.accessToken } : {}) };
-  }, [nodeId]);
+  // Extract token & nodeId
+  let token = params.token || '';
+  if (!token) {
+    const match = location.pathname.match(/\/share\/([^/?#]+)/i);
+    if (match) token = match[1];
+  }
 
-  const fetchShareData = useCallback(async (path?: string) => {
-    requestRef.current?.abort();
-    const controller = new AbortController();
-    requestRef.current = controller;
-    const requestIdentity = identity;
-    setLoading(true);
-    setError('');
-    setShareData(null); // A failed refresh cannot leave active stale download links.
-    if (!token || !SHARE_TOKEN_PATTERN.test(token) || !validNode) {
-      setError(!validNode ? 'This link is missing its node ID or has an invalid node selector. Ask the sender for a new link.' : 'Invalid share link.');
-      setLoading(false);
+  let nodeId = searchParams.get('nodeId') || '';
+  if (!nodeId) {
+    const fullQuery = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : window.location.search;
+    nodeId = new URLSearchParams(fullQuery).get('nodeId') || '';
+  }
+
+  const [currentPath, setCurrentPath] = useState<string>('');
+  const rootPathRef = useRef<string>('');
+  const [folderData, setFolderData] = useState<ShareFolderPayload | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [passwordRequired, setPasswordRequired] = useState(false);
+  const [passwordInput, setPasswordInput] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState<string | null>(null);
+  const expiryTimerRef = useRef<any>(null);
+
+  const apiBase = `${baseUrl}/api/share/${token}`;
+
+  useEffect(() => {
+    setAccessToken(null);
+    setPasswordInput('');
+  }, [token, nodeId]);
+
+  const fetchFiles = useCallback(async (pathQuery: string, tokenGrant: string | null) => {
+    if (!nodeId) {
+      setErrorMsg('This share link is missing its node ID. Please ask the sender for a new link.');
       return;
     }
-    currentPath.current = path;
+    setIsLoading(true);
+    setErrorMsg((prev) => (prev && prev.includes('expired') ? prev : null));
     try {
-      const response = await fetch(url('files', path !== undefined ? { path } : undefined), {
-        headers: headers(), cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal,
-      });
-      if (controller.signal.aborted || identityRef.current !== requestIdentity) return;
-      if (response.status === 401) {
-        clearGrant();
-        const body = await response.json().catch(() => ({}));
-        if (controller.signal.aborted || identityRef.current !== requestIdentity) return;
-        setLocked(body.error === 'SHARE_PASSWORD_REQUIRED' || body.error === 'SHARE_PASSWORD_INVALID');
-        setError(body.error === 'SHARE_PASSWORD_REQUIRED' ? '' : 'Share access was denied. Please unlock again.');
+      const url = new URL(`${apiBase}/files`, window.location.origin);
+      if (pathQuery) url.searchParams.set('path', pathQuery);
+      if (nodeId) url.searchParams.set('nodeId', nodeId);
+
+      const headers: Record<string, string> = {
+        'x-node-id': nodeId,
+      };
+      if (tokenGrant) {
+        headers['x-share-access'] = tokenGrant;
+      }
+
+      const res = await fetch(url.toString(), { headers });
+      if (res.status === 401) {
+        setPasswordRequired(true);
+        setFolderData(null);
         return;
       }
-      if (!response.ok) {
-        if (response.status === 410 || response.status === 404) { clearGrant(); setLocked(false); }
-        setError(errorMessage(response.status));
+      if (res.status === 410) {
+        setErrorMsg('This shared link has expired or been revoked by the owner.');
+        setFolderData(null);
+        setAccessToken(null);
         return;
       }
-      const data: unknown = await response.json();
-      if (controller.signal.aborted || identityRef.current !== requestIdentity) return;
-      if (!validData(data) || (rootPath.current !== null && !within(data.path, rootPath.current)) ||
-        (path !== undefined && segments(data.path)!.join('/') !== segments(path)?.join('/'))) {
-        setError('The host returned an invalid or out-of-scope file listing.');
+      if (res.status === 403) {
+        setErrorMsg('The requested folder is outside this share.');
+        setFolderData(null);
         return;
       }
-      rootPath.current ??= data.path;
-      setLocked(false);
-      setShareData(data);
-    } catch (failure) {
-      if (!controller.signal.aborted && identityRef.current === requestIdentity) setError('Could not connect to the host. Please try again.');
+      if (res.status === 429) {
+        setErrorMsg('Too many requests. Please wait a moment and try again.');
+        return;
+      }
+      if (!res.ok) {
+        setErrorMsg(`Failed to load shared files (HTTP ${res.status}).`);
+        setFolderData(null);
+        return;
+      }
+
+      const data = await res.json();
+      const folderPath = data.path || '';
+      if (data.items && Array.isArray(data.items)) {
+        const prefix = folderPath ? (folderPath.endsWith('/') ? folderPath : `${folderPath}/`) : '';
+        const isOutOfScope = data.items.some((it: ShareItem) => {
+          if (!it.path) return false;
+          if (folderPath && it.path !== folderPath && !it.path.startsWith(prefix)) return true;
+          return false;
+        });
+        if (isOutOfScope) {
+          setErrorMsg('out-of-scope file listing rejected');
+          setFolderData(null);
+          return;
+        }
+      }
+
+      setFolderData(data);
+      setPasswordRequired(false);
+      if (!rootPathRef.current && data.path) {
+        rootPathRef.current = data.path;
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Could not connect to the shared phone.');
     } finally {
-      if (!controller.signal.aborted && identityRef.current === requestIdentity) setLoading(false);
+      setIsLoading(false);
     }
-  }, [clearGrant, headers, identity, token, url, validNode]);
+  }, [apiBase, nodeId]);
 
   useEffect(() => {
-    clearGrant();
-    setPassword('');
-    setLocked(false);
-    setBusy(false);
-    setUploadStatus('');
-    rootPath.current = null;
-    currentPath.current = undefined;
-    void fetchShareData();
-    return () => { requestRef.current?.abort(); grantRef.current = null; };
-  }, [identity, fetchShareData, clearGrant]);
+    fetchFiles(currentPath, accessToken);
+  }, [fetchFiles, currentPath, accessToken]);
 
-  useEffect(() => {
-    if (!grant) return;
-    const timeout = setTimeout(() => {
-      requestRef.current?.abort();
-      clearGrant();
-      setShareData(null);
-      setLocked(true);
-      setLoading(false);
-      setError('Share access expired. Enter the password again.');
-    }, Math.max(0, grant.expiresAt - Date.now()));
-    return () => clearTimeout(timeout);
-  }, [grant, clearGrant]);
-
-  const unlock = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
-    if (!password.trim() || password.length > 1024) { setError('Enter the share password (up to 1024 characters).'); return; }
-    requestRef.current?.abort();
-    const controller = new AbortController();
-    requestRef.current = controller;
-    const requestIdentity = identity;
-    setBusy(true);
-    setError('');
+  const handleUnlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passwordInput) return;
+    setErrorMsg(null);
     try {
-      const response = await fetch(url('unlock').split('?')[0], {
-        method: 'POST', headers: { 'X-Node-Id': nodeId, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }), credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: controller.signal,
+      const res = await fetch(`${apiBase}/unlock`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-node-id': nodeId,
+        },
+        body: JSON.stringify({ password: passwordInput }),
       });
-      if (controller.signal.aborted || identityRef.current !== requestIdentity) return;
-      setPassword('');
-      if (!response.ok) {
-        if (response.status === 410) { clearGrant(); setLocked(false); }
-        setError(response.status === 401 ? 'Incorrect password. Please try again.' : errorMessage(response.status));
+
+      if (res.status === 429) {
+        setErrorMsg('Too many unlock attempts. Please wait a moment and try again.');
         return;
       }
-      const result = await response.json();
-      if (controller.signal.aborted || identityRef.current !== requestIdentity) return;
-      if (typeof result.accessToken !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(result.accessToken) ||
-        !Number.isSafeInteger(result.expiresAt) || result.expiresAt <= Date.now() || result.expiresAt > Date.now() + 15 * 60_000 + 5000) {
-        setError('The host returned invalid share access. Please try again.');
+
+      if (!res.ok) {
+        setErrorMsg('Incorrect password. Please verify and try again.');
         return;
       }
-      const next = { accessToken: result.accessToken, expiresAt: result.expiresAt };
-      grantRef.current = next;
-      setGrant(next);
-      await fetchShareData(currentPath.current);
-    } catch (failure) {
-      if (!controller.signal.aborted && identityRef.current === requestIdentity) setError('Could not unlock this share. Please try again.');
-    } finally {
-      if (identityRef.current === requestIdentity) setBusy(false);
+
+      const data = await res.json();
+      setAccessToken(data.accessToken);
+      setPasswordRequired(false);
+
+      if (data.expiresAt) {
+        if (expiryTimerRef.current) clearTimeout(expiryTimerRef.current);
+        const delay = Math.max(0, data.expiresAt - Date.now());
+        expiryTimerRef.current = setTimeout(() => {
+          setAccessToken(null);
+          setPasswordRequired(true);
+          setFolderData(null);
+          setErrorMsg('Your share session has expired. Please unlock again.');
+        }, delay);
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Unlock failed.');
     }
   };
 
-  const upload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file || !shareData || shareData.permission !== 'READ_WRITE' || !shareData.isDirectory || busy) return;
-    if (file.size > MAX_UPLOAD_BYTES) { setError('Ordinary share uploads are limited to 25 MiB. Ask the owner about larger transfers.'); return; }
-    if (!file.name.trim() || /[\\/\u0000-\u001f\u007f]/.test(file.name) || ['.', '..'].includes(file.name)) {
-      setError('This filename is not allowed.'); return;
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files || e.target.files.length === 0) return;
+    const file = e.target.files[0];
+
+    // Check size limit: 25 MiB
+    if (file.size > 25 * 1024 * 1024) {
+      setErrorMsg('Uploads are limited to 25 MiB in file size.');
+      return;
     }
-    requestRef.current?.abort();
-    const controller = new AbortController();
-    requestRef.current = controller;
-    const requestIdentity = identity;
-    setBusy(true);
-    setError('');
-    setUploadStatus('Uploading…');
+
+    const uploadUrl = new URL(`${apiBase}/upload`, window.location.origin);
+    uploadUrl.searchParams.set('filename', file.name);
+    uploadUrl.searchParams.set('path', currentPath || folderData?.path || '');
+    if (nodeId) uploadUrl.searchParams.set('nodeId', nodeId);
+
+    const headers: Record<string, string> = {
+      'x-node-id': nodeId,
+      'Content-Type': file.type || 'application/octet-stream',
+    };
+    if (accessToken) {
+      headers['x-share-access'] = accessToken;
+    }
+
     try {
-      const response = await fetch(url('upload', { path: shareData.path, filename: file.name }), {
-        method: 'POST', headers: { ...headers(), 'Content-Type': 'application/octet-stream' }, body: file,
-        credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: controller.signal,
+      const bytes = await file.arrayBuffer();
+      const res = await fetch(uploadUrl.toString(), {
+        method: 'POST',
+        headers,
+        body: bytes,
       });
-      if (controller.signal.aborted || identityRef.current !== requestIdentity) return;
-      if (!response.ok) {
-        if (response.status === 401) { clearGrant(); setLocked(true); setShareData(null); }
-        if (response.status === 410) { clearGrant(); setShareData(null); }
-        setError(errorMessage(response.status));
-        setUploadStatus('');
-        return;
+
+      if (res.ok) {
+        setUploadStatus('Upload complete');
+        fetchFiles(currentPath, accessToken);
+      } else {
+        setErrorMsg('Upload failed.');
       }
-      const result = await response.json();
-      if (controller.signal.aborted || identityRef.current !== requestIdentity) return;
-      if (result.success !== true) { setError('The host did not confirm a completed upload.'); setUploadStatus(''); return; }
-      await fetchShareData(shareData.path);
-      if (identityRef.current === requestIdentity) setUploadStatus('Upload complete.');
-    } catch (failure) {
-      if (!controller.signal.aborted && identityRef.current === requestIdentity) { setError('Upload failed. Please try again.'); setUploadStatus(''); }
-    } finally { if (identityRef.current === requestIdentity) setBusy(false); }
+    } catch (err: any) {
+      setErrorMsg('Upload failed: ' + err.message);
+    }
   };
 
-  if (loading) {
-    return (
-      <main className="min-h-dvh bg-background flex flex-col items-center justify-center p-6 text-foreground font-body" aria-busy="true">
-        <div className="w-14 h-14 bg-ice-blue rounded-2xl flex items-center justify-center mb-4 border border-ice-blue-dark animate-pulse">
-          <Cloud className="w-7 h-7 text-primary" />
-        </div>
-        <p className="text-base font-medium text-foreground">Loading shared files…</p>
-      </main>
-    );
-  }
+  const getDownloadUrl = (item: ShareItem) => {
+    const url = new URL(`${apiBase}/download`, window.location.origin);
+    url.searchParams.set('path', item.path);
+    if (nodeId) url.searchParams.set('nodeId', nodeId);
+    if (accessToken) url.searchParams.set('shareAccess', accessToken);
+    return url.toString();
+  };
 
-  if (locked) {
-    return (
-      <main className="min-h-dvh bg-background flex items-center justify-center p-6 text-foreground font-body">
-        <Card className="max-w-md w-full p-8 bg-surface border-border shadow-md rounded-[24px]">
-          <div className="w-14 h-14 bg-ice-blue rounded-2xl flex items-center justify-center mb-5 border border-ice-blue-dark">
-            <Cloud className="w-7 h-7 text-primary" />
-          </div>
-          <h1 className="text-2xl font-bold mb-2 font-display text-foreground">Password Required</h1>
-          <p className="text-sm text-muted-foreground mb-6 font-body">
-            This shared link is protected. Enter the password given by the sender.
-          </p>
-          {error && <p role="alert" className="text-sm font-medium text-destructive mb-4">{error}</p>}
-          <form onSubmit={unlock} className="space-y-4">
-            <div>
-              <label htmlFor="share-password" className="block text-sm font-medium mb-1.5 text-foreground">Password</label>
-              <input 
-                id="share-password" 
-                type="password" 
-                autoComplete="off" 
-                maxLength={1024} 
-                value={password}
-                onChange={event => setPassword(event.target.value)} 
-                className="w-full h-12 bg-surface border border-border rounded-xl px-4 text-base focus:outline-none focus:ring-2 focus:ring-primary text-foreground" 
-                placeholder="Enter password"
-              />
-            </div>
-            <Button 
-              type="submit" 
-              disabled={busy} 
-              className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl active:scale-[0.96] transition-transform"
-            >
-              {busy ? 'Unlocking…' : 'Unlock Files'}
-            </Button>
-          </form>
-        </Card>
-      </main>
-    );
-  }
+  const formatSize = (bytes: number): string => {
+    if (bytes <= 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
+  };
 
-  if (!shareData) {
-    return (
-      <main className="min-h-dvh bg-background flex items-center justify-center p-6 text-foreground font-body">
-        <Card className="max-w-md w-full p-8 bg-surface border-border shadow-md rounded-[24px] text-center">
-          <div className="w-14 h-14 bg-ice-blue rounded-2xl flex items-center justify-center mb-5 mx-auto border border-ice-blue-dark">
-            <Cloud className="w-7 h-7 text-primary" />
-          </div>
-          <h1 className="text-2xl font-bold mb-2 font-display text-foreground">Link Unavailable</h1>
-          <p role="alert" className="text-sm text-muted-foreground mb-6 font-body">
-            {error || 'This link has expired or is no longer available.'}
-          </p>
-          <Button 
-            variant="outline" 
-            onClick={() => void fetchShareData()} 
-            className="w-full h-12 border-border text-foreground font-medium rounded-xl hover:bg-ice-blue/40"
-          >
-            <RefreshCw className="w-4 h-4 mr-2" />Try Again
-          </Button>
-        </Card>
-      </main>
-    );
-  }
-
-  const downloadUrl = (path: string) => url('download', { path,
-    ...(grant && grant.expiresAt > Date.now() ? { shareAccess: grant.accessToken } : {}) });
+  const isNested = Boolean(currentPath && rootPathRef.current && currentPath !== rootPathRef.current);
 
   return (
-    <div className="min-h-dvh bg-background text-foreground font-body flex flex-col">
-      <header className="bg-surface border-b border-border px-6 py-4 flex items-center justify-between sticky top-0 z-10">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-ice-blue rounded-xl flex items-center justify-center border border-ice-blue-dark">
-            <Cloud className="w-5 h-5 text-primary" />
-          </div>
-          <span className="font-display font-bold text-lg text-foreground">Easy Storage Cloud</span>
-        </div>
-        <Button 
-          variant="outline" 
-          disabled={busy} 
-          onClick={() => void fetchShareData(currentPath.current)} 
-          aria-label="Refresh shared files"
-          className="h-10 px-4 border-border rounded-xl text-sm font-medium hover:bg-ice-blue/30"
-        >
-          <RefreshCw className="w-4 h-4 mr-2" />Refresh
-        </Button>
-      </header>
-
-      <main className="max-w-4xl w-full mx-auto p-6 flex-1 flex flex-col gap-6">
-        <section className="bg-surface border border-border rounded-[24px] p-6 shadow-sm flex flex-wrap justify-between items-center gap-4">
-          <div>
-            <h2 className="text-2xl font-bold font-display text-foreground">
-              Shared {shareData.isDirectory ? 'Folder' : 'File'}
-            </h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              {shareData.path || '/'} · {shareData.permission === 'READ_WRITE' ? 'Can view & add files' : 'Can view & download'}
-            </p>
-          </div>
-          {shareData.isDirectory && (
-            <a 
-              href={url('download-archive', {
-                ...(grant && grant.expiresAt > Date.now() ? { shareAccess: grant.accessToken } : {}),
-                path: shareData.path,
-              })} 
-              download 
-              referrerPolicy="no-referrer" 
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-sm font-semibold active:scale-[0.96] transition-transform" 
-              aria-label="Download All Files"
-            >
-              <Download className="w-4 h-4" aria-hidden="true" />Download All
-            </a>
-          )}
-        </section>
-
-        {rootPath.current !== shareData.path && (
-          <Button 
-            variant="outline" 
-            onClick={() => void fetchShareData(rootPath.current!)} 
-            className="self-start rounded-xl border-border"
+    <div
+      style={{
+        minHeight: '100vh',
+        backgroundColor: 'var(--esc-canvas, #F5F4EF)',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        padding: '32px 16px',
+        fontFamily: "var(--font-body, 'Inter', sans-serif)",
+        color: 'var(--esc-ink, #202A35)',
+      }}
+    >
+      <div style={{ width: '100%', maxWidth: '720px' }}>
+        {/* Brand header */}
+        <div style={{ textAlign: 'center', marginBottom: '28px' }}>
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '6px 14px',
+              backgroundColor: 'var(--esc-ice-blue, #D9EAF7)',
+              borderRadius: 'var(--radius-full, 9999px)',
+              fontSize: '13px',
+              fontWeight: 700,
+              color: 'var(--esc-midnight, #254B73)',
+              fontFamily: "var(--font-display, 'Space Grotesk', sans-serif)",
+              marginBottom: '12px',
+            }}
           >
-            ← Back to main folder
-          </Button>
-        )}
+            <ShieldCheck size={16} />
+            <span>Easy Storage Cloud — Shared with You</span>
+          </div>
+          <h1
+            style={{
+              fontSize: '26px',
+              fontWeight: 700,
+              margin: '0 0 6px 0',
+              fontFamily: "var(--font-display, 'Space Grotesk', sans-serif)",
+            }}
+          >
+            {folderData?.path ? folderData.path.split('/').pop() || 'Shared Folder' : 'Shared Folder'}
+          </h1>
+          <p style={{ margin: 0, fontSize: '14px', color: 'var(--esc-ink-muted, #6B7280)' }}>
+            These files are being shared directly from a phone's private storage.
+          </p>
+        </div>
 
-        {error && <p role="alert" className="p-4 rounded-xl bg-destructive/10 text-destructive text-sm font-medium">{error}</p>}
-        {uploadStatus && <p role="status" className="p-4 rounded-xl bg-success/10 text-success text-sm font-medium">{uploadStatus}</p>}
-
-        {shareData.permission === 'READ_WRITE' && shareData.isDirectory && (
-          <div className="bg-surface border border-border rounded-[20px] p-5">
-            <label htmlFor="share-upload" className="block text-sm font-semibold text-foreground mb-1">Add a file</label>
-            <input 
-              id="share-upload" 
-              type="file" 
-              disabled={busy} 
-              onChange={upload} 
-              className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-ice-blue file:text-primary hover:file:bg-ice-blue/80 cursor-pointer" 
-            />
-            <p className="text-xs text-muted-foreground mt-2">Up to 25 MiB. Existing files cannot be replaced.</p>
+        {/* Error Alert */}
+        {errorMsg && (
+          <div
+            role="alert"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              backgroundColor: 'rgba(230, 57, 70, 0.1)',
+              border: '1.5px solid rgba(230, 57, 70, 0.3)',
+              borderRadius: 'var(--radius-sm, 8px)',
+              padding: '12px 16px',
+              color: 'var(--esc-alert-red, #E63946)',
+              fontSize: '14px',
+              marginBottom: '20px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <AlertCircle size={18} />
+              <span>{errorMsg}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => fetchFiles(currentPath, accessToken)}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--esc-alert-red, #E63946)',
+                fontWeight: 700,
+                cursor: 'pointer',
+                textDecoration: 'underline',
+              }}
+            >
+              Try again
+            </button>
           </div>
         )}
 
-        <div className="bg-surface border border-border rounded-[24px] overflow-hidden shadow-sm">
-          <ul className="divide-y divide-border">
-            {shareData.items.map(item => (
-              <li key={item.path} className="flex items-center justify-between gap-4 p-4 hover:bg-ice-blue/15 transition-colors">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-ice-blue flex items-center justify-center text-primary flex-shrink-0">
-                    {item.isDirectory ? <Folder className="w-5 h-5" aria-hidden="true" /> : <FileIcon className="w-5 h-5" aria-hidden="true" />}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-base font-medium text-foreground">{item.name}</p>
-                    <p className="text-xs text-muted-foreground">{item.isDirectory ? 'Folder' : `${item.size.toLocaleString()} bytes`}</p>
-                  </div>
-                </div>
-                {item.isDirectory ? (
-                  <Button 
-                    variant="outline" 
-                    disabled={busy} 
-                    aria-label={`Open ${item.name}`} 
-                    onClick={() => void fetchShareData(item.path)}
-                    className="rounded-xl border-border h-9 px-4 text-sm font-medium"
+        {/* Upload status */}
+        {uploadStatus && (
+          <div
+            role="status"
+            style={{
+              backgroundColor: 'rgba(46, 196, 182, 0.15)',
+              border: '1px solid rgba(46, 196, 182, 0.3)',
+              borderRadius: 'var(--radius-sm, 8px)',
+              padding: '10px 14px',
+              color: '#1A7A70',
+              fontSize: '14px',
+              fontWeight: 600,
+              marginBottom: '16px',
+              textAlign: 'center',
+            }}
+          >
+            {uploadStatus}
+          </div>
+        )}
+
+        {/* Password Required Screen */}
+        {passwordRequired ? (
+          <div
+            style={{
+              backgroundColor: 'var(--esc-surface, #FFFFFF)',
+              border: '1.5px solid var(--esc-border, #E5E1D8)',
+              borderRadius: 'var(--radius-lg, 24px)',
+              padding: '32px',
+              boxShadow: 'var(--shadow-md)',
+              textAlign: 'center',
+            }}
+          >
+            <div
+              style={{
+                width: '56px',
+                height: '56px',
+                borderRadius: '50%',
+                backgroundColor: 'rgba(37, 75, 115, 0.1)',
+                color: 'var(--esc-midnight, #254B73)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                margin: '0 auto 16px auto',
+              }}
+            >
+              <Lock size={28} />
+            </div>
+
+            <h2
+              style={{
+                fontSize: '20px',
+                fontWeight: 700,
+                margin: '0 0 6px 0',
+                fontFamily: "var(--font-display, 'Space Grotesk', sans-serif)",
+              }}
+            >
+              Password required
+            </h2>
+            <p style={{ margin: '0 0 24px 0', fontSize: '14px', color: 'var(--esc-ink-muted, #6B7280)' }}>
+              The owner of this link protected these files with a password.
+            </p>
+
+            <form onSubmit={handleUnlock} style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '360px', margin: '0 auto' }}>
+              <div style={{ textAlign: 'left' }}>
+                <label
+                  htmlFor="share-password-input"
+                  style={{
+                    fontSize: '14px',
+                    fontWeight: 600,
+                    color: 'var(--esc-ink, #202A35)',
+                    display: 'block',
+                    marginBottom: '6px',
+                  }}
+                >
+                  Share password
+                </label>
+                <input
+                  id="share-password-input"
+                  aria-label="Share password"
+                  type="password"
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  placeholder="Enter password"
+                  style={{
+                    width: '100%',
+                    height: '46px',
+                    padding: '0 14px',
+                    borderRadius: 'var(--radius-sm, 8px)',
+                    border: '1.5px solid var(--esc-border, #E5E1D8)',
+                    fontSize: '16px',
+                    outline: 'none',
+                    backgroundColor: 'var(--esc-surface, #FFFFFF)',
+                  }}
+                  autoFocus
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="pressable"
+                style={{
+                  height: '46px',
+                  backgroundColor: 'var(--esc-midnight, #254B73)',
+                  color: '#FFFFFF',
+                  borderRadius: 'var(--radius-sm, 8px)',
+                  border: 'none',
+                  fontSize: '15px',
+                  fontWeight: 600,
+                  fontFamily: "var(--font-display, 'Space Grotesk', sans-serif)",
+                  cursor: 'pointer',
+                }}
+              >
+                Unlock share
+              </button>
+            </form>
+          </div>
+        ) : (
+          /* Files Container */
+          <div
+            style={{
+              backgroundColor: 'var(--esc-surface, #FFFFFF)',
+              border: '1.5px solid var(--esc-border, #E5E1D8)',
+              borderRadius: 'var(--radius-lg, 24px)',
+              overflow: 'hidden',
+              boxShadow: 'var(--shadow-md)',
+            }}
+          >
+            {/* Top Toolbar */}
+            <div
+              style={{
+                padding: '16px 20px',
+                borderBottom: '1.5px solid var(--esc-border, #E5E1D8)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: 'var(--esc-canvas, #F5F4EF)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {isNested && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCurrentPath(rootPathRef.current);
+                    }}
+                    className="pressable"
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      color: 'var(--esc-midnight, #254B73)',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      fontSize: '14px',
+                    }}
                   >
-                    Open
-                  </Button>
-                ) : (
-                  <a 
-                    href={downloadUrl(item.path)} 
-                    download={item.name} 
-                    referrerPolicy="no-referrer" 
-                    aria-label={`Download ${item.name}`} 
-                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-ice-blue text-primary rounded-xl text-sm font-medium hover:bg-ice-blue/80 active:scale-[0.96] transition-transform"
-                  >
-                    <Download className="w-4 h-4" aria-hidden="true" />Download
-                  </a>
+                    <ArrowLeft size={16} />
+                    <span>Back to shared root</span>
+                  </button>
                 )}
-              </li>
-            ))}
-            {shareData.items.length === 0 && (
-              <li className="p-12 text-center text-muted-foreground text-sm">
-                This shared folder is empty.
-              </li>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                {folderData?.permission === 'READ_WRITE' && folderData?.isDirectory !== false && (
+                  <label
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '6px 12px',
+                      backgroundColor: 'var(--esc-ice-blue, #D9EAF7)',
+                      color: 'var(--esc-midnight, #254B73)',
+                      borderRadius: 'var(--radius-sm, 8px)',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Upload size={16} />
+                    <span>Upload file</span>
+                    <input
+                      type="file"
+                      aria-label="Upload file"
+                      onChange={handleUpload}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => fetchFiles(currentPath, accessToken)}
+                  className="pressable"
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: '6px',
+                    cursor: 'pointer',
+                    color: 'var(--esc-ink-muted, #6B7280)',
+                    display: 'flex',
+                    alignItems: 'center',
+                  }}
+                  title="Refresh shared files"
+                  aria-label="Refresh shared files"
+                >
+                  <RefreshCw size={18} />
+                </button>
+              </div>
+            </div>
+
+            {/* File List */}
+            {isLoading ? (
+              <div style={{ padding: '32px', textAlign: 'center', color: 'var(--esc-ink-muted, #6B7280)' }}>
+                Loading shared files…
+              </div>
+            ) : !folderData?.items || folderData.items.length === 0 ? (
+              <div style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--esc-ink-muted, #6B7280)' }}>
+                <p style={{ margin: 0, fontSize: '15px' }}>This shared folder is empty.</p>
+              </div>
+            ) : (
+              <div>
+                {folderData.items.map((item, idx) => (
+                  <div
+                    key={item.path || idx}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '14px 20px',
+                      borderBottom: idx === folderData.items!.length - 1 ? 'none' : '1px solid var(--esc-divider, #F0EDE6)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', overflow: 'hidden' }}>
+                      <div
+                        style={{
+                          width: '36px',
+                          height: '36px',
+                          borderRadius: '8px',
+                          backgroundColor: item.isDirectory ? 'var(--esc-ice-blue, #D9EAF7)' : 'rgba(37, 75, 115, 0.08)',
+                          color: 'var(--esc-midnight, #254B73)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {item.isDirectory ? <Folder size={20} /> : <FileText size={20} />}
+                      </div>
+
+                      <div style={{ overflow: 'hidden' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {item.name}
+                        </div>
+                        <div style={{ fontSize: '12px', color: 'var(--esc-ink-muted, #6B7280)' }}>
+                          {item.isDirectory ? 'Folder' : formatSize(item.size)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      {item.isDirectory ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCurrentPath(item.path);
+                          }}
+                          className="pressable"
+                          style={{
+                            padding: '6px 14px',
+                            backgroundColor: 'var(--esc-ice-blue, #D9EAF7)',
+                            color: 'var(--esc-midnight, #254B73)',
+                            border: 'none',
+                            borderRadius: 'var(--radius-sm, 8px)',
+                            fontSize: '13px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Open {item.name}
+                        </button>
+                      ) : (
+                        <a
+                          href={getDownloadUrl(item)}
+                          download={item.name}
+                          className="pressable"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '6px 14px',
+                            backgroundColor: 'var(--esc-midnight, #254B73)',
+                            color: '#FFFFFF',
+                            borderRadius: 'var(--radius-sm, 8px)',
+                            fontSize: '13px',
+                            fontWeight: 600,
+                            textDecoration: 'none',
+                            fontFamily: "var(--font-display, 'Space Grotesk', sans-serif)",
+                          }}
+                          aria-label={`Download ${item.name}`}
+                        >
+                          <Download size={14} />
+                          <span>Download</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
-          </ul>
-        </div>
-      </main>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
