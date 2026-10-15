@@ -1,0 +1,84 @@
+@import '../../styles/new-design-tokens.css';
+
+/* ==========================================================================
+   Enablit Neo-Bauhaus Custom Utility Classes & Keyframes
+   ========================================================================== */
+
+@keyframes flame-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.12); opacity: 0.8; }
+}
+
+@keyframes bonfire-flicker {
+  0%, 100% { box-shadow: 0 0 10px rgba(230, 59, 46, 0.35); }
+  50% { box-shadow: 0 0 18px rgba(245, 183, 0, 0.6); }
+}
+
+@keyframes neo-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes candy-stripes {
+  0% { background-position: 0 0; }
+  100% { background-position: 40px 0; }
+}
+
+@keyframes radar-scan {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.animate-flame {
+  animation: flame-pulse 1.8s ease-in-out infinite;
+}
+
+.animate-bonfire {
+  animation: bonfire-flicker 2.5s ease-in-out infinite;
+}
+
+.skeleton-box {
+  background: linear-gradient(90deg, var(--color-surface-container-high) 0%, var(--color-surface-bright) 50%, var(--color-surface-container-high) 100%);
+  background-size: 200% 100%;
+  animation: neo-shimmer 1.8s ease-in-out infinite;
+}
+
+.skeleton-box-warm {
+  background: linear-gradient(90deg, var(--color-surface-dim) 0%, var(--color-surface-container-highest) 50%, var(--color-surface-dim) 100%);
+  background-size: 200% 100%;
+  animation: neo-shimmer 1.8s ease-in-out infinite;
+}
+
+.striped-progress {
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--color-primary),
+    var(--color-primary) 12px,
+    var(--color-primary-container) 12px,
+    var(--color-primary-container) 24px
+  );
+  background-size: 40px 40px;
+  animation: candy-stripes 1.2s linear infinite;
+}
+
+.radar-beam {
+  animation: radar-scan 3s linear infinite;
+  transform-origin: center;
+}
+
+/* Material Symbols Outlined helper */
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}

@@ -1,0 +1,516 @@
+package com.pratham.cloudstorage.ui_v2.screens
+
+import android.net.Uri
+import androidx.compose.animation.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pratham.cloudstorage.ui_v2.components.*
+import com.pratham.cloudstorage.ui_v2.theme.*
+
+/**
+ * Screen 01: Enablit Welcome & Tutorial Screen.
+ * Multi-step Bauhaus onboarding for storage selection, owner account setup,
+ * and zero-setup device pairing introduction.
+ */
+@Composable
+fun OnboardingScreenV2(
+    folderUri: Uri?,
+    hasPasswordSet: Boolean,
+    onSelectFolder: () -> Unit,
+    onSetPassword: (username: String, pass: String) -> Unit,
+    onComplete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var currentStep by remember {
+        mutableIntStateOf(
+            if (folderUri == null) 0
+            else if (!hasPasswordSet) 1
+            else 2
+        )
+    }
+
+    var ownerPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val scrollState = rememberScrollState()
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(CanvasV2)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(scrollState)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        // ── Top Progress Bar & Eyebrow ─────────────────────────────────────
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BrutalistBadge(
+                    text = "WELCOME TO ENABLIT",
+                    backgroundColor = EnablitYellowV2,
+                    textColor = CharcoalV2
+                )
+
+                Text(
+                    text = "SKIP TUTORIAL",
+                    style = EnablitTypographyV2.labelSmall,
+                    color = CharcoalMutedV2,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clickable {
+                            currentStep = 2
+                        }
+                        .padding(4.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Step Progress Pills (Bauhaus Segmented Meter)
+            SegmentedStepMeter(
+                stepCount = 3,
+                currentStep = currentStep,
+                activeColor = CharcoalV2,
+                inactiveColor = SurfaceContainerHighestV2
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // ── Hero Visual Container: Phone transforming to Cloud Beacon ─────────
+        BrutalistCard(
+            backgroundColor = SurfaceContainerLowestV2,
+            shadowColor = CharcoalV2,
+            shadowOffset = 4.dp
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp)
+                    .background(SurfaceBrightV2),
+                contentAlignment = Alignment.Center
+            ) {
+                // Geometric corner accents
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .align(Alignment.TopStart)
+                        .offset(x = 12.dp, y = 12.dp)
+                        .background(FlameRedV2)
+                )
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .align(Alignment.TopEnd)
+                        .offset(x = (-12).dp, y = 12.dp)
+                        .background(ElectricBlueV2)
+                )
+
+                // Phone + Beacon Composition
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    // Stylized Phone Frame
+                    Box(
+                        modifier = Modifier
+                            .width(110.dp)
+                            .height(140.dp)
+                            .background(SurfaceContainerV2)
+                            .border(2.dp, CharcoalV2)
+                            .padding(8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            // Phone Speaker Notch
+                            Box(
+                                modifier = Modifier
+                                    .width(32.dp)
+                                    .height(4.dp)
+                                    .background(CharcoalV2)
+                            )
+
+                            // Beacon Center Icon
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .background(EnablitYellowV2)
+                                    .border(2.dp, CharcoalV2),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = when (currentStep) {
+                                        0 -> Icons.Filled.FolderOpen
+                                        1 -> Icons.Filled.LocalFireDepartment
+                                        else -> Icons.Filled.VpnKey
+                                    },
+                                    contentDescription = null,
+                                    tint = CharcoalV2,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+
+                            // Beacon Sparks
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(modifier = Modifier.size(6.dp).background(FlameRedV2))
+                                Box(modifier = Modifier.size(10.dp, 6.dp).background(EnablitYellowV2))
+                                Box(modifier = Modifier.size(6.dp).background(ElectricBlueV2))
+                            }
+
+                            // Phone Home Bar
+                            Box(
+                                modifier = Modifier
+                                    .width(40.dp)
+                                    .height(4.dp)
+                                    .background(CharcoalV2)
+                            )
+                        }
+                    }
+
+                    // Bonfire Base Pedestal
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.offset(y = (-4).dp)
+                    ) {
+                        Box(modifier = Modifier.size(24.dp, 8.dp).background(FlameRedV2).border(1.dp, CharcoalV2))
+                        Box(modifier = Modifier.size(48.dp, 10.dp).background(CharcoalV2))
+                        Box(modifier = Modifier.size(24.dp, 8.dp).background(EnablitYellowV2).border(1.dp, CharcoalV2))
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // ── Dynamic Heading & Step Content ──────────────────────────────────
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "CONCEPT 0${currentStep + 1} // ${when (currentStep) { 0 -> "STORAGE"; 1 -> "SECURITY"; else -> "CONNECT" }}",
+                style = EnablitTypographyV2.labelSmall,
+                color = CharcoalMutedV2,
+                letterSpacing = 1.sp
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = when (currentStep) {
+                    0 -> "YOUR PHONE\nIS YOUR CLOUD."
+                    1 -> "SECURE YOUR\nPERSONAL NODE."
+                    else -> "ACCESS FILES\nFROM ANYWHERE."
+                },
+                style = EnablitTypographyV2.displayLarge,
+                color = CharcoalV2,
+                lineHeight = 36.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Step Content Box
+            when (currentStep) {
+                0 -> {
+                    BrutalistCard(
+                        backgroundColor = SurfaceContainerLowV2,
+                        shadowOffset = 3.dp,
+                        onClick = onSelectFolder
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .background(CharcoalV2),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "1",
+                                    color = Color.White,
+                                    style = EnablitTypographyV2.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (folderUri != null) "STORAGE SELECTED" else "SELECT STORAGE FOLDER",
+                                    style = EnablitTypographyV2.titleMedium,
+                                    color = CharcoalV2,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (folderUri != null) "Folder authorized via SAF" else "Pick any phone folder or connected USB drive.",
+                                    style = EnablitTypographyV2.bodySmall,
+                                    color = CharcoalMutedV2
+                                )
+                            }
+
+                            Icon(
+                                imageVector = if (folderUri != null) Icons.Filled.CheckCircle else Icons.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = if (folderUri != null) FreshMintV2 else CharcoalV2
+                            )
+                        }
+                    }
+                }
+
+                1 -> {
+                    BrutalistCard(
+                        backgroundColor = SurfaceContainerLowV2,
+                        shadowOffset = 3.dp
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp)
+                        ) {
+                            Text(
+                                text = "SET OWNER PASSWORD",
+                                style = EnablitTypographyV2.titleMedium,
+                                color = CharcoalV2,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Create a password for full management access (min 8 chars).",
+                                style = EnablitTypographyV2.bodySmall,
+                                color = CharcoalMutedV2
+                            )
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            OutlinedTextField(
+                                value = ownerPassword,
+                                onValueChange = {
+                                    ownerPassword = it
+                                    errorMessage = null
+                                },
+                                label = { Text("Password", style = EnablitTypographyV2.labelSmall) },
+                                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                trailingIcon = {
+                                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                        Icon(
+                                            imageVector = if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                            contentDescription = null
+                                        )
+                                    }
+                                },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = CharcoalV2,
+                                    unfocusedBorderColor = OutlineVariantV2,
+                                    focusedContainerColor = SurfaceContainerLowestV2,
+                                    unfocusedContainerColor = SurfaceContainerLowestV2
+                                )
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            OutlinedTextField(
+                                value = confirmPassword,
+                                onValueChange = {
+                                    confirmPassword = it
+                                    errorMessage = null
+                                },
+                                label = { Text("Confirm Password", style = EnablitTypographyV2.labelSmall) },
+                                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = CharcoalV2,
+                                    unfocusedBorderColor = OutlineVariantV2,
+                                    focusedContainerColor = SurfaceContainerLowestV2,
+                                    unfocusedContainerColor = SurfaceContainerLowestV2
+                                )
+                            )
+
+                            if (errorMessage != null) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = errorMessage!!,
+                                    color = AlertRedV2,
+                                    style = EnablitTypographyV2.bodySmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                else -> {
+                    BrutalistCard(
+                        backgroundColor = SurfaceContainerLowV2,
+                        shadowOffset = 3.dp
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .background(CharcoalV2),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "3",
+                                    color = Color.White,
+                                    style = EnablitTypographyV2.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "READY TO LAUNCH",
+                                    style = EnablitTypographyV2.titleMedium,
+                                    color = CharcoalV2,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Connect from any browser using your 6-digit code or QR pairing.",
+                                    style = EnablitTypographyV2.bodySmall,
+                                    color = CharcoalMutedV2
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Mini Steps Overview Bar
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("1. STORAGE", "2. BONFIRE", "3. CONNECT").forEachIndexed { idx, label ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .background(if (idx == currentStep) CharcoalV2 else SurfaceContainerV2)
+                            .border(1.dp, CharcoalV2)
+                            .clickable { currentStep = idx }
+                            .padding(vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            style = EnablitTypographyV2.labelSmall,
+                            color = if (idx == currentStep) Color.White else CharcoalV2,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // ── Bottom CTA Actions ──────────────────────────────────────────────
+        Column(modifier = Modifier.fillMaxWidth()) {
+            BrutalistButton(
+                text = when (currentStep) {
+                    0 -> if (folderUri != null) "NEXT: SECURITY" else "SELECT FOLDER"
+                    1 -> "SAVE & PROCEED"
+                    else -> "LAUNCH CLOUD NODE"
+                },
+                onClick = {
+                    when (currentStep) {
+                        0 -> {
+                            if (folderUri == null) {
+                                onSelectFolder()
+                            } else {
+                                currentStep = 1
+                            }
+                        }
+                        1 -> {
+                            if (hasPasswordSet) {
+                                currentStep = 2
+                            } else if (ownerPassword.length < 8) {
+                                errorMessage = "Password must be at least 8 characters."
+                            } else if (ownerPassword != confirmPassword) {
+                                errorMessage = "Passwords do not match."
+                            } else {
+                                onSetPassword("owner", ownerPassword)
+                                currentStep = 2
+                            }
+                        }
+                        else -> {
+                            onComplete()
+                        }
+                    }
+                },
+                shadowColor = if (currentStep == 2) FlameRedV2 else EnablitYellowV2,
+                icon = Icons.Filled.ArrowForward
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "ZERO SETUP • PEER-TO-PEER",
+                    style = EnablitTypographyV2.labelSmall,
+                    color = CharcoalMutedV2
+                )
+                Text(
+                    text = "STEP ${currentStep + 1} OF 3",
+                    style = EnablitTypographyV2.labelSmall,
+                    color = CharcoalV2,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}

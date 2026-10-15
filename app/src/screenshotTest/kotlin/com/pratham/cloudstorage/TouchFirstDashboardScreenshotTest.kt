@@ -2,7 +2,8 @@ package com.pratham.cloudstorage
 
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
-import com.pratham.cloudstorage.ui.theme.ESCTheme
+import com.pratham.cloudstorage.ui_v2.screens.HomeScreenV2
+import com.pratham.cloudstorage.ui_v2.theme.EnablitThemeV2
 
 @PreviewTest
 @Preview(
@@ -13,32 +14,26 @@ import com.pratham.cloudstorage.ui.theme.ESCTheme
 )
 @androidx.compose.runtime.Composable
 fun touchFirstDashboardIdleScreenshot() {
-    ESCTheme {
-        TouchFirstDashboard(
+    EnablitThemeV2 {
+        HomeScreenV2(
             isNodeRunning = false,
             isNodeStarting = false,
-            selectedUri = null,
-            shareCode = "PREVIEW-NODE",
-            relayBaseUrl = "https://relay.example",
-            tunnelStatus = TunnelStatus.Offline.name,
-            cpu = "Not sampled",
-            memory = "Not sampled",
-            ping = "Not measured",
-            io = "Not sampled",
+            tunnelStatus = "Offline",
+            shareCode = "842910",
+            folderUri = null,
+            cpu = "2%",
+            memory = "142 MB",
+            speed = "0 KB/s",
             recentEvents = emptyList(),
-            guestAccessEnabled = false,
-            memoryMode = "Balanced",
             onToggleNode = {},
             onSelectFolder = {},
-            onUpdateRelayBaseUrl = {},
-            onToggleGuestAccess = {},
-            onSetMemoryMode = {},
-            onResetPassword = {},
+            onCopyCode = {},
             onShareInvite = {},
-            onScanDocument = {},
-            onScanQr = {},
-            onOpenBattery = {},
-            onOpenNotifications = {}
+            onNavigateToFiles = {},
+            onNavigateToTransfers = {},
+            onNavigateToShared = {},
+            onNavigateToVault = {}
         )
     }
 }
+

@@ -1,0 +1,254 @@
+package com.pratham.cloudstorage.ui_v2.screens
+
+import android.net.Uri
+import androidx.compose.animation.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pratham.cloudstorage.*
+import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
+import com.pratham.cloudstorage.ui_v2.theme.*
+
+enum class AppTabV2(val label: String, val icon: ImageVector) {
+    Host("Host", Icons.Filled.Dns),
+    Files("Files", Icons.Filled.FolderOpen),
+    Transfers("Transfers", Icons.Filled.SyncAlt),
+    Shared("Shared", Icons.Filled.Share),
+    Remote("Remote", Icons.Filled.Cloud),
+    Settings("Settings", Icons.Filled.Tune)
+}
+
+/**
+ * Main application shell orchestrating Neo-Bauhaus screens,
+ * bottom navigation, onboarding flow, and storage disconnected states.
+ */
+@Composable
+fun MainAppContainerV2(
+    isNodeRunning: Boolean,
+    isNodeStarting: Boolean,
+    tunnelStatus: String,
+    selectedUri: Uri?,
+    shareCode: String,
+    relayBaseUrl: String,
+    cpu: String,
+    memory: String,
+    speed: String,
+    recentEvents: List<AuditEvent>,
+    guestAccessEnabled: Boolean,
+    memoryMode: String,
+    remoteSnapshot: RemoteClientSnapshot,
+    filesState: NativeFilesState,
+    transferSnapshot: TransferSnapshot,
+    hasOwnerAccount: Boolean,
+    onToggleNode: () -> Unit,
+    onSelectFolder: () -> Unit,
+    onCopyCode: () -> Unit,
+    onShareInvite: (VaultRole) -> Unit,
+    onScanQr: () -> Unit,
+    onUploadFile: () -> Unit,
+    onNavigateFiles: (CanonicalStoragePath) -> Unit,
+    onRefreshFiles: () -> Unit,
+    onCreateFolder: (String) -> Unit,
+    onRenameFile: (NativeDocument, String) -> Unit,
+    onDeleteFile: (NativeDocument) -> Unit,
+    onCancelTransfer: (String) -> Unit,
+    onClearTransferHistory: () -> Unit,
+    onConnectRemote: (String, String, String, String) -> Unit,
+    onDisconnectRemote: () -> Unit,
+    onRefreshRemoteFiles: () -> Unit,
+    onToggleGuestAccess: (Boolean) -> Unit,
+    onSetMemoryMode: (String) -> Unit,
+    onUpdateRelayBaseUrl: (String) -> Unit,
+    onResetPassword: () -> Unit,
+    onOpenBatterySettings: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    onSetOwnerPassword: (String, String) -> Unit
+) {
+    var isOnboardingComplete by remember { mutableStateOf(selectedUri != null && hasOwnerAccount) }
+    var currentTab by remember { mutableStateOf(AppTabV2.Host) }
+    var showQrScannerModal by remember { mutableStateOf(false) }
+
+    if (!isOnboardingComplete && (selectedUri == null || !hasOwnerAccount)) {
+        OnboardingScreenV2(
+            folderUri = selectedUri,
+            hasPasswordSet = hasOwnerAccount,
+            onSelectFolder = onSelectFolder,
+            onSetPassword = onSetOwnerPassword,
+            onComplete = { isOnboardingComplete = true }
+        )
+    } else if (showQrScannerModal) {
+        QrScannerPairingScreenV2(
+            onScanQr = onScanQr,
+            onManualConnect = { code ->
+                showQrScannerModal = false
+                currentTab = AppTabV2.Remote
+            },
+            onClose = { showQrScannerModal = false }
+        )
+    } else {
+        Scaffold(
+            containerColor = CanvasV2,
+            bottomBar = {
+                BottomNavBarV2(
+                    currentTab = currentTab,
+                    onSelectTab = { currentTab = it },
+                    activeTransferCount = transferSnapshot.active.size
+                )
+            }
+        ) { paddingValues ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+            ) {
+                when (currentTab) {
+                    AppTabV2.Host -> HomeScreenV2(
+                        isNodeRunning = isNodeRunning,
+                        isNodeStarting = isNodeStarting,
+                        tunnelStatus = tunnelStatus,
+                        shareCode = shareCode,
+                        folderUri = selectedUri,
+                        cpu = cpu,
+                        memory = memory,
+                        speed = speed,
+                        recentEvents = recentEvents,
+                        onToggleNode = onToggleNode,
+                        onSelectFolder = onSelectFolder,
+                        onCopyCode = onCopyCode,
+                        onShareInvite = { onShareInvite(VaultRole.Viewer) },
+                        onNavigateToFiles = { currentTab = AppTabV2.Files },
+                        onNavigateToTransfers = { currentTab = AppTabV2.Transfers },
+                        onNavigateToShared = { currentTab = AppTabV2.Shared },
+                        onNavigateToVault = { currentTab = AppTabV2.Files }
+                    )
+
+                    AppTabV2.Files -> FilesScreenV2(
+                        state = filesState,
+                        folderUri = selectedUri,
+                        onNavigate = onNavigateFiles,
+                        onRefresh = onRefreshFiles,
+                        onCreateFolder = onCreateFolder,
+                        onRename = onRenameFile,
+                        onDelete = onDeleteFile,
+                        onSelectStorageFolder = onSelectFolder,
+                        onUploadFile = onUploadFile,
+                        onBack = { currentTab = AppTabV2.Host }
+                    )
+
+                    AppTabV2.Transfers -> TransfersScreenV2(
+                        snapshot = transferSnapshot,
+                        onCancelTransfer = onCancelTransfer,
+                        onClearHistory = onClearTransferHistory
+                    )
+
+                    AppTabV2.Shared -> SharedAccessControlScreenV2(
+                        shareCode = shareCode,
+                        onCopyCode = onCopyCode,
+                        onShareInvite = onShareInvite,
+                        onScanQr = { showQrScannerModal = true }
+                    )
+
+                    AppTabV2.Remote -> RemoteScreenV2(
+                        remoteSnapshot = remoteSnapshot,
+                        onConnectRemote = onConnectRemote,
+                        onDisconnectRemote = onDisconnectRemote,
+                        onRefreshFiles = onRefreshRemoteFiles
+                    )
+
+                    AppTabV2.Settings -> SettingsScreenV2(
+                        guestAccessEnabled = guestAccessEnabled,
+                        memoryMode = memoryMode,
+                        relayBaseUrl = relayBaseUrl,
+                        onToggleGuestAccess = onToggleGuestAccess,
+                        onSetMemoryMode = onSetMemoryMode,
+                        onUpdateRelayBaseUrl = onUpdateRelayBaseUrl,
+                        onResetPassword = onResetPassword,
+                        onOpenBatterySettings = onOpenBatterySettings,
+                        onOpenNotificationSettings = onOpenNotificationSettings
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomNavBarV2(
+    currentTab: AppTabV2,
+    onSelectTab: (AppTabV2) -> Unit,
+    activeTransferCount: Int
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(SurfaceContainerLowestV2)
+            .border(2.dp, CharcoalV2)
+            .navigationBarsPadding()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp, horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AppTabV2.values().forEach { tab ->
+                val isSelected = currentTab == tab
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .clickable { onSelectTab(tab) }
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .background(if (isSelected) EnablitYellowV2 else Color.Transparent)
+                            .then(if (isSelected) Modifier.border(1.5.dp, CharcoalV2) else Modifier)
+                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.label,
+                                tint = CharcoalV2,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            if (tab == AppTabV2.Transfers && activeTransferCount > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .background(FlameRedV2)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(2.dp))
+
+                    Text(
+                        text = tab.label.uppercase(),
+                        style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
+                        color = if (isSelected) CharcoalV2 else CharcoalMutedV2,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,142 @@
+/* ==========================================================================
+   Enablit Neo-Bauhaus Design Tokens — Single Source of Truth
+   Extracted from Google Stitch MCP Project 13725165804679534973
+   ========================================================================== */
+
+:root {
+  /* ── Core Bauhaus Color Palette ─────────────────────────────────────── */
+  --color-primary: #1a1a1a;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #ffcc00;
+  --color-on-primary-container: #1a1a1a;
+  --color-primary-fixed: #ffcc00;
+  --color-primary-fixed-dim: #e6b800;
+
+  --color-secondary: #e63b2e;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #ffdad6;
+  --color-on-secondary-container: #1a1a1a;
+  --color-secondary-fixed: #ffdad6;
+  --color-secondary-fixed-dim: #ffb3ab;
+
+  --color-tertiary: #0055ff;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #d6e3ff;
+  --color-on-tertiary-container: #1a1a1a;
+  --color-tertiary-fixed: #d6e3ff;
+  --color-tertiary-fixed-dim: #a8c6ff;
+
+  /* ── Canvas & Surface Hierarchy (Warm Bauhaus Parchment) ────────────── */
+  --color-background: #f5f0e8;
+  --color-on-background: #1a1a1a;
+  --color-surface: #f5f0e8;
+  --color-on-surface: #1a1a1a;
+  --color-on-surface-variant: #4a4a4a;
+
+  --color-surface-bright: #faf7f2;
+  --color-surface-dim: #d6d1c9;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f2ede5;
+  --color-surface-container: #eee9e0;
+  --color-surface-container-high: #e8e3da;
+  --color-surface-container-highest: #e2ddd4;
+
+  --color-outline: #1a1a1a;
+  --color-outline-variant: #d0cbc3;
+
+  /* ── System Feedback & Status ───────────────────────────────────────── */
+  --color-error: #cc0000;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+
+  --color-success: #28a745;
+  --color-warning: #f59e0b;
+  --color-info: #0055ff;
+
+  /* ── Typography Scale ───────────────────────────────────────────────── */
+  --font-family-display: "Space Grotesk", system-ui, sans-serif;
+  --font-family-headline: "Space Grotesk", system-ui, sans-serif;
+  --font-family-label: "Space Grotesk", system-ui, sans-serif;
+  --font-family-body: "Inter", system-ui, sans-serif;
+  --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --font-size-xs: 0.75rem;    /* 12px */
+  --font-size-sm: 0.875rem;   /* 14px */
+  --font-size-base: 1rem;     /* 16px */
+  --font-size-lg: 1.125rem;   /* 18px */
+  --font-size-xl: 1.25rem;    /* 20px */
+  --font-size-2xl: 1.5rem;    /* 24px */
+  --font-size-3xl: 1.875rem;  /* 30px */
+  --font-size-4xl: 2.25rem;   /* 36px */
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --line-height-tight: 1.2;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.75;
+
+  /* ── 8-Point Spacing Scale ──────────────────────────────────────────── */
+  --space-0: 0px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ── Bauhaus Geometric Radii ────────────────────────────────────────── */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-full: 9999px;
+
+  /* ── Bauhaus Hard Offset Drop Shadows ───────────────────────────────── */
+  --shadow-none: none;
+  --shadow-sm: 2px 2px 0px var(--color-primary);
+  --shadow-md: 3px 3px 0px var(--color-primary);
+  --shadow-lg: 4px 4px 0px var(--color-primary);
+  --shadow-primary: 4px 4px 0px var(--color-primary-container);
+  --shadow-secondary: 3px 3px 0px var(--color-secondary);
+  --shadow-pressed: 1px 1px 0px var(--color-primary);
+
+  /* ── Motion & Animation ─────────────────────────────────────────────── */
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-spring: 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ── Dark Mode Inversion ──────────────────────────────────────────────── */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: #121417;
+    --color-on-background: #f5f0e8;
+    --color-surface: #181b20;
+    --color-on-surface: #f5f0e8;
+    --color-on-surface-variant: #a0a6b2;
+
+    --color-surface-bright: #242830;
+    --color-surface-dim: #101215;
+    --color-surface-container-lowest: #1e2229;
+    --color-surface-container-low: #22262e;
+    --color-surface-container: #282d37;
+    --color-surface-container-high: #303642;
+    --color-surface-container-highest: #383f4d;
+
+    --color-outline: #f5f0e8;
+    --color-outline-variant: #3d4452;
+
+    --shadow-sm: 2px 2px 0px #000000;
+    --shadow-md: 3px 3px 0px #000000;
+    --shadow-lg: 4px 4px 0px #000000;
+  }
+}

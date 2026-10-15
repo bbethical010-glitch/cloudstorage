@@ -1,0 +1,305 @@
+import React, { useRef } from 'react';
+import { usePermissions } from '../../../../src/app/hooks/usePermissions';
+import type { TransferItem } from '../../../../src/app/screens/TransfersScreen';
+
+interface TransfersActivityPageV2Props {
+  transfers: TransferItem[];
+  onUploadFiles?: (files: FileList | File[]) => void;
+  onCancelTransfer?: (id: string) => void;
+  onClearHistory?: () => void;
+  phoneName?: string;
+  activeSpeed?: string;
+  freeSpace?: string;
+}
+
+export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = ({
+  transfers,
+  onUploadFiles,
+  onCancelTransfer,
+  onClearHistory,
+  phoneName = 'Pixel 7 Pro',
+  activeSpeed = '18.4 MB/s',
+  freeSpace = '89.6 GB Free',
+}) => {
+  const { canUpload } = usePermissions();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const activeTransfers = transfers.filter((t) => t.status === 'active');
+  const completedTransfers = transfers.filter((t) => t.status === 'completed');
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0 && onUploadFiles) {
+      onUploadFiles(e.target.files);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (canUpload && e.dataTransfer.files && e.dataTransfer.files.length > 0 && onUploadFiles) {
+      onUploadFiles(e.dataTransfer.files);
+    }
+  };
+
+  return (
+    <div className="p-6 md:p-8 flex flex-col gap-8 max-w-7xl mx-auto w-full">
+      {/* Hidden File Input */}
+      {canUpload && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={handleFileChange}
+        />
+      )}
+
+      {/* Header Banner */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b-4 border-primary">
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 bg-primary text-on-primary font-headline text-xs font-bold uppercase tracking-wider">
+              Direct P2P Link
+            </span>
+            <span className="px-2 py-0.5 bg-primary-container text-on-primary-container font-headline text-xs font-bold uppercase tracking-wider flex items-center gap-1 border border-primary">
+              <span className="w-2 h-2 rounded-full bg-secondary animate-ping" />
+              Live Transfer Node
+            </span>
+          </div>
+          <h1 className="text-4xl md:text-5xl font-headline font-extrabold uppercase tracking-tight text-on-surface leading-none">
+            Transfers &amp; Activity
+          </h1>
+          <p className="font-body text-sm md:text-base text-on-surface-variant max-w-xl">
+            Real-time high-speed pipe between this browser and your {phoneName}. No cloud mediators, zero surveillance, pure local throughput.
+          </p>
+        </div>
+
+        {/* Send Files Button — STRICTLY ABSENT for VIEWER */}
+        {canUpload && (
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="px-5 py-2.5 bg-primary-container text-on-primary-container border-2 border-primary shadow-[4px_4px_0px_#1a1a1a] hover:bg-primary hover:text-on-primary font-headline text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all active:translate-x-0.5 active:translate-y-0.5"
+          >
+            <span className="material-symbols-outlined text-[18px]">add_photo_alternate</span>
+            <span>Send Files Now</span>
+          </button>
+        )}
+      </div>
+
+      {/* Telemetry Bar */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Card 1: Speed */}
+        <div className="p-4 bg-surface-bright border-2 border-primary shadow-[3px_3px_0px_#1a1a1a] flex flex-col justify-between">
+          <div className="flex items-center justify-between text-on-surface-variant font-headline text-xs font-bold uppercase">
+            <span>Active Pipe Speed</span>
+            <span className="material-symbols-outlined text-secondary text-[20px] animate-pulse">bolt</span>
+          </div>
+          <div className="my-2">
+            <div className="text-3xl font-headline font-extrabold text-on-surface tracking-tight">
+              {activeSpeed}
+            </div>
+            <p className="text-xs font-headline font-semibold text-secondary uppercase mt-0.5">
+              Wi-Fi Direct • Channel 44 (5GHz)
+            </p>
+          </div>
+          <div className="w-full bg-surface-container-high h-2 border border-primary overflow-hidden">
+            <div className="h-full bg-secondary" style={{ width: '74%' }} />
+          </div>
+        </div>
+
+        {/* Card 2: Completed */}
+        <div className="p-4 bg-surface-bright border-2 border-primary shadow-[3px_3px_0px_#1a1a1a] flex flex-col justify-between">
+          <div className="flex items-center justify-between text-on-surface-variant font-headline text-xs font-bold uppercase">
+            <span>Session Transfers</span>
+            <span className="material-symbols-outlined text-tertiary text-[20px]">task_alt</span>
+          </div>
+          <div className="my-2">
+            <div className="text-3xl font-headline font-extrabold text-on-surface tracking-tight">
+              {completedTransfers.length} <span className="text-base text-on-surface-variant font-semibold">completed</span>
+            </div>
+            <p className="text-xs font-headline font-semibold text-on-surface-variant uppercase mt-0.5">
+              {activeTransfers.length} currently queued
+            </p>
+          </div>
+          <div className="w-full bg-surface-container-high h-2 border border-primary overflow-hidden">
+            <div className="h-full bg-tertiary" style={{ width: '60%' }} />
+          </div>
+        </div>
+
+        {/* Card 3: Destination */}
+        <div className="p-4 bg-surface-bright border-2 border-primary shadow-[3px_3px_0px_#1a1a1a] flex flex-col justify-between">
+          <div className="flex items-center justify-between text-on-surface-variant font-headline text-xs font-bold uppercase">
+            <span>Phone Destination</span>
+            <span className="material-symbols-outlined text-on-surface text-[20px]">phone_android</span>
+          </div>
+          <div className="my-2">
+            <div className="text-2xl font-headline font-bold text-on-surface tracking-tight uppercase truncate">
+              {phoneName}
+            </div>
+            <p className="text-xs font-headline font-semibold text-on-surface-variant uppercase mt-0.5">
+              /Storage/Emulated/0/Download
+            </p>
+          </div>
+          <div className="flex items-center justify-between text-[11px] font-headline font-bold text-on-surface-variant uppercase">
+            <span>{freeSpace}</span>
+            <span className="text-primary font-extrabold">Online</span>
+          </div>
+        </div>
+
+        {/* Card 4: Security */}
+        <div className="p-4 bg-primary text-on-primary border-2 border-primary shadow-[3px_3px_0px_#ffcc00] flex flex-col justify-between">
+          <div className="flex items-center justify-between font-headline text-xs font-bold uppercase tracking-wider text-primary-fixed">
+            <span>Security Protocol</span>
+            <span className="material-symbols-outlined text-[20px] text-primary-fixed">shield_lock</span>
+          </div>
+          <div className="my-2">
+            <div className="text-2xl font-headline font-bold text-surface tracking-tight uppercase">
+              Air-Gap Local
+            </div>
+            <p className="text-xs font-body text-surface-container-high mt-0.5">
+              Zero external internet hop. Pure LAN loopback.
+            </p>
+          </div>
+          <div className="text-[11px] font-headline font-bold uppercase text-primary-fixed flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-primary-fixed" /> TLS 1.3 End-to-End
+          </div>
+        </div>
+      </div>
+
+      {/* Drag & Drop Zone — Only rendered when user has upload rights */}
+      {canUpload && (
+        <div
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={handleDrop}
+          onClick={() => fileInputRef.current?.click()}
+          className="relative group cursor-pointer border-2 border-dashed border-primary bg-surface-container-low hover:bg-surface-bright p-8 md:p-12 transition-all duration-200 text-center flex flex-col items-center justify-center gap-4 shadow-[4px_4px_0px_#1a1a1a]"
+        >
+          <div className="w-16 h-16 bg-primary-container text-on-primary-container border-2 border-primary flex items-center justify-center shadow-[3px_3px_0px_#1a1a1a] group-hover:-translate-y-1 transition-transform">
+            <span className="material-symbols-outlined text-[36px]">cloud_upload</span>
+          </div>
+          <div className="max-w-xl">
+            <h3 className="text-xl md:text-2xl font-headline font-extrabold uppercase tracking-tight text-on-surface">
+              Drag and Drop any files or folders here
+            </h3>
+            <p className="font-body text-sm text-on-surface-variant mt-1.5 font-medium">
+              Instantly pushed straight to your phone's memory. No uploads to big-tech servers.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+            <span className="px-3 py-1 bg-surface border border-primary text-[11px] font-headline font-bold uppercase tracking-wider text-on-surface shadow-[1px_1px_0px_#1a1a1a]">
+              Fast 5GHz Wi-Fi
+            </span>
+            <span className="px-3 py-1 bg-surface border border-primary text-[11px] font-headline font-bold uppercase tracking-wider text-on-surface shadow-[1px_1px_0px_#1a1a1a]">
+              Unlimited File Size
+            </span>
+            <span className="px-3 py-1 bg-surface border border-primary text-[11px] font-headline font-bold uppercase tracking-wider text-on-surface shadow-[1px_1px_0px_#1a1a1a]">
+              Preserves Metadata &amp; EXIF
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Active Pipeline Queue */}
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b-2 border-primary pb-3">
+          <div className="flex items-center gap-3">
+            <h2 className="text-xl font-headline font-extrabold uppercase tracking-tight text-on-surface">
+              Live Pipeline Queue
+            </h2>
+            <span className="px-2 py-0.5 bg-primary text-on-primary font-headline text-xs font-bold uppercase">
+              {activeTransfers.length} Active
+            </span>
+          </div>
+        </div>
+
+        {activeTransfers.length === 0 ? (
+          <div className="p-8 bg-surface border-2 border-primary text-center font-headline text-sm uppercase text-on-surface-variant shadow-[2px_2px_0px_#1a1a1a]">
+            No transfers currently in flight.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4">
+            {activeTransfers.map((item) => (
+              <div
+                key={item.id}
+                className="p-5 bg-surface-bright border-2 border-primary shadow-[4px_4px_0px_#1a1a1a] flex flex-col gap-4 relative overflow-hidden"
+              >
+                <div className="absolute top-0 right-0 bg-primary-container border-l-2 border-b-2 border-primary px-3 py-1 font-headline text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-secondary animate-ping" />
+                  Transmitting
+                </div>
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-1">
+                  <div className="flex items-start gap-3.5">
+                    <div className="w-12 h-12 bg-secondary border-2 border-primary flex items-center justify-center text-surface shadow-[2px_2px_0px_#1a1a1a] flex-shrink-0">
+                      <span className="material-symbols-outlined text-[26px]">
+                        {item.direction === 'upload' ? 'upload_file' : 'download'}
+                      </span>
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-headline font-extrabold text-lg text-on-surface tracking-tight uppercase">
+                          {item.name}
+                        </span>
+                      </div>
+                      <div className="text-xs font-body text-on-surface-variant mt-0.5">
+                        {item.speed || '18.4 MB/s'} • {item.progress}% completed
+                      </div>
+                    </div>
+                  </div>
+
+                  {onCancelTransfer && (
+                    <button
+                      onClick={() => onCancelTransfer(item.id)}
+                      className="px-3 py-1 bg-error-container text-on-error-container border border-primary font-headline text-xs font-bold uppercase hover:bg-error hover:text-on-error transition-colors self-start md:self-center"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+
+                {/* Progress bar */}
+                <div className="w-full h-3 border-2 border-primary bg-surface-container overflow-hidden p-0.5">
+                  <div
+                    className="h-full bg-primary transition-all duration-300"
+                    style={{ width: `${item.progress}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Completed Transfers History */}
+      {completedTransfers.length > 0 && (
+        <div className="flex flex-col gap-4 pt-4 border-t-2 border-primary">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-headline font-extrabold uppercase tracking-tight text-on-surface">
+              Completed History ({completedTransfers.length})
+            </h2>
+            {onClearHistory && (
+              <button
+                onClick={onClearHistory}
+                className="text-xs font-headline font-bold uppercase text-on-surface hover:text-secondary underline"
+              >
+                Clear History
+              </button>
+            )}
+          </div>
+
+          <div className="border-2 border-primary bg-surface shadow-[3px_3px_0px_#1a1a1a] divide-y divide-primary/20">
+            {completedTransfers.map((item) => (
+              <div key={item.id} className="p-3 flex items-center justify-between text-xs font-headline">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[18px] text-primary">check_circle</span>
+                  <span className="font-bold uppercase truncate max-w-md">{item.name}</span>
+                </div>
+                <span className="text-on-surface-variant uppercase">
+                  {item.direction === 'upload' ? 'Uploaded' : 'Downloaded'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

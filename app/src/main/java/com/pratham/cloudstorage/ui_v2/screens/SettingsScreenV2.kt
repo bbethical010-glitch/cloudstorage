@@ -1,0 +1,322 @@
+package com.pratham.cloudstorage.ui_v2.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
+import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
+import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
+import com.pratham.cloudstorage.ui_v2.theme.*
+
+/**
+ * Screen 16-inspired: Enablit Node Configuration & Settings Screen.
+ * Hardware profiles, memory optimization modes, local Wi-Fi guest policy,
+ * relay routing, and credentials reset.
+ */
+@Composable
+fun SettingsScreenV2(
+    guestAccessEnabled: Boolean,
+    memoryMode: String,
+    relayBaseUrl: String,
+    onToggleGuestAccess: (Boolean) -> Unit,
+    onSetMemoryMode: (String) -> Unit,
+    onUpdateRelayBaseUrl: (String) -> Unit,
+    onResetPassword: () -> Unit,
+    onOpenBatterySettings: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scrollState = rememberScrollState()
+    var relayUrlInput by remember { mutableStateOf(relayBaseUrl) }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(CanvasV2)
+            .statusBarsPadding()
+            .verticalScroll(scrollState)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // ── Top Header ────────────────────────────────────────────────────
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    text = "SETTINGS & POLICY",
+                    style = EnablitTypographyV2.titleLarge,
+                    color = CharcoalV2,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Node daemon configuration & security",
+                    style = EnablitTypographyV2.bodySmall,
+                    color = CharcoalMutedV2
+                )
+            }
+
+            BrutalistBadge(
+                text = "CONFIG // OK",
+                backgroundColor = SurfaceContainerHighestV2,
+                textColor = CharcoalV2
+            )
+        }
+
+        // ── Security & Credentials ────────────────────────────────────────
+        BrutalistCard(
+            backgroundColor = SurfaceContainerLowestV2,
+            shadowColor = CharcoalV2,
+            shadowOffset = 4.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Lock,
+                        contentDescription = null,
+                        tint = CharcoalV2,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "OWNER CREDENTIALS",
+                        style = EnablitTypographyV2.titleMedium,
+                        color = CharcoalV2,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = "Change the owner password used to authenticate web and remote access.",
+                    style = EnablitTypographyV2.bodySmall,
+                    color = CharcoalMutedV2
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                BrutalistButton(
+                    text = "RESET OWNER PASSWORD",
+                    onClick = onResetPassword,
+                    backgroundColor = FlameRedV2,
+                    textColor = Color.White,
+                    shadowColor = CharcoalV2,
+                    icon = Icons.Filled.LockReset
+                )
+            }
+        }
+
+        // ── Network & Guest Access Policy ─────────────────────────────────
+        BrutalistCard(
+            backgroundColor = SurfaceContainerLowestV2,
+            shadowColor = CharcoalV2,
+            shadowOffset = 4.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                Text(
+                    text = "LOCAL WI-FI GUEST ACCESS",
+                    style = EnablitTypographyV2.titleMedium,
+                    color = CharcoalV2,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Allow devices on your local Wi-Fi network to browse files without requiring an invite token.",
+                    style = EnablitTypographyV2.bodySmall,
+                    color = CharcoalMutedV2
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(SurfaceContainerLowV2)
+                        .border(1.5.dp, CharcoalV2)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (guestAccessEnabled) "LOCAL GUEST ACCESS ENABLED" else "RESTRICTED (INVITES ONLY)",
+                        style = EnablitTypographyV2.labelSmall,
+                        color = if (guestAccessEnabled) FreshMintV2 else CharcoalMutedV2,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Switch(
+                        checked = guestAccessEnabled,
+                        onCheckedChange = onToggleGuestAccess,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = CharcoalV2,
+                            checkedTrackColor = EnablitYellowV2,
+                            uncheckedThumbColor = CharcoalMutedV2,
+                            uncheckedTrackColor = SurfaceContainerHighestV2
+                        )
+                    )
+                }
+            }
+        }
+
+        // ── Hardware & Memory Tuning ──────────────────────────────────────
+        BrutalistCard(
+            backgroundColor = SurfaceContainerLowestV2,
+            shadowColor = CharcoalV2,
+            shadowOffset = 4.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                Text(
+                    text = "HARDWARE MEMORY MODE",
+                    style = EnablitTypographyV2.titleMedium,
+                    color = CharcoalV2,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Select RAM buffer profile for streaming and Netty upload sockets.",
+                    style = EnablitTypographyV2.bodySmall,
+                    color = CharcoalMutedV2
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("Low", "Balanced", "Performance").forEach { mode ->
+                        val isSelected = memoryMode.equals(mode, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(if (isSelected) EnablitYellowV2 else SurfaceContainerLowV2)
+                                .border(2.dp, CharcoalV2)
+                                .clickable { onSetMemoryMode(mode) }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = mode.uppercase(),
+                                style = EnablitTypographyV2.labelSmall,
+                                color = CharcoalV2,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── Relay Server Routing ──────────────────────────────────────────
+        BrutalistCard(
+            backgroundColor = SurfaceContainerLowestV2,
+            shadowColor = CharcoalV2,
+            shadowOffset = 4.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                Text(
+                    text = "RELAY GATEWAY ENDPOINT",
+                    style = EnablitTypographyV2.titleMedium,
+                    color = CharcoalV2,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Public gateway used for fallback NAT traversal when direct WebRTC fails.",
+                    style = EnablitTypographyV2.bodySmall,
+                    color = CharcoalMutedV2
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                OutlinedTextField(
+                    value = relayUrlInput,
+                    onValueChange = { relayUrlInput = it },
+                    singleLine = true,
+                    textStyle = EnablitTypographyV2.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = CharcoalV2,
+                        unfocusedBorderColor = OutlineVariantV2,
+                        focusedContainerColor = SurfaceContainerLowV2,
+                        unfocusedContainerColor = SurfaceContainerLowV2
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                BrutalistButton(
+                    text = "SAVE RELAY ENDPOINT",
+                    onClick = { onUpdateRelayBaseUrl(relayUrlInput.trim()) },
+                    backgroundColor = CharcoalV2,
+                    textColor = Color.White,
+                    shadowColor = EnablitYellowV2,
+                    enabled = relayUrlInput.isNotBlank() && relayUrlInput != relayBaseUrl
+                )
+            }
+        }
+
+        // ── System Optimization Shortcuts ─────────────────────────────────
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            BrutalistButton(
+                text = "BATTERY OPTS",
+                onClick = onOpenBatterySettings,
+                backgroundColor = SurfaceContainerLowestV2,
+                textColor = CharcoalV2,
+                shadowColor = CharcoalV2,
+                icon = Icons.Filled.BatteryChargingFull,
+                modifier = Modifier.weight(1f)
+            )
+
+            BrutalistButton(
+                text = "NOTIFICATIONS",
+                onClick = onOpenNotificationSettings,
+                backgroundColor = SurfaceContainerLowestV2,
+                textColor = CharcoalV2,
+                shadowColor = CharcoalV2,
+                icon = Icons.Filled.Notifications,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+}

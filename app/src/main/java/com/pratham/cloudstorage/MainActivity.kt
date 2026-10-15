@@ -19,7 +19,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import com.pratham.cloudstorage.ui.screens.MainAppContainer
+import com.pratham.cloudstorage.ui_v2.screens.MainAppContainerV2
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -41,7 +41,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
-import com.pratham.cloudstorage.ui.theme.ESCTheme
+import com.pratham.cloudstorage.ui_v2.theme.EnablitThemeV2
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -239,13 +239,13 @@ class MainActivity : ComponentActivity() {
         startMetricsMonitoring()
 
         setContent {
-            ESCTheme {
+            EnablitThemeV2 {
                 val filesState by filesViewModel.controller.state.collectAsState()
                 val transferSnapshot by TransferManager.snapshot.collectAsState()
                 val authPrefs = remember { getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE) }
                 var hasAccount by remember { mutableStateOf(NodeSecurity.hasAccount(authPrefs)) }
 
-                MainAppContainer(
+                MainAppContainerV2(
                     isNodeRunning = isNodeRunningState.value,
                     isNodeStarting = isNodeStartingState.value,
                     tunnelStatus = tunnelStatusState.value,

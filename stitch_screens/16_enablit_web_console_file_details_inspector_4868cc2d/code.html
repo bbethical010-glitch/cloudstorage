@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+
+<html lang="en" style=""><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;700;800&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}@keyframes flame-pulse{0%,100%{transform:scale(1);opacity:1;}50%{transform:scale(1.12);opacity:0.8;}}@keyframes bonfire-flicker{0%,100%{box-shadow:0 0 10px rgba(230,59,46,0.35);}50%{box-shadow:0 0 18px rgba(245,183,0,0.6);}}.animate-flame{animation:flame-pulse 1.8s ease-in-out infinite;}.animate-bonfire{animation:bonfire-flicker 2.5s ease-in-out infinite;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"error-container":"#ffdad6","on-background":"#1a1a1a","on-secondary":"#1a1a1a","background":"#f5f0e8","primary-container":"#ffcc00","error":"#cc0000","on-tertiary-fixed-variant":"#1a1a1a","primary-fixed":"#ffcc00","primary-fixed-dim":"#e6b800","on-tertiary-fixed":"#1a1a1a","tertiary":"#0055ff","on-primary-fixed-variant":"#1a1a1a","on-primary":"#ffffff","secondary-fixed-dim":"#ffb3ab","secondary":"#e63b2e","secondary-fixed":"#ffdad6","inverse-primary":"#f5f0e8","on-surface":"#1a1a1a","on-primary-container":"#1a1a1a","secondary-container":"#ffdad6","primary":"#1a1a1a","surface-container-high":"#e8e3da","on-tertiary":"#ffffff","on-secondary-fixed":"#1a1a1a","surface-variant":"#e8e3da","tertiary-container":"#d6e3ff","on-tertiary-container":"#1a1a1a","surface-tint":"#1a1a1a","outline":"#1a1a1a","on-primary-fixed":"#1a1a1a","on-secondary-container":"#1a1a1a","surface-dim":"#d6d1c9","on-error-container":"#93000a","on-surface-variant":"#4a4a4a","outline-variant":"#d0cbc3","tertiary-fixed-dim":"#a8c6ff","on-secondary-fixed-variant":"#1a1a1a","on-error":"#ffffff","surface-bright":"#faf7f2","surface-container-highest":"#e2ddd4","surface-container-low":"#f2ede5","inverse-surface":"#1a1a1a","surface":"#f5f0e8","inverse-on-surface":"#f5f0e8","surface-container":"#eee9e0","tertiary-fixed":"#d6e3ff","surface-container-lowest":"#ffffff"},borderRadius:{DEFAULT:"0.125rem",lg:"0.25rem",xl:"0.5rem",full:"0.75rem"},spacing:{},fontFamily:{headline:["Space Grotesk"],display:["Space Grotesk"],body:["Inter"],label:["Space Grotesk"]},fontSize:{}}}}</script></head><body class="bg-background font-body text-on-surface antialiased"><aside class="fixed left-0 top-0 h-screen w-72 bg-surface-container-low border-r-2 border-primary z-50 flex flex-col justify-between select-none"><div class="p-4 flex flex-col gap-6"><div class="flex items-center justify-between pb-3 border-b-2 border-primary"><div class="flex items-center gap-2"><div class="w-8 h-8 bg-secondary border-2 border-primary flex items-center justify-center shadow-[2px_2px_0px_#1a1a1a]"><span class="material-symbols-outlined text-surface text-[18px] animate-flame">local_fire_department</span></div><div><span class="font-headline font-extrabold text-lg tracking-tight uppercase leading-none block">ENABLIT</span><span class="font-headline text-[9px] font-bold text-on-surface-variant tracking-wider uppercase">Direct Node FS</span></div></div><span class="text-[10px] font-headline font-bold uppercase px-1.5 py-0.5 border border-primary bg-primary-container text-on-primary-container">P2P</span></div><button class="w-full flex items-center justify-center gap-2 py-3 px-4 bg-primary-container text-on-primary-container border-2 border-primary shadow-[4px_4px_0px_#1a1a1a] hover:bg-primary hover:text-on-primary transition-all duration-150 font-headline font-bold text-sm uppercase tracking-wider active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0px_#1a1a1a]"><span class="material-symbols-outlined text-[20px]">add_circle</span><span class="">+ New / Upload</span></button><nav class="flex flex-col gap-1.5" data-active-classes="bg-primary-container text-on-primary-container font-bold border-2 border-primary shadow-[3px_3px_0px_#1a1a1a]"><a class="flex items-center justify-between px-3 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors font-headline text-sm font-semibold uppercase tracking-tight" data-path="my-files" href="#"><span class="flex items-center gap-3"><span class="material-symbols-outlined text-[20px]">folder</span>My Files</span><span class="text-[11px] font-headline font-bold px-1.5 py-0.2 border border-outline bg-surface-bright">2.4K</span></a><a class="flex items-center justify-between px-3 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors font-headline text-sm font-semibold uppercase tracking-tight" data-path="shared-with-me" href="#"><span class="flex items-center gap-3"><span class="material-symbols-outlined text-[20px]">group</span>Shared with Me</span></a><a class="flex items-center justify-between px-3 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors font-headline text-sm font-semibold uppercase tracking-tight" data-path="recent" href="#"><span class="flex items-center gap-3"><span class="material-symbols-outlined text-[20px]">schedule</span>Recent</span></a><a class="flex items-center justify-between px-3 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors font-headline text-sm font-semibold uppercase tracking-tight" data-path="favorites" href="#"><span class="flex items-center gap-3"><span class="material-symbols-outlined text-[20px]">star</span>Favorites</span></a><a class="flex items-center justify-between px-3 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors font-headline text-sm font-semibold uppercase tracking-tight" data-path="transfers-activity" href="#"><span class="flex items-center gap-3"><span class="material-symbols-outlined text-[20px]">sync_alt</span>Transfers</span><span class="text-[10px] font-headline font-bold px-1.5 py-0.5 bg-secondary text-surface border border-primary animate-pulse">14.2 MB/s</span></a><a class="flex items-center justify-between px-3 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors font-headline text-sm font-semibold uppercase tracking-tight" data-path="bin-trash" href="#"><span class="flex items-center gap-3"><span class="material-symbols-outlined text-[20px]">delete</span>Bin / Trash</span></a></nav></div><div class="p-4 flex flex-col gap-4 border-t-2 border-primary bg-surface"><div class="flex flex-col gap-1.5"><div class="flex justify-between items-center text-xs font-headline font-bold uppercase"><span class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]">smartphone</span>Phone Storage</span><span class="text-on-surface-variant">30%</span></div><div class="w-full h-3 border-2 border-primary bg-surface-bright overflow-hidden p-0.5"><div class="h-full bg-secondary border-r border-primary" style="width: 30%;"></div></div><div class="text-[11px] font-headline font-semibold text-on-surface-variant uppercase">38.4 GB of 128 GB Used</div></div><div class="p-3 bg-primary text-on-primary border-2 border-primary shadow-[3px_3px_0px_#e63b2e] animate-bonfire"><div class="flex items-center justify-between mb-1"><span class="text-xs font-headline font-bold text-primary-fixed uppercase tracking-wider flex items-center gap-1.5"><span class="material-symbols-outlined text-[14px] text-primary-fixed animate-flame">flare</span>Cloud is Blazing</span><span class="w-2 h-2 rounded-full bg-primary-fixed animate-ping"></span></div><p class="text-[11px] text-inverse-on-surface font-body opacity-90">Direct P2P socket established with Pixel 7 Pro via local Wi-Fi lane.</p></div><a class="flex items-center justify-between text-xs font-headline font-bold uppercase text-on-surface-variant hover:text-secondary py-1 tracking-wider" data-path="device-settings" href="#"><span class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px]">power_settings_new</span>Disconnect Node</span><span class="material-symbols-outlined text-[16px]">chevron_right</span></a></div></aside><div class="pl-72 flex flex-col min-h-screen"><header class="fixed top-0 left-72 right-0 h-16 bg-surface border-b-2 border-primary z-40 px-6 flex items-center justify-between gap-4 select-none"><div class="flex-1 max-w-2xl"><div class="relative flex items-center"><span class="material-symbols-outlined absolute left-3 text-on-surface text-[20px]">search</span><input class="w-full bg-surface-bright border-2 border-primary py-1.5 pl-10 pr-24 font-body text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none shadow-[2px_2px_0px_#1a1a1a] focus:bg-surface" placeholder="Search files, photos, folders in phone storage..." type="text"/><div class="absolute right-2 flex items-center gap-1"><span class="px-1.5 py-0.5 border border-primary text-[10px] font-headline font-bold bg-surface-container-high text-on-surface">⌘K</span></div></div></div><div class="flex items-center gap-3"><div class="hidden xl:flex items-center gap-2 px-2.5 py-1.5 bg-surface-bright border-2 border-primary text-xs font-headline font-bold uppercase shadow-[2px_2px_0px_#1a1a1a]"><span class="material-symbols-outlined text-[16px] text-secondary animate-flame">mode_heat</span><span class="">Pixel 7 Online</span></div><div class="hidden lg:flex items-center gap-2 px-2.5 py-1.5 bg-surface-container-low border-2 border-primary text-xs font-headline font-semibold uppercase"><span class="material-symbols-outlined text-[16px]">battery_charging_80</span><span class="">84%</span><span class="text-outline">•</span><span class="">128 GB Free</span></div><div class="flex border-2 border-primary shadow-[2px_2px_0px_#1a1a1a]"><button class="p-1.5 bg-primary-container text-on-primary-container border-r border-primary flex items-center justify-center" title="Grid View"><span class="material-symbols-outlined text-[18px]">grid_view</span></button><button class="p-1.5 bg-surface hover:bg-surface-container-high text-on-surface flex items-center justify-center" title="List View"><span class="material-symbols-outlined text-[18px]">view_list</span></button></div><button class="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-on-primary border-2 border-primary font-headline font-bold text-xs uppercase shadow-[2px_2px_0px_#ffcc00] hover:bg-primary-container hover:text-on-primary-container transition-colors"><span class="material-symbols-outlined text-[16px]">upload_file</span><span class="">Upload</span></button><div class="flex items-center gap-2 pl-2 border-l-2 border-primary"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center shadow-[1px_1px_0px_#1a1a1a]"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div><div class="hidden sm:flex flex-col text-left"><span class="text-xs font-headline font-bold leading-none uppercase">Host Node</span><span class="text-[10px] text-on-surface-variant font-body leading-tight">Pixel 7 Pro</span></div></div></div></header><main class="w-full pt-16 bg-background flex-1 flex flex-col"><div class="flex flex-col w-full relative">
+<!-- Underlying Dashboard Content (Contextual Background State) -->
+<div class="p-6 md:p-8 flex flex-col gap-6 max-w-7xl mx-auto w-full transition-opacity duration-200">
+<!-- Breadcrumb & Control Header -->
+<div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b-2 border-primary">
+<div class="flex items-center gap-3">
+<span class="px-2 py-1 bg-primary text-on-primary font-headline text-xs font-bold uppercase tracking-wider">Storage Node</span>
+<span class="text-on-surface-variant font-headline font-bold text-sm">/</span>
+<span class="font-headline text-sm font-bold uppercase text-on-surface">Pixel 7 Pro</span>
+<span class="text-on-surface-variant font-headline font-bold text-sm">/</span>
+<span class="font-headline text-sm font-bold uppercase text-on-surface">DCIM</span>
+<span class="text-on-surface-variant font-headline font-bold text-sm">/</span>
+<span class="px-2 py-0.5 bg-primary-container text-on-primary-container border border-primary font-headline text-xs font-bold uppercase">Camera Photos</span>
+</div>
+<div class="flex items-center gap-2">
+<div class="px-3 py-1 bg-surface-container-high border-2 border-primary text-xs font-headline font-bold uppercase flex items-center gap-1.5 shadow-[2px_2px_0px_#1a1a1a]">
+<span class="material-symbols-outlined text-[16px] text-tertiary">wifi_tethering</span>
+<span>Wi-Fi 6 Direct: 384 MB/s</span>
+</div>
+<button class="px-3 py-1 bg-surface-bright hover:bg-surface-container-high border-2 border-primary text-xs font-headline font-bold uppercase flex items-center gap-1 shadow-[2px_2px_0px_#1a1a1a]">
+<span class="material-symbols-outlined text-[16px]">filter_list</span> Filter
+        </button>
+</div>
+</div>
+<!-- Background File Grid (Contextual listing) -->
+<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
+<!-- Active Item: Vacation_Video_4K.mp4 -->
+<div class="relative bg-surface-bright border-2 border-primary p-3 shadow-[4px_4px_0px_#ffcc00] flex flex-col gap-3 group">
+<div class="absolute -top-2.5 -right-2.5 px-2 py-0.5 bg-primary-container border-2 border-primary font-headline text-[10px] font-extrabold uppercase tracking-wider z-10 shadow-[2px_2px_0px_#1a1a1a]">
+          Selected Node
+        </div>
+<div class="relative w-full aspect-video border-2 border-primary overflow-hidden bg-surface-container-highest">
+<img class="w-full h-full object-cover" data-alt="Vibrant tropical coastline captured in crisp 4K UHD video resolution, high dynamic range golden hour lighting, bold geometric shadows, bauhaus inspired sharp framing and vivid saturation" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBG8GRjzzDSzSkLXlWx0vyb4dsclno_41mys4BNGsXTDxpYGPScxMgjT_x_Hea_tJVBtxIJ49XAilQ5pZxkIa2upa4nfaSc6LgdI8-G_0yaEDy1PYMIo4ieiFgumVbjM4ETuCF5RTa8mKr84CmOLxfx8vlxzUPLFq_W-t5WPJc9RzhF95OPpc_uGpgniVEOjM4AjfnLwhxxNWcnuWkkg-wkwv6XLzWkMYae9ylb-oYMo6V_McPsf7fVZw"/>
+<div class="absolute inset-0 bg-primary/20 flex items-center justify-center">
+<span class="w-10 h-10 bg-primary-container border-2 border-primary text-on-primary-container flex items-center justify-center shadow-[2px_2px_0px_#1a1a1a]">
+<span class="material-symbols-outlined text-[24px]">play_arrow</span>
+</span>
+</div>
+<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 bg-primary text-on-primary font-headline text-[10px] font-bold">04:18</span>
+</div>
+<div class="flex items-start justify-between gap-2">
+<div class="min-w-0">
+<h4 class="font-headline font-bold text-xs uppercase truncate text-on-surface">Vacation_Video_4K.mp4</h4>
+<p class="font-headline text-[11px] text-on-surface-variant font-semibold">1.41 GB • MP4/H.265</p>
+</div>
+<span class="material-symbols-outlined text-secondary text-[18px]">verified</span>
+</div>
+</div>
+<!-- Secondary Item 1 -->
+<div class="bg-surface-bright border-2 border-primary p-3 shadow-[3px_3px_0px_#1a1a1a] flex flex-col gap-3 opacity-60">
+<div class="w-full aspect-video border-2 border-primary overflow-hidden bg-surface-container-high flex items-center justify-center">
+<span class="material-symbols-outlined text-[36px] text-on-surface-variant">description</span>
+</div>
+<div class="min-w-0">
+<h4 class="font-headline font-bold text-xs uppercase truncate text-on-surface">Project_Proposal_2026.pdf</h4>
+<p class="font-headline text-[11px] text-on-surface-variant font-semibold">12.4 MB • Adobe PDF</p>
+</div>
+</div>
+<!-- Secondary Item 2 -->
+<div class="bg-surface-bright border-2 border-primary p-3 shadow-[3px_3px_0px_#1a1a1a] flex flex-col gap-3 opacity-60">
+<div class="relative w-full aspect-video border-2 border-primary overflow-hidden bg-surface-container-highest">
+<img class="w-full h-full object-cover" data-alt="High contrast architectural photograph of modern minimalist concrete building with stark linear shadows, vivid sky background, brutalist aesthetic" src="https://lh3.googleusercontent.com/aida-public/AB6AXuARVaX2M9L2l3WM14yfw_f9ukvW3uEv2qMxmeGn-N6N8UEdN0D8FQwP92faojy2SobHWzq8GNlhEcamr3lHHsKUy0nY-Ap0AFbHNX6aCXMbmgs6jTh9NWcPElVL7n2wb7FMkyScDQH5_ao3txl6WkwKsxnHXM56GojuY1-bTmmJ7emFNlwXy-6o6HJNlJ-xfveUoOhpD1Ac0ZzWBv0gB3QvjQHc4rVWI1kPSAFG22xdWUH9SXVjxi-G2A"/>
+</div>
+<div class="min-w-0">
+<h4 class="font-headline font-bold text-xs uppercase truncate text-on-surface">IMG_20250812_RAW.dng</h4>
+<p class="font-headline text-[11px] text-on-surface-variant font-semibold">48.2 MB • RAW Image</p>
+</div>
+</div>
+<!-- Secondary Item 3 -->
+<div class="bg-surface-bright border-2 border-primary p-3 shadow-[3px_3px_0px_#1a1a1a] flex flex-col gap-3 opacity-60">
+<div class="w-full aspect-video border-2 border-primary overflow-hidden bg-surface-container-high flex items-center justify-center">
+<span class="material-symbols-outlined text-[36px] text-on-surface-variant">folder_zip</span>
+</div>
+<div class="min-w-0">
+<h4 class="font-headline font-bold text-xs uppercase truncate text-on-surface">System_Backup_Node.tar.gz</h4>
+<p class="font-headline text-[11px] text-on-surface-variant font-semibold">890 MB • Archive</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Neo-Brutalist Drawer Backdrop Overlay -->
+<div class="fixed inset-0 top-16 left-72 bg-primary/40 backdrop-blur-[2px] z-40 flex justify-end transition-all duration-200">
+<!-- Inspector Side Panel Canvas -->
+<aside class="relative w-full max-w-xl md:max-w-2xl h-full bg-surface-bright border-l-2 border-primary shadow-[-8px_0px_0px_#1a1a1a] flex flex-col justify-between overflow-hidden z-50">
+<!-- Top Title Banner (#FFCC00 Neo-Brutalist Bauhaus Bar) -->
+<header class="bg-primary-container px-5 py-3.5 border-b-2 border-primary flex items-center justify-between shrink-0 shadow-[0_2px_0_#1a1a1a]">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 bg-primary text-primary-container border-2 border-primary flex items-center justify-center shadow-[2px_2px_0px_#1a1a1a]">
+<span class="material-symbols-outlined text-[20px]">videocam</span>
+</div>
+<div class="flex flex-col">
+<span class="font-headline font-extrabold text-sm md:text-base uppercase tracking-tight text-on-primary-container leading-none">File Inspector &amp; Metadata</span>
+<span class="font-headline text-[10px] font-bold text-on-primary-container/80 tracking-widest uppercase">Node Direct Protocol v2.4</span>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<span class="px-2 py-0.5 bg-primary text-on-primary font-headline text-[10px] font-bold uppercase tracking-wider border border-primary">LIVE SOCKET</span>
+<button class="w-8 h-8 bg-surface-bright text-primary border-2 border-primary flex items-center justify-center font-headline font-black text-sm uppercase hover:bg-secondary hover:text-surface transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[2px_2px_0px_#1a1a1a]" title="Close Inspector Panel">
+            ✕
+          </button>
+</div>
+</header>
+<!-- Scrollable Main Content Inspector Body -->
+<div class="p-6 overflow-y-auto flex-1 flex flex-col gap-6">
+<!-- Visual Media Preview Stage Card (16:9) -->
+<div class="border-2 border-primary bg-surface-container-lowest p-2 shadow-[4px_4px_0px_#1a1a1a] flex flex-col gap-2">
+<div class="relative w-full aspect-video border-2 border-primary bg-primary overflow-hidden group">
+<img class="w-full h-full object-cover" data-alt="Cinematic still frame from vacation video featuring sharp turquoise sea waves crashing against sun-drenched coastal rock formations, high saturation, neo-brutalist strong framing and dynamic natural contrast" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAh3ukhZ6qK8dkWC4svNr5uK8nPA6YFdf9pcW-SHpLAlgHBxZXqPjSu_don0Fy1B0GV_6uAPBFsYlNTezanrWZOLLpmGPS1uyD5c-C1gfqcyqRMVKdlulI9RzJ8dtcZnFi46ufI9-aW8GsSJUud70_1E4m57_Fveri8_jS6pT4Y6-tvAfXzCbYmdtiK7yT5IFofdTLcvK_iXyM3mITHuAXgRsamce4uHFv7QuBvQzoEH6xxFEnf2udq7A"/>
+<!-- Video Overlay Badges -->
+<div class="absolute top-2 left-2 flex items-center gap-1.5">
+<span class="px-2 py-0.5 bg-secondary text-surface border-2 border-primary font-headline text-[10px] font-extrabold tracking-wider uppercase shadow-[2px_2px_0px_#1a1a1a]">
+                4K UHD • 60 FPS
+              </span>
+<span class="px-2 py-0.5 bg-primary-container text-on-primary-container border-2 border-primary font-headline text-[10px] font-extrabold uppercase shadow-[2px_2px_0px_#1a1a1a]">
+                HEVC / H.265
+              </span>
+</div>
+<!-- Big Centered Play Trigger -->
+<button class="absolute inset-0 m-auto w-14 h-14 bg-primary-container border-2 border-primary flex items-center justify-center shadow-[4px_4px_0px_#1a1a1a] hover:scale-105 active:scale-95 transition-transform" title="Stream Preview">
+<span class="material-symbols-outlined text-on-primary-container text-[34px] ml-0.5">play_arrow</span>
+</button>
+<!-- Bottom Video Scrub Status Bar -->
+<div class="absolute bottom-2 left-2 right-2 flex items-center justify-between pointer-events-none">
+<div class="px-2 py-0.5 bg-primary text-on-primary border border-primary font-headline text-[11px] font-bold">
+                00:00 / 04:18
+              </div>
+<div class="px-2 py-0.5 bg-primary text-primary-container border border-primary font-headline text-[10px] font-bold tracking-widest uppercase">
+                Direct Stream Ready
+              </div>
+</div>
+</div>
+<!-- Sub-bar for Media File Stream stats -->
+<div class="px-2 py-1.5 bg-surface-container flex flex-wrap items-center justify-between text-[11px] font-headline font-bold uppercase text-on-surface">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-tertiary">aspect_ratio</span> 3840 × 2160 Pixels
+            </span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-secondary">graphic_eq</span> 48 kHz Stereo AAC
+            </span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">speed</span> 48.2 Mbps Bitrate
+            </span>
+</div>
+</div>
+<!-- Primary Identifier Banner (Filename with rename action) -->
+<div class="bg-surface-container-low border-2 border-primary p-3 shadow-[4px_4px_0px_#1a1a1a] flex items-center justify-between gap-3">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="w-8 h-8 bg-primary text-primary-container border-2 border-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[18px]">movie</span>
+</span>
+<div class="min-w-0">
+<div class="font-headline text-[10px] uppercase font-bold text-on-surface-variant tracking-wider leading-none">Selected Resource</div>
+<div class="font-headline font-extrabold text-sm md:text-base uppercase truncate text-on-surface leading-tight mt-0.5">Vacation_Video_4K.mp4</div>
+</div>
+</div>
+<button class="px-2.5 py-1.5 bg-surface-bright hover:bg-primary-container text-on-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider flex items-center gap-1 shadow-[2px_2px_0px_#1a1a1a] active:translate-x-0.5 active:translate-y-0.5 shrink-0" title="Rename File">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+<span class="hidden sm:inline">Rename</span>
+</button>
+</div>
+<!-- Technical Metadata Bento Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+<!-- Card: File Size -->
+<div class="border-2 border-primary bg-surface-container-lowest p-3 shadow-[3px_3px_0px_#1a1a1a] flex flex-col justify-between gap-1">
+<span class="font-headline text-[10px] font-extrabold uppercase text-on-surface-variant tracking-wider flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">data_usage</span> File Size
+            </span>
+<div>
+<div class="font-headline font-extrabold text-lg uppercase text-on-surface leading-tight">1.41 GB</div>
+<div class="font-body text-[11px] font-semibold text-on-surface-variant font-mono">1,514,284,032 bytes</div>
+</div>
+</div>
+<!-- Card: Last Modified -->
+<div class="border-2 border-primary bg-surface-container-lowest p-3 shadow-[3px_3px_0px_#1a1a1a] flex flex-col justify-between gap-1">
+<span class="font-headline text-[10px] font-extrabold uppercase text-on-surface-variant tracking-wider flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">schedule</span> Last Modified
+            </span>
+<div>
+<div class="font-headline font-extrabold text-lg uppercase text-on-surface leading-tight">Today, 11:32 AM</div>
+<div class="font-body text-[11px] font-semibold text-on-surface-variant">Timestamp: 1729013520 (UTC+2)</div>
+</div>
+</div>
+<!-- Card: Device Location (Full Span) -->
+<div class="md:col-span-2 border-2 border-primary bg-surface-container-lowest p-3 shadow-[3px_3px_0px_#1a1a1a] flex flex-col gap-1.5">
+<span class="font-headline text-[10px] font-extrabold uppercase text-on-surface-variant tracking-wider flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">folder_open</span> Node Path &amp; Physical Storage
+            </span>
+<div class="bg-surface-bright border border-primary p-2 font-mono text-xs text-on-surface break-all font-semibold flex items-center justify-between gap-2">
+<span>Pixel 7 Pro &gt; /DCIM/Camera Photos/Vacation_Video_4K.mp4</span>
+<button class="shrink-0 p-1 bg-surface-container border border-primary hover:bg-primary-container" title="Copy Raw Path">
+<span class="material-symbols-outlined text-[14px]">content_copy</span>
+</button>
+</div>
+</div>
+<!-- Card: Storage Driver Type -->
+<div class="border-2 border-primary bg-surface-container-lowest p-3 shadow-[3px_3px_0px_#1a1a1a] flex flex-col gap-1">
+<span class="font-headline text-[10px] font-extrabold uppercase text-on-surface-variant tracking-wider flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">memory</span> Storage Driver
+            </span>
+<div class="font-headline font-bold text-xs uppercase text-on-surface mt-0.5">Internal SAF Storage</div>
+<div class="inline-block mt-1">
+<span class="px-1.5 py-0.5 bg-surface-container-high border border-primary font-headline text-[10px] font-bold uppercase text-on-surface">
+                Read / Write Access
+              </span>
+</div>
+</div>
+<!-- Card: Transport Path -->
+<div class="border-2 border-primary bg-surface-container-lowest p-3 shadow-[3px_3px_0px_#1a1a1a] flex flex-col gap-1">
+<span class="font-headline text-[10px] font-extrabold uppercase text-on-surface-variant tracking-wider flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">bolt</span> Transport Route
+            </span>
+<div class="font-headline font-bold text-xs uppercase text-on-surface mt-0.5">Wi-Fi 6 Local Tunnel</div>
+<div class="font-headline text-[11px] font-bold text-secondary uppercase flex items-center gap-1 mt-1">
+<span class="material-symbols-outlined text-[14px]">speed</span> Max 400 MB/s Burst
+            </div>
+</div>
+<!-- Card: Integrity Checksum (Full Span) -->
+<div class="md:col-span-2 border-2 border-primary bg-surface-container-lowest p-3 shadow-[3px_3px_0px_#1a1a1a] flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-headline text-[10px] font-extrabold uppercase text-on-surface-variant tracking-wider flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">enhanced_encryption</span> Cryptographic Checksum
+              </span>
+<span class="px-2 py-0.5 bg-primary-container text-on-primary-container border border-primary font-headline text-[10px] font-extrabold uppercase flex items-center gap-1 shadow-[1px_1px_0px_#1a1a1a]">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span> Verified P2P Hash
+              </span>
+</div>
+<div class="flex items-center justify-between gap-2 p-2 bg-surface-bright border border-primary font-mono text-xs font-bold text-on-surface">
+<div class="truncate">
+<span class="text-on-surface-variant font-headline uppercase mr-1">SHA-256:</span>
+<span>7f8a91c28b5e40e6c43d81903ba2419f874cd29e46a1e3e9b</span>
+</div>
+<button class="p-1 bg-surface-container hover:bg-primary-container border border-primary shrink-0" title="Copy Hash">
+<span class="material-symbols-outlined text-[14px]">content_copy</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Node Socket Telemetry Box -->
+<div class="border-2 border-primary bg-primary text-on-primary p-3 shadow-[4px_4px_0px_#ffcc00] flex items-center justify-between gap-3">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 bg-primary-container text-on-primary-container border-2 border-on-primary flex items-center justify-center font-bold">
+<span class="material-symbols-outlined text-[20px]">sync</span>
+</div>
+<div class="flex flex-col">
+<span class="font-headline text-xs font-bold uppercase text-primary-fixed tracking-wide">P2P Socket Session Active</span>
+<span class="font-body text-[11px] text-inverse-on-surface opacity-90">No relay servers involved. Zero cloud egress charges.</span>
+</div>
+</div>
+<div class="font-headline text-right">
+<div class="text-[10px] font-bold text-primary-fixed uppercase tracking-wider">LATENCY</div>
+<div class="text-sm font-extrabold text-on-primary">12 ms</div>
+</div>
+</div>
+</div>
+<!-- Quick Actions Bar at Panel Bottom (Thick Border, Bold Bauhaus Style) -->
+<footer class="p-4 bg-surface border-t-2 border-primary flex flex-col gap-2 shrink-0">
+<div class="flex items-center justify-between gap-2">
+<!-- Download Action (Yellow Accent) -->
+<button class="flex-1 py-2.5 px-3 bg-primary-container text-on-primary-container border-2 border-primary font-headline text-xs font-extrabold uppercase tracking-wider hover:bg-primary hover:text-on-primary transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[3px_3px_0px_#1a1a1a] flex items-center justify-center gap-1.5">
+<span class="material-symbols-outlined text-[18px]">download</span>
+<span>Download</span>
+</button>
+<!-- Share Action (White) -->
+<button class="flex-1 py-2.5 px-3 bg-surface-container-lowest text-on-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-surface-container-high transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[3px_3px_0px_#1a1a1a] flex items-center justify-center gap-1.5">
+<span class="material-symbols-outlined text-[18px]">share</span>
+<span>Share</span>
+</button>
+<!-- Move Action (White) -->
+<button class="flex-1 py-2.5 px-3 bg-surface-container-lowest text-on-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-surface-container-high transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[3px_3px_0px_#1a1a1a] flex items-center justify-center gap-1.5">
+<span class="material-symbols-outlined text-[18px]">drive_file_move</span>
+<span>Move</span>
+</button>
+<!-- Delete Action (Destructive Light Red) -->
+<button class="py-2.5 px-3.5 bg-secondary-container text-on-secondary-container border-2 border-primary font-headline text-xs font-extrabold uppercase tracking-wider hover:bg-secondary hover:text-surface transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[3px_3px_0px_#1a1a1a] flex items-center justify-center gap-1" title="Delete from Phone Storage">
+<span class="material-symbols-outlined text-[18px] text-secondary group-hover:text-surface">delete</span>
+<span>Delete</span>
+</button>
+</div>
+<!-- Meta footnote status inside drawer -->
+<div class="flex items-center justify-between pt-1 text-[10px] font-headline font-bold uppercase text-on-surface-variant">
+<span>HOST: PIXEL 7 PRO (NODE-891)</span>
+<span class="text-tertiary">DIRECT FS STREAMING</span>
+</div>
+</footer>
+</aside>
+</div>
+</div></main><div class="fixed bottom-6 left-72 right-0 flex justify-center z-50 pointer-events-none px-6">
+<div class="pointer-events-auto bg-primary text-on-primary border-2 border-primary shadow-[6px_6px_0px_#1a1a1a] flex flex-wrap items-center gap-1 p-2 max-w-4xl">
+<div class="flex items-center gap-2 pl-2 pr-3 py-1 bg-primary-container text-on-primary-container border-2 border-primary font-headline font-bold text-xs uppercase tracking-wide mr-2 shadow-[2px_2px_0px_#1a1a1a]">
+<span class="material-symbols-outlined text-[18px]">check_box</span>
+<span class="">3 Items Selected</span>
+</div>
+<div class="flex items-center gap-1 flex-wrap">
+<button class="flex items-center gap-1.5 px-3 py-1.5 bg-surface-container-lowest text-on-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-primary-container hover:text-on-primary-container transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[2px_2px_0px_#1a1a1a]">
+<span class="material-symbols-outlined text-[16px]">download</span>
+<span class="">Download</span>
+</button>
+<button class="flex items-center gap-1.5 px-3 py-1.5 bg-surface-container-lowest text-on-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-primary-container hover:text-on-primary-container transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[2px_2px_0px_#1a1a1a]">
+<span class="material-symbols-outlined text-[16px]">share</span>
+<span class="">Share Link</span>
+</button>
+<button class="flex items-center gap-1.5 px-3 py-1.5 bg-surface-container-lowest text-on-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-primary-container hover:text-on-primary-container transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[2px_2px_0px_#1a1a1a]">
+<span class="material-symbols-outlined text-[16px]">drive_file_move</span>
+<span class="">Move To...</span>
+</button>
+<button class="flex items-center gap-1.5 px-3 py-1.5 bg-surface-container-lowest text-on-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-primary-container hover:text-on-primary-container transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[2px_2px_0px_#1a1a1a]">
+<span class="material-symbols-outlined text-[16px]">star</span>
+<span class="">Star</span>
+</button>
+<button class="flex items-center gap-1.5 px-3 py-1.5 bg-secondary text-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-error transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[2px_2px_0px_#1a1a1a]">
+<span class="material-symbols-outlined text-[16px]">delete</span>
+<span class="">Delete</span>
+</button>
+</div>
+<div class="h-6 w-px bg-outline-variant mx-1 hidden sm:block"></div>
+<button class="flex items-center gap-1 px-2.5 py-1.5 text-on-primary hover:text-secondary font-headline text-xs font-bold uppercase tracking-wider hover:bg-surface/10 transition-colors ml-auto" title="Clear Selection">
+<span class="material-symbols-outlined text-[18px]">close</span>
+<span class="hidden md:inline">Deselect All</span>
+</button>
+</div>
+</div><footer class="w-full border-t-2 border-primary bg-surface py-3 px-6"><div class="flex flex-wrap items-center justify-between gap-3 text-xs font-headline font-semibold uppercase text-on-surface-variant"><div class="flex items-center gap-4"><span class="">Enablit Direct Android V2.4</span><span class="text-outline">/</span><span class="">Socket latency: 12ms</span><span class="text-outline">/</span><span class="text-secondary flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-secondary inline-block animate-ping"></span>Peer Encrypted</span></div><div class="">© 2025 Enablit Mobile Engine. Form Follows Function.</div></div></footer></div>
+<div class="fixed top-0 left-0 right-0 bottom-0 z-50 flex items-center justify-center p-4 bg-primary/40" id="delete-confirm-modal" style="backdrop-filter: blur(4px);"><div class="relative w-full max-w-lg bg-surface-container-lowest border-2 border-primary shadow-[8px_8px_0px_#1a1a1a] flex flex-col overflow-hidden"><div class="bg-secondary px-4 py-2 border-b-2 border-primary flex items-center justify-between"><div class="flex items-center gap-2 text-surface font-headline font-bold text-xs uppercase tracking-wider"><span class="material-symbols-outlined text-[18px]">warning</span><span class="">Permanent Deletion Warning</span></div><button class="w-6 h-6 bg-surface-container-lowest border-2 border-primary text-primary flex items-center justify-center font-headline font-bold text-xs hover:bg-primary hover:text-on-primary transition-colors" title="Close modal">✕</button></div><div class="p-6 flex flex-col gap-5"><div class="flex items-start gap-4"><div class="w-12 h-12 bg-secondary-container border-2 border-primary flex items-center justify-center shrink-0 shadow-[3px_3px_0px_#1a1a1a]"><span class="material-symbols-outlined text-secondary text-[28px]">delete_forever</span></div><div class="flex-1"><h3 class="font-headline font-extrabold text-xl uppercase tracking-tight text-on-surface leading-tight">Delete 3 items?</h3><p class="mt-1 text-xs text-on-surface-variant font-body leading-relaxed">These files will be permanently removed from your phone storage (<span class="font-mono font-semibold text-primary font-bold">/DCIM/Camera Photos</span>). This action cannot be undone.</p></div></div><div class="border-2 border-primary bg-surface-bright flex flex-col shadow-[2px_2px_0px_#1a1a1a]"><div class="px-3 py-1.5 bg-surface-container border-b-2 border-primary flex items-center justify-between text-[11px] font-headline font-bold uppercase"><span class="text-on-surface-variant">Files Selected (3)</span><span class="px-1.5 py-0.5 bg-primary-container text-on-primary-container border border-primary text-[10px]">Total: ~1.41 GB</span></div><div class="p-2 flex flex-col gap-1.5"><div class="flex items-center justify-between px-2 py-1.5 bg-surface-container-lowest border border-outline-variant hover:border-primary transition-colors"><div class="flex items-center gap-2 min-w-0"><span class="material-symbols-outlined text-[16px] text-secondary shrink-0">movie</span><span class="text-xs font-headline font-bold uppercase truncate max-w-[240px]">Vacation_Video_4K.mp4</span></div><span class="text-[11px] font-headline font-semibold text-on-surface-variant shrink-0">1.4 GB</span></div><div class="flex items-center justify-between px-2 py-1.5 bg-surface-container-lowest border border-outline-variant hover:border-primary transition-colors"><div class="flex items-center gap-2 min-w-0"><span class="material-symbols-outlined text-[16px] text-error shrink-0">description</span><span class="text-xs font-headline font-bold uppercase truncate max-w-[240px]">Project_Proposal_2026.pdf</span></div><span class="text-[11px] font-headline font-semibold text-on-surface-variant shrink-0">12.4 MB</span></div><div class="flex items-center justify-between px-2 py-1.5 bg-surface-container-lowest border border-outline-variant hover:border-primary transition-colors"><div class="flex items-center gap-2 min-w-0"><span class="material-symbols-outlined text-[16px] text-error shrink-0">picture_as_pdf</span><span class="text-xs font-headline font-bold uppercase truncate max-w-[240px]">Enablit_Device_Audit.pdf</span></div><span class="text-[11px] font-headline font-semibold text-on-surface-variant shrink-0">1.2 MB</span></div></div></div><div class="flex items-center justify-end gap-3 pt-2"><button class="px-4 py-2 bg-surface-bright text-on-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-surface-container-high transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[3px_3px_0px_#1a1a1a]">Cancel</button><button class="flex items-center gap-1.5 px-4 py-2 bg-secondary text-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-error transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[4px_4px_0px_#1a1a1a]"><span class="material-symbols-outlined text-[18px]">delete</span><span class="">Delete Permanently</span></button></div></div></div></div></body></html>

@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Android App UI Design — Stitch Screen Gallery</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #F5F4EF;
+      --surface: #FFFFFF;
+      --midnight: #254B73;
+      --ice-blue: #D9EAF7;
+      --coral: #FF6B57;
+      --ink: #202A35;
+      --border: #E5E1D8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Inter", sans-serif;
+      padding: 40px 24px;
+      line-height: 1.5;
+    }
+    header {
+      max-width: 1400px;
+      margin: 0 auto 40px;
+      padding-bottom: 24px;
+      border-bottom: 2px solid var(--border);
+    }
+    h1 {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--midnight);
+      margin-bottom: 8px;
+    }
+    .meta-bar {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: 14px;
+      color: #6B7280;
+    }
+    .badge {
+      background: var(--ice-blue);
+      color: var(--midnight);
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 32px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    .card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-col;
+      flex-direction: column;
+      box-shadow: 0 4px 12px rgba(32, 42, 53, 0.05);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 24px rgba(32, 42, 53, 0.1);
+    }
+    .img-wrap {
+      background: #EAE8E1;
+      height: 380px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border);
+      padding: 12px;
+    }
+    .img-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .content {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      justify-content: space-between;
+    }
+    .screen-title {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+    .screen-id {
+      font-family: monospace;
+      font-size: 11px;
+      color: #9CA3AF;
+      margin-bottom: 12px;
+      word-break: break-all;
+    }
+    .specs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #4B5563;
+    }
+    .pill {
+      background: #F3F4F6;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+    }
+    .btn {
+      flex: 1;
+      text-align: center;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.15s;
+    }
+    .btn-primary {
+      background: var(--midnight);
+      color: #FFFFFF;
+    }
+    .btn-primary:hover {
+      background: #1B3654;
+    }
+    .btn-secondary {
+      background: var(--ice-blue);
+      color: var(--midnight);
+    }
+    .btn-secondary:hover {
+      background: #C4DEEF;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Android App UI Design — Stitch Screens</h1>
+    <div class="meta-bar">
+      <span class="badge">Project ID: 13725165804679534973</span>
+      <span>16 Total Screens</span>
+      <span>Design System: Neo-Bauhaus High-Density</span>
+    </div>
+  </header>
+  <div class="grid">
+
+    <div class="card">
+      <div class="img-wrap">
+        <a href="01_enablit_welcome_tutorial_0ba25bb5/screen.png" target="_blank">
+          <img src="01_enablit_welcome_tutorial_0ba25bb5/screen.png" alt="Enablit — Welcome & Tutorial" loading="lazy">
+        </a>
+      </div>
+      <div class="content">
+        <div>
+          <div class="specs">
+            <span class="pill">#01</span>
+            <span class="pill">MOBILE</span>
+            <span class="pill">780 × 1768</span>
+          </div>
+          <h2 class="screen-title">Enablit — Welcome & Tutorial</h2>
+          <div class="screen-id">0ba25bb54e194f2ca119786c32285b62</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="01_enablit_welcome_tutorial_0ba25bb5/code.html" target="_blank">View Code</a>
+          <a class="btn btn-secondary" href="01_enablit_welcome_tutorial_0ba25bb5/screen.png" target="_blank">Full Image</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="img-wrap">
+        <a href="02_enablit_app_launching_animation_d59949bf/screen.png" target="_blank">
+          <img src="02_enablit_app_launching_animation_d59949bf/screen.png" alt="Enablit — App Launching Animation" loading="lazy">
+        </a>
+      </div>
+      <div class="content">
+        <div>
+          <div class="specs">
+            <span class="pill">#02</span>
+            <span class="pill">MOBILE</span>
+            <span class="pill">780 × 1768</span>
+          </div>
+          <h2 class="screen-title">Enablit — App Launching Animation</h2>
+          <div class="screen-id">d59949bfd4974f88ad058ecbd44c3ea2</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="02_enablit_app_launching_animation_d59949bf/code.html" target="_blank">View Code</a>
+          <a class="btn btn-secondary" href="02_enablit_app_launching_animation_d59949bf/screen.png" target="_blank">Full Image</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="img-wrap">
+        <a href="03_enablit_dashboard_skeleton_state_ca09eaa8/screen.png" target="_blank">
+          <img src="03_enablit_dashboard_skeleton_state_ca09eaa8/screen.png" alt="Enablit — Dashboard Skeleton State" loading="lazy">
+        </a>
+      </div>
+      <div class="content">
+        <div>
+          <div class="specs">
+            <span class="pill">#03</span>
+            <span class="pill">MOBILE</span>
+            <span class="pill">780 × 2238</span>
+          </div>
+          <h2 class="screen-title">Enablit — Dashboard Skeleton State</h2>
+          <div class="screen-id">ca09eaa899864b58bb039050231a0243</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="03_enablit_dashboard_skeleton_state_ca09eaa8/code.html" target="_blank">View Code</a>
+          <a class="btn btn-secondary" href="03_enablit_dashboard_skeleton_state_ca09eaa8/screen.png" target="_blank">Full Image</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="img-wrap">
+        <a href="04_enablit_web_console_move_to_folder_modal_aea06aee/screen.png" target="_blank">
+          <img src="04_enablit_web_console_move_to_folder_modal_aea06aee/screen.png" alt="Enablit Web Console — Move to Folder Modal" loading="lazy">
+        </a>
+      </div>
+      <div class="content">
+        <div>
+          <div class="specs">
+            <span class="pill">#04</span>
+            <span class="pill">DESKTOP</span>
+            <span class="pill">2560 × 2288</span>
+          </div>
+          <h2 class="screen-title">Enablit Web Console — Move to Folder Modal</h2>
+          <div class="screen-id">aea06aee3b064fcab48cdd5dde966b3d</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="04_enablit_web_console_move_to_folder_modal_aea06aee/code.html" target="_blank">View Code</a>
+          <a class="btn btn-secondary" href="04_enablit_web_console_move_to_folder_modal_aea06aee/screen.png" target="_blank">Full Image</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="img-wrap">
+        <a href="05_enablit_error_storage_disconnected_bf7ce78c/screen.png" target="_blank">
+          <img src="05_enablit_error_storage_disconnected_bf7ce78c/screen.png" alt="Enablit — Error: Storage Disconnected" loading="lazy">
+        </a>
+      </div>
+      <div class="content">
+        <div>
+          <div class="specs">
+            <span class="pill">#05</span>
+            <span class="pill">MOBILE</span>
+            <span class="pill">780 × 1918</span>
+          </div>
+          <h2 class="screen-title">Enablit — Error: Storage Disconnected</h2>
+          <div class="screen-id">bf7ce78c64e84dc4a1eb6b9f04583b3f</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="05_enablit_error_storage_disconnected_bf7ce78c/code.html" target="_blank">View Code</a>
+          <a class="btn btn-secondary" href="05_enablit_error_storage_disconnected_bf7ce78c/screen.png" target="_blank">Full Image</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="img-wrap">
+        <a href="06_shared_access_control_8efaf7d0/screen.png" target="_blank">
+          <img src="06_shared_access_control_8efaf7d0/screen.png" alt="Shared & Access Control" loading="lazy">
+        </a>
+      </div>
+      <div class="content">
+        <div>
+          <div class="specs">
+            <span class="pill">#06</span>
+            <span class="pill">MOBILE</span>
+            <span class="pill">780 × 3362</span>
+          </div>
+          <h2 class="screen-title">Shared & Access Control</h2>
+          <div class="screen-id">8efaf7d044bf42189c4236f829cad29c</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="06_shared_access_control_8efaf7d0/code.html" target="_blank">View Code</a>
+          <a class="btn btn-secondary" href="06_shared_access_control_8efaf7d0/screen.png" target="_blank">Full Image</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="img-wrap">
+        <a href="07_enablit_web_console_move_success_toast_bdd30191/screen.png" target="_blank">
+          <img src="07_enablit_web_console_move_success_toast_bdd30191/screen.png" alt="Enablit Web Console — Move Success Toast" loading="lazy">
+        </a>
+      </div>
+      <div class="content">
+        <div>
+          <div class="specs">
+            <span class="pill">#07</span>
+            <span class="pill">DESKTOP</span>
+            <span class="pill">2560 × 2260</span>
+          </div>
+          <h2 class="screen-title">Enablit Web Console — Move Success Toast</h2>
+          <div class="screen-id">bdd30191a0e046ed94888957bcc9af8a</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="07_enablit_web_console_move_success_toast_bdd30191/code.html" target="_blank">View Code</a>
+          <a class="btn btn-secondary" href="07_enablit_web_console_move_success_toast_bdd30191/screen.png" target="_blank">Full Image</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="img-wrap">
+        <a href="08_enablit_web_console_share_link_modal_4ad793ab/screen.png" target="_blank">
+          <img src="08_enablit_web_console_share_link_modal_4ad793ab/screen.png" alt="Enablit Web Console — Share Link Modal" loading="lazy">
+        </a>
+      </div>
+      <div class="content">
+        <div>
+          <div class="specs">
+            <span class="pill">#08</span>
+            <span class="pill">DESKTOP</span>
+            <span class="pill">2560 × 2048</span>
+          </div>
+          <h2 class="screen-title">Enablit Web Console — Share Link Modal</h2>
+          <div class="screen-id">4ad793ab32244ed492a2507817276a5b</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="08_enablit_web_console_share_link_modal_4ad793ab/code.html" target="_blank">View Code</a>
+          <a class="btn btn-secondary" href="08_enablit_web_console_share_link_modal_4ad793ab/screen.png" target="_blank">Full Image</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="img-wrap">
+        <a href="09_enablit_web_console_my_files_53e88472/screen.png" target="_blank">
+          <img src="09_enablit_web_console_my_files_53e88472/screen.png" alt="Enablit Web Console — My Files" loading="lazy">
+        </a>
+      </div>
+      <div class="content">
+        <div>
+          <div class="specs">
+            <span class="pill">#09</span>
+            <span class="pill">DESKTOP</span>
+            <span class="pill">2560 × 2284</span>
+          </div>
+          <h2 class="screen-title">Enablit Web Console — My Files</h2>
+          <div class="screen-id">53e88472bff24c17ac0d11c3b171f8b9</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="09_enablit_web_console_my_files_53e88472/code.html" target="_blank">View Code</a>
+          <a class="btn btn-secondary" href="09_enablit_web_console_my_files_53e88472/screen.png" target="_blank">Full Image</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="img-wrap">
+        <a href="10_qr_scanner_fast_peer_pairing_efef0854/screen.png" target="_blank">
+          <img src="10_qr_scanner_fast_peer_pairing_efef0854/screen.png" alt="QR Scanner — Fast Peer Pairing" loading="lazy">
+        </a>
+      </div>
+      <div class="content">
+        <div>
+          <div class="specs">
+            <span class="pill">#10</span>
+            <span class="pill">MOBILE</span>
+            <span class="pill">780 × 2520</span>
+          </div>
+          <h2 class="screen-title">QR Scanner — Fast Peer Pairing</h2>
+          <div class="screen-id">efef085418a3405f95f1451db526de3f</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="10_qr_scanner_fast_peer_pairing_efef0854/code.html" target="_blank">View Code</a>
+          <a class="btn btn-secondary" href="10_qr_scanner_fast_peer_pairing_efef0854/screen.png" target="_blank">Full Image</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="img-wrap">
+        <a href="11_enablit_web_console_new_folder_modal_7cab4e4a/screen.png" target="_blank">
+          <img src="11_enablit_web_console_new_folder_modal_7cab4e4a/screen.png" alt="Enablit Web Console — New Folder Modal" loading="lazy">
+        </a>
+      </div>
+      <div class="content">
+        <div>
+          <div class="specs">
+            <span class="pill">#11</span>
+            <span class="pill">DESKTOP</span>
+            <span class="pill">2560 × 2132</span>
+          </div>
+          <h2 class="screen-title">Enablit Web Console — New Folder Modal</h2>
+          <div class="screen-id">7cab4e4a58694c789941cb5881a85555</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="11_enablit_web_console_new_folder_modal_7cab4e4a/code.html" target="_blank">View Code</a>
+          <a class="btn btn-secondary" href="11_enablit_web_console_new_folder_modal_7cab4e4a/screen.png" target="_blank">Full Image</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="img-wrap">
+        <a href="12_enablit_web_console_rename_item_modal_5a97377f/screen.png" target="_blank">
+          <img src="12_enablit_web_console_rename_item_modal_5a97377f/screen.png" alt="Enablit Web Console — Rename Item Modal" loading="lazy">
+        </a>
+      </div>
+      <div class="content">
+        <div>
+          <div class="specs">
+            <span class="pill">#12</span>
+            <span class="pill">DESKTOP</span>
+            <span class="pill">2560 × 2132</span>
+          </div>
+          <h2 class="screen-title">Enablit Web Console — Rename Item Modal</h2>
+          <div class="screen-id">5a97377f3f044c41ac827473e2cd0f0d</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="12_enablit_web_console_rename_item_modal_5a97377f/code.html" target="_blank">View Code</a>
+          <a class="btn btn-secondary" href="12_enablit_web_console_rename_item_modal_5a97377f/screen.png" target="_blank">Full Image</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="img-wrap">
+        <a href="13_enablit_web_console_loading_skeleton_state_6bbd8477/screen.png" target="_blank">
+          <img src="13_enablit_web_console_loading_skeleton_state_6bbd8477/screen.png" alt="Enablit Web Console — Loading Skeleton State" loading="lazy">
+        </a>
+      </div>
+      <div class="content">
+        <div>
+          <div class="specs">
+            <span class="pill">#13</span>
+            <span class="pill">DESKTOP</span>
+            <span class="pill">2560 × 2048</span>
+          </div>
+          <h2 class="screen-title">Enablit Web Console — Loading Skeleton State</h2>
+          <div class="screen-id">6bbd84779a954d5085d8498f287190d1</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="13_enablit_web_console_loading_skeleton_state_6bbd8477/code.html" target="_blank">View Code</a>
+          <a class="btn btn-secondary" href="13_enablit_web_console_loading_skeleton_state_6bbd8477/screen.png" target="_blank">Full Image</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="img-wrap">
+        <a href="14_enablit_web_console_phone_disconnected_error_c0ff259c/screen.png" target="_blank">
+          <img src="14_enablit_web_console_phone_disconnected_error_c0ff259c/screen.png" alt="Enablit Web Console — Phone Disconnected Error" loading="lazy">
+        </a>
+      </div>
+      <div class="content">
+        <div>
+          <div class="specs">
+            <span class="pill">#14</span>
+            <span class="pill">DESKTOP</span>
+            <span class="pill">2560 × 2132</span>
+          </div>
+          <h2 class="screen-title">Enablit Web Console — Phone Disconnected Error</h2>
+          <div class="screen-id">c0ff259ccc4d4311b6cbf2fb3bf81b7a</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="14_enablit_web_console_phone_disconnected_error_c0ff259c/code.html" target="_blank">View Code</a>
+          <a class="btn btn-secondary" href="14_enablit_web_console_phone_disconnected_error_c0ff259c/screen.png" target="_blank">Full Image</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="img-wrap">
+        <a href="15_enablit_web_console_transfers_activity_84491090/screen.png" target="_blank">
+          <img src="15_enablit_web_console_transfers_activity_84491090/screen.png" alt="Enablit Web Console — Transfers & Activity" loading="lazy">
+        </a>
+      </div>
+      <div class="content">
+        <div>
+          <div class="specs">
+            <span class="pill">#15</span>
+            <span class="pill">DESKTOP</span>
+            <span class="pill">2560 × 3634</span>
+          </div>
+          <h2 class="screen-title">Enablit Web Console — Transfers & Activity</h2>
+          <div class="screen-id">84491090f1d84056b6644a36a9281804</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="15_enablit_web_console_transfers_activity_84491090/code.html" target="_blank">View Code</a>
+          <a class="btn btn-secondary" href="15_enablit_web_console_transfers_activity_84491090/screen.png" target="_blank">Full Image</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="img-wrap">
+        <a href="16_enablit_web_console_file_details_inspector_4868cc2d/screen.png" target="_blank">
+          <img src="16_enablit_web_console_file_details_inspector_4868cc2d/screen.png" alt="Enablit Web Console — File Details Inspector" loading="lazy">
+        </a>
+      </div>
+      <div class="content">
+        <div>
+          <div class="specs">
+            <span class="pill">#16</span>
+            <span class="pill">DESKTOP</span>
+            <span class="pill">2560 × 2048</span>
+          </div>
+          <h2 class="screen-title">Enablit Web Console — File Details Inspector</h2>
+          <div class="screen-id">4868cc2d5515446683afb4ec642e04e5</div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="16_enablit_web_console_file_details_inspector_4868cc2d/code.html" target="_blank">View Code</a>
+          <a class="btn btn-secondary" href="16_enablit_web_console_file_details_inspector_4868cc2d/screen.png" target="_blank">Full Image</a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</body>
+</html>
