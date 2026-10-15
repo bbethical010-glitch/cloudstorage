@@ -121,15 +121,15 @@ export const ShareManager: React.FC<{
               const isExpiringSoon = expiresAt > 0 && expiresAt - now < ONE_DAY && !isExpired;
               
               return (
-                <div key={s.token} className="esc-card flex flex-col gap-3">
+                <div key={s.token} className="esc-card flex flex-col gap-3 p-5 rounded-[24px]">
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
-                      <div className="font-semibold truncate mb-1" style={{ fontFamily: 'var(--font-mono)' }} title={s.path}>
+                      <div className="font-semibold truncate mb-1 text-[var(--esc-ink)]" style={{ fontFamily: 'var(--font-mono)' }} title={s.path}>
                         {s.path}
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`esc-badge ${isReadOnly ? 'neutral' : 'warning'}`}>
-                          {isReadOnly ? 'READ ONLY' : 'READ & WRITE'}
+                          {isReadOnly ? 'Can view & download' : 'Can add files'}
                         </span>
                         {expiresAt > 0 && (
                           <span className={`esc-badge ${isExpired ? 'error' : isExpiringSoon ? 'warning' : 'neutral'}`}>
@@ -141,20 +141,20 @@ export const ShareManager: React.FC<{
                     </div>
                   </div>
                   
-                  <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[var(--esc-divider)]">
+                  <div className="flex items-center gap-2 mt-2 pt-3 border-t border-[var(--esc-divider)]">
                     <span className="text-xs truncate flex-1 text-[var(--esc-muted)]" style={{ fontFamily: 'var(--font-mono)' }}>
                       .../share/{s.token?.substring(0, 8)}
                     </span>
                     <button
                       onClick={() => copyShareUrl(s.shareUrl)}
-                      className="esc-btn-secondary py-1 px-3 text-xs"
+                      className="esc-btn-secondary py-1.5 px-3 text-xs rounded-xl active:scale-[0.96] transition-transform"
                     >
                       Copy Link
                     </button>
                     {perms.canRevokeShareLink && (
                       <button
                         onClick={() => revoke(s.token, s.path)}
-                        className="esc-btn-secondary py-1 px-3 text-xs bg-[#dc2626] text-white border-[#dc2626] hover:bg-[#b91c1c]"
+                        className="esc-btn-secondary py-1.5 px-3 text-xs rounded-xl bg-[var(--esc-error)] text-white border-[var(--esc-error)] hover:bg-[var(--esc-error)]/90 active:scale-[0.96] transition-transform"
                       >
                         Revoke
                       </button>

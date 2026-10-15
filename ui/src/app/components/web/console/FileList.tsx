@@ -113,7 +113,7 @@ export function FileList(props: FileListProps) {
         {filteredAndSortedFiles.map((file, index) => (
           <div
             key={file.id}
-            className={`group relative flex flex-col items-center justify-center p-4 border-2 rounded-[32px] cursor-pointer transition-all duration-300 ${selectedFile?.id === file.id ? "border-primary bg-primary/5" : "border-border bg-[var(--esc-surface)] hover:bg-[var(--esc-surface-hover)]"} ${selectedFiles.has(file.id) ? "ring-2 ring-primary ring-offset-1 ring-offset-background" : ""}`}
+            className={`group relative flex flex-col items-center justify-center p-4 border border-[var(--esc-border)] rounded-[24px] cursor-pointer transition-all duration-200 active:scale-[0.96] ${selectedFile?.id === file.id ? "border-[var(--esc-primary)] bg-[var(--esc-secondary)]/30" : "bg-[var(--esc-surface)] hover:bg-[var(--esc-surface-hover)] shadow-sm"} ${selectedFiles.has(file.id) ? "ring-2 ring-[var(--esc-primary)] ring-offset-1 ring-offset-[var(--esc-canvas)]" : ""}`}
             onClick={(e) => {
               if (e.ctrlKey || e.metaKey) {
                 toggleSelection(e, file.id, index);
@@ -350,7 +350,7 @@ export function FileList(props: FileListProps) {
                           <MoreVertical className="w-4 h-4" />
                         </button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="bg-glass border-border text-foreground w-48 shadow-lg backdrop-blur-md" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
+                      <DropdownMenuContent align="end" className="bg-[var(--esc-surface)] border border-[var(--esc-border)] text-[var(--esc-text)] w-48 shadow-lg rounded-xl" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                         <DropdownMenuItem className="gap-2 text-xs" onClick={(e: React.MouseEvent) => { e.stopPropagation(); setSelectedFile(file); }}>
                           <Eye className="w-3.5 h-3.5" /> Preview
                         </DropdownMenuItem>

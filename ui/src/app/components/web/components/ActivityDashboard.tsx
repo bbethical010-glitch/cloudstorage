@@ -19,6 +19,38 @@ interface AuditEvent {
   status: string;
 }
 
+function formatAuditEventPlainLanguage(ev: AuditEvent): { actor: string; actionText: string; fileName: string } {
+  const actor = ev.actor ? (ev.actor.length > 20 ? `${ev.actor.slice(0, 16)}…` : ev.actor) : 'Someone';
+  const fileName = ev.path ? ev.path.split('/').filter(Boolean).pop() || ev.path : 'a file';
+  let actionText = 'updated';
+  switch (ev.action) {
+    case 'FILE_UPLOAD':
+      actionText = 'uploaded';
+      break;
+    case 'FILE_DOWNLOAD':
+      actionText = 'downloaded';
+      break;
+    case 'FILE_DELETE':
+      actionText = 'deleted';
+      break;
+    case 'FILE_RENAME':
+      actionText = 'renamed';
+      break;
+    case 'FOLDER_CREATE':
+      actionText = 'created folder';
+      break;
+    case 'SHARE_CREATED':
+      actionText = 'shared';
+      break;
+    case 'SHARE_REVOKED':
+      actionText = 'revoked link for';
+      break;
+    default:
+      actionText = ev.action.replace('FILE_', '').replace('FOLDER_', '').toLowerCase();
+  }
+  return { actor, actionText, fileName };
+}
+
 interface AnalyticsSummary {
   totalUploadsCount: number;
   totalUploadsBytes: number;
@@ -166,37 +198,34 @@ export const ActivityDashboard: React.FC<{ baseUrl: string, getHeaders: any }> =
               </div>
             </div>
 
-            <div className="flex-1 overflow-auto border border-border rounded-lg bg-surface">
+            <div className="flex-1 overflow-auto border border-border rounded-lg bg-[var(--esc-surface)]">
               <table className="w-full text-left border-collapse min-w-[400px]">
-                <thead className="bg-surface-hover sticky top-0 z-10">
+                <thead className="bg-[var(--esc-surface-hover)] sticky top-0 z-10 border-b border-border">
                   <tr>
-                    <th className="p-2 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Time</th>
-                    <th className="p-2 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Actor</th>
-                    <th className="p-2 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Action</th>
-                    <th className="p-2 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Path</th>
+                    <th className="p-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Time</th>
+                    <th className="p-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Activity</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {filteredEvents.map(ev => (
-                    <tr key={ev.id} className="hover:bg-surface-hover/50 transition-colors">
-                      <td className="p-2 text-[10px] whitespace-nowrap text-foreground">
-                        {new Date(ev.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </td>
-                      <td className="p-2 text-[10px] font-mono text-muted-foreground truncate max-w-[60px]" title={ev.actor}>
-                        {ev.actor}
-                      </td>
-                      <td className="p-2 text-[10px] whitespace-nowrap text-foreground">
-                        {ev.action.replace('FILE_', '').replace('FOLDER_', '')}
-                      </td>
-                      <td className="p-2 text-[10px] text-foreground truncate max-w-[100px]" title={ev.path}>
-                        {ev.path}
-                      </td>
-                    </tr>
-                  ))}
+                  {filteredEvents.map(ev => {
+                    const { actor, actionText, fileName } = formatAuditEventPlainLanguage(ev);
+                    return (
+                      <tr key={ev.id} className="hover:bg-[var(--esc-surface-hover)] transition-colors">
+                        <td className="p-2.5 text-xs whitespace-nowrap text-muted-foreground font-mono w-24">
+                          {new Date(ev.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </td>
+                        <td className="p-2.5 text-sm text-[var(--esc-ink)]">
+                          <span className="font-semibold">{actor}</span>{' '}
+                          <span className="text-[var(--esc-muted)]">{actionText}</span>{' '}
+                          <span className="font-medium text-[var(--esc-primary)]">{fileName}</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                   {filteredEvents.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="p-4 text-center text-[10px] text-muted-foreground">
-                        No events found.
+                      <td colSpan={2} className="p-6 text-center text-sm text-muted-foreground">
+                        No activity recorded yet.
                       </td>
                     </tr>
                   )}

@@ -1,4 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+/* ==========================================================================
+   Neo-Bauhaus Base Styles — Easy Storage Cloud Web Console
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap');
 @import './tokens.css';
 
 @layer base {
@@ -26,12 +30,13 @@
     margin: 0;
     padding: 0;
     background: var(--esc-canvas);
-    background-image: var(--esc-canvas-gradient);
-    background-attachment: fixed;
     color: var(--esc-text);
     font-family: var(--font-body);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
   }
 
+  /* Headings: Space Grotesk, Bold, Clear Geometric Hierarchy */
   h1,
   h2,
   h3,
@@ -40,15 +45,17 @@
   h6 {
     margin: 0;
     font-family: var(--font-display);
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: -0.02em;
-    color: var(--esc-text);
+    color: var(--esc-ink);
   }
 
-  h1 { font-size: 48px; line-height: 1.1; }
-  h2 { font-size: 36px; line-height: 1.15; }
-  h3 { font-size: 28px; line-height: 1.2; }
-  h4 { font-size: 22px; line-height: 1.25; }
+  h1 { font-size: var(--text-h1); line-height: var(--leading-h1); }
+  h2 { font-size: var(--text-h2); line-height: var(--leading-h2); }
+  h3 { font-size: var(--text-h3); line-height: var(--leading-h3); }
+  h4 { font-size: 16px; line-height: 24px; }
+  h5 { font-size: 16px; line-height: 24px; }
+  h6 { font-size: 14px; line-height: 20px; }
 
   p,
   label,
@@ -65,36 +72,38 @@
   pre,
   kbd,
   samp,
-  .font-mono {
+  .font-mono,
+  .esc-mono {
     font-family: var(--font-mono);
   }
 
-  /* Apple Human Interface — Shell & Layout */
+  /* ==========================================================================
+     Neo-Bauhaus Shell & Layout
+     ========================================================================== */
   .esc-shell {
     min-height: 100dvh;
-    background: transparent;
+    background: var(--esc-canvas);
     color: var(--esc-text);
     font-family: var(--font-body);
     display: flex;
   }
 
-  /* Frosted Glass Sidebar */
+  /* Neo-Bauhaus Sidebar: Midnight (#254B73) with High-Contrast White Text */
   .esc-sidebar {
-    width: 256px;
-    background: rgba(14, 16, 22, 0.72);
-    backdrop-filter: var(--esc-blur);
-    -webkit-backdrop-filter: var(--esc-blur);
-    border-right: 1px solid var(--esc-border);
+    width: var(--sidebar-width);
+    background: var(--esc-midnight);
+    color: #FFFFFF;
+    border-right: 1px solid rgba(255, 255, 255, 0.12);
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
-    transition: width 240ms var(--ease-spring);
-    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.28);
+    transition: width var(--duration-standard) var(--ease-spring);
+    box-shadow: var(--shadow-md);
     z-index: 20;
   }
 
   .esc-sidebar.collapsed {
-    width: 72px;
+    width: var(--sidebar-width-icon);
   }
 
   .esc-logo-area {
@@ -102,93 +111,111 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 20px;
-    border-bottom: 1px solid var(--esc-border);
+    padding: 0 var(--sp-20, 20px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
   }
 
   .esc-wordmark {
     font-family: var(--font-display);
     font-size: 20px;
     font-weight: 700;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.02em;
     line-height: 1;
-    background: linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.72) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: #FFFFFF;
   }
 
   .esc-profile-indicator {
-    margin: 16px;
-    padding: 14px 16px;
-    border: 1px solid var(--esc-border);
-    border-radius: var(--r-lg);
-    background: var(--esc-surface);
-    backdrop-filter: blur(16px);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    margin: var(--sp-16);
+    padding: 12px var(--sp-16);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: var(--r-md);
+    background: rgba(255, 255, 255, 0.08);
+    color: #FFFFFF;
+    cursor: pointer;
+    transition: transform var(--duration-micro) var(--ease-spring), background var(--duration-micro) ease;
+  }
+
+  .esc-profile-indicator:hover {
+    background: rgba(255, 255, 255, 0.15);
+  }
+
+  .esc-profile-indicator:active {
+    transform: scale(0.96);
   }
 
   .esc-nav {
-    padding: 8px 12px;
+    padding: var(--sp-8) var(--sp-12);
     display: grid;
     gap: 6px;
   }
 
-  /* iOS-Style Capsule Navigation Items */
+  /* Neo-Bauhaus Navigation Items */
   .esc-nav-item {
     min-height: 44px;
     width: 100%;
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 0 16px;
+    padding: 0 var(--sp-16);
     background: transparent;
-    color: var(--esc-muted);
+    color: rgba(255, 255, 255, 0.82);
     border: 1px solid transparent;
-    border-radius: var(--r-md);
+    border-radius: var(--r-sm);
     cursor: pointer;
     font-weight: 500;
     font-size: 14px;
-    transition: all 200ms var(--ease-spring);
+    transition: transform var(--duration-micro) var(--ease-spring), background var(--duration-micro) ease, color var(--duration-micro) ease;
+    user-select: none;
   }
 
   .esc-nav-item:hover {
-    background: var(--esc-surface-hover);
-    color: #ffffff;
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
     transform: translateX(2px);
   }
 
+  .esc-nav-item:active {
+    transform: scale(0.96);
+  }
+
   .esc-nav-item.active {
-    background: rgba(255, 255, 255, 0.14);
-    border-color: rgba(255, 255, 255, 0.18);
-    color: #ffffff;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    background: var(--esc-ice-blue);
+    color: var(--esc-midnight);
+    font-weight: 600;
+    border-color: var(--esc-ice-blue);
+    box-shadow: var(--shadow-sm);
   }
 
   .esc-sidebar-bottom {
     margin-top: auto;
-    padding: 16px 20px;
+    padding: var(--sp-16) var(--sp-20, 20px);
     display: grid;
     gap: 14px;
-    border-top: 1px solid var(--esc-border);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
   }
 
-  /* Smooth Capsule Progress Track */
+  /* Progress Tracks */
   .esc-progress-track {
-    height: 6px;
+    height: 8px;
     border-radius: var(--r-pill);
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--esc-divider);
     overflow: hidden;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+
+  .esc-sidebar .esc-progress-track {
+    background: rgba(255, 255, 255, 0.2);
   }
 
   .esc-progress-fill {
     height: 100%;
-    background: linear-gradient(90deg, var(--esc-primary) 0%, var(--esc-success) 100%);
+    background: var(--esc-fresh-mint);
     border-radius: var(--r-pill);
-    transition: width 300ms var(--ease-spring);
+    transition: width var(--duration-standard) var(--ease-spring);
   }
 
-  /* Frosted Glass Top Navigation Bar */
+  /* Top Navigation Bar */
   .esc-topbar {
     min-height: 64px;
     display: grid;
@@ -196,13 +223,12 @@
     align-items: center;
     gap: 20px;
     padding: 0 28px;
-    background: rgba(14, 16, 22, 0.65);
-    backdrop-filter: var(--esc-blur-header);
-    -webkit-backdrop-filter: var(--esc-blur-header);
+    background: var(--esc-surface);
     border-bottom: 1px solid var(--esc-border);
     position: sticky;
     top: 0;
     z-index: 15;
+    box-shadow: var(--shadow-sm);
   }
 
   .esc-breadcrumb {
@@ -218,45 +244,43 @@
     border: 1px solid var(--esc-border);
     border-radius: var(--r-pill);
     padding: 5px 14px;
-    background: var(--esc-surface);
+    background: var(--esc-canvas);
     color: var(--esc-muted);
-    backdrop-filter: blur(12px);
-    transition: all 180ms ease;
+    font-size: 14px;
+    transition: background var(--duration-micro) ease, border-color var(--duration-micro) ease;
   }
 
   .esc-breadcrumb-pill.current {
-    background: rgba(255, 255, 255, 0.12);
-    border-color: rgba(255, 255, 255, 0.22);
-    color: #ffffff;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    background: var(--esc-ice-blue);
+    border-color: var(--esc-ice-blue);
+    color: var(--esc-midnight);
+    font-weight: 600;
   }
 
-  /* Apple Style Search Bar */
+  /* Bauhaus Search Bar */
   .esc-search-bar {
     min-height: 40px;
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 0 16px;
+    padding: 0 var(--sp-16);
     border: 1px solid var(--esc-border);
     border-radius: var(--r-pill);
-    background: rgba(255, 255, 255, 0.06);
-    backdrop-filter: blur(16px);
-    transition: all 200ms var(--ease-spring);
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+    background: var(--esc-canvas);
+    transition: border-color var(--duration-micro) ease, box-shadow var(--duration-micro) ease, background var(--duration-micro) ease;
   }
 
   .esc-search-bar:focus-within {
-    background: rgba(255, 255, 255, 0.09);
-    border-color: var(--esc-primary);
-    box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.28), inset 0 1px 2px rgba(0, 0, 0, 0.25);
+    background: var(--esc-surface);
+    border-color: var(--esc-midnight);
+    box-shadow: 0 0 0 3px var(--esc-primary-glow);
   }
 
   .esc-search-bar input {
     flex: 1;
     border: 0;
     background: transparent;
-    color: #ffffff;
+    color: var(--esc-ink);
     outline: 0;
     min-width: 0;
     font-size: 14px;
@@ -268,11 +292,11 @@
 
   .esc-kbd {
     border: 1px solid var(--esc-border);
-    border-radius: 6px;
+    border-radius: var(--r-xs);
     padding: 2px 7px;
     font-family: var(--font-mono);
-    font-size: 11px;
-    background: rgba(255, 255, 255, 0.08);
+    font-size: 14px;
+    background: var(--esc-surface);
     color: var(--esc-muted);
   }
 
@@ -282,6 +306,7 @@
     min-width: 0;
     overflow: auto;
     padding: 32px 36px;
+    background: var(--esc-canvas);
   }
 
   .esc-main-grid {
@@ -291,18 +316,20 @@
     align-items: start;
   }
 
-  /* Apple Frosted Glass Cards */
+  /* ==========================================================================
+     Cards & Panels — Crisp White Surfaces on Warm Canvas (NO glass)
+     ========================================================================== */
   .esc-card,
-  .esc-card-dark,
   .esc-table-card,
-  .esc-toolbar {
+  .esc-toolbar,
+  .glass-panel {
     background: var(--esc-surface);
-    backdrop-filter: var(--esc-blur);
-    -webkit-backdrop-filter: var(--esc-blur);
     border: 1px solid var(--esc-border);
-    border-radius: var(--r-lg);
-    box-shadow: var(--esc-glass-shadow);
-    transition: transform 220ms var(--ease-spring), box-shadow 220ms var(--ease-spring), border-color 220ms var(--ease-spring);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-sm);
+    transition: transform var(--duration-standard) var(--ease-spring),
+                box-shadow var(--duration-standard) var(--ease-spring),
+                border-color var(--duration-standard) var(--ease-standard);
   }
 
   .esc-card {
@@ -312,17 +339,20 @@
 
   .esc-card:hover {
     border-color: var(--esc-border-highlight);
-    box-shadow: var(--esc-glass-shadow-lg);
+    box-shadow: var(--shadow-md);
   }
 
   .esc-card-dark {
-    background: rgba(14, 16, 22, 0.85);
-    border-color: rgba(255, 255, 255, 0.16);
+    background: var(--esc-ink);
+    color: var(--esc-canvas);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--r-md);
     padding: 28px;
+    box-shadow: var(--shadow-md);
   }
 
   .esc-toolbar {
-    border-radius: var(--r-lg);
+    border-radius: var(--r-md);
     padding: 16px 20px;
     display: flex;
     flex-wrap: wrap;
@@ -333,20 +363,26 @@
   }
 
   .esc-heading {
-    font-size: 32px;
+    font-family: var(--font-display);
+    font-size: var(--text-display);
     font-weight: 700;
-    letter-spacing: -0.025em;
-    line-height: 1.15;
+    letter-spacing: -0.02em;
+    line-height: var(--leading-display);
+    color: var(--esc-ink);
   }
 
   .esc-section-heading {
-    font-size: 22px;
+    font-family: var(--font-display);
+    font-size: var(--text-h2);
     font-weight: 600;
     letter-spacing: -0.02em;
-    line-height: 1.25;
+    line-height: var(--leading-h2);
+    color: var(--esc-ink);
   }
 
-  /* iOS Style Badges */
+  /* ==========================================================================
+     Badges & Status
+     ========================================================================== */
   .esc-badge {
     display: inline-flex;
     align-items: center;
@@ -354,214 +390,242 @@
     gap: 6px;
     border: 1px solid var(--esc-border);
     border-radius: var(--r-pill);
-    padding: 5px 12px;
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1;
+    padding: 4px 12px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
     white-space: nowrap;
-    backdrop-filter: blur(12px);
+    background: var(--esc-canvas);
+    color: var(--esc-ink);
   }
 
   .esc-badge.success {
-    background: rgba(48, 209, 88, 0.15);
-    color: #30d158;
-    border-color: rgba(48, 209, 88, 0.3);
+    background: rgba(46, 196, 182, 0.15);
+    color: #0b7168;
+    border-color: rgba(46, 196, 182, 0.4);
   }
 
   .esc-badge.warning {
-    background: rgba(255, 159, 10, 0.15);
-    color: #ff9f0a;
-    border-color: rgba(255, 159, 10, 0.3);
+    background: rgba(242, 165, 65, 0.18);
+    color: #8a4e00;
+    border-color: rgba(242, 165, 65, 0.45);
   }
 
-  .esc-badge.editor {
-    background: rgba(94, 92, 230, 0.15);
-    color: #5e5ce6;
-    border-color: rgba(94, 92, 230, 0.3);
+  .esc-badge.danger,
+  .esc-badge.error {
+    background: rgba(230, 57, 70, 0.14);
+    color: #b71c2b;
+    border-color: rgba(230, 57, 70, 0.35);
+  }
+
+  .esc-badge.editor,
+  .esc-badge.accent {
+    background: rgba(255, 107, 87, 0.15);
+    color: #c03622;
+    border-color: rgba(255, 107, 87, 0.35);
   }
 
   .esc-badge.neutral {
-    background: rgba(255, 255, 255, 0.08);
-    color: var(--esc-muted);
+    background: var(--esc-ice-blue);
+    color: var(--esc-midnight);
+    border-color: rgba(37, 75, 115, 0.2);
   }
 
-  /* Apple System Buttons */
+  /* ==========================================================================
+     Buttons — Flat, Bold Neo-Bauhaus Aesthetic with Spring Press Feedback
+     ========================================================================== */
   .esc-btn-primary,
   .esc-btn-secondary,
   .esc-btn-loading,
   .esc-btn-ghost {
-    min-height: 40px;
+    min-height: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    border-radius: var(--r-pill);
-    padding: 0 18px;
+    border-radius: var(--r-sm);
+    padding: 0 20px;
     font-family: var(--font-body);
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 600;
     cursor: pointer;
-    transition: all 200ms var(--ease-spring);
+    transition: transform var(--duration-micro) var(--ease-spring),
+                background var(--duration-micro) ease,
+                border-color var(--duration-micro) ease,
+                box-shadow var(--duration-micro) ease;
     user-select: none;
   }
 
+  .esc-btn-primary:active,
+  .esc-btn-secondary:active,
+  .esc-btn-ghost:active {
+    transform: scale(0.96);
+  }
+
+  /* Primary: Midnight (#254B73) filled */
   .esc-btn-primary {
-    background: linear-gradient(180deg, #0a84ff 0%, #0071e3 100%);
-    color: #ffffff;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    box-shadow: var(--esc-button-shadow);
+    background: var(--esc-midnight);
+    color: #FFFFFF;
+    border: 1px solid var(--esc-midnight);
+    box-shadow: var(--shadow-sm);
   }
 
   .esc-btn-primary:hover {
-    box-shadow: 0 4px 18px var(--esc-primary-glow), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-    transform: scale(1.02);
+    background: var(--esc-primary-hover);
+    border-color: var(--esc-primary-hover);
+    box-shadow: var(--shadow-md);
   }
 
-  .esc-btn-primary:active {
-    transform: scale(0.97);
-  }
-
+  /* Secondary: Ice Blue (#D9EAF7) background with Midnight outline */
   .esc-btn-secondary {
-    background: rgba(255, 255, 255, 0.08);
-    color: #ffffff;
-    border: 1px solid var(--esc-border);
-    backdrop-filter: blur(14px);
+    background: var(--esc-ice-blue);
+    color: var(--esc-midnight);
+    border: 1px solid var(--esc-midnight);
   }
 
   .esc-btn-secondary:hover {
-    background: rgba(255, 255, 255, 0.14);
-    border-color: var(--esc-border-highlight);
-    transform: scale(1.02);
-  }
-
-  .esc-btn-secondary:active {
-    transform: scale(0.97);
+    background: var(--esc-secondary-hover);
   }
 
   .esc-btn-ghost {
     background: transparent;
     border: 1px solid transparent;
-    color: var(--esc-muted);
+    color: var(--esc-ink);
   }
 
   .esc-btn-ghost:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: #ffffff;
+    background: var(--esc-ice-blue);
+    color: var(--esc-midnight);
   }
 
   .esc-btn-loading {
-    background: var(--esc-primary);
+    background: var(--esc-midnight);
     color: transparent;
     pointer-events: none;
     position: relative;
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    border: 1px solid var(--esc-midnight);
   }
 
-  /* Frosted Glass Inputs */
+  /* Inputs */
   .esc-input {
-    min-height: 42px;
+    min-height: 44px;
     width: 100%;
     border: 1px solid var(--esc-border);
-    border-radius: var(--r-md);
-    background: rgba(255, 255, 255, 0.06);
-    backdrop-filter: blur(14px);
-    color: #ffffff;
-    padding: 0 16px;
+    border-radius: var(--r-sm);
+    background: var(--esc-surface);
+    color: var(--esc-ink);
+    padding: 0 var(--sp-16);
     font-family: var(--font-body);
-    font-size: 14px;
+    font-size: 16px;
     outline: none;
-    transition: all 180ms ease;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+    transition: border-color var(--duration-micro) ease, box-shadow var(--duration-micro) ease;
+    box-shadow: var(--shadow-sm);
   }
 
   .esc-input:focus {
-    border-color: var(--esc-primary);
-    background: rgba(255, 255, 255, 0.09);
-    box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.28), inset 0 1px 2px rgba(0, 0, 0, 0.25);
+    border-color: var(--esc-midnight);
+    box-shadow: 0 0 0 3px var(--esc-primary-glow);
   }
 
   .esc-input::placeholder {
     color: var(--esc-subtle);
   }
 
+  /* Icon Buttons */
   .esc-icon-button {
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     border: 1px solid var(--esc-border);
-    border-radius: var(--r-pill);
-    background: rgba(255, 255, 255, 0.06);
-    backdrop-filter: blur(12px);
-    color: var(--esc-muted);
+    border-radius: var(--r-sm);
+    background: var(--esc-surface);
+    color: var(--esc-ink);
     cursor: pointer;
-    transition: all 180ms var(--ease-spring);
+    font-size: 14px;
+    transition: transform var(--duration-micro) var(--ease-spring),
+                background var(--duration-micro) ease,
+                border-color var(--duration-micro) ease;
   }
 
   .esc-icon-button:hover {
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--esc-surface-hover);
     border-color: var(--esc-border-highlight);
-    color: #ffffff;
-    transform: scale(1.05);
   }
 
   .esc-icon-button:active {
-    transform: scale(0.95);
+    transform: scale(0.96);
   }
 
-  /* Apple Style File Type Icons */
+  /* Sidebar Icon Buttons */
+  .esc-sidebar .esc-icon-button {
+    background: rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+
+  .esc-sidebar .esc-icon-button:hover {
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.35);
+  }
+
+  /* File Type Icons — Crisp Neo-Bauhaus Geometric Indicators */
   .esc-file-icon {
-    min-width: 34px;
-    height: 34px;
+    min-width: 36px;
+    height: 36px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: var(--r-sm);
-    font-size: 11px;
+    border-radius: var(--r-xs);
+    font-size: 14px;
     font-weight: 700;
     letter-spacing: 0.04em;
-    background: rgba(255, 255, 255, 0.08);
-    color: #ffffff;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--esc-border);
+    user-select: none;
   }
 
   .esc-file-icon.folder {
-    background: linear-gradient(180deg, #0a84ff 0%, #0064d2 100%);
-    border-color: rgba(10, 132, 255, 0.4);
+    background: var(--esc-midnight);
+    color: #FFFFFF;
+    border-color: var(--esc-midnight);
   }
 
   .esc-file-icon.image {
-    background: linear-gradient(180deg, #5e5ce6 0%, #4644b8 100%);
-    border-color: rgba(94, 92, 230, 0.4);
+    background: var(--esc-coral-flame);
+    color: #FFFFFF;
+    border-color: var(--esc-coral-flame);
   }
 
   .esc-file-icon.video {
-    background: linear-gradient(180deg, #ff2d55 0%, #cc1e3f 100%);
-    border-color: rgba(255, 45, 85, 0.4);
+    background: var(--esc-alert-red);
+    color: #FFFFFF;
+    border-color: var(--esc-alert-red);
   }
 
   .esc-file-icon.pdf {
-    background: linear-gradient(180deg, #ff3b30 0%, #cc241b 100%);
-    border-color: rgba(255, 59, 48, 0.4);
+    background: var(--esc-amber);
+    color: var(--esc-ink);
+    border-color: var(--esc-amber);
   }
 
   .esc-file-icon.code {
-    background: linear-gradient(180deg, #30d158 0%, #209f40 100%);
-    border-color: rgba(48, 209, 88, 0.4);
+    background: var(--esc-fresh-mint);
+    color: var(--esc-ink);
+    border-color: var(--esc-fresh-mint);
   }
 
   .esc-file-icon.document {
-    background: linear-gradient(180deg, #64d2ff 0%, #3ca0cc 100%);
-    border-color: rgba(100, 210, 255, 0.4);
+    background: var(--esc-ice-blue);
+    color: var(--esc-midnight);
+    border-color: #c4def3;
   }
 
   /* File Table Card */
   .esc-file-row {
     min-height: 52px;
     border-bottom: 1px solid var(--esc-divider);
-    transition: background 150ms ease;
+    transition: background var(--duration-micro) ease;
   }
 
   .esc-file-row:hover {
@@ -571,7 +635,7 @@
   .esc-file-row .esc-row-actions {
     opacity: 0;
     pointer-events: none;
-    transition: opacity 160ms var(--ease-spring);
+    transition: opacity var(--duration-micro) var(--ease-standard);
   }
 
   .esc-file-row:hover .esc-row-actions {
@@ -580,7 +644,7 @@
   }
 
   .esc-table-card {
-    border-radius: var(--r-lg);
+    border-radius: var(--r-md);
     overflow: hidden;
   }
 
@@ -591,14 +655,15 @@
     text-align: center;
     gap: 16px;
     color: var(--esc-muted);
+    font-size: 16px;
   }
 
-  /* Shimmer Loading */
+  /* Shimmer Loading on Light Background */
   .esc-shimmer {
     position: relative;
     overflow: hidden;
-    background: rgba(255, 255, 255, 0.06);
-    border-radius: var(--r-md);
+    background: var(--esc-divider);
+    border-radius: var(--r-sm);
   }
 
   .esc-shimmer::after {
@@ -606,8 +671,8 @@
     position: absolute;
     inset: 0;
     transform: translateX(-100%);
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.15), transparent);
-    animation: esc-shimmer 1.6s ease-in-out infinite;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+    animation: esc-shimmer 1.5s ease-in-out infinite;
   }
 
   @keyframes esc-shimmer {
@@ -616,66 +681,64 @@
     }
   }
 
-  /* Frosted Glass Modals */
+  /* Modals and Overlays (NO heavy frosted glass, clean subtle backdrop) */
   .esc-modal-backdrop,
   .esc-preview-backdrop {
     position: fixed;
     inset: 0;
     z-index: 50;
-    background: rgba(6, 8, 12, 0.75);
-    backdrop-filter: blur(24px) saturate(160%);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    background: rgba(32, 42, 53, 0.6);
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 24px;
-    animation: fadeIn 200ms ease-out;
+    animation: fadeIn var(--duration-standard) var(--ease-standard);
   }
 
   .esc-modal {
     width: min(92vw, 1200px);
     max-height: min(92vh, 880px);
     overflow: hidden;
-    background: rgba(18, 20, 28, 0.82);
-    backdrop-filter: blur(40px) saturate(200%);
-    -webkit-backdrop-filter: blur(40px) saturate(200%);
-    border: 1px solid var(--esc-border-highlight);
-    border-radius: var(--r-xl);
-    box-shadow: var(--esc-glass-shadow-lg);
+    background: var(--esc-surface);
+    border: 1px solid var(--esc-border);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-lg);
   }
 
   .esc-preview-shell {
     width: min(94vw, 1400px);
     height: min(94vh, 900px);
     overflow: hidden;
-    background: rgba(18, 20, 28, 0.85);
-    backdrop-filter: blur(40px) saturate(200%);
-    border: 1px solid var(--esc-border-highlight);
-    border-radius: var(--r-xl);
-    box-shadow: var(--esc-glass-shadow-lg);
+    background: var(--esc-surface);
+    border: 1px solid var(--esc-border);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-lg);
   }
 
   .esc-checkerboard {
     background-image:
-      linear-gradient(45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%),
-      linear-gradient(-45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%),
-      linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.05) 75%),
-      linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.05) 75%);
+      linear-gradient(45deg, #E5E1D8 25%, transparent 25%),
+      linear-gradient(-45deg, #E5E1D8 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #E5E1D8 75%),
+      linear-gradient(-45deg, transparent 75%, #E5E1D8 75%);
     background-size: 24px 24px;
     background-position: 0 0, 0 12px, 12px -12px, -12px 0;
   }
 
   .esc-code-view {
-    background: rgba(10, 12, 16, 0.95);
-    color: #ffffff;
+    background: var(--esc-ink);
+    color: var(--esc-canvas);
     font-family: var(--font-mono);
+    font-size: 14px;
+    line-height: 1.5;
     white-space: pre-wrap;
     overflow: auto;
   }
-  .esc-code-view .token-keyword { color: #5e5ce6; }
-  .esc-code-view .token-string { color: #30d158; }
-  .esc-code-view .token-comment { color: rgba(255, 255, 255, 0.45); }
-  .esc-code-view .token-number { color: #0a84ff; }
+
+  .esc-code-view .token-keyword { color: var(--esc-coral-flame); }
+  .esc-code-view .token-string { color: var(--esc-fresh-mint); }
+  .esc-code-view .token-comment { color: var(--esc-subtle); }
+  .esc-code-view .token-number { color: var(--esc-amber); }
 
   @keyframes esc-row-fade-out {
     from { opacity: 1; max-height: 64px; }
@@ -683,47 +746,52 @@
   }
 
   .esc-row-deleting {
-    animation: esc-row-fade-out 200ms ease forwards;
+    animation: esc-row-fade-out var(--duration-standard) ease forwards;
   }
 
-  /* Apple Style Status Indicators */
+  /* Neo-Bauhaus Circle Motif Status Indicators */
   .esc-status-dot {
-    width: 8px;
-    height: 8px;
+    width: 10px;
+    height: 10px;
     border-radius: var(--r-pill);
     flex-shrink: 0;
-    box-shadow: 0 0 8px currentColor;
   }
 
   .esc-status-dot.connected {
-    background: var(--esc-success);
-    color: var(--esc-success);
+    background: var(--esc-fresh-mint);
+    color: var(--esc-fresh-mint);
   }
 
-  .esc-status-dot.reconnecting {
-    background: var(--esc-warning);
-    color: var(--esc-warning);
+  .esc-status-dot.reconnecting,
+  .esc-status-dot.warning {
+    background: var(--esc-amber);
+    color: var(--esc-amber);
   }
 
-  .esc-status-dot.offline {
-    background: var(--esc-danger);
-    color: var(--esc-danger);
+  .esc-status-dot.offline,
+  .esc-status-dot.danger,
+  .esc-status-dot.error {
+    background: var(--esc-alert-red);
+    color: var(--esc-alert-red);
   }
 
   @keyframes fadeIn {
     from { opacity: 0; transform: scale(0.98); }
-    to { opacity: 1; transform: scale(1); }
+    to   { opacity: 1; transform: scale(1); }
   }
 
   @media (prefers-reduced-motion: no-preference) {
     .esc-shimmer::after {
-      animation: esc-shimmer 1.6s ease-in-out infinite;
+      animation: esc-shimmer 1.5s ease-in-out infinite;
     }
     .esc-row-deleting {
-      animation: esc-row-fade-out 200ms ease forwards;
+      animation: esc-row-fade-out var(--duration-standard) ease forwards;
     }
   }
 
+  /* ==========================================================================
+     Accessibility: Reduced Motion Query
+     ========================================================================== */
   @media (prefers-reduced-motion: reduce) {
     .esc-shimmer::after,
     .esc-shimmer, 
@@ -733,17 +801,34 @@
       animation: none !important;
       transition: none !important;
     }
-    .esc-row-deleting, .deleting {
+
+    .esc-row-deleting,
+    .deleting {
       animation: none !important;
       display: none !important;
     }
+
     .esc-btn-primary:hover,
     .esc-btn-secondary:hover,
+    .esc-btn-ghost:hover,
+    .esc-icon-button:hover,
+    .esc-nav-item:hover,
     .esc-card:hover {
       transform: none !important;
     }
 
-    *, *::before, *::after {
+    .esc-btn-primary:active,
+    .esc-btn-secondary:active,
+    .esc-btn-ghost:active,
+    .esc-icon-button:active,
+    .esc-nav-item:active,
+    .esc-profile-indicator:active {
+      transform: none !important;
+    }
+
+    *,
+    *::before,
+    *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
@@ -751,7 +836,7 @@
     }
 
     .esc-progress-fill {
-      transition-duration: 200ms !important; 
+      transition-duration: 0.01ms !important;
     }
   }
 }

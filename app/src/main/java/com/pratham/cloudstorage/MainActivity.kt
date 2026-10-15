@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -272,40 +273,101 @@ class MainActivity : ComponentActivity() {
                     var setupPassword by remember { mutableStateOf("") }
                     AlertDialog(
                         onDismissRequest = {},
-                        title = { Text(if (NodeSecurity.hasAccount(authPrefs)) "Confirm local owner" else "Secure this node") },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui.theme.ESCRadius.Large),
+                        containerColor = com.pratham.cloudstorage.ui.theme.Surface,
+                        title = {
+                            Text(
+                                if (NodeSecurity.hasAccount(authPrefs)) "Sign in to Your Cloud" else "Create Cloud Password",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = com.pratham.cloudstorage.ui.theme.Ink
+                            )
+                        },
                         text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Owner setup is required on this Android device before the storage node can serve or register.")
-                                OutlinedTextField(value = setupUsername, onValueChange = { setupUsername = it }, label = { Text("Username") }, singleLine = true)
-                                OutlinedTextField(value = setupPassword, onValueChange = { setupPassword = it }, label = { Text(if (NodeSecurity.hasAccount(authPrefs)) "Current password" else "Password (12+ characters)") }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), singleLine = true)
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    "Create a username and password to protect your files before starting your cloud.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = com.pratham.cloudstorage.ui.theme.InkSecondary
+                                )
+                                OutlinedTextField(
+                                    value = setupUsername,
+                                    onValueChange = { setupUsername = it },
+                                    label = { Text("Username") },
+                                    singleLine = true,
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui.theme.ESCRadius.Medium),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedTextField(
+                                    value = setupPassword,
+                                    onValueChange = { setupPassword = it },
+                                    label = { Text(if (NodeSecurity.hasAccount(authPrefs)) "Password" else "Password (12+ characters)") },
+                                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                                    singleLine = true,
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui.theme.ESCRadius.Medium),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
                         },
                         confirmButton = {
-                            Button(onClick = {
-                                runCatching { NodeSecurity.establishLocalOwner(authPrefs, setupUsername, setupPassword) }
-                                    .onSuccess {
-                                        ownerSetupRequiredState.value = false
-                                        setupPassword = ""
-                                        Toast.makeText(this@MainActivity, "Local owner established", Toast.LENGTH_SHORT).show()
-                                    }
-                                    .onFailure { Toast.makeText(this@MainActivity, it.message ?: "Owner setup failed", Toast.LENGTH_LONG).show() }
-                            }) { Text("Establish owner") }
+                            Button(
+                                onClick = {
+                                    runCatching { NodeSecurity.establishLocalOwner(authPrefs, setupUsername, setupPassword) }
+                                        .onSuccess {
+                                            ownerSetupRequiredState.value = false
+                                            setupPassword = ""
+                                            Toast.makeText(this@MainActivity, "Password set successfully", Toast.LENGTH_SHORT).show()
+                                        }
+                                        .onFailure { Toast.makeText(this@MainActivity, it.message ?: "Could not set password", Toast.LENGTH_LONG).show() }
+                                },
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui.theme.ESCRadius.Medium),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = com.pratham.cloudstorage.ui.theme.Midnight,
+                                    contentColor = Color.White
+                                )
+                            ) { Text("Save & Continue") }
                         },
                         dismissButton = {
-                            TextButton(onClick = { resetNodePassword() }) { Text("Reset owner locally") }
+                            TextButton(onClick = { resetNodePassword() }) {
+                                Text("Reset password", color = com.pratham.cloudstorage.ui.theme.InkSecondary)
+                            }
                         }
                     )
                 }
                 if (ownerResetConfirmationState.value) {
                     AlertDialog(
                         onDismissRequest = { ownerResetConfirmationState.value = false },
-                        title = { Text("Reset local owner?") },
-                        text = { Text("This stops the node and revokes every session and role invite. You must establish a replacement owner on this device. Stored files, the selected folder and the node address are retained. There is no remote password recovery.") },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui.theme.ESCRadius.Large),
+                        containerColor = com.pratham.cloudstorage.ui.theme.Surface,
+                        title = {
+                            Text(
+                                "Reset Cloud Password?",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = com.pratham.cloudstorage.ui.theme.Ink
+                            )
+                        },
+                        text = {
+                            Text(
+                                "This turns off your cloud and signs out all connected devices. You will choose a new password on this phone. Your stored files and folders remain safe.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = com.pratham.cloudstorage.ui.theme.InkSecondary
+                            )
+                        },
                         confirmButton = {
-                            Button(onClick = { confirmOwnerReset() }) { Text("Reset and revoke access") }
+                            Button(
+                                onClick = { confirmOwnerReset() },
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui.theme.ESCRadius.Medium),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = com.pratham.cloudstorage.ui.theme.AlertRed,
+                                    contentColor = Color.White
+                                )
+                            ) { Text("Reset Password") }
                         },
                         dismissButton = {
-                            TextButton(onClick = { ownerResetConfirmationState.value = false }) { Text("Cancel") }
+                            TextButton(onClick = { ownerResetConfirmationState.value = false }) {
+                                Text("Cancel", color = com.pratham.cloudstorage.ui.theme.InkSecondary)
+                            }
                         }
                     )
                 }
@@ -315,31 +377,57 @@ class MainActivity : ComponentActivity() {
                             pendingJoinNodeState.value = null
                             pendingJoinSourceState.value = null
                         },
-                        title = { Text("Join storage node?") },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui.theme.ESCRadius.Large),
+                        containerColor = com.pratham.cloudstorage.ui.theme.Surface,
+                        title = {
+                            Text(
+                                "Connect to Cloud?",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = com.pratham.cloudstorage.ui.theme.Ink
+                            )
+                        },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("A validated ${pendingJoinSourceState.value?.name?.lowercase()?.replace('_', ' ') ?: "node"} link selected this node address.")
-                                Text(nodeId, fontWeight = FontWeight.Medium)
-                                Text("The node address is not a password. You will still authenticate before accessing files.")
+                                Text(
+                                    "A link opened this Connect Code address:",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = com.pratham.cloudstorage.ui.theme.InkSecondary
+                                )
+                                Text(nodeId, fontWeight = FontWeight.Bold, color = com.pratham.cloudstorage.ui.theme.Midnight)
+                                Text(
+                                    "You will still sign in before accessing any files.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = com.pratham.cloudstorage.ui.theme.InkSecondary
+                                )
                             }
                         },
                         confirmButton = {
-                            Button(onClick = {
-                                pendingJoinNodeState.value = null
-                                pendingJoinSourceState.value = null
-                                val targetUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrlState.value, nodeId)
-                                    ?: NodeUrlBuilder.buildRelayBrowserUrl(nodeId)
-                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))) }
-                                    .onFailure { Toast.makeText(this@MainActivity, "No browser can open this node link", Toast.LENGTH_LONG).show() }
-                            }) { Text("Open node") }
+                            Button(
+                                onClick = {
+                                    pendingJoinNodeState.value = null
+                                    pendingJoinSourceState.value = null
+                                    val targetUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrlState.value, nodeId)
+                                        ?: NodeUrlBuilder.buildRelayBrowserUrl(nodeId)
+                                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))) }
+                                        .onFailure { Toast.makeText(this@MainActivity, "No browser can open this link", Toast.LENGTH_LONG).show() }
+                                },
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui.theme.ESCRadius.Medium),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = com.pratham.cloudstorage.ui.theme.Midnight,
+                                    contentColor = Color.White
+                                )
+                            ) { Text("Open Cloud") }
                         },
                         dismissButton = {
                             Row {
-                                TextButton(onClick = { copyToClipboard(nodeId, "Node ID copied") }) { Text("Copy ID") }
+                                TextButton(onClick = { copyToClipboard(nodeId, "Connect Code copied") }) {
+                                    Text("Copy Code", color = com.pratham.cloudstorage.ui.theme.Midnight)
+                                }
                                 TextButton(onClick = {
                                     pendingJoinNodeState.value = null
                                     pendingJoinSourceState.value = null
-                                }) { Text("Cancel") }
+                                }) { Text("Cancel", color = com.pratham.cloudstorage.ui.theme.InkSecondary) }
                             }
                         }
                     )

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Folder, FileEdit, X } from "lucide-react";
+import { Folder, FileEdit } from "lucide-react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 
@@ -21,23 +21,23 @@ export function CreateFolderModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onClose}>
-      <div className="w-full max-w-md rounded-lg border border-[var(--color-charcoal-ink)] bg-[var(--color-frost-white)] p-6 shadow-[var(--color-charcoal-ink)_-6px_6px_0px_0px]" onClick={e => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[150] flex items-center justify-center bg-[var(--esc-ink)]/40 p-4" onClick={onClose}>
+      <div className="w-full max-w-md rounded-[24px] border border-[var(--esc-border)] bg-[var(--esc-surface)] p-6 shadow-xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center gap-3 mb-6">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--color-sky-crayon)]/10">
-            <Folder className="h-5 w-5 text-[var(--color-sky-crayon)]" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--esc-secondary)]">
+            <Folder className="h-6 w-6 text-[var(--esc-primary)]" />
           </div>
-          <h2 className="text-lg font-bold text-[var(--color-charcoal-ink)]">Create New Folder</h2>
+          <h2 className="text-xl font-bold text-[var(--esc-ink)]" style={{ fontFamily: 'var(--font-display)' }}>Create New Folder</h2>
         </div>
 
         <div className="space-y-4">
           <div>
-            <label className="text-xs font-medium text-[var(--color-pencil-gray)] mb-1 block">Folder Name</label>
+            <label className="text-sm font-medium text-[var(--esc-muted)] mb-1.5 block">Folder Name</label>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Documents, Photos"
-              className="bg-[var(--color-cream-paper)] border-[var(--color-charcoal-ink)] text-[var(--color-charcoal-ink)]"
+              className="bg-[var(--esc-canvas)] border-[var(--esc-border)] text-[var(--esc-ink)] rounded-xl h-12 text-base px-4"
               autoFocus
               onKeyDown={(e) => {
                 if (e.key === "Enter" && name.trim()) {
@@ -49,7 +49,7 @@ export function CreateFolderModal({
           </div>
 
           <div className="flex justify-end gap-3 mt-6">
-            <Button variant="ghost" onClick={onClose} className="text-[var(--color-pencil-gray)] hover:text-[var(--color-charcoal-ink)]">Cancel</Button>
+            <Button variant="ghost" onClick={onClose} className="text-[var(--esc-muted)] hover:text-[var(--esc-ink)] rounded-xl h-11 px-4">Cancel</Button>
             <Button
               variant="default"
               onClick={() => {
@@ -59,6 +59,7 @@ export function CreateFolderModal({
                 }
               }}
               disabled={!name.trim()}
+              className="bg-[var(--esc-primary)] text-white hover:bg-[var(--esc-primary)]/90 rounded-xl h-11 px-6 active:scale-[0.96] transition-transform font-medium"
             >
               Create Folder
             </Button>
@@ -89,22 +90,22 @@ export function RenameModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onClose}>
-      <div className="w-full max-w-md rounded-lg border border-[var(--color-charcoal-ink)] bg-[var(--color-frost-white)] p-6 shadow-[var(--color-charcoal-ink)_-6px_6px_0px_0px]" onClick={e => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[150] flex items-center justify-center bg-[var(--esc-ink)]/40 p-4" onClick={onClose}>
+      <div className="w-full max-w-md rounded-[24px] border border-[var(--esc-border)] bg-[var(--esc-surface)] p-6 shadow-xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center gap-3 mb-6">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--color-mint-sketch)]/10">
-            <FileEdit className="h-5 w-5 text-[var(--color-mint-sketch)]" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--esc-secondary)]">
+            <FileEdit className="h-6 w-6 text-[var(--esc-primary)]" />
           </div>
-          <h2 className="text-lg font-bold text-[var(--color-charcoal-ink)]">Rename Item</h2>
+          <h2 className="text-xl font-bold text-[var(--esc-ink)]" style={{ fontFamily: 'var(--font-display)' }}>Rename Item</h2>
         </div>
 
         <div className="space-y-4">
           <div>
-            <label className="text-xs font-medium text-[var(--color-pencil-gray)] mb-1 block">New Name</label>
+            <label className="text-sm font-medium text-[var(--esc-muted)] mb-1.5 block">New Name</label>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="bg-[var(--color-cream-paper)] border-[var(--color-charcoal-ink)] text-[var(--color-charcoal-ink)]"
+              className="bg-[var(--esc-canvas)] border-[var(--esc-border)] text-[var(--esc-ink)] rounded-xl h-12 text-base px-4"
               autoFocus
               onKeyDown={(e) => {
                 if (e.key === "Enter" && name.trim() && name.trim() !== initialName) {
@@ -116,7 +117,7 @@ export function RenameModal({
           </div>
 
           <div className="flex justify-end gap-3 mt-6">
-            <Button variant="ghost" onClick={onClose} className="text-[var(--color-pencil-gray)] hover:text-[var(--color-charcoal-ink)]">Cancel</Button>
+            <Button variant="ghost" onClick={onClose} className="text-[var(--esc-muted)] hover:text-[var(--esc-ink)] rounded-xl h-11 px-4">Cancel</Button>
             <Button
               variant="default"
               onClick={() => {
@@ -126,7 +127,7 @@ export function RenameModal({
                 }
               }}
               disabled={!name.trim() || name.trim() === initialName}
-              className="bg-[var(--color-mint-sketch)] text-[var(--color-frost-white)] hover:bg-[var(--color-mint-sketch)]/90"
+              className="bg-[var(--esc-primary)] text-white hover:bg-[var(--esc-primary)]/90 rounded-xl h-11 px-6 active:scale-[0.96] transition-transform font-medium"
             >
               Save Changes
             </Button>

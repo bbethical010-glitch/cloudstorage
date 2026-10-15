@@ -1,108 +1,43 @@
 package com.pratham.cloudstorage
 
-import android.graphics.Paint
-import android.graphics.Typeface
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Inbox
-import androidx.compose.material.icons.filled.Send
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.HeartBroken
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.ui.text.style.TextOverflow
-import com.pratham.cloudstorage.ui.theme.ESCColors
-import kotlin.math.cos
-import kotlin.math.sin
+import androidx.compose.ui.unit.dp
+import com.pratham.cloudstorage.ui.components.*
+import com.pratham.cloudstorage.ui.theme.*
 
 private enum class TouchTab(val label: String) {
     Home("Home"),
     Files("Files"),
     Transfers("Transfers"),
-    Remote("Remote"),
     Shared("Shared"),
+    Remote("Remote"),
     Settings("Settings")
 }
 
@@ -141,82 +76,89 @@ fun TouchFirstDashboard(
 ) {
     var activeTab by rememberSaveable { mutableStateOf(TouchTab.Home) }
     var showLogs by rememberSaveable { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(openTransfersRequest) {
-        if (openTransfersRequest > 0) { activeTab = TouchTab.Transfers; showLogs = false }
+
+    LaunchedEffect(openTransfersRequest) {
+        if (openTransfersRequest > 0) {
+            activeTab = TouchTab.Transfers
+            showLogs = false
+        }
     }
+
     if (showLogs) {
         DiagnosticsScreen(onBack = { showLogs = false })
         return
     }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = ESCColors.Canvas
-    ) {
-        androidx.compose.material3.Scaffold(
-            containerColor = ESCColors.Canvas,
-            bottomBar = {
-                TouchBottomBar(activeTab = activeTab, onTabChange = { activeTab = it })
-            }
-        ) { padding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-            ) {
-                when (activeTab) {
-                    TouchTab.Home -> HomeScreen(
-                        isNodeRunning = isNodeRunning,
-                        isNodeStarting = isNodeStarting,
-                        selectedUri = selectedUri,
-                        tunnelStatus = tunnelStatus,
-                        cpu = cpu,
-                        memory = memory,
-                        ping = ping,
-                        io = io,
-                        recentEvents = recentEvents,
-                        onToggleNode = onToggleNode,
-                        onSelectFolder = onSelectFolder,
-                        nodeStatus = nodeStatus,
-                        onOpenLogs = { showLogs = true }
-                    )
-                    TouchTab.Files -> NativeFilesScreen(
-                        selectedUri = selectedUri,
-                        onSelectFolder = onSelectFolder,
-                        onScanDocument = onScanDocument,
-                        onScanQr = onScanQr,
-                        onExit = { activeTab = TouchTab.Home }
-                    )
-                    TouchTab.Transfers -> NativeTransfersScreen(onExit = { activeTab = TouchTab.Home })
-                    TouchTab.Remote -> RemoteAccessScreen(
-                        snapshot = remoteSnapshot,
-                        onConnect = onConnectRemote,
-                        onDisconnect = onDisconnectRemote,
-                        onRefreshFiles = onRefreshRemoteFiles
-                    )
-                    TouchTab.Shared -> SharedScreen(
-                        shareCode = shareCode,
-                        relayBaseUrl = relayBaseUrl,
-                        onShareInvite = onShareInvite
-                    )
-                    TouchTab.Settings -> SettingsScreen(
-                        relayBaseUrl = relayBaseUrl,
-                        guestAccessEnabled = guestAccessEnabled,
-                        memoryMode = memoryMode,
-                        onUpdateRelayBaseUrl = onUpdateRelayBaseUrl,
-                        onToggleGuestAccess = onToggleGuestAccess,
-                        onSetMemoryMode = onSetMemoryMode,
-                        onResetPassword = onResetPassword,
-                        onOpenBattery = onOpenBattery,
-                        onOpenNotifications = onOpenNotifications,
-                        onOpenLogs = { showLogs = true }
-                    )
-                }
+    Scaffold(
+        containerColor = Canvas,
+        bottomBar = {
+            TouchBottomBar(activeTab = activeTab, onTabChange = { activeTab = it })
+        }
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            when (activeTab) {
+                TouchTab.Home -> HomeScreen(
+                    isNodeRunning = isNodeRunning,
+                    isNodeStarting = isNodeStarting,
+                    selectedUri = selectedUri,
+                    shareCode = shareCode,
+                    tunnelStatus = tunnelStatus,
+                    cpu = cpu,
+                    memory = memory,
+                    ping = ping,
+                    io = io,
+                    recentEvents = recentEvents,
+                    onToggleNode = onToggleNode,
+                    onSelectFolder = onSelectFolder,
+                    nodeStatus = nodeStatus,
+                    onOpenLogs = { showLogs = true },
+                    onNavigateToFiles = { activeTab = TouchTab.Files },
+                    onNavigateToTransfers = { activeTab = TouchTab.Transfers }
+                )
+                TouchTab.Files -> NativeFilesScreen(
+                    selectedUri = selectedUri,
+                    onSelectFolder = onSelectFolder,
+                    onScanDocument = onScanDocument,
+                    onScanQr = onScanQr,
+                    onExit = { activeTab = TouchTab.Home }
+                )
+                TouchTab.Transfers -> NativeTransfersScreen(
+                    onExit = { activeTab = TouchTab.Home }
+                )
+                TouchTab.Shared -> SharedScreen(
+                    shareCode = shareCode,
+                    relayBaseUrl = relayBaseUrl,
+                    onShareInvite = onShareInvite,
+                    onScanQr = onScanQr
+                )
+                TouchTab.Remote -> RemoteAccessScreen(
+                    snapshot = remoteSnapshot,
+                    onConnect = onConnectRemote,
+                    onDisconnect = onDisconnectRemote,
+                    onRefreshFiles = onRefreshRemoteFiles
+                )
+                TouchTab.Settings -> SettingsScreen(
+                    relayBaseUrl = relayBaseUrl,
+                    guestAccessEnabled = guestAccessEnabled,
+                    memoryMode = memoryMode,
+                    onUpdateRelayBaseUrl = onUpdateRelayBaseUrl,
+                    onToggleGuestAccess = onToggleGuestAccess,
+                    onSetMemoryMode = onSetMemoryMode,
+                    onResetPassword = onResetPassword,
+                    onOpenBattery = onOpenBattery,
+                    onOpenNotifications = onOpenNotifications,
+                    onOpenLogs = { showLogs = true }
+                )
             }
         }
     }
 }
 
+// ── Neo-Bauhaus Bottom Navigation Bar ──
 @Composable
 private fun TouchBottomBar(
     activeTab: TouchTab,
@@ -225,13 +167,13 @@ private fun TouchBottomBar(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .border(BorderStroke(0.75.dp, ESCColors.AppleGlassBorder)),
-        color = ESCColors.AppleGlassSurface.copy(alpha = 0.94f),
-        tonalElevation = 8.dp
+            .border(BorderStroke(1.dp, BorderDefault)),
+        color = Surface,
+        tonalElevation = 0.dp
     ) {
         NavigationBar(
-            containerColor = Color.Transparent,
-            contentColor = Color.White,
+            containerColor = Surface,
+            contentColor = Ink,
             modifier = Modifier.fillMaxWidth(),
             tonalElevation = 0.dp
         ) {
@@ -239,8 +181,8 @@ private fun TouchBottomBar(
                 TouchTab.Home to Icons.Filled.Home,
                 TouchTab.Files to Icons.Filled.Folder,
                 TouchTab.Transfers to Icons.Filled.Send,
-                TouchTab.Remote to Icons.Filled.Cloud,
                 TouchTab.Shared to Icons.Filled.Share,
+                TouchTab.Remote to Icons.Filled.Cloud,
                 TouchTab.Settings to Icons.Filled.Settings
             )
 
@@ -250,20 +192,26 @@ private fun TouchBottomBar(
                     selected = selected,
                     onClick = { onTabChange(tab) },
                     alwaysShowLabel = true,
-                    icon = { androidx.compose.material3.Icon(icon, contentDescription = tab.label) },
+                    icon = {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = tab.label,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    },
                     label = {
                         Text(
-                            tab.label,
+                            text = tab.label,
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                         )
                     },
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color.White,
-                        selectedTextColor = Color.White,
-                        unselectedIconColor = ESCColors.AppleTextSecondary,
-                        unselectedTextColor = ESCColors.AppleTextSecondary,
-                        indicatorColor = ESCColors.AppleSystemBlue
+                        selectedIconColor = Midnight,
+                        selectedTextColor = Midnight,
+                        unselectedIconColor = InkSecondary,
+                        unselectedTextColor = InkSecondary,
+                        indicatorColor = IceBlue
                     )
                 )
             }
@@ -271,11 +219,13 @@ private fun TouchBottomBar(
     }
 }
 
+// ── Neo-Bauhaus Home / Dashboard Screen ──
 @Composable
 private fun HomeScreen(
     isNodeRunning: Boolean,
     isNodeStarting: Boolean,
     selectedUri: Uri?,
+    shareCode: String,
     tunnelStatus: String,
     cpu: String,
     memory: String,
@@ -286,122 +236,474 @@ private fun HomeScreen(
     onSelectFolder: () -> Unit,
     onOpenLogs: () -> Unit,
     nodeStatus: NodeStatus,
+    onNavigateToFiles: () -> Unit,
+    onNavigateToTransfers: () -> Unit
 ) {
     val scrollState = rememberScrollState()
+    val clipboard = LocalClipboardManager.current
+    var copiedConnectCode by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        TouchCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Easy Storage Cloud", style = MaterialTheme.typography.headlineSmall)
+        // App Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
                 Text(
-                    if (nodeStatus == NodeStatus.STOPPING) "Stopping local services and transfers…"
-                    else if (nodeStatus == NodeStatus.ERROR) "Node stopped after an error or platform timeout. Check View logs before restarting."
-                    else if (isNodeStarting) "Starting the node and validating its local services…"
-                    else if (isNodeRunning) "Local service running. Relay connectivity is shown separately below."
-                    else if (selectedUri != null) "Storage ready. Launch the node when you are."
-                    else "Pick a storage folder before starting the node.",
-                    style = MaterialTheme.typography.bodyMedium
+                    text = "Easy Storage Cloud",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = Ink,
+                    fontWeight = FontWeight.Bold
                 )
-                StatePill(
-                    label = when {
-                        nodeStatus == NodeStatus.STOPPING -> "Stopping"
-                        nodeStatus == NodeStatus.ERROR -> "Error"
-                        isNodeStarting -> "Starting"
-                        isNodeRunning -> "Running"
-                        else -> "Idle"
-                    },
-                    accent = if (isNodeRunning) ESCColors.Success else ESCColors.Warning
+                Text(
+                    text = "Your files, your phone",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = InkSecondary
                 )
-                BonfireStartButton(
-                    isRunning = isNodeRunning || isNodeStarting,
-                    enabled = selectedUri != null && !isNodeStarting,
-                    onClick = onToggleNode
-                )
-                if (selectedUri == null) {
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("No storage folder selected.", style = MaterialTheme.typography.bodyMedium)
-                            Button(onClick = onSelectFolder) { Text("Choose Folder") }
-                        }
+            }
+
+            // Connection Status Dot + Badge
+            val statusLabel = when {
+                isNodeStarting -> "Starting…"
+                !isNodeRunning -> "Cloud is Off"
+                tunnelStatus == "Connected" -> "Direct Connection (fast)"
+                tunnelStatus == "Connecting" || tunnelStatus == "Reconnecting" -> "Connecting…"
+                else -> "Backup Connection"
+            }
+            val statusColor = when {
+                !isNodeRunning -> InkSubtle
+                tunnelStatus == "Connected" -> FreshMint
+                isNodeStarting || tunnelStatus == "Connecting" -> Amber
+                else -> FreshMint
+            }
+            ESCStatusBadge(label = statusLabel, color = statusColor)
+        }
+
+        // Hero Cloud Toggle Card
+        ESCHeroCloudToggle(
+            isRunning = isNodeRunning,
+            isStarting = isNodeStarting,
+            enabled = selectedUri != null,
+            onClick = onToggleNode
+        )
+
+        // Storage Folder Banner (if not selected)
+        if (selectedUri == null) {
+            ESCCard(
+                backgroundColor = IceBlue.copy(alpha = 0.4f),
+                borderColor = IceBlueDark
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Choose your folder",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Midnight
+                        )
+                        Text(
+                            text = "Pick the folder on your phone to store files.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkSecondary
+                        )
                     }
+                    Spacer(Modifier.width(12.dp))
+                    ESCButton(
+                        text = "Pick Folder",
+                        onClick = onSelectFolder
+                    )
                 }
             }
         }
 
-        TouchCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Node health", style = MaterialTheme.typography.titleLarge)
-                OutlinedButton(onClick = onOpenLogs, modifier = Modifier.fillMaxWidth(),
-                    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
-                    Text("View logs")
-                }
-                AnimatedVisibility(
-                    visible = tunnelStatus == TunnelStatus.Connecting.name || tunnelStatus == TunnelStatus.Reconnecting.name,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
+        // Connect Code Card (Clean Bauhaus Geometric Container)
+        if (shareCode.isNotBlank()) {
+            ESCCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Banner(text = "Connecting to relay…")
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Connect Code",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Ink
+                        )
+                        Text(
+                            text = "Use this code to connect from your laptop or another phone",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkSecondary
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = shareCode.chunked(4).take(4).joinToString("-") + "…",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Midnight
+                        )
+                    }
+                    ESCSecondaryButton(
+                        text = if (copiedConnectCode) "Copied!" else "Copy Code",
+                        onClick = {
+                            clipboard.setText(AnnotatedString(shareCode))
+                            copiedConnectCode = true
+                        }
+                    )
                 }
-                AnimatedVisibility(
-                    visible = tunnelStatus == TunnelStatus.Error.name,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Banner(text = "Relay error. Check network or endpoint.", accent = ESCColors.Warning)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    MetricChip(label = "App CPU", value = cpu, modifier = Modifier.weight(1f))
-                    MetricChip(label = "App RAM", value = memory, modifier = Modifier.weight(1f))
-                    MetricChip(label = "Health HTTP", value = ping, modifier = Modifier.weight(1f))
-                }
-                MetricChip(label = "App network", value = io, modifier = Modifier.fillMaxWidth())
-                Text("CPU is sampled process usage (100% = one core). RAM is process PSS; network is app UID traffic, not disk I/O. Health HTTP is the last relay health-check duration.", style = MaterialTheme.typography.bodySmall)
             }
         }
 
-        TouchCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Recent activity", style = MaterialTheme.typography.titleLarge)
-                AnimatedVisibility(
-                    visible = recentEvents.isEmpty(),
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Banner(text = "No recent activity yet.")
-                }
-                AnimatedVisibility(
-                    visible = recentEvents.isNotEmpty(),
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        recentEvents.take(4).forEach { event ->
-                            TouchCard(
-                                background = ESCColors.AppleGlassCard,
-                                shape = RoundedCornerShape(16.dp)
-                            ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(event.action.name.replace("_", " "), style = MaterialTheme.typography.titleMedium, color = Color.White)
-                                    Text(event.path.takeLast(36), maxLines = 1, overflow = TextOverflow.Ellipsis, color = ESCColors.AppleTextSecondary)
-                                }
+        // Quick Stats Grid
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            ESCCard(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(16.dp),
+                onClick = onNavigateToFiles
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Folder,
+                    contentDescription = null,
+                    tint = Midnight,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Your Files",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Ink
+                )
+                Text(
+                    text = if (selectedUri != null) "Ready to browse" else "Select a folder",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkSecondary
+                )
+            }
+
+            ESCCard(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(16.dp),
+                onClick = onNavigateToTransfers
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Send,
+                    contentDescription = null,
+                    tint = FreshMint,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Transfers",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Ink
+                )
+                Text(
+                    text = "View live progress",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkSecondary
+                )
+            }
+        }
+
+        // System Health Section
+        ESCCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "System Health",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Ink,
+                    fontWeight = FontWeight.SemiBold
+                )
+                ESCGhostButton(
+                    text = "View Logs",
+                    onClick = onOpenLogs
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                MetricItem(label = "CPU Usage", value = cpu, modifier = Modifier.weight(1f))
+                MetricItem(label = "Memory", value = memory, modifier = Modifier.weight(1f))
+                MetricItem(label = "Speed", value = io, modifier = Modifier.weight(1f))
+            }
+        }
+
+        // Recent Activity Feed
+        ESCCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Recent Activity",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Ink,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            if (recentEvents.isEmpty()) {
+                Text(
+                    text = "No recent activity yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = InkSecondary
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    recentEvents.take(4).forEach { event ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = event.action.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Ink
+                                )
+                                Text(
+                                    text = event.path.takeLast(32),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = InkSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
+                        Divider(color = BorderLight, thickness = 1.dp)
                     }
                 }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun MetricItem(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(ESCRadius.Medium))
+            .background(Canvas)
+            .padding(12.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = InkSecondary
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = Ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+// ── Shared Screen (Invites & Roles in Plain Language) ──
+@Composable
+private fun SharedScreen(
+    shareCode: String,
+    relayBaseUrl: String,
+    onShareInvite: (VaultRole) -> Unit,
+    onScanQr: () -> Unit
+) {
+    val clipboard = LocalClipboardManager.current
+    var copiedCode by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Text(
+            text = "Share Your Cloud",
+            style = MaterialTheme.typography.headlineLarge,
+            color = Ink,
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            text = "Invite friends or family to browse and download your files. You decide what they can do.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = InkSecondary
+        )
+
+        // Your Connect Code Card
+        ESCCard {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Your Connect Code",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Ink,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Share this address with someone who wants to connect to your phone.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkSecondary
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(ESCRadius.Medium))
+                        .background(Canvas)
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        text = shareCode.ifBlank { "Not generated yet" },
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Midnight
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ESCButton(
+                        text = if (copiedCode) "Copied!" else "Copy Connect Code",
+                        onClick = {
+                            clipboard.setText(AnnotatedString(shareCode))
+                            copiedCode = true
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ESCSecondaryButton(
+                        text = "Scan QR",
+                        onClick = onScanQr,
+                        modifier = Modifier.weight(0.8f)
+                    )
+                }
+            }
+        }
+
+        // Plain-Language Share Roles
+        ESCCard {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(
+                    text = "Create an Invite Link",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Ink,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Pick the permission level for the person you're inviting:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkSecondary
+                )
+
+                RoleInviteRow(
+                    role = VaultRole.Viewer,
+                    title = "Can view & download",
+                    description = "They can see your files and download them, but cannot change anything.",
+                    onShare = { onShareInvite(VaultRole.Viewer) }
+                )
+
+                Divider(color = BorderLight, thickness = 1.dp)
+
+                RoleInviteRow(
+                    role = VaultRole.Editor,
+                    title = "Can add files",
+                    description = "They can upload new files and view existing ones.",
+                    onShare = { onShareInvite(VaultRole.Editor) }
+                )
+
+                Divider(color = BorderLight, thickness = 1.dp)
+
+                RoleInviteRow(
+                    role = VaultRole.Manager,
+                    title = "Can organize files",
+                    description = "They can rename, move, and organize files in addition to adding them.",
+                    onShare = { onShareInvite(VaultRole.Manager) }
+                )
+
+                Divider(color = BorderLight, thickness = 1.dp)
+
+                RoleInviteRow(
+                    role = VaultRole.Owner,
+                    title = "Full control",
+                    description = "They have complete access, including deleting files and managing settings.",
+                    onShare = { onShareInvite(VaultRole.Owner) }
+                )
             }
         }
     }
 }
 
+@Composable
+private fun RoleInviteRow(
+    role: VaultRole,
+    title: String,
+    description: String,
+    onShare: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Ink
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = InkSecondary
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        ESCSecondaryButton(
+            text = "Share Link",
+            onClick = onShare
+        )
+    }
+}
+
+// ── Remote Access Screen (Connect to Friend's Cloud in Plain Language) ──
 @Composable
 private fun RemoteAccessScreen(
     snapshot: RemoteClientSnapshot,
@@ -421,78 +723,125 @@ private fun RemoteAccessScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        TouchCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Remote access", style = MaterialTheme.typography.headlineSmall)
-                Text("Connect this Android app to another Easy Storage Cloud node. The node ID is a public address; authentication still happens on the remote node.")
-                StatePill(
-                    label = snapshot.status.name,
-                    accent = when (snapshot.status) {
-                        RemoteConnectionStatus.CONNECTED -> ESCColors.AppleSystemGreen
-                        RemoteConnectionStatus.ERROR -> ESCColors.AppleSystemRed
-                        else -> ESCColors.AppleSystemIndigo
-                    }
-                )
-                if (!snapshot.error.isNullOrBlank()) {
-                    Banner(snapshot.error, MaterialTheme.colorScheme.errorContainer)
+        Text(
+            text = "Connect to a Friend's Cloud",
+            style = MaterialTheme.typography.headlineLarge,
+            color = Ink,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "Access files shared from another phone running Easy Storage Cloud.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = InkSecondary
+        )
+
+        ESCCard {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                val statusText = when (snapshot.status) {
+                    RemoteConnectionStatus.CONNECTED -> "Connected"
+                    RemoteConnectionStatus.CONNECTING -> "Connecting…"
+                    RemoteConnectionStatus.AUTHENTICATING -> "Signing in…"
+                    RemoteConnectionStatus.ERROR -> "Connection Failed"
+                    else -> "Not Connected"
                 }
+                val statusColor = when (snapshot.status) {
+                    RemoteConnectionStatus.CONNECTED -> FreshMint
+                    RemoteConnectionStatus.ERROR -> AlertRed
+                    else -> InkSecondary
+                }
+                ESCStatusBadge(label = statusText, color = statusColor)
+
+                if (!snapshot.error.isNullOrBlank()) {
+                    Text(
+                        text = snapshot.error ?: "Unable to connect. Check the details and try again.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AlertRed
+                    )
+                }
+
                 OutlinedTextField(
                     value = nodeId,
                     onValueChange = { nodeId = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Remote node ID (64 hex characters)") },
+                    label = { Text("Friend's Connect Code") },
                     singleLine = true,
-                    enabled = !busy && !connected
+                    enabled = !busy && !connected,
+                    shape = RoundedCornerShape(ESCRadius.Medium)
                 )
+
                 OutlinedTextField(
                     value = relayUrl,
                     onValueChange = { relayUrl = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Relay endpoint (HTTPS)") },
+                    label = { Text("Relay Address (optional, uses default)") },
                     singleLine = true,
-                    enabled = !busy && !connected
+                    enabled = !busy && !connected,
+                    shape = RoundedCornerShape(ESCRadius.Medium)
                 )
+
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Remote username") },
+                    label = { Text("Username") },
                     singleLine = true,
-                    enabled = !busy && !connected
+                    enabled = !busy && !connected,
+                    shape = RoundedCornerShape(ESCRadius.Medium)
                 )
+
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Remote password") },
+                    label = { Text("Password") },
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     singleLine = true,
-                    enabled = !busy && !connected
+                    enabled = !busy && !connected,
+                    shape = RoundedCornerShape(ESCRadius.Medium)
                 )
+
                 if (connected) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(onClick = onRefreshFiles, modifier = Modifier.weight(1f)) { Text("Refresh files") }
-                        OutlinedButton(onClick = onDisconnect, modifier = Modifier.weight(1f)) { Text("Disconnect") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ESCButton(
+                            text = "Refresh Files",
+                            onClick = onRefreshFiles,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ESCSecondaryButton(
+                            text = "Disconnect",
+                            onClick = onDisconnect,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 } else {
-                    Button(
+                    ESCButton(
+                        text = if (busy) "Connecting…" else "Connect to Cloud",
                         onClick = { onConnect(nodeId, relayUrl, username, password) },
-                        enabled = !busy && nodeId.isNotBlank() && relayUrl.isNotBlank() && username.isNotBlank() && password.isNotEmpty(),
+                        enabled = !busy && nodeId.isNotBlank() && username.isNotBlank() && password.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (busy) "Connecting…" else "Connect remote node") }
+                    )
                 }
             }
         }
 
         if (connected) {
-            TouchCard {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Remote root", style = MaterialTheme.typography.titleLarge)
+            ESCCard {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Shared Files",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Ink,
+                        fontWeight = FontWeight.SemiBold
+                    )
                     if (snapshot.files.isEmpty()) {
-                        Text("No files returned yet. Select Refresh files to query the authenticated remote root.")
+                        Text(
+                            text = "No files found in their shared folder yet.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = InkSecondary
+                        )
                     } else {
                         snapshot.files.forEach { file ->
                             Row(
@@ -501,11 +850,22 @@ private fun RemoteAccessScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(file.path, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        text = file.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Ink,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = if (file.isDirectory) "Folder" else transferBytes(file.size),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = InkSecondary
+                                    )
                                 }
-                                Text(if (file.isDirectory) "Folder" else transferBytes(file.size), style = MaterialTheme.typography.labelMedium)
                             }
+                            Divider(color = BorderLight, thickness = 1.dp)
                         }
                     }
                 }
@@ -514,43 +874,7 @@ private fun RemoteAccessScreen(
     }
 }
 
-@Composable
-private fun SharedScreen(
-    shareCode: String,
-    relayBaseUrl: String,
-    onShareInvite: (VaultRole) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        TouchCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Shared", style = MaterialTheme.typography.headlineSmall)
-                Banner(text = "Share code: $shareCode")
-                Banner(text = "Relay: ${relayBaseUrl.ifBlank { "Not configured" }}")
-            }
-        }
-
-        TouchCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Invite roles", style = MaterialTheme.typography.titleLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = { onShareInvite(VaultRole.Viewer) }, modifier = Modifier.weight(1f)) { Text("Viewer") }
-                    Button(onClick = { onShareInvite(VaultRole.Editor) }, modifier = Modifier.weight(1f)) { Text("Editor") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = { onShareInvite(VaultRole.Manager) }, modifier = Modifier.weight(1f)) { Text("Manager") }
-                    Button(onClick = { onShareInvite(VaultRole.Owner) }, modifier = Modifier.weight(1f)) { Text("Owner") }
-                }
-            }
-        }
-    }
-}
-
+// ── Settings Screen ──
 @Composable
 private fun SettingsScreen(
     relayBaseUrl: String,
@@ -570,296 +894,156 @@ private fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        TouchCard {
+        Text(
+            text = "Settings",
+            style = MaterialTheme.typography.headlineLarge,
+            color = Ink,
+            fontWeight = FontWeight.Bold
+        )
+
+        // Connection & Relay Card
+        ESCCard {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Settings", style = MaterialTheme.typography.headlineSmall)
-                OutlinedButton(onClick = onOpenLogs, modifier = Modifier.fillMaxWidth()) {
-                    Text("Logs & diagnostics")
-                }
+                Text(
+                    text = "Connection & Network",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Ink,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Your backup relay server allows connections when devices are on different Wi-Fi networks.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkSecondary
+                )
                 OutlinedTextField(
                     value = relayDraft,
                     onValueChange = { relayDraft = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Relay endpoint") },
-                    singleLine = true
+                    label = { Text("Backup Relay Address") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(ESCRadius.Medium)
                 )
-                Button(onClick = { onUpdateRelayBaseUrl(relayDraft) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Update relay")
-                }
+                ESCButton(
+                    text = "Save Address",
+                    onClick = { onUpdateRelayBaseUrl(relayDraft) }
+                )
             }
         }
 
-        TouchCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Node controls", style = MaterialTheme.typography.titleLarge)
+        // Permissions & Security Card
+        ESCCard {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(
+                    text = "Security & Access",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Ink,
+                    fontWeight = FontWeight.SemiBold
+                )
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Guest access")
-                    androidx.compose.material3.Switch(
-                        checked = guestAccessEnabled,
-                        onCheckedChange = onToggleGuestAccess
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
-                        onClick = { onSetMemoryMode("Low") },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Low") }
-                    OutlinedButton(
-                        onClick = { onSetMemoryMode("Balanced") },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Balanced") }
-                    OutlinedButton(
-                        onClick = { onSetMemoryMode("High") },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("High") }
-                }
-                Text("Current memory mode: $memoryMode")
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = onOpenBattery, modifier = Modifier.weight(1f)) { Text("Battery") }
-                    Button(onClick = onOpenNotifications, modifier = Modifier.weight(1f)) { Text("Notifications") }
-                }
-                Button(onClick = onResetPassword, modifier = Modifier.fillMaxWidth()) {
-                    Text("Reset password")
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BonfireStartButton(
-    isRunning: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse_loop")
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.85f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulseAlpha"
-    )
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulseScale"
-    )
-
-    val shape = RoundedCornerShape(22.dp)
-    val containerBrush = when {
-        isRunning -> Brush.horizontalGradient(
-            colors = listOf(
-                Color(0xFF0F5B38),
-                Color(0xFF137A4B),
-                Color(0xFF0D6E5A)
-            )
-        )
-        enabled -> Brush.horizontalGradient(
-            colors = listOf(
-                ESCColors.AppleSystemBlue,
-                Color(0xFF0066CC),
-                ESCColors.AppleSystemIndigo
-            )
-        )
-        else -> Brush.horizontalGradient(
-            colors = listOf(
-                Color(0x22FFFFFF),
-                Color(0x14FFFFFF)
-            )
-        )
-    }
-
-    val borderColor = when {
-        isRunning -> ESCColors.AppleSystemGreen.copy(alpha = 0.6f * pulseAlpha + 0.2f)
-        enabled -> ESCColors.AppleSystemBlue.copy(alpha = 0.5f)
-        else -> ESCColors.AppleGlassBorder
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(116.dp)
-            .clip(shape)
-            .background(containerBrush)
-            .border(BorderStroke(1.5.dp, borderColor), shape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        contentAlignment = Alignment.CenterStart
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White.copy(alpha = if (enabled) 0.18f else 0.08f))
-                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)), RoundedCornerShape(16.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isRunning) {
-                    Canvas(modifier = Modifier.size(24.dp)) {
-                        drawCircle(
-                            color = Color(0xFF30D158).copy(alpha = pulseAlpha),
-                            radius = size.minDimension / 2f * pulseScale
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Guest Access",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Ink
                         )
-                        drawCircle(
-                            color = Color.White,
-                            radius = size.minDimension / 4f
+                        Text(
+                            text = "Allow view-only access without creating an individual account",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkSecondary
                         )
                     }
-                } else {
-                    androidx.compose.material3.Icon(
-                        imageVector = if (enabled) Icons.Filled.Bolt else Icons.Filled.Storage,
-                        contentDescription = null,
-                        tint = if (enabled) Color.White else ESCColors.AppleTextSecondary,
-                        modifier = Modifier.size(28.dp)
+                    Switch(
+                        checked = guestAccessEnabled,
+                        onCheckedChange = onToggleGuestAccess,
+                        colors = SwitchDefaults.colors(checkedThumbColor = FreshMint, checkedTrackColor = IceBlue)
                     )
                 }
-            }
 
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
+                Divider(color = BorderLight, thickness = 1.dp)
+
                 Text(
-                    text = if (isRunning) "Node Running" else "Start Node",
+                    text = "Phone Performance Mode",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Ink
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("Low", "Balanced", "High").forEach { mode ->
+                        val selected = memoryMode.equals(mode, ignoreCase = true)
+                        OutlinedButton(
+                            onClick = { onSetMemoryMode(mode) },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(ESCRadius.Medium),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (selected) IceBlue else Surface,
+                                contentColor = if (selected) Midnight else InkSecondary
+                            ),
+                            border = BorderStroke(1.dp, if (selected) Midnight else BorderDefault)
+                        ) {
+                            Text(mode, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                        }
+                    }
+                }
+
+                Divider(color = BorderLight, thickness = 1.dp)
+
+                ESCSecondaryButton(
+                    text = "Reset Cloud Password",
+                    onClick = onResetPassword,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        // System Permissions & Diagnostics Card
+        ESCCard {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Device Optimizations",
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (enabled || isRunning) Color.White else ESCColors.AppleTextSecondary
+                    color = Ink,
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = when {
-                        !enabled -> "Select storage folder first"
-                        isRunning -> "Local server active • Serving files & relay"
-                        else -> "Tap to launch server & relay network"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (enabled || isRunning) Color.White.copy(alpha = 0.84f) else ESCColors.AppleTextTertiary
+                    text = "Keep your cloud running smoothly even when the screen is locked.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkSecondary
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ESCSecondaryButton(
+                        text = "Battery Settings",
+                        onClick = onOpenBattery,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ESCSecondaryButton(
+                        text = "Notifications",
+                        onClick = onOpenNotifications,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Divider(color = BorderLight, thickness = 1.dp)
+
+                ESCButton(
+                    text = "View Logs & Diagnostics",
+                    onClick = onOpenLogs,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
-    }
-}
 
-@Composable
-private fun TouchCard(
-    modifier: Modifier = Modifier,
-    background: Color = ESCColors.AppleGlassSurface,
-    shape: RoundedCornerShape = RoundedCornerShape(22.dp),
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = shape,
-        colors = CardDefaults.cardColors(containerColor = background),
-        border = BorderStroke(1.dp, ESCColors.AppleGlassBorder),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(modifier = Modifier.padding(18.dp), content = content)
-    }
-}
-
-@Composable
-private fun Banner(
-    text: String,
-    accent: Color = ESCColors.AppleSystemBlue,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(accent.copy(alpha = 0.12f))
-            .border(BorderStroke(1.dp, accent.copy(alpha = 0.32f)), RoundedCornerShape(14.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .clip(RoundedCornerShape(9999.dp))
-                .background(accent)
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color.White
-        )
-    }
-}
-
-@Composable
-private fun StatePill(label: String, accent: Color) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(9999.dp))
-            .background(accent.copy(alpha = 0.14f))
-            .border(BorderStroke(1.dp, accent.copy(alpha = 0.32f)), RoundedCornerShape(9999.dp))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(6.dp)
-                .clip(RoundedCornerShape(9999.dp))
-                .background(accent)
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = Color.White
-        )
-    }
-}
-
-@Composable
-private fun MetricChip(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = ESCColors.AppleGlassCard),
-        border = BorderStroke(1.dp, ESCColors.AppleGlassBorder),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = ESCColors.AppleTextSecondary
-            )
-            Text(
-                value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = ESCColors.AppleTextPrimary
-            )
-        }
+        Spacer(Modifier.height(16.dp))
     }
 }

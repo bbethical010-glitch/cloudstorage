@@ -515,15 +515,15 @@ function Main() {
     };
     window.addEventListener('p2p-push', handleP2PPush);
 
-    // Fix 4: Listen for agent online status — auto-retry auth when agent comes online
+    // Listen for cloud online status — auto-retry auth when cloud comes online
     const handleAgentStatus = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (detail?.agentOnline) {
         console.log('[AGENT_STATUS] Agent is online, refreshing state');
-        toast.success('Node is online', { duration: 3000 });
+        toast.success('Your Cloud is online', { duration: 3000 });
       } else {
         console.log('[AGENT_STATUS] Agent went offline');
-        toast.error('Node went offline', { duration: 3000 });
+        toast.error('Your Cloud went offline', { duration: 3000 });
       }
     };
     window.addEventListener('agent-status', handleAgentStatus);
@@ -621,16 +621,16 @@ function Main() {
         setIsAuthenticated(false);
         setAuthMode('setup');
       } else if (res.status >= 500) {
-        setAuthError("Authentication is unavailable. Check the Android host and try again.");
+        setAuthError("Sign-in is unavailable. Check that Your Cloud is running on your phone and try again.");
       } else if (res.status === 401) {
         setAuthError("Incorrect username or password.");
       } else if (res.status === 404) {
-        setAuthError("No account configured on this node. Set up credentials in the Android app first.");
+        setAuthError("No account configured on this cloud. Set up your password on your phone first.");
       } else {
-        setAuthError(data.error || `Authentication failed (${res.status})`);
+        setAuthError(data.error || `Sign-in failed (${res.status})`);
       }
     } catch {
-      setAuthError("Cannot reach the node. Check your connection.");
+      setAuthError("Cannot reach your phone's cloud. Check your connection.");
     }
   };
 
@@ -668,39 +668,34 @@ function Main() {
         )}
 
         {step === "connect" && (
-          <div className="h-full w-full bg-background flex flex-col items-center justify-center p-6 text-foreground relative overflow-hidden">
-            <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-primary/20 blur-[120px] rounded-full pointer-events-none" />
-            <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-purple-500/20 blur-[120px] rounded-full pointer-events-none" />
-            
-            <div className="z-10 w-full max-w-sm">
-              <Card className="bg-card/80 backdrop-blur-xl border-border p-8 shadow-2xl rounded-3xl mx-auto">
-                <div className="flex flex-col items-center justify-center pt-8 pb-4">
-                  <div className="w-16 h-16 bg-primary/20 rounded-2xl flex items-center justify-center mb-6 shadow-2xl shadow-primary/20">
-                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
-                      <Cloud className="w-8 h-8 text-primary-foreground" />
-                    </div>
+          <div className="h-full w-full bg-background flex flex-col items-center justify-center p-6 text-foreground relative">
+            <div className="z-10 w-full max-w-md">
+              <Card className="bg-surface border-border p-8 shadow-md rounded-[24px] mx-auto">
+                <div className="flex flex-col items-center justify-center pt-4 pb-2">
+                  <div className="w-16 h-16 bg-ice-blue rounded-2xl flex items-center justify-center mb-5 border border-ice-blue-dark">
+                    <Cloud className="w-8 h-8 text-primary" />
                   </div>
                 </div>
-                <h2 className="text-2xl font-bold text-center text-foreground mb-2">
-                  Connect to Node
+                <h2 className="text-2xl font-bold text-center text-foreground mb-2 font-display">
+                  Connect to Your Cloud
                 </h2>
-                <p className="text-xs text-muted-foreground text-center mb-6">
-                  Enter a Node ID or Share Link to connect to your storage.
+                <p className="text-sm text-muted-foreground text-center mb-6 font-body">
+                  Enter the Connect Code shown on your phone to access your files from this computer.
                 </p>
                 <div className="space-y-4">
                   <Input 
                     name="code"
                     type="text" 
                     id="connect-code-input"
-                    placeholder="E.g. 1A2B-3C4D" 
-                    className="bg-input-background border-input text-foreground h-12 rounded-xl text-center font-mono tracking-widest" 
+                    placeholder="Enter Connect Code" 
+                    className="bg-surface border-border text-foreground h-12 rounded-xl text-center font-mono tracking-wider text-base focus-visible:ring-primary" 
                   />
                   <Button 
                     onClick={() => {
                       const input = document.getElementById("connect-code-input") as HTMLInputElement;
                       let code = input?.value?.trim();
                       if (!code) {
-                        toast.error("Please enter a Node ID or Share Link");
+                        toast.error("Please enter your Connect Code");
                         return;
                       }
                       if (code.includes('http')) {
@@ -718,9 +713,9 @@ function Main() {
                       window.location.hash = `/console/${encodeURIComponent(code)}`;
                       window.location.reload();
                     }}
-                    className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl"
+                    className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl active:scale-[0.96] transition-transform"
                   >
-                    Connect Device
+                    Connect to Cloud
                   </Button>
                 </div>
               </Card>
@@ -729,54 +724,60 @@ function Main() {
         )}
 
         {step === "auth" && (
-          <div className="h-full w-full bg-background flex flex-col items-center justify-center p-6 text-foreground relative overflow-hidden">
-            
-            <div className="z-10 w-full max-w-sm">
-              <Card className="bg-card border-border p-8 shadow-2xl rounded-none border-[3px] mx-auto shadow-[8px_8px_0px_0px_rgba(23,23,23,1)]">
-                <div className="flex justify-center mb-6">
-                  <div className="w-16 h-16 bg-primary rounded-none border-2 border-border flex items-center justify-center shadow-[4px_4px_0px_0px_rgba(23,23,23,1)]">
-                    <Cloud className="w-8 h-8 text-primary-foreground" />
+          <div className="h-full w-full bg-background flex flex-col items-center justify-center p-6 text-foreground relative">
+            <div className="z-10 w-full max-w-md">
+              <Card className="bg-surface border-border p-8 shadow-md rounded-[24px] mx-auto">
+                <div className="flex justify-center mb-5">
+                  <div className="w-16 h-16 bg-ice-blue rounded-2xl flex items-center justify-center border border-ice-blue-dark">
+                    <Cloud className="w-8 h-8 text-primary" />
                   </div>
                 </div>
-                <h2 className="text-2xl font-bold text-center text-foreground mb-2">
-                  {authMode === 'setup' ? 'Local owner setup required' : 'Node Locked'}
+                <h2 className="text-2xl font-bold text-center text-foreground mb-2 font-display">
+                  {authMode === 'setup' ? 'Set up password on phone' : 'Sign in to Your Cloud'}
                 </h2>
-                <p className="text-sm font-medium text-muted-foreground text-center mb-6">
+                <p className="text-sm text-muted-foreground text-center mb-6 font-body">
                   {authMode === 'setup'
-                    ? 'Open the Android app on the host device to establish or recover its owner, then start the node. Browser signup is disabled.'
-                    : 'Enter your node password to continue.'}
+                    ? 'Open the Easy Storage Cloud app on your phone to create a password before connecting from your computer.'
+                    : 'Enter your username and password to unlock your files.'}
                 </p>
                 {authMode === 'setup' ? (
-                  <Button className="w-full" onClick={() => { setAuthError(''); setAuthCheckAttempt(attempt => attempt + 1); }}>Check again</Button>
-                ) : <div className="space-y-4">
-                  <Input 
-                    type="text" 
-                    placeholder="Username" 
-                    value={authUsername} 
-                    onChange={e => setAuthUsername(e.target.value)}
-                    className="bg-background border-border border-2 text-foreground h-12 rounded-none shadow-[4px_4px_0px_0px_rgba(23,23,23,1)] focus:translate-x-[2px] focus:translate-y-[2px] focus:shadow-[2px_2px_0px_0px_rgba(23,23,23,1)] transition-all font-bold" 
-                  />
-                  <Input 
-                    type="password" 
-                    placeholder="Password" 
-                    value={authPassword} 
-                    onChange={e => setAuthPassword(e.target.value)}
-                    className="bg-background border-border border-2 text-foreground h-12 rounded-none shadow-[4px_4px_0px_0px_rgba(23,23,23,1)] focus:translate-x-[2px] focus:translate-y-[2px] focus:shadow-[2px_2px_0px_0px_rgba(23,23,23,1)] transition-all font-bold" 
-                  />
-                  {authError && <div className="text-destructive text-sm font-bold text-center">{authError}</div>}
                   <Button 
-                    onClick={(e) => {
-                      if (!authUsername || !authPassword) {
-                        toast.error("Please fill in both username and password");
-                        return;
-                      }
-                      performAuth(e as any);
-                    }}
-                    className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold border-2 border-border rounded-none shadow-[4px_4px_0px_0px_rgba(23,23,23,1)] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-all"
+                    className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl active:scale-[0.96] transition-transform" 
+                    onClick={() => { setAuthError(''); setAuthCheckAttempt(attempt => attempt + 1); }}
                   >
-                    Unlock Node Bridge
+                    Check again
                   </Button>
-                </div>}
+                ) : (
+                  <div className="space-y-4">
+                    <Input 
+                      type="text" 
+                      placeholder="Username" 
+                      value={authUsername} 
+                      onChange={e => setAuthUsername(e.target.value)}
+                      className="bg-surface border-border text-foreground h-12 rounded-xl text-base focus-visible:ring-primary" 
+                    />
+                    <Input 
+                      type="password" 
+                      placeholder="Password" 
+                      value={authPassword} 
+                      onChange={e => setAuthPassword(e.target.value)}
+                      className="bg-surface border-border text-foreground h-12 rounded-xl text-base focus-visible:ring-primary" 
+                    />
+                    {authError && <div className="text-destructive text-sm font-medium text-center">{authError}</div>}
+                    <Button 
+                      onClick={(e) => {
+                        if (!authUsername || !authPassword) {
+                          toast.error("Please fill in both username and password");
+                          return;
+                        }
+                        performAuth(e as any);
+                      }}
+                      className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl active:scale-[0.96] transition-transform"
+                    >
+                      Sign In
+                    </Button>
+                  </div>
+                )}
               </Card>
             </div>
           </div>

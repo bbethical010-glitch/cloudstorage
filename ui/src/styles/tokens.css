@@ -1,46 +1,92 @@
 :root {
-  /* Apple Human Interface — System Base Materials */
-  --esc-canvas: #0b0c10;
-  --esc-canvas-gradient: radial-gradient(circle at 50% 0%, rgba(10, 132, 255, 0.12) 0%, rgba(11, 12, 16, 0.98) 75%);
-  --esc-ink: #ffffff;
-  
-  /* Apple System Accents */
-  --esc-primary: #0a84ff;          /* Apple System Blue */
-  --esc-primary-hover: #0071e3;
-  --esc-primary-glow: rgba(10, 132, 255, 0.35);
-  --esc-success: #30d158;          /* Apple System Mint / Emerald */
-  --esc-warning: #ff9f0a;          /* Apple System Amber / Orange */
-  --esc-danger: #ff453a;           /* Apple System Red */
-  --esc-indigo: #5e5ce6;           /* Apple System Indigo / Vault */
+  /* ==========================================================================
+     Neo-Bauhaus Design Tokens — Easy Storage Cloud Web Console
+     ========================================================================== */
 
-  /* Frosted Glass Acrylic Materials */
-  --esc-surface: rgba(255, 255, 255, 0.055);
-  --esc-surface-alt: rgba(255, 255, 255, 0.09);
-  --esc-surface-hover: rgba(255, 255, 255, 0.11);
-  --esc-surface-active: rgba(255, 255, 255, 0.15);
-  --esc-border: rgba(255, 255, 255, 0.12);
-  --esc-border-highlight: rgba(255, 255, 255, 0.22);
-  
+  /* --------------------------------------------------------------------------
+     Core Color Palette
+     -------------------------------------------------------------------------- */
+  --esc-midnight: #254B73;       /* Brand Primary */
+  --esc-ice-blue: #D9EAF7;       /* Brand Secondary */
+  --esc-coral-flame: #FF6B57;    /* Accent */
+  --esc-fresh-mint: #2EC4B6;     /* Success */
+  --esc-amber: #F2A541;          /* Warning */
+  --esc-alert-red: #E63946;      /* Error / Danger */
+  --esc-canvas: #F5F4EF;         /* Canvas background (warm off-white) */
+  --esc-surface: #FFFFFF;        /* Surface (clean flat white) */
+  --esc-ink: #202A35;            /* Primary Text / Deep Charcoal */
+  --esc-muted: #6B7280;          /* Muted text */
+  --esc-subtle: #9CA3AF;         /* Subtle text / placeholders */
+  --esc-border: #E5E1D8;         /* Structural borders */
+  --esc-divider: #F0EDE6;        /* Subtle line dividers */
+
+  /* Semantic Color Mappings */
+  --esc-primary: var(--esc-midnight);
+  --esc-primary-hover: #1c3957;
+  --esc-primary-glow: rgba(37, 75, 115, 0.2);
+
+  --esc-secondary: var(--esc-ice-blue);
+  --esc-secondary-hover: #c4def3;
+  --esc-secondary-foreground: var(--esc-midnight);
+
+  --esc-accent: var(--esc-coral-flame);
+  --esc-accent-hover: #e65946;
+
+  --esc-success: var(--esc-fresh-mint);
+  --esc-success-hover: #26aa9e;
+
+  --esc-warning: var(--esc-amber);
+  --esc-warning-hover: #d99236;
+
+  --esc-danger: var(--esc-alert-red);
+  --esc-danger-hover: #cf2d3a;
+  --esc-error: var(--esc-alert-red);
+  --esc-indigo: var(--esc-midnight);
+
+  --esc-surface-alt: #F5F4EF;
+  --esc-surface-hover: #F0EDE6;
+  --esc-surface-active: #E5E1D8;
+  --esc-border-highlight: var(--esc-midnight);
+
   /* Text & Typography Hierarchy */
-  --esc-text: #ffffff;
-  --esc-text-inverse: #000000;
-  --esc-muted: rgba(255, 255, 255, 0.62);
-  --esc-subtle: rgba(255, 255, 255, 0.42);
-  --esc-divider: rgba(255, 255, 255, 0.08);
+  --esc-text: var(--esc-ink);
+  --esc-text-inverse: #FFFFFF;
 
-  /* Typography Families — Apple SF Pro / Inter */
-  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", -system-ui, sans-serif;
-  --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", -system-ui, sans-serif;
-  --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, monospace;
+  /* Flat Canvas Background (no dark gradients) */
+  --esc-canvas-gradient: none;
 
-  --text-heading-2xl: 56px;
-  --text-heading-xl: 40px;
-  --text-heading-lg: 32px;
-  --text-heading-md: 24px;
-  --text-body: 15px;
-  --text-caption: 13px;
+  /* --------------------------------------------------------------------------
+     Typography Families & Hierarchy
+     -------------------------------------------------------------------------- */
+  --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, Monaco, monospace;
 
-  /* 8-Point Grid Spacing */
+  /* Scale: Display 32/40, H1 28/36, H2 22/28, H3 18/24, Body 16/24, Body-sm 14/20, Caption 12/16 */
+  --text-display: 32px;
+  --leading-display: 40px;
+  --text-h1: 28px;
+  --leading-h1: 36px;
+  --text-h2: 22px;
+  --leading-h2: 28px;
+  --text-h3: 18px;
+  --leading-h3: 24px;
+  --text-body: 16px;
+  --leading-body: 24px;
+  --text-body-sm: 14px;
+  --leading-body-sm: 20px;
+  --text-caption: 12px;
+  --leading-caption: 16px;
+
+  /* Legacy type scale aliases mapped to Neo-Bauhaus */
+  --text-heading-2xl: var(--text-display);
+  --text-heading-xl: var(--text-h1);
+  --text-heading-lg: var(--text-h2);
+  --text-heading-md: var(--text-h3);
+
+  /* --------------------------------------------------------------------------
+     8-Point Grid Spacing
+     -------------------------------------------------------------------------- */
   --sp-4: 4px;
   --sp-8: 8px;
   --sp-12: 12px;
@@ -51,57 +97,165 @@
   --sp-48: 48px;
   --sp-64: 64px;
 
-  /* Squircles & Continuous Corner Radii */
-  --r-xs: 8px;
-  --r-sm: 12px;
-  --r-md: 18px;
-  --r-lg: 26px;
-  --r-xl: 34px;
+  /* --------------------------------------------------------------------------
+     Border Radii
+     -------------------------------------------------------------------------- */
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r-md: 16px;
+  --r-lg: 24px;
+  --r-xl: 24px;
   --r-pill: 9999px;
 
-  --radius: var(--r-md);
+  --radius: var(--r-sm);
+  --radius-buttons: var(--r-sm);
+  --radius-inputs: var(--r-sm);
+  --radius-tags: var(--r-pill);
 
-  /* Glass Blur & Multi-layered Shadows */
-  --esc-blur: blur(28px) saturate(190%);
-  --esc-blur-header: blur(36px) saturate(200%);
-  --esc-glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.32), inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
-  --esc-glass-shadow-lg: 0 16px 48px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.22);
-  --esc-button-shadow: 0 2px 10px rgba(10, 132, 255, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  /* --------------------------------------------------------------------------
+     Shadows (Clean, flat Bauhaus - light, subtle, no blur/glass)
+     -------------------------------------------------------------------------- */
+  --shadow-sm: 0 1px 2px rgba(32, 42, 53, 0.06);
+  --shadow-md: 0 4px 12px rgba(32, 42, 53, 0.08);
+  --shadow-lg: 0 8px 24px rgba(32, 42, 53, 0.12);
+  --shadow-subtle: var(--shadow-sm);
 
-  /* Spring Physics Timing */
-  --ease-spring: cubic-bezier(0.25, 1, 0.5, 1);
+  /* Legacy shadow/blur tokens mapped to crisp shadows (NO glass blur) */
+  --esc-glass-shadow: var(--shadow-sm);
+  --esc-glass-shadow-lg: var(--shadow-md);
+  --esc-button-shadow: var(--shadow-sm);
+  --esc-blur: none;
+  --esc-blur-header: none;
+
+  /* --------------------------------------------------------------------------
+     Motion & Physics
+     -------------------------------------------------------------------------- */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-micro: 150ms;
+  --duration-standard: 250ms;
+  --duration-emphasized: 450ms;
 
-  /* Standard Theme Aliases */
+  /* --------------------------------------------------------------------------
+     Standard Theme Aliases (shadcn / radix compatibility)
+     -------------------------------------------------------------------------- */
   --background: var(--esc-canvas);
   --foreground: var(--esc-ink);
   --card: var(--esc-surface);
   --card-foreground: var(--esc-ink);
-  --popover: var(--esc-surface-alt);
+  --popover: var(--esc-surface);
   --popover-foreground: var(--esc-ink);
   --primary: var(--esc-primary);
-  --primary-foreground: #ffffff;
-  --secondary: var(--esc-surface-alt);
-  --secondary-foreground: var(--esc-ink);
-  --muted: var(--esc-surface);
+  --primary-foreground: #FFFFFF;
+  --secondary: var(--esc-secondary);
+  --secondary-foreground: var(--esc-primary);
+  --muted: var(--esc-surface-alt);
   --muted-foreground: var(--esc-muted);
-  --accent: var(--esc-primary);
-  --accent-foreground: #ffffff;
+  --accent: var(--esc-accent);
+  --accent-foreground: #FFFFFF;
   --success: var(--esc-success);
-  --success-foreground: #ffffff;
+  --success-foreground: #FFFFFF;
   --warning: var(--esc-warning);
-  --warning-foreground: #ffffff;
+  --warning-foreground: var(--esc-ink);
+  --destructive: var(--esc-danger);
+  --destructive-foreground: #FFFFFF;
+  --error: var(--esc-danger);
   --border: var(--esc-border);
   --input: var(--esc-border);
   --ring: var(--esc-primary);
+
+  /* --------------------------------------------------------------------------
+     Legacy / Component Compatibility Aliases
+     -------------------------------------------------------------------------- */
+  --color-primary: var(--esc-primary);
+  --color-secondary: var(--esc-secondary);
+  --color-accent: var(--esc-accent);
+  --color-text: var(--esc-text);
+  --color-text-muted: var(--esc-muted);
   --color-glass: var(--esc-surface);
   --color-glass-border: var(--esc-border);
-  --color-text: var(--esc-text);
+  --color-glass-hover: var(--esc-surface-hover);
   --color-sky-crayon: var(--esc-primary);
-  --color-charcoal-ink: var(--esc-canvas);
+  --color-charcoal-ink: var(--esc-ink);
   --color-frost-white: var(--esc-surface);
-  --color-chalk-gray: var(--esc-divider);
+  --color-chalk-gray: var(--esc-border);
   --color-pencil-gray: var(--esc-muted);
-  --color-coral-sketch: var(--esc-warning);
+  --color-coral-sketch: var(--esc-accent);
   --color-mint-sketch: var(--esc-success);
+  --color-cream-paper: var(--esc-canvas);
+  --color-duck-bill-orange: var(--esc-warning);
+  --sidebar-width: 256px;
+  --sidebar-width-icon: 72px;
+  --sidebar-accent: var(--esc-surface-hover);
+  --sidebar-border: var(--esc-border);
+}
+
+/* ==========================================================================
+   Dark Mode (CSS prefers-color-scheme: dark & .dark class)
+   ========================================================================== */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --esc-canvas: #202A35;
+    --esc-surface: #254B73;
+    --esc-surface-alt: #1c3957;
+    --esc-surface-hover: #2e5987;
+    --esc-surface-active: #39699b;
+    --esc-ink: #F5F4EF;
+    --esc-text: #F5F4EF;
+    --esc-text-inverse: #202A35;
+    --esc-muted: rgba(245, 244, 239, 0.6);
+    --esc-subtle: rgba(245, 244, 239, 0.4);
+    --esc-border: rgba(255, 255, 255, 0.12);
+    --esc-divider: rgba(255, 255, 255, 0.08);
+    --esc-border-highlight: rgba(255, 255, 255, 0.28);
+    --esc-primary-glow: rgba(217, 234, 247, 0.25);
+
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
+    --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.35);
+    --shadow-lg: 0 8px 28px rgba(0, 0, 0, 0.45);
+
+    --background: var(--esc-canvas);
+    --foreground: var(--esc-ink);
+    --card: var(--esc-surface);
+    --card-foreground: var(--esc-ink);
+    --popover: var(--esc-surface);
+    --popover-foreground: var(--esc-ink);
+    --muted: var(--esc-surface-alt);
+    --muted-foreground: var(--esc-muted);
+    --border: var(--esc-border);
+    --input: var(--esc-border);
+  }
+}
+
+.dark {
+  --esc-canvas: #202A35;
+  --esc-surface: #254B73;
+  --esc-surface-alt: #1c3957;
+  --esc-surface-hover: #2e5987;
+  --esc-surface-active: #39699b;
+  --esc-ink: #F5F4EF;
+  --esc-text: #F5F4EF;
+  --esc-text-inverse: #202A35;
+  --esc-muted: rgba(245, 244, 239, 0.6);
+  --esc-subtle: rgba(245, 244, 239, 0.4);
+  --esc-border: rgba(255, 255, 255, 0.12);
+  --esc-divider: rgba(255, 255, 255, 0.08);
+  --esc-border-highlight: rgba(255, 255, 255, 0.28);
+  --esc-primary-glow: rgba(217, 234, 247, 0.25);
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 8px 28px rgba(0, 0, 0, 0.45);
+
+  --background: var(--esc-canvas);
+  --foreground: var(--esc-ink);
+  --card: var(--esc-surface);
+  --card-foreground: var(--esc-ink);
+  --popover: var(--esc-surface);
+  --popover-foreground: var(--esc-ink);
+  --muted: var(--esc-surface-alt);
+  --muted-foreground: var(--esc-muted);
+  --border: var(--esc-border);
+  --input: var(--esc-border);
 }

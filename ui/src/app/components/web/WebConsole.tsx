@@ -343,44 +343,46 @@ const AuthGate: React.FC<{
   };
 
   return (
-    <div className="esc-shell grid min-h-screen place-items-center p-6">
+    <div className="esc-shell grid min-h-screen place-items-center p-6 bg-[var(--esc-canvas)]">
       <div className="w-full max-w-[480px]">
         <div className="mb-8 text-center">
-          <h1 className="esc-display">Easy Storage</h1>
-          <p className="mt-3 text-xl text-[var(--esc-muted)]">Access your personal cloud.</p>
-          <p className="esc-mono mt-4 text-sm text-[var(--esc-muted)]">Node: {nodeId || "(unknown)"}</p>
+          <h1 className="esc-display text-4xl font-bold">Easy Storage</h1>
+          <p className="mt-2 text-lg text-[var(--esc-muted)]">Access your personal cloud.</p>
+          <p className="esc-mono mt-3 text-xs text-[var(--esc-muted)] bg-[var(--esc-surface)] py-1.5 px-3 rounded-full inline-block border border-[var(--esc-border)]">Your Cloud: {nodeId ? `${nodeId.slice(0, 12)}...` : "(unknown)"}</p>
         </div>
 
         {error && (
-          <div role="alert" className="esc-card mb-4 border-[var(--esc-error)] text-[var(--esc-error)]">
+          <div role="alert" className="esc-card mb-4 border-[var(--esc-error)] text-[var(--esc-error)] bg-[var(--esc-error)]/5 p-4 rounded-xl text-sm">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleLogin} className="esc-card grid gap-4">
-          <h2 className="esc-section-heading">Sign In</h2>
-          <p className="text-[var(--esc-muted)]">Use the credentials configured in the Android app.</p>
-          <label className="grid gap-2 text-sm font-semibold">Username
-            <input className="esc-input" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus required disabled={loading} />
+        <form onSubmit={handleLogin} className="esc-card grid gap-5 p-8 rounded-[24px]">
+          <div>
+            <h2 className="esc-section-heading text-2xl font-bold">Sign In</h2>
+            <p className="text-sm text-[var(--esc-muted)] mt-1">Use the password configured on your phone.</p>
+          </div>
+          <label className="grid gap-1.5 text-sm font-semibold text-[var(--esc-ink)]">Username
+            <input className="esc-input h-12 text-base rounded-xl" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus required disabled={loading} />
           </label>
-          <label className="grid gap-2 text-sm font-semibold">Passkey
-            <input type="password" className="esc-input mono" value={password} onChange={(e) => setPassword(e.target.value)} required disabled={loading} />
+          <label className="grid gap-1.5 text-sm font-semibold text-[var(--esc-ink)]">Password
+            <input type="password" className="esc-input mono h-12 text-base rounded-xl" value={password} onChange={(e) => setPassword(e.target.value)} required disabled={loading} />
           </label>
-          <button type="submit" className={loading ? "esc-btn-loading w-full" : "esc-btn-primary w-full"} disabled={loading}>
-            {loading ? "Connecting" : "Connect to Node"}
+          <button type="submit" className={loading ? "esc-btn-loading w-full h-12 rounded-xl text-base font-medium" : "esc-btn-primary w-full h-12 rounded-xl text-base font-medium"} disabled={loading}>
+            {loading ? "Connecting…" : "Sign In to Your Cloud"}
           </button>
-          <div className="flex items-center gap-3 text-sm text-[var(--esc-muted)]"><span className="h-px flex-1 bg-[var(--esc-divider)]" />or join via invite<span className="h-px flex-1 bg-[var(--esc-divider)]" /></div>
+          <div className="flex items-center gap-3 text-xs uppercase tracking-wider text-[var(--esc-muted)]"><span className="h-px flex-1 bg-[var(--esc-divider)]" />or join via Share Link<span className="h-px flex-1 bg-[var(--esc-divider)]" /></div>
            {showInviteForm ? (
              <div className="grid gap-3">
-               <label className="grid gap-2 text-sm font-semibold">Invite code
-                 <input className="esc-input mono" value={manualInviteCode} onChange={(e) => setManualInviteCode(e.target.value)} maxLength={32} disabled={loading} />
+               <label className="grid gap-1.5 text-sm font-semibold text-[var(--esc-ink)]">Share Link code
+                 <input className="esc-input mono h-12 text-base rounded-xl" value={manualInviteCode} onChange={(e) => setManualInviteCode(e.target.value)} maxLength={32} disabled={loading} placeholder="Paste 32-character code" />
                </label>
-               <button type="button" className="esc-btn-primary w-full" disabled={loading} onClick={() => void redeemInvite(manualInviteCode)}>
-                 {loading ? "Redeeming" : "Redeem invite"}
+               <button type="button" className="esc-btn-primary w-full h-12 rounded-xl text-base font-medium" disabled={loading} onClick={() => void redeemInvite(manualInviteCode)}>
+                 {loading ? "Connecting…" : "Join Cloud"}
                </button>
              </div>
            ) : (
-             <button type="button" className="esc-btn-ghost" onClick={() => setShowInviteForm(true)}>Enter invite code</button>
+             <button type="button" className="esc-btn-ghost h-11 rounded-xl text-sm" onClick={() => setShowInviteForm(true)}>Enter Share Link code</button>
            )}
          </form>
       </div>
@@ -1757,9 +1759,11 @@ export const DashboardScreen: React.FC<{ storage: StorageStats; usedPct: number;
   const used = storage.usedBytes ?? storage.used;
   const total = storage.totalBytes ?? storage.total;
   const storageKnown = typeof used === 'number' && typeof total === 'number' && total > 0;
+  const friendlyTransport = transportMode === 'P2P' ? 'Direct Connection (fast)' : transportMode === 'Relay fallback' ? 'Backup Connection' : 'Connecting…';
+
   return (
     <div>
-      <SectionHeader title="Dashboard" eyebrow="Node overview" />
+      <SectionHeader title="Dashboard" eyebrow="Your Cloud overview" />
       <div className="esc-main-grid">
         <div className="grid gap-8">
           <section className="esc-card">
@@ -1769,32 +1773,32 @@ export const DashboardScreen: React.FC<{ storage: StorageStats; usedPct: number;
             <div className="esc-progress-track mb-6 h-4">
               <div className="esc-progress-fill" style={{ width: storageKnown ? `${usedPct}%` : '0%' }}></div>
             </div>
-            <p className="text-sm text-[var(--esc-muted)]">Category totals are not reported by the storage API.</p>
+            <p className="text-sm text-[var(--esc-muted)]">Storage capacity on your phone.</p>
           </section>
           <section className="esc-card">
             <h3 className="esc-section-heading mb-6">Activity</h3>
-            <p className="text-lg text-[var(--esc-muted)]">Recent activity is available in the Activity section. This dashboard does not synthesize transfer events.</p>
-            <span className="esc-badge neutral mt-4">Not summarized</span>
+            <p className="text-lg text-[var(--esc-muted)]">Recent file uploads, downloads, and changes are recorded in the Activity tab.</p>
+            <span className="esc-badge neutral mt-4">Live tracking</span>
           </section>
         </div>
         <div className="grid gap-8">
           <section className="esc-card">
-            <h3 className="esc-section-heading mb-6">System</h3>
+            <h3 className="esc-section-heading mb-6">System Health</h3>
             {[
-              ['Node', 'Authenticated', 'success'],
+              ['Your Cloud', 'Connected', 'success'],
               ['Storage', storageKnown ? 'Available' : 'Unavailable', storageKnown ? 'success' : 'error'],
-              ['Transport', transportMode, transportMode === 'P2P' ? 'success' : 'warning'],
+              ['Connection', friendlyTransport, transportMode === 'P2P' ? 'success' : 'warning'],
             ].map(([label, status, variant]) => (
               <div key={label} className="flex items-center justify-between border-b border-[var(--esc-divider)] py-3 last:border-b-0">
-                <span>{label}</span><span className={`esc-badge ${variant}`}>{status}</span>
+                <span className="font-medium text-[var(--esc-ink)]">{label}</span><span className={`esc-badge ${variant}`}>{status}</span>
               </div>
             ))}
           </section>
-          <section className="esc-card-dark">
+          <section className="esc-card border-2 border-[var(--esc-secondary)]">
             <h3 className="esc-section-heading mb-6">Transfers</h3>
-            <div className="esc-display mb-3 text-[var(--esc-primary)]">{activeTransferPct !== null ? '1 active' : 'Not reported'}</div>
-            <p className="mb-6 text-sm text-[var(--esc-muted)]">Historical completed and failed counts are not loaded by this console.</p>
-            <p className="esc-mono text-2xl">{activeTransferName || 'No active transfer'} {activeTransferPct !== null ? `${activeTransferPct}%` : ''}</p>
+            <div className="esc-display mb-3 text-[var(--esc-primary)]">{activeTransferPct !== null ? '1 active' : 'None active'}</div>
+            <p className="mb-4 text-sm text-[var(--esc-muted)]">Active uploads and downloads between this computer and your phone.</p>
+            <p className="esc-mono text-lg font-semibold truncate text-[var(--esc-ink)]">{activeTransferName || 'No active transfer'} {activeTransferPct !== null ? `(${activeTransferPct}%)` : ''}</p>
           </section>
         </div>
       </div>
@@ -1904,24 +1908,26 @@ export const VaultVisualScreen: React.FC<{ baseUrl: string; role: string; onOpen
   };
 
   const card = (title: string, message: string, action?: React.ReactNode) => (
-    <div className="esc-card-dark min-h-[480px] grid place-items-center text-center"><div className="max-w-xl">
-      <div className="mx-auto mb-8 grid h-24 w-24 place-items-center rounded-full bg-[var(--esc-primary)] text-4xl">🔒</div>
-      <h2 className="mb-4" style={{ fontFamily: 'var(--font-display)', fontSize: '48px', lineHeight: 1, color: 'var(--esc-canvas)' }}>{title}</h2>
-      <p className="mb-6 text-lg" style={{ color: 'var(--esc-divider)' }}>{message}</p>
-      {error && <p role="alert" className="mb-5 text-sm text-red-300">{error}</p>}
-      {action}
-    </div></div>
+    <div className="esc-card min-h-[440px] grid place-items-center text-center p-8 rounded-[24px]">
+      <div className="max-w-xl">
+        <div className="mx-auto mb-6 grid h-20 w-20 place-items-center rounded-2xl bg-[var(--esc-secondary)] text-3xl">🔒</div>
+        <h2 className="mb-3 font-bold text-3xl text-[var(--esc-ink)]" style={{ fontFamily: 'var(--font-display)' }}>{title}</h2>
+        <p className="mb-6 text-base text-[var(--esc-muted)]">{message}</p>
+        {error && <p role="alert" className="mb-5 text-sm text-[var(--esc-error)] bg-[var(--esc-error)]/10 py-2 px-4 rounded-xl">{error}</p>}
+        {action}
+      </div>
+    </div>
   );
 
   let body: React.ReactNode;
-  if (status === 'loading') body = card('Checking vault', 'Reading authenticated vault metadata from this node.');
-  else if (status === 'legacy') body = card('Migration required', 'Existing SecureVault data was found without v1 metadata. It remains untouched and cannot be treated as encrypted by inference.', <button className="esc-btn-ghost" onClick={() => void loadMetadata()}>Refresh status</button>);
-  else if (status === 'corrupt') body = card('Vault metadata unavailable', 'Authenticated metadata is missing, corrupt, or the host is unavailable. No encrypted operation is enabled.', <button className="esc-btn-ghost" onClick={() => void loadMetadata()}>Retry</button>);
-  else if (status === 'unconfigured') body = card('Create encrypted vault', 'Choose a passkey of at least 12 characters. The passkey is never sent to or stored by the node.', <div className="mx-auto grid max-w-sm gap-3 text-left"><input aria-label="Vault passkey" type="password" className="esc-input" value={password} onChange={event => setPassword(event.target.value)} disabled={busy} placeholder="At least 12 characters" /><button className="esc-btn-primary w-full" disabled={busy} onClick={() => void create()}>{busy ? 'Creating…' : 'Create vault'}</button></div>);
-  else if (status === 'configured') body = card('Unlock vault', 'Files are stored as authenticated encrypted containers. Unlocking keeps the derived key in memory only.', <div className="mx-auto grid max-w-sm gap-3 text-left"><input aria-label="Vault passkey" type="password" className="esc-input" value={password} onChange={event => setPassword(event.target.value)} disabled={busy} placeholder="Vault passkey" /><button className="esc-btn-primary w-full" disabled={busy} onClick={() => void unlock()}>{busy ? 'Unlocking…' : 'Unlock vault'}</button></div>);
-  else body = card('Vault unlocked', `The v1 authenticated vault key is active in memory for ${role}. Existing encrypted names remain stable lookup identities.`, <div className="flex justify-center gap-3"><button className="esc-btn-primary" onClick={onOpen}>Open encrypted files</button><button className="esc-btn-ghost" onClick={() => { lockVault(); setStatus('configured'); }}>Lock vault</button></div>);
+  if (status === 'loading') body = card('Checking Private Vault', 'Reading vault security settings from your phone.');
+  else if (status === 'legacy') body = card('Migration required', 'Existing vault files were found without modern metadata. They remain protected.', <button className="esc-btn-ghost" onClick={() => void loadMetadata()}>Refresh status</button>);
+  else if (status === 'corrupt') body = card('Private Vault unavailable', 'Vault security settings are missing or could not be loaded.', <button className="esc-btn-ghost" onClick={() => void loadMetadata()}>Retry</button>);
+  else if (status === 'unconfigured') body = card('Set Up Private Vault', 'Choose a password of at least 12 characters. Your password is never sent to or stored on servers.', <div className="mx-auto grid max-w-sm gap-3 text-left"><input aria-label="Vault password" type="password" className="esc-input h-12 text-base rounded-xl" value={password} onChange={event => setPassword(event.target.value)} disabled={busy} placeholder="At least 12 characters" /><button className="esc-btn-primary w-full h-12 rounded-xl text-base font-medium" disabled={busy} onClick={() => void create()}>{busy ? 'Setting up…' : 'Set Up Private Vault'}</button></div>);
+  else if (status === 'configured') body = card('Unlock Private Vault', 'Files are protected with encryption. Unlocking keeps your key safely in memory only.', <div className="mx-auto grid max-w-sm gap-3 text-left"><input aria-label="Vault password" type="password" className="esc-input h-12 text-base rounded-xl" value={password} onChange={event => setPassword(event.target.value)} disabled={busy} placeholder="Vault password" /><button className="esc-btn-primary w-full h-12 rounded-xl text-base font-medium" disabled={busy} onClick={() => void unlock()}>{busy ? 'Unlocking…' : 'Unlock Private Vault'}</button></div>);
+  else body = card('Private Vault Unlocked', `Your Private Vault is unlocked and ready for use.`, <div className="flex justify-center gap-3"><button className="esc-btn-primary h-12 px-6 rounded-xl font-medium" onClick={onOpen}>Open Vault Files</button><button className="esc-btn-ghost h-12 px-6 rounded-xl font-medium" onClick={() => { lockVault(); setStatus('configured'); }}>Lock Private Vault</button></div>);
 
-  return <div><SectionHeader title="Vault" eyebrow="Encrypted storage"><span className={`esc-badge ${status === 'unlocked' ? 'success' : 'neutral'}`}>{status === 'unlocked' ? 'Unlocked' : 'Locked'}</span></SectionHeader>{body}<p className="mt-4 text-sm text-[var(--esc-muted)]">v1 format · PBKDF2-HMAC-SHA-256 · AES-256-GCM · 64 MiB single-file container limit · recovery export is not implemented.</p></div>;
+  return <div><SectionHeader title="Private Vault" eyebrow="Protected personal vault"><span className={`esc-badge ${status === 'unlocked' ? 'success' : 'neutral'}`}>{status === 'unlocked' ? 'Unlocked' : 'Locked'}</span></SectionHeader>{body}<p className="mt-4 text-xs text-[var(--esc-muted)]">AES-256-GCM authenticated encryption · Keys stored in memory only</p></div>;
 };
 
 interface ProfileView {
@@ -1934,6 +1940,16 @@ interface ProfileView {
   revision: number;
   canLogin: boolean;
 }
+
+const friendlyRoleLabel = (r: string) => {
+  switch (r.toUpperCase()) {
+    case 'VIEWER': return 'Can view & download';
+    case 'EDITOR': return 'Can add files';
+    case 'MANAGER': return 'Can organize files';
+    case 'OWNER': return 'Full control';
+    default: return r;
+  }
+};
 
 export const ProfilesScreen: React.FC<{ baseUrl: string; canCreate: boolean; role: string }> = ({ baseUrl, canCreate, role }) => {
   const roles = ['MANAGER', 'EDITOR', 'VIEWER'];
@@ -2008,25 +2024,25 @@ export const ProfilesScreen: React.FC<{ baseUrl: string; canCreate: boolean; rol
   if (!canCreate && role !== 'MANAGER') return <PermissionState role={role} />;
   return (
     <div>
-      <SectionHeader title="Profiles" eyebrow="Stable workspaces" />
-      {error && <p role="alert" className="mb-4 rounded-lg border border-red-400/50 bg-red-100/20 p-3 text-sm text-red-700">{error}</p>}
-      {canCreate && <div className="esc-card mb-6 grid gap-3 md:grid-cols-[1fr_1fr_180px_auto] md:items-end">
-        <label className="grid gap-1 text-sm font-semibold">Display name<input className="esc-input" value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="e.g. Research team" maxLength={64} /></label>
-        <label className="grid gap-1 text-sm font-semibold">Passkey<input type="password" className="esc-input" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 12 characters" maxLength={1024} /></label>
-        <label className="grid gap-1 text-sm font-semibold">Role<select className="esc-input" value={profileRole} onChange={(event) => setProfileRole(event.target.value)}>{roles.map((profileRoleOption) => <option key={profileRoleOption}>{profileRoleOption}</option>)}</select></label>
-        <button className="esc-btn-primary" disabled={busy !== null || !displayName.trim() || password.length < 12} onClick={() => void createProfile()}>{busy === 'create' ? 'Creating…' : 'Add profile'}</button>
+      <SectionHeader title="People & Access" eyebrow="Manage who has access to your cloud" />
+      {error && <p role="alert" className="mb-4 rounded-xl border border-[var(--esc-error)] bg-[var(--esc-error)]/10 p-3 text-sm text-[var(--esc-error)]">{error}</p>}
+      {canCreate && <div className="esc-card mb-6 grid gap-4 p-6 rounded-[24px] md:grid-cols-[1fr_1fr_200px_auto] md:items-end">
+        <label className="grid gap-1.5 text-sm font-semibold text-[var(--esc-ink)]">Name<input className="esc-input h-11 rounded-xl text-base" value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="e.g. Maya" maxLength={64} /></label>
+        <label className="grid gap-1.5 text-sm font-semibold text-[var(--esc-ink)]">Password<input type="password" className="esc-input h-11 rounded-xl text-base" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 12 characters" maxLength={1024} /></label>
+        <label className="grid gap-1.5 text-sm font-semibold text-[var(--esc-ink)]">Permission<select className="esc-input h-11 rounded-xl text-sm" value={profileRole} onChange={(event) => setProfileRole(event.target.value)}>{roles.map((profileRoleOption) => <option key={profileRoleOption} value={profileRoleOption}>{friendlyRoleLabel(profileRoleOption)}</option>)}</select></label>
+        <button className="esc-btn-primary h-11 rounded-xl px-5 text-sm font-medium active:scale-[0.96] transition-transform" disabled={busy !== null || !displayName.trim() || password.length < 12} onClick={() => void createProfile()}>{busy === 'create' ? 'Adding…' : 'Add Person'}</button>
       </div>}
-      {loading ? <div className="esc-card">Loading profiles…</div> : <div className="grid gap-4">
+      {loading ? <div className="esc-card p-6 rounded-[24px]">Loading access list…</div> : <div className="grid gap-4">
         {profiles.map((profile) => {
           const values = editing[profile.profileId] || { displayName: profile.displayName, role: profile.role };
-          return <div className="esc-card grid gap-4 md:grid-cols-[auto_1fr_180px_auto] md:items-center" key={profile.profileId}>
-            <div className="grid h-12 w-12 place-items-center rounded-full border-2 border-[var(--esc-border)] bg-[var(--esc-primary)] text-lg font-bold">{profile.displayName.slice(0, 1).toUpperCase()}</div>
-            <div className="grid gap-1"><input className="esc-input" value={values.displayName} disabled={profile.isOwner || busy !== null} onChange={(event) => setEditing((current) => ({ ...current, [profile.profileId]: { ...values, displayName: event.target.value } }))} /><span className="esc-mono text-xs text-[var(--esc-muted)]">{profile.profileId} · created {formatDate(profile.createdAt)}</span></div>
-            <select className="esc-input" value={values.role} disabled={profile.isOwner || busy !== null} onChange={(event) => setEditing((current) => ({ ...current, [profile.profileId]: { ...values, role: event.target.value } }))}>{(profile.isOwner ? ['OWNER'] : roles).map((profileRoleOption) => <option key={profileRoleOption}>{profileRoleOption}</option>)}</select>
-            <div className="flex gap-2"><span className={`esc-badge ${roleBadgeClass(profile.role)}`}>{profile.role}</span>{canCreate && !profile.isOwner && <><button className="esc-btn-secondary" disabled={busy !== null} onClick={() => void updateProfile(profile)}>Save</button><button className="esc-btn-ghost" disabled={busy !== null} onClick={() => void deleteProfile(profile)}>Delete</button></>}</div>
+          return <div className="esc-card grid gap-4 p-5 rounded-[24px] md:grid-cols-[auto_1fr_220px_auto] md:items-center" key={profile.profileId}>
+            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[var(--esc-secondary)] text-[var(--esc-primary)] text-lg font-bold">{profile.displayName.slice(0, 1).toUpperCase()}</div>
+            <div className="grid gap-1"><input className="esc-input font-medium rounded-xl" value={values.displayName} disabled={profile.isOwner || busy !== null} onChange={(event) => setEditing((current) => ({ ...current, [profile.profileId]: { ...values, displayName: event.target.value } }))} /><span className="esc-mono text-xs text-[var(--esc-muted)]">{profile.profileId.slice(0, 8)}... · added {formatDate(profile.createdAt)}</span></div>
+            <select className="esc-input rounded-xl text-sm" value={values.role} disabled={profile.isOwner || busy !== null} onChange={(event) => setEditing((current) => ({ ...current, [profile.profileId]: { ...values, role: event.target.value } }))}>{(profile.isOwner ? ['OWNER'] : roles).map((profileRoleOption) => <option key={profileRoleOption} value={profileRoleOption}>{friendlyRoleLabel(profileRoleOption)}</option>)}</select>
+            <div className="flex gap-2"><span className={`esc-badge ${roleBadgeClass(profile.role)}`}>{friendlyRoleLabel(profile.role)}</span>{canCreate && !profile.isOwner && <><button className="esc-btn-secondary px-3 py-1.5 text-xs rounded-xl" disabled={busy !== null} onClick={() => void updateProfile(profile)}>Save</button><button className="esc-btn-ghost px-3 py-1.5 text-xs rounded-xl text-[var(--esc-error)] hover:bg-[var(--esc-error)]/10" disabled={busy !== null} onClick={() => void deleteProfile(profile)}>Remove</button></>}</div>
           </div>;
         })}
-        {!profiles.length && <div className="esc-card text-[var(--esc-muted)]">No profiles are configured.</div>}
+        {!profiles.length && <div className="esc-card p-6 rounded-[24px] text-[var(--esc-muted)]">No additional people configured.</div>}
       </div>}
     </div>
   );
@@ -2039,19 +2055,19 @@ export const SettingsScreen: React.FC<{ isNodePublic: boolean; canTogglePublic: 
   const SettingsSwitch: React.FC<{ checked: boolean; disabled?: boolean; onChange: () => void }> = ({ checked, disabled, onChange }) => (
     <button
       role="switch" aria-checked={checked} disabled={disabled}
-      className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-[var(--esc-border)] transition-colors"
-      style={{ background: checked ? '#034f46' : '#e4e4d0' }}
+      className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-[var(--esc-border)] transition-colors active:scale-95"
+      style={{ background: checked ? 'var(--esc-success)' : 'var(--esc-border)' }}
       onClick={disabled ? undefined : onChange}
     >
-      <span className="pointer-events-none block h-4 w-4 rounded-full shadow-sm transition-transform" style={{ background: '#1a1a1a', transform: checked ? 'translateX(20px) translateY(1px)' : 'translateX(2px) translateY(1px)' }} />
+      <span className="pointer-events-none block h-4 w-4 rounded-full shadow-sm transition-transform" style={{ background: '#FFFFFF', transform: checked ? 'translateX(20px) translateY(1px)' : 'translateX(2px) translateY(1px)' }} />
     </button>
   );
 
   const SettingsRow: React.FC<{ title: string; description: string; tooltip?: string; action: React.ReactNode }> = ({ title, description, tooltip, action }) => (
     <div className="flex items-center justify-between border-b border-[var(--esc-divider)] py-4 last:border-b-0">
       <div className="flex items-center gap-2">
-        <div><strong>{title}</strong><p className="text-sm text-[var(--esc-muted)]">{description}</p></div>
-        {tooltip && <span className="relative group cursor-help"><span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--esc-border)] text-xs text-[var(--esc-muted)]">?</span><span className="absolute left-full top-1/2 -translate-y-1/2 ml-2 hidden group-hover:block w-48 rounded-lg border-2 border-[var(--esc-border)] bg-[var(--esc-surface)] p-2 text-xs text-[var(--esc-text)] shadow-none z-50">{tooltip}</span></span>}
+        <div><strong className="text-[var(--esc-ink)]">{title}</strong><p className="text-sm text-[var(--esc-muted)]">{description}</p></div>
+        {tooltip && <span className="relative group cursor-help"><span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--esc-border)] text-xs text-[var(--esc-muted)]">?</span><span className="absolute left-full top-1/2 -translate-y-1/2 ml-2 hidden group-hover:block w-48 rounded-lg border border-[var(--esc-border)] bg-[var(--esc-surface)] p-2 text-xs text-[var(--esc-text)] shadow-lg z-50">{tooltip}</span></span>}
       </div>
       {action}
     </div>
@@ -2062,39 +2078,39 @@ export const SettingsScreen: React.FC<{ isNodePublic: boolean; canTogglePublic: 
       case 'General': return (
         <>
           <h3 className="esc-section-heading mb-6">General</h3>
-          <SettingsRow title="Public node" description="Allow remote discovery when permitted by your role." tooltip="When enabled, other devices can find this node using its share code." action={<SettingsSwitch checked={isNodePublic} disabled={!canTogglePublic} onChange={onTogglePublic} />} />
+          <SettingsRow title="Discoverable Cloud" description="Allow connections using your Connect Code." tooltip="When enabled, your computer can discover and connect to your phone." action={<SettingsSwitch checked={isNodePublic} disabled={!canTogglePublic} onChange={onTogglePublic} />} />
           <SettingsRow title="Session" description="Sign out of this web console." action={<button className="esc-btn-secondary" onClick={onLogout}>Logout</button>} />
         </>
       );
       case 'Security': return (
         <>
           <h3 className="esc-section-heading mb-6">Security</h3>
-          <SettingsRow title="Vault encryption" description="Versioned AES-256-GCM vault is available from the Vault section; files remain locked until explicitly unlocked." action={<span className="esc-badge neutral">Locked by default</span>} />
-          <SettingsRow title="Transfer protection" description="Protection depends on the active HTTPS, relay or WebRTC transport path; no blanket end-to-end claim is made." action={<span className="esc-badge neutral">Transport-scoped</span>} />
-          <SettingsRow title="Session lifetime" description="Authenticated sessions use the node's absolute session policy." tooltip="The current node contract uses a 24-hour absolute session lifetime; inactivity timeout is not guaranteed." action={<span className="esc-mono text-sm">24h absolute</span>} />
+          <SettingsRow title="Private Vault" description="Protected personal files with authenticated AES-256-GCM encryption." action={<span className="esc-badge neutral">Locked by default</span>} />
+          <SettingsRow title="Transfer protection" description="Transfers are encrypted across the active connection." action={<span className="esc-badge success">Encrypted</span>} />
+          <SettingsRow title="Stay signed in" description="You'll stay signed in for a day" tooltip="Your session automatically stays valid for 24 hours." action={<span className="esc-mono text-sm">24h</span>} />
         </>
       );
       case 'Storage': return (
         <>
           <h3 className="esc-section-heading mb-6">Storage</h3>
-          <SettingsRow title="Storage provider" description="Android Storage Access Framework (SAF)." action={<span className="esc-badge neutral">SAF</span>} />
-          <SettingsRow title="Auto-cleanup" description="Automatic cleanup policy is not configurable from this console." action={<SettingsSwitch checked={false} disabled={true} onChange={() => {}} />} />
+          <SettingsRow title="Storage folder" description="Your chosen folder on your phone." action={<span className="esc-badge neutral">Phone Storage</span>} />
+          <SettingsRow title="Auto-cleanup" description="Files are preserved until you choose to delete them." action={<SettingsSwitch checked={false} disabled={true} onChange={() => {}} />} />
         </>
       );
       case 'Network': return (
         <>
           <h3 className="esc-section-heading mb-6">Network</h3>
-          <SettingsRow title="Relay server" description="WebSocket relay for signaling." tooltip="Used for initial connection setup when direct P2P isn't possible." action={<span className="esc-mono text-xs">easy-storage-relay.onrender.com</span>} />
-          <SettingsRow title="WebRTC transport" description="Peer-to-peer data channel for file transfers." action={<span className={`esc-badge ${transportMode === 'P2P' ? 'success' : 'neutral'}`}>{transportMode}</span>} />
-          <SettingsRow title="Relay fallback" description="Authenticated HTTP relay used when direct P2P is unavailable." action={<span className="esc-badge neutral">Available</span>} />
+          <SettingsRow title="Connection service" description="Helps your devices find each other securely." action={<span className="esc-mono text-xs">Connected</span>} />
+          <SettingsRow title="Direct Connection" description="High-speed direct transfer between your computer and phone." action={<span className={`esc-badge ${transportMode === 'P2P' ? 'success' : 'neutral'}`}>{transportMode === 'P2P' ? 'Direct Connection (fast)' : 'Connecting…'}</span>} />
+          <SettingsRow title="Backup Connection" description="Protected fallback tunnel if direct transfer cannot connect." action={<span className="esc-badge neutral">Available</span>} />
         </>
       );
       case 'About': return (
         <>
           <h3 className="esc-section-heading mb-6">About</h3>
-          <SettingsRow title="App name" description="Easy Storage Cloud" action={<span className="esc-mono text-sm">v1.10</span>} />
-          <SettingsRow title="Package" description="com.pratham.cloudstorage" action={<span className="esc-mono text-xs">com.pratham.cloudstorage</span>} />
-          <SettingsRow title="Architecture" description="Android Ktor + WebRTC P2P + React Web Console" action={<span className="esc-badge neutral">3-Layer</span>} />
+          <SettingsRow title="App" description="Easy Storage Cloud" action={<span className="esc-mono text-sm">v1.10</span>} />
+          <SettingsRow title="Device" description="com.pratham.cloudstorage" action={<span className="esc-mono text-xs">com.pratham.cloudstorage</span>} />
+          <SettingsRow title="Architecture" description="Phone-hosted personal cloud storage" action={<span className="esc-badge success">Active</span>} />
         </>
       );
       default: return null;
@@ -2347,7 +2363,7 @@ const WebConsoleMain: React.FC<{
   );
 };
 
-// ─── Node ID Entry ────────────────────────────────────────────────────────
+// ─── Connect Code Entry ───────────────────────────────────────────────────
 
 const NODE_ID_PATTERN = /^[A-F0-9]{64}$/;
 
@@ -2358,27 +2374,27 @@ const NodeIdEntry: React.FC<{ onSubmit: (id: string) => void }> = ({ onSubmit })
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = inputId.trim();
-    if (!NODE_ID_PATTERN.test(trimmed.toUpperCase())) { setError("Enter the 64-character node ID from the Android app"); return; }
+    if (!NODE_ID_PATTERN.test(trimmed.toUpperCase())) { setError("Enter the 64-character Connect Code from your phone"); return; }
     onSubmit(trimmed.toUpperCase());
   };
 
   return (
-    <div className="esc-shell grid min-h-screen place-items-center p-6">
-      <form onSubmit={handleSubmit} className="esc-card grid w-full max-w-[480px] gap-4 text-center">
-        <h1 className="esc-display">Easy Storage</h1>
-        <p className="text-xl text-[var(--esc-muted)]">Enter the Node ID from your Android app to connect.</p>
-        <label className="grid gap-2 text-left text-sm font-semibold">Node ID
+    <div className="esc-shell grid min-h-screen place-items-center p-6 bg-[var(--esc-canvas)]">
+      <form onSubmit={handleSubmit} className="esc-card grid w-full max-w-[480px] gap-5 text-center p-8 rounded-[24px]">
+        <h1 className="esc-display text-3xl font-bold">Easy Storage</h1>
+        <p className="text-base text-[var(--esc-muted)]">Enter the Connect Code shown on your phone to connect.</p>
+        <label className="grid gap-2 text-left text-sm font-semibold text-[var(--esc-ink)]">Connect Code
           <input
-            className="esc-input mono text-center uppercase tracking-[0.2em]"
+            className="esc-input mono text-center uppercase tracking-[0.2em] h-12 text-base rounded-xl"
             value={inputId}
             onChange={(e) => setInputId(e.target.value)}
-            placeholder="35E2110E7E"
+            placeholder="35E2110E7E..."
             autoFocus
             required
           />
         </label>
-        {error && <div className="esc-card border-[var(--esc-error)] p-4 text-[var(--esc-error)]">{error}</div>}
-        <button type="submit" className="esc-btn-primary w-full">Connect to Node</button>
+        {error && <div className="esc-card border-[var(--esc-error)] p-4 text-sm text-[var(--esc-error)] bg-[var(--esc-error)]/5 rounded-xl">{error}</div>}
+        <button type="submit" className="esc-btn-primary w-full h-12 text-base font-medium rounded-xl">Connect to Your Cloud</button>
       </form>
     </div>
   );

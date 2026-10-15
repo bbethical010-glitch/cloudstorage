@@ -47,14 +47,14 @@ export function SideNav({
   const navItems = allNavItems.filter(item => !item.roles || item.roles.includes(userRole.toUpperCase()));
 
   return (
-    <div className="glass-panel flex flex-col h-full overflow-hidden border-r border-[var(--color-glass-border)] bg-[var(--color-glass)] backdrop-blur-md">
+    <div className="flex flex-col h-full overflow-hidden border-r border-border bg-surface font-body shadow-sm">
       {/* Header */}
-      <div className="flex items-center justify-between p-6">
-        <h2 className="text-xs font-bold tracking-widest text-muted-foreground uppercase">
-          The Vault
+      <div className="flex items-center justify-between p-6 border-b border-border">
+        <h2 className="text-xs font-bold tracking-wider text-muted-foreground uppercase font-display">
+          Your Cloud
         </h2>
         <button 
-          className="md:hidden text-muted-foreground hover:text-foreground"
+          className="md:hidden text-muted-foreground hover:text-foreground p-1"
           onClick={() => setIsMobileMenuOpen(false)}
         >
           <X className="w-5 h-5" />
@@ -62,7 +62,7 @@ export function SideNav({
       </div>
 
       {/* Upload Actions */}
-      <div className="px-4 pb-6 space-y-2">
+      <div className="p-4 space-y-2 border-b border-border">
         {userRole !== 'VIEWER' && (
           <>
             <label className={`w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-md text-sm font-medium transition-all ${
@@ -129,32 +129,32 @@ export function SideNav({
       </div>
 
       {/* Storage Status */}
-      <div className="p-4 mt-auto border-t border-[var(--color-glass-border)]">
-        <h3 className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-3">Storage Health</h3>
-        <div className="bg-surface/50 rounded-lg p-3 border border-border">
+      <div className="p-4 mt-auto border-t border-border">
+        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Storage Space</h3>
+        <div className="bg-canvas rounded-xl p-3 border border-border">
           <div className="flex justify-between items-center mb-1 text-sm">
-            <span className="font-medium text-foreground">
-              {driveStatus === "error" ? "Error" : driveStatus === "loading" ? "Analyzing..." : "Capacity"}
+            <span className="font-semibold text-foreground">
+              {driveStatus === "error" ? "Error" : driveStatus === "loading" ? "Calculating…" : "Storage Used"}
             </span>
-            <span className="text-muted-foreground text-xs">
+            <span className="text-muted-foreground text-xs font-medium">
               {storageStats.total > 0 ? `${Math.round((storageStats.used / storageStats.total) * 100)}%` : "--"}
             </span>
           </div>
           
-          <div className="h-2 bg-muted rounded-full overflow-hidden my-2">
+          <div className="h-2 bg-border-light rounded-full overflow-hidden my-2">
             <div 
-              className="h-full rounded-full transition-all duration-500 ease-out bg-accent"
-              style={{ width: `${storageStats.total > 0 ? (storageStats.used / storageStats.total) * 100 : 0}%` }} 
+              className="h-full rounded-full transition-all duration-500 ease-out bg-primary"
+              style={{ width: `${storageStats.total > 0 ? Math.min(100, (storageStats.used / storageStats.total) * 100) : 0}%` }} 
             />
           </div>
           
-          <div className="flex justify-between items-center text-[10px] text-muted-foreground">
-            <span>{storageStats.total > 0 ? `${formatSize(storageStats.used)} used` : "Waiting..."}</span>
+          <div className="flex justify-between items-center text-xs text-muted-foreground">
+            <span>{storageStats.total > 0 ? `${formatSize(storageStats.used)} used` : "Calculating…"}</span>
             <span>{storageStats.total > 0 ? `${formatSize(storageStats.total)} total` : "—"}</span>
           </div>
           
           {driveStatus === "error" && (
-            <p className="text-[10px] text-destructive mt-2">{driveHealthError}</p>
+            <p className="text-xs text-destructive mt-2">{driveHealthError}</p>
           )}
         </div>
       </div>

@@ -228,60 +228,199 @@ export const ShareLandingPage: React.FC<{ baseUrl?: string }> = ({ baseUrl: supp
     } finally { if (identityRef.current === requestIdentity) setBusy(false); }
   };
 
-  if (loading) return <main className="min-h-dvh flex items-center justify-center" aria-busy="true"><p>Accessing shared files…</p></main>;
-  if (locked) return <main className="min-h-dvh flex items-center justify-center p-6">
-    <Card className="max-w-md w-full p-8"><h1 className="text-2xl font-bold mb-4">Password required</h1>
-      <p className="mb-4">Enter the password provided by the sender. Access lasts up to 15 minutes.</p>
-      {error && <p role="alert" className="mb-4">{error}</p>}
-      <form onSubmit={unlock}><label htmlFor="share-password">Share password</label>
-        <input id="share-password" type="password" autoComplete="off" maxLength={1024} value={password}
-          onChange={event => setPassword(event.target.value)} className="block w-full border rounded p-2 my-3" />
-        <Button type="submit" disabled={busy}>{busy ? 'Unlocking…' : 'Unlock share'}</Button>
-      </form>
-    </Card>
-  </main>;
-  if (!shareData) return <main className="min-h-dvh flex items-center justify-center p-6">
-    <Card className="max-w-md w-full p-8"><h1 className="text-2xl font-bold mb-4">Link unavailable</h1>
-      <p role="alert" className="mb-6">{error || 'This share could not be loaded.'}</p>
-      <Button variant="outline" onClick={() => void fetchShareData()}><RefreshCw className="w-4 h-4 mr-2" />Try again</Button>
-    </Card>
-  </main>;
+  if (loading) {
+    return (
+      <main className="min-h-dvh bg-background flex flex-col items-center justify-center p-6 text-foreground font-body" aria-busy="true">
+        <div className="w-14 h-14 bg-ice-blue rounded-2xl flex items-center justify-center mb-4 border border-ice-blue-dark animate-pulse">
+          <Cloud className="w-7 h-7 text-primary" />
+        </div>
+        <p className="text-base font-medium text-foreground">Loading shared files…</p>
+      </main>
+    );
+  }
+
+  if (locked) {
+    return (
+      <main className="min-h-dvh bg-background flex items-center justify-center p-6 text-foreground font-body">
+        <Card className="max-w-md w-full p-8 bg-surface border-border shadow-md rounded-[24px]">
+          <div className="w-14 h-14 bg-ice-blue rounded-2xl flex items-center justify-center mb-5 border border-ice-blue-dark">
+            <Cloud className="w-7 h-7 text-primary" />
+          </div>
+          <h1 className="text-2xl font-bold mb-2 font-display text-foreground">Password Required</h1>
+          <p className="text-sm text-muted-foreground mb-6 font-body">
+            This shared link is protected. Enter the password given by the sender.
+          </p>
+          {error && <p role="alert" className="text-sm font-medium text-destructive mb-4">{error}</p>}
+          <form onSubmit={unlock} className="space-y-4">
+            <div>
+              <label htmlFor="share-password" className="block text-sm font-medium mb-1.5 text-foreground">Password</label>
+              <input 
+                id="share-password" 
+                type="password" 
+                autoComplete="off" 
+                maxLength={1024} 
+                value={password}
+                onChange={event => setPassword(event.target.value)} 
+                className="w-full h-12 bg-surface border border-border rounded-xl px-4 text-base focus:outline-none focus:ring-2 focus:ring-primary text-foreground" 
+                placeholder="Enter password"
+              />
+            </div>
+            <Button 
+              type="submit" 
+              disabled={busy} 
+              className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl active:scale-[0.96] transition-transform"
+            >
+              {busy ? 'Unlocking…' : 'Unlock Files'}
+            </Button>
+          </form>
+        </Card>
+      </main>
+    );
+  }
+
+  if (!shareData) {
+    return (
+      <main className="min-h-dvh bg-background flex items-center justify-center p-6 text-foreground font-body">
+        <Card className="max-w-md w-full p-8 bg-surface border-border shadow-md rounded-[24px] text-center">
+          <div className="w-14 h-14 bg-ice-blue rounded-2xl flex items-center justify-center mb-5 mx-auto border border-ice-blue-dark">
+            <Cloud className="w-7 h-7 text-primary" />
+          </div>
+          <h1 className="text-2xl font-bold mb-2 font-display text-foreground">Link Unavailable</h1>
+          <p role="alert" className="text-sm text-muted-foreground mb-6 font-body">
+            {error || 'This link has expired or is no longer available.'}
+          </p>
+          <Button 
+            variant="outline" 
+            onClick={() => void fetchShareData()} 
+            className="w-full h-12 border-border text-foreground font-medium rounded-xl hover:bg-ice-blue/40"
+          >
+            <RefreshCw className="w-4 h-4 mr-2" />Try Again
+          </Button>
+        </Card>
+      </main>
+    );
+  }
 
   const downloadUrl = (path: string) => url('download', { path,
     ...(grant && grant.expiresAt > Date.now() ? { shareAccess: grant.accessToken } : {}) });
-  return <div className="min-h-dvh bg-background text-foreground">
-    <header className="border-b p-5 flex items-center gap-3"><Cloud aria-hidden="true" /><h1 className="text-lg font-bold">Easy Storage Share</h1></header>
-    <main className="max-w-5xl mx-auto p-6">
-      <section className="mb-6 flex flex-wrap justify-between gap-4">
-        <div><h2 className="text-2xl font-bold">Shared {shareData.isDirectory ? 'folder' : 'file'}</h2>
-          <p className="text-muted-foreground">{shareData.path || '/'} · {shareData.permission === 'READ_WRITE' ? 'Read & upload' : 'Read only'}</p>
-          {shareData.isDirectory && <p className="text-sm mt-2">Download the complete shared folder as a verified ZIP archive.</p>}
-        </div>
-        <Button variant="outline" disabled={busy} onClick={() => void fetchShareData(currentPath.current)} aria-label="Refresh shared files"><RefreshCw className="w-4 h-4 mr-2" />Refresh</Button>
-      </section>
-      {rootPath.current !== shareData.path && <Button variant="outline" onClick={() => void fetchShareData(rootPath.current!)} className="mb-4">Back to shared root</Button>}
-      {error && <p role="alert" className="mb-4">{error}</p>}
-      {uploadStatus && <p role="status" className="mb-4">{uploadStatus}</p>}
-      {shareData.permission === 'READ_WRITE' && shareData.isDirectory && <div className="mb-6">
-        <label htmlFor="share-upload">Upload file</label><input id="share-upload" type="file" disabled={busy} onChange={upload} className="block my-2" />
-        <p className="text-sm text-muted-foreground">Single file, up to 25 MiB. Existing files cannot be overwritten.</p>
-      </div>}
-      {shareData.isDirectory && <a href={url('download-archive', {
-        ...(grant && grant.expiresAt > Date.now() ? { shareAccess: grant.accessToken } : {}),
-        path: shareData.path,
-      })} download referrerPolicy="no-referrer" className="inline-flex items-center gap-2 underline mb-4" aria-label="Download All">
-        <Download className="w-4 h-4" aria-hidden="true" />Download All
-      </a>}
-      <ul className="border rounded-xl divide-y">
-        {shareData.items.map(item => <li key={item.path} className="flex items-center justify-between gap-4 p-4">
-          <div className="flex items-center gap-3 min-w-0">{item.isDirectory ? <Folder aria-hidden="true" /> : <FileIcon aria-hidden="true" />}
-            <span className="truncate">{item.name}</span><span className="text-sm text-muted-foreground">{item.isDirectory ? 'Folder' : `${item.size.toLocaleString()} bytes`}</span>
+
+  return (
+    <div className="min-h-dvh bg-background text-foreground font-body flex flex-col">
+      <header className="bg-surface border-b border-border px-6 py-4 flex items-center justify-between sticky top-0 z-10">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 bg-ice-blue rounded-xl flex items-center justify-center border border-ice-blue-dark">
+            <Cloud className="w-5 h-5 text-primary" />
           </div>
-          {item.isDirectory ? <Button variant="outline" disabled={busy} aria-label={`Open ${item.name}`} onClick={() => void fetchShareData(item.path)}>Open</Button>
-            : <a href={downloadUrl(item.path)} download={item.name} referrerPolicy="no-referrer" aria-label={`Download ${item.name}`} className="inline-flex items-center gap-2 underline"><Download className="w-4 h-4" aria-hidden="true" />Download</a>}
-        </li>)}
-        {shareData.items.length === 0 && <li className="p-8 text-muted-foreground">This shared folder is empty.</li>}
-      </ul>
-    </main>
-  </div>;
+          <span className="font-display font-bold text-lg text-foreground">Easy Storage Cloud</span>
+        </div>
+        <Button 
+          variant="outline" 
+          disabled={busy} 
+          onClick={() => void fetchShareData(currentPath.current)} 
+          aria-label="Refresh shared files"
+          className="h-10 px-4 border-border rounded-xl text-sm font-medium hover:bg-ice-blue/30"
+        >
+          <RefreshCw className="w-4 h-4 mr-2" />Refresh
+        </Button>
+      </header>
+
+      <main className="max-w-4xl w-full mx-auto p-6 flex-1 flex flex-col gap-6">
+        <section className="bg-surface border border-border rounded-[24px] p-6 shadow-sm flex flex-wrap justify-between items-center gap-4">
+          <div>
+            <h2 className="text-2xl font-bold font-display text-foreground">
+              Shared {shareData.isDirectory ? 'Folder' : 'File'}
+            </h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              {shareData.path || '/'} · {shareData.permission === 'READ_WRITE' ? 'Can view & add files' : 'Can view & download'}
+            </p>
+          </div>
+          {shareData.isDirectory && (
+            <a 
+              href={url('download-archive', {
+                ...(grant && grant.expiresAt > Date.now() ? { shareAccess: grant.accessToken } : {}),
+                path: shareData.path,
+              })} 
+              download 
+              referrerPolicy="no-referrer" 
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-sm font-semibold active:scale-[0.96] transition-transform" 
+              aria-label="Download All Files"
+            >
+              <Download className="w-4 h-4" aria-hidden="true" />Download All
+            </a>
+          )}
+        </section>
+
+        {rootPath.current !== shareData.path && (
+          <Button 
+            variant="outline" 
+            onClick={() => void fetchShareData(rootPath.current!)} 
+            className="self-start rounded-xl border-border"
+          >
+            ← Back to main folder
+          </Button>
+        )}
+
+        {error && <p role="alert" className="p-4 rounded-xl bg-destructive/10 text-destructive text-sm font-medium">{error}</p>}
+        {uploadStatus && <p role="status" className="p-4 rounded-xl bg-success/10 text-success text-sm font-medium">{uploadStatus}</p>}
+
+        {shareData.permission === 'READ_WRITE' && shareData.isDirectory && (
+          <div className="bg-surface border border-border rounded-[20px] p-5">
+            <label htmlFor="share-upload" className="block text-sm font-semibold text-foreground mb-1">Add a file</label>
+            <input 
+              id="share-upload" 
+              type="file" 
+              disabled={busy} 
+              onChange={upload} 
+              className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-ice-blue file:text-primary hover:file:bg-ice-blue/80 cursor-pointer" 
+            />
+            <p className="text-xs text-muted-foreground mt-2">Up to 25 MiB. Existing files cannot be replaced.</p>
+          </div>
+        )}
+
+        <div className="bg-surface border border-border rounded-[24px] overflow-hidden shadow-sm">
+          <ul className="divide-y divide-border">
+            {shareData.items.map(item => (
+              <li key={item.path} className="flex items-center justify-between gap-4 p-4 hover:bg-ice-blue/15 transition-colors">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-ice-blue flex items-center justify-center text-primary flex-shrink-0">
+                    {item.isDirectory ? <Folder className="w-5 h-5" aria-hidden="true" /> : <FileIcon className="w-5 h-5" aria-hidden="true" />}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-base font-medium text-foreground">{item.name}</p>
+                    <p className="text-xs text-muted-foreground">{item.isDirectory ? 'Folder' : `${item.size.toLocaleString()} bytes`}</p>
+                  </div>
+                </div>
+                {item.isDirectory ? (
+                  <Button 
+                    variant="outline" 
+                    disabled={busy} 
+                    aria-label={`Open ${item.name}`} 
+                    onClick={() => void fetchShareData(item.path)}
+                    className="rounded-xl border-border h-9 px-4 text-sm font-medium"
+                  >
+                    Open
+                  </Button>
+                ) : (
+                  <a 
+                    href={downloadUrl(item.path)} 
+                    download={item.name} 
+                    referrerPolicy="no-referrer" 
+                    aria-label={`Download ${item.name}`} 
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-ice-blue text-primary rounded-xl text-sm font-medium hover:bg-ice-blue/80 active:scale-[0.96] transition-transform"
+                  >
+                    <Download className="w-4 h-4" aria-hidden="true" />Download
+                  </a>
+                )}
+              </li>
+            ))}
+            {shareData.items.length === 0 && (
+              <li className="p-12 text-center text-muted-foreground text-sm">
+                This shared folder is empty.
+              </li>
+            )}
+          </ul>
+        </div>
+      </main>
+    </div>
+  );
 };
