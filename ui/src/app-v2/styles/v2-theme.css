@@ -1,4 +1,59 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap');
+@import "tailwindcss";
 @import '../../styles/new-design-tokens.css';
+
+@theme {
+  --color-primary: #1a1a1a;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #ffcc00;
+  --color-on-primary-container: #1a1a1a;
+  --color-primary-fixed: #ffcc00;
+  --color-primary-fixed-dim: #e6b800;
+
+  --color-secondary: #e63b2e;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #ffdad6;
+  --color-on-secondary-container: #1a1a1a;
+  --color-secondary-fixed: #ffdad6;
+  --color-secondary-fixed-dim: #ffb3ab;
+
+  --color-tertiary: #0055ff;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #d6e3ff;
+  --color-on-tertiary-container: #1a1a1a;
+  --color-tertiary-fixed: #d6e3ff;
+  --color-tertiary-fixed-dim: #a8c6ff;
+
+  --color-background: #f5f0e8;
+  --color-on-background: #1a1a1a;
+  --color-surface: #f5f0e8;
+  --color-on-surface: #1a1a1a;
+  --color-on-surface-variant: #4a4a4a;
+
+  --color-surface-bright: #faf7f2;
+  --color-surface-dim: #d6d1c9;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f2ede5;
+  --color-surface-container: #eee9e0;
+  --color-surface-container-high: #e8e3da;
+  --color-surface-container-highest: #e2ddd4;
+
+  --color-outline: #1a1a1a;
+  --color-outline-variant: #d0cbc3;
+
+  --color-error: #cc0000;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+
+  --color-success: #28a745;
+  --color-warning: #f59e0b;
+  --color-info: #0055ff;
+
+  --font-headline: "Space Grotesk", sans-serif;
+  --font-display: "Space Grotesk", sans-serif;
+  --font-body: "Inter", sans-serif;
+}
 
 /* ==========================================================================
    Enablit Neo-Bauhaus Custom Utility Classes & Keyframes

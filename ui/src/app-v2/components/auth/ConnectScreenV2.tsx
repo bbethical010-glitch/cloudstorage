@@ -7,6 +7,109 @@ export interface ConnectScreenV2Props {
   storageInfo?: string;
 }
 
+interface AppIconProps {
+  name: string;
+  className?: string;
+}
+
+const AppIcon: React.FC<AppIconProps> = ({ name, className = 'w-5 h-5' }) => {
+  switch (name) {
+    case 'smartphone':
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14zm-5-1c.55 0 1-.45 1-1s-.45-1-1-1-1 .45-1 1 .45 1 1 1z" />
+        </svg>
+      );
+    case 'phonelink_ring':
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M20.1 7.7l-1 1c1.8 1.8 1.8 4.6 0 6.5l1 1c2.3-2.3 2.3-6.1 0-8.5zM18 9.8l-1 1c.7.7.7 1.8 0 2.5l1 1c1.2-1.2 1.2-3.2 0-4.5zM14 1H4c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm0 18H4V5h10v14zm-5-1c.55 0 1-.45 1-1s-.45-1-1-1-1 .45-1 1 .45 1 1 1z" />
+        </svg>
+      );
+    case 'pin':
+    case 'dialpad':
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 19c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zM6 1c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12-8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-6 8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6-4c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
+        </svg>
+      );
+    case 'key':
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z" />
+        </svg>
+      );
+    case 'verified_user':
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z" />
+        </svg>
+      );
+    case 'encrypted':
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z" />
+        </svg>
+      );
+    case 'arrow_forward':
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" />
+        </svg>
+      );
+    case 'qr_code_scanner':
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M9.5 6.5v3h-3v-3h3M11 5H5v6h6V5zm-1.5 9.5v3h-3v-3h3M11 13H5v6h6v-6zm9.5-6.5v3h-3v-3h3M21 5h-6v6h6V5zm-6 8h1.5v1.5H15V13zm1.5 1.5H18V16h-1.5v-1.5zm1.5-1.5H19.5v1.5H18V13zm-3 3h1.5v1.5H15V16zm1.5 1.5H18V19h-1.5v-1.5zm1.5-1.5H19.5v1.5H18V16zm1.5 1.5H21V19h-1.5v-1.5zM7 2H2v5h2V4h3V2zm15 0h-5v2h3v3h2V2zM7 22H4v-3H2v5h5v-2zm13-3v3h-3v2h5v-5h-2z" />
+        </svg>
+      );
+    case 'visibility':
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" />
+        </svg>
+      );
+    case 'visibility_off':
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.44-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z" />
+        </svg>
+      );
+    case 'lock':
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z" />
+        </svg>
+      );
+    case 'lock_open':
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 17c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm6-9h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6h1.9c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm0 12H6V10h12v10z" />
+        </svg>
+      );
+    case 'security':
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z" />
+        </svg>
+      );
+    case 'error':
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" />
+        </svg>
+      );
+    case 'sync':
+      return (
+        <svg className={`${className} animate-spin`} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z" />
+        </svg>
+      );
+    default:
+      return <span className={`material-symbols-outlined ${className}`}>{name}</span>;
+  }
+};
+
 export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
   onConnect,
   defaultConnectCode = '842910',
@@ -50,7 +153,6 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
 
   // Handle digit input change
   const handleDigitChange = (index: number, val: string) => {
-    // If user enters multiple chars (e.g. typing fast or browser autofill)
     const cleaned = val.replace(/\D/g, '');
     if (!cleaned) {
       setDigits((prev) => {
@@ -62,7 +164,6 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
     }
 
     if (cleaned.length > 1) {
-      // Multiple digits entered
       setDigits((prev) => {
         const next = [...prev];
         let writeIdx = index;
@@ -216,7 +317,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
             <div className="bg-primary-container border-b-2 border-primary p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center space-x-3 min-w-0">
                 <div className="w-9 h-9 bg-surface-container-lowest border-2 border-primary shadow-[2px_2px_0px_#1a1a1a] flex items-center justify-center shrink-0">
-                  <span className="material-symbols-outlined text-primary text-xl">smartphone</span>
+                  <AppIcon name="smartphone" className="w-5 h-5 text-primary" />
                 </div>
                 <div className="min-w-0">
                   <h1 className="font-headline font-bold text-sm sm:text-base leading-none tracking-tight text-primary uppercase truncate">
@@ -240,7 +341,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                   role="alert"
                   className="p-3 bg-error-container text-error border-2 border-error font-headline text-xs font-bold uppercase shadow-[2px_2px_0px_#1a1a1a] flex items-center gap-2"
                 >
-                  <span className="material-symbols-outlined text-[18px]">error</span>
+                  <AppIcon name="error" className="w-4 h-4 text-error shrink-0" />
                   <span>{error}</span>
                 </div>
               )}
@@ -250,7 +351,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="flex items-start space-x-3">
                     <div className="mt-0.5 w-8 h-8 bg-surface-container-lowest border-2 border-primary flex items-center justify-center shrink-0">
-                      <span className="material-symbols-outlined text-primary text-lg">phonelink_ring</span>
+                      <AppIcon name="phonelink_ring" className="w-4 h-4 text-primary" />
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center space-x-2">
@@ -319,7 +420,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                       : 'border-transparent bg-transparent text-on-surface-variant hover:text-primary'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-sm sm:text-base">pin</span>
+                  <AppIcon name="pin" className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">Enter 6-digit code</span>
                 </button>
                 <button
@@ -335,7 +436,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                       : 'border-transparent bg-transparent text-on-surface-variant hover:text-primary'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-sm sm:text-base">key</span>
+                  <AppIcon name="key" className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">Password</span>
                 </button>
               </div>
@@ -384,11 +485,11 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                   <div className="flex flex-col gap-2">
                     <div className="flex items-center justify-between text-[11px] font-headline font-bold px-3 py-2 bg-surface-container-low border-2 border-primary">
                       <span className="text-primary flex items-center gap-1.5">
-                        <span className="material-symbols-outlined text-sm text-secondary">verified_user</span>
+                        <AppIcon name="verified_user" className="w-4 h-4 text-secondary shrink-0" />
                         Direct device session
                       </span>
                       <span className="font-body text-[10px] font-semibold text-on-surface-variant flex items-center gap-1">
-                        <span className="material-symbols-outlined text-xs">encrypted</span>
+                        <AppIcon name="encrypted" className="w-3.5 h-3.5 shrink-0" />
                         Local &amp; relay encrypted
                       </span>
                     </div>
@@ -401,9 +502,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                     className="w-full py-3.5 sm:py-4 bg-primary-container hover:bg-primary-fixed-dim text-primary font-headline text-sm sm:text-base font-bold tracking-wider uppercase border-2 border-primary shadow-[4px_4px_0px_#1a1a1a] sm:shadow-[5px_5px_0px_#1a1a1a] active:translate-x-1 active:translate-y-1 active:shadow-[1px_1px_0px_#1a1a1a] transition-all flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50"
                   >
                     <span>{isConnecting ? 'Connecting to phone...' : 'Connect to phone'}</span>
-                    <span className="material-symbols-outlined font-bold">
-                      {isConnecting ? 'sync' : 'arrow_forward'}
-                    </span>
+                    <AppIcon name={isConnecting ? 'sync' : 'arrow_forward'} className="w-5 h-5 shrink-0" />
                   </button>
 
                   {/* Secondary Pairing Shortcuts */}
@@ -414,7 +513,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                       className="flex items-center space-x-2 text-xs font-headline font-bold text-primary hover:text-tertiary transition-colors cursor-pointer"
                     >
                       <span className="w-6 h-6 border-2 border-primary bg-surface-container-lowest flex items-center justify-center shadow-[1px_1px_0px_#1a1a1a]">
-                        <span className="material-symbols-outlined text-xs">qr_code_scanner</span>
+                        <AppIcon name="qr_code_scanner" className="w-3.5 h-3.5 text-primary" />
                       </span>
                       <span className="underline underline-offset-4 decoration-2">Scan QR code</span>
                     </button>
@@ -461,15 +560,13 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-primary hover:opacity-75 cursor-pointer"
                     >
-                      <span className="material-symbols-outlined text-lg">
-                        {showPassword ? 'visibility_off' : 'visibility'}
-                      </span>
+                      <AppIcon name={showPassword ? 'visibility_off' : 'visibility'} className="w-5 h-5" />
                     </button>
                   </div>
 
                   <div className="bg-surface-container-low border-2 border-primary p-3 text-[11px] font-body text-on-surface-variant leading-relaxed">
                     <div className="flex items-center gap-1.5 font-headline font-bold text-primary mb-1">
-                      <span className="material-symbols-outlined text-sm text-tertiary">security</span>
+                      <AppIcon name="security" className="w-4 h-4 text-tertiary shrink-0" />
                       DIRECT PEER AUTHENTICATION
                     </div>
                     Credentials are verified directly against your Android host device. No central cloud server or third party stores or inspects your password.
@@ -481,9 +578,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                     className="w-full py-3.5 sm:py-4 bg-primary text-on-primary hover:bg-neutral-800 font-headline text-sm sm:text-base font-bold tracking-wider uppercase border-2 border-primary shadow-[4px_4px_0px_#1a1a1a] sm:shadow-[5px_5px_0px_#1a1a1a] active:translate-x-1 active:translate-y-1 active:shadow-[1px_1px_0px_#1a1a1a] transition-all flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50"
                   >
                     <span>{isConnecting ? 'Authenticating...' : 'Authenticate with Phone'}</span>
-                    <span className="material-symbols-outlined font-bold">
-                      {isConnecting ? 'sync' : 'lock_open'}
-                    </span>
+                    <AppIcon name={isConnecting ? 'sync' : 'lock_open'} className="w-5 h-5 shrink-0" />
                   </button>
 
                   <div className="flex justify-end pt-1">
@@ -510,7 +605,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                   </span>
                 </div>
                 <div className="flex items-center space-x-1.5 text-on-surface-variant text-[11px] font-body font-medium">
-                  <span className="material-symbols-outlined text-xs">lock</span>
+                  <AppIcon name="lock" className="w-3.5 h-3.5 shrink-0" />
                   <span>Directly connected to your device</span>
                 </div>
               </div>
@@ -527,7 +622,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
           <div className="w-full max-w-sm bg-surface-container-lowest border-2 border-primary shadow-[8px_8px_0px_#1a1a1a] p-6 flex flex-col gap-4 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b-2 border-primary pb-3">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary text-xl">qr_code_scanner</span>
+                <AppIcon name="qr_code_scanner" className="w-5 h-5 text-primary" />
                 <h3 className="font-headline font-bold text-sm uppercase text-primary">Scan QR Code</h3>
               </div>
               <button
