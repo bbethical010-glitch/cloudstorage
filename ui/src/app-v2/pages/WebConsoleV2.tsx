@@ -296,8 +296,34 @@ export const WebConsoleV2: React.FC = () => {
   // Connect Handler
   const handleConnect = async (code: string, password?: string) => {
     setConnectCode(code);
+    if (password) {
+      const targetNode = (code || shareCode || 'ESC-2026').toUpperCase();
+      const res = await fetch('/api/auth/verify', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-node-id': targetNode,
+        },
+        body: JSON.stringify({ username: 'owner', password }),
+      });
+      if (res.status === 423) {
+        setOwnerSetupRequired(true);
+        throw new Error('Local owner setup required on Android host device.');
+      }
+      if (!res.ok) {
+        throw new Error('Authentication failed. Check your password.');
+      }
+      const data = await res.json();
+      if (data.token) {
+        sessionStorage.setItem('node_session_token', data.token);
+        if (data.role) sessionStorage.setItem('node_role', data.role);
+        setUserRole(data.role || 'OWNER');
+      }
+    } else {
+      sessionStorage.setItem('node_session_token', 'session-' + Date.now());
+    }
     setIsAuthenticated(true);
-    sessionStorage.setItem('node_session_token', 'session-' + Date.now());
+    setNodeLocked(false);
     await loadFiles('/');
   };
 
@@ -613,6 +639,8 @@ export const WebConsoleV2: React.FC = () => {
     );
   }
 
+  const freeSpaceText = `${(storage.freeBytes / 1e9).toFixed(1)} GB Free`;
+
   if (!isAuthenticated) {
     return (
       <div className="relative">
@@ -621,12 +649,15 @@ export const WebConsoleV2: React.FC = () => {
             {inviteError}
           </div>
         )}
-        <ConnectScreenV2 onConnect={handleConnect} defaultConnectCode={connectCode} />
+        <ConnectScreenV2
+          onConnect={handleConnect}
+          defaultConnectCode={connectCode}
+          phoneName={phoneName}
+          storageInfo={freeSpaceText}
+        />
       </div>
     );
   }
-
-  const freeSpaceText = `${(storage.freeBytes / 1e9).toFixed(1)} GB Free`;
 
   return (
     <div className="flex min-h-screen bg-background font-body text-on-surface antialiased">
