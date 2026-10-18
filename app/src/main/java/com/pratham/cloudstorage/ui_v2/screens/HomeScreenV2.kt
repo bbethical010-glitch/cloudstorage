@@ -20,10 +20,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pratham.cloudstorage.AuditEvent
+import com.pratham.cloudstorage.VaultRole
 import com.pratham.cloudstorage.ui_v2.components.BonfireNodeButton
 import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
 import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
 import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
+import com.pratham.cloudstorage.ui_v2.components.QrCodeModalV2
 import com.pratham.cloudstorage.ui_v2.theme.*
 
 /**
@@ -45,7 +47,7 @@ fun HomeScreenV2(
     onToggleNode: () -> Unit,
     onSelectFolder: () -> Unit,
     onCopyCode: () -> Unit,
-    onShareInvite: () -> Unit,
+    onShareInvite: (VaultRole, Int) -> Unit,
     onNavigateToFiles: () -> Unit,
     onNavigateToTransfers: () -> Unit,
     onNavigateToShared: () -> Unit,
@@ -53,6 +55,28 @@ fun HomeScreenV2(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
+    var selectedRole by remember { mutableStateOf<VaultRole>(VaultRole.Editor) }
+    val presetOptions = listOf(
+        "1 Hour" to 1,
+        "6 Hours" to 6,
+        "24 Hours" to 24,
+        "7 Days" to 168,
+        "30 Days" to 720,
+        "Custom" to -1
+    )
+    var selectedPresetIndex by remember { mutableIntStateOf(2) } // default: 24 Hours
+    var customAmountInput by remember { mutableStateOf("3") }
+    var customUnitIsDays by remember { mutableStateOf(false) } // false = Hours, true = Days
+    var showQrModal by remember { mutableStateOf(false) }
+
+    val effectiveExpiryHours = remember(selectedPresetIndex, customAmountInput, customUnitIsDays) {
+        if (selectedPresetIndex != 5) {
+            presetOptions[selectedPresetIndex].second
+        } else {
+            val amount = customAmountInput.trim().toIntOrNull()?.coerceAtLeast(1) ?: 1
+            if (customUnitIsDays) amount * 24 else amount
+        }
+    }
 
     Column(
         modifier = modifier
@@ -223,11 +247,249 @@ fun HomeScreenV2(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
+                // Divider line with label
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f).height(1.dp).background(OutlineVariantV2))
+                    Text(
+                        text = "SHARING OPTIONS",
+                        style = EnablitTypographyV2.labelSmall.copy(fontSize = 10.sp),
+                        color = CharcoalMutedV2,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                    Box(modifier = Modifier.weight(1f).height(1.dp).background(OutlineVariantV2))
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // 1. User Permissions Selector
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "USER PERMISSIONS",
+                        style = EnablitTypographyV2.labelSmall,
+                        color = CharcoalV2,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = when (selectedRole) {
+                            VaultRole.Viewer -> "READ ONLY"
+                            VaultRole.Editor -> "VIEW & UPLOAD"
+                            VaultRole.Manager -> "FULL CONTROL"
+                            VaultRole.Owner -> "OWNER"
+                        },
+                        style = EnablitTypographyV2.labelSmall.copy(fontSize = 10.sp),
+                        color = CharcoalMutedV2,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Permissions Selection Chips
+                val roles = listOf(
+                    VaultRole.Viewer to "VIEWER",
+                    VaultRole.Editor to "CONTRIBUTOR",
+                    VaultRole.Manager to "MANAGER"
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    roles.forEach { (role, label) ->
+                        val isSelected = selectedRole == role
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(if (isSelected) EnablitYellowV2 else SurfaceContainerLowV2)
+                                .border(if (isSelected) 2.dp else 1.dp, CharcoalV2)
+                                .clickable { selectedRole = role }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = EnablitTypographyV2.labelSmall.copy(fontSize = 10.sp),
+                                color = CharcoalV2,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
+                // Subtitle explaining selected permission
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = when (selectedRole) {
+                        VaultRole.Viewer -> "Connected users can browse and download files only."
+                        VaultRole.Editor -> "Connected users can browse, download, and upload new files."
+                        VaultRole.Manager -> "Connected users have full access: view, upload, rename, and delete."
+                        VaultRole.Owner -> "Full administrative access."
+                    },
+                    style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
+                    color = CharcoalMutedV2
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // 2. Link Timing of Expiration Options
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "LINK EXPIRATION",
+                        style = EnablitTypographyV2.labelSmall,
+                        color = CharcoalV2,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Box(
+                        modifier = Modifier
+                            .background(EnablitYellowV2)
+                            .border(1.dp, CharcoalV2)
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        val activeDisplay = if (selectedPresetIndex != 5) {
+                            presetOptions[selectedPresetIndex].first
+                        } else {
+                            "$effectiveExpiryHours Hours"
+                        }
+                        Text(
+                            text = activeDisplay.uppercase(),
+                            style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
+                            color = CharcoalV2,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Expiration Preset Chips
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    presetOptions.forEachIndexed { index, (label, _) ->
+                        val isSelected = selectedPresetIndex == index
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(if (isSelected) CharcoalV2 else SurfaceContainerLowV2)
+                                .border(1.5.dp, CharcoalV2)
+                                .clickable { selectedPresetIndex = index }
+                                .padding(vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
+                                color = if (isSelected) Color.White else CharcoalV2,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
+                // Custom Time Frame Input when "Custom" is selected
+                if (selectedPresetIndex == 5) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(SurfaceContainerLowV2)
+                            .border(1.5.dp, CharcoalV2)
+                            .padding(10.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "CUSTOM EXPIRATION DURATION",
+                                style = EnablitTypographyV2.labelSmall.copy(fontSize = 10.sp),
+                                color = CharcoalV2,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = customAmountInput,
+                                    onValueChange = { input ->
+                                        if (input.all { it.isDigit() } && input.length <= 4) customAmountInput = input
+                                    },
+                                    label = { Text("Duration", style = EnablitTypographyV2.labelSmall) },
+                                    placeholder = { Text("e.g. 3") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = CharcoalV2,
+                                        unfocusedBorderColor = OutlineVariantV2,
+                                        focusedContainerColor = SurfaceContainerLowestV2,
+                                        unfocusedContainerColor = SurfaceContainerLowestV2
+                                    )
+                                )
+
+                                Row(
+                                    modifier = Modifier
+                                        .background(SurfaceContainerLowestV2)
+                                        .border(1.5.dp, CharcoalV2)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .background(if (!customUnitIsDays) EnablitYellowV2 else Color.Transparent)
+                                            .clickable { customUnitIsDays = false }
+                                            .padding(horizontal = 10.dp, vertical = 12.dp)
+                                    ) {
+                                        Text(
+                                            text = "HOURS",
+                                            style = EnablitTypographyV2.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = CharcoalV2
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .background(if (customUnitIsDays) EnablitYellowV2 else Color.Transparent)
+                                            .clickable { customUnitIsDays = true }
+                                            .padding(horizontal = 10.dp, vertical = 12.dp)
+                                    ) {
+                                        Text(
+                                            text = "DAYS",
+                                            style = EnablitTypographyV2.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = CharcoalV2
+                                        )
+                                    }
+                                }
+                            }
+
+                            Text(
+                                text = "Link valid for $effectiveExpiryHours total hours (${if (effectiveExpiryHours >= 24) "${effectiveExpiryHours / 24} days" else "$effectiveExpiryHours hours"}).",
+                                style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
+                                color = CharcoalMutedV2
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Actions: Copy Code, Generate QR, Invite Link
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     BrutalistButton(
                         text = "COPY CODE",
@@ -240,16 +502,41 @@ fun HomeScreenV2(
                     )
 
                     BrutalistButton(
-                        text = "INVITE LINK",
-                        onClick = onShareInvite,
-                        backgroundColor = CharcoalV2,
-                        textColor = Color.White,
-                        shadowColor = EnablitYellowV2,
-                        icon = Icons.Filled.Share,
+                        text = "GENERATE QR",
+                        onClick = { showQrModal = true },
+                        backgroundColor = SurfaceContainerLowestV2,
+                        textColor = CharcoalV2,
+                        shadowColor = CharcoalV2,
+                        icon = Icons.Filled.QrCode,
                         modifier = Modifier.weight(1f)
                     )
                 }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                BrutalistButton(
+                    text = "INVITE LINK",
+                    onClick = { onShareInvite(selectedRole, effectiveExpiryHours) },
+                    backgroundColor = CharcoalV2,
+                    textColor = Color.White,
+                    shadowColor = EnablitYellowV2,
+                    icon = Icons.Filled.Share,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
+        }
+
+        if (showQrModal) {
+            val qrContent = if (shareCode.isNotBlank()) {
+                "easystoragecloud://join?code=$shareCode&v=1"
+            } else "ENABLIT_NODE"
+            QrCodeModalV2(
+                title = "HOST QR CODE",
+                subtitle = "Scan with another phone's Remote tab or phone camera to connect.",
+                qrContent = qrContent,
+                codeDisplay = shareCode,
+                onDismiss = { showQrModal = false }
+            )
         }
 
         // ── Quick Navigation Cards Row ────────────────────────────────────

@@ -23,6 +23,7 @@ import com.pratham.cloudstorage.VaultRole
 import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
 import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
 import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
+import com.pratham.cloudstorage.ui_v2.components.QrCodeModalV2
 import com.pratham.cloudstorage.ui_v2.theme.*
 
 /**
@@ -35,7 +36,8 @@ fun SharedAccessControlScreenV2(
     shareCode: String,
     onCopyCode: () -> Unit,
     onShareInvite: (VaultRole, Int) -> Unit,
-    onScanQr: () -> Unit,
+    onScanQr: (() -> Unit)? = null,
+    onGenerateQr: (() -> Unit)? = null,
     currentFolderPath: String = "/storage/emulated/0/SecureVault",
     modifier: Modifier = Modifier
 ) {
@@ -53,6 +55,7 @@ fun SharedAccessControlScreenV2(
     var customUnitIsDays by remember { mutableStateOf(false) } // false = Hours, true = Days
     var guestPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+    var showQrModal by remember { mutableStateOf(false) }
 
     val effectiveExpiryHours = remember(selectedPresetIndex, customAmountInput, customUnitIsDays) {
         if (selectedPresetIndex != 5) {
@@ -216,12 +219,18 @@ fun SharedAccessControlScreenV2(
                     )
 
                     BrutalistButton(
-                        text = "SCAN QR",
-                        onClick = onScanQr,
+                        text = "GENERATE QR",
+                        onClick = {
+                            if (onGenerateQr != null) {
+                                onGenerateQr()
+                            } else {
+                                showQrModal = true
+                            }
+                        },
                         backgroundColor = CharcoalV2,
                         textColor = Color.White,
                         shadowColor = EnablitYellowV2,
-                        icon = Icons.Filled.QrCodeScanner,
+                        icon = Icons.Filled.QrCode,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -598,6 +607,19 @@ fun SharedAccessControlScreenV2(
                     }
                 }
             }
+        }
+
+        if (showQrModal) {
+            val qrContent = if (shareCode.isNotBlank()) {
+                "easystoragecloud://join?code=$shareCode&v=1"
+            } else "ENABLIT_NODE"
+            QrCodeModalV2(
+                title = "VAULT QR CODE",
+                subtitle = "Scan with any phone camera or remote client to join this shared vault.",
+                qrContent = qrContent,
+                codeDisplay = shareCode,
+                onDismiss = { showQrModal = false }
+            )
         }
 
         Spacer(modifier = Modifier.height(24.dp))

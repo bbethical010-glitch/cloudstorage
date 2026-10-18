@@ -1,0 +1,141 @@
+package com.pratham.cloudstorage.ui_v2.components
+
+import android.graphics.Bitmap
+import android.graphics.Color as AndroidColor
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
+import com.pratham.cloudstorage.ui_v2.theme.*
+
+fun generateQrBitmap(content: String, size: Int = 512): Bitmap? {
+    if (content.isBlank()) return null
+    return try {
+        val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, size, size)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.RGB_565)
+        for (x in 0 until size) {
+            for (y in 0 until size) {
+                bitmap.setPixel(x, y, if (matrix.get(x, y)) AndroidColor.BLACK else AndroidColor.WHITE)
+            }
+        }
+        bitmap
+    } catch (e: Exception) {
+        null
+    }
+}
+
+/**
+ * Reusable Neo-Brutalist QR Code dialog modal.
+ */
+@Composable
+fun QrCodeModalV2(
+    title: String = "MY NODE QR CODE",
+    subtitle: String = "Scan this QR code from another device to connect instantly.",
+    qrContent: String,
+    codeDisplay: String = "",
+    onDismiss: () -> Unit
+) {
+    val qrBitmap = remember(qrContent) {
+        generateQrBitmap(qrContent, 512)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = CanvasV2,
+        shape = RoundedCornerShape(0.dp),
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title,
+                    style = EnablitTypographyV2.titleMedium,
+                    color = CharcoalV2,
+                    fontWeight = FontWeight.Bold
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(imageVector = Icons.Filled.Close, contentDescription = "Close", tint = CharcoalV2)
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = subtitle,
+                    style = EnablitTypographyV2.bodySmall,
+                    color = CharcoalMutedV2,
+                    textAlign = TextAlign.Center
+                )
+
+                if (qrBitmap != null) {
+                    Box(
+                        modifier = Modifier
+                            .background(Color.White)
+                            .border(2.dp, CharcoalV2)
+                            .padding(12.dp)
+                    ) {
+                        Image(
+                            bitmap = qrBitmap.asImageBitmap(),
+                            contentDescription = "QR Code",
+                            modifier = Modifier.size(190.dp)
+                        )
+                    }
+                }
+
+                if (codeDisplay.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(SurfaceContainerLowV2)
+                            .border(1.5.dp, CharcoalV2)
+                            .padding(vertical = 8.dp, horizontal = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val clean = codeDisplay.take(6).uppercase()
+                        val formatted = if (clean.length == 6) "${clean.take(3)}-${clean.takeLast(3)}" else clean
+                        Text(
+                            text = formatted,
+                            style = EnablitTypographyV2.titleLarge.copy(
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 3.sp
+                            ),
+                            color = CharcoalV2,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            BrutalistButton(
+                text = "DONE",
+                onClick = onDismiss,
+                backgroundColor = CharcoalV2,
+                textColor = Color.White,
+                shadowColor = EnablitYellowV2
+            )
+        }
+    )
+}

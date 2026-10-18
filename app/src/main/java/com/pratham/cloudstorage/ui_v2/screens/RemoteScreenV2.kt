@@ -27,31 +27,8 @@ import com.pratham.cloudstorage.transferBytes
 import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
 import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
 import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
-import android.graphics.Bitmap
-import android.graphics.Color as AndroidColor
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.text.style.TextAlign
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.qrcode.QRCodeWriter
+import com.pratham.cloudstorage.ui_v2.components.QrCodeModalV2
 import com.pratham.cloudstorage.ui_v2.theme.*
-
-private fun createQrBitmap(content: String, size: Int = 512): Bitmap? {
-    if (content.isBlank()) return null
-    return try {
-        val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, size, size)
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.RGB_565)
-        for (x in 0 until size) {
-            for (y in 0 until size) {
-                bitmap.setPixel(x, y, if (matrix.get(x, y)) AndroidColor.BLACK else AndroidColor.WHITE)
-            }
-        }
-        bitmap
-    } catch (e: Exception) {
-        null
-    }
-}
 
 /**
  * Screen 10-inspired: Enablit Remote Client Screen.
@@ -260,97 +237,15 @@ fun RemoteScreenV2(
             }
 
             if (showMyQrModal) {
-                AlertDialog(
-                    onDismissRequest = { showMyQrModal = false },
-                    containerColor = CanvasV2,
-                    shape = RoundedCornerShape(0.dp),
-                    title = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "MY NODE QR CODE",
-                                style = EnablitTypographyV2.titleMedium,
-                                color = CharcoalV2,
-                                fontWeight = FontWeight.Bold
-                            )
-                            IconButton(onClick = { showMyQrModal = false }) {
-                                Icon(imageVector = Icons.Filled.Close, contentDescription = "Close", tint = CharcoalV2)
-                            }
-                        }
-                    },
-                    text = {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text(
-                                text = "Scan this QR code from another device's Remote tab to connect instantly.",
-                                style = EnablitTypographyV2.bodySmall,
-                                color = CharcoalMutedV2,
-                                textAlign = TextAlign.Center
-                            )
-
-                            val qrContent = remember(shareCode) {
-                                if (shareCode.isNotBlank()) {
-                                    "easystoragecloud://join?code=$shareCode&v=1"
-                                } else "ENABLIT_NODE"
-                            }
-
-                            val qrBitmap = remember(qrContent) {
-                                createQrBitmap(qrContent, 512)
-                            }
-
-                            if (qrBitmap != null) {
-                                Box(
-                                    modifier = Modifier
-                                        .background(Color.White)
-                                        .border(2.dp, CharcoalV2)
-                                        .padding(12.dp)
-                                ) {
-                                    Image(
-                                        bitmap = qrBitmap.asImageBitmap(),
-                                        contentDescription = "Node QR Code",
-                                        modifier = Modifier.size(190.dp)
-                                    )
-                                }
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(SurfaceContainerLowV2)
-                                    .border(1.5.dp, CharcoalV2)
-                                    .padding(vertical = 8.dp, horizontal = 12.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (shareCode.isNotBlank()) {
-                                        val clean = shareCode.take(6).uppercase()
-                                        if (clean.length == 6) "${clean.take(3)}-${clean.takeLast(3)}" else clean
-                                    } else "NO CODE",
-                                    style = EnablitTypographyV2.titleLarge.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        letterSpacing = 3.sp
-                                    ),
-                                    color = CharcoalV2,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        BrutalistButton(
-                            text = "DONE",
-                            onClick = { showMyQrModal = false },
-                            backgroundColor = CharcoalV2,
-                            textColor = Color.White,
-                            shadowColor = EnablitYellowV2
-                        )
-                    }
+                val qrContent = if (shareCode.isNotBlank()) {
+                    "easystoragecloud://join?code=$shareCode&v=1"
+                } else "ENABLIT_NODE"
+                QrCodeModalV2(
+                    title = "MY NODE QR CODE",
+                    subtitle = "Scan this QR code from another device's Remote tab to connect instantly.",
+                    qrContent = qrContent,
+                    codeDisplay = shareCode,
+                    onDismiss = { showMyQrModal = false }
                 )
             }
         } else {

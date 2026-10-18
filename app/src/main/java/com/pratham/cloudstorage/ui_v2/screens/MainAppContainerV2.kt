@@ -122,7 +122,7 @@ fun MainAppContainerV2(
                             onToggleNode = onToggleNode,
                             onSelectFolder = onSelectFolder,
                             onCopyCode = onCopyCode,
-                            onShareInvite = { onShareInvite(VaultRole.Viewer, 24) },
+                            onShareInvite = { role, hours -> onShareInvite(role, hours) },
                             onNavigateToFiles = { currentTab = AppTabV2.Files },
                             onNavigateToTransfers = { currentTab = AppTabV2.Transfers },
                             onNavigateToShared = { currentTab = AppTabV2.Shared },
@@ -151,8 +151,7 @@ fun MainAppContainerV2(
                         AppTabV2.Shared -> SharedAccessControlScreenV2(
                             shareCode = shareCode,
                             onCopyCode = onCopyCode,
-                            onShareInvite = onShareInvite,
-                            onScanQr = { showQrScannerModal = true }
+                            onShareInvite = onShareInvite
                         )
 
                         AppTabV2.Remote -> RemoteScreenV2(
