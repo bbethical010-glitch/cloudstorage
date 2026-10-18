@@ -116,7 +116,7 @@ fun BonfireNodeButton(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     BrutalistBadge(
-                        text = if (isNodeRunning) "NODE ACTIVE // P2P" else if (isNodeStarting) "LIGHTING..." else "NODE DORMANT",
+                        text = if (isNodeRunning) "CLOUD ACTIVE" else if (isNodeStarting) "STARTING..." else "CLOUD OFFLINE",
                         backgroundColor = if (isNodeRunning) FreshMintV2 else if (isNodeStarting) EnablitYellowV2 else SurfaceContainerHighestV2,
                         textColor = CharcoalV2
                     )
@@ -313,9 +313,9 @@ fun BonfireNodeButton(
                 // Hero Status & Click Prompt
                 Text(
                     text = when {
-                        isNodeStarting -> "LIGHTING BONFIRE..."
-                        isNodeRunning -> "CLOUD IS BLAZING"
-                        else -> "LIGHT THE BONFIRE"
+                        isNodeStarting -> "STARTING CLOUD..."
+                        isNodeRunning -> "CLOUD IS RUNNING"
+                        else -> "START YOUR CLOUD"
                     },
                     style = EnablitTypographyV2.titleLarge,
                     color = CharcoalV2,
@@ -327,9 +327,9 @@ fun BonfireNodeButton(
 
                 Text(
                     text = when {
-                        isNodeStarting -> "Negotiating P2P relay tunnel & SAF mount..."
-                        isNodeRunning -> "Tap to extinguish • Serving files locally & via relay"
-                        else -> "Tap to turn phone into personal cloud server"
+                        isNodeStarting -> "Connecting your secure storage..."
+                        isNodeRunning -> "Tap to stop • Serving files to connected devices"
+                        else -> "Tap to share files securely with other devices"
                     },
                     style = EnablitTypographyV2.bodySmall,
                     color = CharcoalMutedV2

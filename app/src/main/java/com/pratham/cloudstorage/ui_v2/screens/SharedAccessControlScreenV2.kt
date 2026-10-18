@@ -34,15 +34,34 @@ import com.pratham.cloudstorage.ui_v2.theme.*
 fun SharedAccessControlScreenV2(
     shareCode: String,
     onCopyCode: () -> Unit,
-    onShareInvite: (VaultRole) -> Unit,
+    onShareInvite: (VaultRole, Int) -> Unit,
     onScanQr: () -> Unit,
     currentFolderPath: String = "/storage/emulated/0/SecureVault",
     modifier: Modifier = Modifier
 ) {
     var selectedRole by remember { mutableStateOf<VaultRole>(VaultRole.Editor) }
-    var expirationHours by remember { mutableStateOf("24 Hours") }
+    val presetOptions = listOf(
+        "1 Hour" to 1,
+        "6 Hours" to 6,
+        "24 Hours" to 24,
+        "7 Days" to 168,
+        "30 Days" to 720,
+        "Custom" to -1
+    )
+    var selectedPresetIndex by remember { mutableIntStateOf(2) } // default: 24 Hours
+    var customAmountInput by remember { mutableStateOf("3") }
+    var customUnitIsDays by remember { mutableStateOf(false) } // false = Hours, true = Days
     var guestPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+
+    val effectiveExpiryHours = remember(selectedPresetIndex, customAmountInput, customUnitIsDays) {
+        if (selectedPresetIndex != 5) {
+            presetOptions[selectedPresetIndex].second
+        } else {
+            val amount = customAmountInput.trim().toIntOrNull()?.coerceAtLeast(1) ?: 1
+            if (customUnitIsDays) amount * 24 else amount
+        }
+    }
 
     val scrollState = rememberScrollState()
 
@@ -77,7 +96,7 @@ fun SharedAccessControlScreenV2(
             }
 
             BrutalistBadge(
-                text = "RBAC ACTIVE",
+                text = "PERMISSIONS ACTIVE",
                 backgroundColor = FreshMintV2,
                 textColor = CharcoalV2
             )
@@ -148,7 +167,7 @@ fun SharedAccessControlScreenV2(
                         color = CharcoalMutedV2
                     )
                     BrutalistBadge(
-                        text = "P2P HOST",
+                        text = "HOST CODE",
                         backgroundColor = EnablitYellowV2,
                         textColor = CharcoalV2
                     )
@@ -322,37 +341,155 @@ fun SharedAccessControlScreenV2(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Expiry & Optional Password
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column {
-                        Text(
-                            text = "LINK EXPIRES AFTER",
-                            style = EnablitTypographyV2.labelSmall,
-                            color = CharcoalV2,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Automatically revokes token",
-                            style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
-                            color = CharcoalMutedV2
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "LINK EXPIRES AFTER",
+                                style = EnablitTypographyV2.labelSmall,
+                                color = CharcoalV2,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Link revokes automatically after expiration",
+                                style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
+                                color = CharcoalMutedV2
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .background(EnablitYellowV2)
+                                .border(1.dp, CharcoalV2)
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            val activeDisplay = if (selectedPresetIndex != 5) {
+                                presetOptions[selectedPresetIndex].first
+                            } else {
+                                "$effectiveExpiryHours Hours"
+                            }
+                            Text(
+                                text = activeDisplay.uppercase(),
+                                style = EnablitTypographyV2.labelSmall,
+                                color = CharcoalV2,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .background(SurfaceContainerV2)
-                            .border(1.dp, CharcoalV2)
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    // Preset expiration chips
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = expirationHours,
-                            style = EnablitTypographyV2.labelSmall,
-                            color = CharcoalV2,
-                            fontWeight = FontWeight.Bold
-                        )
+                        presetOptions.forEachIndexed { index, (label, _) ->
+                            val isSelected = selectedPresetIndex == index
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .background(if (isSelected) CharcoalV2 else SurfaceContainerV2)
+                                    .border(1.5.dp, CharcoalV2)
+                                    .clickable { selectedPresetIndex = index }
+                                    .padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
+                                    color = if (isSelected) Color.White else CharcoalV2,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+
+                    // Custom Time Frame Input when "Custom" is selected
+                    if (selectedPresetIndex == 5) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(SurfaceContainerLowV2)
+                                .border(1.5.dp, CharcoalV2)
+                                .padding(12.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = "CUSTOM EXPIRATION TIMEFRAME",
+                                    style = EnablitTypographyV2.labelSmall,
+                                    color = CharcoalV2,
+                                    fontWeight = FontWeight.Bold
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedTextField(
+                                        value = customAmountInput,
+                                        onValueChange = { input ->
+                                            if (input.all { it.isDigit() } && input.length <= 4) customAmountInput = input
+                                        },
+                                        label = { Text("Duration", style = EnablitTypographyV2.labelSmall) },
+                                        placeholder = { Text("e.g. 3") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = CharcoalV2,
+                                            unfocusedBorderColor = OutlineVariantV2,
+                                            focusedContainerColor = SurfaceContainerLowestV2,
+                                            unfocusedContainerColor = SurfaceContainerLowestV2
+                                        )
+                                    )
+
+                                    Row(
+                                        modifier = Modifier
+                                            .background(SurfaceContainerLowestV2)
+                                            .border(1.5.dp, CharcoalV2)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .background(if (!customUnitIsDays) EnablitYellowV2 else Color.Transparent)
+                                                .clickable { customUnitIsDays = false }
+                                                .padding(horizontal = 10.dp, vertical = 12.dp)
+                                        ) {
+                                            Text(
+                                                text = "HOURS",
+                                                style = EnablitTypographyV2.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = CharcoalV2
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .background(if (customUnitIsDays) EnablitYellowV2 else Color.Transparent)
+                                                .clickable { customUnitIsDays = true }
+                                                .padding(horizontal = 10.dp, vertical = 12.dp)
+                                        ) {
+                                            Text(
+                                                text = "DAYS",
+                                                style = EnablitTypographyV2.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = CharcoalV2
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Text(
+                                    text = "Valid for $effectiveExpiryHours total hours (${if (effectiveExpiryHours >= 24) "${effectiveExpiryHours / 24} days" else "$effectiveExpiryHours hours"}).",
+                                    style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
+                                    color = CharcoalMutedV2
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -385,7 +522,7 @@ fun SharedAccessControlScreenV2(
 
                 BrutalistButton(
                     text = "CREATE SHARE LINK",
-                    onClick = { onShareInvite(selectedRole) },
+                    onClick = { onShareInvite(selectedRole, effectiveExpiryHours) },
                     backgroundColor = CharcoalV2,
                     textColor = Color.White,
                     shadowColor = EnablitYellowV2,

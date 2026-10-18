@@ -52,10 +52,12 @@ fun MainAppContainerV2(
     filesState: NativeFilesState,
     transferSnapshot: TransferSnapshot,
     hasOwnerAccount: Boolean,
+    hasSeenTutorial: Boolean = false,
+    onFinishTutorial: () -> Unit = {},
     onToggleNode: () -> Unit,
     onSelectFolder: () -> Unit,
     onCopyCode: () -> Unit,
-    onShareInvite: (VaultRole) -> Unit,
+    onShareInvite: (VaultRole, Int) -> Unit,
     onScanQr: () -> Unit,
     onUploadFile: () -> Unit,
     onNavigateFiles: (CanonicalStoragePath) -> Unit,
@@ -76,110 +78,136 @@ fun MainAppContainerV2(
     onOpenNotificationSettings: () -> Unit,
     onSetOwnerPassword: (String, String) -> Unit
 ) {
-    var isOnboardingComplete by remember { mutableStateOf(selectedUri != null && hasOwnerAccount) }
+    var showTutorial by remember { mutableStateOf(!hasSeenTutorial) }
     var currentTab by remember { mutableStateOf(AppTabV2.Host) }
     var showQrScannerModal by remember { mutableStateOf(false) }
 
-    if (!isOnboardingComplete && (selectedUri == null || !hasOwnerAccount)) {
-        OnboardingScreenV2(
-            folderUri = selectedUri,
-            hasPasswordSet = hasOwnerAccount,
-            onSelectFolder = onSelectFolder,
-            onSetPassword = onSetOwnerPassword,
-            onComplete = { isOnboardingComplete = true }
-        )
-    } else if (showQrScannerModal) {
-        QrScannerPairingScreenV2(
-            onScanQr = onScanQr,
-            onManualConnect = { code ->
-                showQrScannerModal = false
-                currentTab = AppTabV2.Remote
-            },
-            onClose = { showQrScannerModal = false }
-        )
-    } else {
-        Scaffold(
-            containerColor = CanvasV2,
-            bottomBar = {
-                BottomNavBarV2(
-                    currentTab = currentTab,
-                    onSelectTab = { currentTab = it },
-                    activeTransferCount = transferSnapshot.active.size
-                )
-            }
-        ) { paddingValues ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-            ) {
-                when (currentTab) {
-                    AppTabV2.Host -> HomeScreenV2(
-                        isNodeRunning = isNodeRunning,
-                        isNodeStarting = isNodeStarting,
-                        tunnelStatus = tunnelStatus,
-                        shareCode = shareCode,
-                        folderUri = selectedUri,
-                        cpu = cpu,
-                        memory = memory,
-                        speed = speed,
-                        recentEvents = recentEvents,
-                        onToggleNode = onToggleNode,
-                        onSelectFolder = onSelectFolder,
-                        onCopyCode = onCopyCode,
-                        onShareInvite = { onShareInvite(VaultRole.Viewer) },
-                        onNavigateToFiles = { currentTab = AppTabV2.Files },
-                        onNavigateToTransfers = { currentTab = AppTabV2.Transfers },
-                        onNavigateToShared = { currentTab = AppTabV2.Shared },
-                        onNavigateToVault = { currentTab = AppTabV2.Files }
-                    )
-
-                    AppTabV2.Files -> FilesScreenV2(
-                        state = filesState,
-                        folderUri = selectedUri,
-                        onNavigate = onNavigateFiles,
-                        onRefresh = onRefreshFiles,
-                        onCreateFolder = onCreateFolder,
-                        onRename = onRenameFile,
-                        onDelete = onDeleteFile,
-                        onSelectStorageFolder = onSelectFolder,
-                        onUploadFile = onUploadFile,
-                        onBack = { currentTab = AppTabV2.Host }
-                    )
-
-                    AppTabV2.Transfers -> TransfersScreenV2(
-                        snapshot = transferSnapshot,
-                        onCancelTransfer = onCancelTransfer,
-                        onClearHistory = onClearTransferHistory
-                    )
-
-                    AppTabV2.Shared -> SharedAccessControlScreenV2(
-                        shareCode = shareCode,
-                        onCopyCode = onCopyCode,
-                        onShareInvite = onShareInvite,
-                        onScanQr = { showQrScannerModal = true }
-                    )
-
-                    AppTabV2.Remote -> RemoteScreenV2(
-                        remoteSnapshot = remoteSnapshot,
-                        onConnectRemote = onConnectRemote,
-                        onDisconnectRemote = onDisconnectRemote,
-                        onRefreshFiles = onRefreshRemoteFiles
-                    )
-
-                    AppTabV2.Settings -> SettingsScreenV2(
-                        guestAccessEnabled = guestAccessEnabled,
-                        memoryMode = memoryMode,
-                        relayBaseUrl = relayBaseUrl,
-                        onToggleGuestAccess = onToggleGuestAccess,
-                        onSetMemoryMode = onSetMemoryMode,
-                        onUpdateRelayBaseUrl = onUpdateRelayBaseUrl,
-                        onResetPassword = onResetPassword,
-                        onOpenBatterySettings = onOpenBatterySettings,
-                        onOpenNotificationSettings = onOpenNotificationSettings
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (showQrScannerModal) {
+            QrScannerPairingScreenV2(
+                onScanQr = onScanQr,
+                onManualConnect = { code ->
+                    showQrScannerModal = false
+                    currentTab = AppTabV2.Remote
+                },
+                onClose = { showQrScannerModal = false }
+            )
+        } else {
+            Scaffold(
+                containerColor = CanvasV2,
+                bottomBar = {
+                    BottomNavBarV2(
+                        currentTab = currentTab,
+                        onSelectTab = { currentTab = it },
+                        activeTransferCount = transferSnapshot.active.size
                     )
                 }
+            ) { paddingValues ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues)
+                ) {
+                    when (currentTab) {
+                        AppTabV2.Host -> HomeScreenV2(
+                            isNodeRunning = isNodeRunning,
+                            isNodeStarting = isNodeStarting,
+                            tunnelStatus = tunnelStatus,
+                            shareCode = shareCode,
+                            folderUri = selectedUri,
+                            cpu = cpu,
+                            memory = memory,
+                            speed = speed,
+                            recentEvents = recentEvents,
+                            onToggleNode = onToggleNode,
+                            onSelectFolder = onSelectFolder,
+                            onCopyCode = onCopyCode,
+                            onShareInvite = { onShareInvite(VaultRole.Viewer, 24) },
+                            onNavigateToFiles = { currentTab = AppTabV2.Files },
+                            onNavigateToTransfers = { currentTab = AppTabV2.Transfers },
+                            onNavigateToShared = { currentTab = AppTabV2.Shared },
+                            onNavigateToVault = { currentTab = AppTabV2.Files }
+                        )
+
+                        AppTabV2.Files -> FilesScreenV2(
+                            state = filesState,
+                            folderUri = selectedUri,
+                            onNavigate = onNavigateFiles,
+                            onRefresh = onRefreshFiles,
+                            onCreateFolder = onCreateFolder,
+                            onRename = onRenameFile,
+                            onDelete = onDeleteFile,
+                            onSelectStorageFolder = onSelectFolder,
+                            onUploadFile = onUploadFile,
+                            onBack = { currentTab = AppTabV2.Host }
+                        )
+
+                        AppTabV2.Transfers -> TransfersScreenV2(
+                            snapshot = transferSnapshot,
+                            onCancelTransfer = onCancelTransfer,
+                            onClearHistory = onClearTransferHistory
+                        )
+
+                        AppTabV2.Shared -> SharedAccessControlScreenV2(
+                            shareCode = shareCode,
+                            onCopyCode = onCopyCode,
+                            onShareInvite = onShareInvite,
+                            onScanQr = { showQrScannerModal = true }
+                        )
+
+                        AppTabV2.Remote -> RemoteScreenV2(
+                            remoteSnapshot = remoteSnapshot,
+                            shareCode = shareCode,
+                            relayBaseUrl = relayBaseUrl,
+                            onScanQr = onScanQr,
+                            onConnectRemote = onConnectRemote,
+                            onDisconnectRemote = onDisconnectRemote,
+                            onRefreshFiles = onRefreshRemoteFiles
+                        )
+
+                        AppTabV2.Settings -> SettingsScreenV2(
+                            guestAccessEnabled = guestAccessEnabled,
+                            memoryMode = memoryMode,
+                            relayBaseUrl = relayBaseUrl,
+                            onToggleGuestAccess = onToggleGuestAccess,
+                            onSetMemoryMode = onSetMemoryMode,
+                            onUpdateRelayBaseUrl = onUpdateRelayBaseUrl,
+                            onResetPassword = onResetPassword,
+                            onOpenBatterySettings = onOpenBatterySettings,
+                            onOpenNotificationSettings = onOpenNotificationSettings,
+                            onReplayTutorial = { showTutorial = true }
+                        )
+                    }
+                }
             }
+        }
+
+        // Post-tutorial setup modal: only appears after tutorial is completed or skipped
+        if (!showTutorial && (selectedUri == null || !hasOwnerAccount)) {
+            InitialStorageSetupSheetV2(
+                folderUri = selectedUri,
+                hasPasswordSet = hasOwnerAccount,
+                onSelectFolder = onSelectFolder,
+                onSetPassword = onSetOwnerPassword,
+                onComplete = {}
+            )
+        }
+
+        // Interactive in-app spotlight walkthrough overlay
+        if (showTutorial) {
+            AppWalkthroughOverlayV2(
+                onComplete = {
+                    showTutorial = false
+                    onFinishTutorial()
+                },
+                onSkip = {
+                    showTutorial = false
+                    onFinishTutorial()
+                },
+                onStepChange = { tab ->
+                    currentTab = tab
+                }
+            )
         }
     }
 }

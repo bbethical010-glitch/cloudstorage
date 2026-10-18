@@ -29,7 +29,7 @@ import com.pratham.cloudstorage.ui_v2.theme.*
 fun StorageDisconnectedScreenV2(
     onSelectFolder: () -> Unit,
     onRetry: () -> Unit,
-    lastKnownLocation: String = "USB Drive / SAF Root",
+    lastKnownLocation: String = "Storage Folder / USB Drive",
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()

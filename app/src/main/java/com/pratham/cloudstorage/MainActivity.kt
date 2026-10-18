@@ -243,7 +243,9 @@ class MainActivity : ComponentActivity() {
                 val filesState by filesViewModel.controller.state.collectAsState()
                 val transferSnapshot by TransferManager.snapshot.collectAsState()
                 val authPrefs = remember { getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE) }
+                val appPrefs = remember { getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
                 var hasAccount by remember { mutableStateOf(NodeSecurity.hasAccount(authPrefs)) }
+                var hasSeenTutorial by remember { mutableStateOf(appPrefs.getBoolean("tutorial_completed_v3", false)) }
 
                 MainAppContainerV2(
                     isNodeRunning = isNodeRunningState.value,
@@ -262,10 +264,15 @@ class MainActivity : ComponentActivity() {
                     filesState = filesState,
                     transferSnapshot = transferSnapshot,
                     hasOwnerAccount = hasAccount,
+                    hasSeenTutorial = hasSeenTutorial,
+                    onFinishTutorial = {
+                        appPrefs.edit().putBoolean("tutorial_completed_v3", true).apply()
+                        hasSeenTutorial = true
+                    },
                     onToggleNode = { toggleNode() },
                     onSelectFolder = { selectFolder() },
                     onCopyCode = { copyToClipboard(shareCodeState.value, "Connect Code copied") },
-                    onShareInvite = { role -> shareInviteForRole(role) },
+                    onShareInvite = { role, hours -> shareInviteForRole(role, hours) },
                     onScanQr = { scanQRCode() },
                     onUploadFile = { scanDocument() },
                     onNavigateFiles = { path -> filesViewModel.controller.refresh(path) },
@@ -541,16 +548,21 @@ class MainActivity : ComponentActivity() {
         return newCode
     }
 
-    private fun shareInviteForRole(role: VaultRole) {
-        val invite = ServerService.createInvite(role, this)
+    private fun shareInviteForRole(role: VaultRole, expiryHours: Int = 24) {
+        val invite = ServerService.createInvite(role, this, expiryHours)
         val inviteUrl = NodeUrlBuilder.buildRoleInviteUrl(relayBaseUrlState.value, shareCodeState.value, invite.code)
+        val expiryText = when {
+            expiryHours < 24 -> "$expiryHours ${if (expiryHours == 1) "hour" else "hours"}"
+            expiryHours % 24 == 0 -> "${expiryHours / 24} ${if (expiryHours / 24 == 1) "day" else "days"}"
+            else -> "$expiryHours hours"
+        }
         val shareText = buildString {
             appendLine("Easy Storage Cloud vault invite")
             appendLine()
             appendLine("Role: ${role.roleName}")
             appendLine("Invite link: $inviteUrl")
             appendLine()
-            append("This link expires in 24 hours.")
+            append("This link expires in $expiryText.")
         }
         copyToClipboard(inviteUrl, "${role.roleName.lowercase().replaceFirstChar { it.uppercase() }} invite link copied")
         val sendIntent = Intent(Intent.ACTION_SEND).apply {

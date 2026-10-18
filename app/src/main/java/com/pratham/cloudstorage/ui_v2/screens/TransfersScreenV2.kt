@@ -235,7 +235,7 @@ fun TransfersScreenV2(
                                         color = CharcoalMutedV2
                                     )
                                     Text(
-                                        text = "DIRECT P2P STREAM",
+                                        text = "SECURE TRANSFER",
                                         style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
                                         fontFamily = FontFamily.Monospace,
                                         color = FreshMintV2,

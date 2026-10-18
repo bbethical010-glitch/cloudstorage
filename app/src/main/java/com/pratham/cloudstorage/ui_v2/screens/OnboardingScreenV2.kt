@@ -282,7 +282,7 @@ fun OnboardingScreenV2(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = if (folderUri != null) "Folder authorized via SAF" else "Pick any phone folder or connected USB drive.",
+                                    text = if (folderUri != null) "Folder authorized and ready" else "Pick any phone folder or connected USB drive.",
                                     style = EnablitTypographyV2.bodySmall,
                                     color = CharcoalMutedV2
                                 )

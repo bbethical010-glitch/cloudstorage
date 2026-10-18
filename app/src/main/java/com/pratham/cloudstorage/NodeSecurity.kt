@@ -239,7 +239,7 @@ object NodeSecurity {
 
     private fun validateCredentials(username: String, password: String) {
         require(username.trim().length in 1..64 && username.none { it.isISOControl() }) { "Enter a username (1–64 characters)" }
-        require(password.length in 12..1024) { "Use a password of 12–1024 characters" }
+        require(password.length in 8..1024) { "Use a password of 8–1024 characters" }
     }
 
     /** Local native call only; never exposed through an HTTP signup handler. */
@@ -311,7 +311,7 @@ object NodeSecurity {
     }
 
     @Synchronized fun login(prefs: SharedPreferences, username: String, password: String, now: Long = System.currentTimeMillis()): String? {
-        if (!canServe(prefs) || password.length !in 12..1024) return null
+        if (!canServe(prefs) || password.length !in 8..1024) return null
         val current = state(prefs)
         val profile = current.profiles[username.trim()]
         if (profile != null && !profile.isOwner) {
@@ -430,7 +430,7 @@ object NodeSecurity {
     }
 
     private fun profileCredential(password: String): ProfileCredential {
-        require(password.length in 12..1024) { "Use a password of 12–1024 characters" }
+        require(password.length in 8..1024) { "Use a password of 8–1024 characters" }
         val salt = randomBytes(32)
         return ProfileCredential(encode(salt), encode(pbkdf2(password, salt, ITERATIONS)))
     }
@@ -492,7 +492,7 @@ object NodeSecurity {
         val invites = current.invites.filterValues { it.expiresAt > now }.toMutableMap()
         check(invites.size < 1024) { "Too many active invitations" }
         val code = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes(24))
-        val invite = SecurityInvite(code, role, now, now + expiryHours.coerceIn(1, 168) * 3_600_000L,
+        val invite = SecurityInvite(code, role, now, now + expiryHours.coerceIn(1, 8760) * 3_600_000L,
             if (role in setOf("OWNER", "MANAGER")) 1 else Int.MAX_VALUE, generation = current.generation)
         invites[code] = invite
         save(prefs, current.copy(invites = invites))

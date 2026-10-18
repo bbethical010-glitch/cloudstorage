@@ -88,7 +88,7 @@ fun HomeScreenV2(
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = if (isNodeRunning) "NODE 01 ONLINE" else if (isNodeStarting) "LIGHTING..." else "NODE DORMANT",
+                        text = if (isNodeRunning) "ONLINE" else if (isNodeStarting) "CONNECTING..." else "OFFLINE",
                         style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
                         color = CharcoalV2,
                         fontWeight = FontWeight.Bold
@@ -134,9 +134,9 @@ fun HomeScreenV2(
                     )
                     Text(
                         text = when {
-                            isNodeStarting -> "LIGHTING DAEMON & TUNNEL..."
-                            isNodeRunning -> "HOST DAEMON ACTIVE // P2P TUNNEL OK"
-                            else -> "DAEMON DORMANT // TAP TO LIGHT"
+                            isNodeStarting -> "CONNECTING TO NETWORK..."
+                            isNodeRunning -> "DEVICE ONLINE • READY TO CONNECT"
+                            else -> "DEVICE OFFLINE • TAP TO START"
                         },
                         style = EnablitTypographyV2.labelSmall,
                         color = CharcoalV2,
@@ -191,7 +191,7 @@ fun HomeScreenV2(
                     }
 
                     BrutalistBadge(
-                        text = "DIRECT P2P",
+                        text = "DIRECT LINK",
                         backgroundColor = EnablitYellowV2,
                         textColor = CharcoalV2
                     )
@@ -355,7 +355,7 @@ fun HomeScreenV2(
                     .padding(14.dp)
             ) {
                 Text(
-                    text = "SYSTEM HEALTH TELEMETRY",
+                    text = "DEVICE STATUS",
                     style = EnablitTypographyV2.labelSmall,
                     color = CharcoalMutedV2,
                     letterSpacing = 1.sp
@@ -369,7 +369,7 @@ fun HomeScreenV2(
                 ) {
                     HealthMetricBox(label = "CPU", value = cpu, modifier = Modifier.weight(1f))
                     HealthMetricBox(label = "MEMORY", value = memory, modifier = Modifier.weight(1f))
-                    HealthMetricBox(label = "IO SPEED", value = speed, modifier = Modifier.weight(1f))
+                    HealthMetricBox(label = "SPEED", value = speed, modifier = Modifier.weight(1f))
                 }
             }
         }

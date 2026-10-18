@@ -66,6 +66,7 @@ fun BrutalistCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .wrapContentHeight()
                 .offset(x = animatedOffset.dp, y = animatedOffset.dp)
                 .clip(shape)
                 .background(backgroundColor)

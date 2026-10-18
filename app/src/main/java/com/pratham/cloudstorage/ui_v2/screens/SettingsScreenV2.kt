@@ -38,6 +38,7 @@ fun SettingsScreenV2(
     onResetPassword: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onReplayTutorial: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -66,14 +67,14 @@ fun SettingsScreenV2(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Node daemon configuration & security",
+                    text = "App settings and storage security",
                     style = EnablitTypographyV2.bodySmall,
                     color = CharcoalMutedV2
                 )
             }
 
             BrutalistBadge(
-                text = "CONFIG // OK",
+                text = "SETTINGS",
                 backgroundColor = SurfaceContainerHighestV2,
                 textColor = CharcoalV2
             )
@@ -204,7 +205,7 @@ fun SettingsScreenV2(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Select RAM buffer profile for streaming and Netty upload sockets.",
+                    text = "Optimize app performance and memory usage for file transfers.",
                     style = EnablitTypographyV2.bodySmall,
                     color = CharcoalMutedV2
                 )
@@ -287,6 +288,41 @@ fun SettingsScreenV2(
                     textColor = Color.White,
                     shadowColor = EnablitYellowV2,
                     enabled = relayUrlInput.isNotBlank() && relayUrlInput != relayBaseUrl
+                )
+            }
+        }
+
+        // ── App Walkthrough Tour ──────────────────────────────────────────
+        BrutalistCard(
+            modifier = Modifier.fillMaxWidth(),
+            backgroundColor = SurfaceContainerLowestV2,
+            shadowColor = CharcoalV2,
+            shadowOffset = 3.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "APP FEATURE TOUR",
+                    style = EnablitTypographyV2.labelMedium,
+                    color = CharcoalV2,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Replay the interactive icon walkthrough.",
+                    style = EnablitTypographyV2.bodySmall,
+                    color = CharcoalMutedV2
+                )
+                BrutalistButton(
+                    text = "REPLAY TOUR",
+                    onClick = onReplayTutorial,
+                    backgroundColor = EnablitYellowV2,
+                    textColor = CharcoalV2,
+                    shadowColor = CharcoalV2,
+                    icon = Icons.Filled.Tour
                 )
             }
         }
