@@ -2,12 +2,12 @@ import React from 'react';
 
 interface LoadingSkeletonV2Props {
   phoneName?: string;
-  socketId?: string;
+  transferSpeed?: string;
 }
 
 export const LoadingSkeletonV2: React.FC<LoadingSkeletonV2Props> = ({
-  phoneName = 'Pixel 7 Pro (Local Wi-Fi Lane)',
-  socketId = '#P2P-8472',
+  phoneName,
+  transferSpeed,
 }) => {
   return (
     <div className="w-full p-6 md:p-8 flex flex-col gap-6 max-w-7xl mx-auto">
@@ -15,7 +15,7 @@ export const LoadingSkeletonV2: React.FC<LoadingSkeletonV2Props> = ({
       <div className="w-full bg-primary-container border-2 border-primary shadow-[6px_6px_0px_#1a1a1a] p-5 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5 relative overflow-hidden">
         {/* Decorative brutalist tag in top corner */}
         <div className="absolute -right-10 -top-8 rotate-12 bg-secondary text-surface font-headline font-black text-xs uppercase px-12 py-2 tracking-widest border border-primary pointer-events-none">
-          HANDSHAKE ACTIVE
+           LOADING HOST STATE
         </div>
 
         <div className="flex items-start md:items-center gap-4 z-10">
@@ -31,19 +31,19 @@ export const LoadingSkeletonV2: React.FC<LoadingSkeletonV2Props> = ({
 
           <div className="flex flex-col">
             <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-surface text-on-surface border border-primary text-[10px] font-headline font-bold uppercase tracking-wider">
-                <span className="w-2 h-2 rounded-full bg-secondary animate-ping" />
-                Socket {socketId}
-              </span>
-              <span className="text-[10px] font-headline font-bold uppercase text-on-surface-variant">
-                {phoneName}
+               <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-surface text-on-surface border border-primary text-[10px] font-headline font-bold uppercase tracking-wider">
+                 <span className="w-2 h-2 rounded-full bg-outline-variant" />
+                 Connection pending
+               </span>
+               <span className="text-[10px] font-headline font-bold uppercase text-on-surface-variant">
+                 {phoneName || 'Host name unavailable'}
               </span>
             </div>
             <h1 className="text-xl md:text-2xl lg:text-3xl font-headline font-extrabold uppercase tracking-tight text-on-primary-container leading-tight">
               Connecting to your phone storage...
             </h1>
             <p className="text-xs md:text-sm font-body text-on-primary-container/85 font-medium mt-0.5">
-              Reading files and folders over a fast direct link. No cloud detour, 100% private.
+               Waiting for the host to report an authenticated file-list request.
             </p>
           </div>
         </div>
@@ -54,9 +54,9 @@ export const LoadingSkeletonV2: React.FC<LoadingSkeletonV2Props> = ({
             <div className="text-[9px] font-headline font-bold uppercase text-on-surface-variant">Discovered Files</div>
             <div className="text-lg font-headline font-black text-on-surface leading-tight">...</div>
           </div>
-          <div className="bg-secondary text-surface border-2 border-primary px-3 py-2 shadow-[2px_2px_0px_#1a1a1a] text-right">
-            <div className="text-[9px] font-headline font-bold uppercase opacity-90">Transfer Speed</div>
-            <div className="text-lg font-headline font-black leading-tight">42.8 MB/s</div>
+             <div className="bg-surface text-on-surface border-2 border-primary px-3 py-2 shadow-[2px_2px_0px_#1a1a1a] text-right">
+               <div className="text-[9px] font-headline font-bold uppercase opacity-90">Transfer Speed</div>
+               <div className="text-lg font-headline font-black leading-tight">{transferSpeed || 'Not measured'}</div>
           </div>
         </div>
       </div>

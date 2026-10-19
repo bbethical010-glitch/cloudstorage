@@ -19,10 +19,10 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
   viewMode,
   onToggleViewMode,
   onUploadClick,
-  phoneName = 'Pixel 7 Pro',
-  batteryPct = 84,
-  freeSpace = '128 GB Free',
-  isOnline = true,
+  phoneName,
+  batteryPct,
+  freeSpace,
+  isOnline,
 }) => {
   const { canUpload, role } = usePermissions();
 
@@ -52,20 +52,23 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
       {/* Right Controls */}
       <div className="flex items-center gap-3">
         {/* Node Online Badge */}
-        <div className="hidden xl:flex items-center gap-2 px-2.5 py-1.5 bg-surface-bright border-2 border-primary text-xs font-headline font-bold uppercase shadow-[2px_2px_0px_#1a1a1a]">
-          <span className="material-symbols-outlined text-[16px] text-secondary animate-flame">
-            mode_heat
-          </span>
-          <span>{phoneName} {isOnline ? 'Online' : 'Offline'}</span>
-        </div>
+        {phoneName && isOnline !== undefined && (
+          <div className="hidden xl:flex items-center gap-2 px-2.5 py-1.5 bg-surface-bright border-2 border-primary text-xs font-headline font-bold uppercase shadow-[2px_2px_0px_#1a1a1a]">
+            <span className={`material-symbols-outlined text-[16px] ${isOnline ? 'text-secondary' : 'text-error'}`}>
+              {isOnline ? 'check_circle' : 'cloud_off'}
+            </span>
+            <span>{phoneName} {isOnline ? 'Host path active' : 'Offline'}</span>
+          </div>
+        )}
 
         {/* Battery & Free Space Telemetry */}
-        <div className="hidden lg:flex items-center gap-2 px-2.5 py-1.5 bg-surface-container-low border-2 border-primary text-xs font-headline font-semibold uppercase">
-          <span className="material-symbols-outlined text-[16px]">battery_charging_80</span>
-          <span>{batteryPct}%</span>
-          <span className="text-outline">•</span>
-          <span>{freeSpace}</span>
-        </div>
+        {(batteryPct !== undefined || freeSpace !== undefined) && (
+          <div className="hidden lg:flex items-center gap-2 px-2.5 py-1.5 bg-surface-container-low border-2 border-primary text-xs font-headline font-semibold uppercase">
+            {batteryPct !== undefined && <><span className="material-symbols-outlined text-[16px]">battery_unknown</span><span>{batteryPct}%</span></>}
+            {batteryPct !== undefined && freeSpace !== undefined && <span className="text-outline">•</span>}
+            {freeSpace !== undefined && <span>{freeSpace}</span>}
+          </div>
+        )}
 
         {/* Grid vs List View Toggle */}
         <div className="flex border-2 border-primary shadow-[2px_2px_0px_#1a1a1a]">
@@ -111,7 +114,7 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
           </div>
           <div className="hidden sm:flex flex-col text-left">
             <span className="text-xs font-headline font-bold leading-none uppercase">{role}</span>
-            <span className="text-[10px] text-on-surface-variant font-body leading-tight">{phoneName}</span>
+            <span className="text-[10px] text-on-surface-variant font-body leading-tight">{phoneName || 'Host name unavailable'}</span>
           </div>
         </div>
       </div>

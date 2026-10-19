@@ -1,5 +1,29 @@
 # Session State
 
+## Latest 2026-10-19T19:58:38+0530 — Android target gate exposed notification race
+
+S08 remains ACTIVE; Phase 2 is not started. Disposable target `10BF780Z660049J` (`I2221`, Android 16/API 36) accepted the current debug/test APKs. Direct `DiagnosticsInstrumentedTest` passed 2/2. Direct `NativeTransfersInstrumentedTest` executed 1 case and failed after the shared tracker reached `CANCELLED` while the terminal notification disappeared from `activeNotifications`. Logcat identified an ordering race: a terminal notification enqueue was immediately followed by cancellation from a stale sampled empty snapshot.
+
+`UploadNotificationManager.kt` now uses `transformLatest` to cancel delayed progress renders when newer snapshots arrive and emit terminal transitions immediately. `NativeTransfersInstrumentedTest.kt` now records the snapshot and observed notifications in its failure. App JVM tests, Android-test compilation and `git diff --check` pass after the change. The device disconnected before target revalidation. No clean native/device pass, live transport pass, Phase 2 claim, commit, push or deployment.
+
+Next: reconnect a disposable target, verify package/activity, provision `POST_NOTIFICATIONS` plus API-36 `POST_NOTIFICATION` app-op, rerun both direct instrumentation classes, then run the SAF/provider and S08/S12 live matrices. Refresh release/JAR artifacts and the artifact verifier after native verification.
+
+## Latest 2026-10-19T14:32:19+0530 — Phase 1 truthful V2 slice verified locally
+
+S08 ACTIVE; same conversation/session and baseline HEAD `8ea41971335c3c2205a52c7c2a79fdb5ff29be82`. Phase 0 auth/files/shares/ordinary-transfer repair plus the bounded Phase 1 truthful-state repair are integrated locally. Active V2 ConnectScreen, WebConsole, SideNav, TopBar, loading, inspector, transfer and dock surfaces now use nullable, unknown or host-confirmed values instead of the audited fabricated defaults/claims. Full installed Chrome **219/219 PASS**, `npm run typecheck`, `npm run typecheck:s19`, `npm run build:embedded`, baseline Gradle app/relay checks, debug/release lint, refreshed local APK/AAB/Android-test outputs, `python3 scripts/verify_artifacts.py`, `git diff --check`, and current UI/app/relay bundle parity PASS. Current JS SHA-256: `373ebfb1ab957b4665e7819fb79dc2e5bc8fbb7514767012bf130839f096e84f`; debug APK SHA-256: `13168434de984289ccb583bce14ecfdea185eb0caac36a0ccf5cc3e8ef27f14d`. Everything remains uncommitted and unpublished.
+
+Next: Phase 2 S08 lifecycle work. Add production regressions and integrate authoritative `useWebRTC`/`TransportController` session, node and endpoint events into V2 connection state. An authenticated HTTP listing is not direct-transport proof. Android state, real connectivity, advanced transfers/vault, navigation, device/network and infrastructure acceptance remain open.
+
+## Latest 2026-10-19T04:39:56+0530 — initial V2 repair verified locally
+
+S08 ACTIVE; baseline HEAD `8ea41971335c3c2205a52c7c2a79fdb5ff29be82`, same conversation/session. Main integrated all bounded workers. Actual-entry auth/files/shares and ordinary transfer dispatch no longer fabricate success; source guards and recoverable dialogs are durable. Full Chrome suite 215/215 PASS (0 failures/skips); full UI and expanded strict test typechecks PASS; embedded build PASS, JS SHA-256 `db43bfd01e69b90c6af31e2d57b954dce4efa31bd01452d53978a9e8cbb7ac44` identical in UI/app/relay resources. No Android/relay Gradle, lint, APK/JAR, device/network or deployed service acceptance refreshed. Everything remains uncommitted and unpublished.
+
+Exact current scope, intermediate failures, test locations, containment and next files: [ui_repair_evidence.md](ui_repair_evidence.md). Next: Phase 1 current-entry regressions and removal of fake defaults/telemetry/direct/security claims in ConnectScreen/SideNav/TopBar/Transfers, before authoritative WebRTC/controller lifecycle integration. Initial web checks are not full Phase 1/S08 closure; Android state, real connectivity, advanced transfer/vault and navigation gates remain open. Preserve all prior history below.
+
+## Current 2026-10-19T03:50:11+0530
+
+User authorized Phase 0 and the first UI repair slice. S08 ACTIVE; current HEAD `8ea41971335c3c2205a52c7c2a79fdb5ff29be82`. Active web entry is V2, unlike the older console exercised by previous smoke tests. Main agent owns console auth/files; bounded workers will cover active-route regressions and share/public-share regressions/repair. Baseline failures must be recorded before runtime edits. Preserve historical evidence, all deferred device/network checks and the untracked audit plan. No commit, push, infrastructure action or Android code change in this initial slice. Next: reproduce auth bypass, fabricated files/success/shares and retry behavior against real production components.
+
 - Session: `20261004_025831`
 - Repo: `/Users/prathampandey/Desktop/AndroidCloudStorageApp`
 - Branch / baseline: `main` / `18ecc76d`
@@ -14,7 +38,7 @@
 
 Repair the project for production without the former one-month deadline. Categorize known issues into three severity tiers, work strictly sequentially, and mark completion only after all acceptance criteria pass. Make state recoverable by any subsequent agent.
 
-## Current subtask
+## Historical subtasks (superseded by latest V2 pointer above)
 
 **2026-10-14T03:46:42+0530 — S19 final local hardening checkpoint:** direct Capacitor `8.5.3`, `react-router` `7.18.4`, Vite `6.4.4` and compatible transitive lockfile resolutions are installed through clean `npm ci` trees; the stale pnpm Vite override is removed. `PLAYWRIGHT_CHANNEL=chrome npm run check:ci` passes with strict UI and S19-test typechecks, browser **110/110** including the production WebConsole file-surface smoke, app **270/42**, relay **55/7**, debug/release lint **99/98 warnings plus 2 information, zero errors**, five exact embedded assets, source-set digest `9d0867d68b089994174ac7072f5df8b65b69f5cc8c7886a79cd9cdd71e2cd2c2` over 168 inputs and CI/container digest `85ca3695d4c192a306692a6f72824e2fac54df7f62e6de375d4888899ddf2e4b` over 9 inputs. Verifier regression tests pass **6/6** and reject contradictory/empty JUnit evidence. `npm run audit:high` exits 0; UI audit is clean and root retains three moderate `uuid@7.0.3` advisories through Capacitor CLI/xcode. `npm audit fix --dry-run` proposes only the incompatible/older CLI `8.4.3` path, so no forced repair was used. `bash -n scripts/docker_smoke.sh` and final artifact/whitespace checks pass; Docker smoke exits 127 because Docker is unavailable, although both Dockerfiles have the required `/health/live` healthcheck. Plain Playwright Chromium is absent locally, so Chrome is the recorded browser channel. Final diff/status review found only intended S19 changes and generated Python cache files were removed. S19.5 remains open for external CI/container evidence and final production-test signal review.
 
@@ -49,7 +73,7 @@ S05 C1-08 local implementation/regressions/build/review verified; **DEFERRED_TES
 - `nemo-rl-session-memory`: durable session state/timeline/files/handoff, checkpoints and precise resume actions.
 - `security-audit` and `systematic-debugging` loaded for final S04 source review/reproductions. One worker's earlier protected-share contribution is preserved; no new delegation during this final continuation.
 
-## Status
+## Historical status
 
 - Full prior audit exists; successful builds and concrete local defect reproductions are historical evidence only.
 - Runtime/client fixes and durable regression support are now present; prior workflow documentation is preserved.

@@ -1,5 +1,28 @@
 # Files
 
+## Disposable Android target gate — 2026-10-19T19:58:38+0530
+
+- Native source changed: `app/src/main/java/com/pratham/cloudstorage/UploadNotificationManager.kt` now serializes throttled progress and immediate terminal notification rendering with `transformLatest`; `app/src/main/java/com/pratham/cloudstorage/NativeTransfersScreen.kt` and `app/src/main/java/com/pratham/cloudstorage/ui_v2/screens/TransfersScreenV2.kt` retain truthful completion/cancellation wording.
+- Instrumentation evidence changed: `app/src/androidTest/java/com/pratham/cloudstorage/NativeTransfersInstrumentedTest.kt` now reports the shared snapshot and observed notifications when terminal notification projection fails.
+- Durable records updated: `docs/production/{PROGRESS,DEVICE_TEST_LEDGER,S12_NATIVE_STATE}.md` and `session/20261004_025831/{session_state,timeline,handoff}.md` record target `I2221`/Android 16/API 36, diagnostics 2/2 PASS, native transfer 1/1 FAIL, root-cause evidence and the reconnect/revalidation command.
+- Target outputs were rebuilt/installed locally and remain ignored; current release/JAR/artifact-verifier identities are not refreshed after the native change. No APK/JAR publication, commit, push, deployment or secret/config change.
+
+## V2 Phase 1 truthful state — 2026-10-19
+
+- Runtime surfaces: `ui/src/app-v2/pages/WebConsoleV2.tsx`; `components/auth/ConnectScreenV2.tsx`; `components/layout/{SideNavV2,TopBarV2}.tsx`; `components/states/LoadingSkeletonV2.tsx`; `components/file-browser/FileDetailsInspectorV2.tsx`; `components/transfers/{TransfersActivityPageV2,FloatingTransferDockV2}.tsx`; `components/settings/SettingsViewV2.tsx`.
+- Durable regressions: `ui/tests/relay-auth/ui-repair-phase1.spec.ts` and the expanded active-V2 policy guard in `ui-repair-source-policy.spec.ts`.
+- Generated resources: current Vite assets `index-BkbNncSy.js`, `index-BkbNncSy.js.map`, `index-ouAhIO8K.css` and matching `index.html` files in `ui/dist/`, `app/src/main/assets/web/` and `relay/src/main/resources/static/`; current JS copies share SHA-256 `373ebfb1ab957b4665e7819fb79dc2e5bc8fbb7514767012bf130839f096e84f`.
+- Evidence: `session/20261004_025831/ui_repair_evidence.md`, `docs/production/PROGRESS.md`, and the current session handoff/state/timeline. No Kotlin/relay source, credentials/config, infrastructure or live deployment was changed; local APK/AAB/JAR outputs were refreshed for artifact verification and were not published.
+
+## V2 initial repair — 2026-10-19
+
+- Parent runtime: `ui/src/app-v2/pages/WebConsoleV2.tsx`, new `lib/{useConsoleSession,consoleFiles}.ts`, `components/states/ErrorStateV2.tsx`; shared `ui/src/app/lib/upload/UploadManager.ts` request binding and queued-batch settlement.
+- Integrated share worker: `pages/ShareLandingPageV2.tsx`, `components/shared/ShareModalV2.tsx`, new `lib/shareApi.ts`, associated `ui-repair-shares` spec/fixtures.
+- Integrated dialog worker: `components/file-browser/{NewFolderModalV2,RenameModalV2,DeleteConfirmModalV2,MoveModalV2}.tsx`, `s08-owned-mutation-dialogs` spec/fixtures.
+- Regression/typecheck work: `ui-repair-console.spec.ts`, `ui-repair-contract.ts`, `ui-repair-source-policy.spec.ts`, `ui/tsconfig.tests.json`, current-contract corrections in `owner-bootstrap.spec.ts`/`offline-queue.spec.ts`.
+- Generated resources: current `index-CBr3G7zB.js`/map, `index-96Ef_jlZ.css` and matching index files in `app/src/main/assets/web/` and `relay/src/main/resources/static/`; old hashed generation replaced by the canonical packaging script.
+- Workflow/evidence: master plan, PROGRESS, DEVICE_TEST_LEDGER, updated audit repair plan and these session files plus `ui_repair_evidence.md`. No package/lockfile, Kotlin/server source, credential/config, live infrastructure or APK/JAR publication changes.
+
 ## Inspected
 
 - `CODEBASE_REPORT.md` — original architecture, audited defects and verification limits.

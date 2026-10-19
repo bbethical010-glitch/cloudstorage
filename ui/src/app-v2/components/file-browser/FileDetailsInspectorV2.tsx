@@ -61,13 +61,13 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
                 File Inspector &amp; Metadata
               </span>
               <span className="font-headline text-[10px] font-bold text-on-primary-container/80 tracking-widest uppercase">
-                Node Direct Protocol v2.4
+                 Host metadata
               </span>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <span className="px-2 py-0.5 bg-primary text-on-primary font-headline text-[10px] font-bold uppercase tracking-wider border border-primary">
-              LIVE SOCKET
+               Metadata reported
             </span>
             <button
               onClick={onClose}
@@ -115,7 +115,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
               </span>
               <span className="flex items-center gap-1">
                 <span className="material-symbols-outlined text-[16px] text-secondary">verified</span>
-                Direct Wi-Fi Lane
+                 Transport not reported
               </span>
             </div>
           </div>
@@ -154,7 +154,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
             </div>
             <div className="flex justify-between p-3">
               <span className="font-headline font-bold uppercase text-on-surface-variant">Direct Channel:</span>
-              <span className="font-headline font-bold text-secondary uppercase">Local P2P Loopback</span>
+               <span className="font-headline font-bold text-on-surface-variant uppercase">Not reported</span>
             </div>
           </div>
         </div>

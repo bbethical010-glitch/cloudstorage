@@ -15,6 +15,7 @@ export interface UploadBatch {
   callbacks: UploadCallbacks;
   headers: Record<string, string>;
   sources: { path: string; size: number; sha256: string }[];
+  request?: typeof consoleFetch;
 }
 
 interface UploadContext {
@@ -56,6 +57,7 @@ class UploadManager {
     relayBaseUrl: string,
     callbacks: UploadCallbacks = {},
     headers: Record<string, string> = {},
+    request?: typeof consoleFetch,
   ) {
     const archiveEntries = filesToArchiveEntries(files);
     const rootNames = new Set(
@@ -67,6 +69,8 @@ class UploadManager {
       ? `${[...rootNames][0]}.tar`
       : `upload-${new Date().getTime()}.tar`;
 
+    let settle!: () => void;
+    const settled = new Promise<void>(resolve => { settle = resolve; });
     const batch: UploadBatch = {
       id: crypto.randomUUID(),
       files,
@@ -74,8 +78,12 @@ class UploadManager {
       targetPath,
       sessionToken,
       relayBaseUrl,
-      callbacks,
+      callbacks: { ...callbacks,
+        onComplete: result => { try { callbacks.onComplete?.(result); } finally { settle(); } },
+        onError: error => { try { callbacks.onError?.(error); } finally { settle(); } },
+      },
       headers: { ...headers },
+      request,
       sources: await Promise.all(files.map(async (file, index) => {
         const source = file.slice();
         if (source.size !== file.size) throw new Error('Source bytes do not match their declared size.');
@@ -86,8 +94,9 @@ class UploadManager {
 
     this.queue.push(batch);
     if (!this.isProcessing) {
-      await this.processQueue();
+      void this.processQueue();
     }
+    await settled;
   }
 
   private async processQueue() {
@@ -139,7 +148,7 @@ class UploadManager {
     const base = batch.relayBaseUrl.replace(/\/+$/, '');
     const headers: Record<string, string> = { ...batch.headers };
     if (batch.sessionToken) headers.Authorization = headers.Authorization || `Bearer ${batch.sessionToken}`;
-    const contextResponse = await consoleFetch(`${base}/api/uploads/v1/context`, { headers });
+    const contextResponse = await (batch.request ?? consoleFetch)(`${base}/api/uploads/v1/context`, { headers });
     if (!contextResponse.ok) throw new Error(`Upload context unavailable (HTTP ${contextResponse.status}).`);
     const context = await contextResponse.json() as UploadContext;
     const nodeId = headers['X-Node-Id'] || headers['x-node-id'];
@@ -159,7 +168,7 @@ class UploadManager {
     const targetPath = destination.split('/').slice(0, -1).join('/');
     const fingerprint = await sha256(new Blob([JSON.stringify({ destination, source })]));
     const totalChunks = Math.max(1, Math.ceil(file.size / this.chunkSize));
-    const init = await consoleFetch(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/init`, {
+    const init = await (batch.request ?? consoleFetch)(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/init`, {
       method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
       body: JSON.stringify({ version: 1, filename, targetPath, totalSize: file.size, totalChunks, chunkSize: this.chunkSize, sha256: source.sha256, fingerprint }),
     });
@@ -169,7 +178,7 @@ class UploadManager {
     for (let index = 0; index < totalChunks; index++) {
       const body = file.slice(index * this.chunkSize, Math.min((index + 1) * this.chunkSize, file.size));
       const hash = await sha256(body);
-      const response = await consoleFetch(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/${identity.uploadId}/chunk?chunkIndex=${index}`, {
+      const response = await (batch.request ?? consoleFetch)(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/${identity.uploadId}/chunk?chunkIndex=${index}`, {
         method: 'PUT', headers: { ...headers, 'Content-Type': 'application/octet-stream', 'X-Chunk-Sha256': hash }, body,
       });
       if (!response.ok) throw new Error(`Chunk ${index} outcome is unconfirmed (HTTP ${response.status}).`);
@@ -177,7 +186,7 @@ class UploadManager {
       if (acknowledgement.chunkIndex !== index) throw new Error(`Chunk ${index} acknowledgement is mismatched. Upload is unconfirmed.`);
       onProgress(body.size);
     }
-    const complete = await consoleFetch(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/${identity.uploadId}/complete`, {
+    const complete = await (batch.request ?? consoleFetch)(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/${identity.uploadId}/complete`, {
       method: 'POST', headers,
     });
     if (!complete.ok) throw new Error(`Upload finalization is unconfirmed (HTTP ${complete.status}).`);

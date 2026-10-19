@@ -46,9 +46,19 @@ class NativeTransfersInstrumentedTest {
                 TransferManager.cancelTransfer(id) // Producer acknowledgement, separate from the UI request.
             }
             compose.onNodeWithText("Cancelled").assertExists()
-            compose.waitUntil(5000) { manager.activeNotifications.any {
-                it.tag == "native-transfer:$id" && !it.isOngoing && it.notification.extras.getString(Notification.EXTRA_TITLE)?.contains("Cancelled") == true
-            } }
+            try {
+                compose.waitUntil(5000) { manager.activeNotifications.any {
+                    it.tag == "native-transfer:$id" && !it.isOngoing && it.notification.extras.getString(Notification.EXTRA_TITLE)?.contains("Cancelled") == true
+                } }
+            } catch (error: Throwable) {
+                val observed = manager.activeNotifications.joinToString { notification ->
+                    "tag=${notification.tag}, id=${notification.id}, ongoing=${notification.isOngoing}, title=${notification.notification.extras.getString(Notification.EXTRA_TITLE)}"
+                }
+                throw AssertionError(
+                    "Terminal notification missing for $id; snapshot=${TransferManager.snapshot.value}; observed=[$observed]",
+                    error
+                )
+            }
         } finally { TransferManager.cancelTransfer(id); manager.cancel("native-transfer:$id", 0) }
     }
 }

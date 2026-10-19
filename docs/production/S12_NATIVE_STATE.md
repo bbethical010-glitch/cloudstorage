@@ -1,6 +1,6 @@
 # S12 — Native node and transfer state
 
-Checkpoint: `2026-10-11T22:47:16+0530`, session `20261004_025831`, omnirush main agent. Issue **C2-03**. Status **ACTIVE**: local implementation and verification pass; device/lifecycle/network acceptance is deferred by user direction. S12 source was published as `ecb4417a` and the follow-up evidence checkpoint is being published now. S11 remains published as `903a9e70`; S13 remains PENDING.
+Checkpoint: `2026-10-19T19:58:38+0530`, session `20261004_025831`, omnirush main agent. Issue **C2-03**. Status **ACTIVE**: local implementation and verification pass; the first disposable Android target run exposed a notification projection race and the mitigation still requires target revalidation. S12 source remains uncommitted/unpublished in the current V2 repair. S13 remains PENDING.
 
 ## Root causes
 
@@ -29,7 +29,7 @@ Reaching the declared byte count never completes a row. Only an explicit produce
 - `NativeTransfersScreen.kt` replaced the audit-event queue with actual pending/history rows, explicit terminal wording, unknown totals, recent rate, cancellation confirmation and clear-finished-history.
 - `UploadNotificationManager.kt` is now a projection of the shared snapshot. Notifications use private visibility, bounded tagged IDs, an explicit Transfers deep link, real cancellation actions only when a producer callback exists, and summary counts from the same rows. It does not claim encrypted transfer or recipient persistence.
 - `TransferCancelReceiver` is non-exported and requests cancellation through the shared state machine; producer acknowledgement determines `CANCELLED`, while failed/ambiguous cancellation becomes `NEEDS_REVIEW`.
-- `NativeTransfersInstrumentedTest` covers the actual notification/UI cancellation/completion projection when a target is available. It compiled but was not executed because no Android target exists.
+- `NativeTransfersInstrumentedTest` covers the actual notification/UI cancellation/completion projection. It executed on `I2221`/Android 16/API 36 and failed when the terminal notification disappeared after cancellation; the test now reports the shared snapshot and observed notifications in its failure message.
 
 ### Producer and storage integration
 
@@ -54,12 +54,12 @@ Reaching the declared byte count never completes a row. Only an explicit produce
 - `NativeDownloadFileTest`: exact bytes, unique destinations, no overwrite, wrong-size and unavailable-destination cleanup.
 - `NativeMetricSamplerTest`: first-sample unknown, delta CPU/network rates, idle zero CPU and unsupported/reset traffic.
 - Existing `VerifiedUploadStoreTest` and route suites remain green.
-- `NativeTransfersInstrumentedTest`: compiled, not executed; requires notification permission and a connected target.
+- `NativeTransfersInstrumentedTest`: one target execution, **1 failure**; requires notification permission and a connected target for revalidation after the `transformLatest` projection fix.
 - `NativeTransfersScreenshotTest`: 360dp/1.3 font-scale mixed waiting/interrupted outcomes; validated with the existing dashboard and Files screenshot cases.
 
 ## Final local verification
 
-Environment: macOS 26.5.2 arm64, OpenJDK 17.0.15, Gradle 8.7, AGP 8.6.1, Kotlin 1.9.22, minSdk 26, compile/target SDK 35. APK **1.16/code16**.
+Environment: macOS 26.5.2 arm64, OpenJDK 17.0.15, Gradle 8.7, AGP 8.6.1, Kotlin 1.9.22, minSdk 26, compile/target SDK 35. Current working APK **1.18/code18**.
 
 ```bash
 ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease :app:bundleRelease :app:lintDebug :app:lintRelease :app:updateDebugScreenshotTest :app:validateDebugScreenshotTest --console=plain
@@ -68,7 +68,17 @@ python3 session/20261004_025831/verify_s04_artifacts.py
 git diff --check
 ```
 
-Results: **232 app tests / 34 suites**, **30 relay tests / 4 suites**, zero app/relay failures/errors/skips; **3 host screenshot cases**, zero failures/errors/skips; debug/release lint **100/99 warnings and 2 information each, zero errors/fatals**; debug, instrumentation, unsigned release APK, release bundle and embedded asset parity PASS; debug APK v2 signature PASS. Relay/browser results are existing unchanged-module evidence; no new relay/browser source was changed.
+Results from the previous 1.16 checkpoint: **232 app tests / 34 suites**, **30 relay tests / 4 suites**, zero app/relay failures/errors/skips; **3 host screenshot cases**, zero failures/errors/skips; debug/release lint **100/99 warnings and 2 information each, zero errors/fatals**; debug, instrumentation, unsigned release APK, release bundle and embedded asset parity PASS; debug APK v2 signature PASS. Current refresh after the native edits: app **279 JVM tests / 44 suites**, relay **55 tests / 7 suites**, existing browser evidence **219/219**, debug/release lint **29/30 warnings plus 1 information**, regenerated debug/test/release/AAB/JAR artifacts, `python3 scripts/verify_artifacts.py` PASS and `git diff --check` PASS. The browser count is carried from the verified Phase 1 Chrome run; no new browser run was needed for this native-only change.
+
+Current artifact identities from the refresh:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `app/build/outputs/apk/debug/app-debug.apk` | `21f66989a2ecad0d26be76e30cb9d7793ef4a84f7cd53d08b2045079fb19fae1` |
+| `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` | `853422968ca89b48adad16ad03c2b03c45efb013adae015d61592333ad2d8162` |
+| `app/build/outputs/apk/release/app-release-unsigned.apk` | `6602db8647d09e57df484842f64c060224425c29d9339d78f3e52c02fda75639` |
+| `app/build/outputs/bundle/release/app-release.aab` | `6d508d6efb66e78797bc820924d22aafa3dada99f2112cc6766be74bfcb3102b` |
+| `relay/build/libs/relay.jar` | `243c75f77cd7d3da34e856e87112ca90af0977044eff7e7ea6b70827ad81a185` |
 
 Artifact checker source/resource/test/build digest over 309 files:
 
@@ -82,7 +92,7 @@ Artifact checker source/resource/test/build digest over 309 files:
 
 The prior S11 1.15 debug APK is preserved locally as `app/build/outputs/apk/debug/app-debug-s11-1.15.apk`, SHA-256 `441d373e4764d804aab81451bcc88ce27f3d8cb5dbb4242a5aa259948438f656`. Generated artifacts/build outputs are not Git publication scope.
 
-## Deferred target acceptance
+## Target acceptance and current failure
 
 Attempted:
 
@@ -92,8 +102,8 @@ adb devices -l
 ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pratham.cloudstorage.NativeTransfersInstrumentedTest --console=plain
 ```
 
-The target list remains empty. Gradle failed in 2s with `com.android.builder.testing.api.DeviceException: No connected devices!`; zero instrumentation cases executed. No emulator/system image download or SDK mutation was performed.
+The historical target list was empty and Gradle failed in 2s with `com.android.builder.testing.api.DeviceException: No connected devices!`; zero instrumentation cases executed. On 2026-10-19, target `10BF780Z660049J` (`I2221`, Android 16/API 36) was attached. `DiagnosticsInstrumentedTest` passed 2/2 via the direct runner. `NativeTransfersInstrumentedTest` executed 1/1 and failed: the tracker reached `CANCELLED`, but `NotificationManager.activeNotifications` was empty after the terminal transition. Logcat showed a terminal enqueue followed by cancellation by a stale sampled empty snapshot. `UploadNotificationManager` now uses `transformLatest` to cancel stale delayed renders; the device disconnected before rerun. No emulator/system image download or SDK mutation was performed.
 
-Completion requires a disposable API 26+ target and notification permission. Install matching APK/test APK 1.16, run `NativeTransfersInstrumentedTest`, then exercise notification denial/regrant, foreground/background/rotation/process kill, cancellation before/during/after provider publication, exact file hashes, full/slow storage, network loss, direct WebRTC/relay/HTTP paths, recipient disconnect and node stop/timeout/restart. Confirm UI/notification agreement, no duplicate terminal result, no automatic replay of interrupted work, correct local copy/readback and honest `NEEDS_REVIEW` on ambiguous publication. Record device/OS/provider/network/build identities and executed counts in the ledger. These checks are not closed by JVM, screenshot, lint or APK-build evidence.
+Completion requires a disposable API 26+ target and notification permission/app-op. Reconnect the target, install matching current APK/test APK 1.18, run the direct `NativeTransfersInstrumentedTest` and `DiagnosticsInstrumentedTest`, then exercise notification denial/regrant, foreground/background/rotation/process kill, cancellation before/during/after provider publication, exact file hashes, full/slow storage, network loss, direct WebRTC/relay/HTTP paths, recipient disconnect and node stop/timeout/restart. Confirm UI/notification agreement, no duplicate terminal result, no automatic replay of interrupted work, correct local copy/readback and honest `NEEDS_REVIEW` on ambiguous publication. Record device/OS/provider/network/build identities and executed counts in the ledger. These checks are not closed by JVM, screenshot, lint or APK-build evidence.
 
 No data-format migration or route contract change was introduced. The journal is new private app metadata and safely treats unfinished work as interrupted; it does not reconstruct or replay a transfer. Publication was authorized by the user for Render deployment; APK binaries/build caches/private `__agent__/` state remain excluded.

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useSearchParams, useLocation } from 'react-router';
+import { canonicalSharePath, isShareCapability, isShareNodeId } from '../lib/shareApi';
 import '../styles/v2-theme.css';
 
 interface ShareItem {
@@ -12,9 +13,27 @@ interface ShareItem {
 
 interface ShareFolderPayload {
   path: string;
-  permission?: 'READ_ONLY' | 'READ_WRITE';
-  isDirectory?: boolean;
-  items?: ShareItem[];
+  permission: 'READ_ONLY' | 'READ_WRITE';
+  isDirectory: boolean;
+  items: ShareItem[];
+}
+
+function parseListing(data: any, requestedPath: string, root: string | null): ShareFolderPayload {
+  const invalid = () => new Error('The node returned an invalid or out-of-scope file listing.');
+  if (!data || typeof data.path !== 'string' || data.path !== canonicalSharePath(data.path) ||
+      !['READ_ONLY', 'READ_WRITE'].includes(data.permission) || typeof data.isDirectory !== 'boolean' || !Array.isArray(data.items)) throw invalid();
+  if ((requestedPath && data.path !== requestedPath) || (root !== null && root !== '' && data.path !== root && !data.path.startsWith(`${root}/`))) throw invalid();
+  const paths = new Set<string>();
+  for (const item of data.items) {
+    if (!item || typeof item.name !== 'string' || !item.name || /[\/\\\u0000-\u001f\u007f]/.test(item.name) ||
+        item.name === '.' || item.name === '..' || typeof item.path !== 'string' ||
+        typeof item.isDirectory !== 'boolean' || !Number.isSafeInteger(item.size) || item.size < 0 || paths.has(item.path)) throw invalid();
+    const expected = data.isDirectory ? `${data.path ? `${data.path}/` : ''}${item.name}` : data.path;
+    if (item.path !== expected || item.path !== canonicalSharePath(item.path) || (!data.isDirectory && item.isDirectory)) throw invalid();
+    paths.add(item.path);
+  }
+  if (!data.isDirectory && data.items.length !== 1) throw invalid();
+  return data;
 }
 
 export const ShareLandingPageV2: React.FC<{ baseUrl?: string }> = ({ baseUrl = '' }) => {
@@ -30,9 +49,14 @@ export const ShareLandingPageV2: React.FC<{ baseUrl?: string }> = ({ baseUrl = '
 
   let nodeId = searchParams.get('nodeId') || '';
   if (!nodeId) {
-    const fullQuery = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : window.location.search;
-    nodeId = new URLSearchParams(fullQuery).get('nodeId') || '';
+    nodeId = new URLSearchParams(window.location.search).get('nodeId') || '';
   }
+
+  // Identity changes unmount all prior state/requests before a grant can be reused.
+  return <PublicShareSession key={`${baseUrl}|${token}|${nodeId}`} baseUrl={baseUrl} token={token} nodeId={nodeId} />;
+};
+
+const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: string }> = ({ baseUrl, token, nodeId }) => {
 
   const [currentPath, setCurrentPath] = useState<string>('');
   const [folderData, setFolderData] = useState<ShareFolderPayload | null>(null);
@@ -42,117 +66,213 @@ export const ShareLandingPageV2: React.FC<{ baseUrl?: string }> = ({ baseUrl = '
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isVerifyingPassword, setIsVerifyingPassword] = useState(false);
+  const [grantExpiresAt, setGrantExpiresAt] = useState<number | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const rootPath = useRef<string | null>(null);
+  const listingRequest = useRef<AbortController | null>(null);
+  const actions = useRef(new Set<AbortController>());
 
-  const apiBase = `${baseUrl}/api/share/${token}`;
+  const apiBase = `${baseUrl.replace(/\/$/, '')}/api/share/${encodeURIComponent(token)}`;
+  const urlFor = (operation: string, path?: string) => {
+    const url = new URL(`${apiBase}/${operation}`, window.location.origin);
+    url.searchParams.set('nodeId', nodeId);
+    if (path !== undefined) url.searchParams.set('path', path);
+    return url.toString();
+  };
+  const headersFor = (grant: string | null): Record<string, string> => ({
+    'X-Node-Id': nodeId, ...(grant ? { 'X-Share-Access': grant } : {}),
+  });
+  const failureMessage = (status: number, operation: string) => status === 410
+    ? 'This shared link has expired or been revoked by the owner.'
+    : status === 403 ? 'The requested file or folder is outside this share.'
+    : status === 429 ? 'Too many requests. Please wait a moment and try again.'
+    : `Failed to ${operation} (HTTP ${status}).`;
+
+  useEffect(() => () => {
+    listingRequest.current?.abort();
+    actions.current.forEach(action => action.abort());
+  }, []);
+  useEffect(() => {
+    if (grantExpiresAt === null) return;
+    const timer = setTimeout(() => {
+      listingRequest.current?.abort();
+      actions.current.forEach(action => action.abort());
+      setAccessToken(null);
+      setGrantExpiresAt(null);
+      setFolderData(null);
+      setPasswordRequired(true);
+      setIsLoading(false);
+      setIsVerifyingPassword(false);
+      setDownloading(false);
+      setErrorMsg('Your share session expired. Please unlock again.');
+    }, Math.max(0, grantExpiresAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [grantExpiresAt]);
 
   const fetchFiles = useCallback(async (pathQuery: string, tokenGrant: string | null) => {
+    listingRequest.current?.abort();
+    setFolderData(null);
     if (!nodeId) {
       setErrorMsg('This share link is missing its node ID. Please ask the sender for a new link.');
       return;
     }
+    if (!isShareNodeId(nodeId) || !isShareCapability(token)) {
+      setErrorMsg('This share link is invalid. Please ask the sender for a new link.');
+      return;
+    }
+    const controller = new AbortController();
+    listingRequest.current = controller;
     setIsLoading(true);
     setErrorMsg(null);
     try {
       const url = new URL(`${apiBase}/files`, window.location.origin);
+      url.searchParams.set('nodeId', nodeId);
       if (pathQuery) url.searchParams.set('path', pathQuery);
-      if (nodeId) url.searchParams.set('nodeId', nodeId);
-
-      const headers: Record<string, string> = {
-        'x-node-id': nodeId,
-      };
-      if (tokenGrant) {
-        headers['x-share-access'] = tokenGrant;
-      }
-
-      const res = await fetch(url.toString(), { headers });
+      const res = await fetch(url.toString(), { headers: headersFor(tokenGrant), signal: controller.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' });
+      if (controller.signal.aborted) return;
       if (res.status === 401) {
+        setAccessToken(null);
+        setGrantExpiresAt(null);
         setPasswordRequired(true);
         setFolderData(null);
         return;
       }
-      if (res.status === 410) {
-        setErrorMsg('This shared link has expired or been revoked by the owner.');
-        setFolderData(null);
-        setAccessToken(null);
-        return;
-      }
-      if (res.status === 403) {
-        setErrorMsg('The requested folder is outside this share.');
-        setFolderData(null);
-        return;
-      }
       if (!res.ok) {
-        setErrorMsg(`Failed to load shared files (HTTP ${res.status}).`);
-        setFolderData(null);
+        setErrorMsg(failureMessage(res.status, 'load shared files'));
+        if (res.status === 410) { setAccessToken(null); setGrantExpiresAt(null); setPasswordRequired(false); }
         return;
       }
 
-      const data: ShareFolderPayload = await res.json();
+      const raw = await res.json();
+      if (controller.signal.aborted) return;
+      let data: ShareFolderPayload;
+      try { data = parseListing(raw, pathQuery, rootPath.current); }
+      catch { setErrorMsg('The node returned an invalid or out-of-scope file listing.'); return; }
+      if (rootPath.current === null) rootPath.current = data.path;
       setFolderData(data);
       setCurrentPath(data.path);
       setPasswordRequired(false);
     } catch {
-      // Fallback preview
-      setFolderData({
-        path: currentPath || '/Shared Folder',
-        permission: 'READ_ONLY',
-        items: [
-          { name: 'Shared_Photos_2026.zip', path: '/Shared_Photos_2026.zip', isDirectory: false, size: 240 * 1024 * 1024 },
-          { name: 'Presentation_Final.pdf', path: '/Presentation_Final.pdf', isDirectory: false, size: 8.4 * 1024 * 1024 },
-        ],
-      });
+      if (!controller.signal.aborted) setErrorMsg('Could not connect to the node to load shared files. Please try again.');
     } finally {
-      setIsLoading(false);
+      if (!controller.signal.aborted) setIsLoading(false);
     }
-  }, [apiBase, nodeId, currentPath]);
+  }, [apiBase, nodeId, token]);
 
   useEffect(() => {
-    if (token) {
-      fetchFiles(currentPath, accessToken);
-    }
-  }, [token, fetchFiles, currentPath, accessToken]);
+    void fetchFiles('', null);
+  }, [fetchFiles]);
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!passwordInput.trim()) return;
+    if (!passwordInput || isVerifyingPassword) return;
+    const controller = new AbortController();
+    actions.current.add(controller);
     setIsVerifyingPassword(true);
+    setErrorMsg(null);
     try {
-      const res = await fetch(`${apiBase}/auth`, {
+      const res = await fetch(urlFor('unlock'), {
         method: 'POST',
+        signal: controller.signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', redirect: 'error',
         headers: {
           'Content-Type': 'application/json',
           'x-node-id': nodeId,
         },
-        body: JSON.stringify({ password: passwordInput.trim() }),
+        body: JSON.stringify({ password: passwordInput }),
       });
+      if (controller.signal.aborted) return;
       if (res.ok) {
         const json = await res.json();
-        const grant = json.accessToken || json.token;
+        if (controller.signal.aborted) return;
+        if (!isShareCapability(json.accessToken) || !Number.isSafeInteger(json.expiresAt) ||
+            json.expiresAt <= Date.now() || json.expiresAt > Date.now() + 15 * 60_000 + 60_000) {
+          setErrorMsg('The node returned an invalid share access grant. Please unlock again.');
+          return;
+        }
+        const grant = json.accessToken;
+        setPasswordInput('');
         setAccessToken(grant);
+        setGrantExpiresAt(json.expiresAt);
         setPasswordRequired(false);
-        fetchFiles(currentPath, grant);
+        await fetchFiles(currentPath, grant);
       } else {
-        setErrorMsg('Incorrect password. Please try again.');
+        setErrorMsg(res.status === 401 ? 'Incorrect password. Please try again.' : failureMessage(res.status, 'unlock share'));
       }
     } catch {
-      setErrorMsg('Failed to authenticate with peer node.');
+      if (!controller.signal.aborted) setErrorMsg('Could not connect to the node to unlock the share.');
     } finally {
-      setIsVerifyingPassword(false);
+      actions.current.delete(controller);
+      if (!controller.signal.aborted) setIsVerifyingPassword(false);
     }
   };
 
-  const handleDownloadFile = (item: ShareItem) => {
-    const url = new URL(`${apiBase}/download`, window.location.origin);
-    url.searchParams.set('path', item.path);
-    if (nodeId) url.searchParams.set('nodeId', nodeId);
-    if (accessToken) url.searchParams.set('token', accessToken);
-
-    const a = document.createElement('a');
-    a.href = url.toString();
-    a.download = item.name;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+  const handleDownloadFile = async (item: ShareItem) => {
+    if (downloading) return;
+    const controller = new AbortController();
+    actions.current.add(controller);
+    setDownloading(true);
+    setErrorMsg(null);
+    const memoryLimit = 50 * 1024 * 1024;
+    let writable: FileSystemWritableFileStream | undefined;
+    try {
+      // Large downloads stream to a transactional file sink. Other browsers get
+      // an explicit bounded fallback instead of buffering unbounded file bytes.
+      if (item.size > memoryLimit) {
+        const picker = (window as any).showSaveFilePicker;
+        if (!picker) throw new Error('Large shared downloads require a browser with Save File support. This browser is limited to 50 MiB.');
+        const handle = await picker.call(window, { suggestedName: item.name });
+        writable = await handle.createWritable();
+      }
+      const response = await fetch(urlFor('download', item.path), {
+        headers: headersFor(accessToken), signal: controller.signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', redirect: 'error',
+      });
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 410) {
+          setAccessToken(null); setGrantExpiresAt(null); setFolderData(null);
+          setPasswordRequired(response.status === 401);
+        }
+        await response.body?.cancel().catch(() => {});
+        throw new Error(failureMessage(response.status, 'download the shared file'));
+      }
+      if (!response.body) throw new Error('The node returned an empty download response.');
+      const lengthHeader = response.headers.get('Content-Length');
+      const expectedLength = lengthHeader === null ? item.size : Number(lengthHeader);
+      if (!Number.isSafeInteger(expectedLength) || expectedLength < 0) throw new Error('The node returned an invalid download size.');
+      if (!writable && expectedLength > memoryLimit) throw new Error('This browser is limited to 50 MiB shared downloads.');
+      const reader = response.body.getReader();
+      const chunks: Uint8Array<ArrayBuffer>[] = [];
+      let count = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          count += value.byteLength;
+          if (count > expectedLength || (!writable && count > memoryLimit)) throw new Error('The shared download exceeded its confirmed size.');
+          if (writable) await writable.write(value);
+          else chunks.push(new Uint8Array(value));
+        }
+      } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
+      if (count !== expectedLength) throw new Error('The shared download was incomplete. Please try again.');
+      if (controller.signal.aborted) return;
+      if (writable) { await writable.close(); writable = undefined; }
+      else {
+        const objectUrl = URL.createObjectURL(new Blob(chunks, { type: 'application/octet-stream' }));
+        const a = document.createElement('a');
+        a.href = objectUrl; a.download = item.name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      }
+    } catch (failure) {
+      if (!controller.signal.aborted) setErrorMsg(failure instanceof Error && failure.name !== 'TypeError'
+        ? failure.name === 'AbortError' ? 'Download cancelled.' : failure.message
+        : 'Could not connect to the node to download the shared file.');
+    } finally {
+      const active = !controller.signal.aborted;
+      controller.abort();
+      await writable?.abort().catch(() => {});
+      actions.current.delete(controller);
+      if (active) setDownloading(false);
+    }
   };
 
   return (
@@ -169,12 +289,12 @@ export const ShareLandingPageV2: React.FC<{ baseUrl?: string }> = ({ baseUrl = '
             ENABLIT SHARE
           </span>
           <span className="text-[10px] font-headline font-bold uppercase px-1.5 py-0.5 border border-primary bg-primary-container text-on-primary-container">
-            DIRECT P2P
+            PUBLIC SHARE
           </span>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs font-headline font-bold uppercase text-on-surface-variant">
-            Host Node: {nodeId ? `#${nodeId.slice(0, 8)}` : 'Active'}
+            Host Node: {nodeId ? `#${nodeId.slice(0, 8)}` : 'Not specified'}
           </span>
         </div>
       </header>
@@ -185,6 +305,7 @@ export const ShareLandingPageV2: React.FC<{ baseUrl?: string }> = ({ baseUrl = '
           <div role="alert" className="p-4 bg-error-container text-error border-2 border-error font-headline text-xs font-bold uppercase shadow-[4px_4px_0px_#1a1a1a] flex items-center gap-2.5">
             <span className="material-symbols-outlined text-[20px]">error</span>
             <span>{errorMsg}</span>
+            <button type="button" disabled={isLoading || isVerifyingPassword} onClick={() => void fetchFiles(currentPath, accessToken)} className="ml-auto underline">Try again</button>
           </div>
         )}
 
@@ -222,7 +343,7 @@ export const ShareLandingPageV2: React.FC<{ baseUrl?: string }> = ({ baseUrl = '
               <button
                 type="submit"
                 aria-label="Unlock share"
-                disabled={isVerifyingPassword || !passwordInput.trim()}
+                disabled={isVerifyingPassword || !passwordInput}
                 className="w-full py-2.5 bg-primary text-on-primary border-2 border-primary font-headline text-xs font-extrabold uppercase tracking-wider hover:bg-primary-container hover:text-on-primary-container transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[4px_4px_0px_#ffcc00] disabled:opacity-50"
               >
                 {isVerifyingPassword ? 'Verifying...' : 'Unlock share'}
@@ -245,14 +366,16 @@ export const ShareLandingPageV2: React.FC<{ baseUrl?: string }> = ({ baseUrl = '
                     {folderData.path.split('/').filter(Boolean).pop() || 'Shared Files'}
                   </h1>
                   <span className="font-body text-xs text-on-surface-variant">
-                    {folderData.items?.length || 0} shared items available for direct download
+                    {folderData.items.length} shared items
                   </span>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
+                {rootPath.current !== null && currentPath !== rootPath.current && <button type="button" onClick={() => void fetchFiles(rootPath.current!, accessToken)} className="px-2 py-1 border border-primary text-xs font-bold">Back to shared root</button>}
+                <button type="button" aria-label="Refresh shared files" onClick={() => void fetchFiles(currentPath, accessToken)} className="px-2 py-1 border border-primary text-xs font-bold">Refresh</button>
                 <span className="px-2 py-1 bg-surface border border-primary font-headline text-xs font-bold uppercase">
-                  {folderData.permission === 'READ_WRITE' ? 'Read / Write' : 'Read Only'}
+                  {folderData.permission === 'READ_WRITE' ? 'Read / Upload permission' : 'Read Only'}
                 </span>
               </div>
             </div>
@@ -264,7 +387,7 @@ export const ShareLandingPageV2: React.FC<{ baseUrl?: string }> = ({ baseUrl = '
                   const ext = item.name.split('.').pop()?.toUpperCase() || 'FILE';
                   const formattedSize = item.size
                     ? `${(item.size / (1024 * 1024)).toFixed(1)} MB`
-                    : '--';
+                    : '0 B';
 
                   return (
                     <div
@@ -280,17 +403,19 @@ export const ShareLandingPageV2: React.FC<{ baseUrl?: string }> = ({ baseUrl = '
                             {item.name}
                           </span>
                           <span className="text-[11px] font-body text-on-surface-variant">
-                            {formattedSize}
+                            {item.isDirectory ? 'Folder' : formattedSize}
                           </span>
                         </div>
                       </div>
 
                       <button
-                        onClick={() => handleDownloadFile(item)}
+                        aria-label={`${item.isDirectory ? 'Open' : 'Download'} ${item.name}`}
+                        disabled={downloading}
+                        onClick={() => item.isDirectory ? void fetchFiles(item.path, accessToken) : void handleDownloadFile(item)}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-primary-container text-on-primary-container border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-primary hover:text-on-primary transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[2px_2px_0px_#1a1a1a] shrink-0"
                       >
                         <span className="material-symbols-outlined text-[16px]">download</span>
-                        <span>Download</span>
+                        <span>{item.isDirectory ? 'Open folder' : downloading ? 'Downloading...' : 'Download'}</span>
                       </button>
                     </div>
                   );
@@ -304,7 +429,7 @@ export const ShareLandingPageV2: React.FC<{ baseUrl?: string }> = ({ baseUrl = '
           </div>
         ) : (
           <div className="p-12 text-center font-headline text-sm uppercase text-on-surface-variant">
-            Loading shared files...
+            {isLoading ? 'Loading shared files...' : errorMsg ? 'Shared files unavailable.' : 'No shared files loaded.'}
           </div>
         )}
       </main>

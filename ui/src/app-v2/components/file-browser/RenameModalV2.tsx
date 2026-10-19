@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
 
 interface RenameModalV2Props {
@@ -8,61 +8,60 @@ interface RenameModalV2Props {
   onRename: (item: FileNode, newName: string) => Promise<void> | void;
 }
 
-export const RenameModalV2: React.FC<RenameModalV2Props> = ({
+export const RenameModalV2: React.FC<RenameModalV2Props> = props => !props.isOpen || !props.item ? null : (
+  <RenameSession key={JSON.stringify([props.item.id, props.item.path, props.item.name, props.item.isDirectory])} {...props} item={props.item} />
+);
+
+const RenameSession: React.FC<RenameModalV2Props & { item: FileNode }> = ({
   item,
-  isOpen,
   onClose,
   onRename,
 }) => {
-  const [baseName, setBaseName] = useState('');
-  const [extension, setExtension] = useState('');
+  const lastDot = item.isDirectory ? -1 : item.name.lastIndexOf('.');
+  const extension = lastDot > 0 ? item.name.substring(lastDot) : '';
+  const [baseName, setBaseName] = useState(lastDot > 0 ? item.name.substring(0, lastDot) : item.name);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const active = useRef(true);
+  const id = useId();
 
   useEffect(() => {
-    if (item) {
-      if (item.isDirectory) {
-        setBaseName(item.name);
-        setExtension('');
-      } else {
-        const lastDot = item.name.lastIndexOf('.');
-        if (lastDot > 0) {
-          setBaseName(item.name.substring(0, lastDot));
-          setExtension(item.name.substring(lastDot));
-        } else {
-          setBaseName(item.name);
-          setExtension('');
-        }
-      }
-    }
-  }, [item]);
-
-  if (!isOpen || !item) return null;
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const finalName = extension ? `${baseName.trim()}${extension}` : baseName.trim();
-    if (!finalName) return;
+    if (!baseName.trim() || inFlight.current) return;
+    inFlight.current = true;
+    setError(null);
     setIsSubmitting(true);
     try {
       await onRename(item, finalName);
-      onClose();
+      if (active.current) onClose();
+    } catch (failure) {
+      if (active.current) setError(failure instanceof Error && failure.message.trim()
+        ? failure.message : 'Could not rename this item. Please try again.');
     } finally {
-      setIsSubmitting(false);
+      inFlight.current = false;
+      if (active.current) setIsSubmitting(false);
     }
   };
 
-  const formattedSize = item.size ? `${(item.size / (1024 * 1024)).toFixed(1)} MB` : 'Folder';
+  const formattedSize = item.isDirectory ? 'Folder' : `${(item.size / (1024 * 1024)).toFixed(1)} MB`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-primary/45 backdrop-blur-sm">
-      <div className="relative w-full max-w-xl bg-surface-container-lowest border-2 border-primary shadow-[8px_8px_0px_#1a1a1a] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-busy={isSubmitting} className="relative w-full max-w-xl bg-surface-container-lowest border-2 border-primary shadow-[8px_8px_0px_#1a1a1a] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header Bar */}
         <div className="bg-primary text-on-primary px-5 py-3 border-b-2 border-primary flex items-center justify-between select-none">
           <div className="flex items-center gap-2.5">
             <span className="material-symbols-outlined text-primary-fixed text-[20px] animate-flame">
               edit_note
             </span>
-            <h2 className="font-headline font-extrabold text-sm sm:text-base tracking-tight uppercase leading-none">
+            <h2 id={`${id}-title`} className="font-headline font-extrabold text-sm sm:text-base tracking-tight uppercase leading-none">
               RENAME {item.isDirectory ? 'FOLDER' : 'FILE'}
             </h2>
             <span className="ml-2 text-[10px] font-headline font-bold uppercase px-1.5 py-0.5 border border-primary bg-primary-container text-on-primary-container">
@@ -71,6 +70,8 @@ export const RenameModalV2: React.FC<RenameModalV2Props> = ({
           </div>
           <button
             onClick={onClose}
+            disabled={isSubmitting}
+            aria-label="Close rename dialog"
             className="w-7 h-7 bg-surface-container-lowest border-2 border-primary text-primary flex items-center justify-center font-headline font-bold text-xs uppercase shadow-[2px_2px_0px_#ffcc00] hover:bg-secondary hover:text-surface transition-all active:translate-x-0.5 active:translate-y-0.5"
           >
             ✕
@@ -79,6 +80,7 @@ export const RenameModalV2: React.FC<RenameModalV2Props> = ({
 
         {/* Modal Body */}
         <form onSubmit={handleSubmit} className="p-6 sm:p-7 flex flex-col gap-6 bg-surface-bright">
+          {error && <div id={`${id}-error`} role="alert" className="p-3 border-2 border-error bg-error-container text-error text-xs font-bold">{error}</div>}
           {/* Target File Card */}
           <div className="p-4 bg-surface border-2 border-primary shadow-[3px_3px_0px_#1a1a1a] flex items-center gap-4">
             <div className="w-12 h-12 bg-secondary border-2 border-primary flex items-center justify-center shrink-0 shadow-[2px_2px_0px_#1a1a1a]">
@@ -108,7 +110,7 @@ export const RenameModalV2: React.FC<RenameModalV2Props> = ({
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <label
-                htmlFor="rename-input"
+                htmlFor={`${id}-name`}
                 className="font-headline font-extrabold text-xs sm:text-sm uppercase tracking-wider text-on-surface flex items-center gap-1.5"
               >
                 <span>NEW NAME</span>
@@ -125,17 +127,20 @@ export const RenameModalV2: React.FC<RenameModalV2Props> = ({
                 <span className="material-symbols-outlined text-[20px]">edit</span>
               </div>
               <input
-                id="rename-input"
+                id={`${id}-name`}
                 autoFocus
+                required
+                disabled={isSubmitting}
+                aria-describedby={error ? `${id}-error` : undefined}
                 value={baseName}
-                onChange={(e) => setBaseName(e.target.value)}
+                onChange={(e) => { setBaseName(e.target.value); setError(null); }}
                 className="w-full py-2.5 px-2 bg-transparent font-headline font-bold text-sm sm:text-base text-on-surface focus:outline-none"
                 type="text"
               />
               {extension && (
                 <div
                   className="flex items-center gap-1.5 px-3.5 bg-primary-container text-on-primary-container border-l-2 border-primary select-none shrink-0 font-headline font-extrabold text-sm uppercase tracking-wider"
-                  title="Extension locked to prevent file corruption"
+                  title="Existing file extension is preserved"
                 >
                   <span className="material-symbols-outlined text-[16px]">lock</span>
                   <span>{extension}</span>
@@ -147,7 +152,7 @@ export const RenameModalV2: React.FC<RenameModalV2Props> = ({
               <div className="mt-2 p-3 bg-surface border-2 border-primary shadow-[2px_2px_0px_#1a1a1a] flex items-start gap-2.5">
                 <span className="material-symbols-outlined text-tertiary text-[20px] shrink-0 mt-0.5">info</span>
                 <p className="text-xs font-body text-on-surface leading-relaxed">
-                  The extension <strong className="font-headline font-bold text-on-surface bg-surface-container-high px-1 py-0.5 border border-primary">{extension}</strong> is locked to ensure the file remains openable on your phone and browser.
+                  The extension <strong className="font-headline font-bold text-on-surface bg-surface-container-high px-1 py-0.5 border border-primary">{extension}</strong> is preserved when renaming this file.
                 </p>
               </div>
             )}
@@ -158,6 +163,7 @@ export const RenameModalV2: React.FC<RenameModalV2Props> = ({
             <button
               type="button"
               onClick={onClose}
+              disabled={isSubmitting}
               className="px-5 py-2.5 bg-surface-bright text-on-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-surface-container transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[3px_3px_0px_#1a1a1a]"
             >
               Cancel

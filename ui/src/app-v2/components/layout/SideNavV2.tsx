@@ -15,7 +15,7 @@ interface SideNavV2Props {
     totalBytes: number;
   };
   phoneName?: string;
-  connectionStatus?: 'direct' | 'relay' | 'connecting' | 'offline';
+  connectionStatus?: 'direct' | 'relay' | 'connecting' | 'offline' | 'unknown';
   onDisconnect?: () => void;
 }
 
@@ -23,20 +23,26 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
   currentTab,
   onSelectTab,
   onUploadClick,
-  fileCount = 0,
-  transferSpeed = '14.2 MB/s',
-  storage = { usedBytes: 38.4 * 1e9, freeBytes: 89.6 * 1e9, totalBytes: 128 * 1e9 },
-  phoneName = 'Pixel 7 Pro',
-  connectionStatus = 'direct',
+  fileCount,
+  transferSpeed,
+  storage,
+  phoneName,
+  connectionStatus = 'unknown',
   onDisconnect,
 }) => {
   const { canUpload } = usePermissions();
 
-  const totalGb = (storage.totalBytes / 1e9).toFixed(1);
-  const usedGb = (storage.usedBytes / 1e9).toFixed(1);
-  const usedPct = storage.totalBytes > 0 ? Math.min(100, Math.round((storage.usedBytes / storage.totalBytes) * 100)) : 30;
-
-  const isBlazing = connectionStatus === 'direct';
+  const measuredStorage = Boolean(storage && storage.totalBytes > 0 && storage.usedBytes >= 0 && storage.usedBytes <= storage.totalBytes);
+  const totalGb = measuredStorage ? (storage!.totalBytes / 1e9).toFixed(1) : null;
+  const usedGb = measuredStorage ? (storage!.usedBytes / 1e9).toFixed(1) : null;
+  const usedPct = measuredStorage ? Math.min(100, Math.round((storage!.usedBytes / storage!.totalBytes) * 100)) : null;
+  const connectionLabel = connectionStatus === 'direct' ? 'Direct transport reported'
+    : connectionStatus === 'relay' ? 'Host request path active'
+      : connectionStatus === 'offline' ? 'Host offline' : 'Connection state unknown';
+  const connectionDescription = connectionStatus === 'direct' ? 'The active controller reported a direct transport.'
+    : connectionStatus === 'relay' ? 'Authenticated host requests are available; transport details are not reported.'
+      : connectionStatus === 'offline' ? 'Reconnect to continue using host operations.'
+        : 'Waiting for a verified connection state.';
 
   return (
     <aside className="fixed left-0 top-0 h-screen w-72 bg-surface-container-low border-r-2 border-primary z-50 flex flex-col justify-between select-none">
@@ -59,12 +65,12 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
                 ENABLIT
               </span>
               <span className="font-headline text-[9px] font-bold text-on-surface-variant tracking-wider uppercase">
-                Direct Node FS
+                 Host storage access
               </span>
             </div>
           </div>
           <span className="text-[10px] font-headline font-bold uppercase px-1.5 py-0.5 border border-primary bg-primary-container text-on-primary-container">
-            P2P
+             HOST
           </span>
         </button>
 
@@ -97,7 +103,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
               My Files
             </span>
             <span className="text-[11px] font-headline font-bold px-1.5 py-0.5 border border-outline bg-surface-bright">
-              {fileCount > 0 ? (fileCount > 1000 ? `${(fileCount / 1000).toFixed(1)}K` : fileCount) : '2.4K'}
+              {fileCount === undefined ? '—' : fileCount > 1000 ? `${(fileCount / 1000).toFixed(1)}K` : fileCount}
             </span>
           </button>
 
@@ -160,7 +166,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
               Transfers
             </span>
             <span className="text-[10px] font-headline font-bold px-1.5 py-0.5 bg-secondary text-surface border border-primary animate-pulse">
-              {transferSpeed}
+              {transferSpeed || '—'}
             </span>
           </button>
 
@@ -190,16 +196,19 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
               <span className="material-symbols-outlined text-[16px]">smartphone</span>
               Phone Storage
             </span>
-            <span className="text-on-surface-variant">{usedPct}%</span>
+            <span className="text-on-surface-variant">{usedPct === null ? '—' : `${usedPct}%`}</span>
           </div>
-          <div className="w-full h-3 border-2 border-primary bg-surface-bright overflow-hidden p-0.5">
-            <div
-              className="h-full bg-secondary border-r border-primary transition-all duration-300"
-              style={{ width: `${usedPct}%` }}
-            />
-          </div>
+          {usedPct === null ? (
+            <div className="w-full h-3 border-2 border-primary bg-surface-bright flex items-center justify-center">
+              <span className="text-[8px] font-headline font-bold uppercase text-on-surface-variant">Not measured</span>
+            </div>
+          ) : (
+            <div className="w-full h-3 border-2 border-primary bg-surface-bright overflow-hidden p-0.5">
+              <div className="h-full bg-secondary border-r border-primary transition-all duration-300" style={{ width: `${usedPct}%` }} />
+            </div>
+          )}
           <div className="text-[11px] font-headline font-semibold text-on-surface-variant uppercase">
-            {usedGb} GB of {totalGb} GB Used
+            {usedGb === null || totalGb === null ? 'Storage capacity unavailable' : `${usedGb} GB of ${totalGb} GB Used`}
           </div>
         </div>
 
@@ -208,14 +217,12 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
           <div className="flex items-center justify-between mb-1">
             <span className="text-xs font-headline font-bold text-primary-fixed uppercase tracking-wider flex items-center gap-1.5">
               <span className="material-symbols-outlined text-[14px] text-primary-fixed animate-flame">flare</span>
-              {isBlazing ? 'Cloud is Blazing' : 'Relay Active'}
+              {connectionLabel}
             </span>
             <span className="w-2 h-2 rounded-full bg-primary-fixed animate-ping" />
           </div>
           <p className="text-[11px] text-inverse-on-surface font-body opacity-90 leading-tight">
-            {isBlazing
-              ? `Direct P2P socket established with ${phoneName} via local Wi-Fi lane.`
-              : `Connected via secure relay channel to ${phoneName}.`}
+            {connectionDescription}{phoneName ? ` Host: ${phoneName}.` : ''}
           </p>
         </div>
 

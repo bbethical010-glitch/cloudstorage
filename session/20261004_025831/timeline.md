@@ -1,5 +1,39 @@
 # Timeline
 
+## 2026-10-19T19:58:38+0530 — disposable Android gate / notification race
+
+- Re-established the connected `I2221`/Android 16 API 36 target as ADB serial `10BF780Z660049J`, installed the current debug and instrumentation APKs and verified `com.pratham.cloudstorage/.MainActivity`.
+- API-36 notification provisioning required both the runtime `POST_NOTIFICATIONS` grant and `POST_NOTIFICATION` app-op allow. The Gradle connected attempt failed its notification precondition after fresh installation; direct `am instrument` runners were used after provisioning.
+- Direct `DiagnosticsInstrumentedTest` passed **2/2**. Direct `NativeTransfersInstrumentedTest` executed **1/1** and failed after the tracker reached `CANCELLED` while `activeNotifications` became empty. Logcat showed a terminal notification enqueue followed immediately by cancellation from a stale empty sampled render.
+- Applied the focused root-cause repair in `UploadNotificationManager.kt`: `transformLatest` now cancels stale delayed progress renders and emits terminal transitions immediately. Added diagnostic failure evidence to `NativeTransfersInstrumentedTest.kt`. App JVM tests, Android-test compilation and `git diff --check` pass; target disconnected before revalidation.
+- Updated PROGRESS, DEVICE_TEST_LEDGER and S12 evidence. S12-D01 remains **FAIL/open**; Phase 2 and live transport remain unstarted. No commit/push/deployment.
+
+## 2026-10-19T14:32:19+0530 — V2 Phase 1 truthful-state checkpoint
+
+- Completed the bounded Phase 1 slice within ACTIVE S08: removed audited fabricated device, storage, speed, direct-transport, security/privacy and socket claims from the active V2 surfaces; unknown values remain unknown and host-confirmed values are only shown when supplied.
+- Added actual-entry Phase 1 regressions for unauthenticated defaults, authenticated telemetry/connection state and empty transfer state, plus an active-V2 source-policy guard for the reviewed fabricated defaults.
+- Final installed-Chrome suite passes **219/219** with no skips/failures. `npm run typecheck`, `npm run typecheck:s19`, `npm run build:embedded`, the baseline Gradle app/relay build, debug/release lint, refreshed local APK/AAB/Android-test outputs, `python3 scripts/verify_artifacts.py`, `git diff --check`, and the three current JS bundle hashes pass; current JS digest is `373ebfb1ab957b4665e7819fb79dc2e5bc8fbb7514767012bf130839f096e84f`, current debug APK digest is `13168434de984289ccb583bce14ecfdea185eb0caac36a0ccf5cc3e8ef27f14d`.
+- Phase 2 authoritative WebRTC/controller lifecycle remains next. No direct transport, Android/device, deployed-network, Gradle/lint/APK/JAR or production approval claim; no commit/push/deployment.
+
+## 2026-10-19T04:39:56+0530 — V2 bounded local repair checkpoint
+
+- Original 15 console/9 share red baselines retained. Initial integrated 92/92 grew to 215 total browser cases with credentials, base64url invite compatibility, StrictMode pending validation, permission correction, pagination, mutation success, download byte/truncation and malformed-proof tests.
+- Intermediate 24/28 and 209/215 results exposed a real pending-validation race, incorrect hex invite assumption, stale server mocks, accessible refresh naming and external page-load dependencies; fixed without disabling assertions. Focused recovery 67/67; final full Chrome 215/215 PASS in 1.4m, JUnit 0 failures/errors/skips.
+- Full UI/expanded strict test typechecks and embedded build PASS after annotating two older implicit-any callbacks; UI/app/relay JS hashes match. Exact changes, commands, limitations and resume files saved in `ui_repair_evidence.md`.
+- S08 stays ACTIVE. Phase 1 fake telemetry/copy, authoritative connection lifecycle, advanced transfers/vault, navigation and Android UI/device/live-network work remain open. No new Gradle/lint/APK/JAR/device/deployment result, publication or intentional leftover preview process.
+
+## 2026-10-19T04:26:09+0530 — V2 initial integration checks
+
+- Replaced synthetic console auth/listing/mutation/share/upload outcomes with validated node-scoped requests, host-backed operations and upload v1 proof. Preserved bounded share-worker repair.
+- Bounded dialog worker: 27 isolated passes; policy worker: four expected original policy failures, strict test inputs pass. Canonical combined V2/dialog/policy suite now 92/92 PASS in Chrome; UI/test typechecks and whitespace pass.
+- Review and additional login/success/pagination/session-loss cases, neighboring suites/build and final handoff remain next. No commit/push/deploy or Android/live-network acceptance.
+
+## 2026-10-19T03:50:11+0530 — V2 Phase 0 authorized
+
+- User requested Phase 0 implementation and starting UI repairs. Main agent claimed S08 ACTIVE before code edits; audit plan maps current-entry defects to earlier gates.
+- Verified HEAD `8ea41971335c3c2205a52c7c2a79fdb5ff29be82`, clean tracked tree and untracked audit plan; Node 22.23.2/npm 10.9.8.
+- Existing browser smoke targets legacy WebConsole, whereas packaged index mounts AppV2. Next add failing production V2 regressions and contract fixtures, then repair reproduced boundaries. No target/device pass or publication.
+
 ## 2026-10-04T02:58:31+0530 — User direction changed
 
 - User withdrew the one-month deadline and requested three-category issue prioritization, a sequential production todo list, strict completion gates and agent-independent handoff state.

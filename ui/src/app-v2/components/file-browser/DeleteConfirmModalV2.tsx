@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
 
 interface DeleteConfirmModalV2Props {
@@ -8,15 +8,25 @@ interface DeleteConfirmModalV2Props {
   onConfirmDelete: (items: FileNode[]) => Promise<void> | void;
 }
 
-export const DeleteConfirmModalV2: React.FC<DeleteConfirmModalV2Props> = ({
+export const DeleteConfirmModalV2: React.FC<DeleteConfirmModalV2Props> = props => !props.isOpen || props.items.length === 0 ? null : (
+  <DeleteSession key={JSON.stringify(props.items.map(item => [item.id, item.path, item.name]))} {...props} />
+);
+
+const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
   items,
-  isOpen,
   onClose,
   onConfirmDelete,
 }) => {
   const [isDeleting, setIsDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const active = useRef(true);
+  const id = useId();
 
-  if (!isOpen || items.length === 0) return null;
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
 
   const totalBytes = items.reduce((acc, it) => acc + (it.size || 0), 0);
   const formattedTotal = totalBytes > 1e9
@@ -24,18 +34,25 @@ export const DeleteConfirmModalV2: React.FC<DeleteConfirmModalV2Props> = ({
     : `${(totalBytes / (1024 * 1024)).toFixed(1)} MB`;
 
   const handleConfirm = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setError(null);
     setIsDeleting(true);
     try {
       await onConfirmDelete(items);
-      onClose();
+      if (active.current) onClose();
+    } catch (failure) {
+      if (active.current) setError(failure instanceof Error && failure.message.trim()
+        ? failure.message : 'Could not complete deletion. Review the file list before retrying.');
     } finally {
-      setIsDeleting(false);
+      inFlight.current = false;
+      if (active.current) setIsDeleting(false);
     }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary/40 backdrop-blur-sm">
-      <div className="relative w-full max-w-lg bg-surface-container-lowest border-2 border-primary shadow-[8px_8px_0px_#1a1a1a] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-warning`} aria-busy={isDeleting} className="relative w-full max-w-lg bg-surface-container-lowest border-2 border-primary shadow-[8px_8px_0px_#1a1a1a] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Modal Header */}
         <div className="bg-secondary px-4 py-2 border-b-2 border-primary flex items-center justify-between">
           <div className="flex items-center gap-2 text-surface font-headline font-bold text-xs uppercase tracking-wider">
@@ -44,6 +61,8 @@ export const DeleteConfirmModalV2: React.FC<DeleteConfirmModalV2Props> = ({
           </div>
           <button
             onClick={onClose}
+            disabled={isDeleting}
+            aria-label="Close delete dialog"
             className="w-6 h-6 bg-surface-container-lowest border-2 border-primary text-primary flex items-center justify-center font-headline font-bold text-xs hover:bg-primary hover:text-on-primary transition-colors"
           >
             ✕
@@ -52,15 +71,16 @@ export const DeleteConfirmModalV2: React.FC<DeleteConfirmModalV2Props> = ({
 
         {/* Modal Content */}
         <div className="p-6 flex flex-col gap-5">
+          {error && <div role="alert" className="p-3 border-2 border-error bg-error-container text-error text-xs font-bold">{error}</div>}
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 bg-secondary-container border-2 border-primary flex items-center justify-center shrink-0 shadow-[3px_3px_0px_#1a1a1a]">
               <span className="material-symbols-outlined text-secondary text-[28px]">delete_forever</span>
             </div>
             <div className="flex-1">
-              <h3 className="font-headline font-extrabold text-xl uppercase tracking-tight text-on-surface leading-tight">
+              <h3 id={`${id}-title`} className="font-headline font-extrabold text-xl uppercase tracking-tight text-on-surface leading-tight">
                 Delete {items.length} {items.length === 1 ? 'item' : 'items'}?
               </h3>
-              <p className="mt-1 text-xs text-on-surface-variant font-body leading-relaxed">
+              <p id={`${id}-warning`} className="mt-1 text-xs text-on-surface-variant font-body leading-relaxed">
                 These items will be permanently removed from your phone storage. This action cannot be undone.
               </p>
             </div>
@@ -101,6 +121,7 @@ export const DeleteConfirmModalV2: React.FC<DeleteConfirmModalV2Props> = ({
             <button
               type="button"
               onClick={onClose}
+              disabled={isDeleting}
               className="px-4 py-2 bg-surface-bright text-on-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-surface-container-high transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[3px_3px_0px_#1a1a1a]"
             >
               Cancel

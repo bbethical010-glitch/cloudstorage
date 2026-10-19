@@ -112,21 +112,21 @@ const AppIcon: React.FC<AppIconProps> = ({ name, className = 'w-5 h-5' }) => {
 
 export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
   onConnect,
-  defaultConnectCode = '842910',
-  phoneName: initialPhoneName = 'Pixel 7 Pro',
-  storageInfo: initialStorageInfo = '128 GB available',
+  defaultConnectCode,
+  phoneName: initialPhoneName,
+  storageInfo: initialStorageInfo,
 }) => {
   const [activeTab, setActiveTab] = useState<'code' | 'password'>('code');
 
   // Phone / Node state
-  const [phoneName, setPhoneName] = useState(initialPhoneName);
-  const [storageInfo, setStorageInfo] = useState(initialStorageInfo);
+  const [phoneName, setPhoneName] = useState<string | undefined>(initialPhoneName);
+  const [storageInfo] = useState<string | undefined>(initialStorageInfo);
   const [showSwitchNode, setShowSwitchNode] = useState(false);
   const [customNodeInput, setCustomNodeInput] = useState('');
 
   // 6-digit PIN state
   const [digits, setDigits] = useState<string[]>(() => {
-    const raw = defaultConnectCode.replace(/\D/g, '').slice(0, 6);
+    const raw = (defaultConnectCode ?? '').replace(/\D/g, '').slice(0, 6);
     const arr = raw.split('');
     while (arr.length < 6) arr.push('');
     return arr;
@@ -270,7 +270,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
     setError(null);
     setIsConnecting(true);
     try {
-      const code = digits.join('') || defaultConnectCode;
+      const code = digits.join('');
       await onConnect(code, password);
     } catch (err: any) {
       setError(err?.message || 'Authentication failed. Please verify your password.');
@@ -320,17 +320,17 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                   <AppIcon name="smartphone" className="w-5 h-5 text-primary" />
                 </div>
                 <div className="min-w-0">
-                  <h1 className="font-headline font-bold text-sm sm:text-base leading-none tracking-tight text-primary uppercase truncate">
-                    Connect to Phone
-                  </h1>
-                  <p className="font-body text-[10px] sm:text-[11px] text-primary/80 uppercase font-semibold mt-1">
-                    Access your files directly
-                  </p>
-                </div>
-              </div>
-              <span className="bg-surface-container-lowest text-primary font-headline text-[11px] sm:text-xs font-bold px-2.5 py-1 border-2 border-primary shadow-[2px_2px_0px_#1a1a1a] uppercase tracking-wider shrink-0">
-                Direct Link
-              </span>
+                   <h1 className="font-headline font-bold text-sm sm:text-base leading-none tracking-tight text-primary uppercase truncate">
+                     Connect to Phone
+                   </h1>
+                   <p className="font-body text-[10px] sm:text-[11px] text-primary/80 uppercase font-semibold mt-1">
+                     Authenticate before accessing files
+                   </p>
+                 </div>
+               </div>
+               <span className="bg-surface-container-lowest text-primary font-headline text-[11px] sm:text-xs font-bold px-2.5 py-1 border-2 border-primary shadow-[2px_2px_0px_#1a1a1a] uppercase tracking-wider shrink-0">
+                 Connection pending
+               </span>
             </div>
 
             <div className="p-4 sm:p-6 lg:p-7 flex flex-col gap-5 sm:gap-6">
@@ -356,18 +356,18 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                     <div className="min-w-0">
                       <div className="flex items-center space-x-2">
                         <span className="font-headline font-bold text-xs sm:text-sm text-primary uppercase tracking-tight">
-                          {phoneName}
+                           {phoneName || 'Host name unavailable'}
                         </span>
                       </div>
                       <div className="flex items-center space-x-1.5 mt-1">
-                        <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0"></span>
-                        <span className="font-body text-[10px] sm:text-[11px] font-semibold text-primary truncate">
-                          Connected on local Wi-Fi
-                        </span>
+                         <span className="w-2 h-2 rounded-full bg-outline-variant shrink-0"></span>
+                         <span className="font-body text-[10px] sm:text-[11px] font-semibold text-primary truncate">
+                           Connection status unavailable
+                         </span>
                       </div>
                       <div className="text-[10px] sm:text-[11px] text-on-surface-variant font-medium mt-1 font-body">
-                        {storageInfo}
-                      </div>
+                         {storageInfo || 'Storage capacity unavailable'}
+                       </div>
                     </div>
                   </div>
                   <button
@@ -486,11 +486,11 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                     <div className="flex items-center justify-between text-[11px] font-headline font-bold px-3 py-2 bg-surface-container-low border-2 border-primary">
                       <span className="text-primary flex items-center gap-1.5">
                         <AppIcon name="verified_user" className="w-4 h-4 text-secondary shrink-0" />
-                        Direct device session
+                        Session status not verified
                       </span>
                       <span className="font-body text-[10px] font-semibold text-on-surface-variant flex items-center gap-1">
                         <AppIcon name="encrypted" className="w-3.5 h-3.5 shrink-0" />
-                        Local &amp; relay encrypted
+                        Transport security not reported
                       </span>
                     </div>
                   </div>
@@ -567,10 +567,10 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                   <div className="bg-surface-container-low border-2 border-primary p-3 text-[11px] font-body text-on-surface-variant leading-relaxed">
                     <div className="flex items-center gap-1.5 font-headline font-bold text-primary mb-1">
                       <AppIcon name="security" className="w-4 h-4 text-tertiary shrink-0" />
-                      DIRECT PEER AUTHENTICATION
+                       HOST AUTHENTICATION FLOW
                     </div>
-                    Credentials are verified directly against your Android host device. No central cloud server or third party stores or inspects your password.
-                  </div>
+                     This screen submits the password to the configured authentication callback. Password storage and transport details are not reported here.
+                   </div>
 
                   <button
                     type="submit"
@@ -599,15 +599,15 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
               {/* Tunnel & Latency Diagnostic Strip */}
               <div className="border-t-2 border-primary pt-3.5 mt-0.5 flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-[11px] font-mono font-medium text-primary bg-surface-container-lowest">
                 <div className="flex items-center space-x-2">
-                  <span className="w-2 h-2 bg-emerald-500 border border-primary shrink-0"></span>
-                  <span className="font-headline font-bold text-xs uppercase tracking-tight">
-                    Secure, direct connection
-                  </span>
-                </div>
-                <div className="flex items-center space-x-1.5 text-on-surface-variant text-[11px] font-body font-medium">
-                  <AppIcon name="lock" className="w-3.5 h-3.5 shrink-0" />
-                  <span>Directly connected to your device</span>
-                </div>
+                   <span className="w-2 h-2 bg-outline-variant border border-primary shrink-0"></span>
+                   <span className="font-headline font-bold text-xs uppercase tracking-tight">
+                     Connection status unavailable
+                   </span>
+                 </div>
+                 <div className="flex items-center space-x-1.5 text-on-surface-variant text-[11px] font-body font-medium">
+                   <AppIcon name="lock" className="w-3.5 h-3.5 shrink-0" />
+                   <span>Transport and encryption status unavailable</span>
+                 </div>
               </div>
 
             </div>

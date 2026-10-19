@@ -228,17 +228,18 @@ fun TransfersScreenV2(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
+                                    val awaitingCompletion = item.totalBytes >= 0 && item.bytesTransferred >= item.totalBytes
                                     Text(
-                                        text = "${(progress * 100).toInt()}% COMPLETED",
+                                        text = if (awaitingCompletion) "AWAITING COMPLETION CONFIRMATION" else "${(progress * 100).toInt()}% IN PROGRESS",
                                         style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
                                         fontFamily = FontFamily.Monospace,
                                         color = CharcoalMutedV2
                                     )
                                     Text(
-                                        text = "SECURE TRANSFER",
+                                        text = item.status.label.uppercase(),
                                         style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
                                         fontFamily = FontFamily.Monospace,
-                                        color = FreshMintV2,
+                                        color = CharcoalMutedV2,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }

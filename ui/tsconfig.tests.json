@@ -5,6 +5,12 @@
   },
   "include": [
     "tests/relay-auth/s19-behavior.spec.ts",
-    "tests/relay-auth/s19-fixture.tsx"
+    "tests/relay-auth/s19-fixture.tsx",
+    "tests/relay-auth/owner-bootstrap.spec.ts",
+    "tests/relay-auth/offline-queue.spec.ts",
+    "tests/relay-auth/ui-repair-*.ts",
+    "tests/relay-auth/ui-repair-*.tsx",
+    "tests/relay-auth/s08-owned-mutation-dialogs*.ts",
+    "tests/relay-auth/s08-owned-mutation-dialogs*.tsx"
   ]
 }

@@ -12,7 +12,7 @@ export const ErrorStateV2: React.FC<ErrorStateV2Props> = ({
   onRetry,
 }) => {
   return (
-    <div className="w-full py-16 px-6 flex flex-col items-center justify-center text-center">
+    <div role="alert" className="w-full py-16 px-6 flex flex-col items-center justify-center text-center">
       <div className="w-16 h-16 bg-error-container border-2 border-primary shadow-[4px_4px_0px_#1a1a1a] flex items-center justify-center mb-6 text-error">
         <span className="material-symbols-outlined text-3xl">error</span>
       </div>

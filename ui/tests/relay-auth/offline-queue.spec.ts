@@ -227,7 +227,7 @@ test('explicit source review is required for deletion and host conflict stops FI
     await queue.approveReviewedAction('delete-reviewed', scope, reviewed.revision);
   }, queueModule);
   expect((await replay(page)).failed).toBe(1);
-  expect((await rows(page)).map(row => row.status)).toEqual(['CONFLICT', 'PENDING']);
+  expect((await rows(page)).map((row: { status: string }) => row.status)).toEqual(['CONFLICT', 'PENDING']);
 });
 
 test('corrupt cached bytes require exact reselection and reject matching-name different-content files', async ({ page }) => {
@@ -271,7 +271,7 @@ test('reorder survives reload and cancelling undispatched work removes its bytes
     const queue = await import(module); await queue.moveUp('second', (window as any).offlineScope); await queue.cancel('cancel-before', (window as any).offlineScope);
   }, queueModule);
   await page.reload(); await open(page);
-  expect((await rows(page)).map(row => row.id)).toEqual(['second', 'first']);
+  expect((await rows(page)).map((row: { id: string }) => row.id)).toEqual(['second', 'first']);
   expect((await replay(page)).success).toBe(2);
   expect(backend.mutations.map(row => row.id)).toEqual(['second', 'first']);
 });
@@ -341,6 +341,7 @@ test('actual console reports storage failure and offers explicit source review i
   await page.addInitScript(() => { sessionStorage.setItem('node_session_token', 'synthetic-session-a'); sessionStorage.setItem('node_role', 'OWNER'); });
   await page.route(url => url.pathname.startsWith('/api/'), route => route.fulfill({ json: [] }));
   await host(page);
+  await page.route('**/api/files*', route => route.fulfill({ json: { items: [], total: 0, offset: 0, hasMore: false } }));
   await page.route('**/api/auth/status?*', route => route.fulfill({ json: { hasAccount: true, ownerSetupRequired: false } }));
   await page.route('**/api/auth/me*', route => route.fulfill({ json: { role: 'OWNER', displayName: 'owner', profileId: 'profile-a', permissions: ['BROWSE', 'UPLOAD', 'DOWNLOAD', 'CREATE_FOLDER', 'RENAME', 'DELETE'] } }));
   await page.goto(`/#/console/${nodeA}`);

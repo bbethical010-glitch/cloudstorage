@@ -11,15 +11,21 @@ interface SettingsViewV2Props {
 }
 
 export const SettingsViewV2: React.FC<SettingsViewV2Props> = ({
-  phoneName = 'Pixel 7 Pro',
-  transportMode = 'Direct Local Wi-Fi (P2P)',
-  isNodePublic = false,
+  phoneName,
+  transportMode,
+  isNodePublic,
   onTogglePublic,
   onResetPassword,
   onLogout,
 }) => {
   const [activeTab, setActiveTab] = useState<'General' | 'Security'>('General');
   const { canTogglePublic, role } = usePermissions();
+  const displayPhoneName = phoneName?.trim() || 'Host name unavailable';
+  const displayTransportMode = transportMode?.trim() || 'Unknown';
+  const publicAccessStatus = typeof isNodePublic === 'boolean'
+    ? (isNodePublic ? 'Enabled' : 'Disabled')
+    : 'Unknown';
+  const canChangePublicAccess = canTogglePublic && Boolean(onTogglePublic);
 
   return (
     <div className="p-6 md:p-8 flex flex-col gap-6 max-w-4xl mx-auto w-full">
@@ -29,7 +35,7 @@ export const SettingsViewV2: React.FC<SettingsViewV2Props> = ({
           Node Settings &amp; Security
         </h1>
         <p className="font-body text-xs text-on-surface-variant">
-          Manage direct node connection, security policy, and guest credentials.
+          Review host session information and the controls available to this session.
         </p>
       </div>
 
@@ -66,18 +72,22 @@ export const SettingsViewV2: React.FC<SettingsViewV2Props> = ({
           <div className="flex justify-between items-center py-2 border-b border-primary/10">
             <div>
               <div className="font-headline font-bold text-sm text-on-surface uppercase">Host Device</div>
-              <div className="font-body text-xs text-on-surface-variant">Connected Android smartphone</div>
+              <div className="font-body text-xs text-on-surface-variant">
+                {phoneName ? 'Name supplied by the active session' : 'Name unavailable from the active session'}
+              </div>
             </div>
-            <span className="font-headline font-extrabold text-sm text-primary uppercase">{phoneName}</span>
+            <span className="font-headline font-extrabold text-sm text-primary uppercase">{displayPhoneName}</span>
           </div>
 
           <div className="flex justify-between items-center py-2 border-b border-primary/10">
             <div>
               <div className="font-headline font-bold text-sm text-on-surface uppercase">Transport Mode</div>
-              <div className="font-body text-xs text-on-surface-variant">Active data transport channel</div>
+              <div className="font-body text-xs text-on-surface-variant">
+                {transportMode ? 'Reported by the active connection state' : 'Transport state is not reported here'}
+              </div>
             </div>
             <span className="px-2 py-0.5 bg-primary-container text-on-primary-container border border-primary font-headline text-xs font-bold uppercase">
-              {transportMode}
+              {displayTransportMode}
             </span>
           </div>
 
@@ -89,35 +99,50 @@ export const SettingsViewV2: React.FC<SettingsViewV2Props> = ({
             <span className="font-headline font-bold text-sm text-secondary uppercase">{role}</span>
           </div>
 
-          {canTogglePublic && onTogglePublic && (
-            <div className="flex justify-between items-center py-2 border-b border-primary/10">
-              <div>
-                <div className="font-headline font-bold text-sm text-on-surface uppercase">Public LAN Guest Access</div>
-                <div className="font-body text-xs text-on-surface-variant">Allow unauthenticated guests on local Wi-Fi</div>
+          <div className="flex justify-between items-center py-2 border-b border-primary/10">
+            <div>
+              <div className="font-headline font-bold text-sm text-on-surface uppercase">Guest Access</div>
+              <div className="font-body text-xs text-on-surface-variant">
+                {canChangePublicAccess
+                  ? 'Change is available through the configured host callback'
+                  : 'Unavailable: no host control is configured for this session'}
               </div>
-              <button
-                onClick={onTogglePublic}
-                className="px-3 py-1.5 bg-surface border-2 border-primary font-headline text-xs font-bold uppercase shadow-[2px_2px_0px_#1a1a1a] hover:bg-primary-container transition-all"
-              >
-                {isNodePublic ? 'Disable' : 'Enable'}
-              </button>
             </div>
-          )}
-
-          {onResetPassword && (
-            <div className="flex justify-between items-center py-2">
-              <div>
-                <div className="font-headline font-bold text-sm text-on-surface uppercase">Reset Node Password</div>
-                <div className="font-body text-xs text-on-surface-variant">Request password reset on your Android phone</div>
+            {canChangePublicAccess ? (
+              <div className="flex items-center gap-2">
+                <span className="font-headline font-bold text-xs text-primary uppercase">{publicAccessStatus}</span>
+                <button
+                  onClick={onTogglePublic}
+                  className="px-3 py-1.5 bg-surface border-2 border-primary font-headline text-xs font-bold uppercase shadow-[2px_2px_0px_#1a1a1a] hover:bg-primary-container transition-all"
+                >
+                  {typeof isNodePublic === 'boolean' ? (isNodePublic ? 'Disable' : 'Enable') : 'Toggle'}
+                </button>
               </div>
+            ) : (
+              <span className="font-headline font-bold text-xs text-on-surface-variant uppercase">Unavailable</span>
+            )}
+          </div>
+
+          <div className="flex justify-between items-center py-2">
+            <div>
+              <div className="font-headline font-bold text-sm text-on-surface uppercase">Reset Node Password</div>
+              <div className="font-body text-xs text-on-surface-variant">
+                {onResetPassword
+                  ? 'Action is provided through the configured host callback'
+                  : 'Unavailable: no password-reset action is configured for this session'}
+              </div>
+            </div>
+            {onResetPassword ? (
               <button
                 onClick={onResetPassword}
                 className="px-3 py-1.5 bg-surface border-2 border-primary font-headline text-xs font-bold uppercase shadow-[2px_2px_0px_#1a1a1a] hover:bg-primary-container transition-all"
               >
                 Reset Password
               </button>
-            </div>
-          )}
+            ) : (
+              <span className="font-headline font-bold text-xs text-on-surface-variant uppercase">Unavailable</span>
+            )}
+          </div>
 
           {onLogout && (
             <div className="pt-4 border-t-2 border-primary">
@@ -133,35 +158,35 @@ export const SettingsViewV2: React.FC<SettingsViewV2Props> = ({
       ) : (
         <div className="bg-surface-bright border-2 border-primary p-6 shadow-[4px_4px_0px_#1a1a1a] flex flex-col gap-5">
           <h3 className="font-headline font-bold text-base uppercase text-on-surface border-b border-primary/20 pb-2">
-            Security &amp; Encryption Guarantees
+            Security &amp; Transport Status
           </h3>
 
           <div className="flex justify-between items-center py-2 border-b border-primary/10">
             <div>
-              <div className="font-headline font-bold text-sm text-on-surface uppercase">Zero Cloud Storage</div>
-              <div className="font-body text-xs text-on-surface-variant">No intermediary server stores file bytes</div>
+              <div className="font-headline font-bold text-sm text-on-surface uppercase">Storage Handling</div>
+              <div className="font-body text-xs text-on-surface-variant">Storage location and intermediary retention are not reported by this view</div>
             </div>
-            <span className="font-headline font-bold text-xs text-primary uppercase bg-primary-container px-2 py-0.5 border border-primary">
-              Enforced
+            <span className="font-headline font-bold text-xs text-on-surface-variant uppercase bg-surface-container px-2 py-0.5 border border-primary">
+              Unknown
             </span>
           </div>
 
           <div className="flex justify-between items-center py-2 border-b border-primary/10">
             <div>
-              <div className="font-headline font-bold text-sm text-on-surface uppercase">Transport Layer Encryption</div>
-              <div className="font-body text-xs text-on-surface-variant">P2P TLSv1.3 end-to-end encrypted</div>
+              <div className="font-headline font-bold text-sm text-on-surface uppercase">Transport Encryption</div>
+              <div className="font-body text-xs text-on-surface-variant">Encryption status and protocol are not reported by this view</div>
             </div>
-            <span className="font-headline font-bold text-xs text-primary uppercase bg-primary-container px-2 py-0.5 border border-primary">
-              Active
+            <span className="font-headline font-bold text-xs text-on-surface-variant uppercase bg-surface-container px-2 py-0.5 border border-primary">
+              Unknown
             </span>
           </div>
 
           <div className="flex justify-between items-center py-2">
             <div>
               <div className="font-headline font-bold text-sm text-on-surface uppercase">Session Timeout</div>
-              <div className="font-body text-xs text-on-surface-variant">Max session duration before re-authentication</div>
+              <div className="font-body text-xs text-on-surface-variant">Timeout value is not supplied to this view</div>
             </div>
-            <span className="font-headline font-bold text-xs text-on-surface">24 Hours Absolute</span>
+            <span className="font-headline font-bold text-xs text-on-surface-variant uppercase">Unknown</span>
           </div>
         </div>
       )}

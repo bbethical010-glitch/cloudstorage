@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
 
 interface MoveModalV2Props {
@@ -10,26 +10,38 @@ interface MoveModalV2Props {
   availableFolders?: { path: string; name: string; count?: number }[];
 }
 
-export const MoveModalV2: React.FC<MoveModalV2Props> = ({
+export const MoveModalV2: React.FC<MoveModalV2Props> = props => !props.isOpen || props.items.length === 0 ? null : (
+  <MoveSession key={JSON.stringify([props.currentPath, props.items.map(item => [item.id, item.path, item.name])])} {...props} />
+);
+
+const MoveSession: React.FC<MoveModalV2Props> = ({
   items,
   currentPath,
-  isOpen,
   onClose,
   onMoveItems,
-  availableFolders = [
-    { path: '/', name: 'Phone Storage (Root)', count: 6 },
-    { path: '/Documents', name: 'Documents', count: 142 },
-    { path: '/DCIM/Camera Photos', name: 'Photos & Camera', count: 1240 },
-    { path: '/Audio', name: 'Audio Recordings', count: 38 },
-    { path: '/Backups', name: 'Backups & Archives', count: 12 },
-    { path: '/Work', name: 'Work & Projects', count: 24 },
-  ],
+  availableFolders = [],
 }) => {
-  const [selectedTarget, setSelectedTarget] = useState<string>('/Work');
+  const [selectedTarget, setSelectedTarget] = useState<string>('');
   const [search, setSearch] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const active = useRef(true);
+  const id = useId();
+  const isCurrentFolder = (path: string) => (path.replace(/\/+$/, '') || '/') === (currentPath.replace(/\/+$/, '') || '/');
+  const validTarget = availableFolders.some(folder => folder.path === selectedTarget && !isCurrentFolder(folder.path));
 
-  if (!isOpen || items.length === 0) return null;
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!validTarget) {
+      setSelectedTarget('');
+      setError(null);
+    }
+  }, [validTarget]);
 
   const totalBytes = items.reduce((acc, it) => acc + (it.size || 0), 0);
   const formattedTotal = totalBytes > 1e9
@@ -41,27 +53,35 @@ export const MoveModalV2: React.FC<MoveModalV2Props> = ({
   );
 
   const handleMove = async () => {
-    if (!selectedTarget) return;
+    if (!selectedTarget || !validTarget || inFlight.current) return;
+    inFlight.current = true;
+    setError(null);
     setIsSubmitting(true);
     try {
       await onMoveItems(items, selectedTarget);
-      onClose();
+      if (active.current) onClose();
+    } catch (failure) {
+      if (active.current) setError(failure instanceof Error && failure.message.trim()
+        ? failure.message : 'Could not move these items. Review the file list before retrying.');
     } finally {
-      setIsSubmitting(false);
+      inFlight.current = false;
+      if (active.current) setIsSubmitting(false);
     }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary/40 backdrop-blur-sm">
-      <div className="relative w-full max-w-xl bg-surface-container-lowest border-2 border-primary shadow-[8px_8px_0px_#1a1a1a] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-busy={isSubmitting} className="relative w-full max-w-xl bg-surface-container-lowest border-2 border-primary shadow-[8px_8px_0px_#1a1a1a] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Modal Header */}
         <div className="bg-primary-container px-4 py-2.5 border-b-2 border-primary flex items-center justify-between">
           <div className="flex items-center gap-2 text-on-primary-container font-headline font-bold text-xs uppercase tracking-wider">
             <span className="material-symbols-outlined text-[18px]">drive_file_move</span>
-            <span>Move {items.length} {items.length === 1 ? 'Item' : 'Items'}</span>
+            <span id={`${id}-title`}>Move {items.length} {items.length === 1 ? 'Item' : 'Items'}</span>
           </div>
           <button
             onClick={onClose}
+            disabled={isSubmitting}
+            aria-label="Close move dialog"
             className="w-6 h-6 bg-surface-container-lowest border-2 border-primary text-primary flex items-center justify-center font-headline font-bold text-xs hover:bg-primary hover:text-on-primary transition-colors shadow-[1px_1px_0px_#1a1a1a]"
           >
             ✕
@@ -70,6 +90,7 @@ export const MoveModalV2: React.FC<MoveModalV2Props> = ({
 
         {/* Modal Content */}
         <div className="p-5 flex flex-col gap-4">
+          {error && <div role="alert" className="p-3 border-2 border-error bg-error-container text-error text-xs font-bold">{error}</div>}
           {/* Selected Summary */}
           <div className="bg-surface-container-low border-2 border-primary p-2.5 flex items-center justify-between gap-3 text-xs shadow-[2px_2px_0px_#1a1a1a]">
             <div className="flex items-center gap-2 min-w-0">
@@ -105,10 +126,13 @@ export const MoveModalV2: React.FC<MoveModalV2Props> = ({
             </div>
 
             <div className="relative flex items-center">
+              <label htmlFor={`${id}-search`} className="sr-only">Search destination folders</label>
               <span className="material-symbols-outlined absolute left-2.5 text-on-surface-variant text-[18px]">
                 search
               </span>
               <input
+                id={`${id}-search`}
+                disabled={isSubmitting}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search destination folders..."
@@ -118,8 +142,13 @@ export const MoveModalV2: React.FC<MoveModalV2Props> = ({
             </div>
 
             <div className="border-2 border-primary bg-surface-bright flex flex-col max-h-56 overflow-y-auto shadow-[2px_2px_0px_#1a1a1a]">
+              {filtered.length === 0 && <p className="p-3 text-xs text-on-surface-variant">
+                {availableFolders.length === 0
+                  ? 'No destination folders are available. The console must load folders from the phone before moving items.'
+                  : 'No destination folders match your search.'}
+              </p>}
               {filtered.map((folder) => {
-                const isCurrent = folder.path === currentPath;
+                const isCurrent = isCurrentFolder(folder.path);
                 const isSelected = folder.path === selectedTarget;
 
                 if (isCurrent) {
@@ -142,16 +171,19 @@ export const MoveModalV2: React.FC<MoveModalV2Props> = ({
                 }
 
                 return (
-                  <div
+                  <button
                     key={folder.path}
-                    onClick={() => setSelectedTarget(folder.path)}
-                    className={`flex items-center justify-between px-3 py-2 border-b border-outline-variant cursor-pointer transition-colors ${
+                    type="button"
+                    disabled={isSubmitting}
+                    aria-pressed={isSelected}
+                    onClick={() => { setSelectedTarget(folder.path); setError(null); }}
+                    className={`flex items-center justify-between px-3 py-2 border-b border-outline-variant cursor-pointer text-left transition-colors ${
                       isSelected
                         ? 'bg-primary-container/30 border-2 border-primary shadow-[1px_1px_0px_#1a1a1a]'
                         : 'hover:bg-surface-container'
                     }`}
                   >
-                    <div className="flex items-center gap-2.5">
+                    <span className="flex items-center gap-2.5">
                       <span className={`material-symbols-outlined text-[18px] ${isSelected ? 'text-secondary font-bold' : 'text-primary'}`}>
                         folder
                       </span>
@@ -163,8 +195,8 @@ export const MoveModalV2: React.FC<MoveModalV2Props> = ({
                           Selected
                         </span>
                       )}
-                    </div>
-                    <div className="flex items-center gap-1.5">
+                    </span>
+                    <span className="flex items-center gap-1.5">
                       {folder.count !== undefined && (
                         <span className="text-[10px] font-headline font-semibold text-on-surface-variant">
                           {folder.count} items
@@ -175,8 +207,8 @@ export const MoveModalV2: React.FC<MoveModalV2Props> = ({
                           check_circle
                         </span>
                       )}
-                    </div>
-                  </div>
+                    </span>
+                  </button>
                 );
               })}
             </div>
@@ -187,13 +219,14 @@ export const MoveModalV2: React.FC<MoveModalV2Props> = ({
             <div className="flex items-center gap-1.5 text-xs font-headline min-w-0">
               <span className="text-on-surface-variant uppercase font-bold shrink-0">Move To:</span>
               <span className="font-bold text-primary truncate bg-primary-container px-2 py-0.5 border border-primary">
-                {selectedTarget}
+                {validTarget ? selectedTarget : 'Choose a folder'}
               </span>
             </div>
             <div className="flex items-center justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={onClose}
+                disabled={isSubmitting}
                 className="px-3.5 py-2 bg-surface-bright text-on-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-surface-container-high transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[2px_2px_0px_#1a1a1a]"
               >
                 Cancel
@@ -201,7 +234,7 @@ export const MoveModalV2: React.FC<MoveModalV2Props> = ({
               <button
                 type="button"
                 onClick={handleMove}
-                disabled={!selectedTarget || selectedTarget === currentPath || isSubmitting}
+                disabled={!selectedTarget || !validTarget || isSubmitting}
                 className="flex items-center gap-1.5 px-4 py-2 bg-primary-container text-on-primary-container border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-primary hover:text-on-primary transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[4px_4px_0px_#1a1a1a] disabled:opacity-50"
               >
                 <span className="material-symbols-outlined text-[18px]">drive_file_move</span>

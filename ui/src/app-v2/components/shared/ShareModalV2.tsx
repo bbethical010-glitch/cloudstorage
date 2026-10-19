@@ -1,64 +1,95 @@
-import React, { useState } from 'react';
-import type { FileNode } from '../../../../src/app/components/web/console/types';
+import React, { useEffect, useRef, useState } from 'react';
+import type { FileNode } from '../../../app/components/web/console/types';
+import { ShareApiError, validateShareUrl, type CreateShareParams } from '../../lib/shareApi';
 
 interface ShareModalV2Props {
   item: FileNode | null;
   isOpen: boolean;
   onClose: () => void;
-  onCreateShare: (params: {
-    folderPath: string;
-    role: 'VIEWER' | 'EDITOR' | 'MANAGER';
-    password?: string;
-    expiry?: string;
-  }) => Promise<string> | string;
+  onCreateShare: (params: CreateShareParams) => Promise<string> | string;
   connectCode?: string;
+  shareOrigin?: string;
 }
 
-export const ShareModalV2: React.FC<ShareModalV2Props> = ({
+// A new dialog/target gets a fresh session, including password and confirmed link.
+export const ShareModalV2: React.FC<ShareModalV2Props> = props => !props.isOpen || !props.item ? null : (
+  <ShareModalSession key={`${props.item.path}|${props.connectCode}`} {...props} item={props.item} />
+);
+
+const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
   item,
-  isOpen,
   onClose,
   onCreateShare,
-  connectCode = '842910',
+  connectCode = '',
+  shareOrigin,
 }) => {
   const [role, setRole] = useState<'VIEWER' | 'EDITOR' | 'MANAGER'>('VIEWER');
   const [expiry, setExpiry] = useState('24h');
   const [requirePassword, setRequirePassword] = useState(false);
-  const [passkey, setPasskey] = useState('enablit#9841');
+  const [passkey, setPasskey] = useState('');
   const [generatedLink, setGeneratedLink] = useState('');
   const [copied, setCopied] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const revision = useRef(0);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => { revision.current++; clearTimeout(copyTimer.current); }, []);
 
-  if (!isOpen || !item) return null;
-
-  const displayCode = (connectCode || '842910').replace(/\D/g, '').padEnd(6, '0').slice(0, 6);
-  const digits = displayCode.split('');
+  const invalidate = () => {
+    revision.current++;
+    setGeneratedLink('');
+    setCopied(false);
+    setError(null);
+    clearTimeout(copyTimer.current);
+  };
 
   const handleGenerate = async () => {
+    if (isGenerating) return;
+    invalidate();
+    if (requirePassword && (passkey.length < 8 || passkey.length > 1024)) {
+      setError('Share passwords must contain 8–1024 characters.');
+      return;
+    }
+    const action = revision.current;
     setIsGenerating(true);
     try {
       const link = await onCreateShare({
         folderPath: item.path,
+        isDirectory: item.isDirectory,
         role,
         password: requirePassword ? passkey : undefined,
         expiry,
       });
+      if (action !== revision.current) return;
+      validateShareUrl(link, connectCode, shareOrigin);
       setGeneratedLink(link);
+      setPasskey('');
+    } catch (failure) {
+      if (action === revision.current) setError(failure instanceof ShareApiError ? failure.message : 'Could not create this share. Please try again.');
     } finally {
-      setIsGenerating(false);
+      if (action === revision.current) setIsGenerating(false);
     }
   };
 
-  const handleCopy = () => {
-    const textToCopy = generatedLink || `${window.location.origin}/#/share/${item.id}?nodeId=${connectCode}`;
-    navigator.clipboard.writeText(textToCopy);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopy = async () => {
+    if (!generatedLink || isGenerating) return;
+    const action = revision.current;
+    setError(null);
+    setCopied(false);
+    try {
+      await navigator.clipboard.writeText(generatedLink);
+      if (action !== revision.current) return;
+      setCopied(true);
+      clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopied(false), 2000);
+    } catch {
+      if (action === revision.current) setError('Could not copy the link. Check clipboard permission or select and copy the confirmed link manually.');
+    }
   };
 
   return (
     <div className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-primary/45 backdrop-blur-sm overflow-y-auto">
-      <div className="relative w-full max-w-2xl bg-surface-bright border-2 border-primary shadow-[8px_8px_0px_#1a1a1a] flex flex-col my-8 animate-in fade-in zoom-in-95 duration-150">
+      <div role="dialog" aria-modal="true" aria-label="Share & Access Permissions" className="relative w-full max-w-2xl bg-surface-bright border-2 border-primary shadow-[8px_8px_0px_#1a1a1a] flex flex-col my-8 animate-in fade-in zoom-in-95 duration-150">
         {/* Modal Header */}
         <div className="bg-primary text-on-primary px-5 py-3 border-b-2 border-primary flex items-center justify-between select-none">
           <div className="flex items-center gap-2.5">
@@ -70,11 +101,12 @@ export const ShareModalV2: React.FC<ShareModalV2Props> = ({
                 Share &amp; Access Permissions
               </h2>
               <span className="text-[9px] font-mono tracking-widest text-primary-fixed uppercase">
-                Direct P2P Sockets • End-to-End Tunnel
+                Node-hosted public share
               </span>
             </div>
           </div>
           <button
+            aria-label="Close share dialog"
             onClick={onClose}
             className="w-7 h-7 bg-primary-container text-on-primary-container border-2 border-primary flex items-center justify-center font-headline font-black text-sm shadow-[2px_2px_0px_#ffffff] hover:bg-secondary hover:text-surface transition-all active:translate-x-0.5 active:translate-y-0.5"
           >
@@ -84,6 +116,7 @@ export const ShareModalV2: React.FC<ShareModalV2Props> = ({
 
         {/* Modal Body */}
         <div className="p-6 flex flex-col gap-6 max-h-[80vh] overflow-y-auto">
+          {error && <div role="alert" className="p-3 border-2 border-error bg-error-container text-error text-xs font-bold">{error}</div>}
           {/* Target Item Preview */}
           <div className="bg-surface-container-lowest border-2 border-primary p-3 flex items-center justify-between gap-4 shadow-[3px_3px_0px_#1a1a1a]">
             <div className="flex items-center gap-3 min-w-0">
@@ -112,9 +145,9 @@ export const ShareModalV2: React.FC<ShareModalV2Props> = ({
             </div>
             <div className="hidden sm:flex flex-col items-end shrink-0">
               <span className="text-[9px] font-headline font-extrabold uppercase px-1.5 py-0.5 border border-primary bg-primary-container text-on-primary-container">
-                Local Node Sync
+                Selected node
               </span>
-              <span className="text-[10px] text-on-surface-variant font-mono mt-1">Direct Wi-Fi Lane</span>
+              <span className="text-[10px] text-on-surface-variant font-mono mt-1">{connectCode ? `#${connectCode.slice(0, 8)}` : 'Not selected'}</span>
             </div>
           </div>
 
@@ -123,23 +156,26 @@ export const ShareModalV2: React.FC<ShareModalV2Props> = ({
             <div className="flex items-center justify-between">
               <label className="text-xs font-headline font-extrabold uppercase tracking-wider text-on-surface flex items-center gap-1.5">
                 <span className="w-2 h-2 bg-secondary" />
-                Direct P2P Link (Decentralized)
+                Public Share Link
               </label>
               <span className="text-[10px] font-headline font-bold uppercase text-on-surface-variant">
-                Zero Cloud Relay
+                {generatedLink ? 'Created by node' : 'Create before sharing'}
               </span>
             </div>
             <div className="flex flex-col sm:flex-row items-stretch gap-2">
               <div className="relative flex-1">
                 <input
                   readOnly
-                  value={generatedLink || `${window.location.origin}/#/share/${item.id}?nodeId=${connectCode}`}
+                  aria-label="Confirmed share link"
+                  placeholder="Create a share link first"
+                  value={generatedLink}
                   className="w-full bg-surface-bright border-2 border-primary py-2 px-3 font-mono text-xs text-on-surface select-all focus:outline-none shadow-[2px_2px_0px_#1a1a1a]"
                   type="text"
                 />
               </div>
               <button
                 onClick={handleCopy}
+                disabled={!generatedLink || isGenerating}
                 className="flex items-center justify-center gap-1.5 px-4 py-2 bg-primary-container text-on-primary-container border-2 border-primary font-headline font-bold text-xs uppercase tracking-wider shadow-[3px_3px_0px_#1a1a1a] hover:bg-primary hover:text-on-primary transition-all active:translate-x-0.5 active:translate-y-0.5 shrink-0"
               >
                 <span className="material-symbols-outlined text-[16px]">
@@ -150,51 +186,17 @@ export const ShareModalV2: React.FC<ShareModalV2Props> = ({
             </div>
           </div>
 
-          {/* 6-Digit Direct Peer Code Block */}
-          <div className="bg-surface-container border-2 border-primary p-4 shadow-[4px_4px_0px_#1a1a1a] flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <div className="flex flex-col">
-                <span className="font-headline font-extrabold text-xs uppercase tracking-wider text-on-surface flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[16px] text-tertiary">dialpad</span>
-                  Or Connect via 6-Digit Direct Node Code
-                </span>
-                <span className="text-[10px] font-body text-on-surface-variant">
-                  Enter code in receiver Enablit terminal or camera scanner.
-                </span>
-              </div>
-            </div>
-            {/* Digits Display */}
-            <div className="flex items-center justify-center gap-2 sm:gap-2.5 py-2">
-              {digits.slice(0, 3).map((d, i) => (
-                <div
-                  key={`d1-${i}`}
-                  className="w-10 h-12 sm:w-12 sm:h-14 bg-surface-bright border-2 border-primary flex items-center justify-center font-headline font-black text-xl sm:text-2xl text-on-surface shadow-[3px_3px_0px_#1a1a1a]"
-                >
-                  {d}
-                </div>
-              ))}
-              <div className="w-3 h-1 bg-primary self-center mx-1" />
-              {digits.slice(3, 6).map((d, i) => (
-                <div
-                  key={`d2-${i}`}
-                  className="w-10 h-12 sm:w-12 sm:h-14 bg-surface-bright border-2 border-primary flex items-center justify-center font-headline font-black text-xl sm:text-2xl text-on-surface shadow-[3px_3px_0px_#1a1a1a]"
-                >
-                  {d}
-                </div>
-              ))}
-            </div>
-          </div>
-
           {/* Peer Permission Role Selector */}
+          <fieldset disabled={isGenerating} className="contents">
           <div className="flex flex-col gap-2.5">
             <span className="text-xs font-headline font-extrabold uppercase tracking-wider text-on-surface flex items-center gap-1.5">
               <span className="w-2 h-2 bg-primary" />
               Peer Permission Role
             </span>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* Viewer */}
-              <div
-                onClick={() => setRole('VIEWER')}
+              <button type="button" aria-pressed={role === 'VIEWER'}
+                onClick={() => { invalidate(); setRole('VIEWER'); }}
                 className={`cursor-pointer relative p-3 border-2 border-primary flex flex-col justify-between transition-all select-none ${
                   role === 'VIEWER'
                     ? 'bg-primary-container text-on-primary-container shadow-[4px_4px_0px_#1a1a1a]'
@@ -217,11 +219,11 @@ export const ShareModalV2: React.FC<ShareModalV2Props> = ({
                 <span className="mt-3 text-[9px] font-mono uppercase font-bold tracking-widest text-on-surface-variant">
                   READ-ONLY
                 </span>
-              </div>
+              </button>
 
               {/* Contributor / Editor */}
-              <div
-                onClick={() => setRole('EDITOR')}
+              <button type="button" disabled={!item.isDirectory} aria-pressed={role === 'EDITOR'}
+                onClick={() => { invalidate(); setRole('EDITOR'); }}
                 className={`cursor-pointer relative p-3 border-2 border-primary flex flex-col justify-between transition-all select-none ${
                   role === 'EDITOR'
                     ? 'bg-primary-container text-on-primary-container shadow-[4px_4px_0px_#1a1a1a]'
@@ -244,34 +246,7 @@ export const ShareModalV2: React.FC<ShareModalV2Props> = ({
                 <span className="mt-3 text-[9px] font-mono uppercase font-bold tracking-widest text-on-surface-variant">
                   APPEND-ONLY
                 </span>
-              </div>
-
-              {/* Manager */}
-              <div
-                onClick={() => setRole('MANAGER')}
-                className={`cursor-pointer relative p-3 border-2 border-primary flex flex-col justify-between transition-all select-none ${
-                  role === 'MANAGER'
-                    ? 'bg-primary-container text-on-primary-container shadow-[4px_4px_0px_#1a1a1a]'
-                    : 'bg-surface-bright hover:bg-surface-container shadow-[2px_2px_0px_#1a1a1a]'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="font-headline font-bold text-xs uppercase flex items-center gap-1 tracking-tight">
-                      🛠️ Manager
-                    </span>
-                    <div className="w-4 h-4 rounded-full border-2 border-primary bg-surface-bright flex items-center justify-center">
-                      {role === 'MANAGER' && <span className="w-2 h-2 rounded-full bg-primary block" />}
-                    </div>
-                  </div>
-                  <p className="text-[11px] font-body text-on-surface-variant leading-snug">
-                    Can rename, move, and organize items. No access to master node settings.
-                  </p>
-                </div>
-                <span className="mt-3 text-[9px] font-mono uppercase font-bold tracking-widest text-on-surface-variant">
-                  WRITE ACCESS
-                </span>
-              </div>
+              </button>
             </div>
           </div>
 
@@ -283,25 +258,25 @@ export const ShareModalV2: React.FC<ShareModalV2Props> = ({
                 Security &amp; Expiry Constraints
               </span>
               <span className="text-[10px] font-headline font-bold uppercase text-secondary">
-                Local Policy Enforced
+                {generatedLink ? 'Confirmed by node' : 'Requested settings'}
               </span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Expiry */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-headline font-bold uppercase text-on-surface">
+                <label htmlFor="share-expiry" className="text-[11px] font-headline font-bold uppercase text-on-surface">
                   Link Expiration
                 </label>
                 <div className="relative">
                   <select
+                    id="share-expiry"
                     value={expiry}
-                    onChange={(e) => setExpiry(e.target.value)}
+                    onChange={(e) => { invalidate(); setExpiry(e.target.value); }}
                     className="w-full bg-surface-bright border-2 border-primary py-2 pl-3 pr-8 font-body text-xs text-on-surface appearance-none focus:outline-none shadow-[2px_2px_0px_#1a1a1a] cursor-pointer"
                   >
-                    <option value="24h">24 Hours (Recommended for P2P)</option>
-                    <option value="1h">1 Hour (Ultra-Secure Session)</option>
-                    <option value="7d">7 Days (Extended Direct Lane)</option>
-                    <option value="single">Single Use (Self-Destructs After Download)</option>
+                    <option value="24h">24 Hours</option>
+                    <option value="1h">1 Hour</option>
+                    <option value="7d">7 Days</option>
                   </select>
                   <span className="material-symbols-outlined absolute right-2.5 top-2.5 pointer-events-none text-[18px]">
                     expand_more
@@ -318,7 +293,7 @@ export const ShareModalV2: React.FC<ShareModalV2Props> = ({
                   <input
                     id="pass-check"
                     checked={requirePassword}
-                    onChange={(e) => setRequirePassword(e.target.checked)}
+                    onChange={(e) => { invalidate(); setRequirePassword(e.target.checked); setPasskey(''); }}
                     className="w-4 h-4 border-2 border-primary accent-primary cursor-pointer"
                     type="checkbox"
                   />
@@ -327,10 +302,13 @@ export const ShareModalV2: React.FC<ShareModalV2Props> = ({
                   <input
                     disabled={!requirePassword}
                     value={passkey}
-                    onChange={(e) => setPasskey(e.target.value)}
+                    onChange={(e) => { invalidate(); setPasskey(e.target.value); }}
                     placeholder="Enter access passkey"
                     className="w-full bg-surface-bright border-2 border-primary py-2 pl-3 pr-8 font-mono text-xs text-on-surface focus:outline-none shadow-[2px_2px_0px_#1a1a1a] disabled:opacity-50"
-                    type="text"
+                    type="password"
+                    maxLength={1024}
+                    autoComplete="new-password"
+                    aria-label="New share password"
                   />
                   <span className="material-symbols-outlined absolute right-2.5 top-2.5 text-[16px] text-on-surface-variant">
                     key
@@ -339,13 +317,14 @@ export const ShareModalV2: React.FC<ShareModalV2Props> = ({
               </div>
             </div>
           </div>
+          </fieldset>
         </div>
 
         {/* Modal Footer */}
         <div className="bg-surface-container-high px-6 py-4 border-t-2 border-primary flex items-center justify-between gap-3">
           <div className="hidden sm:flex items-center gap-1 text-[11px] font-mono text-on-surface-variant uppercase">
             <span className="material-symbols-outlined text-[15px] text-primary">verified_user</span>
-            Zero-Knowledge P2P Handshake
+            {generatedLink ? 'Share link confirmed' : 'Awaiting node confirmation'}
           </div>
           <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
             <button
@@ -356,11 +335,12 @@ export const ShareModalV2: React.FC<ShareModalV2Props> = ({
             </button>
             <button
               onClick={handleGenerate}
+              aria-label="Create Share Link"
               disabled={isGenerating}
               className="w-1/2 sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 bg-primary text-on-primary border-2 border-primary font-headline text-xs font-extrabold uppercase tracking-wider hover:bg-primary-container hover:text-on-primary-container transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[4px_4px_0px_#ffcc00]"
             >
               <span className="material-symbols-outlined text-[18px]">vpn_key</span>
-              <span>{isGenerating ? 'Generating...' : 'Update Permissions'}</span>
+              <span>{isGenerating ? 'Generating...' : 'Create Share Link'}</span>
             </button>
           </div>
         </div>

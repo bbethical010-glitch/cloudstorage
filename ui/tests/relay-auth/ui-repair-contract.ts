@@ -1,0 +1,237 @@
+import { createHash } from 'node:crypto';
+import type { Page, Request, Route } from '@playwright/test';
+
+// Synthetic host data only. Tests navigate through index.html -> mainV2 -> AppV2;
+// this fixture replaces HTTP API boundaries, never components or app state.
+export const UI_REPAIR_NODE_ID = 'A1'.repeat(32);
+export const UI_REPAIR_SESSION = 'ui-repair-authorized-owner-session';
+export const UI_REPAIR_CONSOLE = `/#/console/${UI_REPAIR_NODE_ID}`;
+export const UI_REPAIR_FILE = 'host-authoritative-note.txt';
+export const UI_REPAIR_FOLDER = 'host-authoritative-folder';
+export const UI_REPAIR_PERMISSIONS = [
+  'BROWSE', 'DOWNLOAD', 'UPLOAD', 'CREATE_FOLDER', 'RENAME', 'DELETE', 'CREATE_SHARE_LINK',
+];
+
+export interface HostFile {
+  id: string;
+  name: string;
+  path: string;
+  isDirectory: boolean;
+  size: number;
+  lastModified: number;
+}
+
+export interface ApiCall {
+  method: string;
+  url: URL;
+  headers: Record<string, string>;
+  body: string | null;
+  bytes: Buffer | null;
+}
+
+interface UploadSession {
+  uploadId: string;
+  filename: string;
+  targetPath: string;
+  totalSize: number;
+  totalChunks: number;
+  sha256: string;
+  fingerprint: string;
+  chunks: Map<number, Buffer>;
+}
+
+export interface UiRepairHost {
+  calls: ApiCall[];
+  unexpected: string[];
+  files: HostFile[];
+  state: {
+    filesStatus: number;
+    mutationStatus: number;
+    shareStatus: number;
+    uploadMode: 'reject-init' | 'reject-complete' | 'invalid-proof' | 'accept';
+    loginAllowed: boolean;
+    inviteAllowed: boolean;
+    role: 'OWNER' | 'VIEWER';
+    pageSize: number;
+    listingMode: 'valid' | 'malformed' | 'traversal';
+    downloadMode: 'deny' | 'success' | 'truncated';
+  };
+  requests(path: string, method?: string): ApiCall[];
+  uploadedBytes(): Buffer;
+  holdFiles(): () => void;
+  holdValidation(): () => void;
+}
+
+const digest = (bytes: Buffer | string, encoding: 'hex' | 'base64' = 'hex') =>
+  createHash('sha256').update(bytes).digest(encoding);
+
+function credential(request: Request): string {
+  const headers = request.headers();
+  return headers.authorization?.replace(/^Bearer\s+/i, '') || headers['x-session-token'] || '';
+}
+
+function json(route: Route, status: number, body: unknown) {
+  return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+}
+
+export async function seedConsoleSession(page: Page, token = UI_REPAIR_SESSION) {
+  await page.addInitScript(({ token }) => {
+    sessionStorage.setItem('node_session_token', token);
+    sessionStorage.setItem('node_role', 'OWNER');
+  }, { token });
+}
+
+export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
+  let filesGate: Promise<void> | null = null;
+  let validationGate: Promise<void> | null = null;
+  const uploads = new Map<string, UploadSession>();
+  const host: UiRepairHost = {
+    calls: [],
+    unexpected: [],
+    files: [
+      { id: 'host-note', name: UI_REPAIR_FILE, path: `/${UI_REPAIR_FILE}`, isDirectory: false, size: 4, lastModified: 1_700_000_000_000 },
+      { id: 'host-folder', name: UI_REPAIR_FOLDER, path: `/${UI_REPAIR_FOLDER}`, isDirectory: true, size: 0, lastModified: 1_700_000_000_000 },
+    ],
+    state: { filesStatus: 200, mutationStatus: 403, shareStatus: 403, uploadMode: 'reject-init',
+      loginAllowed: false, inviteAllowed: false, role: 'OWNER', pageSize: 100, listingMode: 'valid', downloadMode: 'deny' },
+    requests(path, method) {
+      return host.calls.filter(call => call.url.pathname === path && (!method || call.method === method));
+    },
+    uploadedBytes() {
+      return Buffer.concat([...uploads.values()].flatMap(upload => [...upload.chunks.entries()]
+        .sort(([left], [right]) => left - right).map(([, bytes]) => bytes)));
+    },
+    holdFiles() {
+      let resolve!: () => void;
+      filesGate = new Promise<void>(done => { resolve = done; });
+      return () => { filesGate = null; resolve(); };
+    },
+    holdValidation() {
+      let resolve!: () => void;
+      validationGate = new Promise<void>(done => { resolve = done; });
+      return () => { validationGate = null; resolve(); };
+    },
+  };
+
+  const context = () => ({
+    version: 1, nodeId: UI_REPAIR_NODE_ID, profileId: 'profile-ui-repair-owner',
+    sessionHash: digest(UI_REPAIR_SESSION, 'base64'), storageId: 'ui-repair-storage-root',
+    expiresAt: Date.now() + 3_600_000, permissions: UI_REPAIR_PERMISSIONS,
+  });
+
+  await page.route(url => url.pathname.startsWith('/api/'), async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const method = request.method();
+    host.calls.push({ method, url, headers: request.headers(), body: request.postData(), bytes: request.postDataBuffer() });
+
+    if (url.pathname === '/api/auth/status') {
+      return json(route, 200, { hasAccount: true, ownerSetupRequired: false, nodeId: UI_REPAIR_NODE_ID });
+    }
+    // No login or pairing exchange is allowed to authorize these denial tests.
+    if (['/api/auth/verify', '/api/auth/login', '/api/auth/redeem-invite'].includes(url.pathname)) {
+      const body = request.postDataJSON() as Record<string, string>;
+      if ((host.state.loginAllowed && body.username === 'Contract owner' && body.password === 'fixture-only-password') ||
+          (host.state.inviteAllowed && body.inviteCode === 'ab'.repeat(16))) {
+        return json(route, 200, { token: UI_REPAIR_SESSION });
+      }
+      return json(route, 401, { error: 'AUTH_FAILED' });
+    }
+    if (credential(request) !== UI_REPAIR_SESSION) {
+      return json(route, 401, { error: 'AUTH_FAILED' });
+    }
+    if (url.pathname === '/api/auth/me') {
+      if (validationGate) await validationGate;
+      return json(route, 200, { role: host.state.role, displayName: 'Contract owner', profileId: 'profile-ui-repair-owner',
+        permissions: host.state.role === 'VIEWER' ? ['BROWSE', 'DOWNLOAD'] : UI_REPAIR_PERMISSIONS });
+    }
+    if (url.pathname === '/api/auth/logout') return json(route, 200, { success: true });
+    if (url.pathname === '/api/offline/context' || url.pathname === '/api/uploads/v1/context') {
+      return json(route, 200, context());
+    }
+    if (url.pathname === '/api/files') {
+      if (filesGate) await filesGate;
+      if (host.state.filesStatus !== 200) return json(route, host.state.filesStatus, { error: 'HOST_FILES_UNAVAILABLE' });
+      const path = url.searchParams.get('path') || '/';
+      if (host.state.listingMode === 'malformed') return json(route, 200, { unrelated: [] });
+      if (host.state.listingMode === 'traversal') return json(route, 200, { path, files: [{ ...host.files[0], path: '../private.txt' }], total: 1, hasMore: false });
+      const files = path === '/' ? host.files : [];
+      const offset = Number(url.searchParams.get('offset') || 0);
+      const page = files.slice(offset, offset + host.state.pageSize);
+      return json(route, 200, { path, files: page, offset, total: files.length, hasMore: offset + page.length < files.length });
+    }
+    if (url.pathname === '/api/storage') {
+      return json(route, 200, { usedBytes: 4, freeBytes: 1020, totalBytes: 1024 });
+    }
+    if (url.pathname === '/api/status' || url.pathname === `/api/node/${UI_REPAIR_NODE_ID}/status`) {
+      return json(route, 200, { online: true, state: 'ONLINE', deviceName: 'Contract Android host' });
+    }
+    if (['/api/folder', '/api/rename', '/api/delete', '/api/move'].includes(url.pathname)) {
+      if (host.state.mutationStatus === 200) {
+        const body = new URLSearchParams(request.postData() || '');
+        if (url.pathname === '/api/folder') host.files.push({ id: 'created-folder', name: body.get('name')!, path: `/${body.get('name')}`,
+          isDirectory: true, size: 0, lastModified: Date.now() });
+        if (url.pathname === '/api/rename') {
+          const file = host.files.find(file => file.path === body.get('path'))!;
+          file.name = body.get('newName')!;
+          file.path = `/${file.name}`;
+        }
+        if (url.pathname === '/api/delete') host.files.splice(host.files.findIndex(file => file.path === url.searchParams.get('path')), 1);
+        return json(route, 200, { success: true });
+      }
+      return json(route, host.state.mutationStatus, { error: 'PERMISSION_DENIED' });
+    }
+    if (url.pathname === '/api/share' || url.pathname === '/api/shares') {
+      return json(route, host.state.shareStatus, { error: 'SHARE_CREATION_DENIED' });
+    }
+    if (url.pathname === '/api/media/token' || url.pathname === '/api/file-content' || url.pathname === '/api/download-zip') {
+      if (host.state.downloadMode !== 'deny') return route.fulfill({ status: 200, contentType: 'application/octet-stream',
+        body: Buffer.from('safe'), headers: { 'Content-Length': host.state.downloadMode === 'truncated' ? '9' : '4' } });
+      // Even an attachment-shaped denial must not be handed to the browser as a file.
+      return route.fulfill({ status: 403, contentType: 'application/json',
+        headers: { 'Content-Disposition': `attachment; filename="${UI_REPAIR_FILE}"` },
+        body: JSON.stringify({ error: 'PATH_NOT_ALLOWED' }) });
+    }
+
+    // The retained S06 v1 protocol: real source bytes and a final publication
+    // proof, with independent rejection at init or completion.
+    if (url.pathname === '/api/uploads/v1/init' && method === 'POST') {
+      if (host.state.uploadMode === 'reject-init') return json(route, 403, { error: 'UPLOAD_DENIED' });
+      const body = request.postDataJSON() as Omit<UploadSession, 'uploadId' | 'chunks'>;
+      const uploadId = (uploads.size + 1).toString(16).padStart(64, '0');
+      const upload = { ...body, uploadId, chunks: new Map<number, Buffer>() };
+      uploads.set(uploadId, upload);
+      return json(route, 200, { ...body, uploadId, state: 'UPLOADING', completedChunks: [] });
+    }
+    const uploadRoute = url.pathname.match(/^\/api\/uploads\/v1\/([a-f0-9]{64})\/(chunk|complete)$/);
+    if (uploadRoute) {
+      const upload = uploads.get(uploadRoute[1]);
+      if (!upload) return json(route, 404, { error: 'UPLOAD_NOT_FOUND' });
+      if (uploadRoute[2] === 'chunk' && method === 'PUT') {
+        const index = Number(url.searchParams.get('chunkIndex'));
+        const bytes = request.postDataBuffer() || Buffer.alloc(0);
+        if (!Number.isSafeInteger(index) || index < 0 || index >= upload.totalChunks || request.headers()['x-chunk-sha256'] !== digest(bytes)) {
+          return json(route, 400, { error: 'CHUNK_INTEGRITY_FAILED' });
+        }
+        upload.chunks.set(index, bytes);
+        return json(route, 200, { uploadId: upload.uploadId, chunkIndex: index, state: 'UPLOADING' });
+      }
+      if (uploadRoute[2] === 'complete' && method === 'POST') {
+        if (host.state.uploadMode === 'reject-complete') return json(route, 500, { error: 'PUBLICATION_FAILED' });
+        const bytes = Buffer.concat([...upload.chunks.entries()].sort(([a], [b]) => a - b).map(([, chunk]) => chunk));
+        if (upload.chunks.size !== upload.totalChunks || bytes.length !== upload.totalSize || digest(bytes) !== upload.sha256) {
+          return json(route, 409, { error: 'FINAL_INTEGRITY_FAILED' });
+        }
+        const path = [upload.targetPath.replace(/^\/+|\/+$/g, ''), upload.filename].filter(Boolean).join('/');
+        if (!host.files.some(file => file.path === `/${path}`)) host.files.push({
+          id: upload.uploadId, path: `/${path}`, name: upload.filename, isDirectory: false, size: bytes.length, lastModified: Date.now(),
+        });
+        return json(route, 200, { uploadId: upload.uploadId, path, state: 'COMPLETED', bytesWritten: bytes.length,
+          sha256: host.state.uploadMode === 'invalid-proof' ? '0'.repeat(64) : digest(bytes), fingerprint: upload.fingerprint });
+      }
+    }
+    host.unexpected.push(`${method} ${url.pathname}`);
+    return json(route, 501, { error: 'UNEXPECTED_API_CONTRACT' });
+  });
+  return host;
+}

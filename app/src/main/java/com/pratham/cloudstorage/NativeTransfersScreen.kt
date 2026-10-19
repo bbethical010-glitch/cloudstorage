@@ -146,9 +146,10 @@ internal fun NativeTransfersContent(
                         )
 
                         if (!item.status.terminal) {
+                            val awaitingCompletion = item.totalBytes >= 0 && item.bytesTransferred >= item.totalBytes
                             val speed = item.recentSpeed(now)
                             Text(
-                                text = "${transferBytes(speed)}/s",
+                                text = if (awaitingCompletion) "Awaiting completion confirmation" else "${transferBytes(speed)}/s",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = Midnight
@@ -206,7 +207,7 @@ internal fun NativeTransfersContent(
             },
             confirmButton = {
                 ESCButton(
-                    text = "Cancel Transfer",
+                    text = "Request cancellation",
                     backgroundColor = AlertRed,
                     onClick = {
                         onCancel(cancellation.id)

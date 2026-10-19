@@ -12,12 +12,12 @@ import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.flow.transformLatest
 
 enum class NodeStatus { STOPPED, STARTING, ACTIVE, STOPPING, ERROR }
 
 /** Notification rendering is a projection of the same snapshot used by the native Transfers tab. */
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class UploadNotificationManager(context: Context) {
     companion object {
         const val CHANNEL_ID = "UploadProgressChannel"
@@ -52,8 +52,9 @@ class UploadNotificationManager(context: Context) {
         synchronized(UploadNotificationManager::class.java) {
             if (job == null) job = scope.launch {
                 var previous = emptyMap<String, TransferItem>()
-                TransferManager.snapshot.sample(250).collect { snapshot ->
-                    if (!NotificationManagerCompat.from(app).areNotificationsEnabled()) return@collect
+
+                fun render(snapshot: TransferSnapshot) {
+                    if (!NotificationManagerCompat.from(app).areNotificationsEnabled()) return
                     // Bounded notifications; the summary counts all jobs and the screen shows every record.
                     val visible = (snapshot.active.take(5) + snapshot.history.take(5)).associateBy { it.id }
                     try {
@@ -91,6 +92,21 @@ class UploadNotificationManager(context: Context) {
                         previous = emptyMap()
                     }
                 }
+
+                TransferManager.snapshot
+                    // Cancel stale progress renders when a newer snapshot arrives, while
+                    // publishing terminal transitions without waiting for the throttle.
+                    .transformLatest { snapshot ->
+                        val terminalChanged = snapshot.items.any { item ->
+                            item.status.terminal && previous[item.id]?.status != item.status
+                        }
+                        if (terminalChanged) emit(snapshot)
+                        else {
+                            delay(250)
+                            emit(snapshot)
+                        }
+                    }
+                    .collect { snapshot -> render(snapshot) }
             }
         }
     }

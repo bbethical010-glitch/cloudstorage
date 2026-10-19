@@ -1,6 +1,8 @@
 # Production Repair Plan — Single Source of Truth
 
-Updated: 2026-10-13. Baseline audited: `18ecc76d`. **There is no calendar deadline.**
+Updated: 2026-10-19. Original baseline audited: `18ecc76d`. **There is no calendar deadline.**
+
+**Current repair:** user authorized Phase 0 and starting V2 UI repairs on 2026-10-19. S08 is ACTIVE again for current-entry regressions and auth/transport parity; S09–S25 remain open and require revalidation against V2. Earlier checkpoint claims are historical, not evidence for the current UI. See [UI repair plan](production/UI_TRUTHFULNESS_CONNECTIVITY_REPAIR_PLAN.md) and PROGRESS.
 
 ## Start here
 
@@ -11,7 +13,7 @@ Updated: 2026-10-13. Baseline audited: `18ecc76d`. **There is no calendar deadli
 
 The [codebase report](../CODEBASE_REPORT.md) holds the original evidence and architecture. It is a dated baseline, not a live task board. The [old launch plan](PLAY_STORE_LAUNCH_PLAN.md) is superseded. This plan governs production remediation across future sessions and agents.
 
-**Completion now:** S00/S01 DONE; S02–S19 DEFERRED_TESTS with local implementation/evidence records; S12/S13 implementation/evidence, the S14 source publication, the S15/S16 implementation publications, the S17 implementation/evidence publications, the S18 implementation publication and the S19 reproducible engineering checks are recorded; S20 is ACTIVE for the authorized privacy/permissions/SDK and signed artifact implementation; S21–S25 PENDING. S11–S19 target/provider/network/cryptographic-review and infrastructure/CI acceptance remains open. Deferred status is not production approval.
+**Current status:** S00/S01 DONE; S08 ACTIVE for the reopened V2 repair; S02–S07 and S09–S25 DEFERRED_TESTS with historical implementation/evidence records. Current local V2 checks are recorded in PROGRESS and do not validate all previous claims. Target/provider/network/cryptographic-review, infrastructure/CI and distribution acceptance remains open. Deferred status is not production approval.
 
 ## Non-negotiable execution rules
 
@@ -70,6 +72,8 @@ These can expose private data, grant incorrect access, corrupt files, or prevent
 | C1-12 | Current console never mounts WebRTC; writes queue waiting for events; direct/control download auth must be checked across transports | Source-traced; `useWebRTC.ts`, `WebConsole.tsx`, `WebRTCPeer.kt` control download methods | S08 |
 | C1-13 | Fake Connected/encryption/timeout labels and nonempty-passkey vault unlock imply protections that do not exist | Source-traced; current WebConsole settings, VaultVisualScreen, connection indicators | S09 |
 | C1-14 | Logs include full relay envelopes/raw tokens; permissive cleartext/custom endpoint handling needs production trust boundaries | Source-traced; RelayServer message logging, StorageAdapter diagnostic, manifest/ServerUtils | S02 |
+| C1-15 | Active V2 console synthesizes sessions, substitutes fixture files and simulates mutations/transfers instead of consuming authoritative contracts | Current-entry source audit UI-C1/C2/C3/C8 in UI_TRUTHFULNESS_CONNECTIVITY_REPAIR_PLAN; baseline regressions in progress | S08 |
+| C1-16 | V2 shares fabricate links/default passwords and use divergent public unlock/download contracts | Current-entry source audit UI-C4/C5/C6/C7; affects S04/S13 revalidation | S08 |
 
 ### Category 2 — Production: functionality, reliability, operations, and release readiness
 
@@ -124,7 +128,7 @@ Work here starts only after Categories 1 and 2 have met their acceptance gates. 
 | [ ] | S05 | 1 | Make offline action persistence and replay data-safe and identity-scoped | DEFERRED_TESTS |
 | [ ] | S06 | 1 | Consolidate uploads with verified atomic completion and recovery | DEFERRED_TESTS |
 | [ ] | S07 | 1 | Repair streaming integrity, cleanup, and bounded memory | DEFERRED_TESTS |
-| [ ] | S08 | 1 | Restore transport-aware browser operations and protocol/auth parity | DEFERRED_TESTS |
+| [ ] | S08 | 1 | Restore transport-aware browser operations and protocol/auth parity | ACTIVE |
 | [ ] | S09 | 1 | Eliminate false security/state behavior; verify critical regressions together | DEFERRED_TESTS |
 | [ ] | S10 | 2 | Migrate Android target/toolchain and prove production host lifecycle | DEFERRED_TESTS |
 | [ ] | S11 | 2 | Complete native file browsing and management | DEFERRED_TESTS |

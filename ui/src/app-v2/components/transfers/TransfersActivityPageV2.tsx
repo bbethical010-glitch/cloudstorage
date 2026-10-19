@@ -17,9 +17,9 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
   onUploadFiles,
   onCancelTransfer,
   onClearHistory,
-  phoneName = 'Pixel 7 Pro',
-  activeSpeed = '18.4 MB/s',
-  freeSpace = '89.6 GB Free',
+  phoneName,
+  activeSpeed,
+  freeSpace,
 }) => {
   const { canUpload } = usePermissions();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -58,18 +58,18 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <span className="px-2 py-0.5 bg-primary text-on-primary font-headline text-xs font-bold uppercase tracking-wider">
-              Direct P2P Link
+               Host transfer path
             </span>
             <span className="px-2 py-0.5 bg-primary-container text-on-primary-container font-headline text-xs font-bold uppercase tracking-wider flex items-center gap-1 border border-primary">
-              <span className="w-2 h-2 rounded-full bg-secondary animate-ping" />
-              Live Transfer Node
+               <span className="w-2 h-2 rounded-full bg-outline-variant" />
+               Transfer state reported by host
             </span>
           </div>
           <h1 className="text-4xl md:text-5xl font-headline font-extrabold uppercase tracking-tight text-on-surface leading-none">
             Transfers &amp; Activity
           </h1>
           <p className="font-body text-sm md:text-base text-on-surface-variant max-w-xl">
-            Real-time high-speed pipe between this browser and your {phoneName}. No cloud mediators, zero surveillance, pure local throughput.
+            Transfers are shown only after the host accepts a request and reports progress. Transport, speed and intermediary details are not inferred here.
           </p>
         </div>
 
@@ -95,14 +95,14 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
           </div>
           <div className="my-2">
             <div className="text-3xl font-headline font-extrabold text-on-surface tracking-tight">
-              {activeSpeed}
+              {activeSpeed || 'Not measured'}
             </div>
             <p className="text-xs font-headline font-semibold text-secondary uppercase mt-0.5">
-              Wi-Fi Direct • Channel 44 (5GHz)
+              Host-reported throughput only
             </p>
           </div>
           <div className="w-full bg-surface-container-high h-2 border border-primary overflow-hidden">
-            <div className="h-full bg-secondary" style={{ width: '74%' }} />
+            <div className="h-full bg-secondary" style={{ width: activeTransfers.length > 0 ? '50%' : '0%' }} />
           </div>
         </div>
 
@@ -133,15 +133,15 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
           </div>
           <div className="my-2">
             <div className="text-2xl font-headline font-bold text-on-surface tracking-tight uppercase truncate">
-              {phoneName}
+              {phoneName || 'Host name unavailable'}
             </div>
             <p className="text-xs font-headline font-semibold text-on-surface-variant uppercase mt-0.5">
-              /Storage/Emulated/0/Download
+               Destination path not reported
             </p>
           </div>
           <div className="flex items-center justify-between text-[11px] font-headline font-bold text-on-surface-variant uppercase">
-            <span>{freeSpace}</span>
-            <span className="text-primary font-extrabold">Online</span>
+             <span>{freeSpace || 'Storage capacity unavailable'}</span>
+             <span className="text-primary font-extrabold">{activeTransfers.length > 0 ? 'Host active' : 'State unknown'}</span>
           </div>
         </div>
 
@@ -153,14 +153,14 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
           </div>
           <div className="my-2">
             <div className="text-2xl font-headline font-bold text-surface tracking-tight uppercase">
-              Air-Gap Local
+              Status unavailable
             </div>
             <p className="text-xs font-body text-surface-container-high mt-0.5">
-              Zero external internet hop. Pure LAN loopback.
+              The active transport and encryption protocol are not reported by this view.
             </p>
           </div>
           <div className="text-[11px] font-headline font-bold uppercase text-primary-fixed flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-primary-fixed" /> TLS 1.3 End-to-End
+             <span className="w-2 h-2 rounded-full bg-primary-fixed" /> Transport security not reported
           </div>
         </div>
       </div>
@@ -186,13 +186,13 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
             <span className="px-3 py-1 bg-surface border border-primary text-[11px] font-headline font-bold uppercase tracking-wider text-on-surface shadow-[1px_1px_0px_#1a1a1a]">
-              Fast 5GHz Wi-Fi
+              Host path required
             </span>
             <span className="px-3 py-1 bg-surface border border-primary text-[11px] font-headline font-bold uppercase tracking-wider text-on-surface shadow-[1px_1px_0px_#1a1a1a]">
-              Unlimited File Size
+              Size limits not reported
             </span>
             <span className="px-3 py-1 bg-surface border border-primary text-[11px] font-headline font-bold uppercase tracking-wider text-on-surface shadow-[1px_1px_0px_#1a1a1a]">
-              Preserves Metadata &amp; EXIF
+              Host response determines metadata
             </span>
           </div>
         </div>
@@ -240,7 +240,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
                         </span>
                       </div>
                       <div className="text-xs font-body text-on-surface-variant mt-0.5">
-                        {item.speed || '18.4 MB/s'} • {item.progress}% completed
+                         {item.speed || 'Speed not measured'} • {item.progress}% progress reported
                       </div>
                     </div>
                   </div>

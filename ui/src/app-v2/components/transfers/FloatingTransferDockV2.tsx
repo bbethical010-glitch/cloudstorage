@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import type { TransferItem } from '../../../../src/app/screens/TransfersScreen';
 
 interface FloatingTransferDockV2Props {
@@ -10,10 +10,8 @@ export const FloatingTransferDockV2: React.FC<FloatingTransferDockV2Props> = ({
   transfers,
   onExpandTransfers,
 }) => {
-  const [showToast, setShowToast] = useState(true);
-
   const activeTransfers = transfers.filter((t) => t.status === 'active');
-  if (activeTransfers.length === 0 && !showToast) return null;
+  if (activeTransfers.length === 0) return null;
 
   const currentTransfer = activeTransfers[0];
   const avgProgress = activeTransfers.length > 0
@@ -22,20 +20,6 @@ export const FloatingTransferDockV2: React.FC<FloatingTransferDockV2Props> = ({
 
   return (
     <div className="fixed bottom-12 right-6 z-50 flex flex-col items-end gap-3 pointer-events-none">
-      {/* Toast: Peer Sync Status */}
-      {showToast && (
-        <div className="pointer-events-auto bg-surface-bright border-2 border-primary px-3.5 py-2 shadow-[4px_4px_0px_#1a1a1a] flex items-center gap-2.5 text-xs font-headline font-bold uppercase animate-in fade-in slide-in-from-bottom duration-300">
-          <span className="w-2.5 h-2.5 bg-tertiary border border-primary" />
-          <span>Direct tunnel via local Wi-Fi active</span>
-          <button
-            onClick={() => setShowToast(false)}
-            className="ml-1 text-on-surface-variant hover:text-primary transition-colors"
-          >
-            ✕
-          </button>
-        </div>
-      )}
-
       {/* Live Floating Transfer Pill */}
       {activeTransfers.length > 0 && currentTransfer && (
         <div
@@ -52,7 +36,7 @@ export const FloatingTransferDockV2: React.FC<FloatingTransferDockV2Props> = ({
               </span>
             </div>
             <div className="flex items-center gap-1.5 text-xs font-headline font-bold">
-              <span>{currentTransfer.speed || '18.4 MB/s'}</span>
+              <span>{currentTransfer.speed || 'Speed not measured'}</span>
               <span className="material-symbols-outlined text-[16px]">expand_less</span>
             </div>
           </div>

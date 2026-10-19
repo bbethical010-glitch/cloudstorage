@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import '../styles/v2-theme.css';
 
 import { SideNavV2, NavTabV2 } from '../components/layout/SideNavV2';
@@ -17,15 +17,17 @@ import { ShareModalV2 } from '../components/shared/ShareModalV2';
 import { FloatingTransferDockV2 } from '../components/transfers/FloatingTransferDockV2';
 import { TransfersActivityPageV2 } from '../components/transfers/TransfersActivityPageV2';
 import { SettingsViewV2 } from '../components/settings/SettingsViewV2';
-import { LoadingSkeletonV2 } from '../components/states/LoadingSkeletonV2';
-import { PhoneDisconnectedV2 } from '../components/states/PhoneDisconnectedV2';
 import { EmptyStateV2 } from '../components/states/EmptyStateV2';
+import { ErrorStateV2 } from '../components/states/ErrorStateV2';
 import { ConnectScreenV2 } from '../components/auth/ConnectScreenV2';
 
-import { usePermissions } from '../../app/hooks/usePermissions';
 import { StorageAdapter } from '../../app/lib/StorageAdapter';
-import { consoleFetch } from '../../app/lib/apiUtils';
-import { androidBridge } from '../../app/bridge';
+import { useConsoleSession } from '../lib/useConsoleSession';
+import { createShare, type CreateShareParams } from '../lib/shareApi';
+import { listConsoleFiles, readConsoleDownload } from '../lib/consoleFiles';
+import { uploadManager } from '../../app/lib/upload/UploadManager';
+import { canonicalPath } from '../../app/lib/offline/OfflineContext';
+import { decryptVaultFile, getVaultKey } from '../../app/lib/crypto';
 import { captureOfflineContext, cachedOfflineContext } from '../../app/lib/offline/OfflineContext';
 import { getAllActions, enqueue, reviewAction, approveReviewedAction, replayAll, type QueuedAction } from '../../app/components/web/console/ActionQueue';
 import { storageMessage } from '../../app/lib/offline/BrowserStore';
@@ -39,44 +41,40 @@ export const WebConsoleV2: React.FC = () => {
   const inviteCode = searchParams.get('invite') || new URLSearchParams(window.location.hash.split('?')[1] || '').get('invite') || '';
 
   const [currentTab, setCurrentTab] = useState<NavTabV2>('my-files');
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    return Boolean(
-      sessionStorage.getItem('node_session_token') ||
-      sessionStorage.getItem('cloud_storage_token') ||
-      sessionStorage.getItem('cloud_storage_android_token') ||
-      window.Android
-    );
-  });
-
-  const [ownerSetupRequired, setOwnerSetupRequired] = useState<boolean>(false);
-  const [nodeLocked, setNodeLocked] = useState<boolean>(false);
+  const auth = useConsoleSession(shareCode, inviteCode);
+  const { session, nodeId, ownerSetupRequired, checkAuthStatus, request } = auth;
+  const isAuthenticated = !!session;
+  const activeSession = useRef(session);
+  activeSession.current = session;
+  const nodeLocked = !!nodeId && !auth.checking;
   const [usernameInput, setUsernameInput] = useState<string>('');
   const [passwordInput, setPasswordInput] = useState<string>('');
   const [loginError, setLoginError] = useState<string | null>(null);
-  const [inviteError, setInviteError] = useState<string | null>(null);
-  const [userRole, setUserRole] = useState<string>(() => sessionStorage.getItem('node_role') || 'VIEWER');
+  const inviteError = auth.error;
 
   const [queuedActions, setQueuedActions] = useState<QueuedAction[]>([]);
   const [queueError, setQueueError] = useState<string | null>(null);
   const [isReplaying, setIsReplaying] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [connectCode, setConnectCode] = useState<string>(params.shareCode || '842910');
-  const [connectionStatus, setConnectionStatus] = useState<'direct' | 'relay' | 'connecting' | 'offline'>('direct');
-  const [phoneName, setPhoneName] = useState<string>('Pixel 7 Pro');
+  const [connectionStatus, setConnectionStatus] = useState<'direct' | 'relay' | 'connecting' | 'offline' | 'unknown'>('unknown');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
   const [storage, setStorage] = useState({
-    usedBytes: 38.4 * 1e9,
-    freeBytes: 89.6 * 1e9,
-    totalBytes: 128 * 1e9,
+    usedBytes: 0,
+    freeBytes: 0,
+    totalBytes: 0,
   });
 
   const [files, setFiles] = useState<FileNode[]>([]);
   const [currentPath, setCurrentPath] = useState<string>('/');
   const [isLoadingFiles, setIsLoadingFiles] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [operationError, setOperationError] = useState<string | null>(null);
+  const listingVersion = useRef(0);
+  const requestedPath = useRef('/');
+  const transferControllers = useRef(new Map<string, AbortController>());
 
   // Selection & Modal States
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -90,101 +88,18 @@ export const WebConsoleV2: React.FC = () => {
   // Transfers
   const [transfers, setTransfers] = useState<TransferItem[]>([]);
 
-  const { canUpload, canDelete, canRename, canCreateShareLink } = usePermissions();
+  const canUpload = !!session?.permissions.includes('UPLOAD');
 
-  const getHeaders = useCallback((): Record<string, string> => ({
-    Authorization: `Bearer ${sessionStorage.getItem('node_session_token') || ''}`,
-    'X-Node-Id': (shareCode || '').toUpperCase(),
-  }), [shareCode]);
-
-  const checkAuthStatus = useCallback(async () => {
-    if (!shareCode) return;
-    try {
-      const statusRes = await fetch(`/api/auth/status?nodeId=${encodeURIComponent(shareCode)}`);
-      if (statusRes.ok) {
-        const statusData = await statusRes.json();
-        if (statusData.ownerSetupRequired || statusData.hasAccount === false) {
-          setOwnerSetupRequired(true);
-          setIsAuthenticated(false);
-          return;
-        }
-      }
-
-      const token = sessionStorage.getItem('node_session_token');
-      if (token) {
-        const meRes = await fetch('/api/auth/me', {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'x-node-id': shareCode.toUpperCase(),
-          },
-        });
-        if (meRes.ok) {
-          const meData = await meRes.json();
-          if (meData.role && (meData.permissions || Array.isArray(meData.permissions))) {
-            sessionStorage.setItem('node_role', meData.role);
-            if (meData.displayName) {
-              sessionStorage.setItem('node_username', meData.displayName);
-            }
-            setUserRole(meData.role);
-            setIsAuthenticated(true);
-            setNodeLocked(false);
-            return;
-          }
-        }
-        // Token invalid or expired
-        setIsAuthenticated(false);
-        setNodeLocked(true);
-      } else {
-        setIsAuthenticated(false);
-        setNodeLocked(true);
-      }
-    } catch {
-      // ignore
-    }
-  }, [shareCode]);
+  const getHeaders = useCallback((): Record<string, string> => {
+    if (!session || sessionStorage.getItem('node_session_token') !== session.token) throw new Error('Sign in to this host again.');
+    return { Authorization: `Bearer ${session.token}`, 'X-Node-Id': session.nodeId };
+  }, [session]);
 
   useEffect(() => {
-    checkAuthStatus();
-  }, [checkAuthStatus]);
-
-  // Invite auto-redemption logic
-  useEffect(() => {
-    if (!inviteCode) return;
-
-    if (inviteCode.length !== 32) {
-      setInviteError('Please provide a valid 32-character invite code to join.');
-      return;
-    }
-
-    const redeem = async () => {
-      try {
-        const res = await fetch('/api/auth/redeem-invite', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-node-id': shareCode,
-          },
-          body: JSON.stringify({ inviteCode, displayName: 'Guest' }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.token) {
-            sessionStorage.setItem('node_session_token', data.token);
-            if (data.role) sessionStorage.setItem('node_role', data.role);
-            setIsAuthenticated(true);
-            setNodeLocked(false);
-            setUserRole(data.role || 'VIEWER');
-          }
-        } else {
-          setInviteError('This invite is invalid or has expired.');
-        }
-      } catch (err: any) {
-        setInviteError('Failed to redeem invite: ' + err.message);
-      }
-    };
-
-    redeem();
-  }, [inviteCode, shareCode]);
+    setUsernameInput('');
+    setPasswordInput('');
+    setLoginError(null);
+  }, [nodeId]);
 
   const loadQueuedActions = useCallback(async () => {
     try {
@@ -193,12 +108,25 @@ export const WebConsoleV2: React.FC = () => {
         try { context = await captureOfflineContext(window.location.origin, getHeaders); }
         catch { /* ignore */ }
       }
-      const actions = await getAllActions(context?.scope);
-      setQueuedActions(actions);
+      if (!context) { if (activeSession.current === session) setQueuedActions([]); return; }
+      const actions = await getAllActions(context.scope);
+      if (activeSession.current === session) setQueuedActions(actions);
     } catch (e) {
-      setQueueError(storageMessage(e));
+      if (activeSession.current === session) setQueueError(storageMessage(e));
     }
-  }, [getHeaders]);
+  }, [getHeaders, session]);
+
+  useEffect(() => {
+    let active = true;
+    setStorage({ usedBytes: 0, freeBytes: 0, totalBytes: 0 });
+    if (session) void request('/api/storage').then(async response => {
+      if (!response.ok) return;
+      const value = await response.json();
+      if (active && ['usedBytes', 'freeBytes', 'totalBytes'].every(key => Number.isSafeInteger(value[key]) && value[key] >= 0) &&
+          value.totalBytes > 0 && value.usedBytes <= value.totalBytes && value.freeBytes <= value.totalBytes) setStorage(value);
+    }).catch(() => { /* Unknown measurements remain explicitly unavailable. */ });
+    return () => { active = false; };
+  }, [session, request]);
 
   useEffect(() => {
     if (isAuthenticated && currentTab === 'my-files') {
@@ -224,107 +152,61 @@ export const WebConsoleV2: React.FC = () => {
     e.preventDefault();
     setLoginError(null);
     try {
-      const res = await fetch('/api/auth/verify', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-node-id': shareCode.toUpperCase(),
-        },
-        body: JSON.stringify({ username: usernameInput, password: passwordInput }),
-      });
-      if (res.status === 423) {
-        setOwnerSetupRequired(true);
-        setPasswordInput('');
-        return;
-      }
-      if (res.ok) {
-        const data = await res.json();
-        if (data.token) {
-          sessionStorage.setItem('node_session_token', data.token);
-          if (data.role) sessionStorage.setItem('node_role', data.role);
-          setIsAuthenticated(true);
-          setNodeLocked(false);
-          setUserRole(data.role || 'VIEWER');
-          loadFiles('/');
-        }
-      } else {
-        setLoginError('Authentication failed. Check your password.');
-      }
+      await auth.login(usernameInput, passwordInput);
     } catch (err: any) {
       setLoginError(err.message || 'Error verifying credentials.');
-    }
+    } finally { setPasswordInput(''); }
   };
 
-  // Load files from storage adapter or fallback
+  // Only host-confirmed metadata is published, and stale folder requests cannot win.
   const loadFiles = useCallback(async (path: string) => {
+    const version = ++listingVersion.current;
+    requestedPath.current = path;
     setIsLoadingFiles(true);
     setErrorMsg(null);
+    setConnectionStatus('connecting');
     try {
-      const items = await StorageAdapter.listFiles(path);
+      const items = await listConsoleFiles(path, request);
+      if (version !== listingVersion.current) return;
       setFiles(items);
       setCurrentPath(path);
       setSelectedIds(new Set());
+      setConnectionStatus('relay');
     } catch (err: any) {
-      if (files.length === 0) {
-        // Fallback demo files if node is starting up
-        setFiles([
-          { id: 'f-1', name: 'Documents', path: '/Documents', isDirectory: true, size: 0, lastModified: Date.now() - 3600000 },
-          { id: 'f-2', name: 'Camera Photos', path: '/Camera Photos', isDirectory: true, size: 0, lastModified: Date.now() - 7200000 },
-          { id: 'f-3', name: 'Audio Recordings', path: '/Audio Recordings', isDirectory: true, size: 0, lastModified: Date.now() - 14400000 },
-          { id: '1', name: 'Vacation_Video_4K.mp4', path: '/Vacation_Video_4K.mp4', isDirectory: false, size: 1.41 * 1e9, lastModified: Date.now() - 1800000 },
-          { id: '2', name: 'Project_Proposal_2026.pdf', path: '/Project_Proposal_2026.pdf', isDirectory: false, size: 12.4 * 1024 * 1024, lastModified: Date.now() - 86400000 },
-          { id: '3', name: 'Camera_Roll_Sunset.raw', path: '/Camera_Roll_Sunset.raw', isDirectory: false, size: 48.1 * 1024 * 1024, lastModified: Date.now() - 120000000 },
-          { id: '4', name: 'Family_Archive_Backup.zip', path: '/Family_Archive_Backup.zip', isDirectory: false, size: 320 * 1024 * 1024, lastModified: Date.now() - 250000000 },
-          { id: '5', name: 'Enablit_Device_Audit.pdf', path: '/Enablit_Device_Audit.pdf', isDirectory: false, size: 1.2 * 1024 * 1024, lastModified: Date.now() - 3600000 },
-          { id: '6', name: 'PXL_20250218_142011.jpg', path: '/PXL_20250218_142011.jpg', isDirectory: false, size: 5.6 * 1024 * 1024, lastModified: Date.now() - 7200000 },
-          { id: '7', name: 'Voice_Memo_034_Brief.mp3', path: '/Voice_Memo_034_Brief.mp3', isDirectory: false, size: 18.4 * 1024 * 1024, lastModified: Date.now() - 18000000 },
-          { id: '8', name: 'Node_Config_Backup.tar.gz', path: '/Node_Config_Backup.tar.gz', isDirectory: false, size: 4.8 * 1024 * 1024, lastModified: Date.now() - 40000000 },
-        ]);
-        setCurrentPath(path);
-      }
+      if (version !== listingVersion.current) return;
+      setErrorMsg(err.message || 'Could not load this folder. Try again.');
+      setConnectionStatus('offline');
     } finally {
-      setIsLoadingFiles(false);
+      if (version === listingVersion.current) setIsLoadingFiles(false);
     }
-  }, [files.length]);
+  }, [request]);
 
   useEffect(() => {
-    if (isAuthenticated) {
-      loadFiles(currentPath);
-    }
-  }, [isAuthenticated, loadFiles, currentPath]);
+    setFiles([]);
+    setSelectedIds(new Set());
+    setActiveInspectorFile(null);
+    setRenameTarget(null);
+    setDeleteTargets([]);
+    setMoveTargets([]);
+    setShareTarget(null);
+    setIsNewFolderOpen(false);
+    setTransfers([]);
+    setQueuedActions([]);
+    setQueueError(null);
+    setCurrentPath('/');
+    setOperationError(null);
+    if (isAuthenticated) void loadFiles('/');
+    return () => {
+      listingVersion.current++;
+      transferControllers.current.forEach(controller => controller.abort());
+      transferControllers.current.clear();
+    };
+  }, [isAuthenticated, loadFiles]);
 
   // Connect Handler
   const handleConnect = async (code: string, password?: string) => {
-    setConnectCode(code);
-    if (password) {
-      const targetNode = (code || shareCode || 'ESC-2026').toUpperCase();
-      const res = await fetch('/api/auth/verify', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-node-id': targetNode,
-        },
-        body: JSON.stringify({ username: 'owner', password }),
-      });
-      if (res.status === 423) {
-        setOwnerSetupRequired(true);
-        throw new Error('Local owner setup required on Android host device.');
-      }
-      if (!res.ok) {
-        throw new Error('Authentication failed. Check your password.');
-      }
-      const data = await res.json();
-      if (data.token) {
-        sessionStorage.setItem('node_session_token', data.token);
-        if (data.role) sessionStorage.setItem('node_role', data.role);
-        setUserRole(data.role || 'OWNER');
-      }
-    } else {
-      sessionStorage.setItem('node_session_token', 'session-' + Date.now());
-    }
-    setIsAuthenticated(true);
-    setNodeLocked(false);
-    await loadFiles('/');
+    if (!nodeId || !password) throw new Error('A six-digit code cannot authenticate this session. Open the full node link from your Android phone and sign in with your host credentials.');
+    await auth.login(usernameInput, password);
   };
 
   // Toggle Selection
@@ -348,15 +230,32 @@ export const WebConsoleV2: React.FC = () => {
   // File Upload
   const handleUploadFiles = async (selectedFiles: FileList | File[]) => {
     const list = Array.from(selectedFiles);
+    if (!canUpload || !session) { setOperationError('This session cannot upload files.'); return; }
+    if (canonicalPath(currentPath).split('/').includes('SecureVault')) {
+      setOperationError('Encrypted vault uploads are not integrated into this console yet. Nothing was queued or uploaded.');
+      return;
+    }
+    if (!navigator.onLine) {
+      try {
+        const context = await cachedOfflineContext(window.location.origin, getHeaders);
+        if (!context?.permissions.includes('UPLOAD')) throw new Error('Reconnect and verify this host before queuing offline uploads. Nothing was queued.');
+        await enqueue({ id: crypto.randomUUID(), type: 'upload', scope: context.scope,
+          payload: { files: list, targetPath: currentPath, isFolderUpload: false, displayName: list.map(file => file.name).join(', ') },
+          queuedAt: Date.now(), status: 'PENDING', attempts: 0 });
+        await loadQueuedActions();
+      } catch (error) { setQueueError(storageMessage(error)); }
+      return;
+    }
     for (const file of list) {
-      const transferId = 't-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6);
+      const transferId = crypto.randomUUID();
+      const controller = new AbortController();
+      transferControllers.current.set(transferId, controller);
       const newTransfer: TransferItem = {
         id: transferId,
         name: file.name,
         direction: 'upload',
-        progress: 10,
-        speed: '18.4 MB/s',
-        bytesTransferred: Math.round(file.size * 0.1),
+        progress: 0,
+        bytesTransferred: 0,
         totalBytes: file.size,
         status: 'active',
         timestamp: Date.now(),
@@ -364,30 +263,26 @@ export const WebConsoleV2: React.FC = () => {
 
       setTransfers((prev) => [newTransfer, ...prev]);
 
-      // Progress Simulation
-      let currentProg = 10;
-      const interval = setInterval(() => {
-        currentProg += 30;
-        if (currentProg >= 100) {
-          clearInterval(interval);
-          setTransfers((prev) =>
-            prev.map((t) => (t.id === transferId ? { ...t, progress: 100, status: 'completed' } : t))
-          );
-          loadFiles(currentPath);
-        } else {
-          setTransfers((prev) =>
-            prev.map((t) =>
-              t.id === transferId
-                ? {
-                    ...t,
-                    progress: currentProg,
-                    bytesTransferred: Math.round(file.size * (currentProg / 100)),
-                  }
-                : t
-            )
-          );
-        }
-      }, 300);
+      const fail = (error: Error) => {
+        if (activeSession.current !== session) return;
+        setOperationError(error.message || 'Upload failed; inspect the destination before retrying.');
+        setTransfers(prev => prev.map(t => t.id === transferId ? { ...t, status: 'failed' } : t));
+      };
+      try {
+        await uploadManager.enqueue([file], currentPath, session.token, window.location.origin, {
+          onProgress: (sent, total) => setTransfers(prev => prev.map(t => t.id === transferId
+            ? { ...t, bytesTransferred: sent, progress: total ? Math.min(99, Math.floor(sent * 100 / total)) : 0 } : t)),
+          onComplete: result => {
+            if (activeSession.current !== session) return;
+            if (!result.success || controller.signal.aborted) { fail(new Error('Upload publication was not confirmed. Inspect the host before retrying.')); return; }
+            setTransfers(prev => prev.map(t => t.id === transferId
+              ? { ...t, progress: 100, bytesTransferred: file.size, status: 'completed' } : t));
+            void loadFiles(currentPath);
+          },
+          onError: fail,
+        }, getHeaders(), (path, init) => request(path, { ...init, signal: controller.signal }));
+      } catch (error) { fail(error instanceof Error ? error : new Error('Upload failed.')); }
+      finally { transferControllers.current.delete(transferId); }
     }
   };
 
@@ -395,139 +290,85 @@ export const WebConsoleV2: React.FC = () => {
     const fs = e.target.files;
     if (!fs || fs.length === 0) return;
     const selectedFiles = Array.from(fs);
-    const isFolderUpload = false;
-    const displayName = selectedFiles.map((f) => f.name).join(', ');
-
-    if (!navigator.onLine) {
-      try {
-        const context = await cachedOfflineContext(window.location.origin, getHeaders);
-        if (!context) throw new Error('Reconnect and verify this host/session before queuing offline work. Nothing was saved.');
-        if (!context.permissions.includes('UPLOAD')) throw new Error('This session does not permit that operation. Nothing was queued.');
-
-        await enqueue({
-          id: crypto.randomUUID(),
-          type: 'upload',
-          scope: context.scope,
-          payload: {
-            files: selectedFiles,
-            targetPath: currentPath,
-            isFolderUpload,
-            displayName,
-          },
-          queuedAt: Date.now(),
-          status: 'PENDING',
-          attempts: 0,
-        });
-        setQueueError(null);
-        await loadQueuedActions();
-      } catch (err) {
-        const msg = storageMessage(err);
-        setQueueError(msg);
-      } finally {
-        e.target.value = '';
-      }
-      return;
-    }
-
-    await handleUploadFiles(selectedFiles);
     e.target.value = '';
+    await handleUploadFiles(selectedFiles);
   };
 
   // Create Folder
   const handleCreateFolder = async (name: string) => {
-    try {
-      await StorageAdapter.createFolder({ name, path: currentPath });
-    } catch {
-      // optimistic
-    }
-    setFiles((prev) => [
-      {
-        id: 'f-' + Date.now(),
-        name,
-        path: `${currentPath === '/' ? '' : currentPath}/${name}`,
-        isDirectory: true,
-        size: 0,
-        lastModified: Date.now(),
-      },
-      ...prev,
-    ]);
+    if (canonicalPath(currentPath).split('/').includes('SecureVault')) throw new Error('Encrypted vault folders do not yet have a supported format. No folder was created.');
+    await StorageAdapter.createFolder({ name, path: currentPath }, request);
+    await loadFiles(currentPath);
   };
 
   // Rename Item
   const handleRenameItem = async (item: FileNode, newName: string) => {
-    try {
-      await StorageAdapter.renameItem({ id: item.id, path: item.path, newName });
-    } catch {
-      // optimistic
-    }
-    setFiles((prev) => prev.map((f) => (f.id === item.id ? { ...f, name: newName } : f)));
+    await StorageAdapter.renameItem({ id: item.id, path: item.path, newName }, request);
+    setActiveInspectorFile(null);
+    await loadFiles(currentPath);
   };
 
   // Delete Items
   const handleDeleteItems = async (targets: FileNode[]) => {
-    const ids = new Set(targets.map((t) => t.id));
-    for (const item of targets) {
-      try {
-        await StorageAdapter.deleteItem({ id: item.id, path: item.path });
-      } catch {
-        // optimistic
-      }
-    }
-    setFiles((prev) => prev.filter((f) => !ids.has(f.id)));
-    setSelectedIds(new Set());
+    try {
+      for (const item of targets) await StorageAdapter.deleteItem({ id: item.id, path: item.path }, request);
+      setActiveInspectorFile(null);
+    } finally { await loadFiles(currentPath); }
   };
 
   // Move Items
   const handleMoveItems = async (targets: FileNode[], targetFolder: string) => {
-    for (const item of targets) {
-      try {
-        await StorageAdapter.renameItem({
-          id: item.id,
-          path: item.path,
-          newName: `${targetFolder}/${item.name}`,
-        });
-      } catch {
-        // optimistic
-      }
-    }
-    const ids = new Set(targets.map((t) => t.id));
-    setFiles((prev) => prev.filter((f) => !ids.has(f.id)));
-    setSelectedIds(new Set());
+    if (targets.some(item => canonicalPath(item.path).split('/').includes('SecureVault')) ||
+        canonicalPath(targetFolder).split('/').includes('SecureVault')) throw new Error('Moving encrypted vault items requires a format-aware migration and is unavailable here. Nothing was moved.');
+    await StorageAdapter.moveItems({ paths: targets.map(item => item.path), destination: targetFolder }, request);
+    await loadFiles(currentPath);
   };
 
   // Download Item
-  const handleDownloadItem = (item: FileNode) => {
-    const transferId = 'dl-' + Date.now();
+  const handleDownloadItem = async (item: FileNode) => {
+    const transferId = crypto.randomUUID();
+    const controller = new AbortController();
+    transferControllers.current.set(transferId, controller);
     setTransfers((prev) => [
       {
         id: transferId,
         name: item.name,
         direction: 'download',
-        progress: 100,
-        status: 'completed',
+        progress: 0,
+        status: 'active',
         timestamp: Date.now(),
       },
       ...prev,
     ]);
 
-    const url = `/api/file-content?path=${encodeURIComponent(item.path)}`;
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = item.name;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    try {
+      const isVault = canonicalPath(item.path).split('/').includes('SecureVault');
+      const key = isVault ? await getVaultKey() : null;
+      if (isVault && (!key || item.isDirectory)) throw new Error('Encrypted vault download unavailable: unlock the vault and select an individual file.');
+      const endpoint = item.isDirectory ? '/api/download-zip' : '/api/file-content';
+      const response = await request(`${endpoint}?path=${encodeURIComponent(item.path)}`, { signal: controller.signal });
+      const received = await readConsoleDownload(response, bytes => setTransfers(prev => prev.map(t => t.id === transferId
+        ? { ...t, bytesTransferred: bytes, progress: item.size ? Math.min(99, Math.floor(bytes * 100 / item.size)) : 0 } : t)));
+      const blob = key ? await decryptVaultFile(key, received) : received;
+      controller.signal.throwIfAborted();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = item.isDirectory ? `${item.name}.zip` : item.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      setTransfers(prev => prev.map(t => t.id === transferId
+        ? { ...t, progress: 100, bytesTransferred: blob.size, totalBytes: blob.size, status: 'completed' } : t));
+    } catch (error) {
+      setOperationError(error instanceof Error ? error.message : 'Download failed. No file was saved.');
+      setTransfers(prev => prev.map(t => t.id === transferId ? { ...t, status: 'failed' } : t));
+    } finally { transferControllers.current.delete(transferId); }
   };
 
   // Create Share Link
-  const handleCreateShare = async (params: {
-    folderPath: string;
-    role: 'VIEWER' | 'EDITOR' | 'MANAGER';
-    password?: string;
-  }) => {
-    const token = Math.random().toString(36).substring(2, 10);
-    return `${window.location.origin}/#/share/${token}?nodeId=${connectCode}`;
-  };
+  const handleCreateShare = (params: CreateShareParams) => createShare(params, { nodeId, request });
 
   // Filtered files & folders
   const filteredFiles = useMemo(() => {
@@ -606,8 +447,9 @@ export const WebConsoleV2: React.FC = () => {
 
           <form onSubmit={handleUnlockNodeBridge} className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
-              <label className="font-headline font-bold text-xs uppercase text-on-surface">Username</label>
+              <label htmlFor="host-username" className="font-headline font-bold text-xs uppercase text-on-surface">Username</label>
               <input
+                id="host-username"
                 type="text"
                 placeholder="Username"
                 value={usernameInput}
@@ -617,8 +459,9 @@ export const WebConsoleV2: React.FC = () => {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="font-headline font-bold text-xs uppercase text-on-surface">Password</label>
+              <label htmlFor="host-password" className="font-headline font-bold text-xs uppercase text-on-surface">Password</label>
               <input
+                id="host-password"
                 type="password"
                 placeholder="Password"
                 value={passwordInput}
@@ -639,20 +482,21 @@ export const WebConsoleV2: React.FC = () => {
     );
   }
 
-  const freeSpaceText = `${(storage.freeBytes / 1e9).toFixed(1)} GB Free`;
+  const freeSpaceText = storage.totalBytes > 0 ? `${(storage.freeBytes / 1e9).toFixed(1)} GB Free` : undefined;
+
+  if (auth.checking) return <div role="status" className="p-8">Verifying host session…</div>;
 
   if (!isAuthenticated) {
     return (
       <div className="relative">
-        {inviteError && (
+        {(inviteError || auth.error) && (
           <div role="alert" className="fixed top-4 left-1/2 -translate-x-1/2 z-50 p-3 bg-error-container text-error border-2 border-error font-headline text-xs font-bold uppercase shadow-[4px_4px_0px_#1a1a1a]">
-            {inviteError}
+            {auth.error || inviteError}
           </div>
         )}
         <ConnectScreenV2
           onConnect={handleConnect}
-          defaultConnectCode={connectCode}
-          phoneName={phoneName}
+          defaultConnectCode={undefined}
           storageInfo={freeSpaceText}
         />
       </div>
@@ -681,14 +525,11 @@ export const WebConsoleV2: React.FC = () => {
           }
         }}
         onUploadClick={() => fileInputRef.current?.click()}
-        fileCount={files.length}
-        phoneName={phoneName}
+        phoneName={undefined}
         connectionStatus={connectionStatus}
         storage={storage}
-        onDisconnect={() => {
-          sessionStorage.clear();
-          setIsAuthenticated(false);
-        }}
+        fileCount={isLoadingFiles || Boolean(errorMsg) ? undefined : files.length}
+        onDisconnect={() => { void auth.disconnect(); }}
       />
 
       {/* Main View Area */}
@@ -698,17 +539,19 @@ export const WebConsoleV2: React.FC = () => {
           onSearchChange={setSearchQuery}
           viewMode={viewMode}
           onToggleViewMode={setViewMode}
-          phoneName={phoneName}
+          phoneName={undefined}
           freeSpace={freeSpaceText}
-          isOnline={connectionStatus !== 'offline'}
+          isOnline={connectionStatus === 'direct' || connectionStatus === 'relay' ? true : connectionStatus === 'offline' ? false : undefined}
           onUploadClick={() => fileInputRef.current?.click()}
         />
 
         <main className="w-full pt-16 bg-background flex-1 flex flex-col">
-          {connectionStatus === 'offline' ? (
-            <PhoneDisconnectedV2 onRetry={() => setConnectionStatus('direct')} />
+          {operationError && <div role="alert" className="p-4 border-2 border-error text-error">{operationError}</div>}
+          {queueError && <div role="alert" className="p-4 border-2 border-error text-error">{queueError}</div>}
+          {errorMsg ? (
+            <ErrorStateV2 message={errorMsg} onRetry={() => { void loadFiles(requestedPath.current); }} />
           ) : isLoadingFiles ? (
-            <LoadingSkeletonV2 phoneName={`${phoneName} (Local Wi-Fi Lane)`} />
+            <div role="status" className="p-8">Loading files from your host…</div>
           ) : currentTab === 'dashboard' ? (
             <div className="p-8 flex flex-col gap-6">
               <QuickAccessCardsV2
@@ -722,18 +565,17 @@ export const WebConsoleV2: React.FC = () => {
             <TransfersActivityPageV2
               transfers={transfers}
               onUploadFiles={handleUploadFiles}
-              onCancelTransfer={(id) => setTransfers((prev) => prev.filter((t) => t.id !== id))}
+              onCancelTransfer={(id) => {
+                transferControllers.current.get(id)?.abort();
+                setOperationError('Transfer stopped locally. Any host-side publication or partial data must be inspected before retrying.');
+                setTransfers(prev => prev.map(t => t.id === id ? { ...t, status: 'failed' } : t));
+              }}
               onClearHistory={() => setTransfers((prev) => prev.filter((t) => t.status === 'active'))}
-              phoneName={phoneName}
               freeSpace={freeSpaceText}
             />
           ) : currentTab === 'device-settings' ? (
             <SettingsViewV2
-              phoneName={phoneName}
-              onLogout={() => {
-                sessionStorage.clear();
-                setIsAuthenticated(false);
-              }}
+              onLogout={() => { void auth.disconnect(); }}
             />
           ) : (
             <div className="flex flex-col w-full">
@@ -781,6 +623,7 @@ export const WebConsoleV2: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => loadFiles(currentPath)}
+                    aria-label="Refresh Directory"
                     className="p-1.5 bg-surface border-2 border-primary text-on-surface hover:bg-primary-container active:translate-x-0.5 active:translate-y-0.5 transition-all shadow-[2px_2px_0px_#1a1a1a]"
                     title="Refresh Directory"
                   >
@@ -810,28 +653,18 @@ export const WebConsoleV2: React.FC = () => {
                           Drag &amp; drop files anywhere to upload instantly
                         </span>
                         <span className="text-[11px] text-on-surface-variant font-body">
-                          Direct device tunnel bypasses all intermediary cloud servers
+                          Uploads complete only after the host verifies the saved file
                         </span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="px-2 py-0.5 border border-primary text-[10px] font-headline font-bold uppercase bg-surface">
-                        Up to 400 MB/s
+                        Host-verified uploads
                       </span>
                       <span className="font-headline text-xs font-extrabold uppercase underline decoration-2 group-hover:text-secondary">
                         Browse PC Files →
                       </span>
                     </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Queue Error Alert */}
-              {queueError && (
-                <div className="px-8 pt-4">
-                  <div role="alert" className="p-4 bg-error-container text-error border-2 border-error font-headline text-xs font-bold uppercase shadow-[4px_4px_0px_#1a1a1a] flex items-center gap-2.5">
-                    <span className="material-symbols-outlined text-[20px]">error</span>
-                    <span>{queueError}</span>
                   </div>
                 </div>
               )}
@@ -985,6 +818,7 @@ export const WebConsoleV2: React.FC = () => {
           isOpen={moveTargets.length > 0}
           onClose={() => setMoveTargets([])}
           onMoveItems={handleMoveItems}
+          availableFolders={[{ name: 'Storage Root', path: '/' }, ...folders.map(folder => ({ name: folder.name, path: folder.path }))]}
         />
 
         <DeleteConfirmModalV2
@@ -999,7 +833,7 @@ export const WebConsoleV2: React.FC = () => {
           isOpen={Boolean(shareTarget)}
           onClose={() => setShareTarget(null)}
           onCreateShare={handleCreateShare}
-          connectCode={connectCode}
+          connectCode={nodeId}
         />
       </div>
     </div>

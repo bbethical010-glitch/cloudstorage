@@ -1,6 +1,44 @@
 # Deferred Android Verification Ledger
 
-Updated: 2026-10-12 (S13 local checkpoint and missing-device attempt). Owner: production repair workflow. See [PROGRESS](PROGRESS.md), [S13 evidence](S13_INVITATIONS_LINKS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
+Updated: 2026-10-19 (V2 repair plus disposable Android target checkpoint; prior target attempts preserved). Owner: production repair workflow. See [PROGRESS](PROGRESS.md), [S13 evidence](S13_INVITATIONS_LINKS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
+
+## 2026-10-19 — current V2 repair verification limits
+
+- Current-entry console/public-share browser API-boundary regressions and neighboring suites pass locally (219/219); UI/test typechecks and embedded resource build pass. See [current evidence](../../session/20261004_025831/ui_repair_evidence.md). These do **not** close S08-D01, S13-D01/D02/D03, S22-D01–D05 or any previous unchecked row.
+- A disposable `I2221`/Android 16 API 36 target was attached for a current native gate. `DiagnosticsInstrumentedTest` ran directly and passed 2/2. `NativeTransfersInstrumentedTest` ran directly and failed 1/1; the shared tracker reached `CANCELLED`, but the terminal notification was absent. The failure and stale-render diagnosis are recorded under S12-D01 below. No SAF/provider, real browser-to-phone, direct/TURN/deployed-relay or accessibility scenario was completed. Device/live-network result: **FAIL/OPEN**, not PASS.
+- Current debug/test APKs were rebuilt and installed for the target. The Gradle connected task was also attempted but failed before test execution because the fresh target install did not have notification permission; the direct runner was used after explicitly granting `POST_NOTIFICATIONS` and the API-36 `POST_NOTIFICATION` app-op. After the native source change, the full local app/relay build, rerun JVM tests, lint, regenerated APK/AAB/JAR artifacts, `python3 scripts/verify_artifacts.py` and `git diff --check` passed; target revalidation remains open.
+- The target disconnected before the `UploadNotificationManager` stale-render mitigation could be revalidated. On reconnect, confirm package/activity with the exact serial, rerun the direct instrumentation commands, then execute the S08-D01 transport/operation/hash/role/revocation matrix and the S13/S22 procedures below against those exact artifacts. Full WebRTC/controller integration and Android-state acceptance remain open; a device attachment alone cannot close these code gaps.
+
+## 2026-10-19 — disposable Android target execution
+
+- Target: ADB serial `10BF780Z660049J`, model `I2221`, Android 16/API 36, `arm64-v8a`; current user 0. The device was awake and the package/activity were verified after install as `com.pratham.cloudstorage/.MainActivity`.
+- Current debug APK and instrumentation APK were rebuilt from the working tree and installed with `adb install -r`. `POST_NOTIFICATIONS` was granted with `pm grant`; API 36 also required `cmd appops set com.pratham.cloudstorage POST_NOTIFICATION allow` because the package manager grant alone reported the app-op as `ignore`.
+- `DiagnosticsInstrumentedTest` was run directly with:
+
+  ```bash
+  adb -s 10BF780Z660049J shell am instrument -w -r \
+    -e class com.pratham.cloudstorage.DiagnosticsInstrumentedTest \
+    com.pratham.cloudstorage.test/androidx.test.runner.AndroidJUnitRunner
+  ```
+
+  Result: **PASS**, 2 tests, 0 failures/errors/skips.
+- The Gradle attempt below installed a fresh target but did not provision notifications before the test. It failed at the test precondition (`Enable notifications for the disposable host install`), so it is not a behavioral result. The direct runner was used after explicit permission/app-op provisioning.
+
+  ```bash
+  ./gradlew :app:connectedDebugAndroidTest \
+    -Pandroid.testInstrumentationRunnerArguments.class=com.pratham.cloudstorage.NativeTransfersInstrumentedTest \
+    --console=plain
+  ```
+
+- `NativeTransfersInstrumentedTest` was then run directly. Result: **FAIL**, 1 test, 1 failure. The UI assertion reached the cancellation acknowledgement and the shared snapshot was:
+
+  ```text
+  status=CANCELLED, bytesTransferred=100, totalBytes=100
+  ```
+
+  The expected terminal notification was absent from `NotificationManager.activeNotifications` (`observed=[]`). Logcat showed the terminal notification being enqueued and then immediately cancelled by a stale empty sampled snapshot. This identifies a renderer ordering race rather than a missing tracker terminal state.
+- Applied repair: `UploadNotificationManager.kt` now uses `transformLatest` to cancel delayed progress renders when a newer snapshot arrives and emit terminal transitions immediately. The diagnostic assertion in `NativeTransfersInstrumentedTest.kt` preserves the snapshot/notification evidence on future failures. Local app JVM tests, Android-test compilation and `git diff --check` pass after the change; the device disconnected before target revalidation.
+- Remaining completion steps: reconnect the target; rebuild/install the current APK/test APK; provision notification permission/app-op; rerun the direct native test and diagnostics test; then execute the remaining S02–S12, SAF/provider and S08 live transport matrices. Do not mark S12-D01 or any owning step DONE from this partial run.
 
 ## Start with your manual phone test
 
@@ -356,11 +394,11 @@ The test creates a UUID-named test folder, compares real file-open bytes, drives
 
 ## S12 — native node/transfer state and recovery / C2-03
 
-Local implementation, test/build results and artifact identities: [S12 native state evidence](S12_NATIVE_STATE.md). Version **1.16/code16**. S12 remains **ACTIVE** because the target/notification/foreground-service/network/process-recovery matrix is not executable on this host.
+Local implementation, test/build results and artifact identities: [S12 native state evidence](S12_NATIVE_STATE.md). Current working APK is **1.18/code18**. S12 remains **ACTIVE** because the notification/UI behavioral gate failed and the target/foreground-service/network/process-recovery matrix remains open.
 
 | Check | ID | Required verification | Status |
 | --- | --- | --- | --- |
-| [ ] | S12-D01 | Installed native Transfers UI, notifications, cancellation, completion/failure and process-recovery agreement | DEVICE-BLOCKED |
+| [ ] | S12-D01 | Installed native Transfers UI, notifications, cancellation, completion/failure and process-recovery agreement | FAIL |
 | [ ] | S12-D02 | Real local/remote transfer matrix, provider/storage/network faults, node lifecycle/timeout/restart and exact hashes | DEFERRED_TESTS |
 
 ### S12-D01 — native Transfers and notification instrumentation
@@ -376,6 +414,8 @@ adb devices -l
 `adb devices -l`/emulator list remain empty. Gradle **FAILED in 2s** with `com.android.builder.testing.api.DeviceException: No connected devices!`; zero instrumentation tests executed. Debug/test APKs compiled and packaged. No automatic skip, notification grant, emulator download or SDK mutation.
 
 **Completion:** connect a disposable API 26+ target, install matching debug APK/test APK 1.16, grant notifications, and rerun the command. The test seeds a real shared tracker row at total bytes but before terminal confirmation, verifies the UI says “Awaiting completion confirmation”, requests cancellation through the actual callback, acknowledges cancellation, and checks the system notification changes from ongoing to terminal. Then execute the manual/lifecycle matrix in S12 evidence.
+
+**Behavioral target attempt 2026-10-19, current working source/APK 1.18/code18:** the target was available as `I2221`/Android 16/API 36. The debug and instrumentation APKs installed successfully. The Gradle connected task failed its notification precondition after installing the fresh target; the direct runner was then provisioned with `POST_NOTIFICATIONS` plus the API-36 `POST_NOTIFICATION` app-op and executed one non-skipped test. The UI/shared tracker assertions reached `CANCELLED`, but the terminal notification was missing (`activeNotifications=[]`), so the test **FAILED 1/1**. Logcat showed the terminal notification enqueue followed by immediate cancellation from a stale empty sampled render. `UploadNotificationManager` was changed to `transformLatest` delayed rendering; the target disconnected before this mitigation could be rerun. This is a behavioral failure requiring repair/revalidation, not a device deferral or pass.
 
 ### S12-D02 — transfer/lifecycle/network/provider matrix
 
@@ -497,4 +537,3 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
    - `EncryptedVault`: Passphrase entry sheet and unlocked vault explorer.
    - `WebConsole`: Desktop and mobile browser views with active node status.
 3. Inspect captured screenshots to ensure zero exposure of private credentials, personal filenames, auth tokens, or mock states.
-
