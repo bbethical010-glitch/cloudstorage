@@ -1,6 +1,12 @@
 # S12 — Native node and transfer state
 
-Checkpoint: `2026-10-19T19:58:38+0530`, session `20261004_025831`, omnirush main agent. Issue **C2-03**. Status **ACTIVE**: local implementation and verification pass; the first disposable Android target run exposed a notification projection race and the mitigation still requires target revalidation. S12 source remains uncommitted/unpublished in the current V2 repair. S13 remains PENDING.
+Checkpoint: `2026-10-20T11:43:14+0530`, session `20261004_025831`, omnirush main agent. Issue **C2-03**. Status **ACTIVE**: local implementation and verification pass; the first disposable Android target run exposed a notification projection race, a focused ordering mitigation was added, and exact target revalidation is currently blocked because the target disconnected. S12 source remains uncommitted/unpublished in the current V2 repair. S13 remains PENDING.
+
+## Latest 2026-10-20 local checkpoint
+
+- Focused root-cause review found that terminal transfer children and the `native-transfers` group summary were changed in the same render. `UploadNotificationManager.kt` now cancels the summary before publishing terminal children so an API-36/OEM notification manager cannot remove the terminal child during the same render pass. This remains a hypothesis until `NativeTransfersInstrumentedTest` passes on a target.
+- Current local checks passed: app **279 JVM tests / 44 suites**, relay **55 tests / 7 suites**, focused Phase 2/controller/UI browser **58/58**, debug/release lint with no errors/fatals, forced current debug/test/release/AAB/JAR rebuild, `python3 scripts/verify_artifacts.py`, and `git diff --check`.
+- Exact artifact identities are recorded in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md). `adb devices -l` currently reports no connected target, so no install or native rerun was performed after this ordering change. The previous `I2221` native result remains **1 failure**, not a pass.
 
 ## Root causes
 

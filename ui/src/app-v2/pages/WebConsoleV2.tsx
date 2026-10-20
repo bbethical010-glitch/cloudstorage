@@ -22,6 +22,9 @@ import { ErrorStateV2 } from '../components/states/ErrorStateV2';
 import { ConnectScreenV2 } from '../components/auth/ConnectScreenV2';
 
 import { StorageAdapter } from '../../app/lib/StorageAdapter';
+import { useWebRTC } from '../../app/hooks/useWebRTC';
+import { useWebRTCStore } from '../../app/stores/useWebRTCStore';
+import { browserTransportController, type BrowserTransportMode } from '../../app/lib/p2p/TransportController';
 import { useConsoleSession } from '../lib/useConsoleSession';
 import { createShare, type CreateShareParams } from '../lib/shareApi';
 import { listConsoleFiles, readConsoleDownload } from '../lib/consoleFiles';
@@ -34,6 +37,8 @@ import { storageMessage } from '../../app/lib/offline/BrowserStore';
 import type { FileNode } from '../../app/components/web/console/types';
 import type { TransferItem } from '../../app/screens/TransfersScreen';
 
+type V2ConnectionStatus = 'direct' | 'relay' | 'connecting' | 'offline' | 'failed' | 'unknown';
+
 export const WebConsoleV2: React.FC = () => {
   const params = useParams<{ shareCode?: string }>();
   const [searchParams] = useSearchParams();
@@ -44,6 +49,14 @@ export const WebConsoleV2: React.FC = () => {
   const auth = useConsoleSession(shareCode, inviteCode);
   const { session, nodeId, ownerSetupRequired, checkAuthStatus, request } = auth;
   const isAuthenticated = !!session;
+  const authenticatedNodeId = session?.nodeId || '';
+  const webRtcEnabled = Boolean(session && authenticatedNodeId);
+  const { reconnect } = useWebRTC({
+    relayUrl: window.location.origin,
+    shareCode: authenticatedNodeId,
+    enabled: webRtcEnabled,
+  });
+  const webRtcConnectionState = useWebRTCStore(state => state.connectionState);
   const activeSession = useRef(session);
   activeSession.current = session;
   const nodeLocked = !!nodeId && !auth.checking;
@@ -57,7 +70,7 @@ export const WebConsoleV2: React.FC = () => {
   const [isReplaying, setIsReplaying] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [connectionStatus, setConnectionStatus] = useState<'direct' | 'relay' | 'connecting' | 'offline' | 'unknown'>('unknown');
+  const [connectionStatus, setConnectionStatus] = useState<V2ConnectionStatus>('unknown');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
@@ -75,6 +88,80 @@ export const WebConsoleV2: React.FC = () => {
   const listingVersion = useRef(0);
   const requestedPath = useRef('/');
   const transferControllers = useRef(new Map<string, AbortController>());
+
+  useEffect(() => {
+    // A transport result belongs to the authenticated node/session that issued
+    // it. Reset the controller before subscribing so a previous console cannot
+    // briefly publish direct or relay state for this session.
+    browserTransportController.reset();
+    return browserTransportController.subscribe((mode: BrowserTransportMode) => {
+      if (!webRtcEnabled) {
+        setConnectionStatus('unknown');
+        return;
+      }
+      if (mode === 'p2p') setConnectionStatus('direct');
+      else if (mode === 'relay') setConnectionStatus('relay');
+      else if (mode === 'offline') setConnectionStatus('offline');
+      else setConnectionStatus('unknown');
+    });
+  }, [webRtcEnabled, authenticatedNodeId, session?.token]);
+
+  useEffect(() => {
+    if (!webRtcEnabled) {
+      setConnectionStatus('unknown');
+      return;
+    }
+    if (['connecting', 'signaling', 'ice-gathering', 'dc-opening'].includes(webRtcConnectionState)) {
+      setConnectionStatus(previous => previous === 'direct' || previous === 'relay' ? previous : 'connecting');
+    } else if (webRtcConnectionState === 'connected') {
+      // A WebRTC handshake is only transport readiness. The controller marks
+      // direct after a successful P2P request, so do not claim it here.
+      setConnectionStatus(previous => previous === 'unknown' ? 'connecting' : previous);
+    } else if (webRtcConnectionState === 'fallback' || webRtcConnectionState === 'failed') {
+      setConnectionStatus(previous => previous === 'relay' ? 'relay' : 'failed');
+    } else if (webRtcConnectionState === 'disconnected') {
+      setConnectionStatus(previous => previous === 'unknown' ? 'connecting'
+        : previous === 'direct' ? 'offline'
+          : previous === 'relay' ? 'relay' : previous === 'failed' ? 'failed' : 'offline');
+    }
+  }, [webRtcEnabled, webRtcConnectionState]);
+
+  useEffect(() => {
+    const onP2PConnectionChange = (event: Event) => {
+      if (!webRtcEnabled) return;
+      const status = (event as CustomEvent<{ status?: string }>).detail?.status;
+      if (status === 'connected') {
+        // The WebRTC event confirms readiness, not that the controller has
+        // completed a P2P operation.
+        setConnectionStatus(previous => previous === 'direct' || previous === 'relay' ? previous : 'connecting');
+      } else if (status === 'disconnected') {
+        setConnectionStatus(previous => previous === 'relay' ? 'relay' : 'offline');
+      }
+    };
+    const onAgentStatus = (event: Event) => {
+      if (!webRtcEnabled) return;
+      const online = (event as CustomEvent<{ agentOnline?: boolean }>).detail?.agentOnline;
+      setConnectionStatus(previous => online === false ? 'offline'
+        : previous === 'direct' || previous === 'relay' ? previous : 'connecting');
+    };
+    const onConnectionFailed = () => {
+      if (webRtcEnabled) setConnectionStatus(previous => previous === 'relay' ? 'relay' : 'failed');
+    };
+    const onConnectionRestored = () => {
+      if (webRtcEnabled) setConnectionStatus(previous => previous === 'direct' || previous === 'relay' ? previous : 'connecting');
+    };
+
+    window.addEventListener('p2p-connection-change', onP2PConnectionChange);
+    window.addEventListener('agent-status', onAgentStatus);
+    window.addEventListener('connection-failed', onConnectionFailed);
+    window.addEventListener('connection-restored', onConnectionRestored);
+    return () => {
+      window.removeEventListener('p2p-connection-change', onP2PConnectionChange);
+      window.removeEventListener('agent-status', onAgentStatus);
+      window.removeEventListener('connection-failed', onConnectionFailed);
+      window.removeEventListener('connection-restored', onConnectionRestored);
+    };
+  }, [webRtcEnabled]);
 
   // Selection & Modal States
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -164,22 +251,25 @@ export const WebConsoleV2: React.FC = () => {
     requestedPath.current = path;
     setIsLoadingFiles(true);
     setErrorMsg(null);
-    setConnectionStatus('connecting');
     try {
       const items = await listConsoleFiles(path, request);
       if (version !== listingVersion.current) return;
       setFiles(items);
       setCurrentPath(path);
       setSelectedIds(new Set());
-      setConnectionStatus('relay');
     } catch (err: any) {
       if (version !== listingVersion.current) return;
       setErrorMsg(err.message || 'Could not load this folder. Try again.');
-      setConnectionStatus('offline');
     } finally {
       if (version === listingVersion.current) setIsLoadingFiles(false);
     }
   }, [request]);
+
+  const retryConnection = useCallback(() => {
+    browserTransportController.reset();
+    reconnect();
+    void loadFiles(requestedPath.current);
+  }, [reconnect, loadFiles]);
 
   useEffect(() => {
     setFiles([]);
@@ -541,7 +631,7 @@ export const WebConsoleV2: React.FC = () => {
           onToggleViewMode={setViewMode}
           phoneName={undefined}
           freeSpace={freeSpaceText}
-          isOnline={connectionStatus === 'direct' || connectionStatus === 'relay' ? true : connectionStatus === 'offline' ? false : undefined}
+          isOnline={connectionStatus === 'direct' || connectionStatus === 'relay' ? true : connectionStatus === 'offline' || connectionStatus === 'failed' ? false : undefined}
           onUploadClick={() => fileInputRef.current?.click()}
         />
 
@@ -549,7 +639,7 @@ export const WebConsoleV2: React.FC = () => {
           {operationError && <div role="alert" className="p-4 border-2 border-error text-error">{operationError}</div>}
           {queueError && <div role="alert" className="p-4 border-2 border-error text-error">{queueError}</div>}
           {errorMsg ? (
-            <ErrorStateV2 message={errorMsg} onRetry={() => { void loadFiles(requestedPath.current); }} />
+            <ErrorStateV2 message={errorMsg} onRetry={retryConnection} />
           ) : isLoadingFiles ? (
             <div role="status" className="p-8">Loading files from your host…</div>
           ) : currentTab === 'dashboard' ? (

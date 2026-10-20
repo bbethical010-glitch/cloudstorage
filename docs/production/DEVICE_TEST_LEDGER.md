@@ -1,6 +1,14 @@
 # Deferred Android Verification Ledger
 
-Updated: 2026-10-19 (V2 repair plus disposable Android target checkpoint; prior target attempts preserved). Owner: production repair workflow. See [PROGRESS](PROGRESS.md), [S13 evidence](S13_INVITATIONS_LINKS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
+Updated: 2026-10-20 (V2 Phase 2 local lifecycle plus disposable Android target checkpoint; prior target attempts preserved). Owner: production repair workflow. See [PROGRESS](PROGRESS.md), [S13 evidence](S13_INVITATIONS_LINKS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
+
+## 2026-10-20 — exact Phase 2 package built; target unavailable for revalidation
+
+- The active V2 Phase 2 source and embedded assets were rebuilt from the current working tree. The focused installed-Chrome Phase 2/controller/UI command passed **58/58**; UI typechecks, embedded packaging, forced debug/test/release/AAB/relay artifact rebuild, lint, `python3 scripts/verify_artifacts.py` and `git diff --check` passed.
+- The remaining native notification repair was narrowed to grouped-notification ordering: `UploadNotificationManager.kt` now cancels the active group summary before posting terminal children. This is a targeted hypothesis based on the prior API-36 observation; it is **not device-verified** and does not replace the earlier failed native result.
+- The exact rebuilt local artifacts are: debug APK `d949f159e2d4746d31f50a34d9d5056e9471920d6b208ee8b2b8f5ae34546807`, Android-test APK `853422968ca89b48adad16ad03c2b03c45efb013adae015d61592333ad2d8162`, unsigned release APK `283f3a1dace4665dff7ba0990c7d97eba8b8c21e2fdda3aa8450a0c53897e917`, AAB `af3b809bd20071802acd9e826756d2cd4dfdb5ea503b100817bf5d37e663fe5c`, and relay JAR `a9b1604ce6046908af0fa4caaccd8a8e4d3189dc3c991313309d9986248e0a8c`.
+- Revalidation could not start: `adb devices -l` returned only `List of devices attached`; the prior serial `10BF780Z660049J` is no longer connected. Consequently no APK install, permission provisioning or instrumentation result exists for these exact artifacts. S12-D01 remains **FAIL/OPEN** and Phase 2 device/live-network acceptance remains **NOT RUN**.
+- Completion procedure when a disposable target is available: install both exact APKs; grant `POST_NOTIFICATIONS` and `POST_NOTIFICATION` app-op; independently run `DiagnosticsInstrumentedTest`, `NodeIdentityInstrumentedTest` and `NativeTransfersInstrumentedTest`; preserve executed counts and any notification evidence; then continue SAF and browser-to-phone direct/relay/retry/offline checks.
 
 ## 2026-10-19 — current V2 repair verification limits
 

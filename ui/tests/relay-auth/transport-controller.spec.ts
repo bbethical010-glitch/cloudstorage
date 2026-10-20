@@ -3,6 +3,26 @@ import { expect, test } from '@playwright/test';
 const fixture = '/tests/relay-auth/fixture.html';
 
 test.describe('authoritative browser transport controller', () => {
+  test('starts unknown, not relay, and ignores a stale operation after reset', async ({ page }) => {
+    await page.goto(fixture);
+    const result = await page.evaluate(async () => {
+      const { BrowserTransportController } = await import('/src/app/lib/p2p/TransportController.ts');
+      let release!: (response: Response) => void;
+      const events: string[] = [];
+      const controller = new BrowserTransportController({
+        httpFetch: () => new Promise<Response>(resolve => { release = resolve; }),
+      });
+      controller.subscribe(mode => events.push(mode));
+      const pending = controller.fetch(`${location.origin}/api/files`);
+      controller.reset();
+      release(new Response('stale response'));
+      await pending;
+      return { initialMode: events[0], finalMode: controller.mode, events };
+    });
+
+    expect(result).toEqual({ initialMode: 'unknown', finalMode: 'unknown', events: ['unknown'] });
+  });
+
   test('prefers P2P control requests and preserves the authenticated route headers', async ({ page }) => {
     await page.goto(fixture);
     const result = await page.evaluate(async () => {

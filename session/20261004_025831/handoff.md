@@ -1,5 +1,17 @@
 # Handoff
 
+## Current 2026-10-20T11:43:14+0530 — package ready; target reconnection required
+
+Phase 2 web lifecycle remains locally verified at **58/58** with installed Chrome. Current debug/test/release/AAB/JAR artifacts were forcibly rebuilt after the focused notification-ordering change; artifact verification, app/relay tests, lint and whitespace checks pass. The current debug APK is `d949f159e2d4746d31f50a34d9d5056e9471920d6b208ee8b2b8f5ae34546807`; the Android-test APK is `853422968ca89b48adad16ad03c2b03c45efb013adae015d61592333ad2d8162`.
+
+The target is unavailable: `adb devices -l` printed only `List of devices attached`, and no install or instrumentation ran for the new artifacts. The notification change is an unverified hypothesis, not a fix claim. The user has now authorized committing and pushing the current source/evidence changes; live deployment and S08/S12 completion remain unauthorized. **Next after publication:** reconnect/provide a disposable target, install exact APKs, grant `POST_NOTIFICATIONS` plus `POST_NOTIFICATION`, run independent diagnostics/node-identity/native-transfer classes, then proceed to the real browser-to-phone direct/relay/retry/offline matrix.
+
+## Current 2026-10-20T11:30:07+0530 — Phase 2 local lifecycle integrated; package before device proof
+
+S08 remains ACTIVE. The active V2 console now mounts a single authenticated `useWebRTC` instance, consumes authoritative WebRTC/controller lifecycle events, routes controller-backed operations, distinguishes connecting/direct/relay/offline/failed state, and uses WebRTC `reconnect()` for retry. `TransportController` has observable state plus reset/generation guards. Focused Phase 2/controller/UI browser checks pass **58/58** with installed Chrome, and UI typechecks/build/whitespace pass. These changes remain uncommitted/unpublished.
+
+The installed Android APK predates the Phase 2 embedded assets. **Exact next:** run `npm run build:embedded`; rebuild/install `app-debug.apk` and `app-debug-androidTest.apk`; grant `POST_NOTIFICATIONS` and API-36 `POST_NOTIFICATION`; independently run `DiagnosticsInstrumentedTest`, `NodeIdentityInstrumentedTest`, and `NativeTransfersInstrumentedTest`. Preserve the open native terminal-notification failure and do not claim device or browser-to-phone Phase 2 acceptance until the exact package is installed and direct/relay/retry/offline behavior is exercised.
+
 ## Current 2026-10-19T19:58:38+0530 — disposable Android gate exposed notification race
 
 S08 remains ACTIVE; Phase 2 is not started. A disposable `I2221` / Android 16 API 36 target (`10BF780Z660049J`) was attached. Current debug/test APKs installed successfully. Direct `DiagnosticsInstrumentedTest` passed **2/2**. Direct `NativeTransfersInstrumentedTest` executed **1 case and failed**: the shared `TransferSnapshot` reached `CANCELLED`, but the terminal notification was absent from `NotificationManager.activeNotifications`. Logcat showed the terminal notification enqueue followed immediately by cancellation from a stale sampled empty snapshot.

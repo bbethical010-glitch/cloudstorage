@@ -3,7 +3,8 @@ import type { P2PResponse } from './RelayTransport';
 import type { P2PTransport } from '../../hooks/p2pTransport';
 import { getVaultKey, decryptVaultFile } from '../crypto';
 
-export type BrowserTransportMode = 'p2p' | 'relay' | 'offline';
+export type BrowserTransportMode = 'p2p' | 'relay' | 'offline' | 'unknown';
+export type BrowserTransportListener = (mode: BrowserTransportMode) => void;
 
 export class AmbiguousMutationError extends Error {
   readonly ambiguous = true;
@@ -83,7 +84,9 @@ async function toResponse(response: P2PResponse): Promise<Response> {
 export class BrowserTransportController {
   private readonly getP2PTransport: () => P2PTransportLike | null;
   private readonly httpFetch: typeof fetch;
-  private currentMode: BrowserTransportMode = 'relay';
+  private currentMode: BrowserTransportMode = 'unknown';
+  private readonly listeners = new Set<BrowserTransportListener>();
+  private generation = 0;
 
   constructor(options: BrowserTransportControllerOptions = {}) {
     this.getP2PTransport = options.getP2PTransport || (() => useWebRTCStore.getState().transport);
@@ -94,15 +97,30 @@ export class BrowserTransportController {
     return this.currentMode;
   }
 
-  private publish(mode: BrowserTransportMode): void {
+  subscribe(listener: BrowserTransportListener): () => void {
+    this.listeners.add(listener);
+    listener(this.currentMode);
+    return () => this.listeners.delete(listener);
+  }
+
+  /** Clear the last transport result when the authenticated node/session changes. */
+  reset(): void {
+    this.generation += 1;
+    this.publish('unknown');
+  }
+
+  private publish(mode: BrowserTransportMode, generation = this.generation): void {
+    if (generation !== this.generation) return;
     if (this.currentMode === mode) return;
     this.currentMode = mode;
+    this.listeners.forEach(listener => listener(mode));
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('transport-state', { detail: { mode } }));
     }
   }
 
   async fetch(url: string | URL, options: ControllerFetchOptions = {}): Promise<Response> {
+    const operationGeneration = this.generation;
     const parsed = new URL(url.toString(), globalThis.location?.href || 'http://localhost/');
     const method = (options.method || 'GET').toUpperCase();
     const sameOrigin = !globalThis.location || parsed.origin === globalThis.location.origin;
@@ -121,7 +139,7 @@ export class BrowserTransportController {
           if (!isMutation(method) && [502, 503, 504].includes(p2pResponse.status)) {
             throw new Error(`P2P transport unavailable (${p2pResponse.status})`);
           }
-          this.publish('p2p');
+          this.publish('p2p', operationGeneration);
           return toResponse(p2pResponse);
         } catch (error) {
           // A mutation may have been accepted before the channel failed. Retrying
@@ -134,10 +152,10 @@ export class BrowserTransportController {
 
     try {
       const response = await this.httpFetch(url, options);
-      this.publish('relay');
+      this.publish('relay', operationGeneration);
       return response;
     } catch (error) {
-      this.publish('offline');
+      this.publish('offline', operationGeneration);
       throw error;
     }
   }
@@ -148,6 +166,7 @@ export class BrowserTransportController {
     onProgress: (bytes: number) => void,
     headers: HeadersInit = {},
   ): Promise<Blob> {
+    const operationGeneration = this.generation;
     const parsed = new URL(url.toString(), globalThis.location?.href || 'http://localhost/');
     const p2p = this.getP2PTransport();
     const isSecureVault = parsed.pathname.includes('SecureVault') || (parsed.searchParams.get('path') || '').includes('SecureVault');
@@ -168,7 +187,7 @@ export class BrowserTransportController {
       try {
         const blob = await p2p.downloadFile(toP2PPath(parsed), fileName, onProgress, true);
         if (!blob) throw new Error('P2P download completed without a file');
-        this.publish('p2p');
+        this.publish('p2p', operationGeneration);
         return blob;
       } catch {
         // Downloads are read-only and the P2P receiver is in-memory here, so a

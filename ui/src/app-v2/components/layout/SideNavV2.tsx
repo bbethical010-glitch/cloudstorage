@@ -15,7 +15,7 @@ interface SideNavV2Props {
     totalBytes: number;
   };
   phoneName?: string;
-  connectionStatus?: 'direct' | 'relay' | 'connecting' | 'offline' | 'unknown';
+  connectionStatus?: 'direct' | 'relay' | 'connecting' | 'offline' | 'failed' | 'unknown';
   onDisconnect?: () => void;
 }
 
@@ -38,11 +38,15 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
   const usedPct = measuredStorage ? Math.min(100, Math.round((storage!.usedBytes / storage!.totalBytes) * 100)) : null;
   const connectionLabel = connectionStatus === 'direct' ? 'Direct transport reported'
     : connectionStatus === 'relay' ? 'Host request path active'
-      : connectionStatus === 'offline' ? 'Host offline' : 'Connection state unknown';
+      : connectionStatus === 'connecting' ? 'Connecting to host'
+        : connectionStatus === 'offline' ? 'Host offline'
+          : connectionStatus === 'failed' ? 'Connection failed' : 'Connection state unknown';
   const connectionDescription = connectionStatus === 'direct' ? 'The active controller reported a direct transport.'
     : connectionStatus === 'relay' ? 'Authenticated host requests are available; transport details are not reported.'
-      : connectionStatus === 'offline' ? 'Reconnect to continue using host operations.'
-        : 'Waiting for a verified connection state.';
+      : connectionStatus === 'connecting' ? 'Waiting for the host connection to become usable.'
+        : connectionStatus === 'offline' ? 'Reconnect to continue using host operations.'
+          : connectionStatus === 'failed' ? 'The connection attempt failed. Retry to try again.'
+            : 'Waiting for a verified connection state.';
 
   return (
     <aside className="fixed left-0 top-0 h-screen w-72 bg-surface-container-low border-r-2 border-primary z-50 flex flex-col justify-between select-none">

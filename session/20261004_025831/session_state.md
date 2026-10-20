@@ -1,5 +1,17 @@
 # Session State
 
+## Latest 2026-10-20T11:43:14+0530 — exact package rebuilt; Android target disconnected
+
+The current Phase 2 web assets and native notification-ordering hypothesis were rebuilt into exact debug/test/release/AAB/JAR artifacts. Focused Phase 2/controller/UI browser checks remain **58/58 PASS**; app/relay JVM, lint, artifact verification and whitespace checks pass. The debug APK SHA-256 is `d949f159e2d4746d31f50a34d9d5056e9471920d6b208ee8b2b8f5ae34546807` and the Android-test APK SHA-256 is `853422968ca89b48adad16ad03c2b03c45efb013adae015d61592333ad2d8162`.
+
+`adb devices -l` now returns only `List of devices attached`; installation and revalidation could not run. The focused `UploadNotificationManager` change cancels the group summary before terminal children, but remains unverified. Preserve the earlier `NativeTransfersInstrumentedTest` failure and S12-D01 **FAIL/OPEN**. Next exact action is to reconnect/provide a disposable Android target, install these exact APKs, grant notification permission/app-op, and run the three independent instrumentation classes.
+
+## Latest 2026-10-20T11:30:07+0530 — Phase 2 local lifecycle integrated; exact APK rebuild next
+
+S08 remains ACTIVE. The active V2 console now mounts one authenticated `useWebRTC` instance after authentication, maps authoritative WebRTC/controller events to visible connecting/direct/relay/offline/failed state, routes controller-backed file requests, and invokes WebRTC `reconnect()` on retry. `TransportController` now exposes state changes, reset/generation handling and stale-operation guards. Focused Phase 2/controller/UI browser checks pass **58/58** with installed Chrome; UI typechecks, Vite build and whitespace checks pass.
+
+The current Android installation predates these embedded web changes. The next concrete command is to run `npm run build:embedded`, rebuild/install the debug and instrumentation APKs, provision notification permission/app-op, then rerun independent diagnostics, node identity and native transfer instrumentation. The native terminal-notification failure remains open; the likely remaining race is terminal child notification posting versus same-render group-summary cancellation. No device/live browser-to-phone Phase 2 pass, commit, push or deployment.
+
 ## Latest 2026-10-19T19:58:38+0530 — Android target gate exposed notification race
 
 S08 remains ACTIVE; Phase 2 is not started. Disposable target `10BF780Z660049J` (`I2221`, Android 16/API 36) accepted the current debug/test APKs. Direct `DiagnosticsInstrumentedTest` passed 2/2. Direct `NativeTransfersInstrumentedTest` executed 1 case and failed after the shared tracker reached `CANCELLED` while the terminal notification disappeared from `activeNotifications`. Logcat identified an ordering race: a terminal notification enqueue was immediately followed by cancellation from a stale sampled empty snapshot.

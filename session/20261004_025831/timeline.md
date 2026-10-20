@@ -1,5 +1,18 @@
 # Timeline
 
+## 2026-10-20T11:43:14+0530 — exact Phase 2 package rebuilt; target unavailable
+
+- Rebuilt current Phase 2 embedded assets and forced current debug/test/release/AAB/JAR artifacts after adding the focused group-summary ordering hypothesis to `UploadNotificationManager.kt`.
+- Local evidence passed: focused Phase 2/controller/UI browser **58/58**, app **279/44**, relay **55/7**, debug/release lint without errors/fatals, artifact verifier and `git diff --check`. Current debug APK SHA-256: `d949f159e2d4746d31f50a34d9d5056e9471920d6b208ee8b2b8f5ae34546807`; Android-test APK: `853422968ca89b48adad16ad03c2b03c45efb013adae015d61592333ad2d8162`.
+- `adb devices -l` returned only the header, so the exact artifacts could not be installed and the notification hypothesis could not be tested. S12-D01 remains FAIL/OPEN; no Phase 2 device/live-network acceptance.
+
+## 2026-10-20T11:30:07+0530 — Phase 2 local lifecycle checkpoint
+
+- Integrated the active V2 console with one authenticated `useWebRTC` boundary and the authoritative `TransportController`; visible connection state now distinguishes connecting, direct, relay, offline and failed without inferring direct transport from an HTTP listing.
+- Retry calls WebRTC `reconnect()` and resets controller generation; controller operations expose state transitions and reject stale results. Added Phase 2 actual-entry/controller regressions.
+- Installed-Chrome Phase 2/controller/UI checks pass **58/58**; UI typechecks, Vite build and `git diff --check` pass. The current Phase 2 assets are not yet embedded in the installed Android APK.
+- Exact next: rebuild/package/install the current debug and instrumentation APKs, provision API-36 notification permission/app-op, and rerun independent native diagnostics, node identity and transfer tests. S08 remains ACTIVE; no device/live-network or publication claim.
+
 ## 2026-10-19T19:58:38+0530 — disposable Android gate / notification race
 
 - Re-established the connected `I2221`/Android 16 API 36 target as ADB serial `10BF780Z660049J`, installed the current debug and instrumentation APKs and verified `com.pratham.cloudstorage/.MainActivity`.

@@ -63,6 +63,11 @@ class UploadNotificationManager(context: Context) {
                         val open = PendingIntent.getActivity(app, 1000, Intent(app, MainActivity::class.java).apply {
                             putExtra(OPEN_TRANSFERS, true); flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
                         }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                        // Clear the active group summary before publishing terminal children. Some
+                        // Android 16/OEM notification managers remove grouped children when the
+                        // summary is canceled in the same render pass; terminal outcomes must
+                        // remain observable after the active transfer has ended.
+                        if (snapshot.active.isEmpty()) manager.cancel("native-transfers", SUMMARY_ID)
                         visible.values.filter { previous[it.id] != it }.forEach { item ->
                             val builder = NotificationCompat.Builder(app, CHANNEL_ID)
                                 .setSmallIcon(if (item.status == TransferStatus.FAILED || item.status == TransferStatus.NEEDS_REVIEW) android.R.drawable.stat_notify_error else android.R.drawable.stat_sys_upload)
@@ -81,8 +86,7 @@ class UploadNotificationManager(context: Context) {
                             }
                             manager.notify(TAG_PREFIX + item.id, 0, builder.build())
                         }
-                        if (snapshot.active.isEmpty()) manager.cancel("native-transfers", SUMMARY_ID)
-                        else manager.notify("native-transfers", SUMMARY_ID, NotificationCompat.Builder(app, CHANNEL_ID)
+                        if (snapshot.active.isNotEmpty()) manager.notify("native-transfers", SUMMARY_ID, NotificationCompat.Builder(app, CHANNEL_ID)
                             .setSmallIcon(android.R.drawable.stat_sys_upload).setContentTitle("Easy Storage transfers")
                             .setContentText("${snapshot.active.size} pending or active • Open Transfers for details")
                             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).setGroup("native-transfers").setGroupSummary(true).build())
