@@ -120,7 +120,16 @@ class UploadNotificationManager(context: Context) {
         TransferManager.startTransfer("legacy:$id", filename, totalBytes, false)
     fun onProgressUpdate(id: String, bytesWritten: Long) = TransferManager.updateProgress("legacy:$id", bytesWritten)
     fun onExtractionStarted(id: String) = TransferManager.phase("legacy:$id", TransferStatus.VERIFYING)
-    fun onUploadComplete(id: String) = TransferManager.completeTransfer("legacy:$id")
+    fun onUploadComplete(id: String, bytesWritten: Long? = null) {
+        val transferId = "legacy:$id"
+        val item = TransferManager.snapshot.value.items.singleOrNull { it.id == transferId }
+        if (item == null) return
+        if (bytesWritten == null) {
+            TransferManager.finish(transferId, TransferStatus.NEEDS_REVIEW)
+        } else {
+            TransferManager.completeTransferVerified(transferId, 200, bytesWritten, null)
+        }
+    }
     fun onUploadFailed(id: String, error: String) = TransferManager.completeTransfer("legacy:$id", false)
     fun hasActiveUpload(id: String) = TransferManager.getActiveTransfers().any { it.id == "legacy:$id" }
     fun cancelAll() {

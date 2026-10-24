@@ -8,6 +8,8 @@ export interface FileNode {
   modifiedAt?: number;
   mimeType?: string;
   originalName?: string;
+  /** Optional host-provided content proof for transfer validation. */
+  sha256?: string;
 }
 
 export type SortField = 'name' | 'size' | 'lastModified' | 'type';

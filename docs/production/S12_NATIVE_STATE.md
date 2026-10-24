@@ -1,5 +1,9 @@
 # S12 — Native node and transfer state
 
+## 2026-10-24 Phase 3 continuation
+
+Native transfer producers now carry expected/actual integrity evidence through the shared tracker: remote downloads pass host SHA-256 completion metadata, native downloads are not surfaced until final-file verification succeeds, versioned remote uploads begin tracking only after host acceptance and complete with verified bytes/hash proof, and legacy/raw successful responses without final-file proof remain `NEEDS_REVIEW`. Legacy notification adapters pass known received sizes when available and use review state when publication evidence is absent. The Android source was updated and native unit assertions were expanded, but this container cannot run the app Gradle gate because `local.properties` points to the unavailable host SDK `/Users/prathampandey/Library/Android/sdk`; device and instrumentation evidence remains open. Browser/relay evidence is recorded in `PROGRESS.md` and the session handoff.
+
 Checkpoint: `2026-10-20T11:43:14+0530`, session `20261004_025831`, omnirush main agent. Issue **C2-03**. Status **ACTIVE**: local implementation and verification pass; the first disposable Android target run exposed a notification projection race, a focused ordering mitigation was added, and exact target revalidation is currently blocked because the target disconnected. S12 source remains uncommitted/unpublished in the current V2 repair. S13 remains PENDING.
 
 ## Latest 2026-10-20 local checkpoint

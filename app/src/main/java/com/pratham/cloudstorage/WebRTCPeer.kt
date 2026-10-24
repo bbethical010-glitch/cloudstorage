@@ -549,10 +549,10 @@ class WebRTCPeer(
                     onProgress = { currentOffset ->
                         TransferManager.updateProgress(transferId.toString(), currentOffset)
                     },
-                    onComplete = {
-                        downloadSessions.remove(transferId)
-                        downloadControls.remove(transferId)
-                        TransferManager.completeTransfer(transferId.toString(), true)
+                     onComplete = { actualBytes, actualSha256 ->
+                         downloadSessions.remove(transferId)
+                         downloadControls.remove(transferId)
+                         TransferManager.completeTransferVerified(transferId.toString(), 200, actualBytes, actualSha256)
                     },
                     onFailure = { cancelled ->
                         downloadSessions.remove(transferId)
@@ -654,7 +654,8 @@ class WebRTCPeer(
                             return@launch
                         }
 
-                        TransferManager.startTransfer(uploadId.toString(), fileName, fileSize, isDownload = false, source = TransferSource.HOST_WEBRTC)
+                        TransferManager.startTransfer(uploadId.toString(), fileName, fileSize, isDownload = false, source = TransferSource.HOST_WEBRTC,
+                            expectedSha256 = TransferIntegrity.expectedHash(headers))
                         
                         uploadSessions[uploadId]?.cancel()
                         val tempFile = LocalForwardingPolicy.uploadFile(context.cacheDir, uploadId)
@@ -671,11 +672,21 @@ class WebRTCPeer(
                             onProgress = { TransferManager.updateProgress(uploadId.toString(), it) },
                              onResponse = { status, _, responseBody ->
                                  val respText = String(responseBody, Charsets.UTF_8)
-                                 if (!respText.contains("\"status\":\"extracting\"")) {
-                                      uploadSessions.remove(uploadId)
-                                      // Proxy completion is a transport result; legacy upload publication is contained.
-                                      TransferManager.completeTransfer(uploadId.toString(), status in 200..299)
-                                 }
+                                  if (!respText.contains("\"status\":\"extracting\"")) {
+                                       uploadSessions.remove(uploadId)
+                                       val proof = runCatching { gson.fromJson(respText, com.google.gson.JsonObject::class.java) }.getOrNull()
+                                       val proofState = proof?.get("state")?.asString
+                                       val proofBytes = proof?.get("bytesWritten")?.asLong
+                                       val proofHash = proof?.get("sha256")?.asString
+                                       if (status in 200..299 && proofState == "COMPLETED" && proofBytes != null && proofHash != null) {
+                                           TransferManager.completeTransferVerified(uploadId.toString(), status, proofBytes, proofHash)
+                                       } else if (status in 200..299) {
+                                           // A transport-level 2xx is not final-file proof for a legacy/raw endpoint.
+                                           TransferManager.finish(uploadId.toString(), TransferStatus.NEEDS_REVIEW)
+                                       } else {
+                                           TransferManager.finish(uploadId.toString(), TransferStatus.FAILED)
+                                       }
+                                  }
                              },
                               onFailure = { uploadSessions.remove(uploadId); TransferManager.completeTransfer(uploadId.toString(), false) },
                             onSignal = { ackType: Int, ackPayload: ByteArray ->
@@ -809,9 +820,9 @@ class WebRTCPeer(
                             totalSize = contentLength,
                             chunkSize = CHUNK_SIZE,
                             onProgress = { totalSent -> TransferManager.updateProgress(reqId, totalSent) },
-                            onComplete = {
-                                downloadSessions.remove(requestId); downloadControls.remove(requestId)
-                                TransferManager.completeTransfer(reqId)
+                             onComplete = { actualBytes, actualSha256 ->
+                                 downloadSessions.remove(requestId); downloadControls.remove(requestId)
+                                 TransferManager.completeTransferVerified(reqId, statement.status.value, actualBytes, actualSha256)
                             },
                             onFailure = { cancelled ->
                                 downloadSessions.remove(requestId); downloadControls.remove(requestId)
@@ -827,16 +838,18 @@ class WebRTCPeer(
                         TransferManager.startTransfer(reqId, fileName, contentLength, isDownload = true, source = TransferSource.HOST_WEBRTC)
                         legacyTransferStarted = true
                         val readBuffer = ByteArray(CHUNK_SIZE)
+                        val digest = java.security.MessageDigest.getInstance("SHA-256")
                         var totalSent = 0L
                         while (!channel.isClosedForRead) {
                             val bytesRead = channel.readAvailable(readBuffer, 0, CHUNK_SIZE)
                             if (bytesRead > 0) {
                                 val legacyIdBytes = reqId.padEnd(36, ' ').toByteArray(Charsets.UTF_8).sliceArray(0 until 36)
                                 val packet = ByteBuffer.allocate(36 + bytesRead)
-                                packet.put(legacyIdBytes)
-                                packet.put(readBuffer, 0, bytesRead)
-                                packet.flip()
-                                sendBinary(filesDc, packet)
+                                 packet.put(legacyIdBytes)
+                                 packet.put(readBuffer, 0, bytesRead)
+                                 packet.flip()
+                                 sendBinary(filesDc, packet)
+                                 digest.update(readBuffer, 0, bytesRead)
                                 
                                 totalSent += bytesRead
                                 TransferManager.updateProgress(reqId, totalSent)
@@ -847,7 +860,8 @@ class WebRTCPeer(
                         channel.closedCause?.let { throw it }
                         if (contentLength >= 0 && totalSent != contentLength) throw java.io.IOException("Download length mismatch")
                         sendText(dc, gson.toJson(mapOf("type" to "res-end", "id" to reqId)))
-                        TransferManager.completeTransfer(reqId)
+                         val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+                         TransferManager.completeTransferVerified(reqId, statement.status.value, totalSent, actualHash)
                     }
                 } else {
                     // ── Small response — send as single JSON message ────────
@@ -1074,7 +1088,7 @@ class StreamingDownloadSession(
     private val totalSize: Long,
     private val chunkSize: Int,
     private val onProgress: (Long) -> Unit,
-    private val onComplete: () -> Unit,
+    private val onComplete: (actualBytes: Long, actualSha256: String) -> Unit,
     private val onFailure: (cancelled: Boolean) -> Unit = {}
 ) {
     private val finished = java.util.concurrent.atomic.AtomicBoolean()
@@ -1179,7 +1193,7 @@ class StreamingDownloadSession(
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 if (!sendControlText(Gson().toJson(completeMsg))) throw java.io.IOException("Completion signal rejected")
                 
-                if (finished.compareAndSet(false, true)) onComplete()
+                if (finished.compareAndSet(false, true)) onComplete(currentOffset, sha256Hex)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 Log.i("StreamingDownload", "Download cancelled")
                 if (finished.compareAndSet(false, true)) onFailure(true)

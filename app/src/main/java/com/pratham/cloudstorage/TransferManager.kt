@@ -13,14 +13,48 @@ enum class TransferStatus(val terminal: Boolean, val label: String) {
     ACTIVE(false, "Transferring"), WAITING(false, "Waiting for sender"), VERIFYING(false, "Verifying"),
     CANCEL_REQUESTED(false, "Cancellation requested"), COMPLETED(true, "Completed"),
     FAILED(true, "Failed"), CANCELLED(true, "Cancelled"), INTERRUPTED(true, "Interrupted — check source"),
-    NEEDS_REVIEW(true, "Outcome unconfirmed — review required")
+    NEEDS_REVIEW(true, "Outcome unconfirmed — review required"),
+    /** A process restart preserves the observed bytes but has no live producer to resume. */
+    PAUSED(true, "Paused — resume from source")
+
+    val state: TransferLifecycleState
+        get() = when (this) {
+            ACTIVE -> TransferLifecycleState.ACTIVE
+            WAITING -> TransferLifecycleState.LOADING
+            VERIFYING -> TransferLifecycleState.VERIFYING
+            CANCEL_REQUESTED -> TransferLifecycleState.CANCEL_REQUESTED
+            COMPLETED -> TransferLifecycleState.COMPLETED
+            FAILED -> TransferLifecycleState.FAILED
+            CANCELLED -> TransferLifecycleState.CANCELLED
+            INTERRUPTED, PAUSED -> TransferLifecycleState.PAUSED
+            NEEDS_REVIEW -> TransferLifecycleState.AMBIGUOUS
+        }
+}
+
+enum class TransferLifecycleState {
+    LOADING, ACTIVE, VERIFYING, COMPLETED, FAILED, CANCELLED, AMBIGUOUS, PAUSED, CANCEL_REQUESTED
+}
+
+/** Non-secret scope metadata used to prevent UI history from conflating jobs. */
+data class TransferScope(
+    val hostId: String? = null,
+    val sessionScope: String? = null,
+    val destination: String? = null
+) {
+    init {
+        require(hostId == null || hostId.length <= 256)
+        require(sessionScope == null || sessionScope.length <= 256)
+        require(destination == null || destination.length <= 512)
+    }
 }
 
 data class TransferItem(
     val id: String, val filename: String, val bytesTransferred: Long, val totalBytes: Long,
     val isDownload: Boolean, val lastUpdateMs: Long, val source: TransferSource = TransferSource.LOCAL,
     val status: TransferStatus = TransferStatus.ACTIVE, val speedBps: Long = 0,
-    val canCancel: Boolean = false
+    val canCancel: Boolean = false, val expectedSha256: String? = null,
+    val actualSha256: String? = null, val responseStatus: Int? = null,
+    val scope: TransferScope = TransferScope()
 ) {
     val percent: Int? get() = if (totalBytes > 0) (bytesTransferred.toDouble() / totalBytes * 100).toInt().coerceIn(0, 100) else null
     fun recentSpeed(now: Long): Long = if (status == TransferStatus.ACTIVE && now - lastUpdateMs in 0..3000) speedBps else 0
@@ -85,23 +119,28 @@ open class TransferTracker(private val now: () -> Long = System::currentTimeMill
         try {
             store.load().forEach { item ->
                 if (item.id !in records) records[item.id] = item.copy(
-                    status = if (item.status.terminal) item.status else TransferStatus.INTERRUPTED,
-                    speedBps = 0, canCancel = false)
+                    status = if (item.status.terminal) item.status else TransferStatus.PAUSED,
+                    speedBps = 0, canCancel = false, scope = item.scope ?: TransferScope())
             }
         } catch (_: Exception) { warning = "Saved transfer history is unavailable. Check original files before retrying." }
         publish(true)
     }
 
     @Synchronized fun startTransfer(id: String, filename: String, totalBytes: Long, isDownload: Boolean,
-        source: TransferSource = TransferSource.LOCAL, cancel: (() -> Unit)? = null, restart: Boolean = false) {
+        source: TransferSource = TransferSource.LOCAL, cancel: (() -> Unit)? = null, restart: Boolean = false,
+        initialStatus: TransferStatus = TransferStatus.ACTIVE, expectedSha256: String? = null,
+        scope: TransferScope = TransferScope()) {
         require(id.length in 1..200 && totalBytes >= -1)
+        require(!initialStatus.terminal && initialStatus != TransferStatus.CANCEL_REQUESTED)
+        require(TransferIntegrity.normalizeHash(expectedSha256) == expectedSha256?.lowercase() || expectedSha256 == null)
         if (id in records && (records[id]?.status?.terminal == false || !restart)) return
         if (records.values.count { !it.status.terminal } >= 128) {
             warning = "Transfer display limit reached. Additional operations may be running; check their originating client."
             publish(false); return
         }
         val name = filename.substringAfterLast('/').substringAfterLast('\\').filterNot { it.isISOControl() }.take(160).ifBlank { "File" }
-        records[id] = TransferItem(id, name, 0, totalBytes, isDownload, now(), source, canCancel = cancel != null)
+        records[id] = TransferItem(id, name, 0, totalBytes, isDownload, now(), source,
+            status = initialStatus, canCancel = cancel != null, expectedSha256 = expectedSha256?.lowercase(), scope = scope)
         if (cancel != null) cancellation[id] = cancel
         publish(true)
     }
@@ -116,6 +155,15 @@ open class TransferTracker(private val now: () -> Long = System::currentTimeMill
         publish(false) // Reaching total bytes is NOT a completion signal.
     }
 
+    @Synchronized fun setExpectedHash(id: String, expectedSha256: String?) {
+        val item = records[id]?.takeUnless { it.status.terminal } ?: return
+        val normalized = TransferIntegrity.normalizeHash(expectedSha256)
+            ?: if (expectedSha256 == null) null else return
+        if (item.expectedSha256 == normalized) return
+        records[id] = item.copy(expectedSha256 = normalized)
+        publish(true)
+    }
+
     @Synchronized fun phase(id: String, status: TransferStatus) {
         require(!status.terminal)
         val item = records[id]?.takeUnless { it.status.terminal || it.status == TransferStatus.CANCEL_REQUESTED } ?: return
@@ -125,15 +173,57 @@ open class TransferTracker(private val now: () -> Long = System::currentTimeMill
     }
 
     @Synchronized fun finish(id: String, status: TransferStatus) {
+        finish(id, status, responseStatus = null, actualBytes = null, actualSha256 = null)
+    }
+
+    @Synchronized fun finish(
+        id: String,
+        status: TransferStatus,
+        responseStatus: Int?,
+        actualBytes: Long?,
+        actualSha256: String?
+    ) {
         require(status.terminal)
         val item = records[id]?.takeUnless { it.status.terminal } ?: return
-        records[id] = item.copy(status = status, speedBps = 0, lastUpdateMs = now(), canCancel = false,
-            bytesTransferred = if (status == TransferStatus.COMPLETED && item.totalBytes >= 0) item.totalBytes else item.bytesTransferred)
+        val observedBytes = actualBytes ?: item.bytesTransferred
+        val observedHash = actualSha256?.lowercase() ?: item.actualSha256
+        val validation = if (status == TransferStatus.COMPLETED) TransferIntegrity.validate(
+            expectedBytes = item.totalBytes,
+            actualBytes = observedBytes,
+            expectedHash = item.expectedSha256,
+            actualHash = observedHash,
+            responseStatus = responseStatus
+        ) else null
+        val finalStatus = when {
+            validation == null -> status
+            validation == "HTTP_STATUS_REJECTED" -> TransferStatus.FAILED
+            else -> TransferStatus.FAILED
+        }
+        records[id] = item.copy(status = finalStatus, speedBps = 0, lastUpdateMs = now(), canCancel = false,
+            bytesTransferred = observedBytes, actualSha256 = observedHash, responseStatus = responseStatus)
         cancellation.remove(id)
         publish(true)
     }
     fun completeTransfer(transferId: String, isSuccess: Boolean = true) =
-        finish(transferId, if (isSuccess) TransferStatus.COMPLETED else TransferStatus.FAILED)
+        finish(transferId, if (isSuccess) TransferStatus.COMPLETED else TransferStatus.FAILED,
+            responseStatus = if (isSuccess) 200 else null, actualBytes = null, actualSha256 = null)
+
+    fun completeTransferVerified(
+        transferId: String,
+        responseStatus: Int,
+        actualBytes: Long,
+        actualSha256: String?,
+        expectedSha256: String? = null
+    ) {
+        synchronized(this) {
+            val item = records[transferId]?.takeUnless { it.status.terminal } ?: return
+            if (expectedSha256 != null && item.expectedSha256 == null) {
+                records[transferId] = item.copy(expectedSha256 = expectedSha256.lowercase())
+            }
+        }
+        finish(transferId, if (responseStatus in 200..299) TransferStatus.COMPLETED else TransferStatus.FAILED,
+            responseStatus, actualBytes, actualSha256)
+    }
     fun cancelTransfer(id: String) = finish(id, TransferStatus.CANCELLED)
 
     /** A resumed transport keeps its byte count but replaces the job which cancellation targets. */

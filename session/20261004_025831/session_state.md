@@ -1,5 +1,11 @@
 # Session State
 
+## Latest 2026-10-24 — Phase 3 implementation checkpoint
+
+Phase 3 implementation continued within S06/S07/S08/S12 boundaries. Browser transfer records are now scoped to the authenticated origin/node/session and shared by the V2 dock and Transfers page. Upload records begin at versioned host acceptance, expose verified final-file proof fields, and distinguish rejection, cancellation, connection-loss ambiguity and paused/disconnected cleanup. Downloads validate response status, listing/declared lengths and SHA-256 metadata before browser publication. Native remote/WebRTC, tracked HTTP downloads and legacy notification adapters now feed verified byte/hash/status evidence into the shared tracker; raw 2xx responses without final-file proof remain `NEEDS_REVIEW`, and native completed downloads are published only after tracker verification.
+
+Evidence: UI typecheck, test typecheck and embedded packaging pass; full browser **227/227**, focused Phase 3 transfer **14/14**, relay test/build and `git diff --check` pass. Root `npm test` was run but failed at the Android Gradle gate because the container lacks the host SDK path recorded in `local.properties` (`/Users/prathampandey/Library/Android/sdk`). No app JVM, Android-test compilation, device, deployed-network or production approval evidence is claimed. `relay/relay-data/` remains untracked local runtime data.
+
 ## Latest 2026-10-20T11:43:14+0530 — exact package rebuilt; Android target disconnected
 
 The current Phase 2 web assets and native notification-ordering hypothesis were rebuilt into exact debug/test/release/AAB/JAR artifacts. Focused Phase 2/controller/UI browser checks remain **58/58 PASS**; app/relay JVM, lint, artifact verification and whitespace checks pass. The debug APK SHA-256 is `d949f159e2d4746d31f50a34d9d5056e9471920d6b208ee8b2b8f5ae34546807` and the Android-test APK SHA-256 is `853422968ca89b48adad16ad03c2b03c45efb013adae015d61592333ad2d8162`.

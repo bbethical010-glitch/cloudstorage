@@ -12,6 +12,7 @@ import kotlinx.coroutines.ensureActive
 import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.security.MessageDigest
 import java.util.UUID
 
 /** Tracks the local HTTP delivery stage. It does not assert that a remote browser saved the file. */
@@ -20,18 +21,21 @@ suspend fun ApplicationCall.respondTrackedDownload(
     contentLength: Long? = null, producer: suspend OutputStream.() -> Unit
 ) {
     val expected = contentLength ?: response.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: -1L
+    val expectedHash = TransferIntegrity.expectedHash(response.headers.entries().associate { it.key to it.value })
     val filename = response.headers[HttpHeaders.ContentDisposition]?.substringAfter("filename=", "")?.trim('"')?.takeIf { it.isNotBlank() }
         ?: request.queryParameters["file"] ?: "Download stream"
     respondOutputStream(contentType, status, contentLength) {
         val id = "http:${UUID.randomUUID()}"
         val job = currentCoroutineContext()[Job]
         TransferManager.startTransfer(id, filename, expected, true, TransferSource.HOST_API,
-            cancel = { job?.cancel(CancellationException("Local cancellation requested")) })
+            cancel = { job?.cancel(CancellationException("Local cancellation requested")) },
+            expectedSha256 = expectedHash)
         var count = 0L
+        val digest = MessageDigest.getInstance("SHA-256")
         val counted = object : FilterOutputStream(this) {
             override fun write(bytes: ByteArray, offset: Int, length: Int) {
                 job?.ensureActive()
-                out.write(bytes, offset, length); count += length
+                out.write(bytes, offset, length); digest.update(bytes, offset, length); count += length
                 if (expected >= 0 && count > expected) throw IOException("Download length mismatch")
                 TransferManager.updateProgress(id, count)
             }
@@ -43,8 +47,10 @@ suspend fun ApplicationCall.respondTrackedDownload(
             producer(counted)
             job?.ensureActive()
             counted.flush()
-            if (expected >= 0 && count != expected) throw IOException("Download length mismatch")
-            TransferManager.completeTransfer(id)
+            val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+            val validation = TransferIntegrity.validate(expected, count, expectedHash, actualHash, status?.value ?: 200)
+            if (validation != null) throw IOException("Download validation failed: $validation")
+            TransferManager.completeTransferVerified(id, status?.value ?: 200, count, actualHash, expectedHash)
         } catch (cancelled: CancellationException) {
             val requested = TransferManager.snapshot.value.items.singleOrNull { it.id == id }?.status == TransferStatus.CANCEL_REQUESTED
             TransferManager.finish(id, if (requested) TransferStatus.CANCELLED else TransferStatus.INTERRUPTED)

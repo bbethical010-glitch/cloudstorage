@@ -2223,7 +2223,7 @@ class ServerService : Service() {
                                 var bytesReceived = 0L
                                 val startTime = System.currentTimeMillis()
                                 
-                                val contentLength = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: 0L
+                                 val contentLength = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: -1L
                                 uploadNotificationManager?.onUploadStarted(batchId, archiveName, contentLength)
 
                                 withContext(Dispatchers.IO) {
@@ -2293,7 +2293,7 @@ class ServerService : Service() {
                                 scope.launch(Dispatchers.IO) {
                                     try {
                                         extractTarToSaf(tempFile, targetDir, archiveBinding.target, archiveAllowed)
-                                        uploadNotificationManager?.onUploadComplete(batchId)
+                                         uploadNotificationManager?.onUploadComplete(batchId, bytesReceived)
                                         extractionEvents.emit(ExtractionEvent(batchId, true))
 
                                         // Emit activity event for the upload
@@ -2404,7 +2404,7 @@ class ServerService : Service() {
                                     scope.launch(Dispatchers.IO) {
                                         try {
                                             extractTarToSaf(tempFile, targetDir, archiveBinding.target, archiveAllowed)
-                                            uploadNotificationManager?.onUploadComplete(batchId)
+                                             uploadNotificationManager?.onUploadComplete(batchId, chunks.sumOf { it.size.toLong() })
                                         } catch (e: Exception) {
                                             Log.e("ArchiveUpload", "Background chunk extraction failed", e)
                                         } finally {
@@ -2618,7 +2618,7 @@ class ServerService : Service() {
                                 }
 
                                 if (chunkIndex == totalChunks - 1) {
-                                    uploadNotificationManager?.onUploadComplete(transferId)
+                                     uploadNotificationManager?.onUploadComplete(transferId, totalSize)
                                 } else {
                                     val currentBytes = (chunkIndex.toLong() + 1) * chunkSize
                                     uploadNotificationManager?.onProgressUpdate(transferId, minOf(currentBytes, totalSize))

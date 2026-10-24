@@ -1,5 +1,12 @@
 # Timeline
 
+## 2026-10-24 — Phase 3 transfer implementation and browser evidence
+
+- Continued Phase 3 implementation across the active V2 browser and native transfer contracts without changing master step status or claiming device acceptance.
+- Browser transfer records are now scoped to origin/node/session and shared by the V2 dock and Transfers page. Upload records start after versioned host acceptance, expose final proof metadata, enforce lifecycle transitions and explicit cancellation/ambiguous/paused outcomes. Download reads validate status, expected/listing length and SHA-256 metadata before exposing bytes.
+- Native remote/WebRTC/download/upload and legacy notification producers now pass actual bytes/hash/status into the shared `TransferTracker`; unverified raw 2xx publication is `NEEDS_REVIEW`, and completed native downloads are only surfaced after integrity verification. Added transfer lifecycle/integrity JVM assertions and browser coverage for success, rejection, connection loss, cancellation, length/hash failure and stale terminal updates.
+- UI typecheck, test typecheck, embedded build, focused browser **14/14**, full browser **227/227**, relay test/build and `git diff --check` pass. Required root `npm test` was run but stops at the Android Gradle gate because the container lacks the API-35 SDK at `/Users/prathampandey/Library/Android/sdk`; no app/device/production acceptance is claimed. `relay/relay-data/` remains untracked local runtime data.
+
 ## 2026-10-20T11:43:14+0530 — exact Phase 2 package rebuilt; target unavailable
 
 - Rebuilt current Phase 2 embedded assets and forced current debug/test/release/AAB/JAR artifacts after adding the focused group-summary ordering hypothesis to `UploadNotificationManager.kt`.

@@ -1,5 +1,13 @@
 # Handoff
 
+## Current 2026-10-24 — Phase 3 implementation expanded; Android gate unavailable
+
+Phase 3 implementation was continued across the active V2 browser and native transfer paths without claiming production or device completion. The browser now has a scoped authoritative transfer store shared by the dock and Transfers page, real accepted-request lifecycle transitions, cancellation/connection-loss ambiguity handling, expected length/hash validation and verified upload proof metadata. Native remote/WebRTC and legacy notification producers now pass verified byte/hash/status evidence into the shared tracker; raw successful responses without final-file proof remain `NEEDS_REVIEW`, and completed downloads are published only after integrity verification. Added focused browser coverage for successful transfer, rejection, connection loss, cancellation, length/hash failure and stale terminal lifecycle updates.
+
+Checks: UI typecheck, test typecheck, embedded build and full browser suite **227/227 PASS**; focused transfer suite **14/14 PASS**; relay test/build PASS; `git diff --check` PASS. The required root `npm test` command also ran and reached the Gradle gate, which failed before app compilation because this container has no Android SDK at the host-specific `local.properties` path `/Users/prathampandey/Library/Android/sdk`. No Android JVM, instrumentation, device, deployed-network or production-approval result is claimed. `relay/relay-data/` is local untracked runtime data and must not be committed.
+
+Next: provide a valid API-35 Android SDK path or run the app Gradle checks on the configured development host; then rerun app unit tests/Android-test compilation, inspect any Kotlin errors from the new proof callbacks, rebuild exact embedded APK/AAB/JAR artifacts, and execute the deferred device/browser transport matrix. Keep S06/S07/S08/S12 DEFERRED_TESTS/ACTIVE until those gates pass.
+
 ## Current 2026-10-20T11:43:14+0530 — package ready; target reconnection required
 
 Phase 2 web lifecycle remains locally verified at **58/58** with installed Chrome. Current debug/test/release/AAB/JAR artifacts were forcibly rebuilt after the focused notification-ordering change; artifact verification, app/relay tests, lint and whitespace checks pass. The current debug APK is `d949f159e2d4746d31f50a34d9d5056e9471920d6b208ee8b2b8f5ae34546807`; the Android-test APK is `853422968ca89b48adad16ad03c2b03c45efb013adae015d61592333ad2d8162`.

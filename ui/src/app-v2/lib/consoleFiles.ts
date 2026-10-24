@@ -1,6 +1,7 @@
 import type { FileNode } from '../../app/components/web/console/types';
 import { canonicalPath, childPath } from '../../app/lib/offline/OfflineContext';
 import { decryptFilename, getVaultKey } from '../../app/lib/crypto';
+import { sha256 } from '@noble/hashes/sha2.js';
 
 type Request = (path: string, init?: RequestInit) => Promise<Response>;
 
@@ -45,11 +46,39 @@ export async function listConsoleFiles(path: string, request: Request): Promise<
 }
 
 /** Bounded HTTP download: a denial/truncated body never becomes an attachment. */
-export async function readConsoleDownload(response: Response, onProgress: (bytes: number) => void): Promise<Blob> {
+export interface DownloadReadOptions {
+  signal?: AbortSignal;
+  expectedSha256?: string;
+  expectedBytes?: number;
+  onVerifying?: () => void;
+  onVerified?: (actualSha256: string, bytes: number) => void;
+}
+
+function expectedHashFromHeaders(response: Response): string | undefined {
+  const direct = response.headers.get('X-Content-Sha256') || response.headers.get('X-File-Sha256');
+  if (direct) return direct.toLowerCase();
+  const digest = response.headers.get('Digest')?.match(/(?:^|,)\s*sha-256=([^,\s]+)/i)?.[1];
+  if (!digest) return undefined;
+  try {
+    return [...new Uint8Array(atob(digest).split('').map(char => char.charCodeAt(0)))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  } catch { throw new Error('Download hash metadata was invalid. No file was saved.'); }
+}
+
+export async function readConsoleDownload(response: Response, onProgress: (bytes: number) => void, options: DownloadReadOptions = {}): Promise<Blob> {
+  options.signal?.throwIfAborted();
   if (!response.ok) throw new Error(`Download failed (HTTP ${response.status}). No file was saved.`);
   const maxBytes = 64 * 1024 * 1024;
   const length = response.headers.get('Content-Length');
-  const expected = length === null ? undefined : Number(length);
+  const declared = length === null ? undefined : Number(length);
+  const expected = declared ?? options.expectedBytes;
+  if (options.expectedBytes !== undefined && (!Number.isSafeInteger(options.expectedBytes) || options.expectedBytes < 0 || options.expectedBytes > maxBytes)) {
+    await response.body?.cancel();
+    throw new Error('The file declares an unsupported size. No file was saved.');
+  }
+  if (declared !== undefined && options.expectedBytes !== undefined && declared !== options.expectedBytes) {
+    await response.body?.cancel();
+    throw new Error('Download failed: response length does not match the file listing. No file was saved.');
+  }
   if (expected !== undefined && (!Number.isSafeInteger(expected) || expected < 0 || expected > maxBytes)) {
     await response.body?.cancel();
     throw new Error('This browser download is limited to 64 MiB. No file was saved.');
@@ -58,16 +87,24 @@ export async function readConsoleDownload(response: Response, onProgress: (bytes
   if (!reader) throw new Error('Download body unavailable. No file was saved.');
   const chunks: ArrayBuffer[] = [];
   let received = 0;
+  const digest = sha256.create();
+  const expectedHash = options.expectedSha256?.toLowerCase() || expectedHashFromHeaders(response);
   try {
     for (;;) {
+      options.signal?.throwIfAborted();
       const { done, value } = await reader.read();
       if (done) break;
       received += value.byteLength;
       if (received > maxBytes || (expected !== undefined && received > expected)) throw new Error('Download exceeded its declared size or the 64 MiB browser limit.');
+      digest.update(value);
       chunks.push(value.slice().buffer);
       onProgress(received);
     }
     if (expected !== undefined && received !== expected) throw new Error('Download was incomplete. No file was saved.');
+    options.onVerifying?.();
+    const actualHash = [...digest.digest()].map(byte => byte.toString(16).padStart(2, '0')).join('');
+    if (expectedHash !== undefined && (!/^[a-f0-9]{64}$/.test(expectedHash) || actualHash !== expectedHash)) throw new Error('Download hash verification failed. No file was saved.');
+    options.onVerified?.(actualHash, received);
     return new Blob(chunks, { type: response.headers.get('Content-Type') || 'application/octet-stream' });
   } catch (error) {
     await reader.cancel().catch(() => {});

@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.cancel
+import java.security.MessageDigest
 
 private const val MSG_TYPE_DATA = 0
 private const val MSG_TYPE_START = 1
@@ -70,6 +71,8 @@ class StreamingUploadProxySession(
     private var bytesReceived = 0L
     private var state = UploadState.RECEIVING
     private var nextExpectedSeq = 0L
+    private val digest = MessageDigest.getInstance("SHA-256")
+    private val expectedHash = TransferIntegrity.expectedHash(headers)
     private var fileOutput = java.io.FileOutputStream(tempFile)
 
     init {
@@ -124,6 +127,7 @@ class StreamingUploadProxySession(
                 return
             }
             fileOutput.write(chunk)
+            digest.update(chunk)
             bytesReceived += chunk.size
             onProgress(bytesReceived)
         } catch (e: Exception) {
@@ -133,6 +137,17 @@ class StreamingUploadProxySession(
     }
 
     fun finish() {
+        synchronized(writeLock) {
+            if (contentLength >= 0 && bytesReceived != contentLength) {
+                fail("UPLOAD_LENGTH_MISMATCH")
+                return
+            }
+            val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+            if (expectedHash != null && actualHash != expectedHash) {
+                fail("UPLOAD_HASH_MISMATCH")
+                return
+            }
+        }
         log("INFO", "All chunks received ($bytesReceived bytes). Starting extraction...")
         state = UploadState.FINALIZING
         try {
@@ -178,7 +193,10 @@ class StreamingUploadProxySession(
                     val responseBody = readBoundedResponse(statement.bodyAsChannel())
                     val responseText = String(responseBody, Charsets.UTF_8)
 
-                    if (responseText.contains("\"status\":\"extracting\"")) {
+                    if (statement.status.value !in 200..299) {
+                        synchronized(writeLock) { state = UploadState.FAILED }
+                        onResponse(statement.status.value, responseHeaders, responseBody)
+                    } else if (responseText.contains("\"status\":\"extracting\"")) {
                         log("INFO", "Server acknowledged receipt, extraction starting in background...")
                         synchronized(writeLock) {
                             state = UploadState.EXTRACTING
@@ -206,12 +224,11 @@ class StreamingUploadProxySession(
                                 }
                             }
                         }
- else {
-                            // Fallback if batchId is missing - complete immediately
-                            log("WARN", "Missing batchId in extraction response, completing immediately")
-                            synchronized(writeLock) { state = UploadState.COMPLETE }
-                            onResponse(statement.status.value, responseHeaders, responseBody)
-                            onSignal?.invoke(MSG_TYPE_ACK, responseBody)
+                        } else {
+                            // A background extraction response without an
+                            // identity cannot be reconciled after a disconnect.
+                            // Do not report it as a completed upload.
+                            fail("UPLOAD_COMPLETION_UNCONFIRMED")
                         }
                     } else {
                         synchronized(writeLock) {

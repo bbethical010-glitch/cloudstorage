@@ -29,13 +29,15 @@ import { useConsoleSession } from '../lib/useConsoleSession';
 import { createShare, type CreateShareParams } from '../lib/shareApi';
 import { listConsoleFiles, readConsoleDownload } from '../lib/consoleFiles';
 import { uploadManager } from '../../app/lib/upload/UploadManager';
+import { UploadAmbiguousError, UploadCancelledError } from '../../app/lib/upload/UploadManager';
 import { canonicalPath } from '../../app/lib/offline/OfflineContext';
+import { tokenDigest } from '../../app/lib/offline/OfflineContext';
 import { decryptVaultFile, getVaultKey } from '../../app/lib/crypto';
 import { captureOfflineContext, cachedOfflineContext } from '../../app/lib/offline/OfflineContext';
 import { getAllActions, enqueue, reviewAction, approveReviewedAction, replayAll, type QueuedAction } from '../../app/components/web/console/ActionQueue';
 import { storageMessage } from '../../app/lib/offline/BrowserStore';
 import type { FileNode } from '../../app/components/web/console/types';
-import type { TransferItem } from '../../app/screens/TransfersScreen';
+import { transferStore, useTransferRecords, type TransferScope } from '../lib/transferStore';
 
 type V2ConnectionStatus = 'direct' | 'relay' | 'connecting' | 'offline' | 'failed' | 'unknown';
 
@@ -88,6 +90,18 @@ export const WebConsoleV2: React.FC = () => {
   const listingVersion = useRef(0);
   const requestedPath = useRef('/');
   const transferControllers = useRef(new Map<string, AbortController>());
+  const transferReasons = useRef(new Map<string, 'cancelled' | 'paused'>());
+  const transferSessionId = useMemo(() => crypto.randomUUID(), [session?.token, session?.nodeId]);
+  const transfers = useTransferRecords();
+  const transferSessionScope = useMemo(() => session ? {
+    origin: window.location.origin,
+    nodeId: session.nodeId,
+    sessionId: transferSessionId,
+  } : null, [session, transferSessionId]);
+
+  useEffect(() => {
+    transferStore.setScope(transferSessionScope);
+  }, [transferSessionScope]);
 
   useEffect(() => {
     // A transport result belongs to the authenticated node/session that issued
@@ -172,15 +186,24 @@ export const WebConsoleV2: React.FC = () => {
   const [shareTarget, setShareTarget] = useState<FileNode | null>(null);
   const [isNewFolderOpen, setIsNewFolderOpen] = useState<boolean>(false);
 
-  // Transfers
-  const [transfers, setTransfers] = useState<TransferItem[]>([]);
-
   const canUpload = !!session?.permissions.includes('UPLOAD');
 
   const getHeaders = useCallback((): Record<string, string> => {
     if (!session || sessionStorage.getItem('node_session_token') !== session.token) throw new Error('Sign in to this host again.');
     return { Authorization: `Bearer ${session.token}`, 'X-Node-Id': session.nodeId };
   }, [session]);
+
+  const pauseInFlightTransfers = useCallback((message: string) => {
+    for (const [id, controller] of transferControllers.current) {
+      transferReasons.current.set(id, 'paused');
+      transferStore.update(id, { status: 'paused', error: message });
+      controller.abort(new DOMException(message, 'AbortError'));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (connectionStatus === 'offline') pauseInFlightTransfers('Host connection lost. Transfer paused; inspect before retrying.');
+  }, [connectionStatus, pauseInFlightTransfers]);
 
   useEffect(() => {
     setUsernameInput('');
@@ -280,7 +303,6 @@ export const WebConsoleV2: React.FC = () => {
     setMoveTargets([]);
     setShareTarget(null);
     setIsNewFolderOpen(false);
-    setTransfers([]);
     setQueuedActions([]);
     setQueueError(null);
     setCurrentPath('/');
@@ -290,6 +312,7 @@ export const WebConsoleV2: React.FC = () => {
       listingVersion.current++;
       transferControllers.current.forEach(controller => controller.abort());
       transferControllers.current.clear();
+      transferReasons.current.clear();
     };
   }, [isAuthenticated, loadFiles]);
 
@@ -340,39 +363,60 @@ export const WebConsoleV2: React.FC = () => {
       const transferId = crypto.randomUUID();
       const controller = new AbortController();
       transferControllers.current.set(transferId, controller);
-      const newTransfer: TransferItem = {
-        id: transferId,
-        name: file.name,
-        direction: 'upload',
-        progress: 0,
-        bytesTransferred: 0,
-        totalBytes: file.size,
-        status: 'active',
-        timestamp: Date.now(),
-      };
-
-      setTransfers((prev) => [newTransfer, ...prev]);
 
       const fail = (error: Error) => {
         if (activeSession.current !== session) return;
         setOperationError(error.message || 'Upload failed; inspect the destination before retrying.');
-        setTransfers(prev => prev.map(t => t.id === transferId ? { ...t, status: 'failed' } : t));
+        const reason = transferReasons.current.get(transferId);
+        if (error instanceof UploadAmbiguousError || (error as { ambiguous?: boolean }).ambiguous) {
+          transferStore.update(transferId, { status: 'ambiguous', error: error.message });
+        } else if (error instanceof UploadCancelledError) {
+          transferStore.update(transferId, { status: 'cancelled', error: error.message });
+        } else if (reason === 'paused') {
+          transferStore.update(transferId, { status: 'paused', error: error.message });
+        } else {
+          transferStore.update(transferId, { status: 'failed', error: error.message });
+        }
       };
       try {
         await uploadManager.enqueue([file], currentPath, session.token, window.location.origin, {
-          onProgress: (sent, total) => setTransfers(prev => prev.map(t => t.id === transferId
-            ? { ...t, bytesTransferred: sent, progress: total ? Math.min(99, Math.floor(sent * 100 / total)) : 0 } : t)),
+          signal: controller.signal,
+          onAccepted: acceptance => {
+            const scope: TransferScope = {
+              ...transferSessionScope!,
+              sourcePath: acceptance.sourcePath,
+              destinationPath: acceptance.destinationPath,
+              storageId: acceptance.storageId,
+              sessionHash: acceptance.sessionHash,
+            };
+            transferStore.create({ id: transferId, name: file.name, direction: 'upload', progress: 0, bytesTransferred: 0,
+              totalBytes: acceptance.totalBytes, status: 'starting', timestamp: Date.now(), updatedAt: Date.now(), scope });
+          },
+          onProgress: (sent, total, status) => {
+            const mapped = status === 'uploading' ? 'active' : status === 'finalizing' || status === 'extracting' || status === 'success' ? 'verifying'
+              : status === 'cancelled' ? 'cancelled' : status === 'ambiguous' ? 'ambiguous' : undefined;
+            if (mapped) transferStore.update(transferId, { status: mapped, bytesTransferred: sent, totalBytes: total || undefined,
+              progress: total ? Math.min(mapped === 'verifying' ? 99 : 100, Math.floor(sent * 100 / total)) : 0 });
+          },
           onComplete: result => {
             if (activeSession.current !== session) return;
-            if (!result.success || controller.signal.aborted) { fail(new Error('Upload publication was not confirmed. Inspect the host before retrying.')); return; }
-            setTransfers(prev => prev.map(t => t.id === transferId
-              ? { ...t, progress: 100, bytesTransferred: file.size, status: 'completed' } : t));
+            if (!result.success || controller.signal.aborted) { fail(new UploadAmbiguousError('Upload publication was not confirmed. Inspect the host before retrying.')); return; }
+            transferStore.update(transferId, {
+              progress: 100,
+              bytesTransferred: result.bytesWritten ?? file.size,
+              totalBytes: result.bytesWritten ?? file.size,
+              actualHash: result.sha256,
+              status: 'completed',
+            });
             void loadFiles(currentPath);
           },
           onError: fail,
         }, getHeaders(), (path, init) => request(path, { ...init, signal: controller.signal }));
       } catch (error) { fail(error instanceof Error ? error : new Error('Upload failed.')); }
-      finally { transferControllers.current.delete(transferId); }
+      finally {
+        transferControllers.current.delete(transferId);
+        transferReasons.current.delete(transferId);
+      }
     }
   };
 
@@ -419,26 +463,31 @@ export const WebConsoleV2: React.FC = () => {
     const transferId = crypto.randomUUID();
     const controller = new AbortController();
     transferControllers.current.set(transferId, controller);
-    setTransfers((prev) => [
-      {
-        id: transferId,
-        name: item.name,
-        direction: 'download',
-        progress: 0,
-        status: 'active',
-        timestamp: Date.now(),
-      },
-      ...prev,
-    ]);
 
     try {
+      if (!session || !transferSessionScope) throw new Error('Session or host changed. Download was not started.');
       const isVault = canonicalPath(item.path).split('/').includes('SecureVault');
       const key = isVault ? await getVaultKey() : null;
       if (isVault && (!key || item.isDirectory)) throw new Error('Encrypted vault download unavailable: unlock the vault and select an individual file.');
       const endpoint = item.isDirectory ? '/api/download-zip' : '/api/file-content';
+      const sessionHash = await tokenDigest(session.token);
       const response = await request(`${endpoint}?path=${encodeURIComponent(item.path)}`, { signal: controller.signal });
-      const received = await readConsoleDownload(response, bytes => setTransfers(prev => prev.map(t => t.id === transferId
-        ? { ...t, bytesTransferred: bytes, progress: item.size ? Math.min(99, Math.floor(bytes * 100 / item.size)) : 0 } : t)));
+      if (!response.ok) throw new Error(`Download failed (HTTP ${response.status}). No file was saved.`);
+      const contentLength = response.headers.get('Content-Length');
+      const totalBytes = contentLength && /^\d+$/.test(contentLength) ? Number(contentLength) : item.size;
+      const scope: TransferScope = { ...transferSessionScope, sourcePath: item.path, destinationPath: item.isDirectory ? `${item.name}.zip` : item.name, sessionHash };
+      transferStore.create({ id: transferId, name: item.name, direction: 'download', progress: 0, bytesTransferred: 0,
+        totalBytes, status: 'starting', timestamp: Date.now(), updatedAt: Date.now(), scope, expectedHash: item.sha256 });
+      transferStore.update(transferId, { status: 'active' });
+      const received = await readConsoleDownload(response, bytes => {
+        transferStore.update(transferId, { bytesTransferred: bytes, totalBytes, progress: totalBytes ? Math.min(99, Math.floor(bytes * 100 / totalBytes)) : 0, status: 'active' });
+      }, {
+        signal: controller.signal,
+        expectedSha256: item.sha256,
+        expectedBytes: item.isDirectory ? undefined : item.size,
+        onVerifying: () => transferStore.update(transferId, { status: 'verifying' }),
+        onVerified: (actualHash, bytes) => transferStore.update(transferId, { actualHash, bytesTransferred: bytes, totalBytes: bytes }),
+      });
       const blob = key ? await decryptVaultFile(key, received) : received;
       controller.signal.throwIfAborted();
       const url = URL.createObjectURL(blob);
@@ -449,12 +498,16 @@ export const WebConsoleV2: React.FC = () => {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      setTransfers(prev => prev.map(t => t.id === transferId
-        ? { ...t, progress: 100, bytesTransferred: blob.size, totalBytes: blob.size, status: 'completed' } : t));
+      transferStore.update(transferId, { progress: 100, bytesTransferred: blob.size, totalBytes: blob.size, status: 'completed' });
     } catch (error) {
       setOperationError(error instanceof Error ? error.message : 'Download failed. No file was saved.');
-      setTransfers(prev => prev.map(t => t.id === transferId ? { ...t, status: 'failed' } : t));
-    } finally { transferControllers.current.delete(transferId); }
+      const reason = transferReasons.current.get(transferId);
+      transferStore.update(transferId, { status: reason === 'cancelled' ? 'cancelled' : reason === 'paused' ? 'paused' : 'failed',
+        error: error instanceof Error ? error.message : 'Download failed. No file was saved.' });
+    } finally {
+      transferControllers.current.delete(transferId);
+      transferReasons.current.delete(transferId);
+    }
   };
 
   // Create Share Link
@@ -655,12 +708,14 @@ export const WebConsoleV2: React.FC = () => {
             <TransfersActivityPageV2
               transfers={transfers}
               onUploadFiles={handleUploadFiles}
+              canUpload={canUpload}
               onCancelTransfer={(id) => {
-                transferControllers.current.get(id)?.abort();
-                setOperationError('Transfer stopped locally. Any host-side publication or partial data must be inspected before retrying.');
-                setTransfers(prev => prev.map(t => t.id === id ? { ...t, status: 'failed' } : t));
+                transferReasons.current.set(id, 'cancelled');
+                transferStore.update(id, { status: 'cancelling', error: 'Transfer cancellation requested; waiting for host acknowledgement.' });
+                transferControllers.current.get(id)?.abort(new DOMException('Transfer cancelled by the user.', 'AbortError'));
+                setOperationError('Transfer cancellation requested. The host will confirm staged-data cleanup when supported.');
               }}
-              onClearHistory={() => setTransfers((prev) => prev.filter((t) => t.status === 'active'))}
+              onClearHistory={() => transferStore.clearHistory()}
               freeSpace={freeSpaceText}
             />
           ) : currentTab === 'device-settings' ? (

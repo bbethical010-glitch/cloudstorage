@@ -5,7 +5,7 @@ const fixture = '/tests/relay-auth/fixture.html';
 const token = 'synthetic';
 const digest = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
 
-async function host(page: Page, options: { wrongProof?: boolean; verifying?: boolean; lostComplete?: boolean; wrongAck?: boolean; wrongInit?: boolean } = {}) {
+async function host(page: Page, options: { wrongProof?: boolean; verifying?: boolean; lostComplete?: boolean; connectionLost?: boolean; wrongAck?: boolean; wrongInit?: boolean } = {}) {
   const requests: string[] = [];
   const sessions = new Map<string, any>();
   await page.route(url => url.pathname.startsWith('/api/'), async route => {
@@ -20,6 +20,7 @@ async function host(page: Page, options: { wrongProof?: boolean; verifying?: boo
     }
     const row = sessions.get(url.pathname.split('/')[4]);
     if (!row) return route.fulfill({ status: 404 });
+    if (request.method() === 'DELETE') return route.fulfill({ json: { success: true } });
     if (url.pathname.endsWith('/chunk')) {
       const index = Number(url.searchParams.get('chunkIndex')); const bytes = request.postDataBuffer() ?? Buffer.alloc(0);
       expect(request.headers()['x-chunk-sha256']).toBe(digest(bytes));
@@ -27,6 +28,7 @@ async function host(page: Page, options: { wrongProof?: boolean; verifying?: boo
       return route.fulfill({ json: { ...row, chunkIndex: options.wrongAck ? index + 1 : index } });
     }
     if (url.pathname.endsWith('/complete')) {
+      if (options.connectionLost) return route.abort('connectionreset');
       if (options.lostComplete) return route.fulfill({ status: 500, body: 'Publication outcome unknown' });
       row.state = options.verifying ? 'VERIFYING' : 'COMPLETED'; row.bytesWritten = row.totalSize;
       return route.fulfill({ json: { ...row, sha256: options.wrongProof ? '0'.repeat(64) : row.sha256 } });
@@ -71,6 +73,86 @@ test('ambiguous publication failure cannot trigger automatic destructive resend'
   expect((await upload(page)).completed).toBe(false);
   expect(requests.filter(path => path.endsWith('/init'))).toHaveLength(1);
   expect(requests.filter(path => path.endsWith('/complete'))).toHaveLength(1);
+});
+
+test('connection loss during publication is recorded as ambiguous and is never retried', async ({ page }) => {
+  const requests = await host(page, { connectionLost: true });
+  await page.goto(fixture);
+  const result = await page.evaluate(async () => {
+    const { uploadManager } = await import('/src/app/lib/upload/UploadManager.ts');
+    let error = '';
+    const statuses: string[] = [];
+    await uploadManager.enqueue([new File(['connection loss'], 'lost.txt')], 'Common', 'synthetic', location.origin, {
+      onError: value => { error = value.message; },
+      onProgress: (_sent, _total, status) => statuses.push(status),
+    }, { 'X-Node-Id': 'SYNTHETIC' });
+    return { error, statuses };
+  });
+  expect(result.error).toMatch(/unknown|unconfirmed|inspect/i);
+  expect(result.statuses).toContain('ambiguous');
+  expect(requests.filter(path => path.endsWith('/init'))).toHaveLength(1);
+  expect(requests.filter(path => path.endsWith('/complete'))).toHaveLength(1);
+});
+
+test('accepted upload cancellation confirms cleanup and remains cancelled', async ({ page }) => {
+  const requests = await host(page);
+  await page.goto(fixture);
+  const result = await page.evaluate(async () => {
+    const { uploadManager } = await import('/src/app/lib/upload/UploadManager.ts');
+    const controller = new AbortController();
+    let error = '';
+    const statuses: string[] = [];
+    await uploadManager.enqueue([new File(['cancel me'], 'cancel.txt')], 'Common', 'synthetic', location.origin, {
+      signal: controller.signal,
+      onProgress: (_sent, _total, status) => {
+        statuses.push(status);
+        if (status === 'uploading') controller.abort();
+      },
+      onError: value => { error = value.message; },
+    }, { 'X-Node-Id': 'SYNTHETIC' });
+    return { error, statuses };
+  });
+  expect(result.error).toMatch(/cancelled|cleanup/i);
+  expect(result.statuses).toContain('cancelled');
+  expect(requests.filter(path => path.endsWith('/complete'))).toHaveLength(0);
+});
+
+test('download rejects a changed declared length or content hash before exposing a file', async ({ page }) => {
+  await page.goto(fixture);
+  const result = await page.evaluate(async () => {
+    const { readConsoleDownload } = await import('/src/app-v2/lib/consoleFiles.ts');
+    const mismatch = new Response(new Blob(['abc']), { status: 200, headers: { 'Content-Length': '4' } });
+    const wrongHash = new Response(new Blob(['abc']), { status: 200, headers: {
+      'Content-Length': '3', 'X-Content-Sha256': '0'.repeat(64),
+    } });
+    const errors: string[] = [];
+    for (const response of [mismatch, wrongHash]) {
+      try { await readConsoleDownload(response, () => {}); errors.push(''); }
+      catch (error) { errors.push(String(error)); }
+    }
+    return errors;
+  });
+  expect(result[0]).toMatch(/incomplete|size/i);
+  expect(result[1]).toMatch(/hash/i);
+});
+
+test('shared transfer store enforces scoped lifecycle and ignores stale terminal updates', async ({ page }) => {
+  await page.goto(fixture);
+  const result = await page.evaluate(async () => {
+    const { transferStore } = await import('/src/app-v2/lib/transferStore.ts');
+    const scope = { origin: location.origin, nodeId: 'SYNTHETIC', sessionId: 'phase3-session' };
+    transferStore.setScope(scope);
+    transferStore.create({ id: 'phase3-transfer', name: 'phase3.bin', direction: 'upload', status: 'starting', progress: 0,
+      bytesTransferred: 0, totalBytes: 10, timestamp: Date.now(), updatedAt: Date.now(), scope });
+    transferStore.update('phase3-transfer', { status: 'active', bytesTransferred: 5, progress: 50 });
+    transferStore.update('phase3-transfer', { status: 'verifying', bytesTransferred: 10, progress: 99 });
+    transferStore.update('phase3-transfer', { status: 'completed', bytesTransferred: 10, progress: 100, actualHash: 'a'.repeat(64) });
+    const staleAccepted = transferStore.update('phase3-transfer', { status: 'failed', error: 'stale' });
+    return { record: transferStore.getSnapshot()[0], staleAccepted };
+  });
+  expect(result.record.status).toBe('completed');
+  expect(result.record.progress).toBe(100);
+  expect(result.staleAccepted).toBe(false);
 });
 
 test('online caller captures the stable v1 upload context before dispatch', async ({ page }) => {

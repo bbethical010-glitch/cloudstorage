@@ -27,7 +27,7 @@ private const val TAG = "RemoteNodeClient"
 interface DownloadListener {
     fun onDownloadStarted(requestId: String, fileName: String, totalBytes: Long)
     fun onDownloadProgress(requestId: String, downloadedBytes: Long)
-    fun onDownloadCompleted(requestId: String, file: File)
+    fun onDownloadCompleted(requestId: String, file: File, expectedSha256: String? = null)
     fun onDownloadFailed(requestId: String, error: String)
 }
 
@@ -75,9 +75,9 @@ class RemoteNodeClient(
     private val requestSendTimes = ConcurrentHashMap<String, Long>()
 
     interface UploadListener {
-        fun onUploadStarted(transferId: String, fileName: String, totalBytes: Long)
+        fun onUploadStarted(transferId: String, fileName: String, totalBytes: Long, expectedSha256: String? = null)
         fun onUploadProgress(transferId: String, uploadedBytes: Long)
-        fun onUploadCompleted(transferId: String)
+        fun onUploadCompleted(transferId: String, actualBytes: Long? = null, actualSha256: String? = null)
         fun onUploadFailed(transferId: String, error: String)
     }
     
@@ -591,7 +591,8 @@ class RemoteNodeClient(
                     is25ByteHeaderMap.remove(id)
                     activeStreams.remove(id)?.close()
                     streamFiles.remove(id)?.let { file ->
-                        downloadListener?.onDownloadCompleted(id, file)
+                        val expectedHash = (msg["sha256"] as? String)?.takeIf { TransferIntegrity.normalizeHash(it) != null }
+                        downloadListener?.onDownloadCompleted(id, file, expectedHash)
                     }
                 }
             }
@@ -830,8 +831,6 @@ class RemoteNodeClient(
         }
         val chunkSize = 64 * 1024L // Keep JSON/Base64 DataChannel requests below Android frame limits.
         val totalChunks = maxOf(1, kotlin.math.ceil(totalSize.toDouble() / chunkSize).toInt())
-        uploadListener?.onUploadStarted(transferId, fileName, totalSize)
-        
         scope.launch {
             try {
                 val contextResponse = requestAwait("/api/uploads/v1/context", "GET", "upload_context")
@@ -865,6 +864,11 @@ class RemoteNodeClient(
                     ?: throw java.io.IOException("Upload initialization was malformed")
                 val uploadId = initBodyMap["uploadId"] as? String
                 if (uploadId == null || !uploadId.matches(Regex("[a-f0-9]{64}")) || initBodyMap["fingerprint"] as? String != fingerprint) throw java.io.IOException("Upload identity was not verified")
+
+                // Do not publish a transfer row while the request is still only
+                // a local file/hash preparation.  The v1 init response is the
+                // first authoritative acceptance of the remote operation.
+                uploadListener?.onUploadStarted(transferId, fileName, totalSize, sourceHash)
 
                 cr.openInputStream(uri)?.use { input ->
                     val buffer = ByteArray(chunkSize.toInt())
@@ -904,7 +908,7 @@ class RemoteNodeClient(
                 val proofBytes = (proof["bytesWritten"] as? Double)?.toLong()
                 if (proof["state"] != "COMPLETED" || proof["fingerprint"] != fingerprint || proof["path"] != canonicalDestination ||
                     proof["sha256"] != sourceHash || proofBytes != totalSize) throw java.io.IOException("Upload final-file proof was invalid")
-                uploadListener?.onUploadCompleted(transferId)
+                uploadListener?.onUploadCompleted(transferId, proofBytes, sourceHash)
             } catch (e: Exception) {
                 if (e is CancellationException) uploadListener?.onUploadFailed(transferId, "Cancelled by user")
                 else {

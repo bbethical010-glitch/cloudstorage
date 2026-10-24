@@ -1,15 +1,16 @@
 import React, { useRef } from 'react';
 import { usePermissions } from '../../../../src/app/hooks/usePermissions';
-import type { TransferItem } from '../../../../src/app/screens/TransfersScreen';
+import { isTransferInFlight, type TransferRecord, transferStatusLabel } from '../../lib/transferStore';
 
 interface TransfersActivityPageV2Props {
-  transfers: TransferItem[];
+  transfers: readonly TransferRecord[];
   onUploadFiles?: (files: FileList | File[]) => void;
   onCancelTransfer?: (id: string) => void;
   onClearHistory?: () => void;
   phoneName?: string;
   activeSpeed?: string;
   freeSpace?: string;
+  canUpload?: boolean;
 }
 
 export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = ({
@@ -20,11 +21,13 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
   phoneName,
   activeSpeed,
   freeSpace,
+  canUpload: canUploadProp,
 }) => {
-  const { canUpload } = usePermissions();
+  const { canUpload: localCanUpload } = usePermissions();
+  const canUpload = canUploadProp ?? localCanUpload;
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const activeTransfers = transfers.filter((t) => t.status === 'active');
+  const activeTransfers = transfers.filter((t) => isTransferInFlight(t.status));
   const completedTransfers = transfers.filter((t) => t.status === 'completed');
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -102,7 +105,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
             </p>
           </div>
           <div className="w-full bg-surface-container-high h-2 border border-primary overflow-hidden">
-            <div className="h-full bg-secondary" style={{ width: activeTransfers.length > 0 ? '50%' : '0%' }} />
+             <div className="h-full bg-secondary" style={{ width: `${activeTransfers.length > 0 ? Math.round(activeTransfers.reduce((sum, item) => sum + item.progress, 0) / activeTransfers.length) : 0}%` }} />
           </div>
         </div>
 
@@ -121,7 +124,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
             </p>
           </div>
           <div className="w-full bg-surface-container-high h-2 border border-primary overflow-hidden">
-            <div className="h-full bg-tertiary" style={{ width: '60%' }} />
+             <div className="h-full bg-tertiary" style={{ width: `${completedTransfers.length > 0 ? 100 : 0}%` }} />
           </div>
         </div>
 
@@ -206,7 +209,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
               Live Pipeline Queue
             </h2>
             <span className="px-2 py-0.5 bg-primary text-on-primary font-headline text-xs font-bold uppercase">
-              {activeTransfers.length} Active
+               {activeTransfers.length} In Flight
             </span>
           </div>
         </div>
@@ -224,7 +227,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
               >
                 <div className="absolute top-0 right-0 bg-primary-container border-l-2 border-b-2 border-primary px-3 py-1 font-headline text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-secondary animate-ping" />
-                  Transmitting
+                   {transferStatusLabel(item.status)}
                 </div>
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-1">
                   <div className="flex items-start gap-3.5">
@@ -240,7 +243,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
                         </span>
                       </div>
                       <div className="text-xs font-body text-on-surface-variant mt-0.5">
-                         {item.speed || 'Speed not measured'} • {item.progress}% progress reported
+                         {item.bytesTransferred.toLocaleString()} bytes reported{item.totalBytes === undefined ? '' : ` / ${item.totalBytes.toLocaleString()}`} • {item.progress}% progress reported
                       </div>
                     </div>
                   </div>
@@ -269,11 +272,11 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
       </div>
 
       {/* Completed Transfers History */}
-      {completedTransfers.length > 0 && (
+      {transfers.some((item) => !isTransferInFlight(item.status)) && (
         <div className="flex flex-col gap-4 pt-4 border-t-2 border-primary">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-headline font-extrabold uppercase tracking-tight text-on-surface">
-              Completed History ({completedTransfers.length})
+               {completedTransfers.length > 0 ? `Completed History (${completedTransfers.length})` : `Transfer History (${transfers.filter((item) => !isTransferInFlight(item.status)).length})`}
             </h2>
             {onClearHistory && (
               <button
@@ -286,15 +289,15 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
           </div>
 
           <div className="border-2 border-primary bg-surface shadow-[3px_3px_0px_#1a1a1a] divide-y divide-primary/20">
-            {completedTransfers.map((item) => (
-              <div key={item.id} className="p-3 flex items-center justify-between text-xs font-headline">
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[18px] text-primary">check_circle</span>
-                  <span className="font-bold uppercase truncate max-w-md">{item.name}</span>
-                </div>
-                <span className="text-on-surface-variant uppercase">
-                  {item.direction === 'upload' ? 'Uploaded' : 'Downloaded'}
-                </span>
+             {transfers.filter((item) => !isTransferInFlight(item.status)).map((item) => (
+               <div key={item.id} className="p-3 flex items-center justify-between text-xs font-headline">
+                 <div className="flex items-center gap-2">
+                   <span className="material-symbols-outlined text-[18px] text-primary">{item.status === 'completed' ? 'check_circle' : item.status === 'ambiguous' ? 'help' : item.status === 'cancelled' ? 'cancel' : 'error'}</span>
+                   <span className="font-bold uppercase truncate max-w-md">{item.name}</span>
+                 </div>
+                 <span className="text-on-surface-variant uppercase">
+                   {transferStatusLabel(item.status)}
+                 </span>
               </div>
             ))}
           </div>

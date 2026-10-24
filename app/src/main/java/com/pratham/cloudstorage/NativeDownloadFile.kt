@@ -33,3 +33,5 @@ fun persistNativeDownload(source: File, directory: File, expectedBytes: Long): F
         return destination
     } catch (failure: Exception) { destination.delete(); throw failure }
 }
+
+fun sha256File(file: File): String = file.inputStream().use { TransferIntegrity.sha256Hex(it).second }

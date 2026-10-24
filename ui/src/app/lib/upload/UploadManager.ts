@@ -3,7 +3,7 @@ import { consoleFetch } from "../../lib/apiUtils";
 import { canonicalPath, sha256, tokenDigest } from '../offline/OfflineContext';
 import { hashSource } from '../offline/SourceHash';
 
-export type UploadStatus = 'idle' | 'uploading' | 'finalizing' | 'extracting' | 'success' | 'error' | 'partial';
+export type UploadStatus = 'idle' | 'uploading' | 'finalizing' | 'extracting' | 'success' | 'error' | 'partial' | 'cancelled' | 'paused' | 'ambiguous';
 
 export interface UploadBatch {
   id: string;
@@ -15,6 +15,7 @@ export interface UploadBatch {
   callbacks: UploadCallbacks;
   headers: Record<string, string>;
   sources: { path: string; size: number; sha256: string }[];
+  verifiedResults: UploadResult[];
   request?: typeof consoleFetch;
 }
 
@@ -27,6 +28,28 @@ interface UploadContext {
   permissions: string[];
 }
 
+export class UploadRejectedError extends Error {
+  readonly kind = 'rejected';
+}
+
+export class UploadCancelledError extends Error {
+  readonly kind = 'cancelled';
+}
+
+export class UploadAmbiguousError extends Error {
+  readonly kind = 'ambiguous';
+  readonly ambiguous = true;
+}
+
+export interface UploadAcceptance {
+  uploadId: string;
+  sourcePath: string;
+  destinationPath: string;
+  totalBytes: number;
+  sessionHash: string;
+  storageId: string;
+}
+
 export type ProgressCallback = (sent: number, total: number, status: UploadStatus, errorMessage?: string) => void;
 
 export interface UploadResult {
@@ -34,11 +57,17 @@ export interface UploadResult {
   uploadId: string;
   archiveName: string;
   status?: string;
+  responseStatus?: number;
+  bytesWritten?: number;
+  sha256?: string;
+  destinationPath?: string;
   response?: unknown;
   error?: string;
 }
 
 export interface UploadCallbacks {
+  signal?: AbortSignal;
+  onAccepted?: (acceptance: UploadAcceptance) => void;
   onProgress?: ProgressCallback;
   onComplete?: (result: UploadResult) => void;
   onError?: (error: Error) => void;
@@ -84,6 +113,7 @@ class UploadManager {
       },
       headers: { ...headers },
       request,
+      verifiedResults: [],
       sources: await Promise.all(files.map(async (file, index) => {
         const source = file.slice();
         if (source.size !== file.size) throw new Error('Source bytes do not match their declared size.');
@@ -124,27 +154,30 @@ class UploadManager {
     const totalBytes = batch.sources.reduce((total, source) => total + source.size, 0);
     let sentBytes = 0;
     try {
-      const headers = await this.captureUploadContext(batch);
+      const context = await this.captureUploadContext(batch);
       for (let index = 0; index < batch.files.length; index++) {
         const file = batch.files[index];
         const source = batch.sources[index];
-        await this.uploadFileViaV1(batch, headers, file, source, (bytes) => {
+        await this.uploadFileViaV1(batch, context, file, source, (bytes) => {
           sentBytes += bytes;
           onProgress(sentBytes, totalBytes, 'uploading');
         });
         onProgress(sentBytes, totalBytes, sentBytes === totalBytes ? 'finalizing' : 'uploading');
       }
       onProgress(totalBytes, totalBytes, 'success');
-      return { success: true, uploadId, archiveName: batch.archiveLabel, status: 'COMPLETED' };
+      const verified = batch.verifiedResults.at(-1);
+      return { success: true, uploadId, archiveName: batch.archiveLabel, status: 'COMPLETED', ...verified };
     } catch (error) {
       const failure = error instanceof Error ? error : new Error(String(error));
       // An extraction/network failure may follow publication. Never blindly resend an archive.
-      onProgress(sentBytes, totalBytes, 'partial', failure.message);
+      const status: UploadStatus = failure instanceof UploadCancelledError ? 'cancelled'
+        : failure instanceof UploadAmbiguousError ? 'ambiguous' : 'partial';
+      onProgress(sentBytes, totalBytes, status, failure.message);
       throw failure;
     }
   }
 
-  private async captureUploadContext(batch: UploadBatch): Promise<Record<string, string>> {
+  private async captureUploadContext(batch: UploadBatch): Promise<{ headers: Record<string, string>; context: UploadContext }> {
     const base = batch.relayBaseUrl.replace(/\/+$/, '');
     const headers: Record<string, string> = { ...batch.headers };
     if (batch.sessionToken) headers.Authorization = headers.Authorization || `Bearer ${batch.sessionToken}`;
@@ -159,43 +192,105 @@ class UploadManager {
       await tokenDigest(batch.sessionToken || headers.Authorization?.replace(/^Bearer\s+/i, '') || '') !== context.sessionHash) {
       throw new Error('The host returned an invalid or mismatched versioned upload context.');
     }
-    return { ...headers, Authorization: headers.Authorization || `Bearer ${batch.sessionToken}`, 'X-Storage-Context': context.storageId };
+    return {
+      headers: { ...headers, Authorization: headers.Authorization || `Bearer ${batch.sessionToken}`, 'X-Storage-Context': context.storageId },
+      context,
+    };
   }
 
-  private async uploadFileViaV1(batch: UploadBatch, headers: Record<string, string>, file: File, source: { path: string; size: number; sha256: string }, onProgress: (bytes: number) => void): Promise<void> {
+  private async uploadFileViaV1(batch: UploadBatch, context: { headers: Record<string, string>; context: UploadContext }, file: File, source: { path: string; size: number; sha256: string }, onProgress: (bytes: number) => void): Promise<void> {
+    const headers = context.headers;
     const destination = canonicalPath(source.path);
     const filename = destination.split('/').pop()!;
     const targetPath = destination.split('/').slice(0, -1).join('/');
     const fingerprint = await sha256(new Blob([JSON.stringify({ destination, source })]));
     const totalChunks = Math.max(1, Math.ceil(file.size / this.chunkSize));
-    const init = await (batch.request ?? consoleFetch)(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/init`, {
-      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ version: 1, filename, targetPath, totalSize: file.size, totalChunks, chunkSize: this.chunkSize, sha256: source.sha256, fingerprint }),
-    });
-    if (!init.ok) throw new Error(`Upload initialization failed (HTTP ${init.status}).`);
-    const identity = await init.json();
-    if (typeof identity.uploadId !== 'string' || !/^[a-f0-9]{64}$/.test(identity.uploadId) || identity.fingerprint !== fingerprint) throw new Error('Upload initialization returned no verified identity.');
-    for (let index = 0; index < totalChunks; index++) {
-      const body = file.slice(index * this.chunkSize, Math.min((index + 1) * this.chunkSize, file.size));
-      const hash = await sha256(body);
-      const response = await (batch.request ?? consoleFetch)(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/${identity.uploadId}/chunk?chunkIndex=${index}`, {
-        method: 'PUT', headers: { ...headers, 'Content-Type': 'application/octet-stream', 'X-Chunk-Sha256': hash }, body,
+    let uploadId: string | undefined;
+    let completionStarted = false;
+    const request = batch.request ?? consoleFetch;
+    const send = (path: string, init: RequestInit = {}) => request(path, { ...init, signal: batch.callbacks.signal });
+    const cleanupAcceptedUpload = async () => {
+      if (!uploadId) return;
+      const response = await request(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/${uploadId}`, { method: 'DELETE', headers });
+      if (!response.ok) throw new Error(`Upload cleanup was not confirmed (HTTP ${response.status}).`);
+      const result = await response.json().catch(() => ({}));
+      if (result.success !== true) throw new Error('Upload cleanup was not confirmed by the host.');
+    };
+    try {
+      const init = await send(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/init`, {
+        method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ version: 1, filename, targetPath, totalSize: file.size, totalChunks, chunkSize: this.chunkSize, sha256: source.sha256, fingerprint }),
       });
-      if (!response.ok) throw new Error(`Chunk ${index} outcome is unconfirmed (HTTP ${response.status}).`);
-      const acknowledgement = await response.json();
-      if (acknowledgement.chunkIndex !== index) throw new Error(`Chunk ${index} acknowledgement is mismatched. Upload is unconfirmed.`);
-      onProgress(body.size);
-    }
-    const complete = await (batch.request ?? consoleFetch)(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/${identity.uploadId}/complete`, {
-      method: 'POST', headers,
-    });
-    if (!complete.ok) throw new Error(`Upload finalization is unconfirmed (HTTP ${complete.status}).`);
-    const proof = await complete.json();
-    if (proof.state !== 'COMPLETED' || proof.path !== destination || proof.sha256 !== source.sha256 || proof.bytesWritten !== file.size || proof.fingerprint !== fingerprint) {
-      throw new Error('Upload final-file proof is invalid. Inspect the destination; no automatic resend was attempted.');
+      if (!init.ok) throw new UploadRejectedError(`Upload initialization rejected (HTTP ${init.status}).`);
+      const identity = await init.json();
+      if (typeof identity.uploadId !== 'string' || !/^[a-f0-9]{64}$/.test(identity.uploadId) || identity.fingerprint !== fingerprint) throw new UploadRejectedError('Upload initialization returned no verified identity.');
+      uploadId = identity.uploadId;
+      batch.callbacks.onAccepted?.({ uploadId: identity.uploadId, sourcePath: file.name, destinationPath: destination, totalBytes: file.size,
+        sessionHash: context.context.sessionHash, storageId: context.context.storageId });
+      for (let index = 0; index < totalChunks; index++) {
+        batch.callbacks.signal?.throwIfAborted();
+        const body = file.slice(index * this.chunkSize, Math.min((index + 1) * this.chunkSize, file.size));
+        const hash = await sha256(body);
+        let response: Response;
+        try {
+          response = await send(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/${uploadId}/chunk?chunkIndex=${index}`, {
+            method: 'PUT', headers: { ...headers, 'Content-Type': 'application/octet-stream', 'X-Chunk-Sha256': hash }, body,
+          });
+        } catch (error) {
+          if (batch.callbacks.signal?.aborted) throw error;
+          throw new UploadAmbiguousError(`Chunk ${index} outcome is unconfirmed. Inspect the host before retrying.`);
+        }
+        if (!response.ok) throw new UploadRejectedError(`Chunk ${index} was rejected (HTTP ${response.status}).`);
+        const acknowledgement = await response.json();
+        if (acknowledgement.chunkIndex !== index) throw new UploadAmbiguousError(`Chunk ${index} acknowledgement is mismatched. Upload is unconfirmed.`);
+        onProgress(body.size);
+        batch.callbacks.signal?.throwIfAborted();
+      }
+      completionStarted = true;
+      let complete: Response;
+      try {
+        complete = await send(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/${uploadId}/complete`, { method: 'POST', headers });
+      } catch {
+        throw new UploadAmbiguousError('Upload publication outcome is unknown. Inspect the destination; no automatic resend was attempted.');
+      }
+      if (!complete.ok) throw new UploadRejectedError(`Upload finalization was rejected (HTTP ${complete.status}).`);
+      const proof = await complete.json();
+      if (proof.state !== 'COMPLETED' || proof.path !== destination || proof.sha256 !== source.sha256 || proof.bytesWritten !== file.size || proof.fingerprint !== fingerprint) {
+        throw new UploadAmbiguousError('Upload final-file proof is invalid. Inspect the destination; no automatic resend was attempted.');
+      }
+      const verifiedUploadId = uploadId;
+      if (!verifiedUploadId) throw new UploadAmbiguousError('Upload completion returned without an upload identity. Inspect the destination; no automatic resend was attempted.');
+      batch.verifiedResults.push({
+        success: true,
+        uploadId: verifiedUploadId,
+        archiveName: batch.archiveLabel,
+        status: String(proof.state),
+        responseStatus: complete.status,
+        bytesWritten: Number(proof.bytesWritten),
+        sha256: String(proof.sha256),
+        destinationPath: String(proof.path),
+        response: proof,
+      });
+    } catch (error) {
+      if (isAbortError(error)) {
+        if (completionStarted) throw new UploadAmbiguousError('Upload publication outcome is unknown after the connection stopped. Inspect the destination.');
+        try {
+          await cleanupAcceptedUpload();
+          throw new UploadCancelledError('Upload cancelled and the host confirmed staged-data cleanup.');
+        } catch (cleanupError) {
+          if (cleanupError instanceof UploadCancelledError) throw cleanupError;
+          throw new UploadAmbiguousError('Upload stopped, but staged-data cleanup was not confirmed. Inspect the destination.');
+        }
+      }
+      throw error;
     }
   }
 
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError'
+    || (error instanceof Error && error.name === 'AbortError');
 }
 
 export const uploadManager = new UploadManager();

@@ -257,25 +257,34 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
         }
     }
 
-    override fun onDownloadCompleted(requestId: String, file: File) {
+    override fun onDownloadCompleted(requestId: String, file: File, expectedSha256: String?) {
         val totalBytes = totalBytesMap[requestId] ?: file.length()
         val originalName = fileNameMap[requestId] ?: file.name
         TransferManager.phase(requestId, TransferStatus.VERIFYING)
         val finalFile = try { persistNativeDownload(file, File(filesDir, "downloads"), totalBytes) }
             catch (_: Exception) { onDownloadFailed(requestId, "Download could not be saved and verified"); return }
+        val actualBytes = finalFile.length()
+        val actualHash = try { sha256File(finalFile) }
+        catch (_: Exception) { onDownloadFailed(requestId, "Download hash could not be verified"); return }
         totalBytesMap.remove(requestId); fileNameMap.remove(requestId)
         _downloadProgress.update { it - requestId }
+        TransferManager.completeTransferVerified(requestId, 200, actualBytes, actualHash, expectedSha256)
+        val completedStatus = TransferManager.snapshot.value.items.singleOrNull { it.id == requestId }?.status
+        if (completedStatus != TransferStatus.COMPLETED) {
+            finalFile.delete()
+            onDownloadFailed(requestId, "Downloaded bytes failed integrity verification")
+            return
+        }
         val completed = CompletedDownload(
             requestId = requestId,
             name = originalName,
             remotePath = "",
             localFile = finalFile,
-            size = totalBytes
+            size = actualBytes
         )
         _completedDownloads.update { listOf(completed) + it.take(19) }
 
         updateNotification("Downloaded: $originalName")
-        TransferManager.completeTransfer(requestId, true)
 
         if (client?.getActiveStreamCount() == 0) {
             scope.launch {
@@ -291,20 +300,22 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
         totalBytesMap.remove(requestId)
         fileNameMap.remove(requestId)
         _downloadProgress.update { it - requestId }
-        TransferManager.completeTransfer(requestId, false)
+        val requested = TransferManager.snapshot.value.items.singleOrNull { it.id == requestId }?.status == TransferStatus.CANCEL_REQUESTED
+        TransferManager.finish(requestId, if (requested || error.equals("Cancelled by user", true)) TransferStatus.CANCELLED else TransferStatus.FAILED)
         updateNotification("Download failed: $error")
         if (client?.getActiveStreamCount() == 0) {
             releaseWakeLock()
         }
     }
 
-    override fun onUploadStarted(transferId: String, fileName: String, totalBytes: Long) {
+    override fun onUploadStarted(transferId: String, fileName: String, totalBytes: Long, expectedSha256: String?) {
         acquireWakeLock()
         totalBytesMap[transferId] = totalBytes
         fileNameMap[transferId] = fileName
         _uploadProgress.update { it + (transferId to 0f) }
         TransferManager.startTransfer(transferId, fileName, totalBytes, isDownload = false, source = TransferSource.WEBRTC,
             cancel = { (client ?: error("Remote client unavailable")).cancelUpload(transferId) })
+        TransferManager.setExpectedHash(transferId, expectedSha256)
         showForegroundNotification("Uploading $fileName...", 0)
     }
 
@@ -319,11 +330,12 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
         }
     }
 
-    override fun onUploadCompleted(transferId: String) {
+    override fun onUploadCompleted(transferId: String, actualBytes: Long?, actualSha256: String?) {
         val fileName = fileNameMap.remove(transferId) ?: "File"
         totalBytesMap.remove(transferId)
         _uploadProgress.update { it - transferId }
-        TransferManager.completeTransfer(transferId, true)
+        val expected = TransferManager.snapshot.value.items.singleOrNull { it.id == transferId }?.totalBytes ?: -1L
+        TransferManager.completeTransferVerified(transferId, 200, actualBytes ?: expected, actualSha256)
         updateNotification("Uploaded: $fileName")
         if (client?.getActiveStreamCount() == 0) {
             scope.launch {

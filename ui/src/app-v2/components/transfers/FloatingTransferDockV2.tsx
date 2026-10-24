@@ -1,8 +1,8 @@
 import React from 'react';
-import type { TransferItem } from '../../../../src/app/screens/TransfersScreen';
+import { isTransferInFlight, type TransferRecord, transferStatusLabel } from '../../lib/transferStore';
 
 interface FloatingTransferDockV2Props {
-  transfers: TransferItem[];
+  transfers: readonly TransferRecord[];
   onExpandTransfers?: () => void;
 }
 
@@ -10,7 +10,7 @@ export const FloatingTransferDockV2: React.FC<FloatingTransferDockV2Props> = ({
   transfers,
   onExpandTransfers,
 }) => {
-  const activeTransfers = transfers.filter((t) => t.status === 'active');
+  const activeTransfers = transfers.filter((t) => isTransferInFlight(t.status));
   if (activeTransfers.length === 0) return null;
 
   const currentTransfer = activeTransfers[0];
@@ -36,7 +36,7 @@ export const FloatingTransferDockV2: React.FC<FloatingTransferDockV2Props> = ({
               </span>
             </div>
             <div className="flex items-center gap-1.5 text-xs font-headline font-bold">
-              <span>{currentTransfer.speed || 'Speed not measured'}</span>
+              <span>{transferStatusLabel(currentTransfer.status)}</span>
               <span className="material-symbols-outlined text-[16px]">expand_less</span>
             </div>
           </div>
@@ -51,7 +51,7 @@ export const FloatingTransferDockV2: React.FC<FloatingTransferDockV2Props> = ({
 
           <div className="flex items-center justify-between text-[10px] font-headline uppercase font-semibold text-inverse-on-surface opacity-90">
             <span className="truncate max-w-[200px]">{currentTransfer.name}</span>
-            <span>{avgProgress}% in progress</span>
+            <span>{avgProgress}% reported</span>
           </div>
         </div>
       )}
