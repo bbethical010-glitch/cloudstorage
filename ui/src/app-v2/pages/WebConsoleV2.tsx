@@ -19,6 +19,7 @@ import { TransfersActivityPageV2 } from '../components/transfers/TransfersActivi
 import { SettingsViewV2 } from '../components/settings/SettingsViewV2';
 import { EmptyStateV2 } from '../components/states/EmptyStateV2';
 import { ErrorStateV2 } from '../components/states/ErrorStateV2';
+import { LoadingSkeletonV2 } from '../components/states/LoadingSkeletonV2';
 import { ConnectScreenV2 } from '../components/auth/ConnectScreenV2';
 
 import { StorageAdapter } from '../../app/lib/StorageAdapter';
@@ -38,6 +39,7 @@ import { getAllActions, enqueue, reviewAction, approveReviewedAction, replayAll,
 import { storageMessage } from '../../app/lib/offline/BrowserStore';
 import type { FileNode } from '../../app/components/web/console/types';
 import { transferStore, useTransferRecords, type TransferScope } from '../lib/transferStore';
+import { classifyRequestFailure, type RequestState } from '../lib/requestState';
 
 type V2ConnectionStatus = 'direct' | 'relay' | 'connecting' | 'offline' | 'failed' | 'unknown';
 
@@ -73,6 +75,8 @@ export const WebConsoleV2: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [connectionStatus, setConnectionStatus] = useState<V2ConnectionStatus>('unknown');
+  const connectionStatusRef = useRef<V2ConnectionStatus>('unknown');
+  connectionStatusRef.current = connectionStatus;
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
@@ -83,9 +87,9 @@ export const WebConsoleV2: React.FC = () => {
   });
 
   const [files, setFiles] = useState<FileNode[]>([]);
+  const filesSnapshot = useRef<FileNode[]>([]);
   const [currentPath, setCurrentPath] = useState<string>('/');
-  const [isLoadingFiles, setIsLoadingFiles] = useState<boolean>(true);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [fileRequest, setFileRequest] = useState<RequestState<FileNode[]>>({ status: 'idle', path: '/' });
   const [operationError, setOperationError] = useState<string | null>(null);
   const listingVersion = useRef(0);
   const requestedPath = useRef('/');
@@ -272,19 +276,21 @@ export const WebConsoleV2: React.FC = () => {
   const loadFiles = useCallback(async (path: string) => {
     const version = ++listingVersion.current;
     requestedPath.current = path;
-    setIsLoadingFiles(true);
-    setErrorMsg(null);
+    setFileRequest({ status: 'loading', path, data: filesSnapshot.current });
     try {
       const items = await listConsoleFiles(path, request);
       if (version !== listingVersion.current) return;
       setFiles(items);
+      filesSnapshot.current = items;
       setCurrentPath(path);
       setSelectedIds(new Set());
+      setFileRequest({ status: items.length === 0 ? 'empty' : 'success', path, data: items });
     } catch (err: any) {
       if (version !== listingVersion.current) return;
-      setErrorMsg(err.message || 'Could not load this folder. Try again.');
+      const failure = classifyRequestFailure(err, { connectionStatus: connectionStatusRef.current });
+      setFileRequest({ status: failure.status, path, data: filesSnapshot.current, message: failure.message, errorKind: failure.kind });
     } finally {
-      if (version === listingVersion.current) setIsLoadingFiles(false);
+      // The request state is the source of truth for loading and terminal UI.
     }
   }, [request]);
 
@@ -296,6 +302,7 @@ export const WebConsoleV2: React.FC = () => {
 
   useEffect(() => {
     setFiles([]);
+    filesSnapshot.current = [];
     setSelectedIds(new Set());
     setActiveInspectorFile(null);
     setRenameTarget(null);
@@ -306,6 +313,7 @@ export const WebConsoleV2: React.FC = () => {
     setQueuedActions([]);
     setQueueError(null);
     setCurrentPath('/');
+    setFileRequest({ status: 'idle', path: '/' });
     setOperationError(null);
     if (isAuthenticated) void loadFiles('/');
     return () => {
@@ -536,6 +544,10 @@ export const WebConsoleV2: React.FC = () => {
     return files.filter((f) => selectedIds.has(f.id));
   }, [files, selectedIds]);
 
+  const isFileSurface = currentTab !== 'transfers-activity' && currentTab !== 'device-settings';
+  const isLoadingFiles = fileRequest.status === 'loading';
+  const fileRequestFailed = ['error', 'offline', 'expired', 'disconnected'].includes(fileRequest.status);
+
   if (ownerSetupRequired) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 select-none font-body">
@@ -671,7 +683,7 @@ export const WebConsoleV2: React.FC = () => {
         phoneName={undefined}
         connectionStatus={connectionStatus}
         storage={storage}
-        fileCount={isLoadingFiles || Boolean(errorMsg) ? undefined : files.length}
+        fileCount={isLoadingFiles || fileRequestFailed || fileRequest.status === 'idle' ? undefined : files.length}
         onDisconnect={() => { void auth.disconnect(); }}
       />
 
@@ -691,10 +703,10 @@ export const WebConsoleV2: React.FC = () => {
         <main className="w-full pt-16 bg-background flex-1 flex flex-col">
           {operationError && <div role="alert" className="p-4 border-2 border-error text-error">{operationError}</div>}
           {queueError && <div role="alert" className="p-4 border-2 border-error text-error">{queueError}</div>}
-          {errorMsg ? (
-            <ErrorStateV2 message={errorMsg} onRetry={retryConnection} />
-          ) : isLoadingFiles ? (
-            <div role="status" className="p-8">Loading files from your host…</div>
+          {isFileSurface && fileRequestFailed ? (
+            <ErrorStateV2 kind={fileRequest.errorKind} message={fileRequest.message} onRetry={retryConnection} />
+          ) : isFileSurface && isLoadingFiles ? (
+            <LoadingSkeletonV2 />
           ) : currentTab === 'dashboard' ? (
             <div className="p-8 flex flex-col gap-6">
               <QuickAccessCardsV2
@@ -878,7 +890,7 @@ export const WebConsoleV2: React.FC = () => {
               )}
 
               {/* Main Content */}
-              {files.length === 0 ? (
+              {fileRequest.status === 'empty' ? (
                 <EmptyStateV2
                   onCreateFolderClick={() => setIsNewFolderOpen(true)}
                   onUploadClick={() => fileInputRef.current?.click()}

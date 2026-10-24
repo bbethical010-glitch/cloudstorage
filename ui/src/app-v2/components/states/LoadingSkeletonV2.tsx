@@ -1,16 +1,8 @@
 import React from 'react';
 
-interface LoadingSkeletonV2Props {
-  phoneName?: string;
-  transferSpeed?: string;
-}
-
-export const LoadingSkeletonV2: React.FC<LoadingSkeletonV2Props> = ({
-  phoneName,
-  transferSpeed,
-}) => {
+export const LoadingSkeletonV2: React.FC = () => {
   return (
-    <div className="w-full p-6 md:p-8 flex flex-col gap-6 max-w-7xl mx-auto">
+    <div role="status" aria-label="Loading phone storage" aria-busy="true" className="w-full p-6 md:p-8 flex flex-col gap-6 max-w-7xl mx-auto">
       {/* CONNECTION HERO BANNER */}
       <div className="w-full bg-primary-container border-2 border-primary shadow-[6px_6px_0px_#1a1a1a] p-5 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5 relative overflow-hidden">
         {/* Decorative brutalist tag in top corner */}
@@ -35,9 +27,9 @@ export const LoadingSkeletonV2: React.FC<LoadingSkeletonV2Props> = ({
                  <span className="w-2 h-2 rounded-full bg-outline-variant" />
                  Connection pending
                </span>
-               <span className="text-[10px] font-headline font-bold uppercase text-on-surface-variant">
-                 {phoneName || 'Host name unavailable'}
-              </span>
+                <span className="text-[10px] font-headline font-bold uppercase text-on-surface-variant">
+                  Host identity pending
+                </span>
             </div>
             <h1 className="text-xl md:text-2xl lg:text-3xl font-headline font-extrabold uppercase tracking-tight text-on-primary-container leading-tight">
               Connecting to your phone storage...
@@ -48,16 +40,9 @@ export const LoadingSkeletonV2: React.FC<LoadingSkeletonV2Props> = ({
           </div>
         </div>
 
-        {/* Quick Telemetry Counters */}
-        <div className="flex items-center gap-3 z-10 flex-shrink-0 self-end md:self-center">
-          <div className="bg-surface border-2 border-primary px-3 py-2 shadow-[2px_2px_0px_#1a1a1a] text-right">
-            <div className="text-[9px] font-headline font-bold uppercase text-on-surface-variant">Discovered Files</div>
-            <div className="text-lg font-headline font-black text-on-surface leading-tight">...</div>
-          </div>
-             <div className="bg-surface text-on-surface border-2 border-primary px-3 py-2 shadow-[2px_2px_0px_#1a1a1a] text-right">
-               <div className="text-[9px] font-headline font-bold uppercase opacity-90">Transfer Speed</div>
-               <div className="text-lg font-headline font-black leading-tight">{transferSpeed || 'Not measured'}</div>
-          </div>
+        <div className="flex items-center gap-3 z-10 flex-shrink-0 self-end md:self-center" aria-hidden="true">
+          <div className="h-12 w-28 skeleton-box border-2 border-primary" />
+          <div className="h-12 w-28 skeleton-box border-2 border-primary" />
         </div>
       </div>
 
@@ -86,7 +71,7 @@ export const LoadingSkeletonV2: React.FC<LoadingSkeletonV2Props> = ({
           <div className="flex items-center gap-2">
             <span className="w-3 h-3 bg-secondary border border-primary" />
             <span className="text-xs font-headline font-extrabold uppercase tracking-widest text-on-surface">
-              Scanning Storage...
+              Loading phone storage…
             </span>
           </div>
           <div className="h-4 w-24 skeleton-box border border-outline-variant" />

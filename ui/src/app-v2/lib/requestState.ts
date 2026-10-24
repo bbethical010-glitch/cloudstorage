@@ -1,0 +1,67 @@
+export type RequestStatus = 'idle' | 'loading' | 'success' | 'empty' | 'error' | 'offline' | 'expired' | 'disconnected';
+
+export type RequestErrorKind =
+  | 'authentication-expired'
+  | 'phone-unavailable'
+  | 'storage-disconnected'
+  | 'permission-denied'
+  | 'timed-out'
+  | 'needs-review'
+  | 'unsupported'
+  | 'generic';
+
+export interface RequestState<T> {
+  status: RequestStatus;
+  data?: T;
+  path?: string;
+  message?: string;
+  errorKind?: RequestErrorKind;
+}
+
+export interface ClassifiedRequestFailure {
+  status: Extract<RequestStatus, 'error' | 'offline' | 'expired' | 'disconnected'>;
+  kind: RequestErrorKind;
+  message: string;
+}
+
+interface FailureContext {
+  connectionStatus?: string;
+  online?: boolean;
+}
+
+function failureMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message.trim()) return error.message;
+  if (typeof error === 'string' && error.trim()) return error;
+  return fallback;
+}
+
+/** Map a production request failure to a user-actionable state without inventing success. */
+export function classifyRequestFailure(error: unknown, context: FailureContext = {}): ClassifiedRequestFailure {
+  const message = failureMessage(error, 'The host could not complete this request. Try again.');
+  const lower = message.toLowerCase();
+  const online = context.online ?? (typeof navigator === 'undefined' ? true : navigator.onLine);
+
+  if (lower.includes('session expired') || lower.includes('session revoked') || /http\s*(401|410)\b/i.test(message)) {
+    return { status: 'expired', kind: 'authentication-expired', message };
+  }
+  if (lower.includes('permission') || lower.includes('denied') || /http\s*403\b/i.test(message)) {
+    return { status: 'error', kind: 'permission-denied', message };
+  }
+  if (lower.includes('timeout') || lower.includes('timed out') || /http\s*(408|504)\b/i.test(message)) {
+    return { status: 'error', kind: 'timed-out', message };
+  }
+  if (lower.includes('unsupported') || lower.includes('not integrated') || lower.includes('unavailable')) {
+    return { status: 'error', kind: 'unsupported', message };
+  }
+  if (lower.includes('ambiguous') || lower.includes('needs review') || lower.includes('not confirmed')) {
+    return { status: 'error', kind: 'needs-review', message };
+  }
+  if (!online) {
+    return { status: 'offline', kind: 'phone-unavailable', message: 'Your browser is offline. Reconnect, then try again.' };
+  }
+  if (context.connectionStatus === 'offline' || context.connectionStatus === 'failed' ||
+      lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('network error')) {
+    return { status: 'disconnected', kind: 'phone-unavailable', message: 'The phone is unavailable. Check the host connection, then try again.' };
+  }
+  return { status: 'error', kind: 'generic', message };
+}

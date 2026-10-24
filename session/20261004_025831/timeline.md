@@ -7,6 +7,19 @@
 - Native remote/WebRTC/download/upload and legacy notification producers now pass actual bytes/hash/status into the shared `TransferTracker`; unverified raw 2xx publication is `NEEDS_REVIEW`, and completed native downloads are only surfaced after integrity verification. Added transfer lifecycle/integrity JVM assertions and browser coverage for success, rejection, connection loss, cancellation, length/hash failure and stale terminal updates.
 - UI typecheck, test typecheck, embedded build, focused browser **14/14**, full browser **227/227**, relay test/build and `git diff --check` pass. Required root `npm test` was run but stops at the Android Gradle gate because the container lacks the API-35 SDK at `/Users/prathampandey/Library/Android/sdk`; no app/device/production acceptance is claimed. `relay/relay-data/` remains untracked local runtime data.
 
+## 2026-10-24 — Phase 4 browser state-surface authorization
+
+- User authorized starting Phase 4 of `UI_TRUTHFULNESS_CONNECTIVITY_REPAIR_PLAN.md`.
+- Bounded first slice: implement the shared V2 request-state model and wire the real file-list request to neutral loading, explicit successful-empty, operation-specific failure and retry/recovery states. Add actual-entry browser regressions before broadening to share/settings/transfer surfaces.
+- Master step status remains unchanged; Android/device/network/production acceptance is still open.
+
+## 2026-10-24 — Phase 4 first implementation slice verified
+
+- Added `ui/src/app-v2/lib/requestState.ts` with explicit loading/success/empty/error/offline/expired/disconnected states and failure classification.
+- Wired `WebConsoleV2` file listing to the shared state, mounted the neutral accessible `LoadingSkeletonV2`, added operation-specific `ErrorStateV2` variants, and prevented empty-folder rendering before a confirmed empty response.
+- Added actual-entry `ui-repair-phase4.spec.ts`: focused **3/3 PASS**; full installed-Chrome browser suite **230/230 PASS**. UI typechecks, embedded packaging and `git diff --check` pass.
+- Required root `npm test` passes UI/browser stages and stops at the unrelated Android Gradle SDK blocker: `local.properties` references unavailable `/Users/prathampandey/Library/Android/sdk`. No Android/device/network/production acceptance is claimed.
+
 ## 2026-10-20T11:43:14+0530 — exact Phase 2 package rebuilt; target unavailable
 
 - Rebuilt current Phase 2 embedded assets and forced current debug/test/release/AAB/JAR artifacts after adding the focused group-summary ordering hypothesis to `UploadNotificationManager.kt`.

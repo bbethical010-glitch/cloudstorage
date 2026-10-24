@@ -8,6 +8,14 @@ Checks: UI typecheck, test typecheck, embedded build and full browser suite **22
 
 Next: provide a valid API-35 Android SDK path or run the app Gradle checks on the configured development host; then rerun app unit tests/Android-test compilation, inspect any Kotlin errors from the new proof callbacks, rebuild exact embedded APK/AAB/JAR artifacts, and execute the deferred device/browser transport matrix. Keep S06/S07/S08/S12 DEFERRED_TESTS/ACTIVE until those gates pass.
 
+## Current 2026-10-24 — Phase 4 browser state surfaces authorized
+
+The user authorized starting Phase 4 of `UI_TRUTHFULNESS_CONNECTIVITY_REPAIR_PLAN.md`. The first bounded slice is the active V2 browser file request boundary: a shared request-state model, neutral loading skeleton, operation-specific error/recovery variants, and an explicit successful-empty state. Master step status remains unchanged; this work does not claim Android, device, network or production acceptance.
+
+Implementation checkpoint: added `ui/src/app-v2/lib/requestState.ts`, wired `WebConsoleV2` to the shared file-list request state, replaced the old loading placeholder with an accessible neutral skeleton, added operation-specific `ErrorStateV2` variants, and added `ui/tests/relay-auth/ui-repair-phase4.spec.ts`. Focused Phase 4 coverage passes **3/3** and the full browser suite passes **230/230**. UI typechecks, embedded packaging and whitespace checks pass. The root `npm test` command reaches Gradle and fails before compilation because `local.properties` points to the unavailable host SDK `/Users/prathampandey/Library/Android/sdk`; this is an environment blocker unrelated to the Phase 4 browser change.
+
+Exact next: extend the shared request-state boundary to the remaining active V2 share, settings, transfer and storage-specific screens, then rerun browser/typecheck/embedded checks. Preserve `relay/relay-data/` as untracked local runtime data and keep Android/device/network acceptance open.
+
 ## Current 2026-10-20T11:43:14+0530 — package ready; target reconnection required
 
 Phase 2 web lifecycle remains locally verified at **58/58** with installed Chrome. Current debug/test/release/AAB/JAR artifacts were forcibly rebuilt after the focused notification-ordering change; artifact verification, app/relay tests, lint and whitespace checks pass. The current debug APK is `d949f159e2d4746d31f50a34d9d5056e9471920d6b208ee8b2b8f5ae34546807`; the Android-test APK is `853422968ca89b48adad16ad03c2b03c45efb013adae015d61592333ad2d8162`.

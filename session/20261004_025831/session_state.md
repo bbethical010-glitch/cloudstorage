@@ -6,6 +6,12 @@ Phase 3 implementation continued within S06/S07/S08/S12 boundaries. Browser tran
 
 Evidence: UI typecheck, test typecheck and embedded packaging pass; full browser **227/227**, focused Phase 3 transfer **14/14**, relay test/build and `git diff --check` pass. Root `npm test` was run but failed at the Android Gradle gate because the container lacks the host SDK path recorded in `local.properties` (`/Users/prathampandey/Library/Android/sdk`). No app JVM, Android-test compilation, device, deployed-network or production approval evidence is claimed. `relay/relay-data/` remains untracked local runtime data.
 
+## Latest 2026-10-24 — Phase 4 browser state-surface start
+
+The user authorized Phase 4 of `UI_TRUTHFULNESS_CONNECTIVITY_REPAIR_PLAN.md`. Implementation is beginning with the active V2 file-list request boundary: shared loading/success/empty/error/offline/expired/disconnected state, neutral skeleton rendering, operation-specific recovery messaging and actual-entry browser coverage. Master step status remains unchanged and no device or production acceptance is claimed.
+
+Implementation checkpoint: `requestState.ts`, `WebConsoleV2`, `LoadingSkeletonV2`, `ErrorStateV2` and `ui-repair-phase4.spec.ts` now cover the file-list request boundary. Focused Phase 4 browser checks pass **3/3**; the full browser suite passes **230/230**; UI typechecks, embedded packaging and `git diff --check` pass. Root `npm test` reaches Gradle but fails before compilation because `/Users/prathampandey/Library/Android/sdk` from `local.properties` is unavailable in this container. This is unrelated to the browser change. Next is to extend the same state boundary to remaining active V2 screens; `relay/relay-data/` remains untracked.
+
 ## Latest 2026-10-20T11:43:14+0530 — exact package rebuilt; Android target disconnected
 
 The current Phase 2 web assets and native notification-ordering hypothesis were rebuilt into exact debug/test/release/AAB/JAR artifacts. Focused Phase 2/controller/UI browser checks remain **58/58 PASS**; app/relay JVM, lint, artifact verification and whitespace checks pass. The debug APK SHA-256 is `d949f159e2d4746d31f50a34d9d5056e9471920d6b208ee8b2b8f5ae34546807` and the Android-test APK SHA-256 is `853422968ca89b48adad16ad03c2b03c45efb013adae015d61592333ad2d8162`.
