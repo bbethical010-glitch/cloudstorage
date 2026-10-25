@@ -6,6 +6,7 @@ interface ErrorStateV2Props {
   title?: string;
   message?: string;
   onRetry?: () => void;
+  compact?: boolean;
 }
 
 const errorCopy: Record<RequestErrorKind, { title: string; message: string; icon: string }> = {
@@ -56,14 +57,15 @@ export const ErrorStateV2: React.FC<ErrorStateV2Props> = ({
   title,
   message,
   onRetry,
+  compact = false,
 }) => {
   const copy = errorCopy[kind];
   return (
-    <div role="alert" aria-live="assertive" data-request-error-kind={kind} className="w-full py-16 px-6 flex flex-col items-center justify-center text-center">
-      <div className="w-16 h-16 bg-error-container border-2 border-primary shadow-[4px_4px_0px_#1a1a1a] flex items-center justify-center mb-6 text-error">
+    <div role="alert" aria-live="assertive" data-request-error-kind={kind} className={`w-full ${compact ? 'py-6 px-4' : 'py-16 px-6'} flex flex-col items-center justify-center text-center`}>
+      <div className={`${compact ? 'w-11 h-11 mb-3' : 'w-16 h-16 mb-6'} bg-error-container border-2 border-primary shadow-[4px_4px_0px_#1a1a1a] flex items-center justify-center text-error`}>
         <span aria-hidden="true" className="material-symbols-outlined text-3xl">{copy.icon}</span>
       </div>
-      <h3 className="font-headline font-extrabold text-2xl uppercase tracking-tight text-on-surface mb-2">
+      <h3 className={`${compact ? 'text-lg' : 'text-2xl'} font-headline font-extrabold uppercase tracking-tight text-on-surface mb-2`}>
         {title || copy.title}
       </h3>
       <p className="font-body text-sm text-on-surface-variant max-w-md mb-6 leading-relaxed">

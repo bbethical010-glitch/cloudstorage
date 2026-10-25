@@ -20,6 +20,12 @@
 - Added actual-entry `ui-repair-phase4.spec.ts`: focused **3/3 PASS**; full installed-Chrome browser suite **230/230 PASS**. UI typechecks, embedded packaging and `git diff --check` pass.
 - Required root `npm test` passes UI/browser stages and stops at the unrelated Android Gradle SDK blocker: `local.properties` references unavailable `/Users/prathampandey/Library/Android/sdk`. No Android/device/network/production acceptance is claimed.
 
+## 2026-10-24 — Phase 4 remaining web surfaces completed locally
+
+- Extended the shared request-state boundary to public-share listing/loading/empty/error/expiry states, storage telemetry and retry, settings state inputs, and transfer loading/error/no-fabricated-empty behavior. Added compact accessible `ErrorStateV2` recovery variants, neutral skeleton labels, empty-state markers and live-region status announcements.
+- Added actual-entry coverage for public-share held loading and confirmed empty, storage failure, settings loading/failure, and rejected transfer state. Focused Phase 4 suite passes **7/7**; full installed-Chrome suite passes **234/234**.
+- UI/test typechecks, embedded packaging, relay test/build and whitespace checks pass. Root `npm test` still stops at the unavailable Android SDK path; `python3 scripts/verify_artifacts.py` reports missing JUnit evidence because the Gradle gate cannot run. No Android/device/network/production acceptance is claimed.
+
 ## 2026-10-20T11:43:14+0530 — exact Phase 2 package rebuilt; target unavailable
 
 - Rebuilt current Phase 2 embedded assets and forced current debug/test/release/AAB/JAR artifacts after adding the focused group-summary ordering hypothesis to `UploadNotificationManager.kt`.

@@ -1,11 +1,11 @@
 # UI Truthfulness, Security and Connectivity Repair Plan
 
 **Updated:** 2026-10-19
-**Status:** Phase 0 browser baselines captured; bounded initial V2 repair locally verified on 2026-10-19. Phase 1 remains partial; S08 ACTIVE, not DONE.
+**Status:** Phase 0 browser baselines captured; bounded V2 Phase 1–4 browser repairs locally verified on 2026-10-24. Android/device/network acceptance and the later navigation/production gates remain open; S08/S09 are not DONE.
 **Scope:** Active browser console, Android Compose UI, UI-to-transport integration, error/skeleton states and user/developer-facing recovery behavior.
 **Authority:** This plan supplements `docs/PRODUCTION_REPAIR_PLAN.md`; it does not replace the ordered S08/S09/S11–S13/S17/S18/S22/S23 acceptance gates.
 
-**Implementation checkpoint:** User authorized Phase 0 and starting repair after the original audit. Current code changes, red/green history and limits are recorded in [V2 repair evidence](../../session/20261004_025831/ui_repair_evidence.md). Final local browser suite: **215/215 PASS**; full UI and expanded test typechecks plus embedded build PASS. This is synthetic API-boundary evidence, not real Android/direct/TURN/relay acceptance. Sections 2–3 preserve original source findings/line anchors; consult the checkpoint for repairs already made. Remaining fake telemetry/security copy, full connection lifecycle, advanced transfer/vault integration, navigation and Android states are still open.
+**Implementation checkpoint:** User authorized Phase 0 and the bounded V2 repair sequence after the original audit. Current code changes, red/green history and limits are recorded in [V2 repair evidence](../../session/20261004_025831/ui_repair_evidence.md) and the session handoff. The current installed-Chrome browser suite is **234/234 PASS**; UI/test typechecks, embedded build and relay test/build pass. This is synthetic API-boundary evidence, not real Android/direct/TURN/relay acceptance. Sections 2–3 preserve original source findings/line anchors; consult the checkpoint for repairs already made. Remaining navigation/surface-contract decisions, Android state wiring and device/network/production acceptance are still open.
 
 ---
 

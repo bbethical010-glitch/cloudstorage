@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { usePermissions } from '../../../../src/app/hooks/usePermissions';
+import { ErrorStateV2 } from '../states/ErrorStateV2';
+import type { RequestState } from '../../lib/requestState';
 
 interface SettingsViewV2Props {
   phoneName?: string;
@@ -8,6 +10,8 @@ interface SettingsViewV2Props {
   onTogglePublic?: () => void;
   onResetPassword?: () => void;
   onLogout?: () => void;
+  requestState?: RequestState<unknown>;
+  onRetry?: () => void;
 }
 
 export const SettingsViewV2: React.FC<SettingsViewV2Props> = ({
@@ -17,6 +21,8 @@ export const SettingsViewV2: React.FC<SettingsViewV2Props> = ({
   onTogglePublic,
   onResetPassword,
   onLogout,
+  requestState,
+  onRetry,
 }) => {
   const [activeTab, setActiveTab] = useState<'General' | 'Security'>('General');
   const { canTogglePublic, role } = usePermissions();
@@ -38,6 +44,20 @@ export const SettingsViewV2: React.FC<SettingsViewV2Props> = ({
           Review host session information and the controls available to this session.
         </p>
       </div>
+
+      {requestState?.status === 'loading' && (
+        <div role="status" aria-live="polite" className="p-3 border-2 border-primary bg-surface-container-low font-headline text-xs font-bold uppercase">
+          Loading host settings…
+        </div>
+      )}
+      {requestState && ['error', 'offline', 'expired', 'disconnected'].includes(requestState.status) && (
+        <ErrorStateV2
+          compact
+          kind={requestState.errorKind}
+          message={requestState.message || 'Host settings are unavailable. No setting was changed.'}
+          onRetry={onRetry}
+        />
+      )}
 
       {/* Tabs */}
       <div className="flex gap-2">

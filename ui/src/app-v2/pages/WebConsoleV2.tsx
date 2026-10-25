@@ -38,10 +38,11 @@ import { captureOfflineContext, cachedOfflineContext } from '../../app/lib/offli
 import { getAllActions, enqueue, reviewAction, approveReviewedAction, replayAll, type QueuedAction } from '../../app/components/web/console/ActionQueue';
 import { storageMessage } from '../../app/lib/offline/BrowserStore';
 import type { FileNode } from '../../app/components/web/console/types';
-import { transferStore, useTransferRecords, type TransferScope } from '../lib/transferStore';
+import { transferStore, useTransferRecords, type TransferScope, type TransferRecord } from '../lib/transferStore';
 import { classifyRequestFailure, type RequestState } from '../lib/requestState';
 
 type V2ConnectionStatus = 'direct' | 'relay' | 'connecting' | 'offline' | 'failed' | 'unknown';
+type StorageInfo = { usedBytes: number; freeBytes: number; totalBytes: number };
 
 export const WebConsoleV2: React.FC = () => {
   const params = useParams<{ shareCode?: string }>();
@@ -80,11 +81,12 @@ export const WebConsoleV2: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
-  const [storage, setStorage] = useState({
+  const [storage, setStorage] = useState<StorageInfo>({
     usedBytes: 0,
     freeBytes: 0,
     totalBytes: 0,
   });
+  const [storageRequest, setStorageRequest] = useState<RequestState<StorageInfo>>({ status: 'idle' });
 
   const [files, setFiles] = useState<FileNode[]>([]);
   const filesSnapshot = useRef<FileNode[]>([]);
@@ -102,6 +104,15 @@ export const WebConsoleV2: React.FC = () => {
     nodeId: session.nodeId,
     sessionId: transferSessionId,
   } : null, [session, transferSessionId]);
+  const transferRequest = useMemo<RequestState<readonly TransferRecord[]>>(() => ({
+    status: transferSessionScope ? 'success' : 'idle',
+    data: transfers,
+  }), [transferSessionScope, transfers]);
+  const transferViewRequest = useMemo<RequestState<readonly TransferRecord[]>>(() => {
+    if (currentTab !== 'transfers-activity' || !operationError) return transferRequest;
+    const failure = classifyRequestFailure(new Error(operationError), { connectionStatus: connectionStatusRef.current });
+    return { status: failure.status, message: failure.message, errorKind: failure.kind, data: transfers };
+  }, [currentTab, operationError, transferRequest, transfers]);
 
   useEffect(() => {
     transferStore.setScope(transferSessionScope);
@@ -230,17 +241,31 @@ export const WebConsoleV2: React.FC = () => {
     }
   }, [getHeaders, session]);
 
-  useEffect(() => {
-    let active = true;
-    setStorage({ usedBytes: 0, freeBytes: 0, totalBytes: 0 });
-    if (session) void request('/api/storage').then(async response => {
-      if (!response.ok) return;
+  const loadStorage = useCallback(async () => {
+    if (!session) {
+      setStorage({ usedBytes: 0, freeBytes: 0, totalBytes: 0 });
+      setStorageRequest({ status: 'idle' });
+      return;
+    }
+    setStorageRequest({ status: 'loading' });
+    try {
+      const response = await request('/api/storage');
+      if (!response.ok) throw new Error(`Storage information unavailable (HTTP ${response.status}).`);
       const value = await response.json();
-      if (active && ['usedBytes', 'freeBytes', 'totalBytes'].every(key => Number.isSafeInteger(value[key]) && value[key] >= 0) &&
-          value.totalBytes > 0 && value.usedBytes <= value.totalBytes && value.freeBytes <= value.totalBytes) setStorage(value);
-    }).catch(() => { /* Unknown measurements remain explicitly unavailable. */ });
-    return () => { active = false; };
-  }, [session, request]);
+      if (!['usedBytes', 'freeBytes', 'totalBytes'].every(key => Number.isSafeInteger(value[key]) && value[key] >= 0) ||
+          value.totalBytes <= 0 || value.usedBytes > value.totalBytes || value.freeBytes > value.totalBytes) {
+        throw new Error('The host returned invalid storage information.');
+      }
+      setStorage(value);
+      setStorageRequest({ status: 'success', data: value });
+    } catch (failure) {
+      const classified = classifyRequestFailure(failure, { connectionStatus: connectionStatusRef.current });
+      setStorage({ usedBytes: 0, freeBytes: 0, totalBytes: 0 });
+      setStorageRequest({ status: classified.status, message: classified.message, errorKind: classified.kind });
+    }
+  }, [request, session]);
+
+  useEffect(() => { void loadStorage(); }, [loadStorage]);
 
   useEffect(() => {
     if (isAuthenticated && currentTab === 'my-files') {
@@ -297,8 +322,9 @@ export const WebConsoleV2: React.FC = () => {
   const retryConnection = useCallback(() => {
     browserTransportController.reset();
     reconnect();
+    void loadStorage();
     void loadFiles(requestedPath.current);
-  }, [reconnect, loadFiles]);
+  }, [loadFiles, loadStorage, reconnect]);
 
   useEffect(() => {
     setFiles([]);
@@ -701,6 +727,14 @@ export const WebConsoleV2: React.FC = () => {
         />
 
         <main className="w-full pt-16 bg-background flex-1 flex flex-col">
+          {['error', 'offline', 'expired', 'disconnected'].includes(storageRequest.status) && (
+            <ErrorStateV2
+              compact
+              kind={storageRequest.errorKind}
+              message={storageRequest.message || 'Storage capacity is unavailable. File operations remain scoped to verified host responses.'}
+              onRetry={loadStorage}
+            />
+          )}
           {operationError && <div role="alert" className="p-4 border-2 border-error text-error">{operationError}</div>}
           {queueError && <div role="alert" className="p-4 border-2 border-error text-error">{queueError}</div>}
           {isFileSurface && fileRequestFailed ? (
@@ -719,6 +753,7 @@ export const WebConsoleV2: React.FC = () => {
           ) : currentTab === 'transfers-activity' ? (
             <TransfersActivityPageV2
               transfers={transfers}
+              requestState={transferViewRequest}
               onUploadFiles={handleUploadFiles}
               canUpload={canUpload}
               onCancelTransfer={(id) => {
@@ -732,6 +767,8 @@ export const WebConsoleV2: React.FC = () => {
             />
           ) : currentTab === 'device-settings' ? (
             <SettingsViewV2
+              requestState={storageRequest}
+              onRetry={loadStorage}
               onLogout={() => { void auth.disconnect(); }}
             />
           ) : (

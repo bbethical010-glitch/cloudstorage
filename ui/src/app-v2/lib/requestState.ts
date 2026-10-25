@@ -50,7 +50,10 @@ export function classifyRequestFailure(error: unknown, context: FailureContext =
   if (lower.includes('timeout') || lower.includes('timed out') || /http\s*(408|504)\b/i.test(message)) {
     return { status: 'error', kind: 'timed-out', message };
   }
-  if (lower.includes('unsupported') || lower.includes('not integrated') || lower.includes('unavailable')) {
+  if (lower.includes('storage') && (lower.includes('disconnected') || lower.includes('unavailable') || lower.includes('revoked'))) {
+    return { status: 'error', kind: 'storage-disconnected', message };
+  }
+  if (lower.includes('unsupported') || lower.includes('not integrated')) {
     return { status: 'error', kind: 'unsupported', message };
   }
   if (lower.includes('ambiguous') || lower.includes('needs review') || lower.includes('not confirmed')) {

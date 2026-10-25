@@ -1,8 +1,20 @@
 import React from 'react';
 
-export const LoadingSkeletonV2: React.FC = () => {
+interface LoadingSkeletonV2Props {
+  title?: string;
+  description?: string;
+  identityLabel?: string;
+  ariaLabel?: string;
+}
+
+export const LoadingSkeletonV2: React.FC<LoadingSkeletonV2Props> = ({
+  title = 'Connecting to your phone storage...',
+  description = 'Waiting for the host to report an authenticated file-list request.',
+  identityLabel = 'Host identity pending',
+  ariaLabel = 'Loading phone storage',
+}) => {
   return (
-    <div role="status" aria-label="Loading phone storage" aria-busy="true" className="w-full p-6 md:p-8 flex flex-col gap-6 max-w-7xl mx-auto">
+    <div role="status" aria-label={ariaLabel} aria-busy="true" className="w-full p-6 md:p-8 flex flex-col gap-6 max-w-7xl mx-auto">
       {/* CONNECTION HERO BANNER */}
       <div className="w-full bg-primary-container border-2 border-primary shadow-[6px_6px_0px_#1a1a1a] p-5 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5 relative overflow-hidden">
         {/* Decorative brutalist tag in top corner */}
@@ -28,14 +40,14 @@ export const LoadingSkeletonV2: React.FC = () => {
                  Connection pending
                </span>
                 <span className="text-[10px] font-headline font-bold uppercase text-on-surface-variant">
-                  Host identity pending
+                  {identityLabel}
                 </span>
             </div>
             <h1 className="text-xl md:text-2xl lg:text-3xl font-headline font-extrabold uppercase tracking-tight text-on-primary-container leading-tight">
-              Connecting to your phone storage...
+               {title}
             </h1>
             <p className="text-xs md:text-sm font-body text-on-primary-container/85 font-medium mt-0.5">
-               Waiting for the host to report an authenticated file-list request.
+                {description}
             </p>
           </div>
         </div>

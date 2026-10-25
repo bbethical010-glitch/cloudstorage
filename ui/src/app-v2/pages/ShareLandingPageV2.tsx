@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useSearchParams, useLocation } from 'react-router';
 import { canonicalSharePath, isShareCapability, isShareNodeId } from '../lib/shareApi';
+import { ErrorStateV2 } from '../components/states/ErrorStateV2';
+import { LoadingSkeletonV2 } from '../components/states/LoadingSkeletonV2';
+import { classifyRequestFailure, type RequestState } from '../lib/requestState';
 import '../styles/v2-theme.css';
 
 interface ShareItem {
@@ -60,6 +63,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
 
   const [currentPath, setCurrentPath] = useState<string>('');
   const [folderData, setFolderData] = useState<ShareFolderPayload | null>(null);
+  const [listingState, setListingState] = useState<RequestState<ShareFolderPayload>>({ status: 'idle' });
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [passwordRequired, setPasswordRequired] = useState(false);
   const [passwordInput, setPasswordInput] = useState('');
@@ -100,6 +104,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       setAccessToken(null);
       setGrantExpiresAt(null);
       setFolderData(null);
+      setListingState({ status: 'idle' });
       setPasswordRequired(true);
       setIsLoading(false);
       setIsVerifyingPassword(false);
@@ -112,17 +117,23 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
   const fetchFiles = useCallback(async (pathQuery: string, tokenGrant: string | null) => {
     listingRequest.current?.abort();
     setFolderData(null);
+    setListingState({ status: 'idle', path: pathQuery });
     if (!nodeId) {
-      setErrorMsg('This share link is missing its node ID. Please ask the sender for a new link.');
+      const message = 'This share link is missing its node ID. Please ask the sender for a new link.';
+      setListingState({ status: 'error', path: pathQuery, message, errorKind: 'generic' });
+      setErrorMsg(message);
       return;
     }
     if (!isShareNodeId(nodeId) || !isShareCapability(token)) {
-      setErrorMsg('This share link is invalid. Please ask the sender for a new link.');
+      const message = 'This share link is invalid. Please ask the sender for a new link.';
+      setListingState({ status: 'error', path: pathQuery, message, errorKind: 'generic' });
+      setErrorMsg(message);
       return;
     }
     const controller = new AbortController();
     listingRequest.current = controller;
     setIsLoading(true);
+    setListingState({ status: 'loading', path: pathQuery });
     setErrorMsg(null);
     try {
       const url = new URL(`${apiBase}/files`, window.location.origin);
@@ -135,10 +146,14 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
         setGrantExpiresAt(null);
         setPasswordRequired(true);
         setFolderData(null);
+        setListingState({ status: 'idle', path: pathQuery });
         return;
       }
       if (!res.ok) {
-        setErrorMsg(failureMessage(res.status, 'load shared files'));
+        const message = failureMessage(res.status, 'load shared files');
+        const failure = classifyRequestFailure(new Error(message), { online: navigator.onLine });
+        setListingState({ status: failure.status, path: pathQuery, message, errorKind: failure.kind });
+        setErrorMsg(message);
         if (res.status === 410) { setAccessToken(null); setGrantExpiresAt(null); setPasswordRequired(false); }
         return;
       }
@@ -147,13 +162,24 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       if (controller.signal.aborted) return;
       let data: ShareFolderPayload;
       try { data = parseListing(raw, pathQuery, rootPath.current); }
-      catch { setErrorMsg('The node returned an invalid or out-of-scope file listing.'); return; }
+      catch {
+        const message = 'The node returned an invalid or out-of-scope file listing.';
+        setListingState({ status: 'error', path: pathQuery, message, errorKind: 'generic' });
+        setErrorMsg(message);
+        return;
+      }
       if (rootPath.current === null) rootPath.current = data.path;
       setFolderData(data);
+      setListingState({ status: data.items.length === 0 ? 'empty' : 'success', path: data.path, data });
       setCurrentPath(data.path);
       setPasswordRequired(false);
-    } catch {
-      if (!controller.signal.aborted) setErrorMsg('Could not connect to the node to load shared files. Please try again.');
+    } catch (failure) {
+      if (!controller.signal.aborted) {
+        const message = 'Could not connect to the node to load shared files. Please try again.';
+        const classified = classifyRequestFailure(failure, { online: navigator.onLine });
+        setListingState({ status: classified.status, path: pathQuery, message, errorKind: classified.kind });
+        setErrorMsg(message);
+      }
     } finally {
       if (!controller.signal.aborted) setIsLoading(false);
     }
@@ -301,12 +327,30 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
 
       {/* Main Container */}
       <main className="flex-1 max-w-4xl w-full mx-auto p-6 md:p-8 flex flex-col gap-6">
-        {errorMsg && (
+        {errorMsg && !['error', 'offline', 'expired', 'disconnected', 'loading'].includes(listingState.status) && (
           <div role="alert" className="p-4 bg-error-container text-error border-2 border-error font-headline text-xs font-bold uppercase shadow-[4px_4px_0px_#1a1a1a] flex items-center gap-2.5">
             <span className="material-symbols-outlined text-[20px]">error</span>
             <span>{errorMsg}</span>
             <button type="button" disabled={isLoading || isVerifyingPassword} onClick={() => void fetchFiles(currentPath, accessToken)} className="ml-auto underline">Try again</button>
           </div>
+        )}
+
+        {['error', 'offline', 'expired', 'disconnected'].includes(listingState.status) && !passwordRequired && (
+          <ErrorStateV2
+            compact
+            kind={listingState.errorKind}
+            message={listingState.message || errorMsg || 'Shared files are unavailable.'}
+            onRetry={() => void fetchFiles(currentPath, accessToken)}
+          />
+        )}
+
+        {listingState.status === 'loading' && !passwordRequired && (
+          <LoadingSkeletonV2
+            title="Loading shared files..."
+            description="Waiting for the node to confirm the shared listing."
+            identityLabel={nodeId ? `Node #${nodeId.slice(0, 8)}` : 'Node identity unavailable'}
+            ariaLabel="Loading shared files"
+          />
         )}
 
         {passwordRequired ? (
@@ -382,7 +426,11 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
 
             {/* Shared Files List */}
             <div className="border-2 border-primary bg-surface shadow-[4px_4px_0px_#1a1a1a] divide-y divide-primary/20">
-              {folderData.items && folderData.items.length > 0 ? (
+              {listingState.status === 'empty' ? (
+                <div data-request-status="empty" className="p-8 text-center font-headline text-xs uppercase text-on-surface-variant">
+                  This shared folder is currently empty.
+                </div>
+              ) : folderData.items && folderData.items.length > 0 ? (
                 folderData.items.map((item) => {
                   const ext = item.name.split('.').pop()?.toUpperCase() || 'FILE';
                   const formattedSize = item.size
@@ -420,15 +468,11 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
                     </div>
                   );
                 })
-              ) : (
-                <div className="p-8 text-center font-headline text-xs uppercase text-on-surface-variant">
-                  This shared folder is currently empty.
-                </div>
-              )}
+              ) : null}
             </div>
           </div>
         ) : (
-          <div className="p-12 text-center font-headline text-sm uppercase text-on-surface-variant">
+          <div role="status" aria-live="polite" className="p-12 text-center font-headline text-sm uppercase text-on-surface-variant">
             {isLoading ? 'Loading shared files...' : errorMsg ? 'Shared files unavailable.' : 'No shared files loaded.'}
           </div>
         )}

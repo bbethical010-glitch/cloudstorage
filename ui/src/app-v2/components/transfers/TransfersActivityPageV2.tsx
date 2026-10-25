@@ -1,6 +1,8 @@
 import React, { useRef } from 'react';
 import { usePermissions } from '../../../../src/app/hooks/usePermissions';
 import { isTransferInFlight, type TransferRecord, transferStatusLabel } from '../../lib/transferStore';
+import { ErrorStateV2 } from '../states/ErrorStateV2';
+import type { RequestState } from '../../lib/requestState';
 
 interface TransfersActivityPageV2Props {
   transfers: readonly TransferRecord[];
@@ -11,6 +13,8 @@ interface TransfersActivityPageV2Props {
   activeSpeed?: string;
   freeSpace?: string;
   canUpload?: boolean;
+  requestState?: RequestState<readonly TransferRecord[]>;
+  onRetry?: () => void;
 }
 
 export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = ({
@@ -22,6 +26,8 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
   activeSpeed,
   freeSpace,
   canUpload: canUploadProp,
+  requestState,
+  onRetry,
 }) => {
   const { canUpload: localCanUpload } = usePermissions();
   const canUpload = canUploadProp ?? localCanUpload;
@@ -29,6 +35,9 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
 
   const activeTransfers = transfers.filter((t) => isTransferInFlight(t.status));
   const completedTransfers = transfers.filter((t) => t.status === 'completed');
+  const transferUnavailable = Boolean(requestState && ['error', 'offline', 'expired', 'disconnected'].includes(requestState.status));
+  const transferLoading = requestState?.status === 'loading';
+  const transferSnapshotReady = !transferLoading && !transferUnavailable;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0 && onUploadFiles) {
@@ -88,6 +97,20 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
         )}
       </div>
 
+      {transferLoading && (
+        <div role="status" aria-live="polite" className="p-4 border-2 border-primary bg-surface-container-low font-headline text-xs font-bold uppercase">
+          Loading transfer state from this browser session…
+        </div>
+      )}
+      {transferUnavailable && (
+        <ErrorStateV2
+          compact
+          kind={requestState?.errorKind}
+          message={requestState?.message || 'Transfer state is unavailable. No transfer was marked successful.'}
+          onRetry={onRetry}
+        />
+      )}
+
       {/* Telemetry Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Speed */}
@@ -116,15 +139,15 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
             <span className="material-symbols-outlined text-tertiary text-[20px]">task_alt</span>
           </div>
           <div className="my-2">
-            <div className="text-3xl font-headline font-extrabold text-on-surface tracking-tight">
-              {completedTransfers.length} <span className="text-base text-on-surface-variant font-semibold">completed</span>
+               <div className="text-3xl font-headline font-extrabold text-on-surface tracking-tight">
+               {transferSnapshotReady ? completedTransfers.length : '—'} <span className="text-base text-on-surface-variant font-semibold">{transferSnapshotReady ? 'completed' : 'not reported'}</span>
             </div>
             <p className="text-xs font-headline font-semibold text-on-surface-variant uppercase mt-0.5">
-              {activeTransfers.length} currently queued
+               {transferSnapshotReady ? activeTransfers.length : 'Queue not reported'}
             </p>
           </div>
-          <div className="w-full bg-surface-container-high h-2 border border-primary overflow-hidden">
-             <div className="h-full bg-tertiary" style={{ width: `${completedTransfers.length > 0 ? 100 : 0}%` }} />
+             <div className="w-full bg-surface-container-high h-2 border border-primary overflow-hidden">
+              <div className="h-full bg-tertiary" style={{ width: `${transferSnapshotReady && completedTransfers.length > 0 ? 100 : 0}%` }} />
           </div>
         </div>
 
@@ -214,7 +237,11 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
           </div>
         </div>
 
-        {activeTransfers.length === 0 ? (
+        {transferLoading ? (
+          <div role="status" className="p-8 bg-surface border-2 border-primary text-center font-headline text-sm uppercase text-on-surface-variant">
+            Waiting for the transfer store to report its first snapshot.
+          </div>
+        ) : transferUnavailable ? null : activeTransfers.length === 0 ? (
           <div className="p-8 bg-surface border-2 border-primary text-center font-headline text-sm uppercase text-on-surface-variant shadow-[2px_2px_0px_#1a1a1a]">
             No transfers currently in flight.
           </div>
@@ -272,7 +299,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
       </div>
 
       {/* Completed Transfers History */}
-      {transfers.some((item) => !isTransferInFlight(item.status)) && (
+      {!transferLoading && !transferUnavailable && transfers.some((item) => !isTransferInFlight(item.status)) && (
         <div className="flex flex-col gap-4 pt-4 border-t-2 border-primary">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-headline font-extrabold uppercase tracking-tight text-on-surface">

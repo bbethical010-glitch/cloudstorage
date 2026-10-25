@@ -40,4 +40,57 @@ test.describe('Phase 4 — truthful V2 request states', () => {
     await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
     await expect(page.getByText(UI_REPAIR_FILE, { exact: true })).toHaveCount(0);
   });
+
+  test('shared listing loading and empty states wait for confirmed public-share responses', async ({ page }) => {
+    const token = 'S'.repeat(43);
+    const nodeId = 'A'.repeat(64);
+    const folder = { path: 'Shared/docs', permission: 'READ_ONLY', isDirectory: true, items: [] };
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await page.route(`**/api/share/${token}/files*`, async route => {
+      await pending;
+      await route.fulfill({ json: folder });
+    });
+    await page.goto(`/#/share/${token}?nodeId=${nodeId}&v=1`);
+
+    await expect(page.getByRole('status', { name: 'Loading shared files' })).toBeVisible();
+    await expect(page.getByText(/Shared_Photos_2026|Presentation_Final/)).toHaveCount(0);
+    release();
+    await expect(page.locator('[data-request-status="empty"]')).toContainText('currently empty');
+  });
+
+  test('storage failure is visible in the active console instead of silently showing unavailable telemetry', async ({ page }) => {
+    const host = await installUiRepairHost(page);
+    await page.route('**/api/storage', route => route.fulfill({ status: 503, json: { error: 'STORAGE_UNAVAILABLE' } }));
+    await seedConsoleSession(page);
+    await page.goto(UI_REPAIR_CONSOLE);
+    await expect(page.getByText(UI_REPAIR_FILE, { exact: true }).first()).toBeVisible();
+    await expect(page.locator('[data-request-error-kind="storage-disconnected"]')).toBeVisible();
+    await expect(page.getByText(/Storage capacity unavailable|GB Used/i).first()).toBeVisible();
+    expect(host.unexpected).toEqual([]);
+  });
+
+  test('settings renders explicit loading and failure states instead of implying a successful host read', async ({ page }) => {
+    await page.goto('/tests/relay-auth/fixture.html');
+    await page.evaluate(() => (window as any).mountV2Settings('loading'));
+    await expect(page.getByRole('status')).toContainText('Loading host settings');
+    await page.evaluate(() => (window as any).mountV2Settings('error'));
+    await expect(page.locator('[data-request-error-kind="storage-disconnected"]')).toBeVisible();
+    await expect(page.getByText('Storage information is unavailable.', { exact: true })).toBeVisible();
+  });
+
+  test('transfer rejection renders a reviewable error and never an empty success claim', async ({ page }) => {
+    const host = await installUiRepairHost(page);
+    await seedConsoleSession(page);
+    await page.goto(UI_REPAIR_CONSOLE);
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('banner').getByRole('button', { name: /Upload$/i }).click();
+    await (await chooser).setFiles({ name: 'phase4-rejected.bin', mimeType: 'application/octet-stream', buffer: Buffer.from('rejected') });
+    await expect(page.getByRole('alert').filter({ hasText: /upload|failed|denied/i }).first()).toBeVisible();
+    await page.getByRole('navigation').getByRole('button', { name: /Transfers/i }).click();
+    await expect(page.getByRole('heading', { name: 'Transfers & Activity', exact: true })).toBeVisible();
+    await expect(page.locator('[data-request-error-kind="permission-denied"]')).toBeVisible();
+    await expect(page.getByText('No transfers currently in flight.', { exact: true })).toHaveCount(0);
+    expect(host.uploadedBytes()).toHaveLength(0);
+  });
 });

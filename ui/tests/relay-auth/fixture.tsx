@@ -7,6 +7,7 @@ import { useWebRTC } from '../../src/app/hooks/useWebRTC';
 import { DashboardScreen, ProfilesScreen, SettingsScreen, VaultVisualScreen } from '../../src/app/components/web/WebConsole';
 import SyncDashboard from '../../src/app/components/web/components/SyncDashboard';
 import WebConsole from '../../src/app/components/web/WebConsole';
+import { SettingsViewV2 } from '../../src/app-v2/components/settings/SettingsViewV2';
 
 const root = createRoot(document.getElementById('root')!);
 let consoleRenderKey = 0;
@@ -21,6 +22,11 @@ Object.assign(window, {
   mountVault() { root.render(<VaultVisualScreen baseUrl={location.origin} role="OWNER" onOpen={() => {}} />); },
   mountSettings(transportMode: 'P2P' | 'Relay fallback' | 'Connecting' = 'Relay fallback') {
     root.render(<SettingsScreen isNodePublic={false} canTogglePublic={false} onTogglePublic={() => {}} onLogout={() => {}} transportMode={transportMode} />);
+  },
+  mountV2Settings(state: 'loading' | 'error' = 'error') {
+    root.render(<SettingsViewV2 requestState={state === 'loading'
+      ? { status: 'loading' }
+      : { status: 'error', errorKind: 'storage-disconnected', message: 'Storage information is unavailable.' }} />);
   },
   mountDashboard() {
     root.render(<DashboardScreen storage={{}} usedPct={0} activeTransferName="" activeTransferPct={null} transportMode="Relay fallback" />);
