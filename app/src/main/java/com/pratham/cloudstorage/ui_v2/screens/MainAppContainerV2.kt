@@ -36,6 +36,7 @@ enum class AppTabV2(val label: String, val icon: ImageVector) {
  */
 @Composable
 fun MainAppContainerV2(
+    uiState: AndroidUiStateV2,
     isNodeRunning: Boolean,
     isNodeStarting: Boolean,
     tunnelStatus: String,
@@ -76,7 +77,9 @@ fun MainAppContainerV2(
     onResetPassword: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
-    onSetOwnerPassword: (String, String) -> Unit
+    onSetOwnerPassword: (String, String) -> Unit,
+    onRetryOperation: () -> Unit = {},
+    onDismissOperation: () -> Unit = {}
 ) {
     var showTutorial by remember { mutableStateOf(!hasSeenTutorial) }
     var currentTab by remember { mutableStateOf(AppTabV2.Host) }
@@ -106,10 +109,20 @@ fun MainAppContainerV2(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(paddingValues)
+                    .padding(paddingValues)
                 ) {
-                    when (currentTab) {
-                        AppTabV2.Host -> HomeScreenV2(
+                    when {
+                        currentTab == AppTabV2.Host && uiState.dashboardLoading ->
+                            DashboardSkeletonV2()
+
+                        currentTab == AppTabV2.Files && uiState.storage.isUnavailable ->
+                            StorageDisconnectedScreenV2(
+                                onSelectFolder = onSelectFolder,
+                                onRetry = onRefreshFiles,
+                                lastKnownLocation = selectedUri?.lastPathSegment ?: "No folder selected"
+                            )
+
+                        currentTab == AppTabV2.Host -> HomeScreenV2(
                             isNodeRunning = isNodeRunning,
                             isNodeStarting = isNodeStarting,
                             tunnelStatus = tunnelStatus,
@@ -129,7 +142,7 @@ fun MainAppContainerV2(
                             onNavigateToVault = { currentTab = AppTabV2.Files }
                         )
 
-                        AppTabV2.Files -> FilesScreenV2(
+                        currentTab == AppTabV2.Files -> FilesScreenV2(
                             state = filesState,
                             folderUri = selectedUri,
                             onNavigate = onNavigateFiles,
@@ -142,19 +155,19 @@ fun MainAppContainerV2(
                             onBack = { currentTab = AppTabV2.Host }
                         )
 
-                        AppTabV2.Transfers -> TransfersScreenV2(
+                        currentTab == AppTabV2.Transfers -> TransfersScreenV2(
                             snapshot = transferSnapshot,
                             onCancelTransfer = onCancelTransfer,
                             onClearHistory = onClearTransferHistory
                         )
 
-                        AppTabV2.Shared -> SharedAccessControlScreenV2(
+                        currentTab == AppTabV2.Shared -> SharedAccessControlScreenV2(
                             shareCode = shareCode,
                             onCopyCode = onCopyCode,
                             onShareInvite = onShareInvite
                         )
 
-                        AppTabV2.Remote -> RemoteScreenV2(
+                        currentTab == AppTabV2.Remote -> RemoteScreenV2(
                             remoteSnapshot = remoteSnapshot,
                             shareCode = shareCode,
                             relayBaseUrl = relayBaseUrl,
@@ -164,7 +177,7 @@ fun MainAppContainerV2(
                             onRefreshFiles = onRefreshRemoteFiles
                         )
 
-                        AppTabV2.Settings -> SettingsScreenV2(
+                        currentTab == AppTabV2.Settings -> SettingsScreenV2(
                             guestAccessEnabled = guestAccessEnabled,
                             memoryMode = memoryMode,
                             relayBaseUrl = relayBaseUrl,
@@ -206,6 +219,17 @@ fun MainAppContainerV2(
                 onStepChange = { tab ->
                     currentTab = tab
                 }
+            )
+        }
+
+        uiState.operationError?.let { error ->
+            OperationErrorCardV2(
+                error = error,
+                onRetry = onRetryOperation,
+                onDismiss = onDismissOperation,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(12.dp)
             )
         }
     }
@@ -277,5 +301,6 @@ private fun BottomNavBarV2(
                 }
             }
         }
+
     }
 }

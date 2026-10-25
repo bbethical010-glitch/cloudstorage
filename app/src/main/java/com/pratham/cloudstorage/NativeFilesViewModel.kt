@@ -36,14 +36,23 @@ class NativeFilesViewModel(application: Application) : AndroidViewModel(applicat
     private fun repository(): NativeFileRepository {
         val revision = rootRevision.get()
         val raw = prefs.getString(MainActivity.PREF_SELECTED_URI, null)
-            ?: throw NativeFileProblem("No storage folder selected. Tap Choose folder.")
+            ?: throw NativeFileProblem(
+                "No storage folder selected. Tap Choose folder.",
+                NativeFilesErrorKind.NO_STORAGE_SELECTED
+            )
         val generation = NodeSecurity.ownerGeneration(auth)
-            ?: throw NativeFileProblem("Establish the local owner before browsing files.")
+            ?: throw NativeFileProblem(
+                "Establish the local owner before browsing files.",
+                NativeFilesErrorKind.OWNER_NOT_READY
+            )
         val tree = Uri.parse(raw)
         return NativeFileRepository(SafNativeDocuments(app.contentResolver, tree)) { write ->
             if (rootRevision.get() != revision || prefs.getString(MainActivity.PREF_SELECTED_URI, null) != raw ||
                 NodeSecurity.ownerGeneration(auth) != generation)
-                throw NativeFileProblem("Storage or owner changed. Refresh the current folder before continuing.")
+                throw NativeFileProblem(
+                    "Storage or owner changed. Refresh the current folder before continuing.",
+                    NativeFilesErrorKind.STALE_CONTEXT
+                )
             val grant = app.contentResolver.persistedUriPermissions.any {
                 it.uri == tree && it.isReadPermission && (!write || it.isWritePermission)
             }

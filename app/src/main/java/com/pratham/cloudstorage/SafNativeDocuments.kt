@@ -15,12 +15,21 @@ internal class SafNativeDocuments(private val resolver: ContentResolver, private
 
     private fun query(target: Uri): List<NativeDocument> {
         val cursor = resolver.query(target, columns, null, null, null)
-            ?: throw NativeFileProblem("The storage provider is unavailable. Retry or choose a folder again.")
+            ?: throw NativeFileProblem(
+                "The storage provider is unavailable. Retry or choose a folder again.",
+                NativeFilesErrorKind.PROVIDER_UNAVAILABLE
+            )
         return cursor.use {
             if (it.extras.getBoolean(DocumentsContract.EXTRA_LOADING, false))
-                throw NativeFileProblem("The storage provider is still loading. Tap Refresh to retry.")
+                throw NativeFileProblem(
+                    "The storage provider is still loading. Tap Refresh to retry.",
+                    NativeFilesErrorKind.PROVIDER_UNAVAILABLE
+                )
             if (it.extras.containsKey(DocumentsContract.EXTRA_ERROR))
-                throw NativeFileProblem("The storage provider reported an error. Tap Refresh or choose another folder.")
+                throw NativeFileProblem(
+                    "The storage provider reported an error. Tap Refresh or choose another folder.",
+                    NativeFilesErrorKind.PROVIDER_UNAVAILABLE
+                )
             val result = ArrayList<NativeDocument>()
             while (it.moveToNext()) {
                 if (result.size >= NativeFileRepository.MAX_CHILDREN)

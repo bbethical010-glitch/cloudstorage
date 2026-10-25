@@ -255,10 +255,10 @@ fun StorageDisconnectedScreenV2(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Actions
-                BrutalistButton(
-                    text = "CHOOSE FOLDER",
-                    onClick = onSelectFolder,
-                    backgroundColor = EnablitYellowV2,
+                    BrutalistButton(
+                        text = "CHOOSE FOLDER",
+                        onClick = onSelectFolder,
+                        backgroundColor = EnablitYellowV2,
                     textColor = CharcoalV2,
                     shadowColor = CharcoalV2,
                     icon = Icons.Filled.FolderOpen
@@ -266,8 +266,8 @@ fun StorageDisconnectedScreenV2(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                BrutalistButton(
-                    text = "TRY AGAIN",
+                    BrutalistButton(
+                        text = "TRY AGAIN",
                     onClick = onRetry,
                     backgroundColor = SurfaceContainerLowestV2,
                     textColor = CharcoalV2,

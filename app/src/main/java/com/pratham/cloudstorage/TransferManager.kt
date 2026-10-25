@@ -15,7 +15,7 @@ enum class TransferStatus(val terminal: Boolean, val label: String) {
     FAILED(true, "Failed"), CANCELLED(true, "Cancelled"), INTERRUPTED(true, "Interrupted — check source"),
     NEEDS_REVIEW(true, "Outcome unconfirmed — review required"),
     /** A process restart preserves the observed bytes but has no live producer to resume. */
-    PAUSED(true, "Paused — resume from source")
+    PAUSED(true, "Paused — resume from source");
 
     val state: TransferLifecycleState
         get() = when (this) {
@@ -119,7 +119,7 @@ open class TransferTracker(private val now: () -> Long = System::currentTimeMill
         try {
             store.load().forEach { item ->
                 if (item.id !in records) records[item.id] = item.copy(
-                    status = if (item.status.terminal) item.status else TransferStatus.PAUSED,
+                    status = if (item.status.terminal) item.status else TransferStatus.INTERRUPTED,
                     speedBps = 0, canCancel = false, scope = item.scope ?: TransferScope())
             }
         } catch (_: Exception) { warning = "Saved transfer history is unavailable. Check original files before retrying." }
@@ -181,13 +181,14 @@ open class TransferTracker(private val now: () -> Long = System::currentTimeMill
         status: TransferStatus,
         responseStatus: Int?,
         actualBytes: Long?,
-        actualSha256: String?
+        actualSha256: String?,
+        validateCompletion: Boolean = true
     ) {
         require(status.terminal)
         val item = records[id]?.takeUnless { it.status.terminal } ?: return
         val observedBytes = actualBytes ?: item.bytesTransferred
         val observedHash = actualSha256?.lowercase() ?: item.actualSha256
-        val validation = if (status == TransferStatus.COMPLETED) TransferIntegrity.validate(
+        val validation = if (status == TransferStatus.COMPLETED && validateCompletion) TransferIntegrity.validate(
             expectedBytes = item.totalBytes,
             actualBytes = observedBytes,
             expectedHash = item.expectedSha256,
@@ -205,8 +206,14 @@ open class TransferTracker(private val now: () -> Long = System::currentTimeMill
         publish(true)
     }
     fun completeTransfer(transferId: String, isSuccess: Boolean = true) =
-        finish(transferId, if (isSuccess) TransferStatus.COMPLETED else TransferStatus.FAILED,
-            responseStatus = if (isSuccess) 200 else null, actualBytes = null, actualSha256 = null)
+        finish(
+            transferId,
+            if (isSuccess) TransferStatus.COMPLETED else TransferStatus.FAILED,
+            responseStatus = if (isSuccess) 200 else null,
+            actualBytes = null,
+            actualSha256 = null,
+            validateCompletion = !isSuccess
+        )
 
     fun completeTransferVerified(
         transferId: String,

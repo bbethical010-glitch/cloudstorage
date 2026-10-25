@@ -21,7 +21,12 @@ suspend fun ApplicationCall.respondTrackedDownload(
     contentLength: Long? = null, producer: suspend OutputStream.() -> Unit
 ) {
     val expected = contentLength ?: response.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: -1L
-    val expectedHash = TransferIntegrity.expectedHash(response.headers.entries().associate { it.key to it.value })
+    val expectedHash = TransferIntegrity.expectedHash(
+        buildMap {
+            response.headers["X-Content-SHA256"]?.let { put("X-Content-SHA256", it) }
+            response.headers["Digest"]?.let { put("Digest", it) }
+        }
+    )
     val filename = response.headers[HttpHeaders.ContentDisposition]?.substringAfter("filename=", "")?.trim('"')?.takeIf { it.isNotBlank() }
         ?: request.queryParameters["file"] ?: "Download stream"
     respondOutputStream(contentType, status, contentLength) {

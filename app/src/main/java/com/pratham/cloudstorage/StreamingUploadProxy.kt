@@ -223,7 +223,6 @@ class StreamingUploadProxySession(
                                     fail("UPLOAD_EXTRACTION_UNAVAILABLE")
                                 }
                             }
-                        }
                         } else {
                             // A background extraction response without an
                             // identity cannot be reconciled after a disconnect.

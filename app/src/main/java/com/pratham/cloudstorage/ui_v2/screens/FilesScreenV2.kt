@@ -16,6 +16,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
@@ -137,11 +139,12 @@ fun FilesScreenV2(
                 }
 
                 Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .background(SurfaceContainerLowestV2)
-                        .border(2.dp, CharcoalV2)
-                        .clickable(onClick = onUploadFile),
+                        modifier = Modifier
+                            .size(36.dp)
+                            .background(SurfaceContainerLowestV2)
+                            .border(2.dp, CharcoalV2)
+                            .clickable(onClick = onUploadFile)
+                            .semantics { contentDescription = "Upload a file" },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -153,11 +156,12 @@ fun FilesScreenV2(
                 }
 
                 Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .background(SurfaceContainerLowestV2)
-                        .border(2.dp, CharcoalV2)
-                        .clickable(onClick = onRefresh),
+                        modifier = Modifier
+                            .size(36.dp)
+                            .background(SurfaceContainerLowestV2)
+                            .border(2.dp, CharcoalV2)
+                            .clickable(onClick = onRefresh)
+                            .semantics { contentDescription = "Refresh files" },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -231,6 +235,47 @@ fun FilesScreenV2(
                         backgroundColor = EnablitYellowV2,
                         textColor = CharcoalV2,
                         shadowColor = CharcoalV2
+                    )
+                }
+            }
+        } else if (state.error != null) {
+            BrutalistCard(
+                backgroundColor = SurfaceContainerLowestV2,
+                shadowColor = FlameRedV2,
+                shadowOffset = 4.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ErrorOutline,
+                        contentDescription = "File listing error",
+                        tint = FlameRedV2,
+                        modifier = Modifier.size(44.dp)
+                    )
+                    Text(
+                        text = "FILES UNAVAILABLE",
+                        style = EnablitTypographyV2.titleMedium,
+                        color = CharcoalV2,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = state.error,
+                        style = EnablitTypographyV2.bodySmall,
+                        color = CharcoalMutedV2,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    BrutalistButton(
+                        text = "REFRESH FILES",
+                        onClick = onRefresh,
+                        backgroundColor = EnablitYellowV2,
+                        textColor = CharcoalV2,
+                        shadowColor = CharcoalV2,
+                        icon = Icons.Filled.Refresh
                     )
                 }
             }

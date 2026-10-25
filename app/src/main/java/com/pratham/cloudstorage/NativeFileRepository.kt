@@ -18,6 +18,16 @@ data class NativeDocument(
 data class NativeFileEntry(val path: CanonicalStoragePath, val document: NativeDocument)
 data class NativeFolder(val path: CanonicalStoragePath, val document: NativeDocument, val entries: List<NativeFileEntry>)
 
+/** Stable classification for truthful Android file-browser state rendering. */
+enum class NativeFilesErrorKind {
+    NO_STORAGE_SELECTED,
+    OWNER_NOT_READY,
+    ACCESS_REVOKED,
+    PROVIDER_UNAVAILABLE,
+    STALE_CONTEXT,
+    OPERATION_FAILED
+}
+
 /** Only Android provider I/O is abstracted. Authorization, traversal and verification live below. */
 interface NativeDocuments {
     fun root(): NativeDocument
@@ -28,7 +38,10 @@ interface NativeDocuments {
     fun readUri(document: NativeDocument): String
 }
 
-class NativeFileProblem(message: String) : IOException(message)
+class NativeFileProblem(
+    message: String,
+    val kind: NativeFilesErrorKind = NativeFilesErrorKind.OPERATION_FAILED
+) : IOException(message)
 
 /** Local owner only; each instance is bound to one root/owner incarnation by [checkAccess]. */
 class NativeFileRepository(

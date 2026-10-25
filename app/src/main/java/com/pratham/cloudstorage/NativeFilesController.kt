@@ -17,6 +17,7 @@ data class NativeFilesState(
     val working: Boolean = false,
     val selected: Set<String> = emptySet(),
     val error: String? = null,
+    val errorKind: NativeFilesErrorKind? = null,
     val message: String? = null
 )
 
@@ -32,10 +33,21 @@ class NativeFilesController(
     private var loadJob: Job? = null
     private var currentRepository: NativeFileRepository? = null
 
+    private data class Failure(val message: String, val kind: NativeFilesErrorKind)
+
     private fun error(error: Exception) = when (error) {
-        is NativeFileProblem -> error.message ?: "Storage operation failed. Refresh and retry."
-        is SecurityException -> "Storage access was denied or revoked. Choose the folder again."
-        else -> "Storage provider unavailable or operation unconfirmed. Refresh before retrying."
+        is NativeFileProblem -> Failure(
+            error.message ?: "Storage operation failed. Refresh and retry.",
+            error.kind
+        )
+        is SecurityException -> Failure(
+            "Storage access was denied or revoked. Choose the folder again.",
+            NativeFilesErrorKind.ACCESS_REVOKED
+        )
+        else -> Failure(
+            "Storage provider unavailable or operation unconfirmed. Refresh before retrying.",
+            NativeFilesErrorKind.PROVIDER_UNAVAILABLE
+        )
     }
 
     fun reset() {
@@ -53,17 +65,32 @@ class NativeFilesController(
         val request = ++revision
         loadJob?.cancel()
         currentRepository = null
-        _state.value = _state.value.copy(path = path, folder = null, selected = emptySet(), loading = true, error = null)
+        _state.value = _state.value.copy(
+            path = path,
+            folder = null,
+            selected = emptySet(),
+            loading = true,
+            error = null,
+            errorKind = null
+        )
         loadJob = scope.launch {
             try {
                 val (repo, folder) = withContext(io) { val repo = repository(); repo to repo.list(path) }
                 if (request == revision) {
                     currentRepository = repo
-                    _state.value = _state.value.copy(folder = folder, loading = false)
+                    _state.value = _state.value.copy(folder = folder, loading = false, error = null, errorKind = null)
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (failure: Exception) {
-                if (request == revision) _state.value = _state.value.copy(loading = false, error = error(failure))
+                if (request == revision) {
+                    val mapped = error(failure)
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        folder = null,
+                        error = mapped.message,
+                        errorKind = mapped.kind
+                    )
+                }
             }
         }
     }
@@ -83,7 +110,9 @@ class NativeFilesController(
         else state.value.copy(error = "Select at most 100 items at a time.")
     }
     fun clearSelection() { if (!state.value.working) _state.value = state.value.copy(selected = emptySet()) }
-    fun reportFailure(message: String) { _state.value = state.value.copy(error = message) }
+    fun reportFailure(message: String) {
+        _state.value = state.value.copy(error = message, errorKind = NativeFilesErrorKind.OPERATION_FAILED)
+    }
 
     private fun action(success: String, operation: (NativeFileRepository) -> Unit) {
         val repo = currentRepository ?: return
@@ -95,7 +124,7 @@ class NativeFilesController(
             var notice = "Operation interrupted. Refresh the original folder before retrying."
             try { withContext(io) { operation(repo) }; notice = success }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) { notice = error(failure) }
+            catch (failure: Exception) { notice = error(failure).message }
             finally {
                 if (request == revision) {
                     _state.value = state.value.copy(working = false, message = notice, selected = emptySet())
@@ -130,7 +159,7 @@ class NativeFilesController(
                 val uri = withContext(io) { repo.open(entry) }
                 if (request == revision) { repo.checkCurrent(); launch(uri, entry.document.mimeType) }
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) { if (request == revision) reportFailure(error(failure)) }
+            catch (failure: Exception) { if (request == revision) reportFailure(error(failure).message) }
         }
     }
 }
