@@ -169,4 +169,64 @@ class OfflineUploadRelayTest {
             } finally { response.cancelAndJoin(); agent.close(); ws.close() }
         }
     }
+
+    @Test fun `versioned upload chunks stream instead of hitting buffered request limit`() = testApplication {
+        application { relayModule() }
+        val identity = newTestAgentIdentity()
+        val ws = createClient { install(WebSockets) { maxFrameSize = 8 * 1024 * 1024L } }
+        val agent = ws.webSocketSession("/agent/connect?nodeId=${identity.nodeId}")
+        agent.authenticate(identity)
+        val bytes = ByteArray(5 * 1024 * 1024 + 17) { (it % 251).toByte() }
+        coroutineScope {
+            val response = async {
+                client.put("/api/uploads/v1/${"a".repeat(64)}/chunk?chunkIndex=0") {
+                    header("X-Node-Id", identity.nodeId)
+                    header("Authorization", "Bearer synthetic-session")
+                    contentType(ContentType.Application.OctetStream)
+                    setBody(bytes)
+                }
+            }
+            try {
+                val start = withTimeout(10_000) { agent.incoming.receive() } as Frame.Text
+                val envelope = JsonParser.parseString(start.readText()).asJsonObject
+                assertEquals("stream-request-start", envelope["type"].asString)
+                assertEquals("PUT", envelope["method"].asString)
+                assertEquals("/api/uploads/v1/${"a".repeat(64)}/chunk", envelope["path"].asString)
+                val id = UUID.fromString(envelope["requestId"].asString)
+                val digest = MessageDigest.getInstance("SHA-256")
+                var count = 0
+                var sequence = 0
+                while (true) {
+                    when (val frame = withTimeout(10_000) { agent.incoming.receive() }) {
+                        is Frame.Binary -> {
+                            assertTrue(frame.data.size <= 64 * 1024 + 21)
+                            val buffer = ByteBuffer.wrap(frame.data)
+                            assertEquals(id, UUID(buffer.long, buffer.long))
+                            assertEquals(0, buffer.get().toInt())
+                            assertEquals(sequence++, buffer.int)
+                            digest.update(frame.data, 21, frame.data.size - 21)
+                            count += frame.data.size - 21
+                        }
+                        is Frame.Text -> {
+                            assertEquals("stream-request-end", JsonParser.parseString(frame.readText()).asJsonObject["type"].asString)
+                            break
+                        }
+                        else -> error("Unexpected frame")
+                    }
+                }
+                assertEquals(bytes.size, count)
+                assertContentEquals(MessageDigest.getInstance("SHA-256").digest(bytes), digest.digest())
+                agent.send(Frame.Text(Gson().toJson(mapOf(
+                    "type" to "response", "requestId" to id.toString(), "status" to 200,
+                    "headers" to mapOf("Content-Type" to "application/json"),
+                    "bodyBase64" to Base64.getEncoder().encodeToString("{}".toByteArray())
+                ))))
+                assertEquals(HttpStatusCode.OK, withTimeout(10_000) { response.await() }.status)
+            } finally {
+                response.cancelAndJoin()
+                agent.close()
+                ws.close()
+            }
+        }
+    }
 }

@@ -1157,7 +1157,9 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
     // Determine if this request/response should use streaming
     val isOfflineFile = request.httpMethod == HttpMethod.Put && request.path().matches(Regex("^/api/offline/actions/[A-Za-z0-9_-]{1,128}/file$"))
     val offlineMax = 25L * 1024 * 1024
-    val isStreamingUpload = isOfflineFile || request.path().matches(Regex(".*/(upload_chunk|upload/archive|upload/archive/chunk).*", RegexOption.IGNORE_CASE))
+    val isStreamingUpload = isOfflineFile || request.path().matches(
+        Regex(".*/(upload_chunk|upload/archive|upload/archive/chunk|uploads/v1/[a-f0-9]{64}/chunk).*", RegexOption.IGNORE_CASE)
+    )
     val streamMax = if (isOfflineFile) offlineMax else STREAM_MAX_BYTES
     if (isStreamingUpload && (request.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: 0) > streamMax) {
         respondJson(mapOf("error" to if (isOfflineFile) "OFFLINE_BODY_TOO_LARGE" else "STREAM_BODY_TOO_LARGE"), HttpStatusCode.PayloadTooLarge); return
