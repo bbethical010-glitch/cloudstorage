@@ -1,5 +1,9 @@
 # S05 evidence — local implementation verified; device tests deferred
 
+## 2026-10-25 focused target follow-up
+
+On disposable target `10BF780Z660049J` (`I2221`, Android 16/API 36), `OfflineStorageInstrumentedTest` passed **1/1** with an explicitly granted disposable SAF tree supplied through `s05_tree_uri`. The test verified exact provider bytes, empty and Unicode names, independent same-name staging, commit/abort isolation and test-owned-folder cleanup. The URI is intentionally omitted. S05-D01 now has focused real-provider evidence but remains `DEFERRED_TESTS` pending the supported-provider matrix and S05-D02 native/relay/browser interruption and recovery matrix.
+
 Issue C1-08; checkpoint `2026-10-08T01:40:30+0530`, session `20261004_025831`, omnirush main agent, branch main. Published HEAD `9634419a54a67c9c84e2bc66ad28089b85a3b12e` plus preserved local S05/manual-guide changes. S05 **DEFERRED_TESTS**, not DONE. No new commit/push/deployment authorized or performed. Master/PROGRESS owns status; this checkpoint does not establish production approval.
 
 ## Root cause and intermediate evidence

@@ -54,7 +54,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
         {/* Brand Header */}
         <button
           type="button"
-          aria-label="DA Dashboard"
+          aria-label="Dashboard"
           onClick={() => onSelectTab('dashboard')}
           className="flex items-center justify-between pb-3 border-b-2 border-primary text-left w-full hover:bg-surface-container-high transition-colors cursor-pointer"
         >
@@ -94,7 +94,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
           {/* My Files */}
           <button
             type="button"
-            aria-label="FI Files"
+            aria-label="My Files"
             onClick={() => onSelectTab('my-files')}
             className={`w-full flex items-center justify-between px-3 py-2 uppercase tracking-tight transition-all font-headline text-sm font-semibold text-left ${
               currentTab === 'my-files'

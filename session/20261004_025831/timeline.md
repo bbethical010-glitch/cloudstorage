@@ -1,5 +1,12 @@
 # Timeline
 
+## 2026-10-25 — Phase 6 navigation and surface contracts
+
+- Implemented the Phase 6 contract for every visible V2 browser navigation item. Dashboard, My Files, Transfers and Settings retain supported destinations; Shared with Me, Recent, Favorites and Bin / Trash now land on an explicit unavailable surface with a recovery action instead of silently displaying My Files.
+- Corrected accessible names from `DA Dashboard`/`FI Files` to `Dashboard`/`My Files`, updated dependent offline-queue locators, and added `ui-repair-phase6.spec.ts` covering Dashboard, My Files, all unsupported visible surfaces and Transfers.
+- Focused route coverage passed **1/1**; UI typecheck, test typecheck and embedded packaging passed; full installed-Chrome suite passed **235/235**. Canonical `PLAYWRIGHT_CHANNEL=chrome npm test` passed including Gradle, artifact verification and document/link checks: app **285**, relay **55**, browser **235**. Current debug APK SHA-256 `8056dfde5a83c0508e3d06e1a4061feca7815e0212b664fd69bb08726dd34145`; instrumentation APK `78074675243157da2d562319b16cb46071c913765a4e0b574469a47eaa1c14b6`.
+- Reconciled the 2026-10-25 device/provider follow-up in the ledger and S05/S11/S12 evidence. Focused target tests passed, but broader device/network/lifecycle/accessibility matrices remain open. Phase 6 changes are ready for commit; `relay/relay-data/` remains excluded.
+
 ## 2026-10-24 — Phase 3 transfer implementation and browser evidence
 
 - Continued Phase 3 implementation across the active V2 browser and native transfer contracts without changing master step status or claiming device acceptance.

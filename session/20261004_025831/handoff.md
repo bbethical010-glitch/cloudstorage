@@ -1,5 +1,13 @@
 # Handoff
 
+## Current 2026-10-25 — Phase 6 navigation/surface contracts complete
+
+Phase 6 of `UI_TRUTHFULNESS_CONNECTIVITY_REPAIR_PLAN.md` is implemented in the active V2 browser. The visible navigation contract now has explicit destinations: Dashboard, My Files, Transfers and Settings retain their supported surfaces; Shared with Me, Recent, Favorites and Bin / Trash render a truthful unavailable screen with a Back to My Files recovery action instead of silently showing My Files. Corrected the My Files/Dashboard accessible names and dependent offline-queue test locators. Added `ui-repair-phase6.spec.ts`, including Dashboard, My Files, all four unavailable surfaces and Transfers.
+
+Verification: focused Phase 6 route coverage **1/1 PASS**; full installed-Chrome suite **235/235 PASS**; UI typecheck, test typecheck, embedded packaging and the canonical root `npm test` gate PASS. The root artifact verifier reports app **285/285**, relay **55/55**, browser **235/235**, lint, five-way embedded asset parity, 16 KB ELF alignment and document/link invariants. Current debug APK SHA-256: `8056dfde5a83c0508e3d06e1a4061feca7815e0212b664fd69bb08726dd34145`; Android-test APK: `78074675243157da2d562319b16cb46071c913765a4e0b574469a47eaa1c14b6`. Device/provider evidence from 2026-10-25 is recorded in `docs/production/DEVICE_TEST_LEDGER.md`; broader production matrices remain open. `relay/relay-data/` remains untracked and excluded.
+
+The Phase 6 implementation/evidence changes are ready for commit. Do not mark the master production step DONE from this slice; the UI plan exit gate is met locally, while the broader S08/S09/S22/device/network gates remain open.
+
 ## Current 2026-10-25 — Phase 5 Android state-surface slice
 
 Phase 5 implementation has started within the authorized S08/S10/S11/S12/S22 boundary. Added `AndroidUiStateV2` and explicit host/storage state derivation, routed `DashboardSkeletonV2` from real initialization/checking state, routed `StorageDisconnectedScreenV2` for missing/revoked/provider-unavailable SAF state, classified native file failures, and added recoverable V2 file-list error rendering. Added an operation-specific Android error card with polite live-region semantics and wired host/owner/remote/QR/relay/password failure paths in `MainActivity`. Added `AndroidUiStateV2Test` coverage; the first local slice preserves stale-root protection and does not claim an empty listing on provider failure.

@@ -1,5 +1,13 @@
 # Session State
 
+## Latest 2026-10-25 — Phase 6 navigation/surface checkpoint
+
+Completed Phase 6 navigation and surface contracts in the active V2 browser. Sidebar entries now route to their own destination: Dashboard, My Files, Transfers and Settings remain supported; Shared with Me, Recent, Favorites and Bin / Trash use `UnavailableSurfaceV2` with a truthful explanation and Back to My Files recovery. Corrected the old `DA Dashboard`/`FI Files` accessible labels and updated offline-queue assertions. Added route coverage in `ui-repair-phase6.spec.ts`.
+
+Evidence: focused route test **1/1 PASS**; full installed-Chrome suite **235/235 PASS**; UI typecheck, test typecheck, embedded build and root `PLAYWRIGHT_CHANNEL=chrome npm test` **PASS**. Artifact verifier reports **285 app JVM tests/45 suites**, **55 relay tests/7 suites**, **235 browser tests**, lint without errors/fatals, exact embedded assets, 16 KB alignment and document/link invariants. Current debug APK `8056dfde5a83c0508e3d06e1a4061feca7815e0212b664fd69bb08726dd34145`; instrumentation APK `78074675243157da2d562319b16cb46071c913765a4e0b574469a47eaa1c14b6`. No live deployment or production approval claim; `relay/relay-data/` remains untracked.
+
+Next: commit the intended Phase 6 source, generated embedded assets, tests and reconciled evidence while excluding `relay/relay-data/`. Keep the master step status and remaining device/network gates open.
+
 ## Latest 2026-10-25 — Phase 5 Android state-surface checkpoint
 
 Implemented the first Android truthful-state slice. `AndroidUiStateV2` now derives host lifecycle and SAF/provider state from live status/grant/file-controller inputs. The V2 shell reaches `DashboardSkeletonV2` only while the real host/storage state is initializing or checking, and reaches `StorageDisconnectedScreenV2` when storage is not configured, revoked or unavailable. Native file errors now carry stable classifications; V2 file listing renders an actionable failure rather than an empty folder. Added operation-specific error state/card wiring for host start/stop, owner setup, remote connection, QR parsing, relay endpoint and password reset, plus a polite Compose live region and initial accessible action descriptions. Added `AndroidUiStateV2Test` for missing storage, revoked/provider failures, loading versus confirmed-empty, and host lifecycle initialization.

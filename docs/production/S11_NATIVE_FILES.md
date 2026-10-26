@@ -1,5 +1,9 @@
 # S11 — Native files: implementation and verification
 
+## 2026-10-25 focused target follow-up
+
+On disposable target `10BF780Z660049J` (`I2221`, Android 16/API 36), `NativeFilesInstrumentedTest` passed **1/1** with an explicitly granted disposable SAF tree supplied through `s11_tree_uri`. It exercised the production repository/controller/Compose browse, create, nested empty state, Back navigation, selection, rename, delete-cancel, permanent delete and injected provider-denial path. The earlier stale test labels were aligned with current production copy in commit `54f2af18`. S11-D01 has focused evidence but remains `DEFERRED_TESTS` pending the provider matrix, grant/root races, full-disk and manual accessibility/lifecycle cases; S11-D02 remains open.
+
 Checkpoint: `2026-10-11T20:32:41+0530`, session `20261004_025831`, omnirush main agent. Issue **C2-02**. Status **DEFERRED_TESTS**, not DONE. User authorized S11 with device checks postponed, then authorized a fresh APK and Git publication after local implementation/checks. S12 remains PENDING.
 
 Publication `2026-10-11T20:46:10+0530`: S11 committed and pushed as **`903a9e70c253ecfc7e12bcd2745e872867d4d912`** (`feat: add guarded native file management`); HEAD and origin/main matched. APK/source identities below are unchanged. Subsequent user authorization starts S12; it does not close S11 target acceptance.

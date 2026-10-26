@@ -1,6 +1,16 @@
 # Deferred Android Verification Ledger
 
-Updated: 2026-10-20 (V2 Phase 2 local lifecycle plus disposable Android target checkpoint; prior target attempts preserved). Owner: production repair workflow. See [PROGRESS](PROGRESS.md), [S13 evidence](S13_INVITATIONS_LINKS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
+Updated: 2026-10-25 (Phase 5 Android state surfaces, disposable provider target and focused Phase 6 browser route contract; prior attempts preserved). Owner: production repair workflow. See [PROGRESS](PROGRESS.md), [S13 evidence](S13_INVITATIONS_LINKS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
+
+## 2026-10-25 — Phase 5 device/provider checkpoint and Phase 6 route contract
+
+- Target: ADB serial `10BF780Z660049J`, model `I2221`, Android 16/API 36, `arm64-v8a`; current user 0. Current debug APK SHA-256 was `62f11903cc02993568c3261dd48dd499595a11257a265afe5dd295a88598316f`; matching instrumentation APK SHA-256 was `78074675243157da2d562319b16cb46071c913765a4e0b574469a47eaa1c14b6`. The disposable SAF tree URI is intentionally omitted.
+- The exact current debug/test APKs were installed. Notification permission and the API-36 `POST_NOTIFICATION` app-op were provisioned before instrumentation.
+- Direct instrumentation results: `DiagnosticsInstrumentedTest` **2/2 PASS**; `NodeIdentityInstrumentedTest` **1/1 PASS**; `NativeTransfersInstrumentedTest` **1/1 PASS**; `OfflineStorageInstrumentedTest` with `s05_tree_uri` **1/1 PASS**; `NativeFilesInstrumentedTest` with `s11_tree_uri` **1/1 PASS**. The provider tests exercised real SAF bytes, Unicode/empty files, isolated staging/abort cleanup, Compose browse/create/navigation/rename/delete/cancel and provider-denial rendering.
+- The `NativeFilesInstrumentedTest` initially exposed stale assertions against old labels (`New folder`, `This folder is empty.`, `Up`, `Delete permanently`). Those assertions were aligned with the current production UI (`New Folder`, `This folder is empty`, `Back`, and the current confirmation action) and the test then passed. This correction is committed as `54f2af18`.
+- Manual device smoke: fresh owner setup completed with the disposable folder already granted; Dashboard showed `OFFLINE` before start, transitioned through `CONNECTING` to `CONNECTED` after `START YOUR CLOUD`, and returned to `OFFLINE` after stop. Files opened, displayed the root and confirmed empty `SecureVault`, exposed `New Folder` with `Upload a file`/`Refresh files` content descriptions, and nested-folder hardware back returned to the root. A 1.3 font-scale launch check completed without a crash and the setting was restored to `1.0`. TalkBack was not enabled on this target, so audio navigation remains unexecuted.
+- These are focused target results, not full production acceptance. S05-D01 and S11-D01 now have real-provider focused PASS evidence but their broader provider/matrix groups remain `DEFERRED_TESTS`; S05-D02, S11-D02, S12-D02 and the live browser-to-phone/native transport matrices remain open. The prior S12 notification failure is preserved; the focused rerun now passes after the projection repair.
+- Phase 6 browser route contract: retained visible `Shared with Me`, `Recent`, `Favorites` and `Bin / Trash` entries now land on explicit unavailable screens instead of silently showing My Files. The route-coverage test passes **1/1**; the installed-Chrome suite passes **235/235**. This is truthful containment, not a permanent feature removal.
 
 ## 2026-10-20 — exact Phase 2 package built; target unavailable for revalidation
 
@@ -188,7 +198,7 @@ Local production/browser/transport checks and final current-source evidence are 
 
 | Check | ID | Required verification | Status |
 | --- | --- | --- | --- |
-| [ ] | S05-D01 | Actual SAF staged/final bytes, exact names, empty/concurrent uploads and abort cleanup on supported providers | DEVICE-BLOCKED |
+| [ ] | S05-D01 | Actual SAF staged/final bytes, exact names, empty/concurrent uploads and abort cleanup on supported providers | DEFERRED_TESTS |
 | [ ] | S05-D02 | Installed Android/relay/browser and forwarded P2P queue/resume identity, interruption, conflicts, cancellation, provider/root/session/full-disk failure and recovery | NOT RUN |
 
 ### S05-D01 — Provider instrumentation
@@ -206,6 +216,8 @@ Local production/browser/transport checks and final current-source evidence are 
 Device listing printed only `List of devices attached`; AVD list empty. Gradle failed `com.android.builder.testing.api.DeviceException: No connected devices!`, `BUILD FAILED in 12s`. **Zero native tests executed**, no skipped/passing provider result. Source digest `ec6891aa1761935d065ace7650502729814bb7c86dfc2544fa76c8783c5d6c63`; debug host SHA-256 `ecaef10b294b7aa7ee84f9c5ece0d9cc59128c719d39de633351c6779acc37de`, test APK SHA-256 `4ac4dd381bbfe38973cc8bf5b6c88ed94a8e5bc989a493b170733e62058da7d9` (both v2 signatures verified).
 
 Missing prerequisites: connected disposable Android target and explicitly granted disposable SAF tree; no URI argument was supplied for this target-availability attempt. To complete: connect/authorize the target, select/grant that tree in the canonical host, set `SAF_TREE_URI` locally and run the exact class **plus `s05_tree_uri` argument** from [S05 engineering D01](APK_VERIFICATION_S05.md#s05-d01--actual-saf-provider-instrumentation). Require one executed passing, non-skipped test per supported provider and verified test-owned-directory cleanup. Record actual OS/provider/build/commands/results; missing/ungranted tree fails rather than skipping or touching an unrelated directory. Never publish the tree URI. Later results must be appended, preserving both missing-device attempts.
+
+**Focused target result (2026-10-25):** on `10BF780Z660049J` / `I2221` / Android 16/API 36, the exact direct runner with a disposable persisted SAF tree and `s05_tree_uri` passed **1/1**. It verified exact provider bytes, empty and Unicode names, independent same-name staging, commit/abort behavior and test-owned-folder cleanup. The supported-provider matrix, interruption/full-disk/revocation cases and S05-D02 native/relay/browser flow remain open, so the grouped row is `DEFERRED_TESTS`, not DONE. The URI is intentionally not recorded.
 
 ### S05-D02 — Native end-to-end boundaries
 
@@ -365,7 +377,7 @@ Local commands, artifact hashes and manual phone steps: [S11 native files eviden
 
 | Check | ID | Required verification | Status |
 | --- | --- | --- | --- |
-| [ ] | S11-D01 | Real SAF repository/controller/Compose instrumentation, exact file bytes and filesystem effects | DEVICE-BLOCKED |
+| [ ] | S11-D01 | Real SAF repository/controller/Compose instrumentation, exact file bytes and filesystem effects | DEFERRED_TESTS |
 | [ ] | S11-D02 | Supported provider matrix, root/owner/grant races, full disk, external viewing, lifecycle/back/accessibility and browser consistency | DEFERRED_TESTS |
 
 ### S11-D01 — real provider/UI instrumentation
@@ -391,6 +403,8 @@ Target/AVD lists empty. Gradle **FAILED in 31s**, `com.android.builder.testing.a
 
 The test creates a UUID-named test folder, compares real file-open bytes, drives the production Compose create/navigation/selection/rename/delete controls, checks cancel/denial behavior and cleans only its test folder. Run on each supported local/removable/cloud provider that offers those capabilities; unsupported capabilities must be honestly disabled/refused, never silently skipped as a provider pass. Record executed counts, cleanup, provider/OS and artifact identities. URI handoff to another app and actual permission revocation need S11-D02.
 
+**Focused target result (2026-10-25):** the exact direct runner with `s11_tree_uri` passed **1/1** on the same disposable provider. It exercised production repository/controller/Compose browse, create, nested empty state, hardware-style Back action, selection, rename, cancel delete, permanent delete and injected provider denial. The old test labels were corrected to the current production labels in commit `54f2af18`. Provider matrix, grant/root races, full-disk and manual accessibility cases remain open; the grouped row is `DEFERRED_TESTS`, not DONE.
+
 ### S11-D02 — manual/fault-injected provider acceptance
 
 1. Use the phone procedure in S11 evidence with sharing stopped and running; compare Android file-manager names/bytes and refreshed browser listing after every new/rename/delete operation. Exercise empty, Unicode, deep and 10,000-entry directories; 10,001 must report the explicit limit rather than partial data.
@@ -406,7 +420,7 @@ Local implementation, test/build results and artifact identities: [S12 native st
 
 | Check | ID | Required verification | Status |
 | --- | --- | --- | --- |
-| [ ] | S12-D01 | Installed native Transfers UI, notifications, cancellation, completion/failure and process-recovery agreement | FAIL |
+| [ ] | S12-D01 | Installed native Transfers UI, notifications, cancellation, completion/failure and process-recovery agreement | DEFERRED_TESTS |
 | [ ] | S12-D02 | Real local/remote transfer matrix, provider/storage/network faults, node lifecycle/timeout/restart and exact hashes | DEFERRED_TESTS |
 
 ### S12-D01 — native Transfers and notification instrumentation
@@ -422,6 +436,8 @@ adb devices -l
 `adb devices -l`/emulator list remain empty. Gradle **FAILED in 2s** with `com.android.builder.testing.api.DeviceException: No connected devices!`; zero instrumentation tests executed. Debug/test APKs compiled and packaged. No automatic skip, notification grant, emulator download or SDK mutation.
 
 **Completion:** connect a disposable API 26+ target, install matching debug APK/test APK 1.16, grant notifications, and rerun the command. The test seeds a real shared tracker row at total bytes but before terminal confirmation, verifies the UI says “Awaiting completion confirmation”, requests cancellation through the actual callback, acknowledges cancellation, and checks the system notification changes from ongoing to terminal. Then execute the manual/lifecycle matrix in S12 evidence.
+
+**Focused rerun result (2026-10-25):** after the notification projection repair, `NativeTransfersInstrumentedTest` passed **1/1** on `10BF780Z660049J` / Android 16/API 36 with notification permission/app-op provisioned. The prior failure and logcat race remain preserved above; this focused rerun removes the current assertion failure but does not close process-recovery, foreground/background, provider/network or full transfer-matrix acceptance. S12-D01 is therefore `DEFERRED_TESTS`, not DONE.
 
 **Behavioral target attempt 2026-10-19, current working source/APK 1.18/code18:** the target was available as `I2221`/Android 16/API 36. The debug and instrumentation APKs installed successfully. The Gradle connected task failed its notification precondition after installing the fresh target; the direct runner was then provisioned with `POST_NOTIFICATIONS` plus the API-36 `POST_NOTIFICATION` app-op and executed one non-skipped test. The UI/shared tracker assertions reached `CANCELLED`, but the terminal notification was missing (`activeNotifications=[]`), so the test **FAILED 1/1**. Logcat showed the terminal notification enqueue followed by immediate cancellation from a stale empty sampled render. `UploadNotificationManager` was changed to `transformLatest` delayed rendering; the target disconnected before this mitigation could be rerun. This is a behavioral failure requiring repair/revalidation, not a device deferral or pass.
 

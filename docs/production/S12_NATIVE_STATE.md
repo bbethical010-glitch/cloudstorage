@@ -1,5 +1,9 @@
 # S12 — Native node and transfer state
 
+## 2026-10-25 focused target follow-up
+
+After the notification projection repair, the exact direct `NativeTransfersInstrumentedTest` rerun on `10BF780Z660049J` (`I2221`, Android 16/API 36) passed **1/1** with notification permission and the API-36 notification app-op provisioned. This revalidates the focused cancellation/terminal-notification assertion that previously failed; it does not close process-recovery, foreground/background, provider/network or the full transfer matrix. The prior failure and logcat evidence remain historical evidence below. S12-D01 is `DEFERRED_TESTS`, not DONE.
+
 ## 2026-10-24 Phase 3 continuation
 
 Native transfer producers now carry expected/actual integrity evidence through the shared tracker: remote downloads pass host SHA-256 completion metadata, native downloads are not surfaced until final-file verification succeeds, versioned remote uploads begin tracking only after host acceptance and complete with verified bytes/hash proof, and legacy/raw successful responses without final-file proof remain `NEEDS_REVIEW`. Legacy notification adapters pass known received sizes when available and use review state when publication evidence is absent. The Android source was updated and native unit assertions were expanded, but this container cannot run the app Gradle gate because `local.properties` points to the unavailable host SDK `/Users/prathampandey/Library/Android/sdk`; device and instrumentation evidence remains open. Browser/relay evidence is recorded in `PROGRESS.md` and the session handoff.
@@ -39,7 +43,7 @@ Reaching the declared byte count never completes a row. Only an explicit produce
 - `NativeTransfersScreen.kt` replaced the audit-event queue with actual pending/history rows, explicit terminal wording, unknown totals, recent rate, cancellation confirmation and clear-finished-history.
 - `UploadNotificationManager.kt` is now a projection of the shared snapshot. Notifications use private visibility, bounded tagged IDs, an explicit Transfers deep link, real cancellation actions only when a producer callback exists, and summary counts from the same rows. It does not claim encrypted transfer or recipient persistence.
 - `TransferCancelReceiver` is non-exported and requests cancellation through the shared state machine; producer acknowledgement determines `CANCELLED`, while failed/ambiguous cancellation becomes `NEEDS_REVIEW`.
-- `NativeTransfersInstrumentedTest` covers the actual notification/UI cancellation/completion projection. It executed on `I2221`/Android 16/API 36 and failed when the terminal notification disappeared after cancellation; the test now reports the shared snapshot and observed notifications in its failure message.
+- `NativeTransfersInstrumentedTest` covers the actual notification/UI cancellation/completion projection. Its first target execution failed when the terminal notification disappeared after cancellation; the 2026-10-25 rerun passed after the projection repair. The test still reports the shared snapshot and observed notifications in its failure message.
 
 ### Producer and storage integration
 
@@ -64,7 +68,7 @@ Reaching the declared byte count never completes a row. Only an explicit produce
 - `NativeDownloadFileTest`: exact bytes, unique destinations, no overwrite, wrong-size and unavailable-destination cleanup.
 - `NativeMetricSamplerTest`: first-sample unknown, delta CPU/network rates, idle zero CPU and unsupported/reset traffic.
 - Existing `VerifiedUploadStoreTest` and route suites remain green.
-- `NativeTransfersInstrumentedTest`: one target execution, **1 failure**; requires notification permission and a connected target for revalidation after the `transformLatest` projection fix.
+- `NativeTransfersInstrumentedTest`: the focused target rerun passed **1/1** after the `transformLatest` projection fix; the broader S12 lifecycle/transport matrix remains open.
 - `NativeTransfersScreenshotTest`: 360dp/1.3 font-scale mixed waiting/interrupted outcomes; validated with the existing dashboard and Files screenshot cases.
 
 ## Final local verification

@@ -20,6 +20,7 @@ import { SettingsViewV2 } from '../components/settings/SettingsViewV2';
 import { EmptyStateV2 } from '../components/states/EmptyStateV2';
 import { ErrorStateV2 } from '../components/states/ErrorStateV2';
 import { LoadingSkeletonV2 } from '../components/states/LoadingSkeletonV2';
+import { UnavailableSurfaceV2 } from '../components/states/UnavailableSurfaceV2';
 import { ConnectScreenV2 } from '../components/auth/ConnectScreenV2';
 
 import { StorageAdapter } from '../../app/lib/StorageAdapter';
@@ -43,6 +44,13 @@ import { classifyRequestFailure, type RequestState } from '../lib/requestState';
 
 type V2ConnectionStatus = 'direct' | 'relay' | 'connecting' | 'offline' | 'failed' | 'unknown';
 type StorageInfo = { usedBytes: number; freeBytes: number; totalBytes: number };
+
+const unavailableSurfaceLabels: Partial<Record<NavTabV2, string>> = {
+  'shared-with-me': 'Shared with Me',
+  recent: 'Recent',
+  favorites: 'Favorites',
+  'bin-trash': 'Bin / Trash',
+};
 
 export const WebConsoleV2: React.FC = () => {
   const params = useParams<{ shareCode?: string }>();
@@ -570,7 +578,7 @@ export const WebConsoleV2: React.FC = () => {
     return files.filter((f) => selectedIds.has(f.id));
   }, [files, selectedIds]);
 
-  const isFileSurface = currentTab !== 'transfers-activity' && currentTab !== 'device-settings';
+  const isFileSurface = currentTab === 'my-files';
   const isLoadingFiles = fileRequest.status === 'loading';
   const fileRequestFailed = ['error', 'offline', 'expired', 'disconnected'].includes(fileRequest.status);
 
@@ -770,6 +778,11 @@ export const WebConsoleV2: React.FC = () => {
               requestState={storageRequest}
               onRetry={loadStorage}
               onLogout={() => { void auth.disconnect(); }}
+            />
+          ) : unavailableSurfaceLabels[currentTab] ? (
+            <UnavailableSurfaceV2
+              surface={unavailableSurfaceLabels[currentTab]!}
+              onBackToFiles={() => setCurrentTab('my-files')}
             />
           ) : (
             <div className="flex flex-col w-full">

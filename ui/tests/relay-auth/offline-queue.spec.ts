@@ -345,7 +345,7 @@ test('actual console reports storage failure and offers explicit source review i
   await page.route('**/api/auth/status?*', route => route.fulfill({ json: { hasAccount: true, ownerSetupRequired: false } }));
   await page.route('**/api/auth/me*', route => route.fulfill({ json: { role: 'OWNER', displayName: 'owner', profileId: 'profile-a', permissions: ['BROWSE', 'UPLOAD', 'DOWNLOAD', 'CREATE_FOLDER', 'RENAME', 'DELETE'] } }));
   await page.goto(`/#/console/${nodeA}`);
-  await page.getByRole('button', { name: 'FI Files', exact: true }).click();
+  await page.getByRole('button', { name: 'My Files', exact: true }).click();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('offline_verified_context_v1'))).not.toBeNull();
   await page.context().setOffline(true);
   await page.evaluate(() => { IDBObjectStore.prototype.put = function () { throw new DOMException('Synthetic quota', 'QuotaExceededError'); }; });
@@ -354,14 +354,14 @@ test('actual console reports storage failure and offers explicit source review i
   await expect(page.getByText(/Upload note.txt to/)).toHaveCount(0);
   await page.context().setOffline(false);
   await page.reload();
-  await page.getByRole('button', { name: 'FI Files', exact: true }).click();
+  await page.getByRole('button', { name: 'My Files', exact: true }).click();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('offline_verified_context_v1'))).not.toBeNull();
   await page.evaluate(async module => {
     const queue = await import(module); const scope = JSON.parse(sessionStorage.getItem('offline_verified_context_v1')!).scope;
     await queue.enqueue({ id: 'ui-reviewed-delete', type: 'delete', scope, queuedAt: Date.now(), status: 'PENDING', attempts: 0, payload: { path: 'Common/note.txt', name: 'note.txt' } });
   }, queueModule);
-  await page.getByRole('button', { name: 'DA Dashboard', exact: true }).click();
-  await page.getByRole('button', { name: 'FI Files', exact: true }).click();
+  await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+  await page.getByRole('button', { name: 'My Files', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Review source', exact: true })).toBeVisible();
   page.on('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Review source', exact: true }).click();
