@@ -27,9 +27,9 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
   const { canUpload, role } = usePermissions();
 
   return (
-    <header className="fixed top-0 left-72 right-0 h-16 bg-surface border-b-2 border-primary z-40 px-6 flex items-center justify-between gap-4 select-none">
+    <header className="relative md:fixed top-0 left-0 md:left-72 right-0 min-h-16 md:h-16 bg-surface border-b-2 border-primary z-40 px-3 md:px-6 py-2 md:py-0 flex flex-wrap items-center justify-between gap-2 md:gap-4 select-none">
       {/* Search Input Bar with ⌘K */}
-      <div className="flex-1 max-w-2xl">
+      <div className="w-full md:flex-1 md:max-w-2xl min-w-0">
         <div className="relative flex items-center">
           <span className="material-symbols-outlined absolute left-3 text-on-surface text-[20px]">
             search
@@ -50,7 +50,7 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
       </div>
 
       {/* Right Controls */}
-      <div className="flex items-center gap-3">
+      <div className="w-full md:w-auto flex items-center justify-end gap-2 md:gap-3 flex-wrap">
         {/* Node Online Badge */}
         {phoneName && isOnline !== undefined && (
           <div className="hidden xl:flex items-center gap-2 px-2.5 py-1.5 bg-surface-bright border-2 border-primary text-xs font-headline font-bold uppercase shadow-[2px_2px_0px_#1a1a1a]">

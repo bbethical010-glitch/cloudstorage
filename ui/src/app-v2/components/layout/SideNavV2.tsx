@@ -49,7 +49,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
             : 'Waiting for a verified connection state.';
 
   return (
-    <aside className="fixed left-0 top-0 h-screen w-72 bg-surface-container-low border-r-2 border-primary z-50 flex flex-col justify-between select-none">
+    <aside className="relative md:fixed left-0 top-0 h-auto md:h-screen w-full md:w-72 bg-surface-container-low border-b-2 md:border-b-0 md:border-r-2 border-primary z-50 flex flex-col justify-between select-none">
       <div className="p-4 flex flex-col gap-6">
         {/* Brand Header */}
         <button

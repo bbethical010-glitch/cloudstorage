@@ -1,6 +1,12 @@
 # Deferred Android Verification Ledger
 
-Updated: 2026-10-25 (Phase 5 Android state surfaces, disposable provider target and focused Phase 6 browser route contract; prior attempts preserved). Owner: production repair workflow. See [PROGRESS](PROGRESS.md), [S13 evidence](S13_INVITATIONS_LINKS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
+Updated: 2026-10-26 (Phase 7 browser regression/evidence checkpoint; prior Android attempts preserved). Owner: production repair workflow. See [PROGRESS](PROGRESS.md), [S13 evidence](S13_INVITATIONS_LINKS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
+
+## 2026-10-26 — Phase 7 device-gate status
+
+- `adb devices -l` returned only `List of devices attached`; no Android target was available for this Phase 7 checkpoint. No install, instrumentation, TalkBack, font-scale, lifecycle, SAF, QR, remote-connection or native transfer result is claimed for the current artifacts.
+- The browser-side Phase 7 actual-entry regression passes **2/2** and the canonical installed-Chrome gate passes **237/237**. This is local browser evidence only and does not replace the deferred Android or live-network matrix.
+- Completion when a target is available: install the exact current debug and Android-test APKs, grant `POST_NOTIFICATIONS` plus the API-36 `POST_NOTIFICATION` app-op, run `DiagnosticsInstrumentedTest`, `NodeIdentityInstrumentedTest`, `NativeTransfersInstrumentedTest`, `OfflineStorageInstrumentedTest` with a disposable SAF URI and `NativeFilesInstrumentedTest` with a disposable SAF URI; then repeat onboarding, host stop/restart, storage dismount/reconnect, QR/remote, direct/TURN/relay, interruption/recovery, TalkBack and 1.3 font-scale checks. Preserve exact counts, serial, artifact hashes and failures here before changing any deferred row.
 
 ## 2026-10-25 — Phase 5 device/provider checkpoint and Phase 6 route contract
 

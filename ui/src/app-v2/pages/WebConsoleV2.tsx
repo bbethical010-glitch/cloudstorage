@@ -693,7 +693,7 @@ export const WebConsoleV2: React.FC = () => {
   }
 
   return (
-    <div className="flex min-h-screen bg-background font-body text-on-surface antialiased">
+    <div className="flex flex-col md:flex-row min-h-screen bg-background font-body text-on-surface antialiased">
       {canUpload && (
         <input
           type="file"
@@ -722,7 +722,7 @@ export const WebConsoleV2: React.FC = () => {
       />
 
       {/* Main View Area */}
-      <div className="pl-72 flex flex-col min-h-screen flex-1 min-w-0">
+      <div className="pl-0 md:pl-72 flex flex-col min-h-screen flex-1 min-w-0">
         <TopBarV2
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -734,7 +734,7 @@ export const WebConsoleV2: React.FC = () => {
           onUploadClick={() => fileInputRef.current?.click()}
         />
 
-        <main className="w-full pt-16 bg-background flex-1 flex flex-col">
+        <main className="w-full pt-0 md:pt-16 bg-background flex-1 flex flex-col">
           {['error', 'offline', 'expired', 'disconnected'].includes(storageRequest.status) && (
             <ErrorStateV2
               compact

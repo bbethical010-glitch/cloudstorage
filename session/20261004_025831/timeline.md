@@ -1,5 +1,12 @@
 # Timeline
 
+## 2026-10-26 — Phase 7 bounded browser review
+
+- Started Phase 7 under the existing ACTIVE S08 boundary. Added actual-entry coverage for invalid pairing denial/recovery and the authenticated 390px keyboard/no-overflow path; the latter caught desktop-only fixed sidebar/topbar overflow and fallback icon-font expansion.
+- Fixed the active V2 layout with responsive sidebar/topbar/main-area classes and bounded Material Symbols fallback sizing. Focused Phase 7 coverage passes **2/2**; UI/test typechecks, embedded packaging and the GNU-Bash security dispatcher pass. Root dependency review retains only three moderate `uuid@7.0.3` advisories through Capacitor CLI/xcode tooling; UI dependencies are clean.
+- Canonical `PLAYWRIGHT_CHANNEL=chrome npm test` passes browser **237/237**, app **285/285**, relay **55/55**, lint, five-way embedded parity, 16 KB alignment and document/link invariants. Current artifact hashes are recorded in `S08_BROWSER_TRANSPORT.md`.
+- `adb devices -l` has no target. No new Android, direct/TURN/relay, or live-network result is claimed; deferred procedures and prior focused device evidence remain in `DEVICE_TEST_LEDGER.md`. Phase 7 source/evidence is ready to commit; `relay/relay-data/` remains excluded.
+
 ## 2026-10-25 — Phase 6 navigation and surface contracts
 
 - Implemented the Phase 6 contract for every visible V2 browser navigation item. Dashboard, My Files, Transfers and Settings retain supported destinations; Shared with Me, Recent, Favorites and Bin / Trash now land on an explicit unavailable surface with a recovery action instead of silently displaying My Files.

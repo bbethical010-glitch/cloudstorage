@@ -1,5 +1,13 @@
 # Handoff
 
+## Current 2026-10-26 — Phase 7 bounded browser review checkpoint
+
+Started Phase 7 under the existing ACTIVE S08 V2 repair boundary. Added `ui-repair-phase7.spec.ts` with actual-entry invalid pairing denial/recovery and 390px authenticated keyboard/no-horizontal-overflow coverage. The regression exposed desktop-only fixed-sidebar/topbar overflow and fallback Material Symbols text width; responsive layout classes and bounded icon styling now keep the active console within the viewport. Existing owner/viewer, transport/recovery, protected-share and transfer suites remain covered by the full gate.
+
+Verification: focused Phase 7 browser **2/2 PASS**; UI/test typechecks, embedded packaging, GNU-Bash security dispatcher and `npm run audit:high` pass; canonical `PLAYWRIGHT_CHANNEL=chrome npm test` passes browser **237/237**, app **285/285**, relay **55/55**, lint, embedded parity, 16 KB alignment and document/link checks. Root dependency review retains three moderate `uuid@7.0.3` advisories in Capacitor CLI/xcode development tooling; UI audit is clean and no force fix was applied. Current artifact hashes are in `docs/production/S08_BROWSER_TRANSPORT.md`. `adb devices -l` has no target, so no new Android or live-network evidence is claimed; exact deferred procedures are in `docs/production/DEVICE_TEST_LEDGER.md`. `relay/relay-data/` remains untracked and excluded.
+
+Next: stage and commit only the Phase 7 source, test, generated embedded assets and evidence; push the commit to `origin/main`; then continue with the deferred Android/live-network checks when a target is available. Keep S08/S09/S22/S25 open.
+
 ## Current 2026-10-25 — Phase 6 navigation/surface contracts complete
 
 Phase 6 of `UI_TRUTHFULNESS_CONNECTIVITY_REPAIR_PLAN.md` is implemented in the active V2 browser. The visible navigation contract now has explicit destinations: Dashboard, My Files, Transfers and Settings retain their supported surfaces; Shared with Me, Recent, Favorites and Bin / Trash render a truthful unavailable screen with a Back to My Files recovery action instead of silently showing My Files. Corrected the My Files/Dashboard accessible names and dependent offline-queue test locators. Added `ui-repair-phase6.spec.ts`, including Dashboard, My Files, all four unavailable surfaces and Transfers.
