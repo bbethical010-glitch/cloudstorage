@@ -41,6 +41,7 @@ import { storageMessage } from '../../app/lib/offline/BrowserStore';
 import type { FileNode } from '../../app/components/web/console/types';
 import { transferStore, useTransferRecords, type TransferScope, type TransferRecord } from '../lib/transferStore';
 import { classifyRequestFailure, type RequestState } from '../lib/requestState';
+import { isTestLogsEnabled, recordTestLog, testLogReport } from '../lib/testDiagnostics';
 
 type V2ConnectionStatus = 'direct' | 'relay' | 'connecting' | 'offline' | 'failed' | 'unknown';
 type StorageInfo = { usedBytes: number; freeBytes: number; totalBytes: number };
@@ -88,6 +89,8 @@ export const WebConsoleV2: React.FC = () => {
   connectionStatusRef.current = connectionStatus;
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const testLogsEnabled = isTestLogsEnabled();
+  const [testLogsState, setTestLogsState] = useState<'idle' | 'copied' | 'error'>('idle');
 
   const [storage, setStorage] = useState<StorageInfo>({
     usedBytes: 0,
@@ -225,6 +228,18 @@ export const WebConsoleV2: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    recordTestLog('console.session', { authenticated: isAuthenticated, checking: auth.checking, node: nodeId ? 'present' : 'absent' });
+  }, [auth.checking, isAuthenticated, nodeId]);
+
+  useEffect(() => {
+    if (auth.error) recordTestLog('auth.error', { kind: 'session-validation' });
+  }, [auth.error]);
+
+  useEffect(() => {
+    recordTestLog('connection.state', { status: connectionStatus });
+  }, [connectionStatus]);
+
+  useEffect(() => {
     if (connectionStatus === 'offline') pauseInFlightTransfers('Host connection lost. Transfer paused; inspect before retrying.');
   }, [connectionStatus, pauseInFlightTransfers]);
 
@@ -318,14 +333,35 @@ export const WebConsoleV2: React.FC = () => {
       setCurrentPath(path);
       setSelectedIds(new Set());
       setFileRequest({ status: items.length === 0 ? 'empty' : 'success', path, data: items });
+      recordTestLog('files.result', { status: items.length === 0 ? 'empty' : 'success', itemCount: items.length });
     } catch (err: any) {
       if (version !== listingVersion.current) return;
       const failure = classifyRequestFailure(err, { connectionStatus: connectionStatusRef.current });
       setFileRequest({ status: failure.status, path, data: filesSnapshot.current, message: failure.message, errorKind: failure.kind });
+      recordTestLog('files.error', { status: failure.status, kind: failure.kind });
     } finally {
       // The request state is the source of truth for loading and terminal UI.
     }
   }, [request]);
+
+  const copyTestLogs = useCallback(async () => {
+    if (!testLogsEnabled) return;
+    try {
+      const report = testLogReport({
+        authenticated: isAuthenticated,
+        connection: connectionStatus,
+        transport: browserTransportController.mode,
+        viewport: `${window.innerWidth}x${window.innerHeight}`,
+        online: navigator.onLine,
+      });
+      await navigator.clipboard.writeText(report);
+      setTestLogsState('copied');
+      recordTestLog('diagnostics.copied');
+    } catch {
+      setTestLogsState('error');
+      recordTestLog('diagnostics.copy-failed');
+    }
+  }, [connectionStatus, isAuthenticated, testLogsEnabled]);
 
   const retryConnection = useCallback(() => {
     browserTransportController.reset();
@@ -731,6 +767,9 @@ export const WebConsoleV2: React.FC = () => {
           phoneName={undefined}
           freeSpace={freeSpaceText}
           isOnline={connectionStatus === 'direct' || connectionStatus === 'relay' ? true : connectionStatus === 'offline' || connectionStatus === 'failed' ? false : undefined}
+          testLogsEnabled={testLogsEnabled}
+          testLogsState={testLogsState}
+          onCopyTestLogs={() => { void copyTestLogs(); }}
           onUploadClick={() => fileInputRef.current?.click()}
         />
 

@@ -11,6 +11,9 @@ interface TopBarV2Props {
   batteryPct?: number;
   freeSpace?: string;
   isOnline?: boolean;
+  testLogsEnabled?: boolean;
+  testLogsState?: 'idle' | 'copied' | 'error';
+  onCopyTestLogs?: () => void;
 }
 
 export const TopBarV2: React.FC<TopBarV2Props> = ({
@@ -23,6 +26,9 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
   batteryPct,
   freeSpace,
   isOnline,
+  testLogsEnabled = false,
+  testLogsState = 'idle',
+  onCopyTestLogs,
 }) => {
   const { canUpload, role } = usePermissions();
 
@@ -68,6 +74,18 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
             {batteryPct !== undefined && freeSpace !== undefined && <span className="text-outline">•</span>}
             {freeSpace !== undefined && <span>{freeSpace}</span>}
           </div>
+        )}
+
+        {testLogsEnabled && onCopyTestLogs && (
+          <button
+            type="button"
+            aria-label="Copy test logs"
+            onClick={onCopyTestLogs}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 bg-tertiary text-on-tertiary border-2 border-primary font-headline font-bold text-[10px] uppercase shadow-[2px_2px_0px_#1a1a1a] hover:bg-tertiary-container hover:text-on-tertiary-container transition-colors"
+          >
+            <span className="material-symbols-outlined text-[16px]">content_copy</span>
+            <span>{testLogsState === 'copied' ? 'Logs copied' : testLogsState === 'error' ? 'Copy failed' : 'Copy test logs'}</span>
+          </button>
         )}
 
         {/* Grid vs List View Toggle */}
