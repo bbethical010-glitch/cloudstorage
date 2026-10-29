@@ -4,6 +4,15 @@ Checkpoint: `2026-10-12T05:28:27+0530`, session `20261004_025831`, omnirush main
 
 ## Root causes
 
+### 2026-10-29 authentication follow-up
+
+- Invite creation allowed up to 8760 hours (including the native 30-day preset) while both persisted-state validators allowed only 168. A supported invite consequently disabled serving/login on the next state read. Both validators now use the writer's `MAX_INVITE_HOURS`. Existing otherwise-valid long invites recover on upgrade without changing the password or weakening generation/role validation.
+- A consumed OWNER/MANAGER invitation is not a reusable account credential. The active console removes its invite selector on logout. Fresh tabs with used/expired/revoked links get a specific explanation and an explicit **Sign in with host credentials** action (also present in the legacy entry). Ordinary credential login gets the account's role; there is no silent elevation/fallback from an invite. Ask the host for another invitation to retain the invited role.
+- Login/logout preserve stored credentials. Temporary 5xx/network/429 validation failures keep only the unauthenticated candidate token; the active console can retry `GET /api/auth/me` without spending another single-use invitation. Authoritative rejection discards the candidate. Mutation requests are not automatically retried.
+- Durable regressions: `NodeSecurityBoundaryTest`, `NodeAuthRoutesTest`, `ui/tests/relay-auth/auth-recovery.spec.ts`. Device and live-network acceptance remain open in the ledger.
+
+### Original S13 findings
+
 - The outer browser `App` auth gate treated an invite URL as an ordinary console URL and could show a node-password gate before the invite component ran. `WebConsole` used a GET invite preview as though it issued a session, while the authoritative server exchange is POST redemption.
 - Public-share records were held only in a `PublicShareAccess` process. A service/process restart removed links and grants, and persisted state had no binding to the node identity or selected SAF root.
 - Public share links did not carry a versioned URL contract, and management/creation validation accepted arbitrary node selectors or malformed response URLs.

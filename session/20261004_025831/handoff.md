@@ -1,5 +1,15 @@
 # Handoff
 
+## Current 2026-10-29T23:54:53+0530 — auth repair ready for publication
+
+Implemented supported long-invite persistence recovery, bounded concurrent tunnel control work with auth reservation/deadline/cancellation, relay disconnect gateway responses, explicit exhausted-invitation credential login and gateway-aware browser validation retry. All local checks pass: 245 browser + 290 app JVM + 57 relay tests, typechecks, embedded packaging, builds, lint and artifact verification. Full commands, original failures, source identity and artifact hashes: `docs/production/S08_BROWSER_TRANSPORT.md`. Debug APK: `app/build/outputs/apk/debug/app-debug.apk`, SHA-256 `334c191b8f270fb03ff0ec6e54013b17fe28443f0c156c28742d2be364bf7bb8`.
+
+Next: commit/push authorized source/tests/assets/evidence, keeping `relay/relay-data/` untracked. Then follow the new device-ledger auth matrix with matching host APK and deployed relay/browser assets. No device connected and exact live HTTP 500 remains unconfirmed. Master statuses unchanged; S08 ACTIVE.
+
+## Historical 2026-10-29 — auth reliability repair in progress
+
+See latest session state/timeline. Focused regression checks pass for persisted long invitations, repeat login/logout, stalled local requests, disconnect response, exhausted-link recovery and gateway/validation retries. User authorizes APK rebuild and Git push. Next: finish neighboring error coverage/contracts and run `PLAYWRIGHT_CHANNEL=chrome npm test`, then verify/publish source and report current APK path/hash. Exclude `relay/relay-data/`. No device is attached and exact live HTTP 500 has not been reproduced.
+
 ## Current 2026-10-26 — Phase 7 bounded browser review checkpoint
 
 Started Phase 7 under the existing ACTIVE S08 V2 repair boundary. Added `ui-repair-phase7.spec.ts` with actual-entry invalid pairing denial/recovery and 390px authenticated keyboard/no-horizontal-overflow coverage. The regression exposed desktop-only fixed-sidebar/topbar overflow and fallback Material Symbols text width; responsive layout classes and bounded icon styling now keep the active console within the viewport. Existing owner/viewer, transport/recovery, protected-share and transfer suites remain covered by the full gate.

@@ -38,9 +38,9 @@ All auth responses are `Cache-Control: no-store`. Tokens may be sent as `Authori
 | `POST /api/auth/verify` | Owner credential login or existing-token revalidation via JSON `token`; supplied invalid token cannot fall back to credentials. |
 | `GET /api/auth/me` | Authenticated role, displayName/username, profileId and permissions; use this GET route for stored-token validation. |
 | `POST /api/auth/logout` | Idempotent revocation of the supplied session only. |
-| `POST /api/auth/create-invite` | OWNER-only role invite creation, with expiry clamped to 1–168 hours. |
+| `POST /api/auth/create-invite` | OWNER-only role invite creation, with expiry clamped to 1–8760 hours; persistence accepts the same bound, including the Android 30-day preset. |
 | `GET /api/auth/invite/{code}` | Inspect valid, unexpired, unexhausted invite metadata; does not redeem it. |
-| `POST /api/auth/redeem-invite` | Atomic redemption count plus session creation; OWNER/MANAGER invites are single-use, VIEWER/EDITOR reusable until expiry/revoke. |
+| `POST /api/auth/redeem-invite` | Requires the configured owner username/password; atomic redemption count plus invited-role session creation. OWNER/MANAGER invites are single-use, VIEWER/EDITOR reusable until expiry/revoke. Returns distinct `AUTH_FAILED`, `INVITE_NOT_FOUND`, `INVITE_EXPIRED`, or `INVITE_ALREADY_USED` denial codes. |
 | `GET /api/auth/invites` | OWNER-only list of active invites. |
 | `DELETE /api/auth/invites/{code}` | OWNER-only revoke. Revoking an invite prevents future redemption; existing redeemed sessions retain their original expiry unless separately logged out/reset. |
 

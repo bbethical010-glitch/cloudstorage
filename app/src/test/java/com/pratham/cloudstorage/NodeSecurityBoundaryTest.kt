@@ -86,6 +86,30 @@ class NodeSecurityBoundaryTest {
         assertNull(NodeSecurity.redeemInvite(reload, invite.code, "another", "owner", password, now = 30_000L))
     }
 
+    @Test fun `thirty day invite does not disable owner login or logout after reload`() {
+        val prefs = owner()
+        val original = NodeSecurity.login(prefs, "owner", password)!!
+        val invite = NodeSecurity.createInvite(prefs, "EDITOR", expiryHours = 720)
+        val reloaded = MemoryPreferences(prefs.snapshot())
+        assertTrue("Creating a supported 30-day link must not invalidate authentication state", NodeSecurity.canServe(reloaded))
+        assertEquals(invite, NodeSecurity.findInvite(reloaded, invite.code))
+        assertTrue(NodeSecurity.logout(reloaded, original))
+        assertNotNull(NodeSecurity.login(reloaded, "owner", password))
+    }
+
+    @Test fun `maximum invite lifetime survives reload but corrupt overlong lifetime fails closed`() {
+        val prefs = owner()
+        val invite = NodeSecurity.createInvite(prefs, "VIEWER", expiryHours = 8760)
+        val reloaded = MemoryPreferences(prefs.snapshot())
+        val redeemed = NodeSecurity.redeemInvite(reloaded, invite.code, "guest", "owner", password)
+        assertEquals("VIEWER", redeemed?.second)
+        val state = JsonParser.parseString(reloaded.getString(NodeSecurity.STATE_KEY, null)).asJsonObject
+        state.getAsJsonObject("invites").getAsJsonObject(invite.code).addProperty("expiresAt", invite.expiresAt + 1)
+        reloaded.edit().putString(NodeSecurity.STATE_KEY, state.toString()).commit()
+        assertFalse(NodeSecurity.canServe(reloaded))
+        assertNull(NodeSecurity.login(reloaded, "owner", password))
+    }
+
     @Test fun `single use invite concurrent redemption succeeds exactly once`() {
         val prefs = owner()
         val invite = NodeSecurity.createInvite(prefs, "MANAGER")

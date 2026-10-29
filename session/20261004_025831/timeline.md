@@ -1,5 +1,32 @@
 # Timeline
 
+## 2026-10-29T23:54:53+0530 — artifact gate recovered
+
+- Forced actual lint/debug/test-APK producing tasks with `--rerun-tasks`; all pass. `python3 scripts/verify_artifacts.py` now passes all evidence/freshness/parity/alignment/doc gates: browser 245, app 290, relay 57, zero failed/skipped tests. `git diff --check` clean.
+- Reviewed complete source diff and new files. Final APK/artifact hashes and compatibility notes recorded in S08 evidence. Preparing user-authorized commit/push; no device/live deployment result claimed and relay runtime data remains excluded.
+
+## 2026-10-29T23:52:17+0530 — full regression/build results
+
+- `PLAYWRIGHT_CHANNEL=chrome npm test`: browser **245/245**, app **290/290** (46 suites), relay **57/57** (8 suites); UI/test typechecks, embedded packaging, Android-test compile, debug/release APK/AAB/JAR and lint tasks pass.
+- Artifact verification exits 1: lint XML mtime predates changed inputs because Gradle's report task remained UP-TO-DATE. Next: rerun producing lint/debug/test APK tasks, then artifact verifier. No freshness bypass or fabricated report timestamp.
+
+## 2026-10-29 — pre-build verification
+
+- Latest focused app **32/32**, relay **1/1** pass. Expanded auth recovery suite passes **14/14** across two runs. Initial new browser assertions observed transient checking/navigation; changed waits to completed URL/authoritative response, preserving token rejection and no-file-request checks.
+- Added explicit legacy credential sign-in and common safe gateway error copy; verified maximum accepted invitation lifetime and rejection above it. Updated S03/S13 contracts and device-ledger retest steps.
+- Starting full `PLAYWRIGHT_CHANNEL=chrome npm test` and artifact review. No target connected; exact deployed HTTP 500 remains unconfirmed.
+
+## 2026-10-29T23:42:15+0530 — auth repair checkpoint
+
+- Red regressions: supported 720-hour invite disables `canServe` after persistence reload; relay agent disconnect cancels the pending browser login instead of returning an HTTP failure. Both pass after the fixes.
+- Focused `:app:testDebugUnitTest` (`NodeAuthRoutesTest`, `NodeSecurityBoundaryTest`, `RelayControlRequestsTest`) **31/31**, `:relay:test --tests '*RelayAuthFailureTest'` **1/1**; UI/test typechecks and installed-Chrome auth/invite/console tests **36/36** pass. Subsequent send/cancellation hardening awaits the full gate.
+- Browser now distinguishes used/expired/revoked links from bad credentials, offers explicit normal credential sign-in, removes the invite on logout and retries `/auth/me` after temporary failure without redeeming another single-use invitation. No automatic owner-role fallback.
+- Next: finish recovery/error coverage and contracts, run canonical build/test/artifact checks, publish authorized source. No device attached; exact live HTTP 500 remains unattributed.
+
+## 2026-10-29T23:15:48+0530 — login reliability follow-up claimed
+
+- User reports HTTP 500, intermittent 504, and failed credential reuse after browser logout; authorizes repair, new APK and Git push. Main agent GPT 6 Astra / omnirush, ACTIVE S08 with S03/S13 revalidation.
+- Entry `96f50f8f` clean except excluded `relay/relay-data/`. Prior folder/invite changes are published. Source inspection: OWNER/MANAGER invitations remain single-use; invite expiry writer permits 8760 hours while persistence reader accepts 168; relay tunnel processes ordinary requests inline in its incoming-frame loop. Reproduce these before attributing the user's errors.
 ## 2026-10-26 — Phase 7 bounded browser review
 
 - Started Phase 7 under the existing ACTIVE S08 boundary. Added actual-entry coverage for invalid pairing denial/recovery and the authenticated 390px keyboard/no-overflow path; the latter caught desktop-only fixed sidebar/topbar overflow and fallback icon-font expansion.

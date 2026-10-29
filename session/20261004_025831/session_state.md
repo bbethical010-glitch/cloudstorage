@@ -1,5 +1,17 @@
 # Session State
 
+## Latest 2026-10-29T23:54:53+0530 — auth reliability locally verified
+
+All local checks pass: browser 245/245, app 290/290, relay 57/57; typechecks, embedded build, APK/AAB/JAR, lint and artifact verification. The initial full `npm test` failed only artifact freshness for unchanged lint reports; forced actual lint/debug/test-APK generation then `python3 scripts/verify_artifacts.py` passed. Current debug APK SHA-256 `334c191b8f270fb03ff0ec6e54013b17fe28443f0c156c28742d2be364bf7bb8`; full identities and commands in `docs/production/S08_BROWSER_TRANSPORT.md`.
+
+Next exact action: stage intended source/tests/generated assets/docs, commit and push to origin/main; exclude `relay/relay-data/`. Then install current APK and update deployed relay/browser assets with operator authorization, execute `DEVICE_TEST_LEDGER.md` auth matrix. No device connected; exact live HTTP 500 unconfirmed. S08 ACTIVE; no production approval.
+
+## Historical 2026-10-29 — auth reliability in progress
+
+ACTIVE S08, S03/S13 revalidation. User authorized login 500/504 and credential-reuse fixes, new APK and Git push. Starting commit `96f50f8f`. Reproduced long-invite persistence lockout and cancelled relay response on agent disconnect. Implemented bounded concurrent local control forwarding, invite-error recovery and browser session-validation retry. Focused app 31/31, relay 1/1, browser 36/36 and UI/test typechecks pass; newest cancellation hardening needs recheck.
+
+Next exact command after contract/error coverage: `PLAYWRIGHT_CHANNEL=chrome npm test`; inspect full results, rebuild stale APKs if artifact freshness requires it, then commit/push intended source/tests/assets/evidence. Keep `relay/relay-data/` untracked. `adb devices -l` has no target; no device/live acceptance. Exact reported HTTP 500 needs failing response/server-log correlation.
+
 ## Latest 2026-10-26 — Phase 7 bounded review checkpoint
 
 Phase 7 browser review started and its first bounded slice is complete. `ui-repair-phase7.spec.ts` covers invalid pairing denial without a session/file request and authenticated 390px keyboard navigation with no horizontal overflow. The implementation fixed responsive fixed-layout assumptions in the active V2 console and prevents missing Material Symbols fonts from expanding icon labels beyond the viewport.

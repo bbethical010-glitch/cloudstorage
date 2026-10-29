@@ -1,6 +1,13 @@
 # Deferred Android Verification Ledger
 
-Updated: 2026-10-26 (Phase 7 browser regression/evidence checkpoint; prior Android attempts preserved). Owner: production repair workflow. See [PROGRESS](PROGRESS.md), [S13 evidence](S13_INVITATIONS_LINKS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
+Updated: 2026-10-29 (auth reliability follow-up; prior Android attempts preserved). Owner: production repair workflow. See [PROGRESS](PROGRESS.md), [S13 evidence](S13_INVITATIONS_LINKS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
+
+## 2026-10-29 — login/logout and tunnel recovery: DEFERRED_TESTS
+
+- Environment attempt: `adb devices -l` returned only the header; no target available. Local auth and tunnel/browser tests are not live failure provenance. The exact reported HTTP 500 needs a redacted response error code and correlated host/relay exception class; do not save passwords, session tokens or request bodies.
+- Completion: install `app/build/outputs/apk/debug/app-debug.apk` from this checkpoint, update deployed relay/browser artifacts with operator authorization, and record APK/relay hashes. Create a 30-day invite, restart the host, then sign in, log out and sign in from a fresh browser with the same credentials. Repeat with OWNER/MANAGER single-use and EDITOR reusable invites; verify wrong/missing credentials deny, the consumed-link error is specific, and explicit ordinary login has the account role.
+- Run a slow folder/file request during another browser's login; verify login/heartbeat/signaling remain responsive. Disconnect/reconnect the Android network during login and `/api/auth/me`: verify prompt gateway failure, accurate error copy, explicit retry recovery and no replayed invite mutation. Verify revoked tokens fail on retry and old logout tokens stay revoked. Include forced relay and direct/TURN paths and record actual statuses.
+- If HTTP 500 persists, capture only failing path, status, stable redacted error code/exception class, deployed revision and timestamp; correlate the deployed relay and Android logs before attributing it to the repaired persistence/disconnect paths. No current live 500/504 success is claimed.
 
 ## 2026-10-26 — Phase 7 device-gate status
 

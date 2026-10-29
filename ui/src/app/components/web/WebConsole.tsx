@@ -41,6 +41,7 @@ import {
 } from './console/ActionQueue';
 import { captureOfflineContext, cachedOfflineContext } from '../../lib/offline/OfflineContext';
 import { storageMessage } from '../../lib/offline/BrowserStore';
+import { authFetch, authFailure } from '../../lib/authFailure';
 
 // ==========================================
 // 1. VaultVisualScreen (truthful S09 & S14)
@@ -427,7 +428,7 @@ export const ProfilesScreen: React.FC<{
 // ==========================================
 export const WebConsole: React.FC = () => {
   const params = useParams<{ shareCode?: string }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
 
   let shareCode = params.shareCode || '';
@@ -626,12 +627,13 @@ export const WebConsole: React.FC = () => {
     e.preventDefault();
     setLoginError(null);
     try {
-      const res = await fetch(inviteCode ? '/api/auth/redeem-invite' : '/api/auth/verify', {
+      const res = await authFetch(inviteCode ? '/api/auth/redeem-invite' : '/api/auth/verify', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-node-id': shareCode.toUpperCase(),
         },
+        credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(30_000),
         body: JSON.stringify(inviteCode
           ? { inviteCode, displayName: 'Guest', username: usernameInput, password: passwordInput }
           : { username: usernameInput, password: passwordInput }),
@@ -651,7 +653,7 @@ export const WebConsole: React.FC = () => {
           loadFiles('/');
         }
       } else {
-        setLoginError('Authentication failed. Check your password.');
+        throw await authFailure(res);
       }
     } catch (err: any) {
       setLoginError(err.message || 'Error verifying credentials.');
@@ -724,7 +726,7 @@ export const WebConsole: React.FC = () => {
             />
 
             {loginError && (
-              <div style={{ color: 'var(--esc-alert-red, #E63946)', fontSize: '13px' }}>
+              <div role="alert" style={{ color: 'var(--esc-alert-red, #E63946)', fontSize: '13px' }}>
                 {loginError}
               </div>
             )}
@@ -733,6 +735,14 @@ export const WebConsole: React.FC = () => {
               Unlock Node Bridge
             </Button>
           </form>
+          {inviteCode && <Button variant="ghost" fullWidth onClick={() => {
+            const next = new URLSearchParams(searchParams);
+            next.delete('invite');
+            setPasswordInput('');
+            setLoginError(null);
+            setInviteError(null);
+            setSearchParams(next, { replace: true });
+          }}>Sign in with host credentials</Button>}
         </Card>
       </div>
     );

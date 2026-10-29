@@ -11,7 +11,6 @@ import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareRequest
-import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -187,6 +186,9 @@ class RelayTunnelClient(
                             delay(10_000)
                             if (!challengeReceived) DebugEventLogger.log("WEBSOCKET_WAITING_FOR_CHALLENGE elapsedMs=${android.os.SystemClock.elapsedRealtime() - socketOpenedAt} frames=$frameCount")
                         }
+                        val controlRequests = RelayControlRequests(this, localNodeClient) { response ->
+                            sendTextSafely(relayGson.toJson(response))
+                        }
 
                         try {
                             for (frame in incoming) {
@@ -234,8 +236,7 @@ class RelayTunnelClient(
                                                 }
                                             }
                                             "request" -> {
-                                                val response = forwardToLocalNode(envelope)
-                                                sendTextSafely(relayGson.toJson(response))
+                                                controlRequests.submit(envelope)
                                             }
                                             "streaming-request" -> {
                                                 // Download streaming - forward request and stream response back
@@ -332,6 +333,7 @@ class RelayTunnelClient(
                                 }
                             }
                         } finally {
+                            controlRequests.close()
                             waitDiagnostic.cancel()
                             DebugEventLogger.log("WEBSOCKET_SESSION_END frames=$frameCount challengeReceived=$challengeReceived elapsedMs=${android.os.SystemClock.elapsedRealtime() - socketOpenedAt}")
                             // Bounded observation only; never include the peer-supplied close text.
@@ -491,53 +493,6 @@ class RelayTunnelClient(
      * Used by ServerService to observe connected peers.
      */
     fun getPeerManager(): PeerManager? = peerManager
-
-    private suspend fun forwardToLocalNode(request: RelayEnvelope): RelayEnvelope {
-        val targetPath = request.path?.takeIf { it.isNotBlank() } ?: "/"
-        return try {
-            val targetUrl = LocalForwardingPolicy.url(targetPath, request.query.orEmpty())
-            val statement = localNodeClient.prepareRequest(targetUrl) {
-                method = HttpMethod.parse(request.method ?: HttpMethod.Get.value)
-                LocalForwardingPolicy.headers(request.headers.orEmpty()).forEach { (key, value) -> header(key, value) }
-
-                request.bodyBase64.decodeBase64()?.let { body ->
-                    if (body.isNotEmpty()) {
-                        val ct = request.headers.orEmpty().entries
-                            .firstOrNull { it.key.equals(HttpHeaders.ContentType, ignoreCase = true) }?.value
-                        if (ct != null) {
-                            setBody(io.ktor.http.content.ByteArrayContent(body, io.ktor.http.ContentType.parse(ct)))
-                        } else {
-                            setBody(body)
-                        }
-                    }
-                }
-            }.execute()
-
-            val responseBody = readBoundedInlineBody(statement.bodyAsChannel())
-            RelayEnvelope(
-                type = "response",
-                requestId = request.requestId,
-                status = statement.status.value,
-                headers = statement.headers.flattenEntries()
-                    .filterNot { (key, _) ->
-                        isHopByHopHeader(key) || key.equals(HttpHeaders.ContentLength, ignoreCase = true)
-                    }
-                    .associate { (key, value) -> key to value },
-                bodyBase64 = responseBody.encodeBase64()
-            )
-        } catch (error: Exception) {
-            Log.e(TAG, "Local node proxy failed (${error.javaClass.simpleName})")
-            DebugEventLogger.failure("LOCAL_NODE_PROXY", error)
-            RelayEnvelope(
-                type = "response",
-                requestId = request.requestId,
-                status = 502,
-                headers = mapOf(HttpHeaders.ContentType to "application/json; charset=utf-8"),
-                bodyBase64 = """{"error":"local_node_unreachable"}""".encodeToByteArray().encodeBase64(),
-                error = "local_node_unreachable"
-            )
-        }
-    }
 
     private suspend fun forwardStreamingToLocalNode(request: RelayEnvelope, onFrame: suspend (Frame) -> Unit) {
         val targetPath = request.path?.takeIf { it.isNotBlank() } ?: "/"
@@ -709,23 +664,7 @@ class RelayTunnelClient(
     }
 }
 
-private suspend fun readBoundedInlineBody(channel: io.ktor.utils.io.ByteReadChannel): ByteArray {
-    val output = java.io.ByteArrayOutputStream()
-    val buffer = ByteArray(64 * 1024)
-    var total = 0L
-    while (!channel.isClosedForRead) {
-        val read = channel.readAvailable(buffer, 0, buffer.size)
-        if (read == -1) break
-        if (read > 0) {
-            total += read
-            if (total > 1L * 1024 * 1024) throw IllegalStateException("INLINE_RESPONSE_TOO_LARGE")
-            output.write(buffer, 0, read)
-        }
-    }
-    return output.toByteArray()
-}
-
-private data class RelayEnvelope(
+internal data class RelayEnvelope(
     val type: String,
     val requestId: String? = null,
     val challengeId: String? = null,
@@ -763,15 +702,6 @@ private fun String.toWebSocketUrl(shareCode: String): String {
     }
 
     return "$webSocketBase/agent/connect?nodeId=$shareCode"
-}
-
-private fun String?.decodeBase64(): ByteArray? {
-    if (this.isNullOrBlank()) return null
-    return try {
-        Base64.getDecoder().decode(this)
-    } catch (_: Exception) {
-        null
-    }
 }
 
 private fun ByteArray?.encodeBase64(): String? {

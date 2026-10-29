@@ -1,5 +1,14 @@
 # Files
 
+## Authentication reliability — 2026-10-29
+
+- Android: `NodeSecurity.kt` lifetime read/write parity; `NodeAuthRoutes.kt` invitation denial codes; new `RelayControlRequests.kt` and tunnel wiring for bounded concurrency, reserved auth slots, deadlines and cancellation.
+- Relay: `RelayServer.kt` pending disconnect and send-failure HTTP responses; new `RelayAuthFailureTest.kt`.
+- Browser: `useConsoleSession.ts`, `WebConsoleV2.tsx`, legacy `WebConsole.tsx`, shared `ui/src/app/lib/authFailure.ts`; new `ui/tests/relay-auth/auth-recovery.spec.ts`.
+- JVM regressions: `NodeAuthRoutesTest.kt`, `NodeSecurityBoundaryTest.kt`, new `RelayControlRequestsTest.kt`.
+- Embedded output: `index-DheZpKny.js`/map and corresponding index HTML in `app/src/main/assets/web/` and `relay/src/main/resources/static/`.
+- Evidence: S03/S08/S13, PROGRESS, device ledger and session handoff/state/timeline. APKs/JAR remain local ignored build outputs; exact hashes recorded in S08 evidence. `relay/relay-data/` excluded.
+
 ## Disposable Android target gate — 2026-10-19T19:58:38+0530
 
 - Native source changed: `app/src/main/java/com/pratham/cloudstorage/UploadNotificationManager.kt` now serializes throttled progress and immediate terminal notification rendering with `transformLatest`; `app/src/main/java/com/pratham/cloudstorage/NativeTransfersScreen.kt` and `app/src/main/java/com/pratham/cloudstorage/ui_v2/screens/TransfersScreenV2.kt` retain truthful completion/cancellation wording.

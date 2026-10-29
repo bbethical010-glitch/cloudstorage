@@ -2,7 +2,35 @@
 
 This document records the S08 browser implementation boundary and local evidence. It does not replace the direct/TURN/relay browser-to-Android acceptance matrix; those target/network checks remain open until the deferred tests are resumed.
 
-## Local verification — 2026-10-26 Phase 7 checkpoint
+## Local verification — 2026-10-29 authentication reliability
+
+Tested source: `96f50f8f` plus this auth-repair diff; verifier `SOURCE_SET_SHA256` = `414a17d31c9a022e14f9ba6bc1ffcd88ba62679284db0964b59cb6038693fc0f`. Environment: Darwin arm64, installed Chrome, repository npm dependencies/Gradle wrapper/API-35 SDK; `adb devices -l` reports no device.
+
+Repairs:
+- `NodeSecurity` now reads the same maximum invite lifetime it writes. The 30-day lockout regression failed before repair; existing supported long invitations recover without a password reset. Login/logout tests preserve the password fields, revoke only the caller token and reuse credentials after preference reload.
+- `RelayControlRequests`, used by the real tunnel, reserves two auth and four other control slots; overload returns 503. Local forwarding has a 20-second deadline, bounded streamed response reading (1 MiB), connection-owned cancellation and checked send failures. Stalled storage no longer serializes all login/heartbeat/signaling work behind it. Streamed uploads/downloads retain their separate contracts.
+- Relay agent disconnect completes pending control requests with 502 `NODE_DISCONNECTED`; closed-socket/I/O send races return that gateway error. The real relay disconnect regression previously failed with `JobCancellationException`.
+- Active and legacy login surfaces distinguish temporary gateway/network errors from incorrect credentials, and offer explicit ordinary login for used invitations. Active logout removes the invite selector; temporary validation failure retains only an unauthenticated candidate for `GET /api/auth/me` retry. Invalid/revoked candidates clear; no automatic mutation retry or owner-role fallback.
+
+Executed checks:
+1. Focused app auth/persistence/forwarder tests **32/32**, relay disconnect **1/1**; expanded browser recovery **14/14** across two runs. New browser waits were corrected to observe completed navigation/authoritative denial rather than transient checking UI.
+2. `PLAYWRIGHT_CHANNEL=chrome npm test`: UI/test typechecks, embedded packaging, browser **245/245**, app **290/290** (46 suites), relay **57/57** (8 suites), Android-test compilation, APK/AAB/JAR builds and lint execution pass. The command initially exited 1 at lint-report freshness (Gradle left unchanged reports UP-TO-DATE).
+3. `./gradlew --no-daemon --console=plain --rerun-tasks :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleDebugAndroidTest` — PASS. Forced actual report/artifact generation, without bypassing verification.
+4. `python3 scripts/verify_artifacts.py` — PASS: all test evidence, lint (30 debug / 31 release warnings; no errors), five exact embedded assets across source and packages, four native libraries aligned to 16 KiB, 48 workflow/evidence documents and 256 links, ordered status invariants. `git diff --check` — PASS.
+
+Current artifact SHA-256:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `app/build/outputs/apk/debug/app-debug.apk` | `334c191b8f270fb03ff0ec6e54013b17fe28443f0c156c28742d2be364bf7bb8` |
+| `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` | `e8e3620f5377e2649545ff3a4f84b25de29d1a55fd52cf937c6d6bfa3e573856` |
+| `app/build/outputs/apk/release/app-release-unsigned.apk` | `6a3b055eec801a05b5402366280b7636387225a62a5722b53b78ffb41c325c73` |
+| `app/build/outputs/bundle/release/app-release.aab` | `7c6160b058f2c01e3fd850678bca062c218377c835af1293ed06818135e846de` |
+| `relay/build/libs/relay.jar` | `1984fb6b814dc3a4e8ed03fca8e1b7a40ac4ef0d547a9a0ff348c6686edaea05` |
+
+Diff review covers source, new tests, error bodies, cancellation and compatibility; no new secret logging or dependency changes. Deployment must include both host APK and relay/browser assets. Older APKs still reject invites above seven days. Exact live HTTP 500 provenance remains unconfirmed; device and live login/timeout recovery remain **DEFERRED_TESTS** in `DEVICE_TEST_LEDGER.md`. S08 remains **ACTIVE**.
+
+## Historical local verification — 2026-10-26 Phase 7 checkpoint
 
 Environment: Darwin arm64, installed Chrome channel, Node/npm lockfile installs, GNU Bash 5.3 for the security dispatcher, repository Gradle wrapper and Android build tools. `adb devices -l` returned no target, so no current Android or live browser-to-phone scenario was executed.
 

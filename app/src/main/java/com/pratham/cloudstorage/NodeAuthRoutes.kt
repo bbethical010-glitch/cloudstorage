@@ -120,7 +120,16 @@ fun Route.nodeAuthRoutes(
                 val username = body["username"].orEmpty()
                 val password = body["password"].orEmpty()
                 val result = NodeSecurity.redeemInvite(prefs, code, name, username, password, now())
-                    ?: return@authAction call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "INVITE_INVALID_OR_USED"))
+                if (result == null) {
+                    val invite = NodeSecurity.findInvite(prefs, code)
+                    val error = when {
+                        invite == null -> "INVITE_NOT_FOUND"
+                        invite.expiresAt <= now() -> "INVITE_EXPIRED"
+                        invite.redemptionCount >= invite.redemptionLimit -> "INVITE_ALREADY_USED"
+                        else -> "AUTH_FAILED"
+                    }
+                    return@authAction call.respond(HttpStatusCode.Unauthorized, mapOf("error" to error))
+                }
                 val session = NodeSecurity.sessionStatus(prefs, result.first, now()) as? NodeSecurity.SessionStatus.Valid
                     ?: return@authAction call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "AUTH_FAILED"))
                 call.respondSession(result.first, session.record)

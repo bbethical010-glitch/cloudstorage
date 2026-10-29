@@ -55,6 +55,7 @@ object NodeSecurity {
     internal const val STATE_KEY = "auth_state_v3"
     private const val STATE_VERSION = 4
     const val SESSION_TTL_MS = 24L * 60L * 60L * 1000L
+    const val MAX_INVITE_HOURS = 8760
     private const val ITERATIONS = 120_000
     private val gson = Gson()
     private val random = SecureRandom()
@@ -147,7 +148,7 @@ object NodeSecurity {
         require(invites.all { (code, invite) ->
             invite.code == code && code.matches(Regex("[A-Za-z0-9_-]{32}")) && invite.generation == generation &&
                 invite.role in roles && invite.createdAt >= 0 && invite.expiresAt > invite.createdAt &&
-                invite.expiresAt - invite.createdAt <= 168L * 3_600_000L && invite.redemptionLimit > 0 &&
+                invite.expiresAt - invite.createdAt <= MAX_INVITE_HOURS * 3_600_000L && invite.redemptionLimit > 0 &&
                 invite.redemptionCount in 0..invite.redemptionLimit
         }) { "Invalid authentication invitation" }
 
@@ -195,7 +196,7 @@ object NodeSecurity {
         require(invites.all { (code, invite) ->
             invite.code == code && code.matches(Regex("[A-Za-z0-9_-]{32}")) && invite.generation == generation &&
                 invite.role in roles && invite.createdAt >= 0 && invite.expiresAt > invite.createdAt &&
-                invite.expiresAt - invite.createdAt <= 168L * 3_600_000L && invite.redemptionLimit > 0 &&
+                invite.expiresAt - invite.createdAt <= MAX_INVITE_HOURS * 3_600_000L && invite.redemptionLimit > 0 &&
                 invite.redemptionCount in 0..invite.redemptionLimit
         }) { "Invalid authentication invitation" }
         return State(STATE_VERSION, generation, persisted.locallyConfirmed, sessions, invites, profiles, persisted.ownerProfileId, credentials)
@@ -496,7 +497,7 @@ object NodeSecurity {
         val invites = current.invites.filterValues { it.expiresAt > now }.toMutableMap()
         check(invites.size < 1024) { "Too many active invitations" }
         val code = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes(24))
-        val invite = SecurityInvite(code, role, now, now + expiryHours.coerceIn(1, 8760) * 3_600_000L,
+        val invite = SecurityInvite(code, role, now, now + expiryHours.coerceIn(1, MAX_INVITE_HOURS) * 3_600_000L,
             if (role in setOf("OWNER", "MANAGER")) 1 else Int.MAX_VALUE, generation = current.generation)
         invites[code] = invite
         save(prefs, current.copy(invites = invites))

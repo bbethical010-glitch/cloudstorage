@@ -55,7 +55,7 @@ const unavailableSurfaceLabels: Partial<Record<NavTabV2, string>> = {
 
 export const WebConsoleV2: React.FC = () => {
   const params = useParams<{ shareCode?: string }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const shareCode = params.shareCode || '';
   const inviteCode = searchParams.get('invite') || new URLSearchParams(window.location.hash.split('?')[1] || '').get('invite') || '';
 
@@ -78,6 +78,14 @@ export const WebConsoleV2: React.FC = () => {
   const [passwordInput, setPasswordInput] = useState<string>('');
   const [loginError, setLoginError] = useState<string | null>(null);
   const inviteError = auth.error;
+
+  const useHostLogin = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('invite');
+    setPasswordInput('');
+    setLoginError(null);
+    setSearchParams(next, { replace: true });
+  };
 
   const [queuedActions, setQueuedActions] = useState<QueuedAction[]>([]);
   const [queueError, setQueueError] = useState<string | null>(null);
@@ -697,11 +705,22 @@ export const WebConsoleV2: React.FC = () => {
 
             <button
               type="submit"
+              disabled={auth.canRetryValidation}
               className="w-full mt-2 py-3 bg-primary text-on-primary border-2 border-primary font-headline font-black text-sm uppercase tracking-wider shadow-[4px_4px_0px_#ffcc00] hover:bg-primary-container hover:text-on-primary-container transition-all active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
             >
               Unlock Node Bridge
             </button>
           </form>
+          {auth.canRetryValidation && (
+            <button type="button" onClick={() => { setLoginError(null); void checkAuthStatus(); }} className="border-2 border-primary p-3 font-bold">
+              Retry session check
+            </button>
+          )}
+          {inviteCode && (
+            <button type="button" onClick={useHostLogin} className="border-2 border-primary p-3 font-bold">
+              Sign in with host credentials
+            </button>
+          )}
         </div>
       </div>
     );
@@ -754,7 +773,7 @@ export const WebConsoleV2: React.FC = () => {
         connectionStatus={connectionStatus}
         storage={storage}
         fileCount={isLoadingFiles || fileRequestFailed || fileRequest.status === 'idle' ? undefined : files.length}
-        onDisconnect={() => { void auth.disconnect(); }}
+        onDisconnect={() => { void auth.disconnect(); if (inviteCode) useHostLogin(); }}
       />
 
       {/* Main View Area */}

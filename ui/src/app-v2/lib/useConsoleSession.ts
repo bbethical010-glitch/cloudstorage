@@ -3,6 +3,7 @@ import { consoleFetch } from '../../app/lib/apiUtils';
 import { lockVault } from '../../app/lib/crypto';
 import { isValidNodeId } from '../../app/lib/endpointContract';
 import { notifyRoleChanged } from '../../app/hooks/usePermissions';
+import { AuthFailure, authFetch, authFailure } from '../../app/lib/authFailure';
 
 interface Session {
   nodeId: string;
@@ -24,6 +25,7 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
   const [checking, setChecking] = useState(!!nodeId);
   const [ownerSetupRequired, setOwnerSetupRequired] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [canRetryValidation, setCanRetryValidation] = useState(false);
   const route = useRef(nodeId);
   route.current = nodeId;
   const current = useRef(session);
@@ -38,6 +40,7 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
     lifetime.current = new AbortController();
     current.current = null;
     setSession(null);
+    setCanRetryValidation(false);
     lockVault();
     for (const key of ['node_session_token', 'cloud_storage_token', 'cloud_storage_android_token',
       'node_role', 'node_vault_role', 'node_username', 'offline_verified_context_v1']) sessionStorage.removeItem(key);
@@ -45,11 +48,11 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
   }, []);
 
   const validate = useCallback(async (token: string, mine: number): Promise<void> => {
-    const response = await fetch('/api/auth/me', {
+    const response = await authFetch('/api/auth/me', {
       headers: { Authorization: `Bearer ${token}`, 'X-Node-Id': nodeId },
       credentials: 'omit', cache: 'no-store', signal: AbortSignal.any([lifetime.current.signal, AbortSignal.timeout(15_000)]),
     });
-    if (!response.ok) throw new Error(`Session validation failed (HTTP ${response.status}). Sign in again.`);
+    if (!response.ok) throw await authFailure(response);
     const data = await response.json();
     if (!validPrincipal(data)) throw new Error('The host returned invalid session permissions. Sign in again.');
     if (generation.current !== mine || route.current !== nodeId) return;
@@ -59,6 +62,7 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
     notifyRoleChanged(data.role);
     current.current = verified;
     setSession(verified);
+    setCanRetryValidation(false);
     setOwnerSetupRequired(false);
     setError(null);
   }, [nodeId]);
@@ -71,8 +75,8 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
     setOwnerSetupRequired(false);
     setError(null);
     if (!nodeId) return;
+    const token = sessionStorage.getItem('node_session_token');
     try {
-      const token = sessionStorage.getItem('node_session_token');
       if (token) await validate(token, mine);
       else if (inviteCode) {
         if (!/^[A-Za-z0-9_-]{32}$/.test(inviteCode)) throw new Error('Invalid invite code. Open the original invite link from the host.');
@@ -80,11 +84,11 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
         // the opener. The configured owner credentials are required at submit time.
       }
       else {
-        const response = await fetch('/api/auth/status', {
+        const response = await authFetch('/api/auth/status', {
           headers: { 'X-Node-Id': nodeId }, cache: 'no-store', credentials: 'omit',
           signal: AbortSignal.any([lifetime.current.signal, AbortSignal.timeout(15_000)]),
         });
-        if (!response.ok) throw new Error(`Host authentication unavailable (HTTP ${response.status}). Try again.`);
+        if (!response.ok) throw await authFailure(response);
         const status = await response.json();
         if (generation.current === mine && route.current === nodeId) {
           setOwnerSetupRequired(status.ownerSetupRequired === true || status.hasAccount === false);
@@ -93,6 +97,12 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
     } catch (failure) {
       if (generation.current === mine && route.current === nodeId) {
         clear();
+        if (token && failure instanceof AuthFailure && failure.retryable) {
+          // A candidate remains unauthenticated. Preserve it to retry the read,
+          // not a single-use invite redemption or password mutation.
+          sessionStorage.setItem('node_session_token', token);
+          setCanRetryValidation(true);
+        }
         setChecking(false);
         setError(failure instanceof Error ? failure.message : 'Could not validate this session. Sign in again.');
       }
@@ -117,13 +127,14 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
   const login = useCallback(async (username: string, password: string) => {
     if (!nodeId) throw new Error('Open the full node link from the Android host. A six-digit code is not a supported node identity.');
     if (!username.trim() || !password) throw new Error('Enter your host username and password.');
+    if (inviteCode && !/^[A-Za-z0-9_-]{32}$/.test(inviteCode)) throw new Error('Invalid invite code. Open the original invite link from the host.');
     if (loginPending.current) return;
     loginPending.current = true;
     clear();
     const mine = generation.current;
     try {
       const invite = Boolean(inviteCode);
-      const response = await fetch(invite ? '/api/auth/redeem-invite' : '/api/auth/verify', {
+      const response = await authFetch(invite ? '/api/auth/redeem-invite' : '/api/auth/verify', {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Node-Id': nodeId },
         body: JSON.stringify(invite
           ? { inviteCode, displayName: 'Guest', username, password }
@@ -134,10 +145,20 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
         if (route.current === nodeId) setOwnerSetupRequired(true);
         throw new Error('Complete local owner setup on the Android host.');
       }
-      if (!response.ok) throw new Error(`Authentication failed (HTTP ${response.status}). Check your credentials.`);
+      if (!response.ok) throw await authFailure(response);
       const data = await response.json();
       if (typeof data.token !== 'string' || !data.token || data.token.length > 4096) throw new Error('The host did not issue a valid session.');
-      if (generation.current === mine && route.current === nodeId) await validate(data.token, mine);
+      if (generation.current === mine && route.current === nodeId) {
+        sessionStorage.setItem('node_session_token', data.token);
+        try { await validate(data.token, mine); }
+        catch (failure) {
+          if (generation.current === mine && route.current === nodeId) {
+            if (failure instanceof AuthFailure && failure.retryable) setCanRetryValidation(true);
+            else clear();
+          }
+          throw failure;
+        }
+      }
     } finally {
       loginPending.current = false;
     }
@@ -181,5 +202,5 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
   }, [session, clear]);
 
   return { session: session?.nodeId === nodeId ? session : null, nodeId, checking,
-    ownerSetupRequired, error, checkAuthStatus, login, request, disconnect };
+    ownerSetupRequired, error, canRetryValidation, checkAuthStatus, login, request, disconnect };
 }

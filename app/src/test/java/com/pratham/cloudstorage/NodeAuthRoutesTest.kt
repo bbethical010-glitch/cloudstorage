@@ -6,6 +6,7 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.doublereceive.DoubleReceive
 import io.ktor.serialization.gson.gson
 import io.ktor.server.routing.*
 import io.ktor.server.testing.*
@@ -21,6 +22,7 @@ class NodeAuthRoutesTest {
     private fun owner() = MemoryPreferences().also { NodeSecurity.establishLocalOwner(it, "owner", password) }
     private fun ApplicationTestBuilder.auth(prefs: MemoryPreferences, clock: () -> Long = System::currentTimeMillis, allowed: Boolean = true) {
         application {
+            install(DoubleReceive)
             install(ContentNegotiation) { gson() }
             routing { route("/api") { nodeAuthRoutes(prefs, { allowed }, clock) } }
         }
@@ -69,6 +71,20 @@ class NodeAuthRoutesTest {
         val me = client.get("/api/auth/me") { header("X-Session-Token", second) }
         assertEquals(HttpStatusCode.OK, me.status)
         assertEquals("EDITOR", me.json()["role"].asString)
+    }
+
+    @Test fun `owner credentials remain reusable after logout and preference reload`() = testApplication {
+        val prefs = owner()
+        auth(prefs)
+        val first = login()
+        val credentials = prefs.snapshot().filterKeys { it.startsWith("password_") || it == "username" }
+        assertEquals(HttpStatusCode.OK, client.post("/api/auth/logout") { bearerAuth(first) }.status)
+        assertEquals(credentials, prefs.snapshot().filterKeys { it.startsWith("password_") || it == "username" })
+        val next = login()
+        assertNotEquals(first, next)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/auth/me") { bearerAuth(first) }.status)
+        assertEquals(HttpStatusCode.OK, client.get("/api/auth/me") { bearerAuth(next) }.status)
+        assertNotNull(NodeSecurity.login(MemoryPreferences(prefs.snapshot()), "owner", password))
     }
 
     @Test fun `verify preserves role token and original expiry without new session`() = testApplication {
@@ -160,11 +176,17 @@ class NodeAuthRoutesTest {
         assertFalse(preview.json().has("token"))
         val missingPassword = client.post("/api/auth/redeem-invite") { setBody("""{"inviteCode":"$code","displayName":"manager"}""") }
         assertEquals(HttpStatusCode.Unauthorized, missingPassword.status)
+        assertEquals("AUTH_FAILED", missingPassword.json()["error"].asString)
         val redeemed = client.post("/api/auth/redeem-invite") {
             setBody("""{"inviteCode":"$code","displayName":"manager","username":"owner","password":"$password"}""")
         }
         assertEquals(HttpStatusCode.OK, redeemed.status)
         assertEquals("MANAGER", redeemed.json()["role"].asString)
+        val used = client.post("/api/auth/redeem-invite") {
+            setBody("""{"inviteCode":"$code","username":"owner","password":"$password"}""")
+        }
+        assertEquals(HttpStatusCode.Unauthorized, used.status)
+        assertEquals("INVITE_ALREADY_USED", used.json()["error"].asString)
         assertEquals(HttpStatusCode.Unauthorized, client.get("/api/auth/invite/$code").status)
         assertEquals(HttpStatusCode.Unauthorized, client.post("/api/auth/redeem-invite") {
             setBody("""{"inviteCode":"$code","username":"owner","password":"wrong password"}""")

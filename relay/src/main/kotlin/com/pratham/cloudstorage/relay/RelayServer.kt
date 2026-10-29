@@ -42,6 +42,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ClosedSendChannelException
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.NonCancellable
@@ -746,7 +747,9 @@ private class SignalingRegistry(
         val removed = agents.computeIfPresent(agent.shareCode) { _, existing -> if (existing.session === agent.session) null else existing }
         for ((requestId, pending) in pendingResponses.entries) {
             if (pending.agent.session === agent.session && pendingResponses.remove(requestId, pending)) {
-                pending.deferred.cancel()
+                // A lost downstream connection is an HTTP gateway failure, not
+                // cancellation of the browser's request (which left it unanswered).
+                pending.deferred.complete(disconnectedResponse(requestId))
             }
         }
         for ((requestId, stream) in activeStreams.entries) {
@@ -803,6 +806,10 @@ private class SignalingRegistry(
         return try {
             agent.sendEnvelope(request)
             withTimeoutOrNull(45_000) { deferred.await() }
+        } catch (_: ClosedSendChannelException) {
+            disconnectedResponse(requestId)
+        } catch (_: java.io.IOException) {
+            disconnectedResponse(requestId)
         } finally {
             pendingResponses.remove(requestId)
         }
@@ -1066,6 +1073,10 @@ private data class RelayEnvelope(
     val isStreaming: Boolean? = null  // Flag for streaming responses
 )
 private class OfflineRelayBodyLimit : Exception()
+
+private fun disconnectedResponse(requestId: String) = RelayEnvelope(type = "response", requestId = requestId, status = 502,
+    headers = mapOf(HttpHeaders.ContentType to "application/json", HttpHeaders.CacheControl to "no-store"),
+    bodyBase64 = """{"error":"NODE_DISCONNECTED"}""".toByteArray().encodeBase64())
 
 private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
     registry: SignalingRegistry,
