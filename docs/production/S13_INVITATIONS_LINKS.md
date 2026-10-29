@@ -15,7 +15,7 @@ Checkpoint: `2026-10-12T05:28:27+0530`, session `20261004_025831`, omnirush main
 
 - Invite links use the v1 hash contract `/#/console/{64-hex-node-id}?invite={32-char-code}&v=1`.
 - Public links use `/#/share/{43-char-token}?nodeId={64-hex-node-id}&v=1`; the server emits this form for create/list responses.
-- Invite redemption is one public POST exchange with `credentials: omit` and no stored console bearer/session header. The outer app gate hands invite routes to the authoritative WebConsole flow. Invalid version/code input fails before a request; server redemption remains single-use/limited, expiry-checked, generation-bound and persisted by `NodeSecurity`.
+- Invite redemption is one public POST exchange with `credentials: omit` and no stored console bearer/session header, but it requires the owner username/password configured on the Android host before the invited role session is issued. The outer app gate hands invite routes to the authoritative WebConsole flow. Invalid version/code input fails before a request; server redemption remains single-use/limited, expiry-checked, generation-bound and persisted by `NodeSecurity`.
 - Browser public requests remain separate from console auth, validate exactly one node/version selector, and reject malformed, missing, mismatched-node, expired, revoked, rate-limited and out-of-scope responses without retaining stale grants or listings.
 
 ### Durable public capabilities

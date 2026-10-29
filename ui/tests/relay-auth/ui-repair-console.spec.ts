@@ -338,6 +338,10 @@ test.describe('UI repair — production console entry and authoritative API outc
     const host = await installUiRepairHost(page);
     host.state.inviteAllowed = true;
     await page.goto(`${UI_REPAIR_CONSOLE}?invite=${'ab'.repeat(16)}&v=1`);
+    await expect(page.getByRole('heading', { name: 'Node Locked', exact: true })).toBeVisible();
+    await page.getByRole('textbox', { name: 'Username', exact: true }).fill('Contract owner');
+    await page.getByLabel('Password', { exact: true }).fill('fixture-only-password');
+    await page.getByRole('button', { name: 'Unlock Node Bridge' }).click();
     await expectRealFilesPreserved(page);
     expect(host.requests('/api/auth/redeem-invite', 'POST')).toHaveLength(1);
     expectAuthorized(host.requests('/api/auth/me')[0]);

@@ -31,7 +31,6 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
   const lifetime = useRef(new AbortController());
   const generation = useRef(0);
   const loginPending = useRef(false);
-  const redemptions = useRef(new Map<string, Promise<string>>());
 
   const clear = useCallback(() => {
     generation.current++;
@@ -77,25 +76,8 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
       if (token) await validate(token, mine);
       else if (inviteCode) {
         if (!/^[A-Za-z0-9_-]{32}$/.test(inviteCode)) throw new Error('Invalid invite code. Open the original invite link from the host.');
-        const key = `${nodeId}:${inviteCode}`;
-        let redemption = redemptions.current.get(key);
-        if (!redemption) {
-          // Reuse a single exchange across React effect replay; a mutation must
-          // never be retried automatically after an ambiguous network result.
-          redemption = fetch('/api/auth/redeem-invite', {
-            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Node-Id': nodeId },
-            body: JSON.stringify({ inviteCode, displayName: 'Guest' }), cache: 'no-store', credentials: 'omit',
-            signal: AbortSignal.timeout(30_000),
-          }).then(async response => {
-            if (!response.ok) throw new Error(`Invite redemption failed (HTTP ${response.status}). Ask the host to check this invitation.`);
-            const data = await response.json();
-            if (typeof data.token !== 'string' || !data.token || data.token.length > 4096) throw new Error('The host did not issue a valid invite session.');
-            return data.token;
-          });
-          redemptions.current.set(key, redemption);
-        }
-        const issued = await redemption;
-        if (generation.current === mine && route.current === nodeId) await validate(issued, mine);
+        // Invite links identify the node and invited role, but do not authenticate
+        // the opener. The configured owner credentials are required at submit time.
       }
       else {
         const response = await fetch('/api/auth/status', {
@@ -140,9 +122,12 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
     clear();
     const mine = generation.current;
     try {
-      const response = await fetch('/api/auth/verify', {
+      const invite = Boolean(inviteCode);
+      const response = await fetch(invite ? '/api/auth/redeem-invite' : '/api/auth/verify', {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Node-Id': nodeId },
-        body: JSON.stringify({ username, password }), credentials: 'omit', cache: 'no-store',
+        body: JSON.stringify(invite
+          ? { inviteCode, displayName: 'Guest', username, password }
+          : { username, password }), credentials: 'omit', cache: 'no-store',
         signal: AbortSignal.any([lifetime.current.signal, AbortSignal.timeout(30_000)]),
       });
       if (response.status === 423) {
@@ -156,7 +141,7 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
     } finally {
       loginPending.current = false;
     }
-  }, [nodeId, clear, validate]);
+  }, [nodeId, inviteCode, clear, validate]);
 
   const request = useCallback(async (path: string, init: RequestInit = {}) => {
     const captured = session;

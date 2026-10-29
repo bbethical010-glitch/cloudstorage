@@ -582,43 +582,14 @@ export const WebConsole: React.FC = () => {
     checkAuthStatus();
   }, [checkAuthStatus]);
 
-  // Invite auto-redemption logic
+  // Invite links identify an invited role but require the configured owner
+  // credentials before the server redeems them.
   useEffect(() => {
     if (!inviteCode) return;
 
     if (inviteCode.length !== 32) {
       setInviteError('Please provide a valid 32-character invite code to join.');
-      return;
     }
-
-    const redeem = async () => {
-      try {
-        const res = await fetch('/api/auth/redeem-invite', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-node-id': shareCode,
-          },
-          body: JSON.stringify({ inviteCode, displayName: 'Guest' }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.token) {
-            sessionStorage.setItem('node_session_token', data.token);
-            if (data.role) sessionStorage.setItem('node_role', data.role);
-            setIsAuthenticated(true);
-            setNodeLocked(false);
-            setUserRole(data.role || 'VIEWER');
-          }
-        } else {
-          setInviteError('This invite is invalid or has expired.');
-        }
-      } catch (err: any) {
-        setInviteError('Failed to redeem invite: ' + err.message);
-      }
-    };
-
-    redeem();
   }, [inviteCode, shareCode]);
 
   // Load files
@@ -655,13 +626,15 @@ export const WebConsole: React.FC = () => {
     e.preventDefault();
     setLoginError(null);
     try {
-      const res = await fetch('/api/auth/verify', {
+      const res = await fetch(inviteCode ? '/api/auth/redeem-invite' : '/api/auth/verify', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-node-id': shareCode.toUpperCase(),
         },
-        body: JSON.stringify({ username: usernameInput, password: passwordInput }),
+        body: JSON.stringify(inviteCode
+          ? { inviteCode, displayName: 'Guest', username: usernameInput, password: passwordInput }
+          : { username: usernameInput, password: passwordInput }),
       });
       if (res.status === 423) {
         setOwnerSetupRequired(true);

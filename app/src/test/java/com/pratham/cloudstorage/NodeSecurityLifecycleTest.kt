@@ -75,8 +75,8 @@ class NodeSecurityLifecycleTest {
         NodeSecurity.establishLocalOwner(prefs, "owner", "correct horse battery staple")
         val invite = NodeSecurity.createInvite(prefs, "MANAGER", expiryHours = 24, now = 1_000L)
         assertEquals(invite.code, NodeSecurity.listInvites(prefs, now = 2_000L).single().code)
-        assertNotNull(NodeSecurity.redeemInvite(prefs, invite.code, "manager", now = 3_000L))
-        assertNull(NodeSecurity.redeemInvite(prefs, invite.code, "second", now = 4_000L))
+        assertNotNull(NodeSecurity.redeemInvite(prefs, invite.code, "manager", "owner", "correct horse battery staple", now = 3_000L))
+        assertNull(NodeSecurity.redeemInvite(prefs, invite.code, "second", "owner", "correct horse battery staple", now = 4_000L))
     }
 
     @Test fun `password replacement revokes active sessions and invites atomically`() {

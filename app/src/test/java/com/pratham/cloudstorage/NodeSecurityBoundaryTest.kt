@@ -78,12 +78,12 @@ class NodeSecurityBoundaryTest {
         val prefs = owner()
         val token = NodeSecurity.issueRoleSessionForContext(prefs, "EDITOR", "editor", now = 10_000L)
         val invite = NodeSecurity.createInvite(prefs, "MANAGER", now = 10_000L)
-        assertNotNull(NodeSecurity.redeemInvite(prefs, invite.code, "manager", now = 20_000L))
+        assertNotNull(NodeSecurity.redeemInvite(prefs, invite.code, "manager", "owner", password, now = 20_000L))
         val reload = MemoryPreferences(prefs.snapshot())
         val status = NodeSecurity.sessionStatus(reload, token, now = 30_000L) as NodeSecurity.SessionStatus.Valid
         assertEquals("EDITOR", status.record.role)
         assertEquals(10_000L + NodeSecurity.SESSION_TTL_MS, status.record.expiresAt)
-        assertNull(NodeSecurity.redeemInvite(reload, invite.code, "another", now = 30_000L))
+        assertNull(NodeSecurity.redeemInvite(reload, invite.code, "another", "owner", password, now = 30_000L))
     }
 
     @Test fun `single use invite concurrent redemption succeeds exactly once`() {
@@ -94,7 +94,7 @@ class NodeSecurityBoundaryTest {
         try {
             val results = (1..8).map { executor.submit(Callable {
                 barrier.await(10, TimeUnit.SECONDS)
-                NodeSecurity.redeemInvite(prefs, invite.code, "guest")
+            NodeSecurity.redeemInvite(prefs, invite.code, "guest", "owner", password)
             }) }.map { it.get(15, TimeUnit.SECONDS) }
             assertEquals(1, results.count { it != null })
         } finally { executor.shutdownNow() }

@@ -310,6 +310,10 @@ object NodeSecurity {
         }.getOrDefault(false)
     }
 
+    /** Verify the locally configured owner credentials without issuing an owner session. */
+    @Synchronized fun verifyOwnerCredentials(prefs: SharedPreferences, username: String, password: String): Boolean =
+        canServe(prefs) && verifyPasswordAndUpgradeIfNeeded(prefs, username, password)
+
     @Synchronized fun login(prefs: SharedPreferences, username: String, password: String, now: Long = System.currentTimeMillis()): String? {
         if (!canServe(prefs) || password.length !in 8..1024) return null
         val current = state(prefs)
@@ -517,11 +521,19 @@ object NodeSecurity {
         return true
     }
 
-    @Synchronized fun redeemInvite(prefs: SharedPreferences, code: String, displayName: String, now: Long = System.currentTimeMillis()): Pair<String, String>? {
+    @Synchronized fun redeemInvite(
+        prefs: SharedPreferences,
+        code: String,
+        displayName: String,
+        username: String,
+        password: String,
+        now: Long = System.currentTimeMillis()
+    ): Pair<String, String>? {
         if (!canServe(prefs)) return null
         val current = state(prefs)
         val invite = current.invites[code] ?: return null
         if (invite.role !in roles || invite.generation != current.generation || invite.expiresAt <= now || invite.redemptionCount >= invite.redemptionLimit) return null
+        if (!verifyOwnerCredentials(prefs, username, password)) return null
         val sessions = current.sessions.filterValues { it.expiresAt > now }.toMutableMap()
         check(sessions.size < 1024) { "Too many active sessions" }
         check(current.profiles.size < 1024) { "Too many profiles" }

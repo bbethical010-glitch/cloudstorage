@@ -10,6 +10,16 @@ export function getAuthToken(): string {
   );
 }
 
+async function readMutationResponse(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    // Older hosts returned plain-text success for folder creation. A successful
+    // mutation is still safe to accept while the host is being upgraded.
+    return { success: true };
+  }
+}
+
 function buildFilesUrl(path: string): string {
     const normalizedPath = path?.trim() || '/'
     const params = new URLSearchParams()
@@ -201,7 +211,7 @@ export const StorageAdapter = {
             body: body.toString()
         });
         if (!res.ok) throw new Error("Failed to create folder");
-        return await res.json();
+        return await readMutationResponse(res);
     } else {
         const token = getAuthToken();
         const res = await consoleFetch(endpoint, {
@@ -213,7 +223,7 @@ export const StorageAdapter = {
             body: body.toString()
         });
         if (!res.ok) throw new Error("Failed to create folder");
-        return await res.json();
+        return await readMutationResponse(res);
     }
   },
   moveItems: async (params: { paths: string[], destination: string }, apiFetch?: any) => {

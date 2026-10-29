@@ -132,7 +132,8 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
     if (['/api/auth/verify', '/api/auth/login', '/api/auth/redeem-invite'].includes(url.pathname)) {
       const body = request.postDataJSON() as Record<string, string>;
       if ((host.state.loginAllowed && body.username === 'Contract owner' && body.password === 'fixture-only-password') ||
-          (host.state.inviteAllowed && body.inviteCode === 'ab'.repeat(16))) {
+          (host.state.inviteAllowed && body.inviteCode === 'ab'.repeat(16) &&
+            body.username === 'Contract owner' && body.password === 'fixture-only-password')) {
         return json(route, 200, { token: UI_REPAIR_SESSION });
       }
       return json(route, 401, { error: 'AUTH_FAILED' });
@@ -177,6 +178,11 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
           file.path = `/${file.name}`;
         }
         if (url.pathname === '/api/delete') host.files.splice(host.files.findIndex(file => file.path === url.searchParams.get('path')), 1);
+        if (url.pathname === '/api/folder') {
+          // Preserve the legacy host response to prove the browser does not
+          // turn a successful plain-text mutation into a false failure.
+          return route.fulfill({ status: 200, contentType: 'text/plain', body: 'Created' });
+        }
         return json(route, 200, { success: true });
       }
       return json(route, host.state.mutationStatus, { error: 'PERMISSION_DENIED' });

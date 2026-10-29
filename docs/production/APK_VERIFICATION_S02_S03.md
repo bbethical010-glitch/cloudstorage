@@ -41,7 +41,7 @@ Treat the start/Connected labels as observations. Successful listing and downloa
 
 This phone action sends a **role invitation** for console access. A link to only one file/folder is created from the browser in the [S04 guide](APK_VERIFICATION_S04.md).
 
-**Record invitation behavior separately.** A working Viewer invitation should give VIEWER access without asking for the owner's password. The current browser still has invite parsing/redemption work tracked in S13; it may show **Node Locked**, a sign-in form or an invite error. Report that outcome. Entering the owner's password would test owner login, not successful Viewer redemption.
+**Record invitation behavior separately.** A working Viewer invitation should show the credential gate and require the owner username/password configured on the Android host before issuing the invited VIEWER session. The resulting session must remain VIEWER-scoped; do not treat an OWNER login as a successful Viewer redemption.
 
 ### Open your own console to continue the file-access test
 

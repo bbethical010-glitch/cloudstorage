@@ -586,7 +586,7 @@ The browser is the larger-screen control room for the host phone. The user may a
 
 - Do not display the file browser before the connection/authentication state is known.
 - Do not use demo files or placeholder storage as if they were real user files.
-- If an invite auto-redeems successfully, show the resulting role and scope before opening the file view.
+- If an invite is unlocked with the configured owner credentials, show the resulting role and scope before opening the file view.
 - If an invite is invalid or expired, explain that the owner must create a new link.
 
 ### W1. Authenticated application shell

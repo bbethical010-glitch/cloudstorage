@@ -1463,7 +1463,7 @@ class ServerService : Service() {
                             val newDir = targetDir.createDirectory(name)
                             if (newDir != null) {
                                 emitActivity("create_folder", name, actor, authorizationPaths = listOf(CanonicalStoragePath.parse(path).child(name).relative))
-                                call.respond(HttpStatusCode.OK, "Created")
+                                call.respond(HttpStatusCode.OK, mapOf("success" to true, "path" to CanonicalStoragePath.parse(path).child(name).relative))
                                 AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.FOLDER_CREATE, path = name, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
                             } else call.respond(HttpStatusCode.InternalServerError, "Failed")
                         }
@@ -1485,7 +1485,7 @@ class ServerService : Service() {
                             val newDir = targetDir.createDirectory(name)
                             if (newDir != null) {
                                 emitActivity("create_folder", name, actor, authorizationPaths = listOf(CanonicalStoragePath.parse(path).child(name).relative))
-                                call.respond(HttpStatusCode.OK, "Created")
+                                call.respond(HttpStatusCode.OK, mapOf("success" to true, "path" to CanonicalStoragePath.parse(path).child(name).relative))
                                 AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.FOLDER_CREATE, path = name, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
                             } else call.respond(HttpStatusCode.InternalServerError, "Failed")
                         }

@@ -158,11 +158,17 @@ class NodeAuthRoutesTest {
         assertEquals(HttpStatusCode.OK, preview.status)
         assertEquals("MANAGER", preview.json()["role"].asString)
         assertFalse(preview.json().has("token"))
-        val redeemed = client.post("/api/auth/redeem-invite") { setBody("""{"inviteCode":"$code","displayName":"manager"}""") }
+        val missingPassword = client.post("/api/auth/redeem-invite") { setBody("""{"inviteCode":"$code","displayName":"manager"}""") }
+        assertEquals(HttpStatusCode.Unauthorized, missingPassword.status)
+        val redeemed = client.post("/api/auth/redeem-invite") {
+            setBody("""{"inviteCode":"$code","displayName":"manager","username":"owner","password":"$password"}""")
+        }
         assertEquals(HttpStatusCode.OK, redeemed.status)
         assertEquals("MANAGER", redeemed.json()["role"].asString)
         assertEquals(HttpStatusCode.Unauthorized, client.get("/api/auth/invite/$code").status)
-        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/auth/redeem-invite") { setBody("""{"inviteCode":"$code"}""") }.status)
+        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/auth/redeem-invite") {
+            setBody("""{"inviteCode":"$code","username":"owner","password":"wrong password"}""")
+        }.status)
         assertEquals(HttpStatusCode.OK, client.delete("/api/auth/invites/$code") { bearerAuth(ownerToken) }.status)
     }
 
@@ -175,7 +181,9 @@ class NodeAuthRoutesTest {
         NodeSecurity.resetLocalOwner(prefs)
         NodeSecurity.establishLocalOwner(prefs, "owner", "replacement synthetic password")
         for (old in listOf(token, viewer)) assertEquals(HttpStatusCode.Unauthorized, client.get("/api/auth/me") { bearerAuth(old) }.status)
-        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/auth/redeem-invite") { setBody("""{"inviteCode":"${invite.code}"}""") }.status)
+        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/auth/redeem-invite") {
+            setBody("""{"inviteCode":"${invite.code}","username":"owner","password":"$password"}""")
+        }.status)
         assertEquals(HttpStatusCode.Unauthorized, client.post("/api/auth/login") { setBody("""{"username":"owner","password":"$password"}""") }.status)
     }
 
@@ -184,7 +192,11 @@ class NodeAuthRoutesTest {
         auth(prefs)
         val invite = NodeSecurity.createInvite(prefs, "MANAGER")
         val responses = coroutineScope {
-            (1..8).map { async { client.post("/api/auth/redeem-invite") { setBody("""{"inviteCode":"${invite.code}"}""") } } }.awaitAll()
+            (1..8).map { async {
+                client.post("/api/auth/redeem-invite") {
+                    setBody("""{"inviteCode":"${invite.code}","username":"owner","password":"$password"}""")
+                }
+            } }.awaitAll()
         }
         assertEquals(1, responses.count { it.status == HttpStatusCode.OK })
         assertEquals(7, responses.count { it.status == HttpStatusCode.Unauthorized })

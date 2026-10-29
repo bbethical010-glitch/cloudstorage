@@ -117,7 +117,9 @@ fun Route.nodeAuthRoutes(
                 val body = call.authBody()
                 val code = (body["inviteCode"] ?: body["invite"]).orEmpty().trim()
                 val name = (body["displayName"] ?: body["name"] ?: "Guest").trim().take(64).ifBlank { "Guest" }
-                val result = NodeSecurity.redeemInvite(prefs, code, name, now())
+                val username = body["username"].orEmpty()
+                val password = body["password"].orEmpty()
+                val result = NodeSecurity.redeemInvite(prefs, code, name, username, password, now())
                     ?: return@authAction call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "INVITE_INVALID_OR_USED"))
                 val session = NodeSecurity.sessionStatus(prefs, result.first, now()) as? NodeSecurity.SessionStatus.Valid
                     ?: return@authAction call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "AUTH_FAILED"))
