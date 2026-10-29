@@ -1,5 +1,10 @@
 # Timeline
 
+## 2026-10-29T23:57:31+0530 — auth repair published
+
+- Committed and pushed `e4dea687ae1bda693af778b890de118ca7d0ab34` (`fix: recover reusable login and bounded relay authentication`). `git ls-remote origin refs/heads/main` matches local HEAD. Only untracked `relay/relay-data/` remains; it was not staged or committed.
+- Final local artifact gate passes with 592 executed tests, matching embedded assets and rebuilt debug APK. Next is operator-authorized install/deployed-asset update and ledger execution; exact live HTTP 500/device/network verification stays open.
+
 ## 2026-10-29T23:54:53+0530 — artifact gate recovered
 
 - Forced actual lint/debug/test-APK producing tasks with `--rerun-tasks`; all pass. `python3 scripts/verify_artifacts.py` now passes all evidence/freshness/parity/alignment/doc gates: browser 245, app 290, relay 57, zero failed/skipped tests. `git diff --check` clean.

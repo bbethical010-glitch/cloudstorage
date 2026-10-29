@@ -1,10 +1,10 @@
 # Handoff
 
-## Current 2026-10-29T23:54:53+0530 — auth repair ready for publication
+## Current 2026-10-29T23:57:31+0530 — auth repair published
 
 Implemented supported long-invite persistence recovery, bounded concurrent tunnel control work with auth reservation/deadline/cancellation, relay disconnect gateway responses, explicit exhausted-invitation credential login and gateway-aware browser validation retry. All local checks pass: 245 browser + 290 app JVM + 57 relay tests, typechecks, embedded packaging, builds, lint and artifact verification. Full commands, original failures, source identity and artifact hashes: `docs/production/S08_BROWSER_TRANSPORT.md`. Debug APK: `app/build/outputs/apk/debug/app-debug.apk`, SHA-256 `334c191b8f270fb03ff0ec6e54013b17fe28443f0c156c28742d2be364bf7bb8`.
 
-Next: commit/push authorized source/tests/assets/evidence, keeping `relay/relay-data/` untracked. Then follow the new device-ledger auth matrix with matching host APK and deployed relay/browser assets. No device connected and exact live HTTP 500 remains unconfirmed. Master statuses unchanged; S08 ACTIVE.
+Published source commit `e4dea687ae1bda693af778b890de118ca7d0ab34`; verified `origin/main` matches. Next: follow the new device-ledger auth matrix with matching host APK and deployed relay/browser assets (operator-authorized deployment). No device connected and exact live HTTP 500 remains unconfirmed. Master statuses unchanged; S08 ACTIVE. `relay/relay-data/` remains untracked/uncommitted.
 
 ## Historical 2026-10-29 — auth reliability repair in progress
 

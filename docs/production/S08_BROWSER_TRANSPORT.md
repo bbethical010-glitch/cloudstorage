@@ -4,7 +4,7 @@ This document records the S08 browser implementation boundary and local evidence
 
 ## Local verification — 2026-10-29 authentication reliability
 
-Tested source: `96f50f8f` plus this auth-repair diff; verifier `SOURCE_SET_SHA256` = `414a17d31c9a022e14f9ba6bc1ffcd88ba62679284db0964b59cb6038693fc0f`. Environment: Darwin arm64, installed Chrome, repository npm dependencies/Gradle wrapper/API-35 SDK; `adb devices -l` reports no device.
+Tested source: auth-repair commit `e4dea687ae1bda693af778b890de118ca7d0ab34`, pushed and verified on `origin/main` at `2026-10-29T23:57:31+0530`; verifier `SOURCE_SET_SHA256` = `414a17d31c9a022e14f9ba6bc1ffcd88ba62679284db0964b59cb6038693fc0f`. Environment: Darwin arm64, installed Chrome, repository npm dependencies/Gradle wrapper/API-35 SDK; `adb devices -l` reports no device.
 
 Repairs:
 - `NodeSecurity` now reads the same maximum invite lifetime it writes. The 30-day lockout regression failed before repair; existing supported long invitations recover without a password reset. Login/logout tests preserve the password fields, revoke only the caller token and reuse credentials after preference reload.

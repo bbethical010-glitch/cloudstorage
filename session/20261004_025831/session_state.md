@@ -1,10 +1,10 @@
 # Session State
 
-## Latest 2026-10-29T23:54:53+0530 — auth reliability locally verified
+## Latest 2026-10-29T23:57:31+0530 — auth reliability published
 
 All local checks pass: browser 245/245, app 290/290, relay 57/57; typechecks, embedded build, APK/AAB/JAR, lint and artifact verification. The initial full `npm test` failed only artifact freshness for unchanged lint reports; forced actual lint/debug/test-APK generation then `python3 scripts/verify_artifacts.py` passed. Current debug APK SHA-256 `334c191b8f270fb03ff0ec6e54013b17fe28443f0c156c28742d2be364bf7bb8`; full identities and commands in `docs/production/S08_BROWSER_TRANSPORT.md`.
 
-Next exact action: stage intended source/tests/generated assets/docs, commit and push to origin/main; exclude `relay/relay-data/`. Then install current APK and update deployed relay/browser assets with operator authorization, execute `DEVICE_TEST_LEDGER.md` auth matrix. No device connected; exact live HTTP 500 unconfirmed. S08 ACTIVE; no production approval.
+Source commit `e4dea687ae1bda693af778b890de118ca7d0ab34` pushed to `origin/main`, verified with `git ls-remote`. Next exact action: install current APK and update deployed relay/browser assets with operator authorization, execute `DEVICE_TEST_LEDGER.md` auth matrix. No device connected; exact live HTTP 500 unconfirmed. S08 ACTIVE; no production approval. `relay/relay-data/` remains untracked/uncommitted.
 
 ## Historical 2026-10-29 — auth reliability in progress
 
