@@ -1,5 +1,9 @@
 # Session State
 
+## Latest 2026-11-01T02:21:19+0530 — users and roles published
+
+Implementation `8119cb3a6c50aca428e727f1605fff0baee440d8` is pushed; remote `main` verified equal to local HEAD. All 601 automated tests and final artifact verification pass. Debug APK `app/build/outputs/apk/debug/app-debug.apk`, SHA-256 `bc1df44b139daf3eceed57c2ec1b95109d566a7225491f477974f4b79ed58103`; signed v2 verified. Next exact action: install this APK, open Settings → Manage users, create distinct role accounts and execute revised PR-15/19/20 against matching deployed browser assets; run the ledger's UsersInstrumentedTest command on an attached device. PR-12/16 remain skipped. Live deployment/device verification open. `relay/relay-data/` remains untracked/uncommitted.
+
 ## Latest 2026-11-01 — user/role repair verified locally
 
 All 601 browser/JVM tests (249/295/57), typechecks, builds, lint and final artifact verifier pass. Full `npm test` initially failed only instrumentation-APK freshness; forced `:app:assembleDebugAndroidTest` then verifier passed. Source-set SHA-256 `a8f731b1a7c48fabea0bfdd1e94c44853f718d58b751db82497a34d8956e6a78`; new debug APK `bc1df44b139daf3eceed57c2ec1b95109d566a7225491f477974f4b79ed58103`. S08 evidence has all artifact hashes. Next exact action: commit/push staged implementation/generated assets plus evidence to `origin/main`. User authorized this publication. Device instrumentation attempt failed `No connected devices!`; PR-15/19/20 manual retest open, PR-12/16 skipped. Exclude `relay/relay-data/`.

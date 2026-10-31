@@ -1,5 +1,9 @@
 # Handoff
 
+## Current 2026-11-01T02:21:19+0530 — users and roles published
+
+Published `8119cb3a6c50aca428e727f1605fff0baee440d8`; remote main matches. Native Settings → Manage users now supports persistent credentials, role/password edits/removal and a normal sign-in link. Contributor is add-only; Manager additionally organizes/deletes/manages shares. Correct authoritative web labels and invitation isolation are verified. All 601 local tests, builds, lint, signature and artifact checks pass. Install `app/build/outputs/apk/debug/app-debug.apk` (`bc1df44b…ed58103`) and execute updated PR-15/19/20 with matching deployed browser assets. Native instrumentation compiled but no target exists; exact failed attempt/completion steps in device ledger. PR-12/16 remain skipped; production approval remains open. Keep `relay/relay-data/` excluded.
+
 ## Current 2026-11-01 — user/role repair ready to publish
 
 Native **Settings → Manage users** creates/edits/removes persistent usernames/passwords with Viewer/Contributor/Manager roles and copies the normal sign-in URL. Authority/backend/browser permission and invitation-context fixes pass all 601 tests, typechecks, builds, lint and final artifact gate. Debug APK SHA-256 `bc1df44b139daf3eceed57c2ec1b95109d566a7225491f477974f4b79ed58103`; exact artifacts and tested source identity in `docs/production/S08_BROWSER_TRANSPORT.md`. Next: commit/push authorized repair, then device PR-15/19/20 with matching deployed browser. `UsersInstrumentedTest` compiled but execution failed because no device is connected. PR-12/16 remain skipped. Runtime data remains excluded; S08 stays ACTIVE.

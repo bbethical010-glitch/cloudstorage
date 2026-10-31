@@ -1,5 +1,10 @@
 # Timeline
 
+## 2026-11-01T02:21:19+0530 — users/roles publication verified
+
+- Committed `8119cb3a6c50aca428e727f1605fff0baee440d8` (`feat: add Android user accounts and distinct access roles`) and pushed to origin/main; `git ls-remote origin refs/heads/main` matches. Only excluded runtime data remains untracked.
+- New APK `bc1df44b139daf3eceed57c2ec1b95109d566a7225491f477974f4b79ed58103`; signature v2 verified. 601 automated tests plus final artifact gate pass. Next: exact-APK install and revised PR-15/19/20 with matching deployed browser; native target and PR-12/16 checks remain open.
+
 ## 2026-11-01 — user/role artifact gate passes
 
 - Forced `./gradlew --no-daemon --console=plain --rerun-tasks :app:assembleDebugAndroidTest`, then `python3 scripts/verify_artifacts.py` PASS. 601 tests (249 browser, 295 app JVM, 57 relay), lint, five-way assets, ELF alignment, 49 docs/273 links and master invariants verified.
