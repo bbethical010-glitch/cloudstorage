@@ -2,6 +2,14 @@
 
 Updated: 2026-10-29 (auth reliability follow-up; prior Android attempts preserved). Owner: production repair workflow. See [PROGRESS](PROGRESS.md), [S13 evidence](S13_INVITATIONS_LINKS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
 
+## 2026-11-01 — human PR-08 owner username failure and repair
+
+- Tester report: PR-01 through PR-07 of [PRODUCTION_TEST_RUNBOOK](PRODUCTION_TEST_RUNBOOK.md) completed successfully. PR-08 failed when starting the node and opening the web console: the browser asked for a username, but the Android setup flow had never asked the tester to choose one, so web authentication failed.
+- Reproduction from source: active V2 `InitialStorageSetupSheetV2` collected only password/confirmation and called `onSetPassword("owner", password)`. The server's owner login correctly verifies the configured username, so the Android/browser setup contract was inconsistent.
+- Repair: the active V2 setup now shows a Username field, validates 1–64 non-control characters, trims it and sends it to `NodeSecurity.establishLocalOwner`. The retained V2 onboarding path was aligned too. Added `InitialStorageSetupInstrumentedTest` to submit `alice` through the production Compose sheet and assert that exact username reaches the owner callback.
+- Local verification: focused app JVM tests and Android-test compilation passed; full local gate passed browser **245/245**, app JVM **290/290**, relay **57/57**, APK/AAB builds, lint and artifact verification. The new instrumented test has not run on a device. Current debug APK SHA-256: `834a88ebe91a6e849f997fdc39475062b16f801e6c935057bec663fd42dbd8f8`.
+- Retest steps: install this exact APK on a disposable/fresh setup, confirm the Android screen visibly asks for Username, enter a non-`owner` value such as `alice`, finish setup, start the node, and log in from the web console with `alice` plus the same password. Then try the wrong username and correct password; access must be denied. Record phone model, Android version, browser, exact APK hash and result. This manual retest remains open until executed.
+
 ## 2026-10-29 — login/logout and tunnel recovery: DEFERRED_TESTS
 
 - Environment attempt: `adb devices -l` returned only the header; no target available. Local auth and tunnel/browser tests are not live failure provenance. The exact reported HTTP 500 needs a redacted response error code and correlated host/relay exception class; do not save passwords, session tokens or request bodies.

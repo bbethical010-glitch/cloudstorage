@@ -30,7 +30,7 @@ import com.pratham.cloudstorage.ui_v2.theme.*
 
 /**
  * Clean post-tutorial setup modal:
- * Prompts user for storage folder authorization and owner password setup (min 8 chars)
+ * Prompts user for storage folder authorization and owner username/password setup.
  * strictly AFTER the tutorial has been finished or skipped.
  */
 @Composable
@@ -42,6 +42,7 @@ fun InitialStorageSetupSheetV2(
     onComplete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -56,7 +57,7 @@ fun InitialStorageSetupSheetV2(
         )
     ) {
         Box(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxSize()
                 .background(Color(0x991A1A1A))
                 .padding(16.dp),
@@ -162,7 +163,7 @@ fun InitialStorageSetupSheetV2(
                         }
                     }
 
-                    // ── Step 2: Owner Password Setup (Min 8 Characters) ───────────
+                    // ── Step 2: Owner Username and Password Setup ───────────────────
                     BrutalistCard(
                         backgroundColor = if (hasPasswordSet) SurfaceContainerLowestV2 else SurfaceContainerLowV2,
                         shadowOffset = 3.dp
@@ -196,7 +197,7 @@ fun InitialStorageSetupSheetV2(
                                         )
                                     }
                                     Text(
-                                        text = if (hasPasswordSet) "2. PASSWORD ESTABLISHED" else "2. SET OWNER PASSWORD",
+                                         text = if (hasPasswordSet) "2. OWNER ACCOUNT ESTABLISHED" else "2. SET OWNER ACCOUNT",
                                         style = EnablitTypographyV2.labelMedium,
                                         color = CharcoalV2,
                                         fontWeight = FontWeight.Bold
@@ -204,7 +205,7 @@ fun InitialStorageSetupSheetV2(
                                 }
 
                                 BrutalistBadge(
-                                    text = "MIN 8 CHARS",
+                                     text = "USERNAME + PASSWORD",
                                     backgroundColor = SurfaceContainerHighestV2,
                                     textColor = CharcoalV2
                                 )
@@ -212,9 +213,26 @@ fun InitialStorageSetupSheetV2(
 
                             if (!hasPasswordSet) {
                                 Text(
-                                    text = "This password is required to log in from your computer browser and manage files.",
+                                     text = "Use this username and password to log in from your computer browser and manage files.",
                                     style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
                                     color = CharcoalMutedV2
+                                )
+
+                                OutlinedTextField(
+                                    value = username,
+                                    onValueChange = {
+                                        username = it
+                                        validationError = null
+                                    },
+                                    label = { Text("Username", style = EnablitTypographyV2.labelSmall) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = CharcoalV2,
+                                        unfocusedBorderColor = OutlineVariantV2,
+                                        focusedContainerColor = SurfaceContainerLowestV2,
+                                        unfocusedContainerColor = SurfaceContainerLowestV2
+                                    )
                                 )
 
                                 OutlinedTextField(
@@ -285,6 +303,11 @@ fun InitialStorageSetupSheetV2(
                         text = "COMPLETE SETUP & START",
                         onClick = {
                             if (!hasPasswordSet) {
+                                val normalizedUsername = username.trim()
+                                if (normalizedUsername.length !in 1..64 || normalizedUsername.any { it.isISOControl() }) {
+                                    validationError = "Enter a username between 1 and 64 characters."
+                                    return@BrutalistButton
+                                }
                                 if (password.length < 8) {
                                     validationError = "Password must be at least 8 characters."
                                     return@BrutalistButton
@@ -300,7 +323,7 @@ fun InitialStorageSetupSheetV2(
                                 return@BrutalistButton
                             }
                             if (!hasPasswordSet) {
-                                onSetPassword("owner", password)
+                                onSetPassword(username.trim(), password)
                             }
                             onComplete()
                         },

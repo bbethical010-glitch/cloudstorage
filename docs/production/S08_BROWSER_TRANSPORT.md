@@ -2,7 +2,26 @@
 
 This document records the S08 browser implementation boundary and local evidence. It does not replace the direct/TURN/relay browser-to-Android acceptance matrix; those target/network checks remain open until the deferred tests are resumed.
 
-## Local verification — 2026-10-29 authentication reliability
+## Local verification — 2026-11-01 Android owner username contract
+
+Human PR-08 exposed a real setup/auth mismatch: the active V2 Android setup sheet did not show a username and sent hardcoded `owner`, while web `/api/auth/verify` requires the username stored by local owner setup. The retained V2 onboarding path had the same hardcoded fallback. Both now collect, validate and submit the entered username; existing configured installs retain their stored username.
+
+- Production change: `app/src/main/java/com/pratham/cloudstorage/ui_v2/screens/InitialStorageSetupSheetV2.kt` and `OnboardingScreenV2.kt` show Username and pass the trimmed value to the existing `onSetPassword`/`NodeSecurity.establishLocalOwner` contract.
+- Regression: `app/src/androidTest/java/com/pratham/cloudstorage/InitialStorageSetupInstrumentedTest.kt` enters `alice` in the real setup sheet and asserts the callback receives `alice`, not `owner`. It compiled with the test APK but has not executed because no device is attached.
+- `./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin` — PASS. Full browser/JVM/build gate and forced artifact freshness gate — PASS: browser **245/245**, app **290/290**, relay **57/57**, five-way assets, lint, 16 KiB alignment, 49 documents/268 links and ordered status invariants.
+- `adb devices -l` has not provided a target in this session. Manual PR-08 retest is recorded as open above in `DEVICE_TEST_LEDGER.md`; no device pass is claimed.
+
+Current 2026-11-01 artifact SHA-256:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `app/build/outputs/apk/debug/app-debug.apk` | `834a88ebe91a6e849f997fdc39475062b16f801e6c935057bec663fd42dbd8f8` |
+| `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` | `6afe305a473bce4fc4749a5e17ba28f79c9ee17ecddee5599a2dbb6f96088027` |
+| `app/build/outputs/apk/release/app-release-unsigned.apk` | `6bb2f15e4f5d5f734f2559dacd9107ad8000d6c2e32c90e4c4c5ad4e84fea908` |
+| `app/build/outputs/bundle/release/app-release.aab` | `b7dbda3b5f52be30db35b7d314443b2ed433eb0224d46adc088984e43f249ddd` |
+| `relay/build/libs/relay.jar` | `66cc5172a965b215570612ece9cfc32e581b88ccbb882c43f13382b084a2e522` |
+
+## Historical local verification — 2026-10-29 authentication reliability details
 
 Tested source: auth-repair commit `e4dea687ae1bda693af778b890de118ca7d0ab34`, pushed and verified on `origin/main` at `2026-10-29T23:57:31+0530`; verifier `SOURCE_SET_SHA256` = `414a17d31c9a022e14f9ba6bc1ffcd88ba62679284db0964b59cb6038693fc0f`. Environment: Darwin arm64, installed Chrome, repository npm dependencies/Gradle wrapper/API-35 SDK; `adb devices -l` reports no device.
 

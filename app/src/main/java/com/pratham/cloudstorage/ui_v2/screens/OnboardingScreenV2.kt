@@ -51,6 +51,7 @@ fun OnboardingScreenV2(
         )
     }
 
+    var ownerUsername by remember { mutableStateOf("") }
     var ownerPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -308,13 +309,13 @@ fun OnboardingScreenV2(
                                 .padding(16.dp)
                         ) {
                             Text(
-                                text = "SET OWNER PASSWORD",
+                                text = "SET OWNER ACCOUNT",
                                 style = EnablitTypographyV2.titleMedium,
                                 color = CharcoalV2,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Create a password for full management access (min 8 chars).",
+                                text = "Choose a username and password for full management access.",
                                 style = EnablitTypographyV2.bodySmall,
                                 color = CharcoalMutedV2
                             )
@@ -322,12 +323,31 @@ fun OnboardingScreenV2(
                             Spacer(modifier = Modifier.height(12.dp))
 
                             OutlinedTextField(
+                                value = ownerUsername,
+                                onValueChange = {
+                                    ownerUsername = it
+                                    errorMessage = null
+                                },
+                                label = { Text("Username", style = EnablitTypographyV2.labelSmall) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = CharcoalV2,
+                                    unfocusedBorderColor = OutlineVariantV2,
+                                    focusedContainerColor = SurfaceContainerLowestV2,
+                                    unfocusedContainerColor = SurfaceContainerLowestV2
+                                )
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            OutlinedTextField(
                                 value = ownerPassword,
                                 onValueChange = {
                                     ownerPassword = it
                                     errorMessage = null
                                 },
-                                label = { Text("Password", style = EnablitTypographyV2.labelSmall) },
+                                 label = { Text("Password (min 8 characters)", style = EnablitTypographyV2.labelSmall) },
                                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                                 trailingIcon = {
                                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
@@ -475,12 +495,14 @@ fun OnboardingScreenV2(
                         1 -> {
                             if (hasPasswordSet) {
                                 currentStep = 2
+                            } else if (ownerUsername.trim().length !in 1..64 || ownerUsername.any { it.isISOControl() }) {
+                                errorMessage = "Enter a username between 1 and 64 characters."
                             } else if (ownerPassword.length < 8) {
                                 errorMessage = "Password must be at least 8 characters."
                             } else if (ownerPassword != confirmPassword) {
                                 errorMessage = "Passwords do not match."
                             } else {
-                                onSetPassword("owner", ownerPassword)
+                                onSetPassword(ownerUsername.trim(), ownerPassword)
                                 currentStep = 2
                             }
                         }

@@ -1,5 +1,30 @@
 # Timeline
 
+## 2026-11-01 — all V2 owner setup paths aligned
+
+- Applied the entered-username contract to retained `OnboardingScreenV2` too, removing the second V2 hardcoded `owner` path. Active `InitialStorageSetupSheetV2` remains the production entry and is covered by the Compose regression.
+- Rebuilding app artifacts after this final source adjustment before commit/push.
+
+## 2026-11-01 — full gate checkpoint
+
+- `PLAYWRIGHT_CHANNEL=chrome npm test` passed browser **245/245**, app JVM **290/290**, relay **57/57**, Android-test compilation, APK/AAB builds and lint. Artifact verification stopped on stale relay JUnit evidence because relay tasks were UP-TO-DATE after the Android source change; this is a freshness gate, not a behavioral failure.
+- Next: force relay tests, rebuild exact APK/test APK and rerun artifact verification.
+
+## 2026-11-01 — focused username repair
+
+- Fixed `InitialStorageSetupSheetV2`: it now visibly asks for a username, validates 1–64 non-control characters, and submits the entered trimmed username with the password. This removes the hardcoded `owner` value that caused the web console credential mismatch.
+- Added `InitialStorageSetupInstrumentedTest` covering the production Compose sheet's entered username callback. Focused app JVM tests and Android-test compilation pass; no device execution yet.
+
+## 2026-11-01 — Android owner username regression claimed
+
+- Human PR-08 testing exposed the active V2 setup defect: `InitialStorageSetupSheetV2` asks only for a password and submits hardcoded `owner`, although `/api/auth/verify` requires the owner username configured on Android. Main agent resumes ACTIVE S08 with S03 auth-contract revalidation; user authorizes fix, APK rebuild and Git push.
+- Starting `201368a9`; untracked `relay/relay-data/` and the prior human runbook changes remain protected. Planned repair: visible username input, local validation, entered username propagation and Compose regression.
+
+## 2026-10-30 — human production test runbook
+
+- Created `docs/production/PRODUCTION_TEST_RUNBOOK.md` for non-developer testers. It uses simple steps and expected results across the full real-device, browser, storage, network, security, accessibility, operations and release surface, with 72 test cases and a final go/no-go form.
+- No implementation or master status changed. Runbook results belong in `DEVICE_TEST_LEDGER.md`; missing device/service coverage remains NOT TESTED or BLOCKED.
+
 ## 2026-10-29T23:57:31+0530 — auth repair published
 
 - Committed and pushed `e4dea687ae1bda693af778b890de118ca7d0ab34` (`fix: recover reusable login and bounded relay authentication`). `git ls-remote origin refs/heads/main` matches local HEAD. Only untracked `relay/relay-data/` remains; it was not staged or committed.

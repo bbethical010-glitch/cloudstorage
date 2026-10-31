@@ -1,5 +1,15 @@
 # Session State
 
+## Latest 2026-11-01 — owner username fix in progress
+
+Human PR-08 failed at web-console login after Android setup because active V2 `InitialStorageSetupSheetV2` never asked for a username and hardcoded `"owner"`; web auth correctly verifies the configured username. User authorized source repair, new APK and Git push. Starting `201368a9`; preserve `relay/relay-data/` and existing runbook edits. Next exact action: edit the setup sheet, add a production Compose regression, run focused/full checks, rebuild and publish. No new device result claimed yet.
+
+Focused repair is implemented. `:app:testDebugUnitTest :app:compileDebugAndroidTestKotlin` passes; `InitialStorageSetupInstrumentedTest` compiles and remains unexecuted without a target. Next exact command: `PLAYWRIGHT_CHANNEL=chrome npm test`, followed by forced APK/test-APK rebuild and artifact verification.
+
+## Latest 2026-10-30 — manual test runbook created
+
+Added `docs/production/PRODUCTION_TEST_RUNBOOK.md`. It is the concise human-testing entry point and links to the deeper S02–S07/S22 procedures. It covers 72 cases from clean install through release readiness, with simple steps, expected results, evidence rules and final release criteria. No source behavior or production step status changed. Next use: testers execute it against one exact signed app/browser/relay candidate and append results to `docs/production/DEVICE_TEST_LEDGER.md`.
+
 ## Latest 2026-10-29T23:57:31+0530 — auth reliability published
 
 All local checks pass: browser 245/245, app 290/290, relay 57/57; typechecks, embedded build, APK/AAB/JAR, lint and artifact verification. The initial full `npm test` failed only artifact freshness for unchanged lint reports; forced actual lint/debug/test-APK generation then `python3 scripts/verify_artifacts.py` passed. Current debug APK SHA-256 `334c191b8f270fb03ff0ec6e54013b17fe28443f0c156c28742d2be364bf7bb8`; full identities and commands in `docs/production/S08_BROWSER_TRANSPORT.md`.
