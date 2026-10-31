@@ -23,7 +23,7 @@ export function useVaultPermissions() {
     canDownload: ['VIEWER', 'EDITOR', 'MANAGER', 'OWNER'].includes(role),
     canUpload: ['EDITOR', 'MANAGER', 'OWNER'].includes(role),
     canCreateFolder: ['EDITOR', 'MANAGER', 'OWNER'].includes(role),
-    canRename: ['EDITOR', 'MANAGER', 'OWNER'].includes(role),
+    canRename: ['MANAGER', 'OWNER'].includes(role),
     canDelete: ['MANAGER', 'OWNER'].includes(role),
     role,
   };

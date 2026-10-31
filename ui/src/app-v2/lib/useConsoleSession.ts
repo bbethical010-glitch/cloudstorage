@@ -7,6 +7,7 @@ import { AuthFailure, authFetch, authFailure } from '../../app/lib/authFailure';
 
 interface Session {
   nodeId: string;
+  context: string;
   token: string;
   role: string;
   permissions: string[];
@@ -21,13 +22,15 @@ function validPrincipal(data: any): boolean {
 /** Cached credentials are candidates, never authenticated UI state. */
 export function useConsoleSession(rawNodeId: string, inviteCode = '') {
   const nodeId = isValidNodeId(rawNodeId) ? rawNodeId.trim().toUpperCase() : '';
+  const context = JSON.stringify([nodeId, inviteCode]);
   const [session, setSession] = useState<Session | null>(null);
   const [checking, setChecking] = useState(!!nodeId);
+  const [checkingContext, setCheckingContext] = useState(context);
   const [ownerSetupRequired, setOwnerSetupRequired] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [canRetryValidation, setCanRetryValidation] = useState(false);
-  const route = useRef(nodeId);
-  route.current = nodeId;
+  const route = useRef(context);
+  route.current = context;
   const current = useRef(session);
   current.current = session;
   const lifetime = useRef(new AbortController());
@@ -43,7 +46,7 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
     setCanRetryValidation(false);
     lockVault();
     for (const key of ['node_session_token', 'cloud_storage_token', 'cloud_storage_android_token',
-      'node_role', 'node_vault_role', 'node_username', 'offline_verified_context_v1']) sessionStorage.removeItem(key);
+      'node_role', 'node_vault_role', 'node_username', 'node_session_context', 'offline_verified_context_v1']) sessionStorage.removeItem(key);
     notifyRoleChanged('VIEWER');
   }, []);
 
@@ -55,9 +58,10 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
     if (!response.ok) throw await authFailure(response);
     const data = await response.json();
     if (!validPrincipal(data)) throw new Error('The host returned invalid session permissions. Sign in again.');
-    if (generation.current !== mine || route.current !== nodeId) return;
-    const verified = { nodeId, token, role: data.role, permissions: data.permissions };
+    if (generation.current !== mine || route.current !== context) return;
+    const verified = { nodeId, context, token, role: data.role, permissions: data.permissions };
     sessionStorage.setItem('node_session_token', token);
+    sessionStorage.setItem('node_session_context', context);
     sessionStorage.setItem('node_username', data.displayName || data.username || '');
     notifyRoleChanged(data.role);
     current.current = verified;
@@ -65,9 +69,14 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
     setCanRetryValidation(false);
     setOwnerSetupRequired(false);
     setError(null);
-  }, [nodeId]);
+  }, [nodeId, context]);
 
   const checkAuthStatus = useCallback(async () => {
+    setCheckingContext(context);
+    const savedContext = sessionStorage.getItem('node_session_context');
+    // A new invitation must not inherit the previous account/role. Older plain
+    // console candidates can still be verified, but never on an invitation URL.
+    if ((savedContext && savedContext !== context) || (inviteCode && savedContext !== context)) clear();
     const mine = ++generation.current;
     current.current = null;
     setSession(null);
@@ -90,26 +99,27 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
         });
         if (!response.ok) throw await authFailure(response);
         const status = await response.json();
-        if (generation.current === mine && route.current === nodeId) {
+        if (generation.current === mine && route.current === context) {
           setOwnerSetupRequired(status.ownerSetupRequired === true || status.hasAccount === false);
         }
       }
     } catch (failure) {
-      if (generation.current === mine && route.current === nodeId) {
+      if (generation.current === mine && route.current === context) {
         clear();
         if (token && failure instanceof AuthFailure && failure.retryable) {
           // A candidate remains unauthenticated. Preserve it to retry the read,
           // not a single-use invite redemption or password mutation.
           sessionStorage.setItem('node_session_token', token);
+          sessionStorage.setItem('node_session_context', context);
           setCanRetryValidation(true);
         }
         setChecking(false);
         setError(failure instanceof Error ? failure.message : 'Could not validate this session. Sign in again.');
       }
     } finally {
-      if (generation.current === mine && route.current === nodeId) setChecking(false);
+      if (generation.current === mine && route.current === context) setChecking(false);
     }
-  }, [nodeId, inviteCode, validate, clear]);
+  }, [nodeId, inviteCode, context, validate, clear]);
 
   useEffect(() => {
     lifetime.current = new AbortController();
@@ -142,17 +152,18 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
         signal: AbortSignal.any([lifetime.current.signal, AbortSignal.timeout(30_000)]),
       });
       if (response.status === 423) {
-        if (route.current === nodeId) setOwnerSetupRequired(true);
+        if (route.current === context) setOwnerSetupRequired(true);
         throw new Error('Complete local owner setup on the Android host.');
       }
       if (!response.ok) throw await authFailure(response);
       const data = await response.json();
       if (typeof data.token !== 'string' || !data.token || data.token.length > 4096) throw new Error('The host did not issue a valid session.');
-      if (generation.current === mine && route.current === nodeId) {
+      if (generation.current === mine && route.current === context) {
         sessionStorage.setItem('node_session_token', data.token);
+        sessionStorage.setItem('node_session_context', context);
         try { await validate(data.token, mine); }
         catch (failure) {
-          if (generation.current === mine && route.current === nodeId) {
+          if (generation.current === mine && route.current === context) {
             if (failure instanceof AuthFailure && failure.retryable) setCanRetryValidation(true);
             else clear();
           }
@@ -162,12 +173,12 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
     } finally {
       loginPending.current = false;
     }
-  }, [nodeId, inviteCode, clear, validate]);
+  }, [nodeId, inviteCode, context, clear, validate]);
 
   const request = useCallback(async (path: string, init: RequestInit = {}) => {
     const captured = session;
     const assertCurrent = () => {
-      if (!captured || current.current !== captured || route.current !== captured.nodeId ||
+      if (!captured || current.current !== captured || route.current !== captured.context ||
           sessionStorage.getItem('node_session_token') !== captured.token) throw new Error('Session or node changed. Sign in again; this request was not retargeted.');
     };
     assertCurrent();
@@ -197,10 +208,11 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
         headers: { Authorization: `Bearer ${captured.token}`, 'X-Node-Id': captured.nodeId }, signal: AbortSignal.timeout(15_000) });
       if (!response.ok) throw new Error('Unconfirmed remote logout');
     } catch {
-      if (route.current === captured.nodeId && !current.current) setError('Disconnected locally. Host-side logout was not confirmed; ask the host to revoke this session.');
+      if (route.current === captured.context && !current.current) setError('Disconnected locally. Host-side logout was not confirmed; ask the host to revoke this session.');
     }
   }, [session, clear]);
 
-  return { session: session?.nodeId === nodeId ? session : null, nodeId, checking,
+  return { session: session?.context === context ? session : null, nodeId,
+    checking: checking || checkingContext !== context,
     ownerSetupRequired, error, canRetryValidation, checkAuthStatus, login, request, disconnect };
 }

@@ -1,5 +1,27 @@
 # Timeline
 
+## 2026-11-01 — user/role artifact gate passes
+
+- Forced `./gradlew --no-daemon --console=plain --rerun-tasks :app:assembleDebugAndroidTest`, then `python3 scripts/verify_artifacts.py` PASS. 601 tests (249 browser, 295 app JVM, 57 relay), lint, five-way assets, ELF alignment, 49 docs/273 links and master invariants verified.
+- Source-set `a8f731b1a7c48fabea0bfdd1e94c44853f718d58b751db82497a34d8956e6a78`; debug APK `bc1df44b139daf3eceed57c2ec1b95109d566a7225491f477974f4b79ed58103`. Full identities in S08 evidence. Next: authorized commit/push; live device/deployed candidate retest remains open.
+
+## 2026-11-01 — full user/role test checkpoint
+
+- Full `PLAYWRIGHT_CHANNEL=chrome npm test` passed 249 browser, 295 app JVM and 57 relay tests, typechecks, embedded packaging, APK/AAB/JAR builds and lint. Artifact verifier exited 1 only because the instrumentation APK remained UP-TO-DATE with an older timestamp. No behavioral assertion failed.
+- Source review bounded the user action buttons for long supported usernames; the full Gradle app compilation includes this final source. Next: force instrumentation APK packaging, verify all artifacts, record identities and publish.
+
+## 2026-11-01 — user-management focused checks and device attempt
+
+- App JVM 294/294 and native compilation passed; added a further legacy duplicate-name regression before the final full gate. Required FilterChip opt-in corrected after initial compile failure.
+- Focused browser initial failures: Upload icon contributes to the accessible button name (fixed test selector); invitation-to-ordinary-login briefly exposed a stale form during context change (fixed immediate checking-context state). All 11 focused tests now pass; no expectations weakened.
+- `:app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pratham.cloudstorage.UsersInstrumentedTest` built APKs but failed `No connected devices!`. Instrumentation and live PR-15/19/20 retests deferred with exact steps. Next: full `PLAYWRIGHT_CHANNEL=chrome npm test`, verify source/artifacts and publish.
+
+## 2026-11-01T01:51:06+0530 — named users and role parity claimed
+
+- User authorizes PR-15/19/20 repair, new APK and push. Starting `c782cc6c`, only untracked relay runtime data. User-reported pass/skip/failure results recorded in device ledger; PR-12/16 remain untested.
+- Existing NodeSecurity profiles already have passwords/stable IDs/revision revocation, but no native manager. Browser validates cached token before considering a new invite, which can preserve the old role. Contributor is stored as EDITOR and native descriptions disagree with rename access.
+- Plan: native owner user-management flow, unique human login aliases backed by existing stable IDs, explicit capability contract, cached invite-context isolation and role labels; real authority/browser tests, native instrumentation compile/attempt, full build and publication.
+
 ## 2026-11-01 — username repair published
 
 - Committed/pushed `c6da0fc929d1d8f2a85f784ccabd26c614b3a5fa` (`fix: collect owner username during Android setup`); `git ls-remote origin/main` matches. The commit includes the active/retained V2 setup fix, Compose regression, durable PR-08 failure/repair record and the human production test runbook. `relay/relay-data/` remains excluded.

@@ -256,15 +256,18 @@ If an environment is unavailable, mark the case **BLOCKED** and write exactly wh
 
 **Expected:** the same credentials work again. Logging out revokes the old session, not the password or the whole account.
 
-### PR-15 — Two separate sessions
+### PR-15 — Separate users and passwords
 
-1. Log in from browser A.
-2. Log in from browser B.
-3. Log out from browser A.
-4. Use browser B to list and download a test file.
-5. Try to use browser A again.
+1. On the phone, open **Settings → Manage users → Add user**.
+2. Create `alice` as Viewer, `bob` as Contributor and `carol` as Manager. Give each a different test password.
+3. Try creating another `ALICE` or `owner`. It must be rejected.
+4. Tap **Copy user sign-in link**. Open it in separate browser profiles and sign in with each user's own credentials.
+5. Log out as Alice. Bob must still work. Sign Alice in again.
+6. On the phone, edit Carol: change her role to Viewer and set a new password. Her old session and old password must fail. The new password must open Viewer access.
+7. Remove Alice. Her session and password must stop working. Bob must still work.
+8. Restart the phone app and sign in as Bob again.
 
-**Expected:** browser B remains usable. Browser A must log in again. A logout must not revoke unrelated valid sessions unless the product explicitly says it is an account-wide reset.
+**Expected:** usernames, passwords and roles persist. Each person gets their assigned access. Changes sign out only the changed user. Removing a user does not delete stored files. User login uses the normal sign-in link, not an invitation link or the owner's password.
 
 ### PR-16 — Reload, expiry and revoked session
 
@@ -312,13 +315,18 @@ If an environment is unavailable, mark the case **BLOCKED** and write exactly wh
 
 **Expected:** the link does not redeem before credentials are submitted. Wrong credentials fail. Correct credentials create a VIEWER session, not an OWNER session.
 
-### PR-20 — Manager and Editor invitations
+Also sign in with a Viewer user created in **Manage users**. The top label must say **Viewer**. Browse and download work; upload, folder creation, rename, move, delete and share management are unavailable.
 
-1. Repeat the invitation test for MANAGER and EDITOR.
-2. Open the result with a fresh browser profile.
-3. Test the controls and actions available to each role.
+### PR-20 — Contributor and Manager permissions
 
-**Expected:** the role in the browser matches the invitation. The user cannot gain more access by changing browser text, URL values or cached role data.
+1. Sign in using the Contributor and Manager users from PR-15.
+2. Check the top label: **Contributor** or **Manager**, never Editor.
+3. As Contributor, browse/download, upload a new test file and create a folder. Rename, move, delete and share management must be unavailable.
+4. As Manager, repeat those actions, then rename, move and delete disposable files and create/revoke a share link. User administration and host settings must be denied.
+5. Repeat using Contributor and Manager invitations with the owner's credentials.
+6. While signed in as Contributor, open a new Manager invitation in the same tab. It must ask for credentials and then show Manager. Reload: it must stay Manager without redeeming the invitation again.
+
+**Expected:** the browser matches the host's assigned role. Both roles can add files; only Manager can organize/delete files and manage shares. Neither can administer users or host settings. Editing browser text or cached role values cannot bypass server permissions. Private files of other users remain inaccessible. `EDITOR` is the internal compatibility name for Contributor.
 
 ### PR-21 — Used, expired and invalid invitations
 

@@ -318,7 +318,14 @@ object NodeSecurity {
     @Synchronized fun login(prefs: SharedPreferences, username: String, password: String, now: Long = System.currentTimeMillis()): String? {
         if (!canServe(prefs) || password.length !in 8..1024) return null
         val current = state(prefs)
-        val profile = current.profiles[username.trim()]
+        val loginName = username.trim()
+        // Owner credentials keep their original namespace. Stable profile IDs remain
+        // usable for older clients; human usernames resolve only to one login account.
+        val isOwnerName = loginName.equals(getStoredUsername(prefs), ignoreCase = true)
+        val profile = if (isOwnerName) null else current.profiles[loginName]
+            ?: current.profiles.values.filter {
+                !it.isOwner && it.canLogin && it.displayName.equals(loginName, ignoreCase = true)
+            }.singleOrNull()
         if (profile != null && !profile.isOwner) {
             val credential = current.credentials[profile.profileId] ?: return null
             if (!MessageDigest.isEqual(pbkdf2(password, decode(credential.salt), credential.iterations), decode(credential.hash))) return null
@@ -440,12 +447,22 @@ object NodeSecurity {
         return ProfileCredential(encode(salt), encode(pbkdf2(password, salt, ITERATIONS)))
     }
 
+    private fun requireAvailableLoginName(prefs: SharedPreferences, name: String, excluding: String? = null) {
+        require(!name.startsWith("profile_", ignoreCase = true) &&
+            !name.equals(getStoredUsername(prefs), ignoreCase = true) &&
+            state(prefs).profiles.values.none {
+                it.profileId != excluding && it.canLogin && it.displayName.equals(name, ignoreCase = true)
+            }) { "Username is already in use or reserved. Choose another username." }
+    }
+
     @Synchronized fun createProfile(prefs: SharedPreferences, displayName: String, role: String, password: String, now: Long = System.currentTimeMillis()): SecurityProfile {
         check(canServe(prefs)) { "Local owner setup required" }
         require(role in roles - "OWNER") { "Only the local owner profile may have OWNER role" }
         val current = state(prefs)
         check(current.profiles.size < 1024) { "Too many profiles" }
-        val profile = SecurityProfile(newProfileId(), normalizeDisplayName(displayName), role, now, now, canLogin = true)
+        val name = normalizeDisplayName(displayName)
+        requireAvailableLoginName(prefs, name)
+        val profile = SecurityProfile(newProfileId(), name, role, now, now, canLogin = true)
         val credential = profileCredential(password)
         save(prefs, current.copy(profiles = current.profiles + (profile.profileId to profile), credentials = current.credentials + (profile.profileId to credential)))
         return profile
@@ -471,6 +488,7 @@ object NodeSecurity {
             updatedAt = maxOf(now, existing.updatedAt), revision = Math.addExact(existing.revision, 1),
             canLogin = existing.canLogin || password != null
         )
+        if (updated.canLogin) requireAvailableLoginName(prefs, updated.displayName, profileId)
         // A changed role/name revokes every existing session for that profile. The next
         // authenticated flow must issue a session from the updated authoritative record.
         val credentials = password?.let { current.credentials + (profileId to profileCredential(it)) } ?: current.credentials

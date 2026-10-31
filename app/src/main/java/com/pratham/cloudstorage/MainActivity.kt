@@ -276,6 +276,7 @@ class MainActivity : ComponentActivity() {
                 )
 
                 MainAppContainerV2(
+                    profileManager = remember(authPrefs) { ProfileManager(authPrefs) },
                     uiState = uiState,
                     isNodeRunning = isNodeRunningState.value,
                     isNodeStarting = isNodeStartingState.value,

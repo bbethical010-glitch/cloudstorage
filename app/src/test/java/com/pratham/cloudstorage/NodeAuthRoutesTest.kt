@@ -295,6 +295,33 @@ class NodeAuthRoutesTest {
         }.status)
     }
 
+    @Test fun `Android-created usernames sign in through browser verify with exact role and capabilities`() = testApplication {
+        val prefs = owner()
+        val manager = ProfileManager(prefs)
+        val generation = manager.ownerGeneration()
+        for ((name, role) in listOf("alice" to "VIEWER", "bob" to "EDITOR", "carol" to "MANAGER")) {
+            manager.locally(generation) { create(name, role, "$name test password") }
+        }
+        auth(prefs)
+        for ((name, role) in listOf("alice" to "VIEWER", "bob" to "EDITOR", "carol" to "MANAGER")) {
+            val response = client.post("/api/auth/verify") {
+                setBody("""{"username":"$name","password":"$name test password"}""")
+            }
+            assertEquals(HttpStatusCode.OK, response.status)
+            val token = response.json()["token"].asString
+            val me = client.get("/api/auth/me") { bearerAuth(token) }.json()
+            assertEquals(role, me["role"].asString)
+            val permissions = me["permissions"].asJsonArray.map { it.asString }.toSet()
+            assertEquals(role != "VIEWER", "UPLOAD" in permissions)
+            assertEquals(role == "MANAGER", "RENAME" in permissions)
+            assertEquals(role == "MANAGER", "DELETE" in permissions)
+            assertEquals(HttpStatusCode.Forbidden, client.post("/api/profiles") {
+                bearerAuth(token)
+                setBody("""{"displayName":"intruder","role":"MANAGER","password":"not permitted"}""")
+            }.status)
+        }
+    }
+
     @Test fun `credentialed profile signs in by id across rename password change and restart`() = testApplication {
         val prefs = owner()
         auth(prefs)

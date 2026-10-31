@@ -2,6 +2,37 @@
 
 This document records the S08 browser implementation boundary and local evidence. It does not replace the direct/TURN/relay browser-to-Android acceptance matrix; those target/network checks remain open until the deferred tests are resumed.
 
+## 2026-11-01 — PR-15/19/20 user accounts and roles
+
+User authorized local account management, permission distinctions, a rebuilt APK and GitHub publication. Starting source `c782cc6cf64ae98f5345197ab751144089f5095a`; only excluded runtime data was untracked. [S15 contract](S15_PROFILES_WORKSPACES.md) defines the updated capability matrix and compatibility rules.
+
+- Android Settings now opens `UsersScreenV2` through `MainAppContainerV2`. It creates separate usernames/passwords and Viewer/Contributor/Manager roles, edits roles/usernames/passwords, removes users and copies the normal sign-in URL. Async storage work uses `ProfileManager.locally` owner-generation locking plus revision checks and truthful busy/error states.
+- `NodeSecurity` authenticates credentialed accounts by unique case-insensitive human username while retaining stable-ID login, independent passwords, stable workspaces and immediate per-account session revocation. Owner/reserved and duplicate names are rejected; ambiguous legacy names fail closed.
+- `VaultRole.Editor` remains the stored compatibility role but loses rename/move permission. Contributor can browse/download/upload new files/create folders; Manager additionally renames/moves/deletes and manages shares. Owner-only administration and private workspace restrictions remain server-enforced. Both web permission hooks now match this distinction.
+- Header displays Contributor/Manager/Viewer from the validated principal. `useConsoleSession` binds candidate credentials to the node and invitation context: opening a different invitation clears the old candidate/role, while a valid same-invite reload only validates. Immediate context checking prevents typing into the previous form during an invitation-to-ordinary-login transition.
+- Durable regressions: native `UsersInstrumentedTest`; JVM profile lifecycle/duplicate names/reserved names/restart/generation/API role gates; Playwright `user-roles.spec.ts` for header/action controls and cross-invitation role isolation/reload. Focused 11/11 browser tests passed. The first focused Android compile required an explicit Material3 FilterChip opt-in; the initial browser run found an icon-sensitive locator and the genuine form-transition race, both corrected before final checks.
+- Device execution attempt: `./gradlew --no-daemon --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pratham.cloudstorage.UsersInstrumentedTest` failed with `No connected devices!` after APK packaging; no instrumentation pass claimed. Completion procedure and user-reported PR-01–20 results (PR-12/16 skipped; PR-15/19/20 open) are in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md).
+
+Final local verification (macOS arm64, Chrome via `PLAYWRIGHT_CHANNEL=chrome`, JDK 17/Gradle 8.7):
+
+1. `PLAYWRIGHT_CHANNEL=chrome npm test` — typechecks, embedded packaging, **249/249 browser, 295/295 app JVM and 57/57 relay tests**, APK/AAB/JAR builds and lint PASS. The command initially exited 1 solely at final artifact freshness because Gradle reused the unchanged test APK.
+2. `./gradlew --no-daemon --console=plain --rerun-tasks :app:assembleDebugAndroidTest` — PASS; regenerated the exact instrumentation APK.
+3. `python3 scripts/verify_artifacts.py` — PASS, including all 601 tests (zero failures/errors/skips), debug/release lint (30/31 warnings, no errors), five byte-identical embedded assets, 16 KiB ELF alignment, 49 documents/273 resolved links and ordered status invariants.
+4. `git diff --check` and staged diff check — PASS. No device test was executed; the failed device attempt above remains DEFERRED_TESTS.
+5. `/Users/prathampandey/Library/Android/sdk/build-tools/35.0.0/apksigner verify --verbose app/build/outputs/apk/debug/app-debug.apk` — PASS, APK Signature Scheme v2, one signer. Artifact verifier passed again after the final evidence/document updates.
+
+Tested source-set SHA-256: `a8f731b1a7c48fabea0bfdd1e94c44853f718d58b751db82497a34d8956e6a78` (224 build-input files, based on `c782cc6c` plus this repair). Generated JS/map: `index-DH4-8f2G.js` in Android and relay resources. Local artifacts:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `app/build/outputs/apk/debug/app-debug.apk` | `bc1df44b139daf3eceed57c2ec1b95109d566a7225491f477974f4b79ed58103` |
+| `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` | `97aea0a60204564f11312ff258626bb778d9b89f88fae35e1e58075626488d9e` |
+| `app/build/outputs/apk/release/app-release-unsigned.apk` | `2b26fe88e6570cc357ce7f69c142f081672900ef7c8c15e94bd1de54a8c89092` |
+| `app/build/outputs/bundle/release/app-release.aab` | `d9c9255b9cbcfc99c8b3aab93a8e55c461a62e61c7bd61ef7aa2d69970c6e103` |
+| `relay/build/libs/relay.jar` | `fe5752b482f43b537463acdcf0a3d10ac691b545f9c8f524f3c9fef4a5666b89` |
+
+S08 remains ACTIVE; this is not production approval or confirmation of a live deployment. Next: publish the authorized source, install the exact debug APK and verify matching deployed browser assets with updated PR-15/19/20.
+
 ## Local verification — 2026-11-01 Android owner username contract
 
 Human PR-08 exposed a real setup/auth mismatch: the active V2 Android setup sheet did not show a username and sent hardcoded `owner`, while web `/api/auth/verify` requires the username stored by local owner setup. The retained V2 onboarding path had the same hardcoded fallback. Both now collect, validate and submit the entered username; existing configured installs retain their stored username.

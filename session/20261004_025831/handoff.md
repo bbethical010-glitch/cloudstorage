@@ -1,5 +1,13 @@
 # Handoff
 
+## Current 2026-11-01 — user/role repair ready to publish
+
+Native **Settings → Manage users** creates/edits/removes persistent usernames/passwords with Viewer/Contributor/Manager roles and copies the normal sign-in URL. Authority/backend/browser permission and invitation-context fixes pass all 601 tests, typechecks, builds, lint and final artifact gate. Debug APK SHA-256 `bc1df44b139daf3eceed57c2ec1b95109d566a7225491f477974f4b79ed58103`; exact artifacts and tested source identity in `docs/production/S08_BROWSER_TRANSPORT.md`. Next: commit/push authorized repair, then device PR-15/19/20 with matching deployed browser. `UsersInstrumentedTest` compiled but execution failed because no device is connected. PR-12/16 remain skipped. Runtime data remains excluded; S08 stays ACTIVE.
+
+## Current 2026-11-01T02:02:05+0530 — PR-15/19/20 users and permissions
+
+Native Settings → Manage users, username login, per-user role/password reset/removal and clear Viewer/Contributor/Manager permissions are implemented locally. Browser candidate context isolates invitations and displays Contributor/Manager correctly. Starting `c782cc6c`; push and new APK authorized. App JVM 294/294 and native-test compilation pass; browser focused rerun with traces is in flight after locator correction and one login transition failure. Next exact command after resolution: `PLAYWRIGHT_CHANNEL=chrome npm test`; then device attempt, final artifact checks and publication. Preserve `relay/relay-data/`. Human PR-12/16 skipped; PR-15/19/20 retest open.
+
 ## Current 2026-11-01 — owner username regression in progress
 
 PR-08 real-device testing found that the active V2 Android setup sheet collected only a password and sent hardcoded username `owner`, causing web login failure when the tester expected/configured another username. Fix authorized: collect and validate username, pass it to NodeSecurity, add UI regression, rebuild APK and push. Starting `201368a9`; preserve `relay/relay-data/` and the uncommitted human test runbook changes. No device retest yet.

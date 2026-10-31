@@ -24,8 +24,7 @@ sealed class VaultRole(
             VaultPermission.BROWSE,
             VaultPermission.DOWNLOAD,
             VaultPermission.UPLOAD,
-            VaultPermission.CREATE_FOLDER,
-            VaultPermission.RENAME
+            VaultPermission.CREATE_FOLDER
         )
     )
 
@@ -47,6 +46,20 @@ sealed class VaultRole(
     )
 
     fun has(permission: VaultPermission): Boolean = permissions.contains(permission)
+
+    val displayName: String get() = when (this) {
+        Viewer -> "Viewer"
+        Editor -> "Contributor"
+        Manager -> "Manager"
+        Owner -> "Owner"
+    }
+
+    val description: String get() = when (this) {
+        Viewer -> "Browse and download files."
+        Editor -> "Browse, download, upload new files and create folders. No rename, move, delete or share management."
+        Manager -> "Contributor access plus rename, move, delete and manage share links. No user or host administration."
+        Owner -> "Full access, including users and host settings."
+    }
 
     companion object {
         val all: List<VaultRole> = listOf(Viewer, Editor, Manager, Owner)

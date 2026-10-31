@@ -6,6 +6,7 @@ import android.content.SharedPreferences
  * Legacy SAF .profiles.json is never opened, served, overwritten or automatically imported.
  */
 class ProfileManager(private val prefs: SharedPreferences) {
+    fun ownerGeneration(): String = checkNotNull(NodeSecurity.ownerGeneration(prefs)) { "Complete owner setup first" }
     fun listProfiles(): List<SecurityProfile> = NodeSecurity.listProfiles(prefs)
 
     fun create(displayName: String, role: String, password: String): SecurityProfile =

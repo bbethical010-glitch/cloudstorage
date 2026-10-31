@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 
 export type VaultRole = 'VIEWER' | 'EDITOR' | 'MANAGER' | 'OWNER'
 
+export const roleLabel = (role: VaultRole): string => role === 'EDITOR' ? 'Contributor' :
+    role === 'MANAGER' ? 'Manager' : role === 'OWNER' ? 'Owner' : 'Viewer'
+
 export interface Permissions {
     role: VaultRole
     canUpload: boolean
@@ -50,7 +53,7 @@ export function usePermissions(): Permissions {
         canUpload:           ['EDITOR', 'MANAGER', 'OWNER'].includes(role),
         canDownload:         ['VIEWER', 'EDITOR', 'MANAGER', 'OWNER'].includes(role),
         canDelete:           ['MANAGER', 'OWNER'].includes(role),
-        canRename:           ['EDITOR', 'MANAGER', 'OWNER'].includes(role),
+        canRename:           ['MANAGER', 'OWNER'].includes(role),
         canCreateFolder:     ['EDITOR', 'MANAGER', 'OWNER'].includes(role),
         canCreateShareLink:  ['MANAGER', 'OWNER'].includes(role),
         canRevokeShareLink:  ['MANAGER', 'OWNER'].includes(role),
@@ -59,7 +62,7 @@ export function usePermissions(): Permissions {
         canTogglePublic:     ['OWNER'].includes(role),
         canWakeNode:         ['OWNER'].includes(role),
         canViewNodeStatus:   ['MANAGER', 'OWNER'].includes(role),
-        canViewActivityFeed: ['EDITOR', 'MANAGER', 'OWNER'].includes(role),
+        canViewActivityFeed: ['MANAGER', 'OWNER'].includes(role),
         canViewConnectedUsers: ['MANAGER', 'OWNER'].includes(role),
         canCreateProfile:    ['OWNER'].includes(role),
         canViewSharedLinks:  ['MANAGER', 'OWNER'].includes(role),

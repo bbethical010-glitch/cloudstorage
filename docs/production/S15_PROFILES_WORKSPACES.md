@@ -1,5 +1,26 @@
 # S15 — Stable profiles and workspaces
 
+## 2026-11-01 — named users and native management
+
+User-authorized PR-15/19/20 repair is tracked under ACTIVE S08; the master plan remains the status authority. Android **Settings → Manage users** now creates, edits and removes app-private accounts, changes Viewer/Contributor/Manager roles, resets individual passwords and copies the normal user sign-in URL. Operations run off the UI thread under owner-generation and profile-revision guards. Failures remain visible; successful updates/removals revoke that user's sessions immediately and preserve other accounts and stored files.
+
+New credentialed profiles use their unique display name as the human username (trimmed, case-insensitive, 1–64 characters); passwords are 8–1024 characters. Owner names and the `profile_` namespace are reserved. Existing stable-ID logins remain supported. Ambiguous legacy duplicate usernames never resolve to an arbitrary account; use the stable ID and rename one account locally. Invitation-only display names do not become logins without assigning a password. Stable workspace identity remains the profile ID, not the username.
+
+| Capability | Viewer | Contributor (`EDITOR`) | Manager | Owner |
+| --- | --- | --- | --- | --- |
+| Browse/download accessible files | Yes | Yes | Yes | Yes |
+| Upload new files/create folders | No | Yes | Yes | Yes |
+| Rename/move/delete accessible files | No | No | Yes | Yes |
+| Create/revoke share links | No | No | Yes | Yes |
+| Read other users' private workspaces | No | No | No | Yes |
+| Create/edit/remove users, host settings | No | No | No | Yes |
+
+`VaultRole` is the server authority for file operations, with manager/owner route gates for share administration. Both browser permission hooks match; the active header displays Contributor for `EDITOR` and Manager for `MANAGER`. Browser candidate tokens are bound to node/invitation context so a new invitation cannot reuse the previous role; validated reload does not consume another single-use invite. Ordinary user login does not need an invitation. Invitation redemption still requires owner credentials.
+
+Regressions: `ProfileAuthorityTest`, `NodeAuthRoutesTest`, `NodeAuthorizationTest`, browser `user-roles.spec.ts` and `UsersInstrumentedTest`. Live Android/browser/provider verification remains open in [DEVICE_TEST_LEDGER](DEVICE_TEST_LEDGER.md). Updated human steps are PR-15/19/20 in [PRODUCTION_TEST_RUNBOOK](PRODUCTION_TEST_RUNBOOK.md).
+
+## Historical 2026-10-12 checkpoint
+
 Checkpoint: `2026-10-12T18:04:00+0530`, session `20261004_025831`, omnirush main agent. Issue **C2-08**. Status **ACTIVE**: the stable profile authority/API/UI slice was published in commit `4a6cd6cb`; final migration/restart/device/browser acceptance and complete credential-management UX remain open.
 
 ## Root cause and boundary

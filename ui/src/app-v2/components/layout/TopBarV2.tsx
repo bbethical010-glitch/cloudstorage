@@ -1,5 +1,5 @@
 import React from 'react';
-import { usePermissions } from '../../../../src/app/hooks/usePermissions';
+import { roleLabel, usePermissions } from '../../../../src/app/hooks/usePermissions';
 
 interface TopBarV2Props {
   searchQuery: string;
@@ -130,8 +130,8 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
           <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center shadow-[1px_1px_0px_#1a1a1a]">
             <span className="material-symbols-outlined text-on-primary text-[18px]">person</span>
           </div>
-          <div className="hidden sm:flex flex-col text-left">
-            <span className="text-xs font-headline font-bold leading-none uppercase">{role}</span>
+          <div className="flex flex-col text-left">
+            <span aria-label="Your role" className="text-xs font-headline font-bold leading-none uppercase">{roleLabel(role)}</span>
             <span className="text-[10px] text-on-surface-variant font-body leading-tight">{phoneName || 'Host name unavailable'}</span>
           </div>
         </div>

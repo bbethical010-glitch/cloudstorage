@@ -1,5 +1,13 @@
 # Session State
 
+## Latest 2026-11-01 — user/role repair verified locally
+
+All 601 browser/JVM tests (249/295/57), typechecks, builds, lint and final artifact verifier pass. Full `npm test` initially failed only instrumentation-APK freshness; forced `:app:assembleDebugAndroidTest` then verifier passed. Source-set SHA-256 `a8f731b1a7c48fabea0bfdd1e94c44853f718d58b751db82497a34d8956e6a78`; new debug APK `bc1df44b139daf3eceed57c2ec1b95109d566a7225491f477974f4b79ed58103`. S08 evidence has all artifact hashes. Next exact action: commit/push staged implementation/generated assets plus evidence to `origin/main`. User authorized this publication. Device instrumentation attempt failed `No connected devices!`; PR-15/19/20 manual retest open, PR-12/16 skipped. Exclude `relay/relay-data/`.
+
+## Latest 2026-11-01T02:02:05+0530 — named users/role repair
+
+User authorizes PR-15/19/20 implementation, APK rebuild and GitHub push from `c782cc6c`. Added native Users screen wired from Settings with app-private authority, unique usernames, role/password edits/removal, stable identities and local generation/revision guards; tightened Contributor rename/move permissions and active role/context display. App JVM 294/294 and instrumentation compile pass. Browser focused tests are being rechecked with traces after exact Upload locator mismatch and one ordinary-login transition failure. Next: resolve failures, `PLAYWRIGHT_CHANNEL=chrome npm test`, device instrumentation attempt, artifact hashes/evidence and commit/push. Runtime data stays excluded. PR-12/16 remain skipped; live new-flow checks deferred.
+
 ## Latest 2026-11-01 — owner username fix in progress
 
 Human PR-08 failed at web-console login after Android setup because active V2 `InitialStorageSetupSheetV2` never asked for a username and hardcoded `"owner"`; web auth correctly verifies the configured username. User authorized source repair, new APK and Git push. Starting `201368a9`; preserve `relay/relay-data/` and existing runbook edits. Next exact action: edit the setup sheet, add a production Compose regression, run focused/full checks, rebuild and publish. No new device result claimed yet.

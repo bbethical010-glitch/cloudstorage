@@ -303,8 +303,8 @@ fun SharedAccessControlScreenV2(
 
                 val roles = listOf(
                     Triple(VaultRole.Viewer, "VIEWER", "Can view and download only."),
-                    Triple(VaultRole.Editor, "CONTRIBUTOR", "Can view and add new files."),
-                    Triple(VaultRole.Manager, "MANAGER", "Can view, add, rename, and delete.")
+                    Triple(VaultRole.Editor, "CONTRIBUTOR", VaultRole.Editor.description),
+                    Triple(VaultRole.Manager, "MANAGER", VaultRole.Manager.description)
                 )
 
                 roles.forEach { (role, title, desc) ->

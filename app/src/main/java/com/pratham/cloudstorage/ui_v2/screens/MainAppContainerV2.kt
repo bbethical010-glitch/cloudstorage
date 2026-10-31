@@ -36,6 +36,7 @@ enum class AppTabV2(val label: String, val icon: ImageVector) {
  */
 @Composable
 fun MainAppContainerV2(
+    profileManager: ProfileManager,
     uiState: AndroidUiStateV2,
     isNodeRunning: Boolean,
     isNodeStarting: Boolean,
@@ -84,6 +85,7 @@ fun MainAppContainerV2(
     var showTutorial by remember { mutableStateOf(!hasSeenTutorial) }
     var currentTab by remember { mutableStateOf(AppTabV2.Host) }
     var showQrScannerModal by remember { mutableStateOf(false) }
+    var showUsers by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (showQrScannerModal) {
@@ -112,6 +114,8 @@ fun MainAppContainerV2(
                     .padding(paddingValues)
                 ) {
                     when {
+                        currentTab == AppTabV2.Settings && showUsers -> UsersScreenV2(profileManager,
+                            consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode), onBack = { showUsers = false })
                         currentTab == AppTabV2.Host && uiState.dashboardLoading ->
                             DashboardSkeletonV2()
 
@@ -187,6 +191,7 @@ fun MainAppContainerV2(
                             onResetPassword = onResetPassword,
                             onOpenBatterySettings = onOpenBatterySettings,
                             onOpenNotificationSettings = onOpenNotificationSettings,
+                            onManageUsers = { showUsers = true },
                             onReplayTutorial = { showTutorial = true }
                         )
                     }

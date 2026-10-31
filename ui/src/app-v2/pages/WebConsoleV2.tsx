@@ -662,7 +662,7 @@ export const WebConsoleV2: React.FC = () => {
               Node Locked
             </h2>
             <p className="font-body text-xs text-on-surface-variant">
-              Enter credentials to unlock this personal cloud bridge.
+              {inviteCode ? 'This invitation requires the host owner’s credentials. For your own user account, open the user sign-in link instead.' : 'Enter the username and password created for you in Android Settings → Manage users, or the owner credentials.'}
             </p>
           </div>
 

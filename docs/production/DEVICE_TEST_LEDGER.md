@@ -1,5 +1,13 @@
 # Deferred Android Verification Ledger
 
+## 2026-11-01 — user report through PR-20
+
+- User reports PR-01–PR-20 passed except PR-15, PR-19 and PR-20; PR-12 and PR-16 were explicitly skipped and remain NOT TESTED. Environment/build details were not supplied with this report; this is user-reported manual evidence, not independent closure of the grouped engineering checks.
+- PR-15: user requests separate persistent user IDs/passwords with Android management and assigned Viewer/Contributor/Manager roles. PR-19/20: Viewer display works; Contributor/Manager may both display Editor, with unclear capability distinctions. These three cases remain FAIL/OPEN pending repair/retest.
+- Current target attempt: `adb devices -l` returned only the header. New native user-management UI/instrumentation and live browser-to-phone tests remain DEFERRED_TESTS until a target is available.
+- Execution attempt: `./gradlew --no-daemon --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.pratham.cloudstorage.UsersInstrumentedTest` built both APKs, then failed with `DeviceException: No connected devices!`. Zero device tests executed. Completion: connect/unlock an Android target and authorize USB debugging; rerun this exact command, then execute updated PR-15/19/20 against matching installed APK/deployed browser assets. Include separate passwords, duplicate username denial, restart persistence, role downgrade/password reset/removal revocation, Manager-versus-Contributor file/share actions and same-tab invitation switching/reload. Record environment, source/artifact identity and actual results. PR-12/16 still need their separate manual checks.
+- Verified local candidate for this retest: debug APK SHA-256 `bc1df44b139daf3eceed57c2ec1b95109d566a7225491f477974f4b79ed58103`, test APK `97aea0a60204564f11312ff258626bb778d9b89f88fae35e1e58075626488d9e`; full commands/source identity in [S08 evidence](S08_BROWSER_TRANSPORT.md). All 601 local browser/JVM tests pass; this does not execute the deferred native or live deployment checks.
+
 Updated: 2026-10-29 (auth reliability follow-up; prior Android attempts preserved). Owner: production repair workflow. See [PROGRESS](PROGRESS.md), [S13 evidence](S13_INVITATIONS_LINKS.md) and [master plan](../PRODUCTION_REPAIR_PLAN.md).
 
 ## 2026-11-01 — human PR-08 owner username failure and repair

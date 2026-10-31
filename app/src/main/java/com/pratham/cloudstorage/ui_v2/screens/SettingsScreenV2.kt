@@ -38,6 +38,7 @@ fun SettingsScreenV2(
     onResetPassword: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onManageUsers: () -> Unit,
     onReplayTutorial: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -78,6 +79,14 @@ fun SettingsScreenV2(
                 backgroundColor = SurfaceContainerHighestV2,
                 textColor = CharcoalV2
             )
+        }
+
+        BrutalistCard {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("USERS & ACCESS", style = EnablitTypographyV2.titleMedium)
+                Text("Give each person their own username, password and Viewer, Contributor or Manager role.")
+                BrutalistButton(text = "MANAGE USERS", onClick = onManageUsers, icon = Icons.Filled.People)
+            }
         }
 
         // ── Security & Credentials ────────────────────────────────────────
