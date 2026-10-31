@@ -1,5 +1,11 @@
 # Timeline
 
+## 2026-11-01 — username repair published
+
+- Committed/pushed `c6da0fc929d1d8f2a85f784ccabd26c614b3a5fa` (`fix: collect owner username during Android setup`); `git ls-remote origin/main` matches. The commit includes the active/retained V2 setup fix, Compose regression, durable PR-08 failure/repair record and the human production test runbook. `relay/relay-data/` remains excluded.
+- Final local gate: browser 245/245, app JVM 290/290, relay 57/57, Android-test compilation, APK/AAB builds, lint and artifact verification pass. Debug APK SHA-256 `834a88ebe91a6e849f997fdc39475062b16f801e6c935057bec663fd42dbd8f8`.
+- Next exact action is device retest: install this APK, enter a non-`owner` username on Android, start the node and authenticate with that username in the web console. No device retest has been run in this session.
+
 ## 2026-11-01 — all V2 owner setup paths aligned
 
 - Applied the entered-username contract to retained `OnboardingScreenV2` too, removing the second V2 hardcoded `owner` path. Active `InitialStorageSetupSheetV2` remains the production entry and is covered by the Compose regression.

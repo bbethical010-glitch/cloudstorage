@@ -6,6 +6,8 @@ Human PR-08 failed at web-console login after Android setup because active V2 `I
 
 Focused repair is implemented. `:app:testDebugUnitTest :app:compileDebugAndroidTestKotlin` passes; `InitialStorageSetupInstrumentedTest` compiles and remains unexecuted without a target. Next exact command: `PLAYWRIGHT_CHANNEL=chrome npm test`, followed by forced APK/test-APK rebuild and artifact verification.
 
+Published commit `c6da0fc929d1d8f2a85f784ccabd26c614b3a5fa` to `origin/main`; remote matches. Final debug APK SHA-256 is `834a88ebe91a6e849f997fdc39475062b16f801e6c935057bec663fd42dbd8f8`. The user must install this APK and rerun the manual non-`owner` username setup/login. No device execution is claimed.
+
 ## Latest 2026-10-30 — manual test runbook created
 
 Added `docs/production/PRODUCTION_TEST_RUNBOOK.md`. It is the concise human-testing entry point and links to the deeper S02–S07/S22 procedures. It covers 72 cases from clean install through release readiness, with simple steps, expected results, evidence rules and final release criteria. No source behavior or production step status changed. Next use: testers execute it against one exact signed app/browser/relay candidate and append results to `docs/production/DEVICE_TEST_LEDGER.md`.

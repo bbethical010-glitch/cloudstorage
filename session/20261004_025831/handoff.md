@@ -4,6 +4,8 @@
 
 PR-08 real-device testing found that the active V2 Android setup sheet collected only a password and sent hardcoded username `owner`, causing web login failure when the tester expected/configured another username. Fix authorized: collect and validate username, pass it to NodeSecurity, add UI regression, rebuild APK and push. Starting `201368a9`; preserve `relay/relay-data/` and the uncommitted human test runbook changes. No device retest yet.
 
+Published as `c6da0fc929d1d8f2a85f784ccabd26c614b3a5fa`; `origin/main` matches. Debug APK: `app/build/outputs/apk/debug/app-debug.apk`, SHA-256 `834a88ebe91a6e849f997fdc39475062b16f801e6c935057bec663fd42dbd8f8`. Local full gate and artifact verifier pass; new Compose instrumentation is compiled but not device-executed. Next: install exact APK and rerun PR-05–PR-08 with a chosen username such as `alice`. Keep `relay/relay-data/` untracked.
+
 ## Current 2026-10-29T23:57:31+0530 — auth repair published
 
 Implemented supported long-invite persistence recovery, bounded concurrent tunnel control work with auth reservation/deadline/cancellation, relay disconnect gateway responses, explicit exhausted-invitation credential login and gateway-aware browser validation retry. All local checks pass: 245 browser + 290 app JVM + 57 relay tests, typechecks, embedded packaging, builds, lint and artifact verification. Full commands, original failures, source identity and artifact hashes: `docs/production/S08_BROWSER_TRANSPORT.md`. Debug APK: `app/build/outputs/apk/debug/app-debug.apk`, SHA-256 `334c191b8f270fb03ff0ec6e54013b17fe28443f0c156c28742d2be364bf7bb8`.
