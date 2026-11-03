@@ -1,5 +1,11 @@
 # Session State
 
+## Latest 2026-11-03 — live tester feedback first repair slice
+
+Read `TESTER_FEEDBACK_LIVE.md`. Claimed the existing S08 ACTIVE boundary for the reported transport/UI regressions, preserving S06/S07 upload/stream, S13 scanner/link and S14 vault acceptance ownership. Implemented camera runtime permission handling plus manifest feature declaration and canceled-capture cleanup, relay WebSocket child-reader exception containment/reconnect classification, active V2 share list/revoke contracts/UI, and vault metadata configure/unlock controls including explicit corrupt metadata handling. Canonical browser **252/252**, UI typechecks, app **297 JVM**, relay **57**, lint, embedded parity and artifact verification pass; final debug APK is `017fd6f8243acb8b0528e1f79e0ad2d93440c9f0eb0e4f96cafe56c8ce4a49b3`. Next exact action: attach a target and execute `docs/production/DEVICE_TEST_LEDGER.md`; `adb devices -l` returned only the header. Device/live-network/cryptographic review gates remain open; preserve untracked `relay/relay-data/` and `TESTER_FEEDBACK_LIVE.md`.
+
+The consolidated ADB handoff is `docs/production/ADB_DEVICE_EXECUTION_RUNBOOK.md`; it is ready for the next agent to execute without committing raw device evidence.
+
 ## Latest 2026-11-01T02:21:19+0530 — users and roles published
 
 Implementation `8119cb3a6c50aca428e727f1605fff0baee440d8` is pushed; remote `main` verified equal to local HEAD. All 601 automated tests and final artifact verification pass. Debug APK `app/build/outputs/apk/debug/app-debug.apk`, SHA-256 `bc1df44b139daf3eceed57c2ec1b95109d566a7225491f477974f4b79ed58103`; signed v2 verified. Next exact action: install this APK, open Settings → Manage users, create distinct role accounts and execute revised PR-15/19/20 against matching deployed browser assets; run the ledger's UsersInstrumentedTest command on an attached device. PR-12/16 remain skipped. Live deployment/device verification open. `relay/relay-data/` remains untracked/uncommitted.

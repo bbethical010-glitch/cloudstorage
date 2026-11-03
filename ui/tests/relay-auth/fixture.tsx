@@ -28,6 +28,28 @@ Object.assign(window, {
       ? { status: 'loading' }
       : { status: 'error', errorKind: 'storage-disconnected', message: 'Storage information is unavailable.' }} />);
   },
+  mountV2SettingsWithShares() {
+    sessionStorage.setItem('node_role', 'OWNER');
+    window.dispatchEvent(new Event('esc-role-change'));
+    const token = 'S'.repeat(43);
+    root.render(<SettingsViewV2
+      shares={[{ token, path: 'Shared/report.txt', isDirectory: false, permission: 'READ_ONLY', passwordProtected: true,
+        createdAt: Date.now() - 1000, expiresAt: Date.now() + 3_600_000,
+        shareUrl: `${location.origin}/#/share/${token}?nodeId=${'A'.repeat(64)}&v=1` }]}
+      sharesState={{ status: 'success', data: [] }}
+      onRevokeShare={async () => { (window as any).revokedShare = true; }}
+      request={async path => new Response(path === '/api/vault/metadata' ? JSON.stringify({ status: 'UNCONFIGURED' }) : '{}',
+        { status: 200, headers: { 'Content-Type': 'application/json' } })}
+    />);
+  },
+  mountV2SettingsWithCorruptVault() {
+    sessionStorage.setItem('node_role', 'OWNER');
+    window.dispatchEvent(new Event('esc-role-change'));
+    root.render(<SettingsViewV2
+      request={async () => new Response(JSON.stringify({ status: 'CORRUPT', error: 'VAULT_METADATA_CORRUPT' }),
+        { status: 503, headers: { 'Content-Type': 'application/json' } })}
+    />);
+  },
   mountDashboard() {
     root.render(<DashboardScreen storage={{}} usedPct={0} activeTransferName="" activeTransferPct={null} transportMode="Relay fallback" />);
   },

@@ -21,6 +21,7 @@ import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -72,7 +73,13 @@ class RelayTunnelClient(
     private val rootUri: Uri,
     private val onStatusChange: (TunnelStatus) -> Unit = {}
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val connectionExceptionHandler = CoroutineExceptionHandler { _, error ->
+        // OkHttp may surface WebSocketReader failures from its child reader
+        // coroutine rather than through webSocket { }. Never let a peer reset
+        // become an uncaught exception that terminates ServerService/process.
+        handleRelayConnectionFailure(error)
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + connectionExceptionHandler)
     private val normalizedShareCode = shareCode.uppercase().trim()
     private val normalizedRelayBaseUrl = normalizeRelayBaseUrl(relayBaseUrl)
     private val relayWebSocketUrl = normalizedRelayBaseUrl.toWebSocketUrl(normalizedShareCode)
@@ -573,6 +580,13 @@ class RelayTunnelClient(
 
     private fun handleRelayConnectionFailure(error: Throwable) {
         DebugEventLogger.failure("RELAY_CONNECTION", error)
+        if (RelayConnectionPolicy.isRecoverableTransportFailure(error)) {
+            Log.w(TAG, "RELAY_TRANSPORT_RESET class=${error.javaClass.simpleName}")
+            DebugEventLogger.log("RELAY_TRANSPORT_RESET class=${error.javaClass.simpleName}")
+            RelayDiagnostics.recordException(error.javaClass.name, "connection_reset")
+            onStatusChange(RelayConnectionPolicy.statusAfterRetryableFailure())
+            return
+        }
         when (error) {
             is UnknownHostException -> {
                 Log.e(TAG, "RELAY_UNKNOWN_HOST")

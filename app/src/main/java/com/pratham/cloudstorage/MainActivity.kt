@@ -99,6 +99,23 @@ class MainActivity : ComponentActivity() {
     private val recentEventsState = mutableStateListOf<AuditEvent>()
 
     private var tempCameraUri: Uri? = null
+    private var pendingCameraAction: (() -> Unit)? = null
+
+    private val requestCameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val action = pendingCameraAction
+            pendingCameraAction = null
+            action?.invoke()
+        } else {
+            tempCameraUri?.let { contentResolver.delete(it, null, null) }
+            tempCameraUri = null
+            pendingCameraAction = null
+            reportOperationFailure(AndroidOperationV2.QR_SCAN, "Camera permission is required to scan a document.")
+            Toast.makeText(this, "Allow camera access to scan", Toast.LENGTH_LONG).show()
+        }
+    }
 
     private val selectFolderLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -140,8 +157,11 @@ class MainActivity : ComponentActivity() {
         }
 
     private val scanDocumentLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            tempCameraUri?.let { uri ->
+        val uri = tempCameraUri
+        tempCameraUri = null
+        if (uri != null) {
+            try {
+                if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
                 val rootUri = selectedUriState.value
                 if (rootUri != null) {
                     val root = DocumentFile.fromTreeUri(this, rootUri)
@@ -155,6 +175,11 @@ class MainActivity : ComponentActivity() {
                         Toast.makeText(this, "Document saved to node", Toast.LENGTH_SHORT).show()
                     }
                 }
+            } catch (error: Exception) {
+                DebugEventLogger.failure("DOCUMENT_SCAN_SAVE", error)
+                reportOperationFailure(AndroidOperationV2.QR_SCAN, "The captured document could not be saved.")
+                Toast.makeText(this, "Could not save the document", Toast.LENGTH_LONG).show()
+            } finally {
                 contentResolver.delete(uri, null, null)
             }
         }
@@ -670,19 +695,50 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun scanDocument() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pendingCameraAction = { launchDocumentScanner() }
+            requestCameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            return
+        }
+        launchDocumentScanner()
+    }
+
+    private fun launchDocumentScanner() {
         val values = android.content.ContentValues().apply {
             put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "TempScan.jpg")
             put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
         }
         tempCameraUri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
 
+        if (tempCameraUri == null) {
+            reportOperationFailure(AndroidOperationV2.QR_SCAN, "The camera could not prepare a temporary image.")
+            Toast.makeText(this, "Could not prepare the camera", Toast.LENGTH_LONG).show()
+            return
+        }
+
         val intent = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).apply {
             putExtra(android.provider.MediaStore.EXTRA_OUTPUT, tempCameraUri)
         }
-        scanDocumentLauncher.launch(intent)
+        try {
+            scanDocumentLauncher.launch(intent)
+        } catch (security: SecurityException) {
+            tempCameraUri?.let { contentResolver.delete(it, null, null) }
+            tempCameraUri = null
+            reportOperationFailure(AndroidOperationV2.QR_SCAN, "Camera access was denied. Allow permission and try again.")
+            Toast.makeText(this, "Camera access was denied", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun scanQRCode() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pendingCameraAction = { launchQrScanner() }
+            requestCameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            return
+        }
+        launchQrScanner()
+    }
+
+    private fun launchQrScanner() {
         val options = ScanOptions()
         options.setDesiredBarcodeFormats(ScanOptions.QR_CODE)
         options.setPrompt("Scan to authenticate local device")

@@ -80,6 +80,10 @@ class PermissionAndPrivacyPolicyTest {
             "WAKE_LOCK permission must be declared",
             content.contains("android.permission.WAKE_LOCK")
         )
+        assertTrue(
+            "CAMERA permission must be declared for the guarded document scanner",
+            content.contains("android.permission.CAMERA")
+        )
     }
 
     @Test
@@ -107,6 +111,17 @@ class PermissionAndPrivacyPolicyTest {
             "android:fullBackupContent must point to backup_rules",
             content.contains("android:fullBackupContent=\"@xml/backup_rules\"")
         )
+    }
+
+    @Test
+    fun testCameraScannerUsesRuntimePermissionGate() {
+        val source = resolveProjectFile("src/main/java/com/pratham/cloudstorage/MainActivity.kt").readText()
+        assertTrue("Document scanner must register a runtime permission result", source.contains("ActivityResultContracts.RequestPermission()"))
+        assertTrue("Document scanner must check CAMERA before launching", source.contains("checkSelfPermission(this, Manifest.permission.CAMERA)"))
+        assertTrue("Document scanner must route granted permission through the guarded launcher", source.contains("requestCameraPermissionLauncher.launch(Manifest.permission.CAMERA)"))
+        assertTrue("QR scanner must use the same camera permission gate", source.contains("private fun launchQrScanner()"))
+        assertTrue("Cancelled document captures must clear the temporary URI", source.contains("tempCameraUri = null"))
+        assertTrue("Document capture cleanup must run even when saving fails", source.contains("finally") && source.contains("contentResolver.delete(uri, null, null)"))
     }
 
     @Test

@@ -15,6 +15,17 @@ export interface ShareApiContext {
   shareOrigin?: string;
 }
 
+export interface ShareRecord {
+  token: string;
+  path: string;
+  isDirectory: boolean;
+  permission: 'READ_ONLY' | 'READ_WRITE';
+  passwordProtected: boolean;
+  createdAt: number;
+  expiresAt: number;
+  shareUrl: string;
+}
+
 export class ShareApiError extends Error {}
 
 const capabilityPattern = /^[A-Za-z0-9_-]{43}$/;
@@ -94,4 +105,69 @@ export async function createShare(params: CreateShareParams, context: ShareApiCo
   }
   if (context.signal?.aborted) throw new ShareApiError('Share creation was interrupted. No link was confirmed.');
   return link;
+}
+
+function validateShareRecord(value: unknown, context: ShareApiContext): ShareRecord {
+  if (!value || typeof value !== 'object') throw new ShareApiError('The node returned an invalid active-share record.');
+  const record = value as Partial<ShareRecord>;
+  if (!isShareCapability(record.token) || typeof record.isDirectory !== 'boolean' ||
+      !['READ_ONLY', 'READ_WRITE'].includes(record.permission || '') || typeof record.passwordProtected !== 'boolean' ||
+       typeof record.createdAt !== 'number' || typeof record.expiresAt !== 'number' ||
+       !Number.isSafeInteger(record.createdAt) || !Number.isSafeInteger(record.expiresAt) ||
+       record.createdAt < 0 || record.expiresAt <= Date.now() || record.expiresAt <= record.createdAt ||
+       record.expiresAt - record.createdAt > 720 * 3_600_000 || typeof record.path !== 'string') {
+      throw new ShareApiError('The node returned an invalid active-share record.');
+  }
+  const createdAt = record.createdAt;
+  const expiresAt = record.expiresAt;
+  const path = canonicalSharePath(record.path);
+  const shareUrl = validateShareUrl(record.shareUrl, context.nodeId, context.shareOrigin);
+  if (new URL(shareUrl).hash.split('?')[0] !== `#/share/${record.token}`) {
+    throw new ShareApiError('The node returned an inconsistent active-share link.');
+  }
+  return {
+    token: record.token,
+    path,
+    isDirectory: record.isDirectory,
+    permission: record.permission as ShareRecord['permission'],
+    passwordProtected: record.passwordProtected,
+    createdAt,
+    expiresAt,
+    shareUrl,
+  };
+}
+
+export async function listShares(context: ShareApiContext): Promise<ShareRecord[]> {
+  let response: Pick<Response, 'ok' | 'status' | 'json'>;
+  try {
+    response = await context.request('/api/shares', { method: 'GET', signal: context.signal });
+  } catch {
+    throw new ShareApiError('Could not connect to the node to load active shares.');
+  }
+  if (!response.ok) {
+    if (response.status === 401) throw new ShareApiError('Your session expired. Sign in again before managing shares.');
+    if (response.status === 403) throw new ShareApiError('This session cannot manage public shares.');
+    throw new ShareApiError(`Could not load active shares (HTTP ${response.status}).`);
+  }
+  let data: any;
+  try { data = await response.json(); } catch { throw new ShareApiError('The node returned an invalid active-share response.'); }
+  if (!data || !Array.isArray(data.shares)) throw new ShareApiError('The node returned an invalid active-share response.');
+  return data.shares.map((record: unknown) => validateShareRecord(record, context));
+}
+
+export async function revokeShare(token: string, context: ShareApiContext): Promise<void> {
+  if (!isShareCapability(token)) throw new ShareApiError('The selected share token is invalid.');
+  let response: Pick<Response, 'ok' | 'status' | 'json'>;
+  try {
+    response = await context.request(`/api/shares/${encodeURIComponent(token)}`, {
+      method: 'DELETE', signal: context.signal,
+    });
+  } catch {
+    throw new ShareApiError('Could not connect to the node to revoke this share.');
+  }
+  if (response.ok) return;
+  if (response.status === 404 || response.status === 410) throw new ShareApiError('This share is already expired or revoked.');
+  if (response.status === 401) throw new ShareApiError('Your session expired. Sign in again before revoking shares.');
+  if (response.status === 403) throw new ShareApiError('This session cannot revoke this share.');
+  throw new ShareApiError(`Could not revoke the share (HTTP ${response.status}).`);
 }

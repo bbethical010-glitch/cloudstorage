@@ -1,5 +1,16 @@
 # Timeline
 
+## 2026-11-03 — live tester feedback first repair slice
+
+- Read the live production record. It reports a WebSocket reset crash during large transfers/network resets, a camera `SecurityException`, missing active public-share revocation UI, an exposed but unlockable vault, and additional unsupported offline/release checks. Mapped the findings to S08 with S06/S07/S13/S14 revalidation; no deferred gate was closed.
+- Added `CAMERA` permission plus optional camera feature declaration. `MainActivity.scanDocument()` now requests runtime permission, cleans up denied temporary URIs, checks null camera output and catches launch `SecurityException`.
+- Added a relay connection exception handler and recoverable transport classification so OkHttp WebSocket reader resets are handled as reconnectable failures rather than uncaught process exceptions. Added policy regression coverage.
+- Added active V2 Settings public-share listing/validation/revocation against authenticated `/api/shares` and `DELETE /api/shares/{token}`. Added vault metadata fetch, owner configuration, configured unlock, memory-only key messaging and explicit legacy/corrupt/error handling using the existing crypto/host metadata contracts.
+- Added `live-feedback-repairs.spec.ts`; installed Chrome focused live-feedback/Phase 4/share suites pass **43/43**. UI typechecks, app focused unit tests/lint, relay test/build and embedded packaging pass. Full artifact gate and Android APK/live-node retest remain next.
+- Re-reviewed the implementation and fixed canceled document-capture cleanup so temporary MediaStore rows are deleted on both cancellation and save failure. The V2 vault settings now preserves the host's explicit `CORRUPT` response even when returned as HTTP 503; active-share validation also rejects impossible/overlong expiry records.
+- Canonical `PLAYWRIGHT_CHANNEL=chrome npm test` passes **252 browser, 297 app JVM and 57 relay tests**, with builds/lint/embedded parity and artifact verification passing after forced `:app:assembleDebugAndroidTest`. Final debug APK SHA-256 `017fd6f8243acb8b0528e1f79e0ad2d93440c9f0eb0e4f96cafe56c8ce4a49b3`; relay JAR SHA-256 `72c55825bd88b81a212813c34b367fb5ecb3212f22c6a916bdf72f656262f623`. `adb devices -l` has no target, so live Android/network/crypto evidence remains deferred.
+- Added `docs/production/ADB_DEVICE_EXECUTION_RUNBOOK.md` for the next ADB-capable agent. It consolidates current hashes, target setup, direct instrumentation, camera/WebSocket/share/vault repair checks, PR-01–PR-72 coverage, redacted evidence and cleanup rules.
+
 ## 2026-11-01T02:21:19+0530 — users/roles publication verified
 
 - Committed `8119cb3a6c50aca428e727f1605fff0baee440d8` (`feat: add Android user accounts and distinct access roles`) and pushed to origin/main; `git ls-remote origin refs/heads/main` matches. Only excluded runtime data remains untracked.

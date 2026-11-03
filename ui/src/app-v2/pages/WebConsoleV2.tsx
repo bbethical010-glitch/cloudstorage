@@ -28,7 +28,7 @@ import { useWebRTC } from '../../app/hooks/useWebRTC';
 import { useWebRTCStore } from '../../app/stores/useWebRTCStore';
 import { browserTransportController, type BrowserTransportMode } from '../../app/lib/p2p/TransportController';
 import { useConsoleSession } from '../lib/useConsoleSession';
-import { createShare, type CreateShareParams } from '../lib/shareApi';
+import { createShare, listShares, revokeShare, type CreateShareParams, type ShareRecord } from '../lib/shareApi';
 import { listConsoleFiles, readConsoleDownload } from '../lib/consoleFiles';
 import { uploadManager } from '../../app/lib/upload/UploadManager';
 import { UploadAmbiguousError, UploadCancelledError } from '../../app/lib/upload/UploadManager';
@@ -106,6 +106,8 @@ export const WebConsoleV2: React.FC = () => {
     totalBytes: 0,
   });
   const [storageRequest, setStorageRequest] = useState<RequestState<StorageInfo>>({ status: 'idle' });
+  const [shares, setShares] = useState<ShareRecord[]>([]);
+  const [sharesRequest, setSharesRequest] = useState<RequestState<readonly ShareRecord[]>>({ status: 'idle' });
 
   const [files, setFiles] = useState<FileNode[]>([]);
   const filesSnapshot = useRef<FileNode[]>([]);
@@ -142,6 +144,7 @@ export const WebConsoleV2: React.FC = () => {
     // it. Reset the controller before subscribing so a previous console cannot
     // briefly publish direct or relay state for this session.
     browserTransportController.reset();
+    if (webRtcEnabled) setConnectionStatus('connecting');
     return browserTransportController.subscribe((mode: BrowserTransportMode) => {
       if (!webRtcEnabled) {
         setConnectionStatus('unknown');
@@ -296,7 +299,27 @@ export const WebConsoleV2: React.FC = () => {
     }
   }, [request, session]);
 
+  const loadShares = useCallback(async () => {
+    if (!session || !['OWNER', 'MANAGER'].includes(session.role)) {
+      setShares([]);
+      setSharesRequest({ status: 'idle' });
+      return;
+    }
+    setSharesRequest({ status: 'loading' });
+    try {
+      const value = await listShares({ nodeId: session.nodeId, request, shareOrigin: window.location.origin });
+      setShares(value);
+      setSharesRequest({ status: value.length === 0 ? 'empty' : 'success', data: value });
+    } catch (failure) {
+      const classified = classifyRequestFailure(failure, { connectionStatus: connectionStatusRef.current });
+      setSharesRequest({ status: classified.status, message: classified.message, errorKind: classified.kind });
+    }
+  }, [request, session]);
+
   useEffect(() => { void loadStorage(); }, [loadStorage]);
+  useEffect(() => {
+    if (currentTab === 'device-settings') void loadShares();
+  }, [currentTab, loadShares]);
 
   useEffect(() => {
     if (isAuthenticated && currentTab === 'my-files') {
@@ -599,6 +622,12 @@ export const WebConsoleV2: React.FC = () => {
   // Create Share Link
   const handleCreateShare = (params: CreateShareParams) => createShare(params, { nodeId, request });
 
+  const handleRevokeShare = useCallback(async (token: string) => {
+    await revokeShare(token, { nodeId, request });
+    setShares(previous => previous.filter(share => share.token !== token));
+    setSharesRequest(previous => ({ ...previous, data: previous.data?.filter(share => share.token !== token) || [] }));
+  }, [nodeId, request]);
+
   // Filtered files & folders
   const filteredFiles = useMemo(() => {
     return files.filter((f) => {
@@ -831,12 +860,18 @@ export const WebConsoleV2: React.FC = () => {
               onClearHistory={() => transferStore.clearHistory()}
               freeSpace={freeSpaceText}
             />
-          ) : currentTab === 'device-settings' ? (
-            <SettingsViewV2
-              requestState={storageRequest}
-              onRetry={loadStorage}
-              onLogout={() => { void auth.disconnect(); }}
-            />
+           ) : currentTab === 'device-settings' ? (
+             <SettingsViewV2
+               requestState={storageRequest}
+               onRetry={loadStorage}
+               request={request}
+               shares={shares}
+               sharesState={sharesRequest}
+               onRefreshShares={() => { void loadShares(); }}
+               onRevokeShare={handleRevokeShare}
+               onVaultChanged={() => { void loadFiles(requestedPath.current); }}
+               onLogout={() => { void auth.disconnect(); }}
+             />
           ) : unavailableSurfaceLabels[currentTab] ? (
             <UnavailableSurfaceV2
               surface={unavailableSurfaceLabels[currentTab]!}
