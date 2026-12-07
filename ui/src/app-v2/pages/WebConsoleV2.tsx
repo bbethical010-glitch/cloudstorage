@@ -716,6 +716,10 @@ export const WebConsoleV2: React.FC = () => {
               <label htmlFor="host-username" className="font-headline font-bold text-xs uppercase text-on-surface">Username</label>
               <input
                 id="host-username"
+                name="username"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
                 type="text"
                 placeholder="Username"
                 value={usernameInput}
@@ -728,6 +732,8 @@ export const WebConsoleV2: React.FC = () => {
               <label htmlFor="host-password" className="font-headline font-bold text-xs uppercase text-on-surface">Password</label>
               <input
                 id="host-password"
+                name="password"
+                autoComplete="current-password"
                 type="password"
                 placeholder="Password"
                 value={passwordInput}

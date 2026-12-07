@@ -26,3 +26,8 @@
   - Added the relay 50 MiB (10×5 MiB) case and the app StreamingUploadReassemblyTest (3 cases).
   - First gate run: check:browser had 2 failures in ui-repair-phase4. A plain 503 was classed phone-unavailable, and the duplicate operation banner appeared on Transfers. Both fixed and the specs pass.
   - Wrote docs/production/MONTH_PLAN_2026-12.md. Top risk: dataSync FGS 6 h/24 h limit at targetSdk 35.
+- 2026-12-07 15:25: Deployed. main = 2689985f (merge of Day 2 on top of PR #3, a5006879), pushed. Render auto-deployed; the live relay serves index-CyoyIT9Y.js with the typed upload error copy; /health 200. Gates before push: check:ui, check:browser 267, check:gradle (321 app / 63 relay), check:artifacts all pass (after regenerating stale lint and test-APK evidence).
+- 2026-12-07 15:30–: Day 3.
+  - PR-05: stale bundles app/src/main/assets/{public,webui} (July, `useState("admin")`) removed. StaticAssetPolicy now refuses traversal outside assets/web. Added autocomplete hints and credential-fields.spec.ts (2 tests).
+  - R1: specialUse chosen by the owner. Manifest, startNodeForeground() (SPECIAL_USE on API 34+), PermissionAndPrivacyPolicyTest, and S20/S21 docs updated. 324 app unit tests and lint pass.
+  - The phone disconnected from adb, so the device check is deferred in the ledger.

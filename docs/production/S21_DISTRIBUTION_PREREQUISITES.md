@@ -163,8 +163,13 @@ All inbound invite links are strictly parsed and validated by `JoinLinkContract`
 - **Financial Features**: None.
 - **Government App**: No.
 - **Foreground Service Justification**:
-  - Selected Type: `DATA_SYNC`
-  - Purpose: Hosts the local HTTP server and maintains WebRTC DataChannels for file transfers to and from connected OTG storage devices. A user-visible ongoing notification is continuously displayed with server status and cancel controls.
+  - **Node host (`ServerService`):** type `SPECIAL_USE` (since 2026-12-07; `DATA_SYNC` is capped at 6 h per 24 h on Android 15+).
+    - Use case for the declaration: a self-hosted personal file server.
+    - While the owner keeps the node switched on, it runs a local HTTP server over the owner-chosen storage folder and an outbound relay tunnel, so the owner and the people they invite can reach those files from a browser.
+    - It starts only after the owner turns the node on, shows an ongoing notification with a Stop action, and stops when the owner turns it off.
+    - The manifest's `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` carries the same text.
+    - Prepare a short video: turn on the node, open the console from a browser, stop the node from the notification.
+  - **Client transfers (`P2PClientService`):** type `DATA_SYNC`, for bounded user-initiated file transfers.
 
 ---
 

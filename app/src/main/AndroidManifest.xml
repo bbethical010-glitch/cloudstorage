@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- The always-on node host (ServerService). dataSync is capped at 6 h/24 h on Android 15+. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.CAMERA" />
@@ -62,7 +64,12 @@
             android:enabled="true"
             android:exported="false"
             android:stopWithTask="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="specialUse">
+            <!-- Reviewed in Play Console (Policy > App content > Foreground service permissions). -->
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Self-hosted personal file server. While the owner keeps the node switched on, this service runs a local HTTP server over the owner's chosen storage folder and an outbound tunnel so the owner (and people they invite) can reach their own files from a browser. It runs only after the owner turns the node on, shows an ongoing notification with a Stop action, and stops when the owner turns it off." />
+        </service>
 
         <service
             android:name=".P2PClientService"

@@ -688,3 +688,14 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
    - `EncryptedVault`: Passphrase entry sheet and unlocked vault explorer.
    - `WebConsole`: Desktop and mobile browser views with active node status.
 3. Inspect captured screenshots to ensure zero exposure of private credentials, personal filenames, auth tokens, or mock states.
+
+### 2026-12-07 — DEFERRED_TESTS: specialUse node service and PR-05 recheck (S08/S10/S03)
+- **specialUse:**
+  - Install the Day 3 debug APK and start the node.
+  - Check that `adb shell dumpsys activity services com.pratham.cloudstorage` lists `ServerService` as foreground with the special-use type (`types=0x40000000`).
+  - Shorten the dataSync limit with `adb shell device_config put activity_manager data_sync_fgs_timeout_duration 60000`.
+  - Leave the app in the background for 2 minutes. The node must keep running, with heartbeats and no `SERVICE_TIMEOUT`.
+  - Then run `adb shell device_config delete activity_manager data_sync_fgs_timeout_duration`.
+- **PR-05:** on a disposable fresh install, the owner-setup Username and Password fields must start empty, and the console login fields must be empty in a clean browser profile.
+- **Status:** DEFERRED_TESTS. The phone disconnected from adb before the run.
+
