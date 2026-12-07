@@ -60,9 +60,17 @@ jobs:
       - name: Build UI and sync into APK assets
         run: npm run build:embedded
 
+      # Without this the emulator runs unaccelerated and never boots (CI run 47811712331).
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
       - name: Run instrumentation tests on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
+          emulator-boot-timeout: 900
           api-level: 35
           target: google_apis
           arch: x86_64
