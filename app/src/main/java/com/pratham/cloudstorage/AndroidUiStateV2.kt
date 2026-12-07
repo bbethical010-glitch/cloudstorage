@@ -75,3 +75,31 @@ fun deriveStorageAccessUiState(
     filesState.folder != null && !filesState.loading -> StorageAccessUiState.READY
     else -> StorageAccessUiState.CHECKING
 }
+
+/**
+ * Host status shown on Home (S09: no fabricated Connected state). "ONLINE" means the relay tunnel
+ * is actually connected, so a browser can reach the node; a running node with the tunnel down
+ * says so instead of claiming it is ready.
+ */
+enum class HostReachability { OFFLINE, STARTING, CONNECTING, REACHABLE, RELAY_ERROR, LOCAL_ONLY }
+
+data class HostStatusText(val badge: String, val line: String, val reachability: HostReachability)
+
+fun hostStatusText(isNodeRunning: Boolean, isNodeStarting: Boolean, tunnelStatus: String): HostStatusText = when {
+    isNodeStarting -> HostStatusText("STARTING…", "STARTING THE NODE…", HostReachability.STARTING)
+    !isNodeRunning -> HostStatusText("OFFLINE", "DEVICE OFFLINE • TAP TO START", HostReachability.OFFLINE)
+    tunnelStatus == TunnelStatus.Connected.name ->
+        HostStatusText("ONLINE", "ONLINE • REACHABLE FROM YOUR BROWSER", HostReachability.REACHABLE)
+    tunnelStatus == TunnelStatus.Connecting.name || tunnelStatus == TunnelStatus.Reconnecting.name ->
+        HostStatusText("CONNECTING…", "RUNNING • CONNECTING TO RELAY…", HostReachability.CONNECTING)
+    tunnelStatus == TunnelStatus.Error.name ->
+        HostStatusText("RELAY ERROR", "RUNNING • RELAY UNREACHABLE", HostReachability.RELAY_ERROR)
+    else -> HostStatusText("LOCAL ONLY", "RUNNING • REMOTE ACCESS OFF", HostReachability.LOCAL_ONLY)
+}
+
+/** Human-readable name of the owner's SAF storage folder, e.g. "primary:Docs/Share" -> "Docs/Share". */
+fun storageFolderLabel(lastPathSegment: String?): String {
+    val segment = lastPathSegment?.trim().orEmpty()
+    if (segment.isEmpty()) return "No storage folder selected"
+    return segment.substringAfter(':').ifBlank { segment }
+}

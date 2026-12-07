@@ -39,3 +39,7 @@
   - Instrumentation CI: setup fixed, now failing at emulator boot without KVM. Added a KVM udev step and a boot timeout.
   - Tried an S08 matrix on a local emulator (AVD s08_matrix, android-37.2 arm64): QEMU mprotect permission denied, adb offline. Abandoned the attempt and stopped the emulator.
   - Wrote the S08.6 matrix as M1–M7 in phone-return-checklist.md. Proposed S08 → DEFERRED_TESTS and S09 ACTIVE (needs owner authorization).
+- 2026-12-07 (S09):
+  - Owner authorized S08 → DEFERRED_TESTS and S09 ACTIVE; status table updated.
+  - V2 audit: web is clean. Native fixes: Home status now from TunnelStatus; Shared-screen fake "PROTECTED & SECURE", "0 CONNECTED" and the SecureVault placeholder path replaced.
+  - Added TruthfulHostStatusTest (3). Combined npm test gate running.

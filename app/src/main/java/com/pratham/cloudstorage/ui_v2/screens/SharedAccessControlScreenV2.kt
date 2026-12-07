@@ -38,7 +38,8 @@ fun SharedAccessControlScreenV2(
     onShareInvite: (VaultRole, Int) -> Unit,
     onScanQr: (() -> Unit)? = null,
     onGenerateQr: (() -> Unit)? = null,
-    currentFolderPath: String = "/storage/emulated/0/SecureVault",
+    currentFolderPath: String = "No storage folder selected",
+    onManageUsers: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var selectedRole by remember { mutableStateOf<VaultRole>(VaultRole.Editor) }
@@ -99,7 +100,7 @@ fun SharedAccessControlScreenV2(
             }
 
             BrutalistBadge(
-                text = "PERMISSIONS ACTIVE",
+                text = "ROLE-BASED ACCESS",
                 backgroundColor = FreshMintV2,
                 textColor = CharcoalV2
             )
@@ -133,13 +134,13 @@ fun SharedAccessControlScreenV2(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "PROTECTED & SECURE",
+                        text = "WHO CAN OPEN YOUR FILES",
                         style = EnablitTypographyV2.labelSmall,
                         color = CharcoalV2,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Only people with your permission can access shared folders.",
+                        text = "Files open only for signed-in people, limited to their role. Invite links expire and have a use limit, and redeeming one still needs a valid sign-in. Share links privately.",
                         style = EnablitTypographyV2.bodySmall,
                         color = CharcoalMutedV2
                     )
@@ -540,7 +541,7 @@ fun SharedAccessControlScreenV2(
             }
         }
 
-        // ── Active Guest Sessions List ────────────────────────────────────
+        // ── Who has access (S09: no fabricated session counts) ────────────
         BrutalistCard(
             backgroundColor = SurfaceContainerLowestV2,
             shadowColor = CharcoalV2,
@@ -549,62 +550,29 @@ fun SharedAccessControlScreenV2(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "ACTIVE GUEST SESSIONS",
-                        style = EnablitTypographyV2.labelSmall,
-                        color = CharcoalV2,
-                        fontWeight = FontWeight.Bold
+                Text(
+                    text = "PEOPLE AND SIGN-INS",
+                    style = EnablitTypographyV2.labelSmall,
+                    color = CharcoalV2,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Each accepted invite adds a person with the role you chose. See who has access, change roles, or remove people in Users.",
+                    style = EnablitTypographyV2.bodySmall,
+                    color = CharcoalMutedV2
+                )
+                if (onManageUsers != null) {
+                    BrutalistButton(
+                        text = "MANAGE PEOPLE",
+                        onClick = onManageUsers,
+                        backgroundColor = EnablitYellowV2,
+                        textColor = CharcoalV2,
+                        shadowColor = CharcoalV2,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    BrutalistBadge(
-                        text = "0 CONNECTED",
-                        backgroundColor = SurfaceContainerHighestV2,
-                        textColor = CharcoalMutedV2
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Empty state
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(SurfaceContainerLowV2)
-                        .border(1.dp, CharcoalV2)
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.GroupOff,
-                            contentDescription = null,
-                            tint = CharcoalMutedV2,
-                            modifier = Modifier.size(32.dp)
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "NO ACTIVE GUESTS",
-                            style = EnablitTypographyV2.labelSmall,
-                            color = CharcoalV2,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Anyone connected via your shared links will appear here, and you can revoke their access anytime.",
-                            style = EnablitTypographyV2.bodySmall,
-                            color = CharcoalMutedV2,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
-                    }
                 }
             }
         }

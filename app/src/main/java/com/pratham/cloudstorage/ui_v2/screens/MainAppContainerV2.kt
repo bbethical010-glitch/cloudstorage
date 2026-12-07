@@ -168,7 +168,9 @@ fun MainAppContainerV2(
                         currentTab == AppTabV2.Shared -> SharedAccessControlScreenV2(
                             shareCode = shareCode,
                             onCopyCode = onCopyCode,
-                            onShareInvite = onShareInvite
+                            onShareInvite = onShareInvite,
+                            currentFolderPath = com.pratham.cloudstorage.storageFolderLabel(selectedUri?.lastPathSegment),
+                            onManageUsers = { currentTab = AppTabV2.Settings; showUsers = true }
                         )
 
                         currentTab == AppTabV2.Remote -> RemoteScreenV2(

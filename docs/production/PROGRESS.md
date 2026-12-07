@@ -425,7 +425,20 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 - [x] S10.5 Run affected app tests/build/lint/artifact checks and record exact target procedures in the device ledger without claiming unavailable execution.
 - [ ] S10.6 Reconcile status/evidence and hand off; DONE requires real current-API lifecycle/Doze/boot inspection.
 
-## S09 work card — DEFERRED_TESTS
+## S09 work card — ACTIVE
+
+**2026-12-07 — reclaim:**
+- The owner authorized marking S08 DEFERRED_TESTS (S08.6 matrix M1–M7 pending a device) and claiming S09.
+- The October S09 evidence predates the V2 console and native V2 rebuild, so S09.1–S09.6 are being revalidated against the current V2 surfaces.
+- Session: `session/20261205_161848/`.
+
+**2026-12-07 — V2 revalidation checkpoint:**
+- Native V2 had fabricated states, now replaced by real ones: Home "ONLINE/READY TO CONNECT" now comes from `TunnelStatus`; the Shared screen's unconditional "PROTECTED & SECURE", hard-coded "0 CONNECTED" guest panel and placeholder folder path are gone.
+- The web V2 audit found no false claims.
+- New `TruthfulHostStatusTest` (3 tests). Details in [S09_TRUTHFUL_UI](S09_TRUTHFUL_UI.md).
+- Still open: S09.6 real success/denial/offline inspection on a device (shares the phone checklist).
+
+
 
 **2026-10-11T02:58:00+0530 — claim:** user explicitly authorized beginning S09 while S02–S08 target/device checks remained deferred. S08 local implementation/evidence is preserved and pushed as `c0d36bda`. Initial source review found static “End-to-end encryption Active”, “PBKDF2 Enabled” and “30 min” timeout claims in `WebConsole.tsx`, plus a `VaultVisualScreen` that presents a vault section without a real S14 vault contract. S09 made these states unavailable/accurate rather than claiming unsupported protection; S14 remains the owner of the encrypted-vault implementation. S09 target acceptance remains deferred under the user's direction.
 
