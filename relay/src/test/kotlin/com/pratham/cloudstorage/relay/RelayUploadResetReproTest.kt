@@ -39,6 +39,11 @@ class RelayUploadResetReproTest {
         assertUploadsSurvive(this, sizes = List(7) { mib }, perFrameDelayMs = 0, stallAfterFrame = -1, stallMs = 0)
     }
 
+    /** The console's 5 MiB chunk size (uploadContract.ts) across a 50 MiB file on one agent session. */
+    @Test fun `50 MiB as sequential 5 MiB chunks streams intact`() = testApplication {
+        assertUploadsSurvive(this, sizes = List(10) { 5 * mib }, perFrameDelayMs = 0, stallAfterFrame = -1, stallMs = 0)
+    }
+
     /** Simulates inline SAF writes plus SHA-256 on the app's frame loop. */
     @Test fun `7 MiB with slow agent reader survives`() = testApplication {
         assertUploadsSurvive(this, sizes = listOf(7 * mib + 17), perFrameDelayMs = 20, stallAfterFrame = -1, stallMs = 0)

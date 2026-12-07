@@ -14,6 +14,16 @@ Device run (2026-12-07): reproduced on vivo V2544 / Android 16 with the screen o
 
 Fix (2026-12-07, uncommitted, verified on vivo while charging): NodeWakeLock.kt (partial wake lock: charging+tunnel, or work plus 30 s grace on battery) and BackgroundAccessCardV2 (prompt to exempt from battery optimization; the vendor freezer disables wake locks otherwise). Typed error screens are in the console (uploadErrors.ts, requestState, ErrorStateV2, WebConsoleV2) and native (AndroidErrorCatalog, RelayIssueCardV2, OperationErrorCardV2). Open items: a real unplugged screen-off run, a second OEM device, a Render deploy (needs approval) so the console error screens and new bundle are live, and the commit decision. Consider whether to request REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (Play-restricted; owner decision).
 
+Day 2 (2026-12-07): done, pending the final gate run.
+- Chunks are back to 5 MiB.
+- Added the relay 50 MiB test and the app StreamingUploadReassemblyTest.
+- Fixed the console regressions the gate found.
+- Plan: docs/production/MONTH_PLAN_2026-12.md.
+
+Next is Day 3:
+- the `admin` prefill check (S03);
+- the owner decision on the foreground-service type (R1: dataSync is capped at 6 h/day on Android 15+).
+
 Next (exact):
 1. Device: run the DEFERRED_TESTS logcat capture recorded in docs/production/DEVICE_TEST_LEDGER.md (2026-12-05 entry). This is manual, on a separate device.
 2. App: check whether StreamingUploadProxySession.handlePacket (SAF write and SHA-256) runs on the OkHttp WebSocket reader thread. If it does, design a bounded off-thread pipe and add an app unit test that shows pings and heartbeats are not starved.

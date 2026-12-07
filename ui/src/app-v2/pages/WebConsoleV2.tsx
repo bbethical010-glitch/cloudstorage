@@ -834,7 +834,7 @@ export const WebConsoleV2: React.FC = () => {
               onRetry={loadStorage}
             />
           )}
-          {operationFailure && (
+          {operationFailure && currentTab !== 'transfers-activity' && (
             <div className="border-2 border-error">
               <ErrorStateV2 compact kind={operationFailure.kind} message={operationFailure.message} onDismiss={() => setOperationError(null)} />
             </div>

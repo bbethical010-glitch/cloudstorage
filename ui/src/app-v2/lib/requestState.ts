@@ -57,7 +57,8 @@ export function classifyRequestFailure(error: unknown, context: FailureContext =
   if (/\b(UPLOAD_CAPACITY_REACHED|RELAY_CAPACITY)\b/.test(message) || /http\s*429\b/i.test(message)) {
     return { status: 'error', kind: 'busy', message };
   }
-  if (/\b(NODE_DISCONNECTED|NODE_UNREACHABLE|STREAM_REGISTRATION_LOST)\b/.test(message) || /http\s*(502|503)\b/i.test(message)) {
+  // Plain 503s stay with the wording heuristics below (e.g. the storage endpoint's 503 means storage).
+  if (/\b(NODE_DISCONNECTED|NODE_UNREACHABLE|STREAM_REGISTRATION_LOST)\b/.test(message) || /http\s*502\b/i.test(message) || lower.includes('went offline')) {
     return { status: 'disconnected', kind: 'phone-unavailable', message };
   }
   if (lower.includes('session expired') || lower.includes('session revoked') || /http\s*(401|410)\b/i.test(message)) {
