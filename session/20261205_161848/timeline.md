@@ -31,3 +31,7 @@
   - PR-05: stale bundles app/src/main/assets/{public,webui} (July, `useState("admin")`) removed. StaticAssetPolicy now refuses traversal outside assets/web. Added autocomplete hints and credential-fields.spec.ts (2 tests).
   - R1: specialUse chosen by the owner. Manifest, startNodeForeground() (SPECIAL_USE on API 34+), PermissionAndPrivacyPolicyTest, and S20/S21 docs updated. 324 app unit tests and lint pass.
   - The phone disconnected from adb, so the device check is deferred in the ledger.
+- 2026-12-07 (Day 4):
+  - npm test (check:ci) passes from a clean tree at 9b820906; build hashes recorded in PROGRESS.
+  - Found the canonical CI workflow disabled in GitHub and the instrumentation workflow failing at setup-android (removed 'tools' package). Pinned platform-tools in both workflows.
+  - Wrote phone-return-checklist.md (P1–P9).
