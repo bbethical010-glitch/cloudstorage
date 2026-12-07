@@ -1,0 +1,202 @@
+12-07 14:12:17.869 15894 19162 D RelayDebug: [2026-12-07T08:42:17.867826Z] #126 WEBSOCKET_SESSION_END frames=4771 challengeReceived=true elapsedMs=462300
+12-07 14:12:17.871 15894 17404 W RelayTunnelClient: Failed to send heartbeat stats (SocketException)
+12-07 14:12:17.872 15894 19162 D RelayDebug: [2026-12-07T08:42:17.872050Z] #127 WEBSOCKET_CLOSE code=unavailable
+12-07 14:12:17.872 15894 19162 D RelayDebug: RELAY_DISCONNECTED
+12-07 14:12:17.875 15894 19162 D RelayDebug: [2026-12-07T08:42:17.874775Z] #128 RELAY_DISCONNECTED
+12-07 14:12:17.894 15894 19162 I WebRTCPeer: WebRTCPeer destroyed
+12-07 14:12:17.894 15894 19162 I PeerManager: PeerManager destroyed
+12-07 14:12:17.897 15894 19162 D RelayDebug: [2026-12-07T08:42:17.897585Z] #129 ERROR RELAY_CONNECTION cause[0]=java.net.SocketException at=java.net.SocketInputStream.socketRead0:-2 <- java.net.SocketInputStream.socketRead:118 <- java.net.SocketInputStream.read:173 <- java.net.SocketInputStream.read:143 <- com.android.org.conscrypt.ConscryptEngineSocket$SSLInputStream.readFromSocket:1015 <- com.android.org.conscrypt.ConscryptEngineSocket$SSLInputStream.processDataFromSocket:979
+12-07 14:12:17.897 15894 19162 W RelayTunnelClient: RELAY_TRANSPORT_RESET class=SocketException
+12-07 14:12:17.898 15894 19162 D RelayDebug: [2026-12-07T08:42:17.898529Z] #130 RELAY_TRANSPORT_RESET class=SocketException
+12-07 14:12:17.899 15894 19162 D RelayDebug: [2026-12-07T08:42:17.899335Z] #131 TUNNEL_STATUS Reconnecting
+12-07 14:12:17.907 15894 19162 D RelayTunnelClient: Relay backoff: attempt=0 delay=1000ms
+12-07 14:12:17.908 15894 19162 D RelayDebug: [2026-12-07T08:42:17.908293Z] #132 RELAY_BACKOFF attempt=0 delay=1000ms
+12-07 14:12:18.911 15894 19162 D RelayDebug: [2026-12-07T08:42:18.910913Z] #133 TUNNEL_STATUS Reconnecting
+12-07 14:12:18.916 15894 19162 D RelayDebug: RELAY_CONNECT_ATTEMPT #1
+12-07 14:12:18.917 15894 19162 D RelayDebug: [2026-12-07T08:42:18.917265Z] #134 RELAY_CONNECT_ATTEMPT #1 origin=<url>
+12-07 14:12:18.918 15894 19162 D RelayDebug: [2026-12-07T08:42:18.918039Z] #135 HEALTH_CHECK_START timeoutMs=30000
+12-07 14:12:18.930 15894 17404 D RelayDebug: [2026-12-07T08:42:18.929030Z] #136 NET call=2 op=health elapsedMs=0 CALL_START 
+12-07 14:12:18.933 15894 16713 D RelayDebug: [2026-12-07T08:42:18.932765Z] #137 NET call=2 op=health elapsedMs=5 DNS_START 
+12-07 14:12:19.017 15894 16713 D RelayDebug: [2026-12-07T08:42:19.016435Z] #138 NET call=2 op=health elapsedMs=88 DNS_END count=4
+12-07 14:12:19.019 15894 16713 D RelayDebug: [2026-12-07T08:42:19.019030Z] #139 NET call=2 op=health elapsedMs=90 CONNECT_START proxy=DIRECT
+12-07 14:12:19.038 15894 16713 D RelayDebug: [2026-12-07T08:42:19.037930Z] #140 NET call=2 op=health elapsedMs=109 TLS_START 
+12-07 14:12:19.110 15894 16713 D RelayDebug: [2026-12-07T08:42:19.110494Z] #141 NET call=2 op=health elapsedMs=183 TLS_END version=TLSv1.3 cipher=TLS_AES_128_GCM_SHA256
+12-07 14:12:19.112 15894 16713 D RelayDebug: [2026-12-07T08:42:19.112345Z] #142 NET call=2 op=health elapsedMs=184 CONNECT_END protocol=h2
+12-07 14:12:19.320 15894 16713 D RelayDebug: [2026-12-07T08:42:19.320252Z] #143 NET call=2 op=health elapsedMs=392 HTTP_RESPONSE status=200
+12-07 14:12:19.325 15894 16725 D RelayDebug: [2026-12-07T08:42:19.324582Z] #144 NET call=2 op=health elapsedMs=396 CALL_END 
+12-07 14:12:19.328 15894 17404 I RelayTunnelClient: HEALTH_CHECK_SUCCESS url=<url> status=200 latency=410ms
+12-07 14:12:19.329 15894 17404 D RelayDebug: [2026-12-07T08:42:19.328939Z] #145 HEALTH_CHECK_SUCCESS url=<url> status=200 latency=410ms
+12-07 14:12:19.329 15894 17404 I RelayTunnelClient: RELAY_DNS_OK host=<relay-host> addresses=[<ip6>/Inet6Address, <ip6>/Inet6Address, <ip>/Inet4Address, <ip>/Inet4Address]
+12-07 14:12:19.330 15894 17404 D RelayDebug: [2026-12-07T08:42:19.330082Z] #146 RELAY_DNS_OK host=<relay-host> count=4
+12-07 14:12:19.330 15894 17404 D RelayDebug: [2026-12-07T08:42:19.330625Z] #147 RELAY_DNS_ADDRESS: <ip6>/Inet6Address
+12-07 14:12:19.331 15894 17404 D RelayDebug: [2026-12-07T08:42:19.331133Z] #148 RELAY_DNS_ADDRESS: <ip6>/Inet6Address
+12-07 14:12:19.331 15894 17404 D RelayDebug: [2026-12-07T08:42:19.331698Z] #149 RELAY_DNS_ADDRESS: <ip>/Inet4Address
+12-07 14:12:19.332 15894 17404 D RelayDebug: [2026-12-07T08:42:19.332316Z] #150 RELAY_DNS_ADDRESS: <ip>/Inet4Address
+12-07 14:12:19.333 15894 17404 D RelayDebug: [2026-12-07T08:42:19.332983Z] #151 WEBSOCKET_UPGRADE_START route=agent-connect
+12-07 14:12:19.680 15894 17404 D RelayDebug: RELAY_CONNECT_SUCCESS
+12-07 14:12:19.681 15894 17404 D RelayDebug: [2026-12-07T08:42:19.680876Z] #152 WEBSOCKET_OPEN awaiting_agent_challenge
+12-07 14:12:19.681 15894 17404 D RelayDebug: [2026-12-07T08:42:19.681366Z] #153 PEER_MANAGER_INIT_START
+12-07 14:12:19.685 15894 17404 I org.webrtc.Logging: WebRtcAudioManagerExternal: Sample rate is set to 48000 Hz
+12-07 14:12:19.685 15894 17404 I org.webrtc.Logging: WebRtcAudioManagerExternal: Sample rate is set to 48000 Hz
+12-07 14:12:19.685 15894 17404 I org.webrtc.Logging: JavaAudioDeviceModule: createAudioDeviceModule
+12-07 14:12:19.685 15894 17404 I org.webrtc.Logging: JavaAudioDeviceModule: HW NS will be used.
+12-07 14:12:19.686 15894 17404 I org.webrtc.Logging: JavaAudioDeviceModule: HW AEC will be used.
+12-07 14:12:19.686 15894 17404 I org.webrtc.Logging: WebRtcAudioEffectsExternal: ctor@[name=DefaultDispatcher-worker-9, id=233]
+12-07 14:12:19.686 15894 17404 I org.webrtc.Logging: WebRtcAudioRecordExternal: ctor@[name=DefaultDispatcher-worker-9, id=233]
+12-07 14:12:19.686 15894 17404 I org.webrtc.Logging: WebRtcAudioTrackExternal: ctor@[name=DefaultDispatcher-worker-9, id=233]
+12-07 14:12:19.690 15894 19675 I org.webrtc.Logging: WebRtcAudioRecordExternal: enableBuiltInAEC(true)
+12-07 14:12:19.690 15894 19675 I org.webrtc.Logging: WebRtcAudioEffectsExternal: setAEC(true)
+12-07 14:12:19.690 15894 19675 I org.webrtc.Logging: WebRtcAudioRecordExternal: enableBuiltInNS(true)
+12-07 14:12:19.690 15894 19675 I org.webrtc.Logging: WebRtcAudioEffectsExternal: setNS(true)
+12-07 14:12:19.691 15894 17404 I WebRTCPeer: WebRTC PeerConnectionFactory instantiated
+12-07 14:12:19.691 15894 19675 I org.webrtc.Logging: PeerConnectionFactory: onWorkerThreadReady
+12-07 14:12:19.691 15894 19674 I org.webrtc.Logging: PeerConnectionFactory: onNetworkThreadReady
+12-07 14:12:19.691 15894 19676 I org.webrtc.Logging: PeerConnectionFactory: onSignalingThreadReady
+12-07 14:12:19.694 15894 17404 D RelayDebug: [2026-12-07T08:42:19.693554Z] #154 PEER_MANAGER_INIT_DONE
+12-07 14:12:19.696 15894 17404 D RelayDebug: [2026-12-07T08:42:19.696679Z] #155 WEBSOCKET_FIRST_FRAME text type=agent_challenge bytes=270 elapsedMs=15
+12-07 14:12:19.697 15894 17404 D RelayDebug: [2026-12-07T08:42:19.697223Z] #156 AGENT_CHALLENGE_RECEIVED
+12-07 14:12:19.712 15894 17404 D RelayDebug: [2026-12-07T08:42:19.712720Z] #157 AGENT_CHALLENGE_SIGNED
+12-07 14:12:19.715 15894 17404 D RelayDebug: [2026-12-07T08:42:19.714854Z] #158 AGENT_AUTH_SENT awaiting_connected
+12-07 14:12:19.839 15894 16708 D RelayDebug: [2026-12-07T08:42:19.838462Z] #159 TUNNEL_STATUS Connected
+12-07 14:12:19.849 15894 16708 D RelayDebug: [2026-12-07T08:42:19.848470Z] #160 AGENT_CONNECTED authenticated=true
+12-07 14:12:19.850 15894 16708 I WebRTCPeer: Updated ICE servers from Relay: 3 servers
+12-07 14:12:20.064 15894 16710 I WebRTCPeer: [SIGNAL_DEBUG] SESSION_RESET from <uuid>
+12-07 14:12:20.065 15894 16710 I WebRTCPeer: Cleaned up P2P connection for browser <uuid>
+12-07 14:12:21.604 15894 15894 D ViewRootImpl: Skipping stats log for color mode
+12-07 14:12:21.622 15894 15894 D ViewRootImpl: AppSizeAfterRelayout, size: Point(720, 1570), rotation: ROTATION_0
+12-07 14:12:21.622 15894 15894 D BufferQueueConsumer: [](id:3e1600000008,api:0,p:-1,c:15894) connect: controlledByApp=false
+12-07 14:12:21.622 15894 15894 D BLASTBufferQueue: [VRI[MainActivity,type=1]#8](f:0,a:0) constructor()
+12-07 14:12:21.623 15894 15894 D BLASTBufferQueue: [VRI[MainActivity,type=1]#8](f:0,a:0) update width=720 height=1570 format=-1 mTransformHint=0
+12-07 14:12:21.625 15894 15918 W BLASTBufferQueue: Unable to open /proc/vivo_rsc/frame_set_priority: Permission denied
+12-07 14:12:21.625 15894 15918 I BLASTBufferQueue: QoSAllocBuff Successful. Ret 0 
+12-07 14:12:21.667 15894 15918 D BLASTBufferQueue: [VRI[MainActivity,type=1]#8](f:0,a:1) acquireNextBufferLocked size=720x1570 mFrameNumber=1 applyTransaction=true mTimestamp=94492571614400(auto) mPendingTransactions.size=0 graphicBufferId=68264210202689 transform=0
+12-07 14:12:21.740 15894 15894 V ImeFocusController: onWindowFocus: com.android.internal.policy.DecorView{769f021 V.E...... R....... 0,0-720,1570 aid=2}[MainActivity] softInputMode=STATE_UNSPECIFIED|ADJUST_PAN|IS_FORWARD_NAVIGATION
+12-07 14:12:21.760 15894 15894 I ImeTracker: com.pratham.cloudstorage:e57c2d39: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-07 14:12:21.989 15894 16075 I WebRTCPeer: [SIGNAL_DEBUG] OFFER_RECEIVED from <uuid>
+12-07 14:12:21.991 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: HAVE_REMOTE_OFFER
+12-07 14:12:21.992 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] Remote description (offer) set successfully for <uuid>
+12-07 14:12:21.992 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: STABLE
+12-07 14:12:21.994 15894 19674 I org.webrtc.Logging: NetworkMonitor: Start monitoring with native observer -<hex> fieldTrialsString: 
+12-07 14:12:22.004 15894 19674 W org.webrtc.Logging: NetworkMonitorAutoDetect: Unable to obtain permission to request a cellular network.
+12-07 14:12:22.008 15894 17406 I org.webrtc.Logging: NetworkMonitorAutoDetect: Network handle: 587521249293 becomes available: 136
+12-07 14:12:22.015 15894 17406 I org.webrtc.Logging: NetworkMonitorAutoDetect: handle: 587521249293 capabilities changed: [ Transports: CELLULAR Capabilities: SUPL&XCAP&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED LinkUpBandwidth>=49030Kbps LinkDnBandwidth>=49030Kbps Specifier: <TelephonyNetworkSpecifier [mSubId = 1]> SubscriptionIds: {1} UnderlyingNetworks: Null]
+12-07 14:12:22.019 15894 17406 I org.webrtc.Logging: NetworkMonitorAutoDetect: handle: 587521249293 link properties changed
+12-07 14:12:22.020 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ANSWER_SENT to <uuid>
+12-07 14:12:22.020 15894 19676 I WebRTCPeer: [ICE_DEBUG] ICE gathering state for <uuid>: GATHERING
+12-07 14:12:22.048 15894 19676 I WebRTCPeer: [ICE_DEBUG] ICE connection state for <uuid>: CHECKING
+12-07 14:12:22.052 15894 19676 I WebRTCPeer: [ICE_DEBUG] PeerConnection state for <uuid>: CONNECTING
+12-07 14:12:22.052 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:22.059 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:22.062 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:22.064 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:22.108 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:22.123 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:22.160 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:22.163 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:22.165 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:22.552 15894 15894 W binder:15894_C: type=1400 audit(0.0:3355783): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:22.568 15894 15894 W binder:15894_C: type=1400 audit(0.0:3355784): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:22.584 15894 15894 W binder:15894_F: type=1400 audit(0.0:3355785): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:22.600 15894 15894 W binder:15894_F: type=1400 audit(0.0:3355786): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:22.616 15894 15894 W binder:15894_F: type=1400 audit(0.0:3355787): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:23.564 15894 15894 W binder:15894_F: type=1400 audit(0.0:3355847): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:23.584 15894 15894 W binder:15894_F: type=1400 audit(0.0:3355848): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:23.600 15894 15894 W binder:15894_F: type=1400 audit(0.0:3355849): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:23.616 15894 15894 W binder:15894_F: type=1400 audit(0.0:3355850): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:23.636 15894 15894 W binder:15894_F: type=1400 audit(0.0:3355851): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:24.584 15894 15894 W binder:15894_D: type=1400 audit(0.0:3355908): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:24.600 15894 15894 W binder:15894_D: type=1400 audit(0.0:3355909): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:24.616 15894 15894 W binder:15894_D: type=1400 audit(0.0:3355910): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:24.632 15894 15894 W binder:15894_D: type=1400 audit(0.0:3355911): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:24.652 15894 15894 W binder:15894_D: type=1400 audit(0.0:3355912): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:24.870 15894 19162 D RelayDebug: [2026-12-07T08:42:24.869267Z] #161 HEARTBEAT_SENT
+12-07 14:12:25.600 15894 15894 W binder:15894_D: type=1400 audit(0.0:3355969): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:25.616 15894 15894 W binder:15894_D: type=1400 audit(0.0:3355970): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:25.632 15894 15894 W binder:15894_E: type=1400 audit(0.0:3355971): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:25.648 15894 15894 W binder:15894_E: type=1400 audit(0.0:3355972): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:25.664 15894 15894 W binder:15894_E: type=1400 audit(0.0:3355973): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:26.616 15894 15894 W binder:15894_D: type=1400 audit(0.0:3356030): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:26.632 15894 15894 W binder:15894_E: type=1400 audit(0.0:3356031): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:26.648 15894 15894 W binder:15894_E: type=1400 audit(0.0:3356032): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:26.664 15894 15894 W binder:15894_E: type=1400 audit(0.0:3356033): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:26.680 15894 15894 W binder:15894_E: type=1400 audit(0.0:3356034): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:27.628 15894 15894 W binder:15894_D: type=1400 audit(0.0:3356092): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:27.648 15894 15894 W binder:15894_D: type=1400 audit(0.0:3356093): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:27.668 15894 15894 W binder:15894_D: type=1400 audit(0.0:3356094): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:27.680 15894 15894 W binder:15894_D: type=1400 audit(0.0:3356095): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:27.696 15894 15894 W binder:15894_D: type=1400 audit(0.0:3356096): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:28.648 15894 15894 W binder:15894_D: type=1400 audit(0.0:3356155): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:28.664 15894 15894 W binder:15894_D: type=1400 audit(0.0:3356156): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:28.680 15894 15894 W binder:15894_D: type=1400 audit(0.0:3356157): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:28.696 15894 15894 W binder:15894_D: type=1400 audit(0.0:3356158): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:28.716 15894 15894 W binder:15894_D: type=1400 audit(0.0:3356159): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:29.656 15894 15894 W binder:15894_E: type=1400 audit(0.0:3356254): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:29.664 15894 15894 W binder:15894_E: type=1400 audit(0.0:3356255): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:29.672 15894 15894 W binder:15894_E: type=1400 audit(0.0:3356256): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:29.684 15894 15894 W binder:15894_E: type=1400 audit(0.0:3356257): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:29.692 15894 15894 W binder:15894_E: type=1400 audit(0.0:3356258): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:12:29.877 15894 16710 D RelayDebug: [2026-12-07T08:42:29.876902Z] #162 HEARTBEAT_SENT
+12-07 14:12:29.879 15894 15894 D VRI[MainActivity,type=1]: visibilityChanged oldVisibility=true newVisibility=false
+12-07 14:12:29.883 15894 15918 I HWUI    : [destroy] CanvasContext will be destroyed.
+12-07 14:12:29.898 15894 15894 D ViewRootImpl: AppSizeAfterRelayout, size: Point(720, 1570), rotation: ROTATION_0
+12-07 14:12:29.898 15894 15894 D BLASTBufferQueue: [VRI[MainActivity,type=1]#8](f:0,a:4) destructor()
+12-07 14:12:29.898 15894 15894 D BufferQueueConsumer: [VRI[MainActivity,type=1]#8(BLAST Consumer)8](id:3e1600000008,api:0,p:-1,c:15894) disconnect
+12-07 14:12:29.912 15894 15918 I HWUI    : [setStopped] CanvasContext will be destroyed.
+12-07 14:12:31.868 15894 15901 I am.cloudstorage: Background concurrent copying GC freed 4994KB AllocSpace bytes, 13(596KB) LOS objects, 46% free, 27MB/51MB, paused 184us,120us total 248.433ms
+12-07 14:12:34.893 15894 16708 D RelayDebug: [2026-12-07T08:42:34.892999Z] #163 HEARTBEAT_SENT
+12-07 14:12:36.893 15894 17403 I StreamingUploadProxy: Scoped upload buffer initialized
+12-07 14:12:37.133 15894 19676 I WebRTCPeer: [ICE_DEBUG] ICE connection state for <uuid>: FAILED
+12-07 14:12:37.133 15894 19676 W WebRTCPeer: ICE failed for <uuid>, attempting restart
+12-07 14:12:37.134 15894 19676 I WebRTCPeer: [ICE_DEBUG] PeerConnection state for <uuid>: FAILED
+12-07 14:12:38.828 15894 17403 I WebRTCPeer: [SIGNAL_DEBUG] OFFER_RECEIVED from <uuid>
+12-07 14:12:38.828 15894 17403 I WebRTCPeer: [SIGNAL_DEBUG] Reusing existing PeerConnection for ICE restart on <uuid>
+12-07 14:12:38.830 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: HAVE_REMOTE_OFFER
+12-07 14:12:38.830 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] Remote description (offer) set successfully for <uuid>
+12-07 14:12:38.832 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: STABLE
+12-07 14:12:38.834 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ANSWER_SENT to <uuid>
+12-07 14:12:38.837 15894 19676 I WebRTCPeer: [ICE_DEBUG] PeerConnection state for <uuid>: CONNECTING
+12-07 14:12:38.837 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:38.840 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:38.841 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:38.855 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:38.888 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:38.888 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:38.949 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:38.951 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:38.951 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:39.905 15894 15953 D RelayDebug: [2026-12-07T08:42:39.904667Z] #164 HEARTBEAT_SENT
+12-07 14:12:42.144 15894 17404 E WebRTCPeer: ICE restart failed for <uuid>, cleaning up
+12-07 14:12:42.145 15894 19676 I WebRTCPeer: [ICE_DEBUG] ICE connection state for <uuid>: CLOSED
+12-07 14:12:42.146 15894 19676 I WebRTCPeer: [ICE_DEBUG] PeerConnection state for <uuid>: CLOSED
+12-07 14:12:42.146 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: CLOSED
+12-07 14:12:42.148 15894 19674 I org.webrtc.Logging: NetworkMonitor: Stop monitoring with native observer -<hex>
+12-07 14:12:42.149 15894 19674 I org.webrtc.Logging: NetworkMonitorAutoDetect: Unregister network callback
+12-07 14:12:42.153 15894 17404 I WebRTCPeer: Cleaned up P2P connection for browser <uuid>
+12-07 14:12:42.336 15894 16709 I StreamingUploadProxy: All chunks received (5242880 bytes). Starting extraction...
+12-07 14:12:44.930 15894 17403 D RelayDebug: [2026-12-07T08:42:44.929136Z] #165 HEARTBEAT_SENT
+12-07 14:12:49.953 15894 17399 D RelayDebug: [2026-12-07T08:42:49.953139Z] #166 HEARTBEAT_SENT
+12-07 14:12:54.486 15894 17399 I WebRTCPeer: [SIGNAL_DEBUG] OFFER_RECEIVED from <uuid>
+12-07 14:12:54.492 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: HAVE_REMOTE_OFFER
+12-07 14:12:54.492 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] Remote description (offer) set successfully for <uuid>
+12-07 14:12:54.494 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: STABLE
+12-07 14:12:54.495 15894 19674 I org.webrtc.Logging: NetworkMonitor: Start monitoring with native observer -<hex> fieldTrialsString: 
+12-07 14:12:54.503 15894 19674 W org.webrtc.Logging: NetworkMonitorAutoDetect: Unable to obtain permission to request a cellular network.
+12-07 14:12:54.509 15894 17406 I org.webrtc.Logging: NetworkMonitorAutoDetect: Network handle: 587521249293 becomes available: 136
+12-07 14:12:54.513 15894 17406 I org.webrtc.Logging: NetworkMonitorAutoDetect: handle: 587521249293 capabilities changed: [ Transports: CELLULAR Capabilities: SUPL&XCAP&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED LinkUpBandwidth>=49030Kbps LinkDnBandwidth>=49030Kbps Specifier: <TelephonyNetworkSpecifier [mSubId = 1]> SubscriptionIds: {1} UnderlyingNetworks: Null]
+12-07 14:12:54.518 15894 17406 I org.webrtc.Logging: NetworkMonitorAutoDetect: handle: 587521249293 link properties changed
+12-07 14:12:54.519 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ANSWER_SENT to <uuid>
+12-07 14:12:54.520 15894 19676 I WebRTCPeer: [ICE_DEBUG] ICE gathering state for <uuid>: GATHERING
+12-07 14:12:54.546 15894 19676 I WebRTCPeer: [ICE_DEBUG] ICE connection state for <uuid>: CHECKING
+12-07 14:12:54.555 15894 19676 I WebRTCPeer: [ICE_DEBUG] PeerConnection state for <uuid>: CONNECTING
+12-07 14:12:54.556 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:54.562 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:54.563 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:54.564 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:54.593 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:54.594 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:54.627 15894 15901 I am.cloudstorage: Background young concurrent copying GC freed 16MB AllocSpace bytes, 5(244KB) LOS objects, 29% free, 36MB/51MB, paused 302us,252us total 145.879ms
+12-07 14:12:54.677 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:54.679 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:54.682 15894 19676 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:12:54.973 15894 19948 D RelayDebug: [2026-12-07T08:42:54.972952Z] #167 HEARTBEAT_SENT
+12-07 14:12:59.990 15894 19944 D RelayDebug: [2026-12-07T08:42:59.989826Z] #168 HEARTBEAT_SENT

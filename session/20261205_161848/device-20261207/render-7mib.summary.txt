@@ -1,0 +1,14 @@
+label: render-7mib
+kept_lines: 413
+agent_connected: 0
+relay_transport_resets: 0
+websocket_close: 
+timeout_markers: 0
+oom_or_kill: 0
+gc_max_pause_ms: 0.0 gc_max_total_ms: 0.0 blocking_gc_waits: 0
+max_heartbeat_gap_s: 5.0
+max_app_log_silence_s: 1.0
+silence_before_first_reset_s: None
+suggested_class: no tunnel drop seen
+first_reset_lines:
+connection_error_frames:

@@ -1,0 +1,186 @@
+12-07 14:29:13.386 25781 25819 I HWUI    : [destroy] CanvasContext will be destroyed.
+12-07 14:29:16.433 25781 25781 D ViewRootImpl: AppSizeAfterRelayout, size: Point(720, 1570), rotation: ROTATION_0
+12-07 14:29:16.434 25781 25781 D BufferQueueConsumer: [](id:64b500000001,api:0,p:-1,c:25781) connect: controlledByApp=false
+12-07 14:29:16.434 25781 25781 D BLASTBufferQueue: [VRI[MainActivity,type=1]#1](f:0,a:0) constructor()
+12-07 14:29:16.434 25781 25781 D BLASTBufferQueue: [VRI[MainActivity,type=1]#1](f:0,a:0) update width=720 height=1570 format=-1 mTransformHint=0
+12-07 14:29:16.436 25781 25819 W BLASTBufferQueue: Unable to open /proc/vivo_rsc/frame_set_priority: Permission denied
+12-07 14:29:16.436 25781 25819 I BLASTBufferQueue: QoSAllocBuff Successful. Ret 0 
+12-07 14:29:16.432 25781 25781 W RenderThread: type=1400 audit(0.0:3394417): avc:  denied  { read } for  name="frame_set_priority" dev="proc" ino=4026533095 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:16.834 25781 25819 D BLASTBufferQueue: [VRI[MainActivity,type=1]#1](f:0,a:1) acquireNextBufferLocked size=720x1570 mFrameNumber=1 applyTransaction=true mTimestamp=95507739071461(auto) mPendingTransactions.size=0 graphicBufferId=110728551858189 transform=0
+12-07 14:29:16.838 25781 25781 I Choreographer: Skipped 51 frames!  The application may be doing too much work on its main thread.
+12-07 14:29:17.010 25781 25781 V ImeFocusController: onWindowFocus: com.android.internal.policy.DecorView{ae248aa V.E...... R....... 0,0-720,1570}[MainActivity] softInputMode=STATE_UNSPECIFIED|ADJUST_PAN
+12-07 14:29:17.302 25781 25781 I ImeTracker: com.pratham.cloudstorage:37181433: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-07 14:29:19.020 25781 25781 W binder:25781_1: type=1400 audit(0.0:3394455): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:19.032 25781 25781 W binder:25781_1: type=1400 audit(0.0:3394456): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:22.000 25781 25781 W event-thread: type=1400 audit(0.0:3394459): avc:  denied  { read } for  name="u:object_r:vendor_feature_prop:s0" dev="tmpfs" ino=612 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:vendor_feature_prop:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:22.005 25781 25858 W libc    : Access denied finding property "ro.vendor.vivo.software.ai.llm.disable"
+12-07 14:29:22.116 25781 25781 W binder:25781_1: type=1400 audit(0.0:3394460): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:22.116 25781 25781 D RelayDebug: [2026-12-07T08:59:22.115678Z] #3 UI_NODE_TOGGLE requested=start
+12-07 14:29:22.127 25781 25781 D RelayDebug: [2026-12-07T08:59:22.127393Z] #4 UI_START_FOREGROUND_SERVICE
+12-07 14:29:22.153 25781 25781 D RelayDebug: [2026-12-07T08:59:22.153113Z] #5 SERVICE_COMMAND startId=1 command=start
+12-07 14:29:22.165 25781 25781 D RelayDebug: [2026-12-07T08:59:22.165379Z] #6 START_FOREGROUND_NODE
+12-07 14:29:22.170 25781 25781 D RelayDebug: [2026-12-07T08:59:22.170620Z] #7 FOREGROUND_NOTIFICATION_STARTED
+12-07 14:29:22.171 25781 25781 D RelayDebug: [2026-12-07T08:59:22.171101Z] #8 LOCAL_SERVER_START_REQUESTED port=8080
+12-07 14:29:22.174 25781 25842 D CompatChangeReporter: Compat change id reported: 312399441; UID 10299; state: ENABLED
+12-07 14:29:22.177 25781 25842 W System.err: SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+12-07 14:29:22.177 25781 25842 W System.err: SLF4J: Defaulting to no-operation (NOP) logger implementation
+12-07 14:29:22.177 25781 25842 W System.err: SLF4J: See <url> for further details.
+12-07 14:29:22.248 25781 25781 W binder:25781_1: type=1400 audit(0.0:3394461): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:22.264 25781 25781 W binder:25781_1: type=1400 audit(0.0:3394462): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:22.281 25781 25842 I am.cloudstorage: hiddenapi: Accessing hidden method Lsun/misc/VM;->maxDirectMemory()J (runtime_flags=0, domain=core-platform, api=unsupported) from Lio/netty/util/internal/PlatformDependent; (domain=app, TargetSdkVersion=35) using reflection: allowed
+12-07 14:29:22.283 25781 25842 I PlatformDependent: Your platform does not provide complete low-level API for accessing direct buffers reliably. Unless explicitly requested, heap buffer will always be preferred to avoid potential system instability.
+12-07 14:29:22.285 25781 25842 E am.cloudstorage: No implementation found for int io.netty.channel.kqueue.Native.sizeofKEvent() (tried Java_io_netty_channel_kqueue_Native_sizeofKEvent and Java_io_netty_channel_kqueue_Native_sizeofKEvent__) - is the library loaded, e.g. System.loadLibrary?
+12-07 14:29:22.280 25781 25781 W binder:25781_1: type=1400 audit(0.0:3394463): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:22.289 25781 25842 E am.cloudstorage: No implementation found for int io.netty.channel.epoll.Native.offsetofEpollData() (tried Java_io_netty_channel_epoll_Native_offsetofEpollData and Java_io_netty_channel_epoll_Native_offsetofEpollData__) - is the library loaded, e.g. System.loadLibrary?
+12-07 14:29:22.300 25781 25842 D nativeloader: Load libnetty_transport_native_epoll_aarch_64.so using class loader ns clns-9 (caller=<path> dlopen failed: library "libnetty_transport_native_epoll_aarch_64.so" not found
+12-07 14:29:22.303 25781 25842 D nativeloader: Load libnetty_transport_native_epoll_aarch_64.so using class loader ns clns-9 (caller=<path> dlopen failed: library "libnetty_transport_native_epoll_aarch_64.so" not found
+12-07 14:29:22.306 25781 25842 D nativeloader: Load libnetty_transport_native_epoll.so using class loader ns clns-9 (caller=<path> dlopen failed: library "libnetty_transport_native_epoll.so" not found
+12-07 14:29:22.307 25781 25842 D nativeloader: Load libnetty_transport_native_epoll.so using class loader ns clns-9 (caller=<path> dlopen failed: library "libnetty_transport_native_epoll.so" not found
+12-07 14:29:22.317 25781 25842 I am.cloudstorage: hiddenapi: Accessing hidden field Lsun/nio/ch/SelectorImpl;->selectedKeys:Ljava/util/Set; (runtime_flags=0, domain=core-platform, api=unsupported) from Lio/netty/channel/nio/NioEventLoop$4; (domain=app, TargetSdkVersion=35) using reflection: allowed
+12-07 14:29:22.317 25781 25842 I am.cloudstorage: hiddenapi: Accessing hidden field Lsun/nio/ch/SelectorImpl;->publicSelectedKeys:Ljava/util/Set; (runtime_flags=0, domain=core-platform, api=unsupported) from Lio/netty/channel/nio/NioEventLoop$4; (domain=app, TargetSdkVersion=35) using reflection: allowed
+12-07 14:29:22.334 25781 25842 W MacAddressUtil: Failed to find a usable hardware address from the network interfaces; using random bytes: 44:1f:49:bc:97:4c:1b:f3
+12-07 14:29:22.358 25781 25842 D RelayDebug: [2026-12-07T08:59:22.358543Z] #9 LOCAL_SERVER_STARTED port=8080
+12-07 14:29:22.368 25781 25842 D RelayDebug: [2026-12-07T08:59:22.367895Z] #10 START_RELAY_TUNNEL
+12-07 14:29:22.384 25781 25842 D RelayDebug: [2026-12-07T08:59:22.384431Z] #11 RELAY_CLIENT_START
+12-07 14:29:22.390 25781 26590 D RelayDebug: [2026-12-07T08:59:22.390655Z] #12 TUNNEL_STATUS Connecting
+12-07 14:29:22.393 25781 26586 D RelayDebug: [2026-12-07T08:59:22.392940Z] #13 NODE_WAKE_LOCK held reason=charging
+12-07 14:29:22.400 25781 26590 D RelayDebug: RELAY_CONNECT_ATTEMPT #1
+12-07 14:29:22.401 25781 26590 D RelayDebug: [2026-12-07T08:59:22.401055Z] #14 RELAY_CONNECT_ATTEMPT #1 origin=<url>
+12-07 14:29:22.401 25781 26590 D RelayDebug: [2026-12-07T08:59:22.401441Z] #15 HEALTH_CHECK_START timeoutMs=30000
+12-07 14:29:22.436 25781 26586 D RelayDebug: [2026-12-07T08:59:22.436667Z] #16 NET call=1 op=health elapsedMs=0 CALL_START 
+12-07 14:29:22.442 25781 26593 D RelayDebug: [2026-12-07T08:59:22.442062Z] #17 NET call=1 op=health elapsedMs=5 DNS_START 
+12-07 14:29:22.473 25781 25785 I am.cloudstorage: Compiler allocated 5475KB to compile void com.pratham.cloudstorage.ui_v2.screens.HomeScreenV2Kt.HomeScreenV2(boolean, boolean, java.lang.String, java.lang.String, android.net.Uri, java.lang.String, java.lang.String, java.lang.String, java.util.List, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function2, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, androidx.compose.ui.Modifier, androidx.compose.runtime.Composer, int, int, int)
+12-07 14:29:22.522 25781 26593 D RelayDebug: [2026-12-07T08:59:22.522460Z] #18 NET call=1 op=health elapsedMs=86 DNS_END count=4
+12-07 14:29:22.525 25781 26593 D RelayDebug: [2026-12-07T08:59:22.525201Z] #19 NET call=1 op=health elapsedMs=89 CONNECT_START proxy=DIRECT
+12-07 14:29:22.546 25781 26593 D RelayDebug: [2026-12-07T08:59:22.545867Z] #20 NET call=1 op=health elapsedMs=109 TLS_START 
+12-07 14:29:22.620 25781 26593 D RelayDebug: [2026-12-07T08:59:22.620237Z] #21 NET call=1 op=health elapsedMs=184 TLS_END version=TLSv1.3 cipher=TLS_AES_128_GCM_SHA256
+12-07 14:29:22.627 25781 26593 D RelayDebug: [2026-12-07T08:59:22.627580Z] #22 NET call=1 op=health elapsedMs=191 CONNECT_END protocol=h2
+12-07 14:29:22.759 25781 26593 D RelayDebug: [2026-12-07T08:59:22.759274Z] #23 NET call=1 op=health elapsedMs=323 HTTP_RESPONSE status=200
+12-07 14:29:22.771 25781 26590 D RelayDebug: [2026-12-07T08:59:22.771681Z] #24 NET call=1 op=health elapsedMs=335 CALL_END 
+12-07 14:29:22.776 25781 26586 I RelayTunnelClient: HEALTH_CHECK_SUCCESS url=<url> status=200 latency=374ms
+12-07 14:29:22.777 25781 26586 D RelayDebug: [2026-12-07T08:59:22.776983Z] #25 HEALTH_CHECK_SUCCESS url=<url> status=200 latency=374ms
+12-07 14:29:22.777 25781 26586 I RelayTunnelClient: RELAY_DNS_OK host=<relay-host> addresses=[<ip6>/Inet6Address, <ip6>/Inet6Address, <ip>/Inet4Address, <ip>/Inet4Address]
+12-07 14:29:22.778 25781 26586 D RelayDebug: [2026-12-07T08:59:22.777971Z] #26 RELAY_DNS_OK host=<relay-host> count=4
+12-07 14:29:22.778 25781 26586 D RelayDebug: [2026-12-07T08:59:22.778314Z] #27 RELAY_DNS_ADDRESS: <ip6>/Inet6Address
+12-07 14:29:22.778 25781 26586 D RelayDebug: [2026-12-07T08:59:22.778624Z] #28 RELAY_DNS_ADDRESS: <ip6>/Inet6Address
+12-07 14:29:22.779 25781 26586 D RelayDebug: [2026-12-07T08:59:22.778933Z] #29 RELAY_DNS_ADDRESS: <ip>/Inet4Address
+12-07 14:29:22.779 25781 26586 D RelayDebug: [2026-12-07T08:59:22.779248Z] #30 RELAY_DNS_ADDRESS: <ip>/Inet4Address
+12-07 14:29:22.779 25781 26586 D RelayDebug: [2026-12-07T08:59:22.779698Z] #31 WEBSOCKET_UPGRADE_START route=agent-connect
+12-07 14:29:23.128 25781 25781 W binder:25781_5: type=1400 audit(0.0:3394522): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:23.144 25781 25781 W binder:25781_5: type=1400 audit(0.0:3394523): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:23.164 25781 25781 W binder:25781_5: type=1400 audit(0.0:3394524): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:23.180 25781 25781 W binder:25781_5: type=1400 audit(0.0:3394525): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:23.196 25781 25781 W binder:25781_5: type=1400 audit(0.0:3394526): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:23.459 25781 25842 D RelayDebug: RELAY_CONNECT_SUCCESS
+12-07 14:29:23.460 25781 25842 D RelayDebug: [2026-12-07T08:59:23.460029Z] #32 WEBSOCKET_OPEN awaiting_agent_challenge
+12-07 14:29:23.460 25781 25842 D RelayDebug: [2026-12-07T08:59:23.460447Z] #33 PEER_MANAGER_INIT_START
+12-07 14:29:23.465 25781 25842 I org.webrtc.Logging: NativeLibrary: Loading native library: jingle_peerconnection_so
+12-07 14:29:23.465 25781 25842 I org.webrtc.Logging: NativeLibrary: Loading library: jingle_peerconnection_so
+12-07 14:29:23.467 25781 25842 D nativeloader: Load <path> using class loader ns clns-9 (caller=<path> ok
+12-07 14:29:23.468 25781 25842 I org.webrtc.Logging: PeerConnectionFactory: PeerConnectionFactory was initialized without an injected Loggable. Any existing Loggable will be deleted.
+12-07 14:29:23.468 25781 25842 I WebRTCPeer: WebRTC global native library initialized
+12-07 14:29:23.473 25781 25842 D AudioSystem: onNewServiceWithAdapter: media.audio_flinger service obtained 0xb400007137f5ecb0
+12-07 14:29:23.480 25781 25842 D AudioSystem: getService: checking for service media.audio_flinger: 0xb400007217f30c80
+12-07 14:29:23.483 25781 25842 I AudioEffect: queryNumberEffects(): *numEffects = 28, ret = 0
+12-07 14:29:23.489 25781 25842 I org.webrtc.Logging: WebRtcAudioManagerExternal: Sample rate is set to 48000 Hz
+12-07 14:29:23.490 25781 25842 I org.webrtc.Logging: WebRtcAudioManagerExternal: Sample rate is set to 48000 Hz
+12-07 14:29:23.490 25781 25842 I org.webrtc.Logging: JavaAudioDeviceModule: createAudioDeviceModule
+12-07 14:29:23.490 25781 25842 I org.webrtc.Logging: JavaAudioDeviceModule: HW NS will be used.
+12-07 14:29:23.490 25781 25842 I org.webrtc.Logging: JavaAudioDeviceModule: HW AEC will be used.
+12-07 14:29:23.491 25781 25842 I org.webrtc.Logging: WebRtcAudioEffectsExternal: ctor@[name=DefaultDispatcher-worker-3, id=175]
+12-07 14:29:23.491 25781 25842 I org.webrtc.Logging: WebRtcAudioRecordExternal: ctor@[name=DefaultDispatcher-worker-3, id=175]
+12-07 14:29:23.491 25781 25842 I org.webrtc.Logging: WebRtcAudioTrackExternal: ctor@[name=DefaultDispatcher-worker-3, id=175]
+12-07 14:29:23.494 25781 26617 I org.webrtc.Logging: WebRtcAudioRecordExternal: enableBuiltInAEC(true)
+12-07 14:29:23.494 25781 26617 I org.webrtc.Logging: WebRtcAudioEffectsExternal: setAEC(true)
+12-07 14:29:23.494 25781 26617 I org.webrtc.Logging: WebRtcAudioRecordExternal: enableBuiltInNS(true)
+12-07 14:29:23.494 25781 26617 I org.webrtc.Logging: WebRtcAudioEffectsExternal: setNS(true)
+12-07 14:29:23.494 25781 25842 I WebRTCPeer: WebRTC PeerConnectionFactory instantiated
+12-07 14:29:23.494 25781 26617 I org.webrtc.Logging: PeerConnectionFactory: onWorkerThreadReady
+12-07 14:29:23.495 25781 26616 I org.webrtc.Logging: PeerConnectionFactory: onNetworkThreadReady
+12-07 14:29:23.495 25781 25842 D RelayDebug: [2026-12-07T08:59:23.494928Z] #34 PEER_MANAGER_INIT_DONE
+12-07 14:29:23.495 25781 26618 I org.webrtc.Logging: PeerConnectionFactory: onSignalingThreadReady
+12-07 14:29:23.502 25781 25842 D RelayDebug: [2026-12-07T08:59:23.501931Z] #35 WEBSOCKET_FIRST_FRAME text type=agent_challenge bytes=270 elapsedMs=42
+12-07 14:29:23.502 25781 25842 D RelayDebug: [2026-12-07T08:59:23.502341Z] #36 AGENT_CHALLENGE_RECEIVED
+12-07 14:29:23.515 25781 25842 D RelayDebug: [2026-12-07T08:59:23.515308Z] #37 AGENT_CHALLENGE_SIGNED
+12-07 14:29:23.520 25781 25842 D RelayDebug: [2026-12-07T08:59:23.520638Z] #38 AGENT_AUTH_SENT awaiting_connected
+12-07 14:29:23.621 25781 26589 D RelayDebug: [2026-12-07T08:59:23.621074Z] #39 TUNNEL_STATUS Connected
+12-07 14:29:23.625 25781 26589 D RelayDebug: [2026-12-07T08:59:23.625350Z] #40 AGENT_CONNECTED authenticated=true
+12-07 14:29:23.626 25781 26589 I WebRTCPeer: Updated ICE servers from Relay: 3 servers
+12-07 14:29:23.721 25781 26589 I WebRTCPeer: [SIGNAL_DEBUG] SESSION_RESET from <uuid>
+12-07 14:29:23.721 25781 26589 I WebRTCPeer: Cleaned up P2P connection for browser <uuid>
+12-07 14:29:24.148 25781 25781 W binder:25781_1: type=1400 audit(0.0:3394587): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:24.164 25781 25781 W binder:25781_1: type=1400 audit(0.0:3394588): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:24.180 25781 25781 W binder:25781_1: type=1400 audit(0.0:3394589): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:24.196 25781 25781 W binder:25781_1: type=1400 audit(0.0:3394590): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:24.212 25781 25781 W binder:25781_1: type=1400 audit(0.0:3394591): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:24.647 25781 25842 D RelayDebug: [2026-12-07T08:59:24.646989Z] #41 NODE_WAKE_LOCK held reason=charging+work
+12-07 14:29:24.757 25781 25842 D RelayDebug: [2026-12-07T08:59:24.757310Z] #42 NODE_WAKE_LOCK held reason=charging
+12-07 14:29:25.164 25781 25781 W binder:25781_7: type=1400 audit(0.0:3394648): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:25.180 25781 25781 W binder:25781_7: type=1400 audit(0.0:3394649): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:25.196 25781 25781 W binder:25781_7: type=1400 audit(0.0:3394650): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:25.212 25781 25781 W binder:25781_7: type=1400 audit(0.0:3394651): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:25.228 25781 25781 W binder:25781_7: type=1400 audit(0.0:3394652): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:25.833 25781 25842 D RelayDebug: [2026-12-07T08:59:25.833677Z] #43 NODE_WAKE_LOCK held reason=charging+work
+12-07 14:29:25.842 25781 25842 D RelayDebug: [2026-12-07T08:59:25.842370Z] #44 NODE_WAKE_LOCK held reason=charging
+12-07 14:29:26.137 25781 26636 I WebRTCPeer: [SIGNAL_DEBUG] OFFER_RECEIVED from <uuid>
+12-07 14:29:26.143 25781 26618 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: HAVE_REMOTE_OFFER
+12-07 14:29:26.143 25781 26618 I WebRTCPeer: [SIGNAL_DEBUG] Remote description (offer) set successfully for <uuid>
+12-07 14:29:26.146 25781 26618 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: STABLE
+12-07 14:29:26.150 25781 26616 I org.webrtc.Logging: NetworkMonitor: Start monitoring with native observer -<hex> fieldTrialsString: 
+12-07 14:29:26.156 25781 26616 W org.webrtc.Logging: NetworkMonitorAutoDetect: Unable to obtain permission to request a cellular network.
+12-07 14:29:26.160 25781 25956 I org.webrtc.Logging: NetworkMonitorAutoDetect: Network handle: 587521249293 becomes available: 136
+12-07 14:29:26.162 25781 26618 I WebRTCPeer: [SIGNAL_DEBUG] ANSWER_SENT to <uuid>
+12-07 14:29:26.162 25781 25956 I org.webrtc.Logging: NetworkMonitorAutoDetect: handle: 587521249293 capabilities changed: [ Transports: CELLULAR Capabilities: SUPL&XCAP&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED LinkUpBandwidth>=49030Kbps LinkDnBandwidth>=49030Kbps Specifier: <TelephonyNetworkSpecifier [mSubId = 1]> SubscriptionIds: {1} UnderlyingNetworks: Null]
+12-07 14:29:26.162 25781 26618 I WebRTCPeer: [ICE_DEBUG] ICE gathering state for <uuid>: GATHERING
+12-07 14:29:26.163 25781 25956 I org.webrtc.Logging: NetworkMonitorAutoDetect: handle: 587521249293 link properties changed
+12-07 14:29:26.169 25781 26618 I WebRTCPeer: [ICE_DEBUG] ICE connection state for <uuid>: CHECKING
+12-07 14:29:26.177 25781 26618 I WebRTCPeer: [ICE_DEBUG] PeerConnection state for <uuid>: CONNECTING
+12-07 14:29:26.178 25781 26618 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:29:26.178 25781 26618 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:29:26.184 25781 26618 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:29:26.187 25781 26618 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:29:26.180 25781 25781 W binder:25781_4: type=1400 audit(0.0:3394710): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:26.192 25781 25781 W binder:25781_4: type=1400 audit(0.0:3394711): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:26.202 25781 26618 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:29:26.211 25781 26618 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:29:26.212 25781 25781 W binder:25781_4: type=1400 audit(0.0:3394712): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:26.228 25781 25781 W binder:25781_1: type=1400 audit(0.0:3394713): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:26.244 25781 25781 W binder:25781_8: type=1400 audit(0.0:3394714): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:26.280 25781 26618 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:29:26.281 25781 26618 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:29:26.282 25781 26618 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:29:26.620 25781 26636 D RelayDebug: [2026-12-07T08:59:26.620751Z] #45 NODE_WAKE_LOCK held reason=charging+work
+12-07 14:29:26.688 25781 26636 D RelayDebug: [2026-12-07T08:59:26.688451Z] #46 NODE_WAKE_LOCK held reason=charging
+12-07 14:29:27.184 25781 25781 W binder:25781_8: type=1400 audit(0.0:3394812): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:27.192 25781 25781 W binder:25781_8: type=1400 audit(0.0:3394813): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:27.200 25781 25781 W binder:25781_8: type=1400 audit(0.0:3394814): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:27.208 25781 25781 W binder:25781_8: type=1400 audit(0.0:3394815): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:27.216 25781 25781 W binder:25781_8: type=1400 audit(0.0:3394816): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:29:27.358 25781 25781 D VRI[MainActivity,type=1]: visibilityChanged oldVisibility=true newVisibility=false
+12-07 14:29:27.369 25781 25819 I HWUI    : [destroy] CanvasContext will be destroyed.
+12-07 14:29:27.396 25781 25781 D ViewRootImpl: AppSizeAfterRelayout, size: Point(720, 1570), rotation: ROTATION_0
+12-07 14:29:27.397 25781 25781 D BLASTBufferQueue: [VRI[MainActivity,type=1]#1](f:0,a:4) destructor()
+12-07 14:29:27.397 25781 25781 D BufferQueueConsumer: [VRI[MainActivity,type=1]#1(BLAST Consumer)1](id:64b500000001,api:0,p:-1,c:25781) disconnect
+12-07 14:29:27.417 25781 25819 I HWUI    : [setStopped] CanvasContext will be destroyed.
+12-07 14:29:27.747 25781 25841 D RelayDebug: [2026-12-07T08:59:27.746765Z] #47 NODE_WAKE_LOCK held reason=charging+work
+12-07 14:29:27.810 25781 25841 D RelayDebug: [2026-12-07T08:59:27.810065Z] #48 NODE_WAKE_LOCK held reason=charging
+12-07 14:29:27.860 25781 25786 I am.cloudstorage: Background concurrent copying GC freed 6490KB AllocSpace bytes, 11(364KB) LOS objects, 49% free, 12MB/24MB, paused 199us,173us total 180.598ms
+12-07 14:29:28.642 25781 25841 D RelayDebug: [2026-12-07T08:59:28.641777Z] #49 NODE_WAKE_LOCK held reason=charging+work
+12-07 14:29:28.655 25781 26589 D RelayDebug: [2026-12-07T08:59:28.654880Z] #50 HEARTBEAT_SENT
+12-07 14:29:28.719 25781 26589 D RelayDebug: [2026-12-07T08:59:28.718577Z] #51 NODE_WAKE_LOCK held reason=charging
+12-07 14:29:29.657 25781 25841 D RelayDebug: [2026-12-07T08:59:29.657267Z] #52 NODE_WAKE_LOCK held reason=charging+work
+12-07 14:29:29.711 25781 25841 D RelayDebug: [2026-12-07T08:59:29.710749Z] #53 NODE_WAKE_LOCK held reason=charging
+12-07 14:29:30.650 25781 26613 D RelayDebug: [2026-12-07T08:59:30.650295Z] #54 NODE_WAKE_LOCK held reason=charging+work
+12-07 14:29:30.740 25781 26636 D RelayDebug: [2026-12-07T08:59:30.739704Z] #55 NODE_WAKE_LOCK held reason=charging
+12-07 14:29:31.694 25781 26636 D RelayDebug: [2026-12-07T08:59:31.693992Z] #56 NODE_WAKE_LOCK held reason=charging+work
+12-07 14:29:31.770 25781 26752 D RelayDebug: [2026-12-07T08:59:31.769778Z] #57 NODE_WAKE_LOCK held reason=charging
+12-07 14:29:32.749 25781 26586 D RelayDebug: [2026-12-07T08:59:32.748866Z] #58 NODE_WAKE_LOCK held reason=charging+work
+12-07 14:29:32.809 25781 26586 D RelayDebug: [2026-12-07T08:59:32.808814Z] #59 NODE_WAKE_LOCK held reason=charging
+12-07 14:29:33.648 25781 25842 D RelayDebug: [2026-12-07T08:59:33.646424Z] #60 NODE_WAKE_LOCK held reason=charging+work
+12-07 14:29:33.710 25781 25842 D RelayDebug: [2026-12-07T08:59:33.709778Z] #61 HEARTBEAT_SENT
+12-07 14:29:33.714 25781 26586 D RelayDebug: [2026-12-07T08:59:33.713774Z] #62 NODE_WAKE_LOCK held reason=charging
+12-07 14:29:34.657 25781 26590 D RelayDebug: [2026-12-07T08:59:34.656782Z] #63 NODE_WAKE_LOCK held reason=charging+work
+12-07 14:29:34.719 25781 26590 D RelayDebug: [2026-12-07T08:59:34.718442Z] #64 NODE_WAKE_LOCK held reason=charging
+12-07 14:29:35.554 25781 26590 D RelayDebug: [2026-12-07T08:59:35.553626Z] #65 NODE_WAKE_LOCK held reason=charging+work
+12-07 14:29:35.617 25781 26590 D RelayDebug: [2026-12-07T08:59:35.616902Z] #66 NODE_WAKE_LOCK held reason=charging
+12-07 14:29:37.322 25781 25786 I am.cloudstorage: Background concurrent copying GC freed 6166KB AllocSpace bytes, 17(772KB) LOS objects, 49% free, 12MB/24MB, paused 2.291ms,159us total 241.737ms
