@@ -69,6 +69,17 @@ class PermissionAndPrivacyPolicyTest {
             content.contains("android.permission.FOREGROUND_SERVICE_DATA_SYNC")
         )
         assertTrue(
+            "FOREGROUND_SERVICE_SPECIAL_USE permission must be declared for the always-on node",
+            content.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE")
+        )
+        // dataSync is stopped after 6 h per 24 h on Android 15+, so the node host must not use it.
+        val serverService = Regex("""<service\s+android:name="\.ServerService"[\s\S]*?</service>""").find(content)?.value
+        assertNotNull("ServerService must declare a <service> body with its special-use subtype", serverService)
+        assertTrue("ServerService must be a specialUse foreground service",
+            serverService!!.contains("""android:foregroundServiceType="specialUse""""))
+        assertTrue("ServerService must explain its special use for Play review",
+            serverService.contains("android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"))
+        assertTrue(
             "POST_NOTIFICATIONS permission must be declared",
             content.contains("android.permission.POST_NOTIFICATIONS")
         )

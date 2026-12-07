@@ -376,6 +376,8 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
                 <input
                   id="share-password"
                   aria-label="Share password"
+                  // A share password is not the visitor's account password: never autofill one.
+                  autoComplete="off"
                   autoFocus
                   type="password"
                   value={passwordInput}

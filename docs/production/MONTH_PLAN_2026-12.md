@@ -16,7 +16,7 @@ therefore on the Week 2 critical path.
 
 | # | Risk | Why it matters | Plan |
 |---|---|---|---|
-| R1 | `dataSync` foreground service limit | targetSdk 35: on Android 15+ `dataSync` services are stopped after 6 h per 24 h (`onTimeout` → node stops). An always-on home node cannot run on that type. | Week 1 Day 3: pick the FGS type and Play declaration (owner decision; manifest change is a danger zone). Test on the vivo (Android 16). |
+| R1 | `dataSync` foreground service limit | targetSdk 35: on Android 15+ `dataSync` services are stopped after 6 h per 24 h (`onTimeout` → node stops). An always-on home node cannot run on that type. | **Decided 2026-12-07: `specialUse`** for `ServerService` (owner approved). Manifest and declaration text are done. Still to do: an on-device check, and the Play Console declaration with a video. |
 | R2 | OEM background freezing | Proven on vivo: without the battery-optimization exemption the node is frozen and the tunnel drops. | Done: wake lock and in-app exemption prompt (S08). Still to do: a real unplugged run, a second OEM, and setup-flow guidance. |
 | R3 | Render free plan | Cold starts of 10–30 s, and relay state is lost on restart (`RELAY_DATA_DIR=/tmp`). | Week 3: decide the paid plan and persistent disk, or accept and document it (owner decision, S18). |
 | R4 | Play account and domain | Closed test, App Links and the privacy URL need a live account and HTTPS domain. | Owner action by 14 Dec. |

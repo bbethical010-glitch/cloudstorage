@@ -48,8 +48,14 @@ Governing documents:
    - **Justification**: Essential for running the embedded Ktor HTTP server (`ServerService`), connecting to the public relay tunnel (`RelayTunnelClient`), and conducting WebRTC P2P DataChannel signaling.
 2. **`android.permission.ACCESS_NETWORK_STATE`**:
    - **Justification**: Needed to monitor network connectivity transitions (Wi-Fi, cellular, offline) to gracefully handle tunnel reconnection and inform UI connection indicators.
-3. **`android.permission.FOREGROUND_SERVICE`** & **`android.permission.FOREGROUND_SERVICE_DATA_SYNC`**:
-   - **Justification**: Required on Android 14+ (API 34+) to host long-running server operations (`ServerService`) and P2P client file transfers (`P2PClientService`) without OS process termination.
+3. **`android.permission.FOREGROUND_SERVICE`**, **`FOREGROUND_SERVICE_SPECIAL_USE`** and **`FOREGROUND_SERVICE_DATA_SYNC`**:
+   - **Justification:**
+     - `ServerService`, the owner-started always-on node host, runs as a `specialUse` foreground service. This changed on 2026-12-07: `dataSync` is stopped after 6 h per 24 h on Android 15+, which an always-on node cannot meet.
+     - `P2PClientService`, which handles bounded client file transfers, stays on `dataSync`.
+   - **Manifest:** the `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` property carries the Play-reviewed explanation.
+   - **Battery optimization (2026-12-07 device evidence):** some OEMs (vivo, Android 16) freeze non-exempt apps even with a foreground service, which disables their wake locks.
+     - The Home card opens `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` (the list screen) so the owner can opt in.
+     - The app does not request `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.
 4. **`android.permission.POST_NOTIFICATIONS`**:
    - **Justification**: Required on Android 13+ (API 33+) to display the mandatory ongoing foreground service notification displaying node status, active transfers, and the cancel action.
 5. **`android.permission.RECEIVE_BOOT_COMPLETED`**:

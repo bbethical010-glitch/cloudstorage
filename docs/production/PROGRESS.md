@@ -9,7 +9,27 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 - `RelayUploadResetReproTest` adds 50 MiB as 10 × 5 MiB on one agent session.
 - New `StreamingUploadReassemblyTest`: 5 MiB from 64 KiB packets forwarded byte-for-byte; hash mismatch and out-of-order packets fail before forwarding; the work token is released.
 - Console fixes from the gate: plain 503 is no longer classed as phone-offline; the operation banner is hidden on Transfers, where the page already shows it.
-- Pushed to branch `s08-relay-upload-reset`. Month schedule: [MONTH_PLAN_2026-12](MONTH_PLAN_2026-12.md); top risk R1 is the `dataSync` 6 h/day FGS limit on Android 15+.
+- Pushed to branch `s08-relay-upload-reset`. Month schedule: [MONTH_PLAN_2026-12](MONTH_PLAN_2026-12.md); top risk R1 is the `dataSync` 6 h/day FGS limit on Android 15+. **Day 3 (2026-12-07):**
+- **PR-05 (`admin` prefill):** the source was two stale July console bundles still shipped in the APK (`assets/public/`, `assets/webui/`, about 2.7 MB each) containing a login form with `useState("admin")`. The current V2 console and native setup start empty, and the legacy native `OnboardingScreen` (`"owner"`) is unreachable.
+  - Removed both bundles.
+  - The static route now refuses anything outside `assets/web/` (`StaticAssetPolicy`, 3 tests).
+  - Web credential fields carry `autocomplete` hints (`username`/`current-password`; share password `off`).
+  - Regression specs check for empty login fields and scan every shipped bundle for a defaulted username.
+  - No auth logic, roles or KDF were changed.
+- **R1 (owner approved):** `ServerService` moved from `dataSync` to `specialUse`, with `FOREGROUND_SERVICE_SPECIAL_USE`, the `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` justification and a manifest test. `P2PClientService` stays `dataSync`. S20 and S21 declaration docs updated.
+- **Pending:** the on-device check (phone disconnected). **Day 4 (2026-12-07):**
+- **Gate:** full `PLAYWRIGHT_CHANNEL=chrome npm test` (check:ci) passes from a clean tree at 9b820906. Browser 269, app JVM 324, relay JVM 63; check:artifacts passes with pipeline set `11d628ca…`.
+- **Provenance (sha256):**
+  - debug APK `57df2142…ec064`
+  - test APK `97aea0a6…88d9e`
+  - release-unsigned APK `ab593df9…641be`
+  - AAB `d893be2d…71557`
+  - relay.jar `ba90ce46…60d94`
+  - embedded console `index-BB8dF8U2.js`
+- **CI findings:**
+  - (1) "Canonical build and verification" (`android.yml`, which runs check:ci) is **disabled in GitHub** (`disabled_manually`), so no CI gate has run on `main`. Re-enabling it is an owner decision.
+  - (2) Instrumentation failed at SDK setup on every recent run, including 3 Nov, because `setup-android@v3` defaults to the removed `tools` package. Both workflows now pin `packages: platform-tools`; this is unverified until CI runs.
+- **Deferred phone checks:** consolidated in `session/20261205_161848/phone-return-checklist.md` (P1–P9).
 - **2026-11-11T14:52:05+0530 — S08 investigation claimed for production-visible follow-up:** Current session [`session/20261111_145205/`](../../session/20261111_145205/) is tracing the physical-device report before any code change. Scope: reproduce the reported owner-setup default credentials; identify the root cause of relay uploads resetting above 1 MiB; and verify that the V2 share/vault controls are present in the built embedded asset and distinguish any stale deployed browser from a source defect. No status changes or production claims are authorized until a production-code regression and applicable validation pass.
 - **2026-11-10T14:18:43+0530 — S08 revalidation claimed from new physical-device ledger:** New ADB evidence is being reconciled from the user-supplied root `DEVICE_TEST_LEDGER.md`; current session is [`session/20261110_141843/`](../../session/20261110_141843/). The exact November 3 host APK candidate was installed on a Realme RMX3998 / Android 16 device and confirms the camera-permission crash and WebSocket-reset process crash are repaired. It also reports relay uploads of 3 MiB and 7 MiB still reset, while 1 MiB integrity passes. Fresh setup reportedly pre-populated an `admin` username and password, which needs immediate clean-state reproduction before it can be classified as an S03 onboarding/security regression. The live browser used for the share/vault audit did not expose the V2 Active Public Shares or Encrypted Vault surfaces, but its deployed browser/relay revision was not proven to match the candidate. Treat that as a release-provenance blocker, not source regression closure. S08 remains the single ACTIVE implementation boundary; S06/S07 own large-transfer correctness and S13/S14 own scanner/vault acceptance. Next: record sanitized evidence, prove all deployed identities, reproduce clean setup and the large-upload threshold against matching artifacts, then repair/retest the owning production path.
 - **2026-11-03 — live tester feedback repair claimed:** `TESTER_FEEDBACK_LIVE.md` records two runtime crashes (WebSocket reset and denied camera launch), missing active-V2 share-revocation wiring, and an exposed-but-unlockable vault. S08 remains the single ACTIVE implementation boundary for the transport/auth/UI contract repair; the underlying upload/stream acceptance remains owned by S06/S07, scanner/deep-link behavior by S13, and vault key/data lifecycle by S14. The immediate work card is below. No deferred device, network, cryptographic-review or production-release gate is closed by the report.

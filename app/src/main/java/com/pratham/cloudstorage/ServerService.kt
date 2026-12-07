@@ -387,11 +387,7 @@ class ServerService : Service() {
                         .setContentTitle("Easy Storage Cloud")
                         .setContentText("Cannot start: no storage folder selected")
                         .build()
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        startForeground(1, fallbackNotification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-                    } else {
-                        startForeground(1, fallbackNotification)
-                    }
+                    startNodeForeground(fallbackNotification)
                     stopSelf()
                     return START_NOT_STICKY
                 }
@@ -408,11 +404,7 @@ class ServerService : Service() {
                             .setContentTitle("Easy Storage Cloud")
                             .setContentText("Cannot start: storage permission revoked")
                             .build()
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            startForeground(1, fallbackNotification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-                        } else {
-                            startForeground(1, fallbackNotification)
-                        }
+                        startNodeForeground(fallbackNotification)
                         stopSelf()
                         return START_NOT_STICKY
                     }
@@ -425,11 +417,7 @@ class ServerService : Service() {
                         .setContentTitle("Easy Storage Cloud")
                         .setContentText("Cannot start: invalid storage configuration")
                         .build()
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        startForeground(1, fallbackNotification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-                    } else {
-                        startForeground(1, fallbackNotification)
-                    }
+                    startNodeForeground(fallbackNotification)
                     stopSelf()
                     return START_NOT_STICKY
                 }
@@ -478,11 +466,7 @@ class ServerService : Service() {
             .setOngoing(true)
             .build()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(1, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(1, notification)
-        }
+        startNodeForeground(notification)
         DebugEventLogger.log("FOREGROUND_NOTIFICATION_STARTED")
         startKtorServer(rootUri, ownerGeneration) {
             DebugEventLogger.log("START_RELAY_TUNNEL")
@@ -2770,16 +2754,10 @@ class ServerService : Service() {
                             return@get
                         }
 
-                        // 2. Map the request path to the actual static asset path
-                        val assetPath = when {
-                            requestPath.isEmpty() -> "web/index.html"
-                            requestPath.matches(Regex("^node/[a-zA-Z0-9]+/?$")) -> "web/index.html"
-                            requestPath.startsWith("node/") -> {
-                                // Extract the path after the share code: /node/12345/assets/main.css -> assets/main.css
-                                val afterShareCode = requestPath.substringAfter("node/").substringAfter("/")
-                                if (afterShareCode.isEmpty()) "web/index.html" else "web/$afterShareCode"
-                            }
-                            else -> "web/$requestPath"
+                        // 2. Map the request path to a web-console asset (refuses anything outside assets/web/).
+                        val assetPath = StaticAssetPolicy.assetPath(requestPath) ?: run {
+                            call.respond(HttpStatusCode.NotFound)
+                            return@get
                         }
 
                         fun getContentType(path: String): ContentType {
@@ -2971,6 +2949,19 @@ class ServerService : Service() {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * The node is an always-on, owner-started host, so it runs as a specialUse foreground service
+     * (dataSync is stopped after 6 h per 24 h on Android 15+). SPECIAL_USE exists from Android 14;
+     * older versions start with the manifest-declared type.
+     */
+    private fun startNodeForeground(notification: android.app.Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(1, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(1, notification)
         }
     }
 

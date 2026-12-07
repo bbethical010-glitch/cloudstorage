@@ -468,6 +468,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                           maxLength={1}
                           type="text"
                           inputMode="numeric"
+                          autoComplete="off"
                           pattern="[0-9]*"
                           value={digit}
                           placeholder={idx >= 3 && !digit ? '•' : ''}
@@ -547,6 +548,8 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                   <div className="relative">
                     <input
                       id="master-password"
+                      name="password"
+                      autoComplete="current-password"
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
