@@ -8,6 +8,9 @@ export type RequestErrorKind =
   | 'timed-out'
   | 'needs-review'
   | 'unsupported'
+  | 'conflict'
+  | 'too-large'
+  | 'busy'
   | 'generic';
 
 export interface RequestState<T> {
@@ -41,6 +44,22 @@ export function classifyRequestFailure(error: unknown, context: FailureContext =
   const lower = message.toLowerCase();
   const online = context.online ?? (typeof navigator === 'undefined' ? true : navigator.onLine);
 
+  // Exact host/relay codes first (see app/lib/upload/uploadErrors.ts): they are more precise than wording.
+  if (/\bUPLOAD_CONFLICT\b/.test(message) || /http\s*409\b/i.test(message)) {
+    return { status: 'error', kind: 'conflict', message };
+  }
+  if (/_TOO_LARGE\b/.test(message) || /http\s*413\b/i.test(message)) {
+    return { status: 'error', kind: 'too-large', message };
+  }
+  if (/\bUPLOAD_STORAGE_UNAVAILABLE\b/.test(message) || /http\s*507\b/i.test(message)) {
+    return { status: 'error', kind: 'storage-disconnected', message };
+  }
+  if (/\b(UPLOAD_CAPACITY_REACHED|RELAY_CAPACITY)\b/.test(message) || /http\s*429\b/i.test(message)) {
+    return { status: 'error', kind: 'busy', message };
+  }
+  if (/\b(NODE_DISCONNECTED|NODE_UNREACHABLE|STREAM_REGISTRATION_LOST)\b/.test(message) || /http\s*(502|503)\b/i.test(message)) {
+    return { status: 'disconnected', kind: 'phone-unavailable', message };
+  }
   if (lower.includes('session expired') || lower.includes('session revoked') || /http\s*(401|410)\b/i.test(message)) {
     return { status: 'expired', kind: 'authentication-expired', message };
   }

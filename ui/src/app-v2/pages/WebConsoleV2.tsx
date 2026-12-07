@@ -129,6 +129,10 @@ export const WebConsoleV2: React.FC = () => {
     status: transferSessionScope ? 'success' : 'idle',
     data: transfers,
   }), [transferSessionScope, transfers]);
+  // Typed error screen for the last operation (uploads use host/relay codes; see uploadErrors.ts).
+  const operationFailure = useMemo(() => operationError
+    ? classifyRequestFailure(new Error(operationError), { connectionStatus: connectionStatusRef.current })
+    : null, [operationError]);
   const transferViewRequest = useMemo<RequestState<readonly TransferRecord[]>>(() => {
     if (currentTab !== 'transfers-activity' || !operationError) return transferRequest;
     const failure = classifyRequestFailure(new Error(operationError), { connectionStatus: connectionStatusRef.current });
@@ -830,7 +834,11 @@ export const WebConsoleV2: React.FC = () => {
               onRetry={loadStorage}
             />
           )}
-          {operationError && <div role="alert" className="p-4 border-2 border-error text-error">{operationError}</div>}
+          {operationFailure && (
+            <div className="border-2 border-error">
+              <ErrorStateV2 compact kind={operationFailure.kind} message={operationFailure.message} onDismiss={() => setOperationError(null)} />
+            </div>
+          )}
           {queueError && <div role="alert" className="p-4 border-2 border-error text-error">{queueError}</div>}
           {isFileSurface && fileRequestFailed ? (
             <ErrorStateV2 kind={fileRequest.errorKind} message={fileRequest.message} onRetry={retryConnection} />

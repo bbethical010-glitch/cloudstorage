@@ -5,7 +5,7 @@ const fixture = '/tests/relay-auth/fixture.html';
 const token = 'synthetic';
 const digest = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
 
-async function host(page: Page, options: { wrongProof?: boolean; verifying?: boolean; lostComplete?: boolean; connectionLost?: boolean; wrongAck?: boolean; wrongInit?: boolean } = {}) {
+async function host(page: Page, options: { wrongProof?: boolean; verifying?: boolean; lostComplete?: boolean; connectionLost?: boolean; wrongAck?: boolean; wrongInit?: boolean; chunkSizes?: number[] } = {}) {
   const requests: string[] = [];
   const sessions = new Map<string, any>();
   await page.route(url => url.pathname.startsWith('/api/'), async route => {
@@ -23,6 +23,7 @@ async function host(page: Page, options: { wrongProof?: boolean; verifying?: boo
     if (request.method() === 'DELETE') return route.fulfill({ json: { success: true } });
     if (url.pathname.endsWith('/chunk')) {
       const index = Number(url.searchParams.get('chunkIndex')); const bytes = request.postDataBuffer() ?? Buffer.alloc(0);
+      options.chunkSizes?.push(bytes.length);
       expect(request.headers()['x-chunk-sha256']).toBe(digest(bytes));
       row.completedChunks.push(index); row.chunkHashes[index] = digest(bytes);
       return route.fulfill({ json: { ...row, chunkIndex: options.wrongAck ? index + 1 : index } });
@@ -172,6 +173,23 @@ test('mismatched chunk acknowledgement stops before publication and never report
   const result = await upload(page);
   expect(result.completed).toBe(false); expect(result.statuses).not.toContain('success');
   expect(requests.filter(path => path.endsWith('/complete'))).toHaveLength(0);
+});
+
+test('relay-compatible upload partitions a 3 MiB source into bounded 1 MiB requests', async ({ page }) => {
+  const chunkSizes: number[] = [];
+  await host(page, { chunkSizes });
+  await page.goto(fixture);
+  const result = await page.evaluate(async () => {
+    const { uploadManager } = await import('/src/app/lib/upload/UploadManager.ts');
+    let completed = false;
+    await uploadManager.enqueue([new File([new Uint8Array(3 * 1024 * 1024)], 'relay-boundary.bin')], 'Common', 'synthetic', location.origin, {
+      onComplete: () => { completed = true; },
+      onError: error => { throw error; },
+    }, { 'X-Node-Id': 'SYNTHETIC' });
+    return completed;
+  });
+  expect(result).toBe(true);
+  expect(chunkSizes).toEqual([1024 * 1024, 1024 * 1024, 1024 * 1024]);
 });
 
 test('browser transport rejects legacy upload paths before opening a stream', async ({ page }) => {

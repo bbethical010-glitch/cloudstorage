@@ -177,6 +177,10 @@ fun HomeScreenV2(
             }
         }
 
+        // ── Typed remote-access problem (hidden while connected or stopped) ──
+        RelayIssueCardV2(isNodeRunning = isNodeRunning)
+        BackgroundAccessCardV2(isNodeRunning = isNodeRunning)
+
         // ── Hero Animated Bonfire Node Controller ─────────────────────────
         BonfireNodeButton(
             isNodeRunning = isNodeRunning,

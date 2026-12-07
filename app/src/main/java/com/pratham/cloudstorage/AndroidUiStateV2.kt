@@ -36,7 +36,8 @@ enum class AndroidOperationV2 {
 
 data class AndroidOperationErrorV2(
     val operation: AndroidOperationV2,
-    val message: String
+    val message: String,
+    val kind: AndroidErrorKind = AndroidErrorCatalog.classify(operation, message)
 )
 
 data class AndroidUiStateV2(

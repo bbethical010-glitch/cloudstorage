@@ -161,6 +161,9 @@ class ServerService : Service() {
     private val serverLifecycleLock = Any()
     @Volatile private var server: ApplicationEngine? = null
     private var relayTunnelClient: RelayTunnelClient? = null
+    private val wakeLockController by lazy {
+        NodeWakeLockController(this, tunnelStatusFlow, serviceRunning = { isServiceRunning })
+    }
     private val relayStatusRevision = java.util.concurrent.atomic.AtomicLong()
     private var uploadNotificationManager: UploadNotificationManager? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -562,7 +565,13 @@ class ServerService : Service() {
                 }
                 
                 install(DoubleReceive)
- 
+
+                // Every local call (LAN, relay-forwarded, WebRTC-forwarded) counts as node work,
+                // so NodeWakeLockController keeps the CPU awake on battery while it runs.
+                intercept(ApplicationCallPipeline.Setup) {
+                    NodeActivity.begin().use { proceed() }
+                }
+
                 install(StatusPages) {
                     exception<Throwable> { call, cause ->
                         if (cause is CancellationException) throw cause
@@ -2812,6 +2821,7 @@ class ServerService : Service() {
                         server = candidateServer
                         published = true
                         isServiceRunning = true
+                        wakeLockController.start(scope)
                         getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE).edit().putBoolean("node_was_running", true).apply()
                         UploadNotificationManager.updateNodeStatus(NodeStatus.ACTIVE)
                         updateNodeNotification()
@@ -2836,6 +2846,7 @@ class ServerService : Service() {
         val failed = UploadNotificationManager.nodeStatus.value == NodeStatus.ERROR
         if (!failed) UploadNotificationManager.updateNodeStatus(NodeStatus.STOPPING)
         isServiceRunning = false
+        wakeLockController.stop()
         TransferManager.interrupt(TransferSource.HOST_API)
         TransferManager.interrupt(TransferSource.HOST_WEBRTC)
         getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE)
