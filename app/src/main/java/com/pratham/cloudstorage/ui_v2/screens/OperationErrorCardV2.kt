@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pratham.cloudstorage.AndroidOperationErrorV2
 import com.pratham.cloudstorage.AndroidOperationV2
 import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
@@ -56,10 +57,17 @@ fun OperationErrorCardV2(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = error.operation.label(),
+                        color = CharcoalMutedV2,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp
+                    )
+                    Text(
+                        text = error.kind.title,
                         color = CharcoalV2,
                         fontWeight = FontWeight.Bold
                     )
-                    Text(text = error.message, color = CharcoalMutedV2)
+                    Text(text = error.kind.guidance, color = CharcoalV2)
+                    Text(text = error.message, color = CharcoalMutedV2, fontSize = 12.sp)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

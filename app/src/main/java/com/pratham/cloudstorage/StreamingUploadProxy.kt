@@ -74,6 +74,8 @@ class StreamingUploadProxySession(
     private val digest = MessageDigest.getInstance("SHA-256")
     private val expectedHash = TransferIntegrity.expectedHash(headers)
     private var fileOutput = java.io.FileOutputStream(tempFile)
+    // Keeps the CPU awake on battery while the relay streams this body (released in cleanup).
+    private val activityToken = NodeActivity.begin()
 
     init {
         log("INFO", "Scoped upload buffer initialized")
@@ -285,6 +287,7 @@ class StreamingUploadProxySession(
     }
 
     private fun cleanup() {
+        activityToken.close()
         synchronized(writeLock) {
             try { fileOutput.close() } catch (_: Exception) {}
             if (tempFile.exists()) {

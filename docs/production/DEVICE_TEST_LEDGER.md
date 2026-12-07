@@ -1,5 +1,93 @@
 # Deferred Android Verification Ledger
 
+## 2026-11-10 — physical-device evidence received, reconciliation in progress
+
+- **Source of evidence:** user-supplied root `DEVICE_TEST_LEDGER.md`, last updated **2026-11-04 19:54:00 UTC+05:30**. It reports a Realme RMX3998 running Android 16 and an installed debug host APK SHA-256 `017fd6f8243acb8b0528e1f79e0ad2d93440c9f0eb0e4f96cafe56c8ce4a49b3`, which matches the November 3 repair candidate. The matching instrumentation APK was unavailable and the browser/relay deployment revision was not recorded, so this is partial target evidence only.
+- **Confirmed repair evidence:** PR-52 reports denied and granted camera flows without process death, including return from the QR viewfinder. PR-28 reports a relay transport reset no longer terminates the Android process and reconnects. PR-27/62 report a 1 MiB upload with a matching hash and no recurrence of the former WebSocket-reader crash.
+- **Potential owner-setup security regression:** PR-05 reports that a fresh setup displayed pre-populated `admin` credentials. Because this is inconsistent with the intended local-owner contract and the ledger does not include a sanitized clean-state procedure or screenshots, reproduce it first on an authorized disposable reset/installation. If confirmed, it is an S03 defect and takes priority over non-security follow-up.
+- **Open defect evidence:** the same ledger reports relay uploads at 3 MiB and 7 MiB still end in `RELAY_TRANSPORT_RESET`; it does not establish finalization, cleanup, retry, size limits, download hash, or behavior across matching direct/TURN/relay paths. This is an active S06/S07 correctness/reliability investigation, not a pass for large transfers.
+- **Deployment-provenance blocker:** the ledger reports that the browser reached during PR-36 and PR-47/48 lacked the V2 Active Public Shares and Encrypted Vault settings. The current source contains those surfaces, but the ledger does not identify the deployed browser bundle or relay JAR. Do not call this a regression in the committed source or a pass for share/vault acceptance. First prove that APK, browser bundle and relay are from one revision; then repeat listing/revocation and vault configure/unlock/wrong-passphrase/lock tests.
+- **Other reported outcomes:** several host lifecycle, role, SAF/file, small-transfer and public-share scenarios passed on the physical target, while destructive, infrastructure-operator, second-node/network-topology, release-signing and human sensory-accessibility cases remain blocked or untested. These results narrow follow-up work but do not close the owning production steps or S22.
+- **Next procedure:** the original root ledger was merged into this file in redacted form (below) and removed on 2026-12-05. Use the November 3 ADB runbook with a matching deployment, capture only redacted evidence, reproduce the large-transfer threshold, and append exact outcomes here.
+
+### 2026-11-04 user-run matrix (redacted import of root ledger)
+
+- **Device:** Realme RMX3998, Android 16 (API 36), arm64-v8a.
+- **Artifacts:**
+
+  | Artifact | SHA-256 | Status |
+  |---|---|---|
+  | Debug host APK | `017fd6f8243acb8b0528e1f79e0ad2d93440c9f0eb0e4f96cafe56c8ce4a49b3` | MATCH (installed with `adb install -r`) |
+  | Instrumentation APK | `97aea0a60204564f11312ff258626bb778d9b89f88fae35e1e58075626488d9e` | MISSING |
+  | Unsigned release APK | `0f3e57ffe340a0099a43d5b674f3d6fd13ba903ff1f1e6683bc17bb643f016cb` | MISSING |
+
+- **Matrix statuses:**
+  - PASS: 01–03, 06–09, 11, 13–17, 19–21, 23–26, 28–30, 32–35, 37, 45, 49, 51–53, 55–57, 60.
+  - BLOCKED (human): 04, 10, 12, 18, 43, 44, 46, 58, 59, 64–69.
+  - FAIL/FINDING: 05 (fresh setup pre-populates default owner credentials).
+  - PARTIAL: 27 (1 MiB passes; 3–7 MiB end in `RELAY_TRANSPORT_RESET`), 36 (no active-shares UI seen), 62 (throughput limited by resets at ≥3 MiB).
+  - NOT TESTED: 22, 31, 42, 50, 54, 61, 70–72.
+  - FAIL/UNSUPPORTED: 38 (no offline ServiceWorker).
+  - NOT SUPPORTED: 39–41, 63.
+  - UNSUPPORTED/GAP: 47, 48 (no vault UI seen; deployment provenance unknown).
+- **Human-intervention categories:** destructive (PR-04, 10, 18); physical network switching (PR-42, 43, 67); relay operator (PR-46, 64–68); sensory accessibility (PR-58, 59); release signing (PR-01, 69).
+- **Scenario records:**
+  - **PR-52** (2026-11-04 19:37:34 +05:30): denying camera permission shows "QR SCAN FAILED / Camera permission is required…" with RETRY and DISMISS; the process does not die. Granting it opens the viewfinder; Back returns cleanly. PASS.
+  - **PR-27/28/62** (19:48:30): the process survived the transfer (monitored 120 s). A 1,048,576 B file uploaded with matching SHA-256 `30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58`. 3 MiB and 7 MiB uploads over the Render-hosted relay ended in `RELAY_TRANSPORT_RESET` class=`SocketException`; the tunnel reconnected in 2.1 s.
+  - **PR-36/47/48** (19:52:38): Android Settings shows USERS & ACCESS, OWNER CREDENTIALS, LOCAL WI-FI GUEST ACCESS, HARDWARE MEMORY MODE, RELAY GATEWAY ENDPOINT and APP FEATURE TOUR. The web console nav reached had no Device Settings, Active Public Shares or Encrypted Vault.
+- **Redaction:** device serial, node ID, PID, host path, storage folder name, UI bounds, usernames and relay hostname removed 2026-12-05.
+- **Status:** user-reported partial evidence; closes no step.
+
+### 2026-12-05 — DEFERRED_TESTS: relay upload reset capture (S08 Day 1)
+- **Why:** `RelayUploadResetReproTest` (5 cases: 3 MiB and 7 MiB single chunks, 7 × 1 MiB, a 20 ms/frame slow agent, and a 22 s agent stall) passes on the JVM relay. The relay framing and session handling do not reproduce `RELAY_TRANSPORT_RESET`, so the reset needs device-side evidence.
+- **Procedure (manual, separate device):** install the same candidate APK, connect it through the Render relay, run `adb logcat -c`, then capture `adb logcat -v threadtime` while uploading 1 MiB, then 3 MiB, then 7 MiB files from the web console. Stop the capture 30 s after each `RELAY_TRANSPORT_RESET` or after success.
+- **Evidence to send back (redacted):** for each size, the timestamps of the upload start, the last received binary frame, the last ping/pong or heartbeat, the `RELAY_TRANSPORT_RESET` line with its exception class and message, and the reconnect. Note any `StreamingUploadProxySession` or SAF write lines and how long they took, plus the browser's HTTP status for the failing chunk. Remove the device serial, node ID, usernames, relay hostname and file paths.
+- **Update 2026-12-06 (check 1, JVM):** `app/src/test/.../RelayTunnelFloodTest.kt` runs the app's OkHttp tunnel settings and the real `StreamingUploadProxySession.handlePacket` inline against a fake relay flooding 7 MiB in 64 KiB packets. Fast (5 ms/packet), slow (150 ms/packet), 8 s and 14 s single stalls survive; 20 s and 40 s single stalls drop the tunnel with `SocketException: Broken pipe` (relay side: closed without close frame) while heartbeats keep arriving every ~5 s. A single frame-loop pause of roughly 15–20 s or more is enough to reproduce the device's exception class. The device must still show whether such a pause happens. Procedure for checks 2 (logcat through Render) and 4 (local relay over `adb reverse`): `session/20261205_161848/phone-checks.md`. Status remains DEFERRED_TESTS.
+
+### 2026-12-07 — Device run: relay upload reset reproduced with the screen off (S08)
+- **Setup:** vivo V2544, Android 16 (SDK 36), USB to the dev Mac (SDK adb 36.0.2), mobile data. Debug APK 1.18 built from HEAD 5aa539b9 (sha256 7fb8e2dd…f901), the same commit whose console (`index-D4jruRtx.js`) Render serves. The vendor log filter hid `Log.d`, so `log.tag.RelayDebug`/`log.tag.RelayTunnelClient` were set to D for the run and cleared afterwards. Redacted captures: `session/20261205_161848/device-20261207/`.
+- **Screen on, app in foreground, through Render:** 1 MiB, 3 MiB (one 11 s stream) and 7 MiB (two streams) all PASS. No tunnel drop, heartbeats every 5.0 s, max GC pause 0.1 ms.
+- **Screen off, app in background:**
+  - First attempt: HTTP 409. This was a test artifact: an identical file was re-uploaded in the same session, and `VerifiedUploadStore.initialize` returned the completed record, then `receive` threw `UploadConflict`. The tunnel stayed up.
+  - Second attempt, new file: FAIL with HTTP 502. Timeline:
+    - The app wrote no log lines for about 23 s after the screen went off, including no heartbeats.
+    - Then: `ERROR RELAY_CONNECTION cause[0]=java.net.SocketException at=SocketInputStream.socketRead0`, `RELAY_TRANSPORT_RESET class=SocketException`, and a reconnect 2 s later.
+    - Chunk 0 (5 MiB) was fully received and forwarding began. Heartbeats stopped again after 14:12:59, and the browser got 502, which matches the relay's `NODE_DISCONNECTED` path in `unregisterAgent`.
+    - During the silence: `isFrozen=false`, Doze inactive, `mWakefulness=Asleep`, system-wide `Wake Locks: size=0`, and no heartbeat for more than 84 s.
+- **Interpretation (root-cause candidate, not yet verified by a fix):**
+  - With the screen off, the host node holds no partial wake lock. `ServerService`/`RelayTunnelClient` acquire none; only the WebRTC/P2P paths do. The CPU therefore suspends, and the tunnel's heartbeats, pongs and frame loop stop.
+  - The connection is dropped. On wake, the read fails with `SocketException` and in-flight relay requests return 502.
+  - This matches check 1, where a frame-loop stall of 20 s or more dropped the tunnel with `SocketException`.
+  - The 2026-11-03 failure is consistent with this but cannot be confirmed, because its screen state was not recorded.
+- **Not run:** check 4 (local relay). Render passed with the screen on, so the comparison was not needed to classify this failure.
+- **Status:** DEFERRED_TESTS. The upload reset is not fixed; re-test after a wake-lock fix with the screen off.
+
+### 2026-12-07 (later) — Fix verified on device: wake lock + background-activity exemption (S08)
+- **Change (uncommitted):**
+  - `NodeWakeLock.kt` adds a partial wake lock with a 10 min timeout, refreshed every 15 s. It is held while charging and the tunnel is up or reconnecting, and on battery only while node work is in flight plus a 30 s grace period. Node work means local HTTP calls (app-level intercept) and relay upload streams; work tokens expire after 30 min.
+  - `BackgroundAccessCardV2` shows a Home card while the node runs and the app is not exempt from battery optimization. It opens `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`; no new manifest permission.
+  - Typed error screens: web console `uploadErrors.ts`, extended `classifyRequestFailure` and `ErrorStateV2`; native `AndroidErrorCatalog`, `RelayIssueCardV2`, and the error card now shows kind and guidance.
+- **Wake lock alone: FAIL.** Same vivo V2544 / Android 16 phone, charging over USB, screen off.
+  - The vendor background manager froze the app within seconds of screen-off, even with its foreground service running.
+  - `dumpsys power` showed `NodeHostWakeLock DISABLED … mIsFrozen`, while AOSP `isFrozen=false`. There were no heartbeats for more than 70 s, then `RELAY_TRANSPORT_RESET class=SocketException`.
+  - The 409 seen in this run was a re-upload of an already completed file, not part of the failure.
+- **With the battery-optimization exemption** (first via adb for diagnosis, then removed and set by the owner through the new card):
+  - Screen off for 70 s idle: heartbeats every 5 s, lock `ACQ … LONG`.
+  - **7 MiB upload through Render with the screen off: PASS.** Both chunks were received and saved, with 0 tunnel resets, a max heartbeat gap of 5.0 s, `NODE_WAKE_LOCK held reason=charging backgroundExempt=true`, and `mWakefulness=Asleep`.
+- **Simulated battery** (`dumpsys battery unplug`, still on the USB cable, then reset):
+  - The first build churned the lock about every 2 s under console polling. The 30 s grace period fixed that: no churn on re-run.
+  - The lock was released while idle, and heartbeats continued for 75 s.
+  - This is not a true unplugged test; USB can prevent deep sleep.
+- **Not yet verified:**
+  - A real unplugged screen-off run.
+  - Other OEMs.
+  - The new web-console error screens over Render, which needs a deploy.
+  - Check 4 (local relay).
+- **Evidence:** `session/20261205_161848/device-20261207/fix*-charging-screenoff.*`, redacted.
+- **Status:** the fix is verified on one device while charging. Keep the item open for an unplugged run and a second device.
+
+- **Status:** DEFERRED_TESTS; not run.
+
 ## 2026-11-03 — live tester feedback repair retest remains open
 
 - Consolidated execution instructions for the next ADB-capable agent are in [`ADB_DEVICE_EXECUTION_RUNBOOK.md`](ADB_DEVICE_EXECUTION_RUNBOOK.md). It binds the current artifact hashes to direct instrumentation commands, critical repair scenarios, the PR-01–PR-72 matrix, evidence rules and cleanup.

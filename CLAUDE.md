@@ -1,10 +1,107 @@
-# Production work: required entry point
+# CLAUDE.md
 
-Read [AGENTS.md](AGENTS.md), [docs/PRODUCTION_REPAIR_PLAN.md](docs/PRODUCTION_REPAIR_PLAN.md), and [docs/production/PROGRESS.md](docs/production/PROGRESS.md) before making changes. Follow the linked session handoff. The one-month target is withdrawn; complete and verify the current step before starting another. Update the tracker and handoff after meaningful work.
+Guidance for Claude Code in this repository.
 
-## Known Limitations (audit baseline; reverify after repairs)
+## What this is
+A self-hosted personal-cloud app. An Android phone runs a storage node: a foreground
+service with an embedded Ktor server over SAF storage. Browsers reach it through a public
+relay (Render) over an outbound WebSocket tunnel. A React web console is served by both
+the relay and the APK. Release target: a signed Play AAB plus a signed test APK.
 
-- Relay fallback contains both streaming and Base64-buffered paths. Streaming has known ordering/memory defects; no blanket 50 MB enforcement was established by the audit. See the production register.
-- Filenames with spaces sanitized to underscores
-- Render cold starts: 10-30s delay after idle sleep
-- WebRTC/TURN transport code exists, but the audited current console does not initialize its WebRTC hook. Managed TURN configuration and end-to-end behavior remain production repair items.
+## Read first (production process)
+1. [AGENTS.md](AGENTS.md): the handoff protocol and the user's standing direction.
+2. [docs/PRODUCTION_REPAIR_PLAN.md](docs/PRODUCTION_REPAIR_PLAN.md): step table and acceptance criteria.
+3. [docs/production/PROGRESS.md](docs/production/PROGRESS.md): the active step, evidence, and session pointer.
+4. The matching `docs/production/S*_*.md` contract before changing that area.
+
+Rules:
+- Only one ACTIVE/BLOCKED step at a time. A step is DONE only with recorded evidence for
+  every acceptance criterion.
+- Device-only tests go in [docs/production/DEVICE_TEST_LEDGER.md](docs/production/DEVICE_TEST_LEDGER.md)
+  as DEFERRED_TESTS, never DONE.
+- Session notes go in `session/<YYYYMMDD_HHMMSS>/` (local time).
+- The working tree often holds intentional uncommitted handoff work. Preserve it.
+- Source code and verified evidence decide behavior. README, design docs and
+  `.github/copilot-instructions.md` may be stale.
+
+## Architecture map
+Root Gradle includes only `:app` and `:relay`.
+
+| Path | What |
+|---|---|
+| `app/` | Android host node, Kotlin/Compose, package `com.pratham.cloudstorage` |
+| `app/.../ServerService.kt` | Foreground service; embedded Ktor server; node lifecycle |
+| `app/.../Node*Routes.kt`, `VaultMetadataRoutes.kt` | HTTP routes for auth, shares, offline, verified upload, vault |
+| `app/.../NodeAuthorization.kt`, `VaultRole` | Authorization and role gates for every route |
+| `app/.../Saf*Storage.kt`, `AuthorizedStorageOperations.kt` | All file I/O via SAF/DocumentFile |
+| `app/.../RelayTunnelClient.kt` | Outbound WebSocket tunnel to the relay |
+| `app/.../WebRTCPeer.kt`, `P2PClientService.kt` | Optional direct transport |
+| `app/.../SyncManager.kt` | WorkManager sync |
+| `app/.../ui_v2/`, `Native*Screen.kt` | Native Compose UI |
+| `relay/.../RelayServer.kt` | Registration, signaling, TURN creds, proxying, static console |
+| `relay/.../RelayOperations.kt` | Env-driven limits and config |
+| `ui/src/mainV2.tsx` → `AppV2.tsx` → `src/app-v2/` | Active web console (hash routing) |
+| `ui/src/app/lib/` | Shared: `p2p/`, `upload/`, `offline/`, `crypto.ts` |
+| `android/`, `ios/`, `src-tauri/`, `src/`, design folders | Legacy or separate shells. Not built |
+
+Request path: browser → relay → tunnel → `ServerService` → `Node*Routes` →
+`NodeAuthorization` → `Saf*Storage`.
+
+## Commands
+CI uses JDK 17. Use the Node version from `.github/workflows`.
+
+```bash
+npm run check:install     # npm ci at root and in ui/
+npm run check:ui          # typecheck, typecheck:s19, build:embedded
+npm run check:browser     # Playwright relay-auth suite, 1 worker
+npm run check:gradle      # app unit tests, androidTest compile, APK + AAB, lint, relay test/build
+npm run check:artifacts   # embedded asset parity, APK freshness, 16 KB alignment
+PLAYWRIGHT_CHANNEL=chrome npm test   # full gate (check:ci)
+```
+
+Single tests:
+```bash
+./gradlew :app:testDebugUnitTest --tests "com.pratham.cloudstorage.NodeAuthRoutesTest"
+./gradlew :relay:test --tests "com.pratham.cloudstorage.relay.RelayStreamingTest"
+PLAYWRIGHT_CHANNEL=chrome npm --prefix ui run test:relay-auth -- upload-correctness.spec.ts
+./gradlew :app:connectedAndroidTest   # needs a device; see docs/production/ADB_DEVICE_EXECUTION_RUNBOOK.md
+```
+
+UI notes:
+- Dev server: `npm run dev` in `ui/`. `npm run build` does **not** typecheck. Run `npm run typecheck` and `npm run typecheck:s19`.
+- After any UI change, run `npm run build:embedded`. It updates both
+  `app/src/main/assets/web/` and `relay/src/main/resources/static/`, and refuses to run if
+  either folder holds unfamiliar files. Commit both hashed `index-*.js` copies. Do not use the older root `build:ui` script.
+- If `check:artifacts` rejects a stale test APK, run
+  `./gradlew --no-daemon --console=plain --rerun-tasks :app:assembleDebugAndroidTest`.
+- Browser tests in `ui/tests/relay-auth/` run against fixture pages on the Vite dev server
+  (port 4175), not a live node.
+
+## Danger zones: ask before touching
+- **Signing and release config.** This covers `signingConfigs` in `app/build.gradle.kts`,
+  `REQUIRE_RELEASE_SIGNING`, keystores and `local.properties`. Never create, commit, or
+  print a keystore or its passwords.
+- **Live infrastructure.** This covers `render.yaml`, both Dockerfiles, Render deploys and
+  TURN secrets. Do not deploy, push, or change env limits without approval.
+- **Manifest permissions, FGS types, and `BootReceiver`.** These are Play-policy sensitive.
+  dataSync FGS cannot start from boot on Android 15+.
+- **Crypto and auth.** This covers `ui/src/app/lib/crypto.ts`, `PublicShareAccess`,
+  `NodeAuthorization`, and `VaultRole`. Never weaken KDF parameters or salts, add default
+  credentials, or widen role checks.
+- **Tunnel/proxy streaming.** Never buffer whole file bodies into Base64 JSON envelopes.
+  Large bodies must use the streaming path.
+- **SAF storage layer.** Do not bypass it with raw `File` paths.
+- **`app/google-services.json`.** It is tracked but unused. Ask before using or removing it.
+- **Legacy shells and design folders.** Investigate first. Do not delete.
+- **`relay/relay-data/`.** This is runtime data. Never commit it.
+- **Git.** Do not commit, push, or tag unless the task authorizes it.
+
+## Known limitations (reverify after repairs)
+- The relay's Base64 fallback is capped by `RELAY_MAX_BUFFERED_REQUEST_BYTES`.
+  `render.yaml` sets it to 1 MiB.
+- On the Render free plan with `RELAY_DATA_DIR=/tmp`, relay state is lost on restart.
+  Cold starts take 10–30 s.
+- TURN is optional (`RELAY_REQUIRE_TURN=false`). The current console does not
+  initialize its WebRTC hook, and the WebRTC path is not production-verified.
+- Filenames with spaces are sanitized to underscores.
+- No crash reporting is integrated yet.

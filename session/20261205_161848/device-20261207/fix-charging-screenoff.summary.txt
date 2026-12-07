@@ -1,0 +1,14 @@
+label: fix-charging-screenoff
+kept_lines: 186
+agent_connected: 1
+relay_transport_resets: 0
+websocket_close: 
+timeout_markers: 0
+oom_or_kill: 0
+gc_max_pause_ms: 2.3 gc_max_total_ms: 241.7 blocking_gc_waits: 0
+max_heartbeat_gap_s: 5.1
+max_app_log_silence_s: 3.0
+silence_before_first_reset_s: None
+suggested_class: no tunnel drop seen
+first_reset_lines:
+connection_error_frames:

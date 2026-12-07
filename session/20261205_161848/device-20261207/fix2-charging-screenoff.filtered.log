@@ -1,0 +1,442 @@
+12-07 14:42:21.030 31068 31184 D ProfileInstaller: Installing profile for com.pratham.cloudstorage
+12-07 14:44:23.331 31068 31105 I HWUI    : [destroy] CanvasContext will be destroyed.
+12-07 14:44:23.338 31068 31090 I am.cloudstorage: Waiting for a blocking GC ProfileSaver
+12-07 14:44:23.600 31068 31074 I am.cloudstorage: Background concurrent copying GC freed 3317KB AllocSpace bytes, 7(204KB) LOS objects, 60% free, 3996KB/10140KB, paused 2.796ms,203us total 335.124ms
+12-07 14:44:23.617 31068 31090 I am.cloudstorage: WaitForGcToComplete blocked ProfileSaver on Background for 277.756ms
+12-07 14:44:27.804 31068 31068 D ViewRootImpl: AppSizeAfterRelayout, size: Point(720, 1570), rotation: ROTATION_0
+12-07 14:44:27.808 31068 31068 E am.cloudstorage: [perfctl] 31068 31068 FPSGO ver:7
+12-07 14:44:27.808 31068 31068 E am.cloudstorage: [perfctl] 1 1 1 0
+12-07 14:44:27.810 31068 31068 D BufferQueueConsumer: [](id:795c00000000,api:0,p:-1,c:31068) connect: controlledByApp=false
+12-07 14:44:27.813 31068 31068 D BLASTBufferQueue: [VRI[MainActivity,type=1]#0](f:0,a:0) constructor()
+12-07 14:44:27.814 31068 31068 D BLASTBufferQueue: [VRI[MainActivity,type=1]#0](f:0,a:0) update width=720 height=1570 format=-1 mTransformHint=0
+12-07 14:44:27.825 31068 31105 W BLASTBufferQueue: Unable to open /proc/vivo_rsc/frame_set_priority: Permission denied
+12-07 14:44:27.825 31068 31105 I BLASTBufferQueue: QoSAllocBuff Successful. Ret 0 
+12-07 14:44:28.130 31068 31105 I GrallocExtra: gralloc_extra_query:is_SW3D 0
+12-07 14:44:28.130 31068 31105 E MEMCWrapper: MEMC_POST_PROCESSING_ENABLE_PROPERTY false.
+12-07 14:44:28.130 31068 31105 D BLASTBufferQueue: [VRI[MainActivity,type=1]#0](f:0,a:1) acquireNextBufferLocked size=720x1570 mFrameNumber=1 applyTransaction=true mTimestamp=96285110391507(auto) mPendingTransactions.size=0 graphicBufferId=133436043952134 transform=0
+12-07 14:44:28.138 31068 31068 I Choreographer: Skipped 42 frames!  The application may be doing too much work on its main thread.
+12-07 14:44:28.587 31068 31068 I Choreographer: Skipped 51 frames!  The application may be doing too much work on its main thread.
+12-07 14:44:28.600 31068 31068 V ImeFocusController: onWindowFocus: com.android.internal.policy.DecorView{ae248aa V.E...... R....... 0,0-720,1570}[MainActivity] softInputMode=STATE_UNSPECIFIED|ADJUST_PAN
+12-07 14:44:28.606 31068 31068 I ImeTracker: com.pratham.cloudstorage:208c59cd: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-07 14:44:32.486 31068 31068 W binder:31068_3: type=1400 audit(0.0:3405968): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:32.998 31068 31068 W event-thread: type=1400 audit(0.0:3405970): avc:  denied  { read } for  name="u:object_r:vendor_feature_prop:s0" dev="tmpfs" ino=612 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:vendor_feature_prop:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:33.003 31068 31148 W libc    : Access denied finding property "ro.vendor.vivo.software.ai.llm.disable"
+12-07 14:44:33.062 31068 31068 W binder:31068_3: type=1400 audit(0.0:3405971): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:33.078 31068 31068 W binder:31068_3: type=1400 audit(0.0:3405972): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:33.094 31068 31068 W binder:31068_3: type=1400 audit(0.0:3405973): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:33.110 31068 31068 W binder:31068_3: type=1400 audit(0.0:3405974): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:33.130 31068 31068 W binder:31068_3: type=1400 audit(0.0:3405975): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:33.146 31068 31068 W binder:31068_3: type=1400 audit(0.0:3405976): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:34.094 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406033): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:34.110 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406034): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:34.126 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406035): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:34.146 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406036): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:34.162 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406037): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:35.286 31068 31068 W vivo.PerfThread: type=1400 audit(0.0:3406074): avc:  denied  { read } for  name="thermal" dev="sysfs" ino=15083 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:sysfs_thermal:s0 tclass=dir permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:35.330 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406075): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:35.346 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406076): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:35.362 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406077): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:35.378 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406078): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:36.294 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406110): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:36.310 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406111): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:36.326 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406112): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:36.346 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406113): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:36.358 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406114): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:37.494 31068 31068 W binder:31068_2: type=1400 audit(0.0:3406152): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:37.510 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406153): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:37.526 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406154): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:37.542 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406155): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:37.558 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406156): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:38.510 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406199): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:38.526 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406200): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:38.542 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406201): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:38.562 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406202): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:38.606 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406203): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:40.576 31068 31068 D VRI[MainActivity,type=1]: visibilityChanged oldVisibility=true newVisibility=false
+12-07 14:44:40.590 31068 31105 I HWUI    : [destroy] CanvasContext will be destroyed.
+12-07 14:44:40.598 31068 31068 D ViewRootImpl: AppSizeAfterRelayout, size: Point(720, 1570), rotation: ROTATION_0
+12-07 14:44:40.599 31068 31068 D BLASTBufferQueue: [VRI[MainActivity,type=1]#0](f:0,a:5) destructor()
+12-07 14:44:40.599 31068 31068 D BufferQueueConsumer: [VRI[MainActivity,type=1]#0(BLAST Consumer)0](id:795c00000000,api:0,p:-1,c:31068) disconnect
+12-07 14:44:40.659 31068 31105 I HWUI    : [setStopped] CanvasContext will be destroyed.
+12-07 14:44:56.689 31068 31068 D ViewRootImpl: Skipping stats log for color mode
+12-07 14:44:56.718 31068 31068 D ViewRootImpl: AppSizeAfterRelayout, size: Point(720, 1570), rotation: ROTATION_0
+12-07 14:44:56.719 31068 31068 D BufferQueueConsumer: [](id:795c00000001,api:0,p:-1,c:31068) connect: controlledByApp=false
+12-07 14:44:56.719 31068 31068 D BLASTBufferQueue: [VRI[MainActivity,type=1]#1](f:0,a:0) constructor()
+12-07 14:44:56.719 31068 31068 D BLASTBufferQueue: [VRI[MainActivity,type=1]#1](f:0,a:0) update width=720 height=1570 format=-1 mTransformHint=0
+12-07 14:44:56.721 31068 31105 W BLASTBufferQueue: Unable to open /proc/vivo_rsc/frame_set_priority: Permission denied
+12-07 14:44:56.721 31068 31105 I BLASTBufferQueue: QoSAllocBuff Successful. Ret 0 
+12-07 14:44:56.757 31068 31105 D BLASTBufferQueue: [VRI[MainActivity,type=1]#1](f:0,a:1) acquireNextBufferLocked size=720x1570 mFrameNumber=1 applyTransaction=true mTimestamp=96313737288740(auto) mPendingTransactions.size=0 graphicBufferId=133436043952141 transform=0
+12-07 14:44:56.793 31068 31068 V ImeFocusController: onWindowFocus: com.android.internal.policy.DecorView{ae248aa V.E...... R....... 0,0-720,1570 aid=0}[MainActivity] softInputMode=STATE_UNSPECIFIED|ADJUST_PAN
+12-07 14:44:56.797 31068 31068 I ImeTracker: com.pratham.cloudstorage:d417b3e7: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-07 14:44:58.470 31068 31068 W binder:31068_1: type=1400 audit(0.0:3406723): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:58.490 31068 31068 W binder:31068_1: type=1400 audit(0.0:3406724): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:58.506 31068 31068 W binder:31068_1: type=1400 audit(0.0:3406725): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:58.522 31068 31068 W binder:31068_1: type=1400 audit(0.0:3406726): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:58.538 31068 31068 W binder:31068_1: type=1400 audit(0.0:3406727): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:58.554 31068 31068 W binder:31068_1: type=1400 audit(0.0:3406728): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:58.574 31068 31068 W binder:31068_1: type=1400 audit(0.0:3406729): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:58.590 31068 31068 W binder:31068_1: type=1400 audit(0.0:3406730): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:59.542 31068 31068 W binder:31068_1: type=1400 audit(0.0:3406771): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:59.558 31068 31068 W binder:31068_1: type=1400 audit(0.0:3406772): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:59.574 31068 31068 W binder:31068_1: type=1400 audit(0.0:3406773): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:59.590 31068 31068 W binder:31068_1: type=1400 audit(0.0:3406774): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:59.610 31068 31068 W binder:31068_1: type=1400 audit(0.0:3406775): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:44:59.727 31068 31068 D RelayDebug: [2026-12-07T09:14:59.726551Z] #3 UI_NODE_TOGGLE requested=start
+12-07 14:44:59.742 31068 31068 D RelayDebug: [2026-12-07T09:14:59.741814Z] #4 UI_START_FOREGROUND_SERVICE
+12-07 14:44:59.804 31068 31068 D RelayDebug: [2026-12-07T09:14:59.804328Z] #5 SERVICE_COMMAND startId=1 command=start
+12-07 14:44:59.822 31068 31068 D RelayDebug: [2026-12-07T09:14:59.822844Z] #6 START_FOREGROUND_NODE
+12-07 14:44:59.831 31068 31068 D RelayDebug: [2026-12-07T09:14:59.831863Z] #7 FOREGROUND_NOTIFICATION_STARTED
+12-07 14:44:59.832 31068 31068 D RelayDebug: [2026-12-07T09:14:59.832446Z] #8 LOCAL_SERVER_START_REQUESTED port=8080
+12-07 14:44:59.837 31068 31133 D CompatChangeReporter: Compat change id reported: 312399441; UID 10299; state: ENABLED
+12-07 14:44:59.842 31068 31133 W System.err: SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+12-07 14:44:59.842 31068 31133 W System.err: SLF4J: Defaulting to no-operation (NOP) logger implementation
+12-07 14:44:59.842 31068 31133 W System.err: SLF4J: See <url> for further details.
+12-07 14:44:59.964 31068 31133 I am.cloudstorage: hiddenapi: Accessing hidden method Lsun/misc/VM;->maxDirectMemory()J (runtime_flags=0, domain=core-platform, api=unsupported) from Lio/netty/util/internal/PlatformDependent; (domain=app, TargetSdkVersion=35) using reflection: allowed
+12-07 14:44:59.965 31068 31133 I PlatformDependent: Your platform does not provide complete low-level API for accessing direct buffers reliably. Unless explicitly requested, heap buffer will always be preferred to avoid potential system instability.
+12-07 14:44:59.966 31068 31133 E am.cloudstorage: No implementation found for int io.netty.channel.kqueue.Native.sizeofKEvent() (tried Java_io_netty_channel_kqueue_Native_sizeofKEvent and Java_io_netty_channel_kqueue_Native_sizeofKEvent__) - is the library loaded, e.g. System.loadLibrary?
+12-07 14:44:59.969 31068 31133 E am.cloudstorage: No implementation found for int io.netty.channel.epoll.Native.offsetofEpollData() (tried Java_io_netty_channel_epoll_Native_offsetofEpollData and Java_io_netty_channel_epoll_Native_offsetofEpollData__) - is the library loaded, e.g. System.loadLibrary?
+12-07 14:44:59.976 31068 31133 D nativeloader: Load libnetty_transport_native_epoll_aarch_64.so using class loader ns clns-9 (caller=<path> dlopen failed: library "libnetty_transport_native_epoll_aarch_64.so" not found
+12-07 14:44:59.977 31068 31133 D nativeloader: Load libnetty_transport_native_epoll_aarch_64.so using class loader ns clns-9 (caller=<path> dlopen failed: library "libnetty_transport_native_epoll_aarch_64.so" not found
+12-07 14:44:59.978 31068 31133 D nativeloader: Load libnetty_transport_native_epoll.so using class loader ns clns-9 (caller=<path> dlopen failed: library "libnetty_transport_native_epoll.so" not found
+12-07 14:44:59.979 31068 31133 D nativeloader: Load libnetty_transport_native_epoll.so using class loader ns clns-9 (caller=<path> dlopen failed: library "libnetty_transport_native_epoll.so" not found
+12-07 14:44:59.989 31068 31133 I am.cloudstorage: hiddenapi: Accessing hidden field Lsun/nio/ch/SelectorImpl;->selectedKeys:Ljava/util/Set; (runtime_flags=0, domain=core-platform, api=unsupported) from Lio/netty/channel/nio/NioEventLoop$4; (domain=app, TargetSdkVersion=35) using reflection: allowed
+12-07 14:44:59.989 31068 31133 I am.cloudstorage: hiddenapi: Accessing hidden field Lsun/nio/ch/SelectorImpl;->publicSelectedKeys:Ljava/util/Set; (runtime_flags=0, domain=core-platform, api=unsupported) from Lio/netty/channel/nio/NioEventLoop$4; (domain=app, TargetSdkVersion=35) using reflection: allowed
+12-07 14:45:00.012 31068 31133 W MacAddressUtil: Failed to find a usable hardware address from the network interfaces; using random bytes: 53:ea:91:df:14:fd:4e:ed
+12-07 14:45:00.032 31068 31133 D RelayDebug: [2026-12-07T09:15:00.032786Z] #9 LOCAL_SERVER_STARTED port=8080
+12-07 14:45:00.044 31068 31133 D RelayDebug: [2026-12-07T09:15:00.044573Z] #10 START_RELAY_TUNNEL
+12-07 14:45:00.065 31068 31133 D RelayDebug: [2026-12-07T09:15:00.065210Z] #11 RELAY_CLIENT_START
+12-07 14:45:00.076 31068 31135 D RelayDebug: [2026-12-07T09:15:00.076071Z] #12 TUNNEL_STATUS Connecting
+12-07 14:45:00.082 31068 31134 D RelayDebug: [2026-12-07T09:15:00.081851Z] #13 NODE_WAKE_LOCK held reason=charging backgroundExempt=true
+12-07 14:45:00.099 31068 31135 D RelayDebug: RELAY_CONNECT_ATTEMPT #1
+12-07 14:45:00.100 31068 31135 D RelayDebug: [2026-12-07T09:15:00.100290Z] #14 RELAY_CONNECT_ATTEMPT #1 origin=<url>
+12-07 14:45:00.100 31068 31135 D RelayDebug: [2026-12-07T09:15:00.100688Z] #15 HEALTH_CHECK_START timeoutMs=30000
+12-07 14:45:00.135 31068 31135 D RelayDebug: [2026-12-07T09:15:00.135033Z] #16 NET call=1 op=health elapsedMs=0 CALL_START 
+12-07 14:45:00.144 31068 31857 D RelayDebug: [2026-12-07T09:15:00.144795Z] #17 NET call=1 op=health elapsedMs=10 DNS_START 
+12-07 14:45:00.404 31068 31857 D RelayDebug: [2026-12-07T09:15:00.404548Z] #18 NET call=1 op=health elapsedMs=270 DNS_END count=4
+12-07 14:45:00.407 31068 31857 D RelayDebug: [2026-12-07T09:15:00.407134Z] #19 NET call=1 op=health elapsedMs=272 CONNECT_START proxy=DIRECT
+12-07 14:45:00.437 31068 31857 D RelayDebug: [2026-12-07T09:15:00.437125Z] #20 NET call=1 op=health elapsedMs=302 TLS_START 
+12-07 14:45:00.550 31068 31857 D RelayDebug: [2026-12-07T09:15:00.549878Z] #21 NET call=1 op=health elapsedMs=415 TLS_END version=TLSv1.3 cipher=TLS_AES_128_GCM_SHA256
+12-07 14:45:00.554 31068 31068 W binder:31068_4: type=1400 audit(0.0:3406831): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:00.559 31068 31857 D RelayDebug: [2026-12-07T09:15:00.559390Z] #22 NET call=1 op=health elapsedMs=424 CONNECT_END protocol=h2
+12-07 14:45:00.570 31068 31068 W binder:31068_4: type=1400 audit(0.0:3406832): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:00.590 31068 31068 W binder:31068_4: type=1400 audit(0.0:3406833): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:00.606 31068 31068 W binder:31068_4: type=1400 audit(0.0:3406834): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:00.622 31068 31068 W binder:31068_4: type=1400 audit(0.0:3406835): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:00.756 31068 31857 D RelayDebug: [2026-12-07T09:15:00.756317Z] #23 NET call=1 op=health elapsedMs=621 HTTP_RESPONSE status=200
+12-07 14:45:00.770 31068 31852 D RelayDebug: [2026-12-07T09:15:00.770405Z] #24 NET call=1 op=health elapsedMs=635 CALL_END 
+12-07 14:45:00.774 31068 31135 I RelayTunnelClient: HEALTH_CHECK_SUCCESS url=<url> status=200 latency=674ms
+12-07 14:45:00.775 31068 31135 D RelayDebug: [2026-12-07T09:15:00.775255Z] #25 HEALTH_CHECK_SUCCESS url=<url> status=200 latency=674ms
+12-07 14:45:00.775 31068 31135 I RelayTunnelClient: RELAY_DNS_OK host=<relay-host> addresses=[<ip6>/Inet6Address, <ip6>/Inet6Address, <ip>/Inet4Address, <ip>/Inet4Address]
+12-07 14:45:00.776 31068 31135 D RelayDebug: [2026-12-07T09:15:00.776284Z] #26 RELAY_DNS_OK host=<relay-host> count=4
+12-07 14:45:00.776 31068 31135 D RelayDebug: [2026-12-07T09:15:00.776675Z] #27 RELAY_DNS_ADDRESS: <ip6>/Inet6Address
+12-07 14:45:00.777 31068 31135 D RelayDebug: [2026-12-07T09:15:00.777039Z] #28 RELAY_DNS_ADDRESS: <ip6>/Inet6Address
+12-07 14:45:00.777 31068 31135 D RelayDebug: [2026-12-07T09:15:00.777371Z] #29 RELAY_DNS_ADDRESS: <ip>/Inet4Address
+12-07 14:45:00.777 31068 31135 D RelayDebug: [2026-12-07T09:15:00.777670Z] #30 RELAY_DNS_ADDRESS: <ip>/Inet4Address
+12-07 14:45:00.778 31068 31135 D RelayDebug: [2026-12-07T09:15:00.778142Z] #31 WEBSOCKET_UPGRADE_START route=agent-connect
+12-07 14:45:01.367 31068 31853 D RelayDebug: RELAY_CONNECT_SUCCESS
+12-07 14:45:01.367 31068 31853 D RelayDebug: [2026-12-07T09:15:01.367524Z] #32 WEBSOCKET_OPEN awaiting_agent_challenge
+12-07 14:45:01.368 31068 31853 D RelayDebug: [2026-12-07T09:15:01.368041Z] #33 PEER_MANAGER_INIT_START
+12-07 14:45:01.374 31068 31853 I org.webrtc.Logging: NativeLibrary: Loading native library: jingle_peerconnection_so
+12-07 14:45:01.374 31068 31853 I org.webrtc.Logging: NativeLibrary: Loading library: jingle_peerconnection_so
+12-07 14:45:01.376 31068 31853 D nativeloader: Load <path> using class loader ns clns-9 (caller=<path> ok
+12-07 14:45:01.377 31068 31853 I org.webrtc.Logging: PeerConnectionFactory: PeerConnectionFactory was initialized without an injected Loggable. Any existing Loggable will be deleted.
+12-07 14:45:01.377 31068 31853 I WebRTCPeer: WebRTC global native library initialized
+12-07 14:45:01.379 31068 31853 D AudioSystem: onNewServiceWithAdapter: media.audio_flinger service obtained 0xb400007137f62af0
+12-07 14:45:01.380 31068 31853 D AudioSystem: getService: checking for service media.audio_flinger: 0xb400007217f51d40
+12-07 14:45:01.381 31068 31853 I AudioEffect: queryNumberEffects(): *numEffects = 28, ret = 0
+12-07 14:45:01.387 31068 31853 I org.webrtc.Logging: WebRtcAudioManagerExternal: Sample rate is set to 48000 Hz
+12-07 14:45:01.387 31068 31853 I org.webrtc.Logging: WebRtcAudioManagerExternal: Sample rate is set to 48000 Hz
+12-07 14:45:01.387 31068 31853 I org.webrtc.Logging: JavaAudioDeviceModule: createAudioDeviceModule
+12-07 14:45:01.387 31068 31853 I org.webrtc.Logging: JavaAudioDeviceModule: HW NS will be used.
+12-07 14:45:01.387 31068 31853 I org.webrtc.Logging: JavaAudioDeviceModule: HW AEC will be used.
+12-07 14:45:01.388 31068 31853 I org.webrtc.Logging: WebRtcAudioEffectsExternal: ctor@[name=DefaultDispatcher-worker-6, id=194]
+12-07 14:45:01.388 31068 31853 I org.webrtc.Logging: WebRtcAudioRecordExternal: ctor@[name=DefaultDispatcher-worker-6, id=194]
+12-07 14:45:01.389 31068 31853 I org.webrtc.Logging: WebRtcAudioTrackExternal: ctor@[name=DefaultDispatcher-worker-6, id=194]
+12-07 14:45:01.392 31068 31873 I org.webrtc.Logging: WebRtcAudioRecordExternal: enableBuiltInAEC(true)
+12-07 14:45:01.392 31068 31873 I org.webrtc.Logging: WebRtcAudioEffectsExternal: setAEC(true)
+12-07 14:45:01.392 31068 31873 I org.webrtc.Logging: WebRtcAudioRecordExternal: enableBuiltInNS(true)
+12-07 14:45:01.392 31068 31873 I org.webrtc.Logging: WebRtcAudioEffectsExternal: setNS(true)
+12-07 14:45:01.392 31068 31853 I WebRTCPeer: WebRTC PeerConnectionFactory instantiated
+12-07 14:45:01.392 31068 31873 I org.webrtc.Logging: PeerConnectionFactory: onWorkerThreadReady
+12-07 14:45:01.392 31068 31874 I org.webrtc.Logging: PeerConnectionFactory: onSignalingThreadReady
+12-07 14:45:01.393 31068 31853 D RelayDebug: [2026-12-07T09:15:01.392965Z] #34 PEER_MANAGER_INIT_DONE
+12-07 14:45:01.393 31068 31872 I org.webrtc.Logging: PeerConnectionFactory: onNetworkThreadReady
+12-07 14:45:01.401 31068 31853 D RelayDebug: [2026-12-07T09:15:01.401117Z] #35 WEBSOCKET_FIRST_FRAME text type=agent_challenge bytes=270 elapsedMs=34
+12-07 14:45:01.401 31068 31853 D RelayDebug: [2026-12-07T09:15:01.401537Z] #36 AGENT_CHALLENGE_RECEIVED
+12-07 14:45:01.421 31068 31853 D RelayDebug: [2026-12-07T09:15:01.421342Z] #37 AGENT_CHALLENGE_SIGNED
+12-07 14:45:01.427 31068 31853 D RelayDebug: [2026-12-07T09:15:01.427744Z] #38 AGENT_AUTH_SENT awaiting_connected
+12-07 14:45:01.566 31068 31855 D RelayDebug: [2026-12-07T09:15:01.566665Z] #39 TUNNEL_STATUS Connected
+12-07 14:45:01.570 31068 31855 D RelayDebug: [2026-12-07T09:15:01.570298Z] #40 AGENT_CONNECTED authenticated=true
+12-07 14:45:01.571 31068 31855 I WebRTCPeer: Updated ICE servers from Relay: 3 servers
+12-07 14:45:01.570 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406896): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:01.586 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406897): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:01.606 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406898): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:01.622 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406899): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:01.638 31068 31068 W binder:31068_3: type=1400 audit(0.0:3406900): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:02.586 31068 31068 W binder:31068_6: type=1400 audit(0.0:3406959): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:02.606 31068 31068 W binder:31068_6: type=1400 audit(0.0:3406960): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:02.622 31068 31068 W binder:31068_6: type=1400 audit(0.0:3406961): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:02.638 31068 31068 W binder:31068_6: type=1400 audit(0.0:3406962): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:02.654 31068 31068 W binder:31068_6: type=1400 audit(0.0:3406963): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:03.606 31068 31068 W binder:31068_7: type=1400 audit(0.0:3407020): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:03.622 31068 31068 W binder:31068_7: type=1400 audit(0.0:3407022): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:03.638 31068 31068 W binder:31068_7: type=1400 audit(0.0:3407023): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:03.654 31068 31068 W binder:31068_7: type=1400 audit(0.0:3407024): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:04.618 31068 31068 W binder:31068_6: type=1400 audit(0.0:3407082): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:04.634 31068 31068 W binder:31068_6: type=1400 audit(0.0:3407083): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:04.654 31068 31068 W binder:31068_6: type=1400 audit(0.0:3407084): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:04.670 31068 31068 W binder:31068_6: type=1400 audit(0.0:3407085): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:04.686 31068 31068 W binder:31068_6: type=1400 audit(0.0:3407086): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:05.634 31068 31068 W binder:31068_9: type=1400 audit(0.0:3407143): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:05.654 31068 31068 W binder:31068_9: type=1400 audit(0.0:3407144): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:05.670 31068 31068 W binder:31068_9: type=1400 audit(0.0:3407145): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:05.686 31068 31068 W binder:31068_9: type=1400 audit(0.0:3407146): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:05.702 31068 31068 W binder:31068_9: type=1400 audit(0.0:3407147): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:05.750 31068 31073 I am.cloudstorage: Compiler allocated 5484KB to compile void com.pratham.cloudstorage.ui_v2.screens.HomeScreenV2Kt.HomeScreenV2(boolean, boolean, java.lang.String, java.lang.String, android.net.Uri, java.lang.String, java.lang.String, java.lang.String, java.util.List, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function2, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, androidx.compose.ui.Modifier, androidx.compose.runtime.Composer, int, int, int)
+12-07 14:45:06.598 31068 31854 D RelayDebug: [2026-12-07T09:15:06.598261Z] #41 HEARTBEAT_SENT
+12-07 14:45:06.650 31068 31068 W binder:31068_8: type=1400 audit(0.0:3407205): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:06.666 31068 31068 W binder:31068_8: type=1400 audit(0.0:3407206): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:06.686 31068 31068 W binder:31068_8: type=1400 audit(0.0:3407207): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:06.702 31068 31068 W binder:31068_8: type=1400 audit(0.0:3407208): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:06.718 31068 31068 W binder:31068_8: type=1400 audit(0.0:3407209): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:07.666 31068 31068 W binder:31068_A: type=1400 audit(0.0:3407267): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:07.686 31068 31068 W binder:31068_A: type=1400 audit(0.0:3407268): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:07.702 31068 31068 W binder:31068_A: type=1400 audit(0.0:3407269): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:07.718 31068 31068 W binder:31068_A: type=1400 audit(0.0:3407270): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:07.734 31068 31068 W binder:31068_A: type=1400 audit(0.0:3407271): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:08.682 31068 31068 W binder:31068_7: type=1400 audit(0.0:3407329): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:08.702 31068 31068 W binder:31068_7: type=1400 audit(0.0:3407330): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:08.718 31068 31068 W binder:31068_7: type=1400 audit(0.0:3407331): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:08.734 31068 31068 W binder:31068_7: type=1400 audit(0.0:3407332): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:08.750 31068 31068 W binder:31068_7: type=1400 audit(0.0:3407333): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:09.702 31068 31068 W binder:31068_3: type=1400 audit(0.0:3407391): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:09.714 31068 31068 W binder:31068_3: type=1400 audit(0.0:3407392): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:09.734 31068 31068 W binder:31068_3: type=1400 audit(0.0:3407393): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:09.750 31068 31068 W binder:31068_3: type=1400 audit(0.0:3407394): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:09.770 31068 31068 W binder:31068_3: type=1400 audit(0.0:3407395): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:10.714 31068 31068 W binder:31068_3: type=1400 audit(0.0:3407452): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:10.734 31068 31068 W binder:31068_3: type=1400 audit(0.0:3407453): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:10.750 31068 31068 W binder:31068_3: type=1400 audit(0.0:3407454): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:10.766 31068 31068 W binder:31068_3: type=1400 audit(0.0:3407455): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:10.782 31068 31068 W binder:31068_3: type=1400 audit(0.0:3407456): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:11.610 31068 31854 D RelayDebug: [2026-12-07T09:15:11.609893Z] #42 HEARTBEAT_SENT
+12-07 14:45:11.718 31068 31068 W binder:31068_9: type=1400 audit(0.0:3407512): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:11.734 31068 31068 W binder:31068_9: type=1400 audit(0.0:3407513): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:11.746 31068 31068 W binder:31068_9: type=1400 audit(0.0:3407514): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:11.766 31068 31068 W binder:31068_9: type=1400 audit(0.0:3407515): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:11.782 31068 31068 W binder:31068_9: type=1400 audit(0.0:3407516): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:12.730 31068 31068 W binder:31068_9: type=1400 audit(0.0:3407574): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:12.750 31068 31068 W binder:31068_9: type=1400 audit(0.0:3407575): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:12.766 31068 31068 W binder:31068_9: type=1400 audit(0.0:3407576): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:12.782 31068 31068 W binder:31068_9: type=1400 audit(0.0:3407577): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:12.798 31068 31068 W binder:31068_9: type=1400 audit(0.0:3407578): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:13.746 31068 31068 W binder:31068_7: type=1400 audit(0.0:3407636): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:13.762 31068 31068 W binder:31068_7: type=1400 audit(0.0:3407637): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:13.778 31068 31068 W binder:31068_7: type=1400 audit(0.0:3407638): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:13.798 31068 31068 W binder:31068_7: type=1400 audit(0.0:3407639): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:13.814 31068 31068 W binder:31068_7: type=1400 audit(0.0:3407640): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:14.762 31068 31068 W binder:31068_B: type=1400 audit(0.0:3407697): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:14.782 31068 31068 W binder:31068_B: type=1400 audit(0.0:3407698): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:14.798 31068 31068 W binder:31068_B: type=1400 audit(0.0:3407699): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:14.814 31068 31068 W binder:31068_B: type=1400 audit(0.0:3407700): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:14.830 31068 31068 W binder:31068_B: type=1400 audit(0.0:3407701): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:15.778 31068 31068 W binder:31068_1: type=1400 audit(0.0:3407759): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:15.794 31068 31068 W binder:31068_1: type=1400 audit(0.0:3407760): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:15.814 31068 31068 W binder:31068_1: type=1400 audit(0.0:3407761): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:15.830 31068 31068 W binder:31068_1: type=1400 audit(0.0:3407762): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:15.846 31068 31068 W binder:31068_1: type=1400 audit(0.0:3407763): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:16.621 31068 31133 D RelayDebug: [2026-12-07T09:15:16.620910Z] #43 HEARTBEAT_SENT
+12-07 14:45:16.782 31068 31068 W binder:31068_4: type=1400 audit(0.0:3407842): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:16.790 31068 31068 W binder:31068_4: type=1400 audit(0.0:3407843): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:16.798 31068 31068 W binder:31068_4: type=1400 audit(0.0:3407844): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:16.806 31068 31068 W binder:31068_4: type=1400 audit(0.0:3407845): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:16.814 31068 31068 W binder:31068_4: type=1400 audit(0.0:3407846): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:17.308 31068 31068 D VRI[MainActivity,type=1]: visibilityChanged oldVisibility=true newVisibility=false
+12-07 14:45:17.315 31068 31105 I HWUI    : [destroy] CanvasContext will be destroyed.
+12-07 14:45:17.327 31068 31068 D ViewRootImpl: AppSizeAfterRelayout, size: Point(720, 1570), rotation: ROTATION_0
+12-07 14:45:17.334 31068 31079 D BLASTBufferQueue: [VRI[MainActivity,type=1]#1](f:0,a:4) destructor()
+12-07 14:45:17.334 31068 31079 D BufferQueueConsumer: [VRI[MainActivity,type=1]#1(BLAST Consumer)1](id:795c00000001,api:0,p:-1,c:31068) disconnect
+12-07 14:45:17.352 31068 31105 I HWUI    : [setStopped] CanvasContext will be destroyed.
+12-07 14:45:18.355 31068 31074 I am.cloudstorage: Background concurrent copying GC freed 5157KB AllocSpace bytes, 0(0B) LOS objects, 49% free, 12MB/25MB, paused 122us,83us total 159.565ms
+12-07 14:45:19.338 31068 31068 D ViewRootImpl: Skipping stats log for color mode
+12-07 14:45:19.456 31068 31068 D ViewRootImpl: AppSizeAfterRelayout, size: Point(720, 1570), rotation: ROTATION_0
+12-07 14:45:19.457 31068 31068 D BufferQueueConsumer: [](id:795c00000002,api:0,p:-1,c:31068) connect: controlledByApp=false
+12-07 14:45:19.457 31068 31068 D BLASTBufferQueue: [VRI[MainActivity,type=1]#2](f:0,a:0) constructor()
+12-07 14:45:19.457 31068 31068 D BLASTBufferQueue: [VRI[MainActivity,type=1]#2](f:0,a:0) update width=720 height=1570 format=-1 mTransformHint=0
+12-07 14:45:19.459 31068 31105 W BLASTBufferQueue: Unable to open /proc/vivo_rsc/frame_set_priority: Permission denied
+12-07 14:45:19.459 31068 31105 I BLASTBufferQueue: QoSAllocBuff Successful. Ret 0 
+12-07 14:45:19.505 31068 31105 D BLASTBufferQueue: [VRI[MainActivity,type=1]#2](f:0,a:1) acquireNextBufferLocked size=720x1570 mFrameNumber=1 applyTransaction=true mTimestamp=96336484485741(auto) mPendingTransactions.size=0 graphicBufferId=133436043952148 transform=0
+12-07 14:45:19.606 31068 31068 V ImeFocusController: onWindowFocus: com.android.internal.policy.DecorView{ae248aa V.E...... R......D 0,0-720,1570 aid=0}[MainActivity] softInputMode=STATE_UNSPECIFIED|ADJUST_PAN|IS_FORWARD_NAVIGATION
+12-07 14:45:19.810 31068 31068 I ImeTracker: com.pratham.cloudstorage:89a457ac: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-07 14:45:19.813 31068 31068 D InsetsAnimationCtrlImpl: notify control request finished for types: 1
+12-07 14:45:19.813 31068 31068 I ANDR-VIVO-PERF: vivo inside perf_lock_rel of client
+12-07 14:45:19.816 31068 31068 W InteractionJankMonitor: Initializing without READ_DEVICE_CONFIG permission. enabled=false, interval=1, missedFrameThreshold=3, frameTimeThreshold=64, package=com.pratham.cloudstorage
+12-07 14:45:19.834 31068 31068 W binder:31068_B: type=1400 audit(0.0:3408053): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:19.842 31068 31068 W binder:31068_B: type=1400 audit(0.0:3408054): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:19.850 31068 31068 W binder:31068_B: type=1400 audit(0.0:3408055): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:19.862 31068 31068 W binder:31068_B: type=1400 audit(0.0:3408056): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:20.842 31068 31068 W binder:31068_B: type=1400 audit(0.0:3408118): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:20.858 31068 31068 W binder:31068_B: type=1400 audit(0.0:3408119): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:20.874 31068 31068 W binder:31068_B: type=1400 audit(0.0:3408120): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:20.894 31068 31068 W binder:31068_B: type=1400 audit(0.0:3408121): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:20.906 31068 31068 W binder:31068_B: type=1400 audit(0.0:3408122): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:21.634 31068 31133 D RelayDebug: [2026-12-07T09:15:21.634172Z] #44 HEARTBEAT_SENT
+12-07 14:45:21.858 31068 31068 W binder:31068_7: type=1400 audit(0.0:3408199): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:21.890 31068 31068 W binder:31068_7: type=1400 audit(0.0:3408202): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:22.866 31068 31068 W binder:31068_B: type=1400 audit(0.0:3408274): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:22.878 31068 31068 W binder:31068_B: type=1400 audit(0.0:3408275): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:22.886 31068 31068 W binder:31068_B: type=1400 audit(0.0:3408276): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:22.894 31068 31068 W binder:31068_B: type=1400 audit(0.0:3408277): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:22.902 31068 31068 W binder:31068_B: type=1400 audit(0.0:3408278): avc:  denied  { ioctl } for  path="/proc/fas/render" dev="proc" ino=4026533091 ioctlcmd=0x6609 scontext=u:r:untrusted_app:s0:c43,c257,c512,c768 tcontext=u:object_r:proc_fas:s0 tclass=file permissive=0 app=com.pratham.cloudstorage
+12-07 14:45:23.668 31068 31068 D VRI[MainActivity,type=1]: visibilityChanged oldVisibility=true newVisibility=false
+12-07 14:45:23.684 31068 31105 I HWUI    : [setStopped] CanvasContext will be destroyed.
+12-07 14:45:23.790 31068 31105 D BLASTBufferQueue: [VRI[MainActivity,type=1]#2](f:0,a:4) destructor()
+12-07 14:45:23.790 31068 31105 D BufferQueueConsumer: [VRI[MainActivity,type=1]#2(BLAST Consumer)2](id:795c00000002,api:0,p:-1,c:31068) disconnect
+12-07 14:45:23.793 31068 31105 I HWUI    : [destroy] CanvasContext will be destroyed.
+12-07 14:45:23.800 31068 31068 D ViewRootImpl: AppSizeAfterRelayout, size: Point(720, 1570), rotation: ROTATION_0
+12-07 14:45:26.661 31068 31133 D RelayDebug: [2026-12-07T09:15:26.661671Z] #45 HEARTBEAT_SENT
+12-07 14:45:31.700 31068 31855 D RelayDebug: [2026-12-07T09:15:31.700711Z] #46 HEARTBEAT_SENT
+12-07 14:45:36.729 31068 31855 D RelayDebug: [2026-12-07T09:15:36.729146Z] #47 HEARTBEAT_SENT
+12-07 14:45:39.971 31068 31853 I WebRTCPeer: [SIGNAL_DEBUG] SESSION_RESET from <uuid>
+12-07 14:45:39.971 31068 31853 I WebRTCPeer: Cleaned up P2P connection for browser <uuid>
+12-07 14:45:40.047 31068 32013 D STORAGE_DEBUG: StorageStatsManager success for UUID: primary (128000000000 total)
+12-07 14:45:40.684 31068 31852 I WebRTCPeer: [SIGNAL_DEBUG] OFFER_RECEIVED from <uuid>
+12-07 14:45:40.692 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: HAVE_REMOTE_OFFER
+12-07 14:45:40.692 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] Remote description (offer) set successfully for <uuid>
+12-07 14:45:40.695 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: STABLE
+12-07 14:45:40.699 31068 31872 I org.webrtc.Logging: NetworkMonitor: Start monitoring with native observer -<hex> fieldTrialsString: 
+12-07 14:45:40.706 31068 31872 W org.webrtc.Logging: NetworkMonitorAutoDetect: Unable to obtain permission to request a cellular network.
+12-07 14:45:40.715 31068 31452 I org.webrtc.Logging: NetworkMonitorAutoDetect: Network handle: 587521249293 becomes available: 136
+12-07 14:45:40.717 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ANSWER_SENT to <uuid>
+12-07 14:45:40.718 31068 31874 I WebRTCPeer: [ICE_DEBUG] ICE gathering state for <uuid>: GATHERING
+12-07 14:45:40.719 31068 31452 I org.webrtc.Logging: NetworkMonitorAutoDetect: handle: 587521249293 capabilities changed: [ Transports: CELLULAR Capabilities: SUPL&XCAP&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED LinkUpBandwidth>=49030Kbps LinkDnBandwidth>=49030Kbps Specifier: <TelephonyNetworkSpecifier [mSubId = 1]> SubscriptionIds: {1} UnderlyingNetworks: Null]
+12-07 14:45:40.722 31068 31452 I org.webrtc.Logging: NetworkMonitorAutoDetect: handle: 587521249293 link properties changed
+12-07 14:45:40.725 31068 31874 I WebRTCPeer: [ICE_DEBUG] ICE connection state for <uuid>: CHECKING
+12-07 14:45:40.735 31068 31874 I WebRTCPeer: [ICE_DEBUG] PeerConnection state for <uuid>: CONNECTING
+12-07 14:45:40.736 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:40.737 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:40.739 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:40.740 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:40.769 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:40.769 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:40.838 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:40.843 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:40.846 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:41.749 31068 31856 D RelayDebug: [2026-12-07T09:15:41.749423Z] #48 HEARTBEAT_SENT
+12-07 14:45:46.775 31068 31855 D RelayDebug: [2026-12-07T09:15:46.774816Z] #49 HEARTBEAT_SENT
+12-07 14:45:49.597 31068 31871 I StreamingUploadProxy: Scoped upload buffer initialized
+12-07 14:45:50.564 31068 31073 I am.cloudstorage: Compiler allocated 5020KB to compile java.lang.Object com.pratham.cloudstorage.RelayTunnelClient$start$1$1.invokeSuspend(java.lang.Object)
+12-07 14:45:51.796 31068 31135 D RelayDebug: [2026-12-07T09:15:51.796252Z] #50 HEARTBEAT_SENT
+12-07 14:45:53.416 31068 31135 I StreamingUploadProxy: All chunks received (5242880 bytes). Starting extraction...
+12-07 14:45:55.800 31068 31874 I WebRTCPeer: [ICE_DEBUG] ICE connection state for <uuid>: FAILED
+12-07 14:45:55.800 31068 31874 W WebRTCPeer: ICE failed for <uuid>, attempting restart
+12-07 14:45:55.801 31068 31874 I WebRTCPeer: [ICE_DEBUG] PeerConnection state for <uuid>: FAILED
+12-07 14:45:56.392 31068 31135 I WebRTCPeer: [SIGNAL_DEBUG] OFFER_RECEIVED from <uuid>
+12-07 14:45:56.392 31068 31135 I WebRTCPeer: [SIGNAL_DEBUG] Reusing existing PeerConnection for ICE restart on <uuid>
+12-07 14:45:56.394 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: HAVE_REMOTE_OFFER
+12-07 14:45:56.394 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] Remote description (offer) set successfully for <uuid>
+12-07 14:45:56.396 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: STABLE
+12-07 14:45:56.398 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ANSWER_SENT to <uuid>
+12-07 14:45:56.400 31068 31874 I WebRTCPeer: [ICE_DEBUG] PeerConnection state for <uuid>: CONNECTING
+12-07 14:45:56.401 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:56.402 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:56.406 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:56.412 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:56.423 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:56.443 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:56.505 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:56.506 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:56.507 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:45:56.804 31068 31135 D RelayDebug: [2026-12-07T09:15:56.803848Z] #51 HEARTBEAT_SENT
+12-07 14:45:58.764 31068 31856 W am.cloudstorage: Weak pointer dereference blocked for 11 milliseconds.
+12-07 14:46:00.803 31068 31135 E WebRTCPeer: ICE restart failed for <uuid>, cleaning up
+12-07 14:46:00.805 31068 31874 I WebRTCPeer: [ICE_DEBUG] ICE connection state for <uuid>: CLOSED
+12-07 14:46:00.805 31068 31874 I WebRTCPeer: [ICE_DEBUG] PeerConnection state for <uuid>: CLOSED
+12-07 14:46:00.805 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: CLOSED
+12-07 14:46:00.807 31068 31872 I org.webrtc.Logging: NetworkMonitor: Stop monitoring with native observer -<hex>
+12-07 14:46:00.807 31068 31872 I org.webrtc.Logging: NetworkMonitorAutoDetect: Unregister network callback
+12-07 14:46:00.813 31068 31135 I WebRTCPeer: Cleaned up P2P connection for browser <uuid>
+12-07 14:46:01.820 31068 31854 D RelayDebug: [2026-12-07T09:16:01.820295Z] #52 HEARTBEAT_SENT
+12-07 14:46:06.833 31068 32086 D RelayDebug: [2026-12-07T09:16:06.833447Z] #53 HEARTBEAT_SENT
+12-07 14:46:11.848 31068 31853 D RelayDebug: [2026-12-07T09:16:11.847411Z] #54 HEARTBEAT_SENT
+12-07 14:46:11.929 31068 31853 I WebRTCPeer: [SIGNAL_DEBUG] OFFER_RECEIVED from <uuid>
+12-07 14:46:11.934 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: HAVE_REMOTE_OFFER
+12-07 14:46:11.934 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] Remote description (offer) set successfully for <uuid>
+12-07 14:46:11.936 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: STABLE
+12-07 14:46:11.937 31068 31872 I org.webrtc.Logging: NetworkMonitor: Start monitoring with native observer -<hex> fieldTrialsString: 
+12-07 14:46:11.941 31068 31872 W org.webrtc.Logging: NetworkMonitorAutoDetect: Unable to obtain permission to request a cellular network.
+12-07 14:46:11.946 31068 31452 I org.webrtc.Logging: NetworkMonitorAutoDetect: Network handle: 587521249293 becomes available: 136
+12-07 14:46:11.949 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ANSWER_SENT to <uuid>
+12-07 14:46:11.949 31068 31874 I WebRTCPeer: [ICE_DEBUG] ICE gathering state for <uuid>: GATHERING
+12-07 14:46:11.952 31068 31452 I org.webrtc.Logging: NetworkMonitorAutoDetect: handle: 587521249293 capabilities changed: [ Transports: CELLULAR Capabilities: SUPL&XCAP&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED LinkUpBandwidth>=49030Kbps LinkDnBandwidth>=49030Kbps Specifier: <TelephonyNetworkSpecifier [mSubId = 1]> SubscriptionIds: {1} UnderlyingNetworks: Null]
+12-07 14:46:11.956 31068 31452 I org.webrtc.Logging: NetworkMonitorAutoDetect: handle: 587521249293 link properties changed
+12-07 14:46:11.958 31068 31874 I WebRTCPeer: [ICE_DEBUG] ICE connection state for <uuid>: CHECKING
+12-07 14:46:11.968 31068 31874 I WebRTCPeer: [ICE_DEBUG] PeerConnection state for <uuid>: CONNECTING
+12-07 14:46:11.969 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:11.974 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:11.977 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:11.977 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:12.001 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:12.008 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:12.072 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:12.073 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:12.074 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:16.865 31068 31133 D RelayDebug: [2026-12-07T09:16:16.864469Z] #55 HEARTBEAT_SENT
+12-07 14:46:17.979 31068 31856 I StreamingUploadProxy: Scoped upload buffer removed
+12-07 14:46:19.380 31068 31855 I StreamingUploadProxy: Scoped upload buffer initialized
+12-07 14:46:20.572 31068 31856 I StreamingUploadProxy: All chunks received (2097169 bytes). Starting extraction...
+12-07 14:46:21.882 31068 32085 D RelayDebug: [2026-12-07T09:16:21.881578Z] #56 HEARTBEAT_SENT
+12-07 14:46:26.890 31068 31855 D RelayDebug: [2026-12-07T09:16:26.889832Z] #57 HEARTBEAT_SENT
+12-07 14:46:27.065 31068 31874 I WebRTCPeer: [ICE_DEBUG] ICE connection state for <uuid>: FAILED
+12-07 14:46:27.066 31068 31874 W WebRTCPeer: ICE failed for <uuid>, attempting restart
+12-07 14:46:27.067 31068 31874 I WebRTCPeer: [ICE_DEBUG] PeerConnection state for <uuid>: FAILED
+12-07 14:46:27.592 31068 31133 I WebRTCPeer: [SIGNAL_DEBUG] OFFER_RECEIVED from <uuid>
+12-07 14:46:27.592 31068 31133 I WebRTCPeer: [SIGNAL_DEBUG] Reusing existing PeerConnection for ICE restart on <uuid>
+12-07 14:46:27.594 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: HAVE_REMOTE_OFFER
+12-07 14:46:27.594 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] Remote description (offer) set successfully for <uuid>
+12-07 14:46:27.597 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: STABLE
+12-07 14:46:27.598 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ANSWER_SENT to <uuid>
+12-07 14:46:27.602 31068 31874 I WebRTCPeer: [ICE_DEBUG] PeerConnection state for <uuid>: CONNECTING
+12-07 14:46:27.603 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:27.603 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:27.605 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:27.606 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:27.646 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:27.647 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:27.705 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:27.705 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:27.709 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:30.181 31068 32015 I StreamingUploadProxy: Scoped upload buffer removed
+12-07 14:46:31.903 31068 31852 D RelayDebug: [2026-12-07T09:16:31.902862Z] #58 HEARTBEAT_SENT
+12-07 14:46:32.068 31068 31852 E WebRTCPeer: ICE restart failed for <uuid>, cleaning up
+12-07 14:46:32.070 31068 31874 I WebRTCPeer: [ICE_DEBUG] ICE connection state for <uuid>: CLOSED
+12-07 14:46:32.070 31068 31874 I WebRTCPeer: [ICE_DEBUG] PeerConnection state for <uuid>: CLOSED
+12-07 14:46:32.070 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: CLOSED
+12-07 14:46:32.072 31068 31872 I org.webrtc.Logging: NetworkMonitor: Stop monitoring with native observer -<hex>
+12-07 14:46:32.073 31068 31872 I org.webrtc.Logging: NetworkMonitorAutoDetect: Unregister network callback
+12-07 14:46:32.077 31068 31852 I WebRTCPeer: Cleaned up P2P connection for browser <uuid>
+12-07 14:46:36.919 31068 31135 D RelayDebug: [2026-12-07T09:16:36.918927Z] #59 HEARTBEAT_SENT
+12-07 14:46:41.944 31068 31135 D RelayDebug: [2026-12-07T09:16:41.944135Z] #60 HEARTBEAT_SENT
+12-07 14:46:43.135 31068 31135 I WebRTCPeer: [SIGNAL_DEBUG] OFFER_RECEIVED from <uuid>
+12-07 14:46:43.143 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: HAVE_REMOTE_OFFER
+12-07 14:46:43.143 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] Remote description (offer) set successfully for <uuid>
+12-07 14:46:43.144 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] Signaling state for <uuid>: STABLE
+12-07 14:46:43.146 31068 31872 I org.webrtc.Logging: NetworkMonitor: Start monitoring with native observer -<hex> fieldTrialsString: 
+12-07 14:46:43.151 31068 31872 W org.webrtc.Logging: NetworkMonitorAutoDetect: Unable to obtain permission to request a cellular network.
+12-07 14:46:43.158 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ANSWER_SENT to <uuid>
+12-07 14:46:43.158 31068 31874 I WebRTCPeer: [ICE_DEBUG] ICE gathering state for <uuid>: GATHERING
+12-07 14:46:43.159 31068 31452 I org.webrtc.Logging: NetworkMonitorAutoDetect: Network handle: 587521249293 becomes available: 136
+12-07 14:46:43.163 31068 31452 I org.webrtc.Logging: NetworkMonitorAutoDetect: handle: 587521249293 capabilities changed: [ Transports: CELLULAR Capabilities: SUPL&XCAP&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED LinkUpBandwidth>=49030Kbps LinkDnBandwidth>=49030Kbps Specifier: <TelephonyNetworkSpecifier [mSubId = 1]> SubscriptionIds: {1} UnderlyingNetworks: Null]
+12-07 14:46:43.165 31068 31874 I WebRTCPeer: [ICE_DEBUG] ICE connection state for <uuid>: CHECKING
+12-07 14:46:43.165 31068 31452 I org.webrtc.Logging: NetworkMonitorAutoDetect: handle: 587521249293 link properties changed
+12-07 14:46:43.175 31068 31874 I WebRTCPeer: [ICE_DEBUG] PeerConnection state for <uuid>: CONNECTING
+12-07 14:46:43.176 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:43.177 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:43.177 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:43.178 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:43.203 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:43.208 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:43.278 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:43.280 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:43.281 31068 31874 I WebRTCPeer: [SIGNAL_DEBUG] ICE_SENT to <uuid>
+12-07 14:46:46.957 31068 31135 D RelayDebug: [2026-12-07T09:16:46.956999Z] #61 HEARTBEAT_SENT

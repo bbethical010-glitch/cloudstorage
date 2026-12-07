@@ -2,6 +2,8 @@ import { filesToArchiveEntries } from "./tarStream";
 import { consoleFetch } from "../../lib/apiUtils";
 import { canonicalPath, sha256, tokenDigest } from '../offline/OfflineContext';
 import { hashSource } from '../offline/SourceHash';
+import { RELAY_SAFE_UPLOAD_CHUNK_BYTES } from './uploadContract';
+import { describeUploadRejection, readUploadErrorCode } from './uploadErrors';
 
 export type UploadStatus = 'idle' | 'uploading' | 'finalizing' | 'extracting' | 'success' | 'error' | 'partial' | 'cancelled' | 'paused' | 'ambiguous';
 
@@ -74,7 +76,7 @@ export interface UploadCallbacks {
 }
 
 class UploadManager {
-  private readonly chunkSize = 5 * 1024 * 1024;
+  private readonly chunkSize = RELAY_SAFE_UPLOAD_CHUNK_BYTES;
   private queue: UploadBatch[] = [];
   private isProcessing = false;
   private currentBatchId: string | null = null;
@@ -221,7 +223,7 @@ class UploadManager {
         method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ version: 1, filename, targetPath, totalSize: file.size, totalChunks, chunkSize: this.chunkSize, sha256: source.sha256, fingerprint }),
       });
-      if (!init.ok) throw new UploadRejectedError(`Upload initialization rejected (HTTP ${init.status}).`);
+      if (!init.ok) throw new UploadRejectedError(describeUploadRejection('init', init.status, await readUploadErrorCode(init)));
       const identity = await init.json();
       if (typeof identity.uploadId !== 'string' || !/^[a-f0-9]{64}$/.test(identity.uploadId) || identity.fingerprint !== fingerprint) throw new UploadRejectedError('Upload initialization returned no verified identity.');
       uploadId = identity.uploadId;
@@ -240,7 +242,7 @@ class UploadManager {
           if (batch.callbacks.signal?.aborted) throw error;
           throw new UploadAmbiguousError(`Chunk ${index} outcome is unconfirmed. Inspect the host before retrying.`);
         }
-        if (!response.ok) throw new UploadRejectedError(`Chunk ${index} was rejected (HTTP ${response.status}).`);
+        if (!response.ok) throw new UploadRejectedError(describeUploadRejection('chunk', response.status, await readUploadErrorCode(response), index));
         const acknowledgement = await response.json();
         if (acknowledgement.chunkIndex !== index) throw new UploadAmbiguousError(`Chunk ${index} acknowledgement is mismatched. Upload is unconfirmed.`);
         onProgress(body.size);
@@ -253,7 +255,7 @@ class UploadManager {
       } catch {
         throw new UploadAmbiguousError('Upload publication outcome is unknown. Inspect the destination; no automatic resend was attempted.');
       }
-      if (!complete.ok) throw new UploadRejectedError(`Upload finalization was rejected (HTTP ${complete.status}).`);
+      if (!complete.ok) throw new UploadRejectedError(describeUploadRejection('complete', complete.status, await readUploadErrorCode(complete)));
       const proof = await complete.json();
       if (proof.state !== 'COMPLETED' || proof.path !== destination || proof.sha256 !== source.sha256 || proof.bytesWritten !== file.size || proof.fingerprint !== fingerprint) {
         throw new UploadAmbiguousError('Upload final-file proof is invalid. Inspect the destination; no automatic resend was attempted.');

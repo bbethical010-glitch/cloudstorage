@@ -6,6 +6,8 @@ interface ErrorStateV2Props {
   title?: string;
   message?: string;
   onRetry?: () => void;
+  /** Shown for errors the user can only acknowledge (for example a failed upload). */
+  onDismiss?: () => void;
   compact?: boolean;
 }
 
@@ -45,6 +47,21 @@ const errorCopy: Record<RequestErrorKind, { title: string; message: string; icon
     message: 'This operation is not supported by the current host contract.',
     icon: 'block',
   },
+  conflict: {
+    title: 'Already on the phone',
+    message: 'A file with this name already exists in that folder, or this exact upload already finished. Rename the file or check the folder before retrying.',
+    icon: 'file_copy',
+  },
+  'too-large': {
+    title: 'File too large',
+    message: 'The phone or relay does not accept a request this large.',
+    icon: 'data_alert',
+  },
+  busy: {
+    title: 'Phone is busy',
+    message: 'The phone or relay is handling other transfers. Wait a moment, then try again.',
+    icon: 'hourglass_top',
+  },
   generic: {
     title: 'Something went wrong',
     message: 'An unexpected error occurred while communicating with your phone.',
@@ -57,6 +74,7 @@ export const ErrorStateV2: React.FC<ErrorStateV2Props> = ({
   title,
   message,
   onRetry,
+  onDismiss,
   compact = false,
 }) => {
   const copy = errorCopy[kind];
@@ -79,6 +97,16 @@ export const ErrorStateV2: React.FC<ErrorStateV2Props> = ({
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[18px]">refresh</span>
           <span>Try again</span>
+        </button>
+      )}
+      {onDismiss && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="flex items-center gap-2 px-5 py-2.5 bg-surface text-on-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider shadow-[4px_4px_0px_#1a1a1a] transition-all active:translate-x-0.5 active:translate-y-0.5"
+        >
+          <span aria-hidden="true" className="material-symbols-outlined text-[18px]">close</span>
+          <span>Dismiss</span>
         </button>
       )}
     </div>
