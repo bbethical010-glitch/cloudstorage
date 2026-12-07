@@ -19,3 +19,10 @@
   - The owner set the exemption via the card. A screen-off 7 MiB upload through Render PASSED with 0 resets and 5 s heartbeats.
   - Simulated battery: lock churned about every 2 s under console polling; added a 30 s work grace and the re-run showed no churn.
   - 318 app unit tests and lint pass; relay tests, UI typechecks and 29 Playwright checks pass; embedded console rebuilt (index-SsRNufKq.js). Debug log tags restored. Nothing committed.
+
+- 2026-12-07 15:00–: Day 2.
+  - Committed Day 1 as 48dc9c0b (investigation) and ec3a8cb8 (fix) on branch s08-relay-upload-reset; pushed.
+  - Reverted the 1 MiB chunk to 5 MiB (device-verified) and updated the spec.
+  - Added the relay 50 MiB (10×5 MiB) case and the app StreamingUploadReassemblyTest (3 cases).
+  - First gate run: check:browser had 2 failures in ui-repair-phase4. A plain 503 was classed phone-unavailable, and the duplicate operation banner appeared on Transfers. Both fixed and the specs pass.
+  - Wrote docs/production/MONTH_PLAN_2026-12.md. Top risk: dataSync FGS 6 h/24 h limit at targetSdk 35.

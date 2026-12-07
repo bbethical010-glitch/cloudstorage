@@ -175,21 +175,21 @@ test('mismatched chunk acknowledgement stops before publication and never report
   expect(requests.filter(path => path.endsWith('/complete'))).toHaveLength(0);
 });
 
-test('relay-compatible upload partitions a 3 MiB source into bounded 1 MiB requests', async ({ page }) => {
+test('relay upload partitions a 7 MiB source into bounded 5 MiB requests', async ({ page }) => {
   const chunkSizes: number[] = [];
   await host(page, { chunkSizes });
   await page.goto(fixture);
   const result = await page.evaluate(async () => {
     const { uploadManager } = await import('/src/app/lib/upload/UploadManager.ts');
     let completed = false;
-    await uploadManager.enqueue([new File([new Uint8Array(3 * 1024 * 1024)], 'relay-boundary.bin')], 'Common', 'synthetic', location.origin, {
+    await uploadManager.enqueue([new File([new Uint8Array(7 * 1024 * 1024 + 17)], 'relay-boundary.bin')], 'Common', 'synthetic', location.origin, {
       onComplete: () => { completed = true; },
       onError: error => { throw error; },
     }, { 'X-Node-Id': 'SYNTHETIC' });
     return completed;
   });
   expect(result).toBe(true);
-  expect(chunkSizes).toEqual([1024 * 1024, 1024 * 1024, 1024 * 1024]);
+  expect(chunkSizes).toEqual([5 * 1024 * 1024, 2 * 1024 * 1024 + 17]);
 });
 
 test('browser transport rejects legacy upload paths before opening a stream', async ({ page }) => {
