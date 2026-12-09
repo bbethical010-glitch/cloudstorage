@@ -53,3 +53,7 @@
   - V2 regression fixed: a file tap opened Rename instead of the file. The file now opens via NativeFilesController.open → ACTION_VIEW.
   - Added FilesScreenV2InstrumentedTest (2). Fixed the broken screenshot test; check:gradle now compiles screenshot tests.
   - PR #5 CI instrumentation passes for the first time: 6 passed, 2 skipped, 0 failed.
+- 2026-12-09 (S12):
+  - PR #6 merged (S10/S11); main is 84388403 and Render serves index-BB8dF8U2.js.
+  - S11 → DEFERRED_TESTS; S12 claimed.
+  - Fixes: metric labels, the history header, the progress caption with an unknown size, and notification wording shared with Home. TruthfulHostStatusTest now 5.

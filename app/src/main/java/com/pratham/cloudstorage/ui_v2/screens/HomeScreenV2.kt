@@ -652,7 +652,7 @@ fun HomeScreenV2(
                     .padding(14.dp)
             ) {
                 Text(
-                    text = "DEVICE STATUS",
+                    text = "NODE APP USAGE",
                     style = EnablitTypographyV2.labelSmall,
                     color = CharcoalMutedV2,
                     letterSpacing = 1.sp
@@ -664,9 +664,10 @@ fun HomeScreenV2(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    HealthMetricBox(label = "CPU", value = cpu, modifier = Modifier.weight(1f))
-                    HealthMetricBox(label = "MEMORY", value = memory, modifier = Modifier.weight(1f))
-                    HealthMetricBox(label = "SPEED", value = speed, modifier = Modifier.weight(1f))
+                    // S12: these are this app's process figures (MainActivity sampler), not phone-wide.
+                    HealthMetricBox(label = "APP CPU", value = cpu, modifier = Modifier.weight(1f))
+                    HealthMetricBox(label = "APP MEMORY", value = memory, modifier = Modifier.weight(1f))
+                    HealthMetricBox(label = "APP NETWORK", value = speed, modifier = Modifier.weight(1f))
                 }
             }
         }
