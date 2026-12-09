@@ -48,3 +48,8 @@
   - PR #5 CI: the emulator boots now (KVM), and 8 instrumentation tests run with 4 failing for setup reasons. Fixed in f4e9e381: scroll before click; Assume-skip for SAF-tree tests; grant POST_NOTIFICATIONS.
   - Owner direction: code fixes now, device tests later. S09 → DEFERRED_TESTS, S10 ACTIVE.
   - S10: confirmed that boot recovery was broken on Android 15 with dataSync and is fixed by specialUse. Guarded startForeground in both services. Added BootRecoveryServiceTypeTest (2) and phone checks P10/P11.
+- 2026-12-09 (S11):
+  - S10 committed (0b99a7fb) and set to DEFERRED_TESTS; S11 claimed.
+  - V2 regression fixed: a file tap opened Rename instead of the file. The file now opens via NativeFilesController.open → ACTION_VIEW.
+  - Added FilesScreenV2InstrumentedTest (2). Fixed the broken screenshot test; check:gradle now compiles screenshot tests.
+  - PR #5 CI instrumentation passes for the first time: 6 passed, 2 skipped, 0 failed.

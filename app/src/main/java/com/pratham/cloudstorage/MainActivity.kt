@@ -335,6 +335,7 @@ class MainActivity : ComponentActivity() {
                     onCreateFolder = { name -> filesViewModel.controller.create(name) },
                     onRenameFile = { doc, newName -> filesViewModel.controller.rename(doc, newName) },
                     onDeleteFile = { doc -> filesViewModel.controller.delete(doc) },
+                    onOpenFile = { entry -> openNativeFile(entry) },
                     onCancelTransfer = { id -> TransferManager.requestCancellation(id) },
                     onClearTransferHistory = { TransferManager.clearHistory() },
                     onConnectRemote = { nodeId, relayUrl, username, pass -> connectRemoteClient(nodeId, relayUrl, username, pass) },
@@ -746,6 +747,22 @@ class MainActivity : ComponentActivity() {
         options.setBeepEnabled(false)
         options.setBarcodeImageEnabled(true)
         scanQrLauncher.launch(options)
+    }
+
+    /** Opens a storage file in another app through its provider URI (S11; read grant only). */
+    private fun openNativeFile(entry: NativeFileEntry) {
+        filesViewModel.controller.open(entry) { uri, type ->
+            try {
+                val target = Uri.parse(uri)
+                startActivity(Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(target, type)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    clipData = android.content.ClipData.newRawUri("Selected file", target)
+                })
+            } catch (_: Exception) {
+                filesViewModel.controller.reportFailure("Could not open this file. Install an app that supports its type.")
+            }
+        }
     }
 
     private fun openBatterySettings() {

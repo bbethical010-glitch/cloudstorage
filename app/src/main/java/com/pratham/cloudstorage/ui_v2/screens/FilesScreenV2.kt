@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pratham.cloudstorage.CanonicalStoragePath
 import com.pratham.cloudstorage.NativeDocument
+import com.pratham.cloudstorage.NativeFileEntry
 import com.pratham.cloudstorage.NativeFilesState
 import com.pratham.cloudstorage.transferBytes
 import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
@@ -49,6 +50,7 @@ fun FilesScreenV2(
     onCreateFolder: (String) -> Unit,
     onRename: (NativeDocument, String) -> Unit,
     onDelete: (NativeDocument) -> Unit,
+    onOpen: (NativeFileEntry) -> Unit,
     onSelectStorageFolder: () -> Unit,
     onUploadFile: () -> Unit,
     onBack: () -> Unit,
@@ -345,7 +347,8 @@ fun FilesScreenV2(
                                 if (doc.directory) {
                                     onNavigate(entry.path)
                                 } else {
-                                    renameTarget = doc
+                                    // S11: a file tap opens the file (rename has its own button).
+                                    onOpen(entry)
                                 }
                             }
                         ) {
