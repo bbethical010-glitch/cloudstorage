@@ -31,7 +31,8 @@ enum class AndroidOperationV2 {
     QR_SCAN,
     REMOTE_CONNECTION,
     RELAY_ENDPOINT,
-    PASSWORD_RESET
+    PASSWORD_RESET,
+    INVITE
 }
 
 data class AndroidOperationErrorV2(

@@ -510,7 +510,7 @@ object NodeSecurity {
 
     @Synchronized fun createInvite(prefs: SharedPreferences, role: String, expiryHours: Int = 24, now: Long = System.currentTimeMillis()): SecurityInvite {
         check(canServe(prefs)) { "Local owner setup required" }
-        require(role in roles)
+        require(role in roles - "OWNER") { "Invitations cannot grant the OWNER role" } // S15: one local owner only
         val current = state(prefs)
         val invites = current.invites.filterValues { it.expiresAt > now }.toMutableMap()
         check(invites.size < 1024) { "Too many active invitations" }
@@ -551,7 +551,7 @@ object NodeSecurity {
         if (!canServe(prefs)) return null
         val current = state(prefs)
         val invite = current.invites[code] ?: return null
-        if (invite.role !in roles || invite.generation != current.generation || invite.expiresAt <= now || invite.redemptionCount >= invite.redemptionLimit) return null
+        if (invite.role !in roles - "OWNER" || invite.generation != current.generation || invite.expiresAt <= now || invite.redemptionCount >= invite.redemptionLimit) return null
         if (!verifyOwnerCredentials(prefs, username, password)) return null
         val sessions = current.sessions.filterValues { it.expiresAt > now }.toMutableMap()
         check(sessions.size < 1024) { "Too many active sessions" }

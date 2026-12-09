@@ -84,6 +84,25 @@ verifier: RVNDVgEDEBESExQVFhcYGRobaXMOvD2M3Bi52_6t4YUVj31Mt5LjFb_NqlVpx76IlD75AN
 
 The browser regression unlocks this fixed record, then separately exercises wrong-password and tamper denial.
 
+## 2026-12-09 — V2 console integration (owner decision: finish the vault in V2 now)
+
+`crypto.ts`, the KDF, the parameters and the v1 format are **unchanged**; this is integration only.
+
+- **Upload into SecureVault (V2):** `prepareVaultUpload()` (`ui/src/app-v2/lib/vaultUpload.ts`) checks the 64 MiB v1 single-container limit for every file first. It then encrypts each name with `encryptFilename` (fresh random nonce, `.vault1`), refuses any stored name over 255 bytes, and encrypts the content with `encryptVaultFile`. Only the encrypted `File` is passed to the normal verified upload contract. The transfer list shows the plaintext name locally.
+  - A locked vault refuses the upload ("Unlock the encrypted vault in Settings…").
+  - So does an offline browser: vault uploads are never queued, because offline queuing would keep vault data outside this path.
+- **Folders:** creating a folder in SecureVault uses the adapter's existing encrypted folder name. The V2 guard that refused it is removed.
+- **Rename and delete:** these already use the stored encrypted path for lookup, with only the new name freshly encrypted. A locked vault maps to a plain "unlock first" message.
+- **Unchanged:** listing decrypts `.vault1` names and fails rather than showing plaintext. Download decrypts the authenticated container. Move into or out of SecureVault stays refused.
+- **Native app (`VaultPathPolicy`):** the key exists only in the browser. So native create, rename and scan-upload inside SecureVault are refused, and opening a `.vault1` file or any vault item is refused, so ciphertext is never handed to a viewer. Native delete is still allowed.
+- **Tests:**
+  - Browser: `s14-vault-crypto.spec.ts` now has 8 tests. New: a prepared upload is ESCV/v1 whose name and content round-trip, the stored name and bytes contain no plaintext, and nonces are fresh per name; oversized uploads are refused before encryption; the locked-vault message.
+  - JVM: `VaultNativeGuardTest` (2).
+- **Still required before S14 can be DONE (unchanged):**
+  - The documented **cryptographic review**. This needs an outside reviewer; without it S14 is BLOCKED.
+  - Device and provider round trips, and interrupted writes.
+  - An explicit migration and recovery decision. There is still no recovery export: losing the passphrase loses the vault data, and the UI must keep saying so.
+
 ## Remaining S14 acceptance boundary
 
 The remaining gates are device/SAF/provider round trips, interrupted provider writes, wrong-root/node behavior, cryptographic review, explicit migration/recovery decision evidence, and acceptance of the declared upload/preview/resume limits. No S14 completion or production approval claim is made until those gates pass.

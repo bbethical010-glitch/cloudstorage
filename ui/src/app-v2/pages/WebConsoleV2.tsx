@@ -35,6 +35,7 @@ import { UploadAmbiguousError, UploadCancelledError } from '../../app/lib/upload
 import { canonicalPath } from '../../app/lib/offline/OfflineContext';
 import { tokenDigest } from '../../app/lib/offline/OfflineContext';
 import { decryptVaultFile, getVaultKey } from '../../app/lib/crypto';
+import { prepareVaultUpload, vaultActionError, type PreparedVaultUpload } from '../lib/vaultUpload';
 import { captureOfflineContext, cachedOfflineContext } from '../../app/lib/offline/OfflineContext';
 import { getAllActions, enqueue, reviewAction, approveReviewedAction, replayAll, type QueuedAction } from '../../app/components/web/console/ActionQueue';
 import { storageMessage } from '../../app/lib/offline/BrowserStore';
@@ -457,9 +458,14 @@ export const WebConsoleV2: React.FC = () => {
   const handleUploadFiles = async (selectedFiles: FileList | File[]) => {
     const list = Array.from(selectedFiles);
     if (!canUpload || !session) { setOperationError('This session cannot upload files.'); return; }
+    // S14: SecureVault uploads are encrypted in this browser (v1 format) before anything is sent.
+    let prepared: PreparedVaultUpload[] = list.map(file => ({ upload: file, displayName: file.name }));
     if (canonicalPath(currentPath).split('/').includes('SecureVault')) {
-      setOperationError('Encrypted vault uploads are not integrated into this console yet. Nothing was queued or uploaded.');
-      return;
+      if (!navigator.onLine) { setOperationError('Encrypted vault uploads need a live connection to the phone. Nothing was queued.'); return; }
+      const key = await getVaultKey();
+      if (!key) { setOperationError('Unlock the encrypted vault in Settings before uploading. Nothing was uploaded.'); return; }
+      try { prepared = await prepareVaultUpload(list, key); }
+      catch (error) { setOperationError(error instanceof Error ? error.message : 'Could not encrypt the files. Nothing was uploaded.'); return; }
     }
     if (!navigator.onLine) {
       try {
@@ -472,7 +478,7 @@ export const WebConsoleV2: React.FC = () => {
       } catch (error) { setQueueError(storageMessage(error)); }
       return;
     }
-    for (const file of list) {
+    for (const { upload: file, displayName } of prepared) {
       const transferId = crypto.randomUUID();
       const controller = new AbortController();
       transferControllers.current.set(transferId, controller);
@@ -502,7 +508,7 @@ export const WebConsoleV2: React.FC = () => {
               storageId: acceptance.storageId,
               sessionHash: acceptance.sessionHash,
             };
-            transferStore.create({ id: transferId, name: file.name, direction: 'upload', progress: 0, bytesTransferred: 0,
+            transferStore.create({ id: transferId, name: displayName, direction: 'upload', progress: 0, bytesTransferred: 0,
               totalBytes: acceptance.totalBytes, status: 'starting', timestamp: Date.now(), updatedAt: Date.now(), scope });
           },
           onProgress: (sent, total, status) => {
@@ -543,14 +549,17 @@ export const WebConsoleV2: React.FC = () => {
 
   // Create Folder
   const handleCreateFolder = async (name: string) => {
-    if (canonicalPath(currentPath).split('/').includes('SecureVault')) throw new Error('Encrypted vault folders do not yet have a supported format. No folder was created.');
-    await StorageAdapter.createFolder({ name, path: currentPath }, request);
+    // S14: inside SecureVault the adapter stores a fresh encrypted `.vault1` folder name.
+    try { await StorageAdapter.createFolder({ name, path: currentPath }, request); }
+    catch (error) { throw vaultActionError(error, 'create a folder'); }
     await loadFiles(currentPath);
   };
 
   // Rename Item
   const handleRenameItem = async (item: FileNode, newName: string) => {
-    await StorageAdapter.renameItem({ id: item.id, path: item.path, newName }, request);
+    // Lookup uses the stored (encrypted) path; only the new name is freshly encrypted (S14 contract).
+    try { await StorageAdapter.renameItem({ id: item.id, path: item.path, newName }, request); }
+    catch (error) { throw vaultActionError(error, 'rename this item'); }
     setActiveInspectorFile(null);
     await loadFiles(currentPath);
   };

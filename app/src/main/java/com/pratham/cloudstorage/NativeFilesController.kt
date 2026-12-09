@@ -134,8 +134,13 @@ class NativeFilesController(
         }
     }
 
-    fun create(name: String) { val path = state.value.path; action("Folder created.") { it.createFolder(path, name) } }
+    fun create(name: String) {
+        val path = state.value.path
+        if (VaultPathPolicy.isInVault(path)) { reportFailure(VaultPathPolicy.NATIVE_WRITE_MESSAGE); return }
+        action("Folder created.") { it.createFolder(path, name) }
+    }
     fun rename(entry: NativeFileEntry, name: String) {
+        if (VaultPathPolicy.isInVault(entry.path)) { reportFailure(VaultPathPolicy.NATIVE_WRITE_MESSAGE); return }
         if (entry in state.value.folder?.entries.orEmpty()) action("Item renamed.") { it.rename(entry, name) }
     }
     fun rename(document: NativeDocument, name: String) {
@@ -151,6 +156,7 @@ class NativeFilesController(
         if (entries.isNotEmpty()) action("Selected items deleted.") { it.delete(entries) }
     }
     fun open(entry: NativeFileEntry, launch: (String, String) -> Unit) {
+        if (VaultPathPolicy.isEncryptedItem(entry.path, entry.document.name)) { reportFailure(VaultPathPolicy.NATIVE_OPEN_MESSAGE); return }
         val repo = currentRepository ?: return
         if (state.value.working || state.value.loading || entry !in state.value.folder?.entries.orEmpty()) return
         val request = revision

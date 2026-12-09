@@ -326,7 +326,21 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 **2026-10-12T18:34:00+0530 — S16 publication checkpoint:** implementation, tests, generated web assets and evidence were committed as `0a881bd4` (`feat: implement verified synchronization`) and pushed to `origin/main`. S16 remains ACTIVE; device/live/review evidence is still deferred and no production approval is claimed.
 
-## S15 work card — DEFERRED_TESTS
+## S15 work card — ACTIVE
+
+**2026-12-09 — reclaim and audit:**
+- S14 is DEFERRED_TESTS; the owner deferred the cryptographic review as a release gate.
+- **Audit, already sound:**
+  - Stable profile IDs, with revision-checked concurrent updates (`ProfileConflictException`).
+  - A role or name change revokes that profile's sessions; deletion removes its sessions.
+  - The owner cannot be demoted, renamed remotely or deleted.
+  - Private metadata (`.VaultCryptoSettings`, `.profiles`, `.nodeauthsettings`, `.trash`, `.partial_*`) is reserved from listing, download and mutation.
+- **Gap fixed (narrowing only):**
+  - `createProfile`/`updateProfile` refuse OWNER for anyone but the local owner, but `createInvite` accepted `OWNER` and `redeemInvite` built the profile straight from `invite.role`. An owner-authenticated `POST /api/auth/create-invite role=OWNER` therefore minted a second OWNER-role profile that passes every owner-only gate.
+  - Fix: invites cannot grant OWNER at creation (`NodeSecurity`), at the API (400), or at redemption (already-stored OWNER invites are refused). No UI offered OWNER (the Home picker lists Viewer, Contributor, Manager).
+  - Consequence: no co-owner invitations; Manager is the highest invitable role, and single-use.
+- **Crash fix:** `MainActivity.shareInviteForRole` let `createInvite` exceptions (owner not ready, too many invitations) crash the app. They now show an "INVITATION FAILED" error card.
+- **Tests:** new `OwnerInviteLimitTest` (3). NodeSecurity/NodeAuthRoutes suites still pass (12/10/19).
 
 **2026-10-12T17:07:49+0530 — claim:** user explicitly requests S15 implementation while S02–S14 deferred tests remain postponed. S15 owns C2-08: replace hardcoded/session-derived profile identity with stable persisted profiles, protected credential metadata, transaction-safe profile changes, role/deletion revocation and workspace isolation. S16–S25 remain PENDING.
 
@@ -341,6 +355,13 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 **2026-10-12T18:04:00+0530 — S15 source publication:** reviewed S15 source/tests/generated assets/evidence were committed as `4a6cd6cb` (`feat: add stable profiles and workspaces`) and pushed to `origin/main`. APKs/build outputs and private `__agent__/` were not published. S15 remains DEFERRED_TESTS pending S15-D01/D02/D03.
 
 ## S14 work card — DEFERRED_TESTS
+
+**2026-12-09 — V2 integration (owner chose: finish the vault in V2 now):**
+- S13 is DEFERRED_TESTS (PR #8). S14 is claimed.
+- V2 now encrypts SecureVault uploads in the browser (v1 format, `crypto.ts` unchanged), creates encrypted folders, and maps a locked vault to plain messages. The native app refuses plaintext writes into the vault and refuses to open vault ciphertext.
+- Tests: S14 spec 8/8, `VaultNativeGuardTest` 2/2. Details in [S14_ENCRYPTED_VAULT](S14_ENCRYPTED_VAULT.md).
+- **S14 cannot be DONE without the external cryptographic review**, plus device round trips and a recovery decision.
+- **2026-12-09, owner decision:** the cryptographic review is deferred as a **release gate** (it must be done before the production release). S14 → DEFERRED_TESTS so that S15 can proceed.
 
 **2026-10-12T05:46:41+0530 — claim:** user explicitly requests S14 implementation while S02–S13 deferred tests remain postponed. S14 owns C2-07: define the authenticated/versioned vault envelope, per-vault KDF metadata, unlock verification, memory-only key lifetime and explicit loss/recovery semantics before any user-data migration. Existing `SecureVault` contents are not migrated or treated as encrypted by inference. S15+ remain PENDING.
 
