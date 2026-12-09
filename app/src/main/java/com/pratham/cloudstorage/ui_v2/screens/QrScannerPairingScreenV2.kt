@@ -181,7 +181,7 @@ fun QrScannerPairingScreenV2(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Ask the host for their 6-digit connect code shown on their dashboard.",
+                    text = "Ask the host for their node ID or console link (shown on their Home screen).",
                     style = EnablitTypographyV2.bodySmall,
                     color = CharcoalMutedV2
                 )
@@ -191,11 +191,11 @@ fun QrScannerPairingScreenV2(
                 OutlinedTextField(
                     value = manualCode,
                     onValueChange = {
-                        if (it.length <= 12) manualCode = it.uppercase()
+                        if (it.length <= 512) manualCode = it // a node ID or a pasted link
                     },
                     placeholder = {
                         Text(
-                            "e.g. 684-920",
+                            "Paste the node ID or console link",
                             style = EnablitTypographyV2.bodyMedium.copy(fontFamily = FontFamily.Monospace)
                         )
                     },
@@ -218,13 +218,13 @@ fun QrScannerPairingScreenV2(
                 BrutalistButton(
                     text = "CONNECT TO PEER",
                     onClick = {
-                        if (manualCode.isNotBlank()) onManualConnect(manualCode)
+                        com.pratham.cloudstorage.nodeIdFromUserInput(manualCode)?.let(onManualConnect)
                     },
                     backgroundColor = CharcoalV2,
                     textColor = Color.White,
                     shadowColor = EnablitYellowV2,
                     icon = Icons.Filled.ArrowForward,
-                    enabled = manualCode.length >= 6
+                    enabled = com.pratham.cloudstorage.nodeIdFromUserInput(manualCode) != null
                 )
             }
         }

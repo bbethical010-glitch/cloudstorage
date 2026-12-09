@@ -72,3 +72,8 @@
   - Closed the OWNER-invite side door (create, API, redeem).
   - Invite creation no longer crashes the app on error. Added OwnerInviteLimitTest (3).
 - 2026-12-09 (S16): S15 deferred; S16 audited. The sync engine has no V2 UI. Owner decision: cut sync from v1 (engine and API kept, inert). S16 → DEFERRED_TESTS as a recorded scope cut.
+- 2026-12-10 (S17):
+  - S16 scope cut committed; S17 claimed.
+  - Fixed the dead "connect code": Home shows/copies the console link, and the browser accepts a link or node ID (parseConsoleTarget).
+  - Loopback-only exposure confirmed; surfaces declared. console-entry.spec.ts (2).
+- 2026-12-10: S17 gate green on rerun. Flaky 5 s waits under full-suite load (owner-bootstrap 12-09, auth-recovery 12-10) both pass 3/3 alone; noted as a test-reliability item.

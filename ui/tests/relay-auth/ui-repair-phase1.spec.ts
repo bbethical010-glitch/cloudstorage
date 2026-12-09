@@ -9,8 +9,9 @@ test.describe('Phase 1 — truthful V2 state and telemetry', () => {
   test('unauthenticated connect screen starts without a code, device, storage or connection claim', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Connect to Phone', exact: true })).toBeVisible();
-    await expect(page.locator('input[inputmode="numeric"]')).toHaveCount(6);
-    await expect(page.locator('input[inputmode="numeric"]').evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).value))).resolves.toEqual(['', '', '', '', '', '']);
+    // S17: the entry is a console link / node ID field (the old 6-digit code could not work); it starts empty.
+    await expect(page.getByLabel('Console link or node ID')).toHaveValue('');
+    await expect(page.locator('input[inputmode="numeric"]')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText(fakeStateText);
     await expect(page.getByText(/Connection status unavailable/i).first()).toBeVisible();
     await expect(page.getByText(/Transport security not reported/i)).toBeVisible();

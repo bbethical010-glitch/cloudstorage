@@ -77,6 +77,27 @@ relay JAR SHA-256: df4217ef34c1620ca62a41f569ea6b168e16fca4825f5bba655c3cb6d7429
 source-set SHA-256: 47019651542e8a73da0c47e2c868b243b36cb2f4f8e977cc8043b1a44fb21061
 ```
 
+## 2026-12-10 — V2 entry-point revalidation
+
+- **Dead advertised entry point, fixed.**
+  - Home showed a "CONNECT CODE": the first 6 characters of the 64-hex node ID, as `ABC-DEF`, with "Enter in laptop browser". The V2 console's connect screen took only 6 **numeric** digits, and `handleConnect` rejected every code ("A six-digit code cannot authenticate this session…"). The advertised entry worked nowhere.
+  - **Now:** Home shows and copies the real console link `NodeUrlBuilder.buildWebConsoleUrl()` (`<relay>/node/<NODEID>`). The browser entry is a single "Console link or node ID" field.
+  - `parseConsoleTarget()` accepts the app link, a `#/console/<id>` link or the bare ID, normalized to uppercase like the app's `normalizeNodeId`.
+  - Submitting opens `#/console/<ID>` **on the current site**: only the ID is used, so a pasted link cannot redirect elsewhere. The node's normal sign-in follows, and a link never authenticates.
+  - Tests: `console-entry.spec.ts` (2). The two existing entry-safety tests now use the new field and keep their no-session / no-`/api/files` assertions.
+- **Same defect, more places (found by the banned-phrase guard):**
+  - The Shared screen's "ACTIVE CONNECT CODE" card fell back to a **hard-coded fake code `684-920`**. It now shows the same console link as Home.
+  - The Remote tab and QR-pairing manual entry promised a "6-digit Connect Code" ("e.g. 684-920"), but `RemoteClientContract` requires the 64-hex node ID. QR pairing also capped input at 12 characters, and its Connect button **discarded** the value (it only switched tabs).
+  - Now `nodeIdFromUserInput()` accepts a node ID, a console link or a join link. QR pairing enables Connect only for a valid input and hands the ID to the Remote tab pre-filled. Labels, hints and walkthrough copy now say "node ID or console link".
+  - Tests: `NodeIdInputTest` (2). `TruthfulHostStatusTest` bans "CONNECT CODE", "COPY CODE", "684-920" and "Enter in laptop browser" in all `ui_v2` sources.
+- **Endpoint exposure:**
+  - The embedded node binds `127.0.0.1:8080` only (`LOCAL_BIND_HOST`). No LAN address is advertised anywhere, and remote access is the relay (or WebRTC negotiated through it).
+  - CORS allows the relay origin, the Android WebView asset origin and loopback only.
+- **Retained, non-canonical folders (not built, not deleted):**
+  - `android/` (Capacitor), `src-tauri/` (desktop), `ios/`, root `src/`, `UIs/`, `design-system/`, `designss/`.
+  - `github-pages/` holds the static privacy, support and deletion pages (S21), not an app surface.
+- **Native remote client:** the Remote tab (`RemoteNodeClient`) is retained and wired (`connectRemoteClient`). Its live lifecycle stays in S17-D02.
+
 ## Remaining acceptance
 
 - S17-D01 device/LAN/custom-endpoint/native lifecycle acceptance is device/network blocked and remains deferred.

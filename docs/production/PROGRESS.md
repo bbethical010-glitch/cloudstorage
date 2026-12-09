@@ -292,7 +292,19 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 **2026-10-13T19:22:07+0530 — S18 authorization/ICE exposure checkpoint:** review confirmed that configured static TURN credentials were exposed by the public `/signal/{shareCode}` browser status payload. Fixed the route to publish STUN-only public status, moved static TURN retrieval behind authenticated `/api/turn-credentials`, and preserved full configured ICE delivery to authenticated agents. Added regressions for public TURN redaction and authenticated static TURN retrieval without provider invocation. Focused relay authorization/registration tests and the full gate pass; relay now **55 tests/7 suites**, app **270 tests/42 suites**, debug/release lint (**102/101 warnings, 2 information, zero errors**), five-way asset parity and `git diff --check` pass. Fresh artifact identities: debug APK `c6e5601eb04a3e700fc191fea5ff1b5733d382fd270279a97b45b757c7aed7ae`, Android-test APK `1ef6d25bb0bf0bd3befe7eb6e6a6e488266cc745eba40e82821f22e3360ee7df`, release unsigned APK `6a4fabdac0185e5e46f920e662d7d2d51e0b2a594129c59f05bd17f0027406db`, relay JAR `694b7589a3817d9ded1af43692abdf45af20dfa40d9f6e199412a2fae5f099c2`, source-set digest `5cd9e3ebc73e243b8c65b2352a65334377b232b52f8356e35b95356d3d5ec64e`; artifact checker reports **38 documents/151 local links** and ordered statuses `DONE:2`, `DEFERRED_TESTS:16`, `ACTIVE:1`, `PENDING:7`. Docker is unavailable; live Render/TURN/load/restart/rollback acceptance remains open. S18 stays ACTIVE.
 
-## S17 work card — DEFERRED_TESTS
+## S17 work card — ACTIVE
+
+**2026-12-10 — V2 revalidation:**
+- **Dead entry point:** Home advertised a 6-character "connect code" that no browser could use. The console's numeric-only boxes always rejected it.
+- **Fix:** Home now shows and copies the real console link, and the browser accepts that link or the node ID (via `parseConsoleTarget`). It opens that node's sign-in on the same site only.
+- **Exposure:** the node binds loopback only, with no LAN advertisement.
+- **Surfaces:** canonical and retained folders are declared (nothing deleted).
+- **Tests:** `console-entry.spec.ts` (2); two entry-safety tests updated.
+- **Same defect elsewhere:**
+  - The Shared screen fell back to a hard-coded fake code (`684-920`).
+  - The Remote and QR-pairing manual entry asked for a 6-digit code, capped input at 12 characters, and discarded the value.
+  - Fixed with `nodeIdFromUserInput()` and a hand-off to the Remote tab. `NodeIdInputTest` (2); the banned-phrase guard is extended.
+- Details in [S17_SUPPORTED_SURFACES](S17_SUPPORTED_SURFACES.md).
 
 **2026-10-12T18:40:00+0530 — historical claim:** user explicitly requests S17 implementation while S02–S16 deferred tests remain postponed. S17 owns C2-10 and C2-18: define the canonical Android/native/browser/relay release surfaces, make native remote access reachable or explicitly documented as unavailable, enforce endpoint and node scoping, and keep generated assets/protocol versions aligned. S18–S25 remain PENDING.
 
