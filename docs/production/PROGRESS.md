@@ -354,7 +354,22 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 **2026-10-12T16:59:24+0530 — S14 source publication:** reviewed S14 source/tests/generated assets and evidence were committed as `2a4e52c29dad858cf3d93297d7b92c6e85c88b97` (`feat: implement encrypted vault v1`) and pushed to `origin/main`; local `HEAD` matched `origin/main`. APKs/build outputs and private `__agent__/` were not published. S14 remains DEFERRED_TESTS pending S14-D01/D02/D03.
 
-## S13 work card — DEFERRED_TESTS
+## S13 work card — ACTIVE
+
+**2026-12-09 — reclaim and V2 revalidation:**
+- S12 is DEFERRED_TESTS (PR #7); its remaining checks are device lifecycle checks.
+- **QR codes:**
+  - Home, Shared and Remote each hand-built the QR payload. With no node id they encoded the placeholder `ENABLIT_NODE`, which `JoinLinkContract.parseQr` rejects: a scannable-looking code that does nothing.
+  - Now a single `JoinLinkContract.qrPayload()` validates the 64-hex id and returns null otherwise. `QrCodeModalV2` then explains "Start the node to get a QR code" instead of showing a dead QR.
+  - `JoinLinkQrPayloadTest` (2) round-trips the payload through the scanner contract.
+- **Public shared-folder "Download all":** the plan marked S04's removal as temporary containment. The node route `GET /share/{token}/download-archive` (bounded streamed zip, folder-only) existed, but V2 never called it.
+  - `ShareLandingPageV2` now offers "Download all (.zip)" for non-empty folders. It streams to the Save File picker when available, otherwise buffers in memory with the same 50 MiB cap.
+  - Because the zip has no Content-Length, completeness is proven by the zip End-Of-Central-Directory record (`zipArchiveComplete`). A truncated archive is rejected and never saved.
+  - The relay streams the route (it matches `/download`).
+  - Two Playwright tests: a verified zip downloads as `docs.zip`; a truncated one shows "incomplete" with 0 downloads; an empty folder offers no button.
+  - Two existing tests now click the file's exact accessible name.
+- **Device-only:** QR scan, deep links, and archive download through Render on the phone.
+
 
 **2026-10-11T22:47:16+0530 — claim:** user explicitly requests S13, postponing deferred tests, and authorizes a fresh APK plus Git publication after implementation. S12 local implementation/evidence is published as `ecb4417a` with evidence checkpoint `65c81f42`; S02–S12 target checks remain open. Scope is C2-04/C2-05/C2-06: unify invite URL parsing/redemption, make public links routable and durable, handle Android intents, and validate QR payloads without navigating to untrusted actions. No S14 work started.
 

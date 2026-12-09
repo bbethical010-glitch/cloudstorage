@@ -57,3 +57,8 @@
   - PR #6 merged (S10/S11); main is 84388403 and Render serves index-BB8dF8U2.js.
   - S11 → DEFERRED_TESTS; S12 claimed.
   - Fixes: metric labels, the history header, the progress caption with an unknown size, and notification wording shared with Home. TruthfulHostStatusTest now 5.
+- 2026-12-09 (S13):
+  - S12 → DEFERRED_TESTS (PR #7); S13 claimed.
+  - QR: centralized JoinLinkContract.qrPayload; no more `ENABLIT_NODE` dead QR.
+  - Public share "Download all (.zip)" wired to download-archive with an EOCD completeness check.
+  - Tests: JoinLinkQrPayloadTest (2) plus 2 Playwright tests.

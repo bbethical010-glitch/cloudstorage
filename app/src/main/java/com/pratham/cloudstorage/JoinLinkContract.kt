@@ -37,6 +37,13 @@ object JoinLinkContract {
         return parseCode(uri.rawQuery)?.let { Target(it, source) }
     }
 
+    /**
+     * The QR/deep-link payload for a node, or null when [nodeId] is not a valid 64-hex identity
+     * (never a placeholder payload that the scanner would reject). Round-trips through [parseQr].
+     */
+    fun qrPayload(nodeId: String): String? =
+        nodeId.trim().takeIf { NODE_ID.matches(it) }?.let { "$CUSTOM_SCHEME://$CUSTOM_HOST?code=${it.uppercase()}&v=$CONTRACT_VERSION" }
+
     fun parseQr(raw: String, expectedHttpsHost: String): Target? {
         val value = raw.trim()
         if (NODE_ID.matches(value)) return Target(value.uppercase(), Source.QR_CODE)

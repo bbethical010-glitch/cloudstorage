@@ -21,6 +21,17 @@ interface ShareFolderPayload {
   items: ShareItem[];
 }
 
+/** True when [tail] (the last bytes of a stream) ends with a zip End-Of-Central-Directory record. */
+export function zipArchiveComplete(tail: Uint8Array): boolean {
+  for (let i = tail.length - 22; i >= 0; i--) {
+    if (tail[i] === 0x50 && tail[i + 1] === 0x4b && tail[i + 2] === 0x05 && tail[i + 3] === 0x06) {
+      const commentLength = tail[i + 20] | (tail[i + 21] << 8);
+      return i + 22 + commentLength === tail.length;
+    }
+  }
+  return false;
+}
+
 function parseListing(data: any, requestedPath: string, root: string | null): ShareFolderPayload {
   const invalid = () => new Error('The node returned an invalid or out-of-scope file listing.');
   if (!data || typeof data.path !== 'string' || data.path !== canonicalSharePath(data.path) ||
@@ -232,6 +243,75 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
     }
   };
 
+  /**
+   * S13: "Download all" for a shared folder via the node's streamed zip (GET download-archive).
+   * The archive has no Content-Length, so completeness is proven by the zip End-Of-Central-Directory
+   * record at the end of the stream; a truncated archive is rejected and never saved.
+   */
+  const handleDownloadArchive = async () => {
+    if (downloading || !folderData) return;
+    const controller = new AbortController();
+    actions.current.add(controller);
+    setDownloading(true);
+    setErrorMsg(null);
+    const memoryLimit = 50 * 1024 * 1024;
+    const name = `${(folderData.path.split('/').filter(Boolean).pop() || 'shared-folder').replace(/[\\/:*?"<>|]/g, '_')}.zip`;
+    let writable: FileSystemWritableFileStream | undefined;
+    try {
+      const picker = (window as any).showSaveFilePicker;
+      if (picker) writable = await (await picker.call(window, { suggestedName: name })).createWritable();
+      const response = await fetch(urlFor('download-archive', currentPath), {
+        headers: headersFor(accessToken), signal: controller.signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', redirect: 'error',
+      });
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 410) {
+          setAccessToken(null); setGrantExpiresAt(null); setFolderData(null);
+          setPasswordRequired(response.status === 401);
+        }
+        await response.body?.cancel().catch(() => {});
+        throw new Error(failureMessage(response.status, 'download the shared folder'));
+      }
+      if (!response.body) throw new Error('The node returned an empty archive response.');
+      const reader = response.body.getReader();
+      const chunks: Uint8Array<ArrayBuffer>[] = [];
+      let tail = new Uint8Array(0);
+      let count = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          count += value.byteLength;
+          if (!writable && count > memoryLimit) throw new Error('This folder is larger than 50 MiB. Use a browser with Save File support (Chrome or Edge) to download it.');
+          if (writable) await writable.write(value);
+          else chunks.push(new Uint8Array(value));
+          const joined = new Uint8Array(tail.length + value.byteLength);
+          joined.set(tail); joined.set(value, tail.length);
+          tail = joined.slice(-65_558); // EOCD (22 B) plus the longest zip comment (65 535 B)
+        }
+      } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
+      if (!zipArchiveComplete(tail)) throw new Error('The shared folder download was incomplete. Please try again.');
+      if (controller.signal.aborted) return;
+      if (writable) { await writable.close(); writable = undefined; }
+      else {
+        const objectUrl = URL.createObjectURL(new Blob(chunks, { type: 'application/zip' }));
+        const a = document.createElement('a');
+        a.href = objectUrl; a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      }
+    } catch (failure) {
+      if (!controller.signal.aborted) setErrorMsg(failure instanceof Error && failure.name !== 'TypeError'
+        ? failure.name === 'AbortError' ? 'Download cancelled.' : failure.message
+        : 'Could not connect to the node to download the shared folder.');
+    } finally {
+      const active = !controller.signal.aborted;
+      controller.abort();
+      await writable?.abort().catch(() => {});
+      actions.current.delete(controller);
+      if (active) setDownloading(false);
+    }
+  };
+
   const handleDownloadFile = async (item: ShareItem) => {
     if (downloading) return;
     const controller = new AbortController();
@@ -420,6 +500,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
               <div className="flex items-center gap-2">
                 {rootPath.current !== null && currentPath !== rootPath.current && <button type="button" onClick={() => void fetchFiles(rootPath.current!, accessToken)} className="px-2 py-1 border border-primary text-xs font-bold">Back to shared root</button>}
                 <button type="button" aria-label="Refresh shared files" onClick={() => void fetchFiles(currentPath, accessToken)} className="px-2 py-1 border border-primary text-xs font-bold">Refresh</button>
+                {folderData.items.length > 0 && <button type="button" disabled={downloading} onClick={() => void handleDownloadArchive()} className="px-2 py-1 border border-primary text-xs font-bold disabled:opacity-50">{downloading ? 'Downloading...' : 'Download all (.zip)'}</button>}
                 <span className="px-2 py-1 bg-surface border border-primary font-headline text-xs font-bold uppercase">
                   {folderData.permission === 'READ_WRITE' ? 'Read / Upload permission' : 'Read Only'}
                 </span>
