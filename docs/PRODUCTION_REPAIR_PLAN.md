@@ -2,7 +2,7 @@
 
 Updated: 2026-10-19. Original baseline audited: `18ecc76d`. **There is no calendar deadline.**
 
-**2026-12-07:** owner authorized marking S08 DEFERRED_TESTS (device matrix pending) and claiming S09 for V2 revalidation. **Earlier repair:** user authorized Phase 0 and starting V2 UI repairs on 2026-10-19. S08 was ACTIVE again for current-entry regressions and auth/transport parity; S09–S25 remain open and require revalidation against V2. Earlier checkpoint claims are historical, not evidence for the current UI. See [UI repair plan](production/UI_TRUTHFULNESS_CONNECTIVITY_REPAIR_PLAN.md) and PROGRESS.
+**2026-12-09:** owner directed: the phone is unavailable for an extended period, so continue code fixes step by step with device tests deferred (S09 → DEFERRED_TESTS, S10 claimed). **2026-12-07:** owner authorized marking S08 DEFERRED_TESTS (device matrix pending) and claiming S09 for V2 revalidation. **Earlier repair:** user authorized Phase 0 and starting V2 UI repairs on 2026-10-19. S08 was ACTIVE again for current-entry regressions and auth/transport parity; S09–S25 remain open and require revalidation against V2. Earlier checkpoint claims are historical, not evidence for the current UI. See [UI repair plan](production/UI_TRUTHFULNESS_CONNECTIVITY_REPAIR_PLAN.md) and PROGRESS.
 
 ## Start here
 
@@ -13,7 +13,7 @@ Updated: 2026-10-19. Original baseline audited: `18ecc76d`. **There is no calend
 
 The [codebase report](../CODEBASE_REPORT.md) holds the original evidence and architecture. It is a dated baseline, not a live task board. The [old launch plan](PLAY_STORE_LAUNCH_PLAN.md) is superseded. This plan governs production remediation across future sessions and agents.
 
-**Current status (2026-12-07):** S00/S01 DONE; S09 ACTIVE (V2 revalidation); S08 DEFERRED_TESTS (implementation complete, browser-to-Android matrix M1–M7 pending a device); S02–S07 and S10–S25 DEFERRED_TESTS with historical implementation/evidence records. Current local V2 checks are recorded in PROGRESS and do not validate all previous claims. Target/provider/network/cryptographic-review, infrastructure/CI and distribution acceptance remains open. Deferred status is not production approval.
+**Current status (2026-12-09):** S00/S01 DONE; S11 ACTIVE; S08–S10 DEFERRED_TESTS (implementation complete, device checks pending); S02–S07 and S12–S25 DEFERRED_TESTS with historical implementation/evidence records. Current local V2 checks are recorded in PROGRESS and do not validate all previous claims. Target/provider/network/cryptographic-review, infrastructure/CI and distribution acceptance remains open. Deferred status is not production approval.
 
 ## Non-negotiable execution rules
 
@@ -129,9 +129,9 @@ Work here starts only after Categories 1 and 2 have met their acceptance gates. 
 | [ ] | S06 | 1 | Consolidate uploads with verified atomic completion and recovery | DEFERRED_TESTS |
 | [ ] | S07 | 1 | Repair streaming integrity, cleanup, and bounded memory | DEFERRED_TESTS |
 | [ ] | S08 | 1 | Restore transport-aware browser operations and protocol/auth parity | DEFERRED_TESTS |
-| [ ] | S09 | 1 | Eliminate false security/state behavior; verify critical regressions together | ACTIVE |
+| [ ] | S09 | 1 | Eliminate false security/state behavior; verify critical regressions together | DEFERRED_TESTS |
 | [ ] | S10 | 2 | Migrate Android target/toolchain and prove production host lifecycle | DEFERRED_TESTS |
-| [ ] | S11 | 2 | Complete native file browsing and management | DEFERRED_TESTS |
+| [ ] | S11 | 2 | Complete native file browsing and management | ACTIVE |
 | [ ] | S12 | 2 | Wire accurate native node/transfer state and recovery | DEFERRED_TESTS |
 | [ ] | S13 | 2 | Complete invitations, public links, deep links and scanner flows | DEFERRED_TESTS |
 | [ ] | S14 | 2 | Complete encrypted-vault storage, unlock and key/data lifecycle | DEFERRED_TESTS |

@@ -466,7 +466,7 @@ class ServerService : Service() {
             .setOngoing(true)
             .build()
 
-        startNodeForeground(notification)
+        if (!startNodeForeground(notification)) return
         DebugEventLogger.log("FOREGROUND_NOTIFICATION_STARTED")
         startKtorServer(rootUri, ownerGeneration) {
             DebugEventLogger.log("START_RELAY_TUNNEL")
@@ -2957,12 +2957,20 @@ class ServerService : Service() {
      * (dataSync is stopped after 6 h per 24 h on Android 15+). SPECIAL_USE exists from Android 14;
      * older versions start with the manifest-declared type.
      */
-    private fun startNodeForeground(notification: android.app.Notification) {
+    private fun startNodeForeground(notification: android.app.Notification): Boolean = try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(1, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(1, notification)
         }
+        true
+    } catch (error: RuntimeException) {
+        // e.g. ForegroundServiceStartNotAllowedException (background start, API 31+) or a missing
+        // FGS permission. Never crash the app: report an honest error state and stop (S10).
+        DebugEventLogger.failure("FOREGROUND_START", error)
+        UploadNotificationManager.updateNodeStatus(NodeStatus.ERROR)
+        stopSelf()
+        false
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

@@ -175,10 +175,16 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
 
     private fun showForegroundNotification(text: String, progress: Int = -1) {
         val notification = createNotification(text, progress)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } catch (error: RuntimeException) {
+            // e.g. dataSync time limit exhausted (Android 15+) or a background start: never crash.
+            DebugEventLogger.failure("P2P_FOREGROUND_START", error)
+            stopSelf()
         }
     }
 

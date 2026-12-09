@@ -393,7 +393,16 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 **S12 review after the 22:15 build:** full intermediate gate passed 231 app tests/34 suites, 3 host screenshots, APK/bundle builds and lint (100/99 warnings, 2 information each, zero errors). Source review identified resumed-peer cancellation still targeting the replaced session, and stale cancellation/error callbacks could affect the resumed row. Rebound cancellation to the current job, scoped terminal callbacks, and removed duplicate host bookkeeping from the unrelated remote-client service. Added a real tracker rebind regression. Inspected transfer/Home renders; updated idle metrics fixture and corrected the Home log action's pale text. Notification summary now opens Transfers as advertised. Final rerun required for these review edits; interim artifact hashes are superseded by that rerun.
 
-## S11 work card — DEFERRED_TESTS
+## S11 work card — ACTIVE
+
+**2026-12-09 — reclaim:**
+- S10 is DEFERRED_TESTS: code is done; P4/P10/P11 and reboot checks are device-only.
+- The October S11 evidence predates the V2 Files screen. First V2 finding: tapping a file opened the Rename dialog instead of the file, so the production `NativeFilesController.open()` (ACTION_VIEW through a provider URI) was no longer reachable from V2.
+- **Fixed:** `FilesScreenV2` takes an `onOpen` callback. A file tap calls `MainActivity.openNativeFile` → `NativeFilesController.open` → ACTION_VIEW with a read-only grant, or the "Could not open this file" error. Rename keeps its own button.
+- **New instrumented test:** `FilesScreenV2InstrumentedTest` (2 tests; runs in CI on the emulator). A file tap opens with no rename dialog; the rename button shows the dialog; a folder tap navigates.
+- **Also fixed:** the V2 Files screen renders loading, error and empty states from the controller (verified in the source). The broken screenshot test `TouchFirstDashboardScreenshotTest` (wrong `onShareInvite` signature since 16 Oct) now compiles, and `check:gradle` compiles screenshot tests so this cannot rot silently again.
+- **Device-only:** S11-D01/D02 (real providers, large/nested folders, a revoked grant, a full disk).
+
 
 **2026-10-11T19:56:28+0530 — claim:** user requests S11 and postpones deferred tests. Same session/main agent; tracked tree clean at `b56ddbac`, private `__agent__/` preserved. `TouchFirstDashboard.FilesScreen` only shows a root label and Folder/Scan controls; it has no listing or file operations. Existing canonical path/owner policy and SAF adapters will inform a local-owner file repository, with explicit provider errors rather than false empty results. No runtime verification yet.
 
@@ -410,7 +419,17 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 **2026-10-11T20:28:07+0530 — local verification/review checkpoint:** initial 16-case and expanded 22-case JVM runs pass; runtime and new real-SAF/Compose instrumentation source compile. Review then reproduced one post-write readback defect: permission loss after create/rename was shown as ordinary read denial rather than possibly changed files. The added regression failed before repair; moved readback inside the uncertain-mutation boundary (full rerun next). Large-text host render exposed pale button-text contrast; Files controls now use the theme's on-surface text and wrap with font scaling. User authorizes a fresh APK and Git publication after local changes/checks are complete. Version is now 1.15/code15. Next: full app tests/lint/debug+release/test APK/bundle, screenshot regeneration/validation, then artifact/diff review and durable evidence. Device/AVD lists remain empty.
 
-## S10 work card — DEFERRED_TESTS
+## S10 work card — ACTIVE
+
+**2026-12-09 — reclaim (owner direction: code fixes now, device tests later):**
+- S09 is DEFERRED_TESTS: V2 code is fixed; S09.6 device inspection is pending.
+- S10 is revalidated against this week's changes: the specialUse node service and the charging/work wake lock.
+- **Boot recovery:** Android 15+ forbids starting `dataSync` (and camera, mediaPlayback, phoneCall, mediaProjection, microphone) services from `BOOT_COMPLETED`, which throws `ForegroundServiceStartNotAllowedException`. So boot recovery was broken on API 35 targets until the 2026-12-07 move to `specialUse`, which is not restricted.
+  - `BootRecoveryServiceTypeTest` keeps `ServerService` off that list and re-asserts every boot authority gate.
+- **No FGS crash:** `ServerService.startNodeForeground` and `P2PClientService.showForegroundNotification` now catch a refused `startForeground`, log `FOREGROUND_START`, set NodeStatus.ERROR and stop. Previously the exception crashed the app.
+- **Wake lock:** bounded by the service lifetime, a 10 min timeout refreshed every 15 s, and the owner-approved policy (charging plus tunnel up, or work plus 30 s). This replaces the October "no node wake lock" position; justified by the 2026-12-07 device evidence.
+- **Device checks added to the phone checklist:** P10 (simulated boot) and P11 (a refused foreground start shows an error, with no crash).
+
 
 **2026-10-11T03:58:34+0530 — claim:** user explicitly authorized beginning S10 while S02–S09 target/device checks remain deferred. S09 local implementation/evidence is preserved and published. S10 scope is Android platform/toolchain and lifecycle correctness: inspect current manifest/API declarations, foreground-service start/stop/timeout behavior, boot/process recovery, notification permission/channel handling and wake-lock bounds before editing. S11–S25 remain pending.
 

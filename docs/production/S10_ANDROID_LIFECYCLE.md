@@ -84,6 +84,17 @@ BUILD SUCCESSFUL
 Fresh debug APK SHA-256: `7b87fda3048ab61ffc1815872dc089e072489bedc254d925313d197dce27730e`.
 APK v2 signature verification passed.
 
+## 2026-12-09 — revalidation after specialUse and the wake lock
+
+- **Service type:**
+  - `ServerService` is `specialUse` (owner-approved 2026-12-07): no 6 h/24 h limit, and it may be started from `BOOT_COMPLETED` on Android 15+. Both were verified against developer.android.com (FGS timeouts; Android 15 behavior changes).
+  - Device P1/P2 passed on 2026-12-07 (Android 16): `types=0x40000000`, no stop with a 60 s dataSync limit.
+  - `P2PClientService` stays `dataSync` (bounded client transfers, `onTimeout` handled).
+- **Boot:** with `dataSync`, Android 15+ boot recovery threw `ForegroundServiceStartNotAllowedException`. `specialUse` is not restricted. `BootRecoveryServiceTypeTest` pins this and the existing authority gates (owner, storage grant, identity, notifications; no START_STICKY reconstruction).
+- **No FGS crash:** a refused `startForeground` is caught in both services. The node then shows ERROR and stops instead of crashing.
+- **Wake lock:** partial, timeout-bounded (10 min, refreshed every 15 s). It is held while charging with the tunnel up, or during node work plus 30 s, and released on stop. It is ineffective unless the app is exempt from battery optimization on aggressive OEMs (vivo evidence); the Home card asks the owner.
+- **Still device-only:** real reboot recovery (P10), a refused-start error state (P11), Doze with screen off on battery (P4), and an upgraded install from 1.18 store builds.
+
 ## Open acceptance
 
 - No Android device or configured emulator is available. API 35/36 install, foreground-service timeout, Doze, boot, notification permission and process-kill behavior remain unexecuted.

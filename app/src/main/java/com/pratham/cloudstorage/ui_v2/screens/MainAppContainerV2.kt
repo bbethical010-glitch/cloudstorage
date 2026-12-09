@@ -67,6 +67,7 @@ fun MainAppContainerV2(
     onCreateFolder: (String) -> Unit,
     onRenameFile: (NativeDocument, String) -> Unit,
     onDeleteFile: (NativeDocument) -> Unit,
+    onOpenFile: (com.pratham.cloudstorage.NativeFileEntry) -> Unit,
     onCancelTransfer: (String) -> Unit,
     onClearTransferHistory: () -> Unit,
     onConnectRemote: (String, String, String, String) -> Unit,
@@ -154,6 +155,7 @@ fun MainAppContainerV2(
                             onCreateFolder = onCreateFolder,
                             onRename = onRenameFile,
                             onDelete = onDeleteFile,
+                            onOpen = onOpenFile,
                             onSelectStorageFolder = onSelectFolder,
                             onUploadFile = onUploadFile,
                             onBack = { currentTab = AppTabV2.Host }
