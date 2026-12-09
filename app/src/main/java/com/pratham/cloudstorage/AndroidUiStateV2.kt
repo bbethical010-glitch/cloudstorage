@@ -83,7 +83,17 @@ fun deriveStorageAccessUiState(
  */
 enum class HostReachability { OFFLINE, STARTING, CONNECTING, REACHABLE, RELAY_ERROR, LOCAL_ONLY }
 
-data class HostStatusText(val badge: String, val line: String, val reachability: HostReachability)
+data class HostStatusText(val badge: String, val line: String, val reachability: HostReachability) {
+    /** Same state as [line], worded for the ongoing node notification (S12: UI and notification agree). */
+    val notification: String get() = when (reachability) {
+        HostReachability.REACHABLE -> "Online — reachable from your browser"
+        HostReachability.CONNECTING -> "Running — connecting to the relay…"
+        HostReachability.RELAY_ERROR -> "Running — relay unreachable, retrying"
+        HostReachability.LOCAL_ONLY -> "Running — remote access off"
+        HostReachability.STARTING -> "Starting…"
+        HostReachability.OFFLINE -> "Stopped"
+    }
+}
 
 fun hostStatusText(isNodeRunning: Boolean, isNodeStarting: Boolean, tunnelStatus: String): HostStatusText = when {
     isNodeStarting -> HostStatusText("STARTING…", "STARTING THE NODE…", HostReachability.STARTING)
@@ -102,4 +112,15 @@ fun storageFolderLabel(lastPathSegment: String?): String {
     val segment = lastPathSegment?.trim().orEmpty()
     if (segment.isEmpty()) return "No storage folder selected"
     return segment.substringAfter(':').ifBlank { segment }
+}
+
+/**
+ * S12: progress caption for an active transfer. A percentage is shown only when the total size is
+ * known; all bytes received is "awaiting completion confirmation" (not success) until the host proves it.
+ */
+fun transferProgressCaption(bytesTransferred: Long, totalBytes: Long): String = when {
+    totalBytes < 0 -> "IN PROGRESS • SIZE UNKNOWN"
+    bytesTransferred >= totalBytes -> "AWAITING COMPLETION CONFIRMATION"
+    totalBytes == 0L -> "IN PROGRESS"
+    else -> "${((bytesTransferred.coerceAtLeast(0) * 100) / totalBytes).coerceIn(0, 99)}% IN PROGRESS"
 }

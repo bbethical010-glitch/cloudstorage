@@ -2983,7 +2983,7 @@ class ServerService : Service() {
             android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_upload).setContentTitle("Local storage service running")
-            .setContentText("Relay: ${tunnelStatusFlow.value.name}").setContentIntent(open)
+            .setContentText(hostStatusText(isNodeRunning = true, isNodeStarting = false, tunnelStatusFlow.value.name).notification).setContentIntent(open)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop node", stop)
             .setOngoing(true).setOnlyAlertOnce(true).build()
         try { (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(1, notification) }

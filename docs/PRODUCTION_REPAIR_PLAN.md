@@ -13,7 +13,7 @@ Updated: 2026-10-19. Original baseline audited: `18ecc76d`. **There is no calend
 
 The [codebase report](../CODEBASE_REPORT.md) holds the original evidence and architecture. It is a dated baseline, not a live task board. The [old launch plan](PLAY_STORE_LAUNCH_PLAN.md) is superseded. This plan governs production remediation across future sessions and agents.
 
-**Current status (2026-12-09):** S00/S01 DONE; S11 ACTIVE; S08–S10 DEFERRED_TESTS (implementation complete, device checks pending); S02–S07 and S12–S25 DEFERRED_TESTS with historical implementation/evidence records. Current local V2 checks are recorded in PROGRESS and do not validate all previous claims. Target/provider/network/cryptographic-review, infrastructure/CI and distribution acceptance remains open. Deferred status is not production approval.
+**Current status (2026-12-09):** S00/S01 DONE; S12 ACTIVE; S08–S11 DEFERRED_TESTS (implementation complete, device checks pending); S02–S07 and S13–S25 DEFERRED_TESTS with historical implementation/evidence records. Current local V2 checks are recorded in PROGRESS and do not validate all previous claims. Target/provider/network/cryptographic-review, infrastructure/CI and distribution acceptance remains open. Deferred status is not production approval.
 
 ## Non-negotiable execution rules
 
@@ -131,8 +131,8 @@ Work here starts only after Categories 1 and 2 have met their acceptance gates. 
 | [ ] | S08 | 1 | Restore transport-aware browser operations and protocol/auth parity | DEFERRED_TESTS |
 | [ ] | S09 | 1 | Eliminate false security/state behavior; verify critical regressions together | DEFERRED_TESTS |
 | [ ] | S10 | 2 | Migrate Android target/toolchain and prove production host lifecycle | DEFERRED_TESTS |
-| [ ] | S11 | 2 | Complete native file browsing and management | ACTIVE |
-| [ ] | S12 | 2 | Wire accurate native node/transfer state and recovery | DEFERRED_TESTS |
+| [ ] | S11 | 2 | Complete native file browsing and management | DEFERRED_TESTS |
+| [ ] | S12 | 2 | Wire accurate native node/transfer state and recovery | ACTIVE |
 | [ ] | S13 | 2 | Complete invitations, public links, deep links and scanner flows | DEFERRED_TESTS |
 | [ ] | S14 | 2 | Complete encrypted-vault storage, unlock and key/data lifecycle | DEFERRED_TESTS |
 | [ ] | S15 | 2 | Complete real profiles and stable workspace identity | DEFERRED_TESTS |

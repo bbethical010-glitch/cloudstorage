@@ -370,7 +370,23 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 **2026-10-12T05:30:44+0530 — S13 source publication:** reviewed S13 source/tests/generated web assets/evidence were committed as `22c81e13acfa59eab74d0c8975b11623afc46b2a` (`feat: harden invitations and public links`) and pushed to `origin/main`; final evidence pointers were then recorded in `ed76e91572d56c73c340b0728138ef7c2eb516a4` and `ca19dc2c5f3967f96827f27b8d0bf2fbc7d6517b`. Local HEAD matches origin/main. APKs/build outputs and private `__agent__/` were not published. S13 remains DEFERRED_TESTS pending S13-D01/D02/D03.
 
-## S12 work card — DEFERRED_TESTS
+## S12 work card — ACTIVE
+
+**2026-12-09 — reclaim:**
+- S11 is DEFERRED_TESTS: the V2 file-open fix is merged (#6); D01/D02 are device-only.
+- S12 is being revalidated against the V2 Home and Transfers screens and the node notification.
+- **Audit:**
+  - Metrics are measured from real sources: process CPU (`getElapsedCpuTime`), process PSS, UID network bytes, and relay ping only while Connected.
+  - Transfers read the authoritative `TransferManager` snapshot (bytes, terminal statuses, cancel with confirmation, "awaiting completion confirmation").
+  - Process death leaves the UI STOPPED (in-process status, no START_STICKY), which is honest.
+- **Fixed:**
+  - Home labelled the app's own CPU, memory and network as "DEVICE STATUS / CPU / MEMORY / SPEED". They are now "NODE APP USAGE / APP CPU / APP MEMORY / APP NETWORK".
+  - Transfer history was titled "COMPLETED TRANSFERS" while holding failed, cancelled and needs-review items. It is now "FINISHED TRANSFERS".
+  - With an unknown size, the progress caption said "0% IN PROGRESS". `transferProgressCaption()` now shows a percentage only with a known total, and capped at 99% until completion is confirmed.
+  - The node notification said "Relay: <enum>". It now uses the same `hostStatusText()` state as Home ("Online — reachable from your browser", "Running — connecting to the relay…", …).
+- **Tests:** `TruthfulHostStatusTest` grows to 5.
+- **Device-only:** simultaneous native and web transfers, rotation, background/re-entry and process-kill checks.
+
 
 **2026-10-11T20:46:10+0530 — claim:** user explicitly requests S12 while deferred tests remain postponed. S11 source/tests/evidence committed and pushed as `903a9e70`; tracked tree clean at claim, private `__agent__/` preserved. Initial source inspection: `TransferManager.updateProgress` marks a transfer complete merely on byte count, drops failed/cancelled items and uses unsynchronized aggregates; `UploadNotificationManager` separately tracks uploads/card state; native Transfers displays metrics/audit events instead of jobs. Next trace actual transfer routes/producers, notification observers and node service transitions. No S13 or new publication authorized.
 

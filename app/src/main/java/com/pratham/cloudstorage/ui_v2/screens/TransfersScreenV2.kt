@@ -228,9 +228,8 @@ fun TransfersScreenV2(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    val awaitingCompletion = item.totalBytes >= 0 && item.bytesTransferred >= item.totalBytes
                                     Text(
-                                        text = if (awaitingCompletion) "AWAITING COMPLETION CONFIRMATION" else "${(progress * 100).toInt()}% IN PROGRESS",
+                                        text = com.pratham.cloudstorage.transferProgressCaption(item.bytesTransferred, item.totalBytes),
                                         style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
                                         fontFamily = FontFamily.Monospace,
                                         color = CharcoalMutedV2
@@ -253,7 +252,8 @@ fun TransfersScreenV2(
                     item {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "COMPLETED TRANSFERS",
+                            // Holds completed, failed, cancelled and needs-review items (S12: no blanket "completed").
+                            text = "FINISHED TRANSFERS",
                             style = EnablitTypographyV2.labelSmall,
                             color = CharcoalMutedV2,
                             letterSpacing = 1.sp
