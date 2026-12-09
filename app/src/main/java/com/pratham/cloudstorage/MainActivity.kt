@@ -329,7 +329,11 @@ class MainActivity : ComponentActivity() {
                     onCopyCode = { copyToClipboard(shareCodeState.value, "Connect Code copied") },
                     onShareInvite = { role, hours -> shareInviteForRole(role, hours) },
                     onScanQr = { scanQRCode() },
-                    onUploadFile = { scanDocument() },
+                    onUploadFile = {
+                        if (VaultPathPolicy.isInVault(filesViewModel.controller.state.value.path)) {
+                            filesViewModel.controller.reportFailure(VaultPathPolicy.NATIVE_WRITE_MESSAGE)
+                        } else scanDocument()
+                    },
                     onNavigateFiles = { path -> filesViewModel.controller.refresh(path) },
                     onRefreshFiles = { filesViewModel.controller.refresh() },
                     onCreateFolder = { name -> filesViewModel.controller.create(name) },

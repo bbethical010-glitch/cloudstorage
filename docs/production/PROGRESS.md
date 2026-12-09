@@ -340,7 +340,13 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 **2026-10-12T18:04:00+0530 — S15 source publication:** reviewed S15 source/tests/generated assets/evidence were committed as `4a6cd6cb` (`feat: add stable profiles and workspaces`) and pushed to `origin/main`. APKs/build outputs and private `__agent__/` were not published. S15 remains DEFERRED_TESTS pending S15-D01/D02/D03.
 
-## S14 work card — DEFERRED_TESTS
+## S14 work card — ACTIVE
+
+**2026-12-09 — V2 integration (owner chose: finish the vault in V2 now):**
+- S13 is DEFERRED_TESTS (PR #8). S14 is claimed.
+- V2 now encrypts SecureVault uploads in the browser (v1 format, `crypto.ts` unchanged), creates encrypted folders, and maps a locked vault to plain messages. The native app refuses plaintext writes into the vault and refuses to open vault ciphertext.
+- Tests: S14 spec 8/8, `VaultNativeGuardTest` 2/2. Details in [S14_ENCRYPTED_VAULT](S14_ENCRYPTED_VAULT.md).
+- **S14 cannot be DONE without the external cryptographic review**, plus device round trips and a recovery decision.
 
 **2026-10-12T05:46:41+0530 — claim:** user explicitly requests S14 implementation while S02–S13 deferred tests remain postponed. S14 owns C2-07: define the authenticated/versioned vault envelope, per-vault KDF metadata, unlock verification, memory-only key lifetime and explicit loss/recovery semantics before any user-data migration. Existing `SecureVault` contents are not migrated or treated as encrypted by inference. S15+ remain PENDING.
 
