@@ -20,9 +20,15 @@ class NativeTransfersInstrumentedTest {
 
     @Test fun uiAndSystemNotificationShareCancellationAndCompletionState() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        check(NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-            "Enable notifications for the disposable host install before running this test"
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            // Grant the runtime permission ourselves so CI emulators can run this test.
+            InstrumentationRegistry.getInstrumentation().uiAutomation
+                .grantRuntimePermission(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
         }
+        org.junit.Assume.assumeTrue(
+            "Enable notifications for the disposable host install before running this test",
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
+        )
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val id = "instrumented-${UUID.randomUUID()}"
         var requests = 0

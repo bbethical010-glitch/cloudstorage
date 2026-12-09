@@ -29,7 +29,12 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 - **CI findings:**
   - (1) "Canonical build and verification" (`android.yml`, which runs check:ci) is **disabled in GitHub** (`disabled_manually`), so no CI gate has run on `main`. Re-enabling it is an owner decision.
   - (2) Instrumentation failed at SDK setup on every recent run, including 3 Nov, because `setup-android@v3` defaults to the removed `tools` package. Both workflows now pin `packages: platform-tools`; this is unverified until CI runs.
-- **Deferred phone checks:** consolidated in `session/20261205_161848/phone-return-checklist.md` (P1–P9).
+- **Deferred phone checks:** consolidated in `session/20261205_161848/phone-return-checklist.md` (P1–P9). **Day 5 (2026-12-07), S08 decision:**
+- S08.1–S08.5 are implemented and locally verified. This week added the relay-reset root cause and fix, typed errors, PR-05 and specialUse.
+- S08.6 (the real browser-to-Android direct/relay matrix) needs an Android target and remains open. It is written as M1–M7 in the phone checklist.
+- An emulator attempt on this Mac failed: the QEMU guest never started (`mprotect failed: Permission denied`; adb stayed offline). That environment limit is recorded, not a product defect.
+- CI: the SDK setup fix is confirmed (run 47811712331 passed setup). The next failure was the emulator booting without KVM. Added a KVM udev step and `emulator-boot-timeout: 900`; this is unverified until CI runs.
+- **Proposal (needs owner authorization):** mark S08 DEFERRED_TESTS under the device exception and claim S09 (truthful critical UI and combined critical gate) as ACTIVE.
 - **2026-11-11T14:52:05+0530 — S08 investigation claimed for production-visible follow-up:** Current session [`session/20261111_145205/`](../../session/20261111_145205/) is tracing the physical-device report before any code change. Scope: reproduce the reported owner-setup default credentials; identify the root cause of relay uploads resetting above 1 MiB; and verify that the V2 share/vault controls are present in the built embedded asset and distinguish any stale deployed browser from a source defect. No status changes or production claims are authorized until a production-code regression and applicable validation pass.
 - **2026-11-10T14:18:43+0530 — S08 revalidation claimed from new physical-device ledger:** New ADB evidence is being reconciled from the user-supplied root `DEVICE_TEST_LEDGER.md`; current session is [`session/20261110_141843/`](../../session/20261110_141843/). The exact November 3 host APK candidate was installed on a Realme RMX3998 / Android 16 device and confirms the camera-permission crash and WebSocket-reset process crash are repaired. It also reports relay uploads of 3 MiB and 7 MiB still reset, while 1 MiB integrity passes. Fresh setup reportedly pre-populated an `admin` username and password, which needs immediate clean-state reproduction before it can be classified as an S03 onboarding/security regression. The live browser used for the share/vault audit did not expose the V2 Active Public Shares or Encrypted Vault surfaces, but its deployed browser/relay revision was not proven to match the candidate. Treat that as a release-provenance blocker, not source regression closure. S08 remains the single ACTIVE implementation boundary; S06/S07 own large-transfer correctness and S13/S14 own scanner/vault acceptance. Next: record sanitized evidence, prove all deployed identities, reproduce clean setup and the large-upload threshold against matching artifacts, then repair/retest the owning production path.
 - **2026-11-03 — live tester feedback repair claimed:** `TESTER_FEEDBACK_LIVE.md` records two runtime crashes (WebSocket reset and denied camera launch), missing active-V2 share-revocation wiring, and an exposed-but-unlockable vault. S08 remains the single ACTIVE implementation boundary for the transport/auth/UI contract repair; the underlying upload/stream acceptance remains owned by S06/S07, scanner/deep-link behavior by S13, and vault key/data lifecycle by S14. The immediate work card is below. No deferred device, network, cryptographic-review or production-release gate is closed by the report.
@@ -420,7 +425,20 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 - [x] S10.5 Run affected app tests/build/lint/artifact checks and record exact target procedures in the device ledger without claiming unavailable execution.
 - [ ] S10.6 Reconcile status/evidence and hand off; DONE requires real current-API lifecycle/Doze/boot inspection.
 
-## S09 work card — DEFERRED_TESTS
+## S09 work card — ACTIVE
+
+**2026-12-07 — reclaim:**
+- The owner authorized marking S08 DEFERRED_TESTS (S08.6 matrix M1–M7 pending a device) and claiming S09.
+- The October S09 evidence predates the V2 console and native V2 rebuild, so S09.1–S09.6 are being revalidated against the current V2 surfaces.
+- Session: `session/20261205_161848/`.
+
+**2026-12-07 — V2 revalidation checkpoint:**
+- Native V2 had fabricated states, now replaced by real ones: Home "ONLINE/READY TO CONNECT" now comes from `TunnelStatus`; the Shared screen's unconditional "PROTECTED & SECURE", hard-coded "0 CONNECTED" guest panel and placeholder folder path are gone.
+- The web V2 audit found no false claims.
+- New `TruthfulHostStatusTest` (3 tests). Details in [S09_TRUTHFUL_UI](S09_TRUTHFUL_UI.md).
+- Still open: S09.6 real success/denial/offline inspection on a device (shares the phone checklist).
+
+
 
 **2026-10-11T02:58:00+0530 — claim:** user explicitly authorized beginning S09 while S02–S08 target/device checks remained deferred. S08 local implementation/evidence is preserved and pushed as `c0d36bda`. Initial source review found static “End-to-end encryption Active”, “PBKDF2 Enabled” and “30 min” timeout claims in `WebConsole.tsx`, plus a `VaultVisualScreen` that presents a vault section without a real S14 vault contract. S09 made these states unavailable/accurate rather than claiming unsupported protection; S14 remains the owner of the encrypted-vault implementation. S09 target acceptance remains deferred under the user's direction.
 

@@ -1,6 +1,6 @@
 # Phone checklist: run when the vivo is back on USB
 
-All of these are DEFERRED_TESTS in `docs/production/DEVICE_TEST_LEDGER.md`. Use the SDK adb
+Done 2026-12-07: P1, P2, P8 PASS; M2 partial (1/3/7 MiB hashes match). All remaining rows are DEFERRED_TESTS in `docs/production/DEVICE_TEST_LEDGER.md`. Use the SDK adb
 (`~/Library/Android/sdk/platform-tools/adb`); Homebrew's adb 35 does not see this phone. Before
 starting, set `log.tag.RelayDebug` to D, because vivo hides `Log.d`. Clear it again at the end.
 
@@ -15,5 +15,19 @@ starting, set `log.tag.RelayDebug` to D, because vivo hides `Log.d`. Clear it ag
 | P7 | Typed errors on device | Upload the same file twice | The browser shows "Already on the phone", not a bare HTTP 409 |
 | P8 | Background-activity card | Revoke the exemption in settings, then open Home | The card shows; it disappears after the exemption is set again |
 | P9 | Second OEM | Use the phone-kit for a friend's device with the current APK; rebuild the kit first | P3 passes on that phone |
+
+## S08.6: browser-to-Android acceptance matrix (closes S08)
+
+Run each row on the **direct** path (same Wi-Fi, WebRTC/P2P is shown as the connection) and on the **forced relay** path (phone on mobile data, or WebRTC blocked in the browser).
+
+| # | Operation | Pass |
+|---|---|---|
+| M1 | Owner login, list, create folder, rename, delete | Every action is reflected on the phone; the UI shows the active transport |
+| M2 | Upload 1, 7 and 50 MiB | The file's SHA-256 on the phone equals the source |
+| M3 | Download the same files | The downloaded SHA-256 equals the source |
+| M4 | Viewer and Contributor accounts try owner-only actions | Denied with the same result on both paths; nothing is written on the phone |
+| M5 | Interrupt mid-upload (toggle the phone's network or stop the node) | The UI shows the failure or needs-review state, with no silent success; retrying does not create a duplicate file |
+| M6 | Expire or revoke the session (log out on the phone) | The console goes to "Session expired"; no further writes |
+| M7 | Phone screen off for 5 min, then use the console | Reconnects; the first request either succeeds or shows "phone offline" (typed error), never a bare HTTP code |
 
 Record results in the ledger with redacted log excerpts: no serials, node IDs, hostnames or paths.

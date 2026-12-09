@@ -1,5 +1,8 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.HostReachability
+import com.pratham.cloudstorage.hostStatusText
+
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,6 +58,8 @@ fun HomeScreenV2(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
+    // S09: "online" only when the relay tunnel is actually connected.
+    val hostStatus = hostStatusText(isNodeRunning, isNodeStarting, tunnelStatus)
     var selectedRole by remember { mutableStateOf<VaultRole>(VaultRole.Editor) }
     val presetOptions = listOf(
         "1 Hour" to 1,
@@ -107,12 +112,17 @@ fun HomeScreenV2(
 
                 Box(
                     modifier = Modifier
-                        .background(if (isNodeRunning) FreshMintV2 else if (isNodeStarting) EnablitYellowV2 else SurfaceContainerHighestV2)
+                        .background(when (hostStatus.reachability) {
+                            HostReachability.REACHABLE -> FreshMintV2
+                            HostReachability.STARTING, HostReachability.CONNECTING -> EnablitYellowV2
+                            HostReachability.RELAY_ERROR -> FlameRedV2
+                            else -> SurfaceContainerHighestV2
+                        })
                         .border(1.dp, CharcoalV2)
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = if (isNodeRunning) "ONLINE" else if (isNodeStarting) "CONNECTING..." else "OFFLINE",
+                        text = hostStatus.badge,
                         style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
                         color = CharcoalV2,
                         fontWeight = FontWeight.Bold
@@ -154,14 +164,10 @@ fun HomeScreenV2(
                     Box(
                         modifier = Modifier
                             .size(8.dp)
-                            .background(if (isNodeRunning) CharcoalV2 else FlameRedV2)
+                            .background(if (hostStatus.reachability == HostReachability.REACHABLE) CharcoalV2 else FlameRedV2)
                     )
                     Text(
-                        text = when {
-                            isNodeStarting -> "CONNECTING TO NETWORK..."
-                            isNodeRunning -> "DEVICE ONLINE • READY TO CONNECT"
-                            else -> "DEVICE OFFLINE • TAP TO START"
-                        },
+                        text = hostStatus.line,
                         style = EnablitTypographyV2.labelSmall,
                         color = CharcoalV2,
                         fontWeight = FontWeight.Bold

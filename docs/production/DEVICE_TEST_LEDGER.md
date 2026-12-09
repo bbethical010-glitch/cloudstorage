@@ -699,3 +699,23 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
 - **PR-05:** on a disposable fresh install, the owner-setup Username and Password fields must start empty, and the console login fields must be empty in a clean browser profile.
 - **Status:** DEFERRED_TESTS. The phone disconnected from adb before the run.
 
+### 2026-12-07 (late) — Device run: P1, P2, P8 pass; matrix not started (S08/S09/S10)
+- **Setup:** vivo V2544 / Android 16, USB to the Mac (SDK adb). Debug APK from `1398dff9`; aapt2 confirms `ServerService` `foregroundServiceType=0x40000000` with `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`.
+- **P1, PASS:** `ServerService` `isForeground=true types=0x40000000` (specialUse).
+- **P2, PASS:**
+  - Ran `device_config put activity_manager data_sync_fgs_timeout_duration 60000`, then 125 s with the app in the background.
+  - 25 heartbeats, no `SERVICE_TIMEOUT` / onTimeout / time-limit exception, no tunnel reset, still foreground.
+  - The setting was deleted afterwards.
+- **P8, PASS:**
+  - Removed the deviceidle exemption: Home showed "ALLOW BACKGROUND ACTIVITY" with "OPEN BATTERY SETTINGS".
+  - Restored it: the card was gone. The owner's exemption is restored.
+- **S09 on device, PASS:**
+  - After the update the tunnel hit transient `UnknownHostException` (DNS right after unlock) and a Render cold start of about 7.6 s.
+  - Meanwhile Home showed "CONNECTING… / RUNNING • CONNECTING TO RELAY…", and "ONLINE • REACHABLE FROM YOUR BROWSER" only after `TUNNEL_STATUS Connected`.
+- **M2 (partial), PASS:** files uploaded earlier through Render (`check-1mib`, `check-3mib`, `check-7mib-d`) have phone-side SHA-256 equal to the source files (storage folder `Android/media`).
+- **Not run (the phone disconnected before batch A):**
+  - P3, P4, P5, P6, P7, P9.
+  - M1, M3, M4, M5, M6, M7, and M2 at 50 MiB.
+  - They stay DEFERRED_TESTS in `session/20261205_161848/phone-return-checklist.md`. Test files `m-1mib`, `m-7mib`, `m-50mib` and `m-50mib-interrupt` are prepared on the Mac.
+- **Owner direction (2026-12-09):** the phone is unavailable for an extended period. Continue the code fixes step by step with device tests deferred; bugs found later are fixed then.
+

@@ -77,6 +77,24 @@ Source/resource/test/build digest: `fec8b8c47b2ac64e74c16c837d9e8b8e678cfca41ed8
 - Fresh post-push command: `./gradlew :app:assembleDebug --rerun-tasks --console=plain` — **BUILD SUCCESSFUL**.
 - Fresh debug APK v2 verification passed with the installed Android SDK `apksigner`.
 
+## 2026-12-07 — V2 revalidation
+
+The October evidence above predates the V2 console and native V2 rebuild, so both were re-audited.
+
+- **Web console (V2):** no change needed.
+  - The security wording is truthful: transport and encryption status are reported as "unavailable".
+  - Vault upload, create, move and download fail with explicit "not integrated" or "unavailable" messages.
+  - There are no hard-coded Connected, Online or Encrypted labels.
+  - Typed upload errors (S08) replace bare HTTP codes.
+- **Native V2, fabricated states removed:**
+  - **Home:** it said "ONLINE" / "DEVICE ONLINE • READY TO CONNECT" whenever the node ran, even with the relay tunnel down. It now uses `hostStatusText()`, from real `TunnelStatus`: ONLINE only when the tunnel is connected; otherwise CONNECTING…, RELAY ERROR, or LOCAL ONLY.
+  - **Shared:** removed the unconditional "PROTECTED & SECURE" banner, which is now factual "who can open your files" copy checked against `NodeSecurity.redeemInvite`: expiry, use limit and sign-in required.
+  - **Shared:** removed the hard-coded "ACTIVE GUEST SESSIONS: 0 CONNECTED", which also promised revocation with no control. It is replaced by "People and sign-ins", which opens the real Users screen.
+  - **Shared:** removed the placeholder target folder `/storage/emulated/0/SecureVault`. It now shows the owner's real SAF folder (`storageFolderLabel`).
+  - **Shared:** the "PERMISSIONS ACTIVE" badge became "ROLE-BASED ACCESS".
+- **Regressions:** `TruthfulHostStatusTest` (3 tests): Online only when Connected; the real folder label; no banned fabricated or absolute claims in any `ui_v2` source.
+- **Combined gate:** full `npm test` (check:ci). See PROGRESS for the result.
+
 ## Open acceptance
 
 - Real browser/native inspection of successful, denied and offline vault/transport states is not executed because no Android device or configured emulator is available.
