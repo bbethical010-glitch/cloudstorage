@@ -123,6 +123,17 @@ The image definition uses `npm ci` and its container health check targets
 `/health/live`; `.dockerignore` excludes credentials, VCS metadata, agent
 state, dependencies and build artifacts.
 
+2026-12-10 revalidation:
+- **Already in place (October code):** liveness and readiness are separate, and readiness reports `turn_not_configured` / `registry_persistence_unavailable`. `/metrics` reports counts only. Registry writes are atomic. TURN credentials come only from env through the authenticated route.
+- **Fixed:** the operator route `/nodes/{id}/wake` compared `X-Admin-Token` with `!=`, which is not constant-time. It now uses `adminTokenMatches()` (`MessageDigest.isEqual`); a blank `ADMIN_TOKEN` disables the route. `AdminTokenTest` (2).
+- **Production note:** `/metrics` and `/api/relay/status` are public (counts only, no identifiers). Whether to put them behind a token is an operator decision for the paid deployment.
+
+Owner actions needed (none can be done from code):
+1. Choose the Render plan and add a persistent disk (or approve an external registry store). The free plan with `RELAY_DATA_DIR=/tmp` loses the registry on restart.
+2. Provide managed TURN credentials as Render secrets, or confirm that TURN stays optional (`RELAY_REQUIRE_TURN=false`).
+3. Set `ADMIN_TOKEN` in Render if operator wake is wanted.
+4. Grant access, or run the load, restart and rollback drills against the deployed relay (steps 3–5 below).
+
 Still required before S18 can be `DONE`:
 
 1. Deploy the exact image with operator-provided managed TURN secrets.
