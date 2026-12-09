@@ -1,3 +1,4 @@
+import { consoleRouteFor, parseConsoleTarget } from '../../lib/consoleTarget';
 import React, { useState, useRef, useEffect } from 'react';
 
 export interface ConnectScreenV2Props {
@@ -135,6 +136,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
 
   // Password state
   const [password, setPassword] = useState('');
+  const [targetInput, setTargetInput] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
   // Status & error states
@@ -240,23 +242,16 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
   };
 
   // Submit 6-digit code
-  const handleCodeSubmit = async (e: React.FormEvent) => {
+  const handleCodeSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const code = digits.join('');
-    if (code.length < 6) {
-      setError('Please enter the complete 6-digit code shown on your phone.');
+    const nodeId = parseConsoleTarget(targetInput);
+    if (!nodeId) {
+      setError('That is not a console link or node ID from the Easy Storage app. Copy the console link from the app\'s Home screen.');
       return;
     }
-
     setError(null);
-    setIsConnecting(true);
-    try {
-      await onConnect(code);
-    } catch (err: any) {
-      setError(err?.message || 'Failed to establish direct connection with phone.');
-    } finally {
-      setIsConnecting(false);
-    }
+    // Selects the node only; the console then asks for the host sign-in.
+    window.location.hash = consoleRouteFor(nodeId);
   };
 
   // Submit password authentication
@@ -421,7 +416,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                   }`}
                 >
                   <AppIcon name="pin" className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">Enter 6-digit code</span>
+                  <span className="truncate">Console link</span>
                 </button>
                 <button
                   id="tab-pwd"
@@ -445,42 +440,28 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
               {activeTab === 'code' && (
                 <form onSubmit={handleCodeSubmit} className="flex flex-col gap-4 sm:gap-5" id="content-code">
                   <div>
-                    <label className="block font-headline text-xs font-bold text-primary uppercase tracking-wide">
-                      Enter your code
+                    <label htmlFor="console-target" className="block font-headline text-xs font-bold text-primary uppercase tracking-wide">
+                      Open your phone's console
                     </label>
                     <p className="font-body text-xs text-on-surface-variant mt-1 leading-relaxed">
-                      Enter the 6-digit code shown on your phone.
+                      In the Easy Storage app, copy the console link from Home and paste it here (or paste the node ID). You will sign in on the next screen.
                     </p>
                   </div>
 
-                  {/* 6 Discrete Digit Inputs with Bauhaus Borders */}
-                  <div className="flex items-center justify-between gap-1 sm:gap-2">
-                    {digits.map((digit, idx) => (
-                      <React.Fragment key={idx}>
-                        {idx === 3 && (
-                          <div className="w-2 sm:w-3 h-0.5 bg-primary shrink-0 mx-0.5" />
-                        )}
-                        <input
-                          ref={(el) => {
-                            inputRefs.current[idx] = el;
-                          }}
-                          data-index={idx}
-                          maxLength={1}
-                          type="text"
-                          inputMode="numeric"
-                          autoComplete="off"
-                          pattern="[0-9]*"
-                          value={digit}
-                          placeholder={idx >= 3 && !digit ? '•' : ''}
-                          onChange={(e) => handleDigitChange(idx, e.target.value)}
-                          onKeyDown={(e) => handleKeyDown(idx, e)}
-                          onPaste={handlePaste}
-                          onFocus={(e) => e.target.select()}
-                          className="pin-box w-10 h-13 sm:w-14 sm:h-16 text-center font-headline font-bold text-xl sm:text-2xl bg-surface-container-lowest border-2 border-primary shadow-[2px_2px_0px_#1a1a1a] sm:shadow-[3px_3px_0px_#1a1a1a] focus:bg-primary-container focus:outline-none transition-all text-primary placeholder:text-outline-variant"
-                        />
-                      </React.Fragment>
-                    ))}
-                  </div>
+                  {/* S17: the phone gives a console link or node ID; a short numeric code cannot select a node. */}
+                  <input
+                    id="console-target"
+                    type="text"
+                    inputMode="url"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    aria-label="Console link or node ID"
+                    value={targetInput}
+                    onChange={(e) => { setTargetInput(e.target.value); setError(null); }}
+                    placeholder="https://…/node/… or the 64-character node ID"
+                    className="w-full h-12 px-4 bg-surface-container-lowest border-2 border-primary shadow-[3px_3px_0px_#1a1a1a] font-mono text-sm text-primary focus:bg-surface-bright focus:outline-none"
+                  />
 
                   {/* Role & Connection Details */}
                   <div className="flex flex-col gap-2">

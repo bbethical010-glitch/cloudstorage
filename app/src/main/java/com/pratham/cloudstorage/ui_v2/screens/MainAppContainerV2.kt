@@ -87,12 +87,14 @@ fun MainAppContainerV2(
     var currentTab by remember { mutableStateOf(AppTabV2.Host) }
     var showQrScannerModal by remember { mutableStateOf(false) }
     var showUsers by remember { mutableStateOf(false) }
+    var pendingRemoteNodeId by remember { mutableStateOf<String?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (showQrScannerModal) {
             QrScannerPairingScreenV2(
                 onScanQr = onScanQr,
-                onManualConnect = { code ->
+                onManualConnect = { nodeId ->
+                    pendingRemoteNodeId = nodeId
                     showQrScannerModal = false
                     currentTab = AppTabV2.Remote
                 },
@@ -132,6 +134,7 @@ fun MainAppContainerV2(
                             isNodeStarting = isNodeStarting,
                             tunnelStatus = tunnelStatus,
                             shareCode = shareCode,
+                            consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode),
                             folderUri = selectedUri,
                             cpu = cpu,
                             memory = memory,
@@ -170,6 +173,7 @@ fun MainAppContainerV2(
                         currentTab == AppTabV2.Shared -> SharedAccessControlScreenV2(
                             shareCode = shareCode,
                             onCopyCode = onCopyCode,
+                            consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode),
                             onShareInvite = onShareInvite,
                             currentFolderPath = com.pratham.cloudstorage.storageFolderLabel(selectedUri?.lastPathSegment),
                             onManageUsers = { currentTab = AppTabV2.Settings; showUsers = true }
@@ -177,6 +181,7 @@ fun MainAppContainerV2(
 
                         currentTab == AppTabV2.Remote -> RemoteScreenV2(
                             remoteSnapshot = remoteSnapshot,
+                            initialNodeId = pendingRemoteNodeId,
                             shareCode = shareCode,
                             relayBaseUrl = relayBaseUrl,
                             onScanQr = onScanQr,

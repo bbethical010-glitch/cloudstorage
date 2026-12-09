@@ -32,7 +32,7 @@ import com.pratham.cloudstorage.ui_v2.theme.*
 
 /**
  * Screen 10-inspired: Enablit Remote Client Screen.
- * Connect to another device remotely using Connect Code or QR code.
+ * Connect to another device remotely using its node ID, console link or QR code.
  */
 @Composable
 fun RemoteScreenV2(
@@ -43,10 +43,12 @@ fun RemoteScreenV2(
     onConnectRemote: (nodeId: String, relayUrl: String, username: String, pass: String) -> Unit,
     onDisconnectRemote: () -> Unit,
     onRefreshFiles: () -> Unit,
+    /** Node ID handed over from manual QR-pairing entry (S17: it used to be discarded). */
+    initialNodeId: String? = null,
     modifier: Modifier = Modifier
 ) {
     val isConnected = remoteSnapshot.status == RemoteConnectionStatus.CONNECTED
-    var nodeIdInput by remember { mutableStateOf("") }
+    var nodeIdInput by remember(initialNodeId) { mutableStateOf(initialNodeId.orEmpty()) }
     var relayUrlInput by remember { mutableStateOf("https://easy-storage-relay.onrender.com") }
     var usernameInput by remember { mutableStateOf("") }
     var passwordInput by remember { mutableStateOf("") }
@@ -150,7 +152,7 @@ fun RemoteScreenV2(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Enter the 6-digit Connect Code or scan their QR code.",
+                            text = "Paste their node ID or console link, or scan their QR code.",
                             style = EnablitTypographyV2.bodySmall,
                             color = CharcoalMutedV2
                         )
@@ -160,8 +162,8 @@ fun RemoteScreenV2(
                         OutlinedTextField(
                             value = nodeIdInput,
                             onValueChange = { nodeIdInput = it },
-                            label = { Text("Connect Code or Device ID", style = EnablitTypographyV2.labelSmall) },
-                            placeholder = { Text("e.g. 684-920") },
+                            label = { Text("Node ID or console link", style = EnablitTypographyV2.labelSmall) },
+                            placeholder = { Text("64-character node ID") },
                             trailingIcon = {
                                 IconButton(onClick = onScanQr) {
                                     Icon(
@@ -225,7 +227,7 @@ fun RemoteScreenV2(
                         BrutalistButton(
                             text = if (remoteSnapshot.status == RemoteConnectionStatus.CONNECTING) "CONNECTING..." else "CONNECT",
                             onClick = {
-                                onConnectRemote(nodeIdInput.trim(), relayUrlInput.trim(), usernameInput.trim(), passwordInput.trim())
+                                onConnectRemote(com.pratham.cloudstorage.nodeIdFromUserInput(nodeIdInput) ?: nodeIdInput.trim(), relayUrlInput.trim(), usernameInput.trim(), passwordInput.trim())
                             },
                             backgroundColor = CharcoalV2,
                             textColor = Color.White,

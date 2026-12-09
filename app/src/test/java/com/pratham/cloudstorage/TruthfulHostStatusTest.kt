@@ -45,7 +45,7 @@ class TruthfulHostStatusTest {
     @Test fun `native V2 screens carry no fabricated status or absolute security claims`() {
         val screens = File("src/main/java/com/pratham/cloudstorage/ui_v2").walkTopDown().filter { it.extension == "kt" }.toList()
         assertTrue(screens.isNotEmpty())
-        val banned = listOf("PROTECTED & SECURE", "0 CONNECTED", "READY TO CONNECT", "COMPLETED TRANSFERS", "DEVICE STATUS", "/storage/emulated/0/SecureVault",
+        val banned = listOf("PROTECTED & SECURE", "0 CONNECTED", "READY TO CONNECT", "COMPLETED TRANSFERS", "DEVICE STATUS", "Enter in laptop browser", "COPY CODE", "684-920", "CONNECT CODE", "/storage/emulated/0/SecureVault",
             "end-to-end", "military-grade", "zero-knowledge", "100% secure")
         for (file in screens) {
             val text = file.readText()

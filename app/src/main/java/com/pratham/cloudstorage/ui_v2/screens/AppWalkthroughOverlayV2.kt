@@ -91,7 +91,7 @@ fun AppWalkthroughOverlayV2(
                 iconBgColor = ElectricBlueV2,
                 stepLabel = "5 OF 6 // REMOTE ACCESS",
                 title = "CONNECT TO OTHER PHONES",
-                description = "Connect to friends or your other devices by scanning their QR code or entering their 6-digit Connect Code.",
+                description = "Connect to friends or your other devices by scanning their QR code or pasting their node ID or console link.",
                 pointerTarget = "Remote Tab (Bottom Bar)"
             ),
             TutorialStepInfo(

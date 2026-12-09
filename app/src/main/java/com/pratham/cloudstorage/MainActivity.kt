@@ -326,7 +326,12 @@ class MainActivity : ComponentActivity() {
                     },
                     onToggleNode = { toggleNode() },
                     onSelectFolder = { selectFolder() },
-                    onCopyCode = { copyToClipboard(shareCodeState.value, "Connect Code copied") },
+                    onCopyCode = {
+                        // S17: copy the console link the browser accepts, not a bare id.
+                        val link = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrlState.value, shareCodeState.value)
+                        if (link != null) copyToClipboard(link, "Console link copied")
+                        else Toast.makeText(this, "Start the node and set a relay address first.", Toast.LENGTH_SHORT).show()
+                    },
                     onShareInvite = { role, hours -> shareInviteForRole(role, hours) },
                     onScanQr = { scanQRCode() },
                     onUploadFile = {

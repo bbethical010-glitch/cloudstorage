@@ -11,12 +11,11 @@ test.describe('Phase 7 — active-component regression and evidence matrix', () 
   test('invalid entry stays unauthenticated and exposes a recoverable boundary', async ({ page }) => {
     const host = await installUiRepairHost(page);
     await page.goto('/');
-    const digits = page.locator('input[inputmode="numeric"]');
-    await expect(digits).toHaveCount(6);
-    for (let index = 0; index < 6; index++) await digits.nth(index).fill(String(index + 1));
+    // S17: a short code cannot select a node; the entry takes a console link or node ID.
+    await page.getByLabel('Console link or node ID').fill('123456');
     await page.getByRole('button', { name: /^Connect to phone$/i }).click();
     await expect(page.getByRole('heading', { name: /Connect to Phone|Node Locked|Sign in/i })).toBeVisible();
-    await expect(page.getByRole('alert')).toContainText(/code|password|auth|supported|pair/i);
+    await expect(page.getByRole('alert')).toContainText(/code|password|auth|supported|pair|console link|node ID/i);
     expect(await page.evaluate(() => sessionStorage.getItem('node_session_token'))).toBeNull();
     expect(host.requests('/api/files')).toHaveLength(0);
   });

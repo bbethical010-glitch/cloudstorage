@@ -211,3 +211,16 @@ private fun getLocalIpv4Address(): String? {
         }
         ?.hostAddress
 }
+
+
+/**
+ * S17: what a person can paste to identify a node - the 64-hex node ID, the console link
+ * (`…/node/<id>`), or a join link (`easystoragecloud://join?code=<id>&v=1`) - normalized like
+ * [normalizeNodeId]. Null otherwise (a short "connect code" cannot identify a node).
+ */
+fun nodeIdFromUserInput(raw: String): String? {
+    val value = raw.trim()
+    normalizeNodeId(value)?.let { return it }
+    Regex("^https?://[^/?#]+/node/([A-Fa-f0-9]{64})/?$", RegexOption.IGNORE_CASE).find(value)?.let { return it.groupValues[1].uppercase(Locale.US) }
+    return JoinLinkContract.parseQr(value, expectedHttpsHost = "")?.nodeId
+}

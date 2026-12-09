@@ -33,7 +33,7 @@ import com.pratham.cloudstorage.ui_v2.theme.*
 
 /**
  * Screen 09-inspired: Enablit Host Dashboard Home Screen.
- * Houses the animated Bonfire controller, active connect code, quick navigation cards,
+ * Houses the animated Bonfire controller, the console link, quick navigation cards,
  * real-time hardware telemetry, and recent audit activity.
  */
 @Composable
@@ -42,6 +42,8 @@ fun HomeScreenV2(
     isNodeStarting: Boolean,
     tunnelStatus: String,
     shareCode: String,
+    /** S17: the console link the browser accepts (null until the node has a valid id and relay). */
+    consoleUrl: String? = null,
     folderUri: Uri?,
     cpu: String,
     memory: String,
@@ -194,7 +196,7 @@ fun HomeScreenV2(
             onToggle = onToggleNode
         )
 
-        // ── 6-Digit Connect Code Brutalist Card ────────────────────────────
+        // ── Console link card (S17: replaces the unusable 6-digit code) ──
         BrutalistCard(
             backgroundColor = SurfaceContainerLowestV2,
             shadowColor = CharcoalV2,
@@ -212,20 +214,20 @@ fun HomeScreenV2(
                 ) {
                     Column {
                         Text(
-                            text = "CONNECT CODE",
+                            text = "OPEN FROM A BROWSER",
                             style = EnablitTypographyV2.titleMedium,
                             color = CharcoalV2,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Enter in laptop browser or scan from phone",
+                            text = "Open this link in a laptop browser, then sign in",
                             style = EnablitTypographyV2.bodySmall,
                             color = CharcoalMutedV2
                         )
                     }
 
                     BrutalistBadge(
-                        text = "DIRECT LINK",
+                        text = "CONSOLE LINK",
                         backgroundColor = EnablitYellowV2,
                         textColor = CharcoalV2
                     )
@@ -242,15 +244,12 @@ fun HomeScreenV2(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
+                    // S17: shows the real console link; the old 6-character code could not be used in any browser.
                     Text(
-                        text = if (shareCode.isNotBlank()) {
-                            val clean = shareCode.take(6).uppercase()
-                            if (clean.length == 6) "${clean.take(3)}-${clean.takeLast(3)}" else clean
-                        } else "STARTING...",
-                        style = EnablitTypographyV2.displayLarge.copy(
-                            fontSize = 28.sp,
-                            fontFamily = FontFamily.Monospace,
-                            letterSpacing = 4.sp
+                        text = consoleUrl ?: "Start the node and set a relay address to get a link.",
+                        style = EnablitTypographyV2.bodySmall.copy(
+                            fontSize = 13.sp,
+                            fontFamily = FontFamily.Monospace
                         ),
                         color = CharcoalV2,
                         fontWeight = FontWeight.Bold
@@ -496,13 +495,13 @@ fun HomeScreenV2(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Actions: Copy Code, Generate QR, Invite Link
+                // Actions: Copy console link, Generate QR, Invite Link
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     BrutalistButton(
-                        text = "COPY CODE",
+                        text = "COPY LINK",
                         onClick = onCopyCode,
                         backgroundColor = SurfaceContainerLowestV2,
                         textColor = CharcoalV2,

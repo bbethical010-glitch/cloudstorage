@@ -35,6 +35,8 @@ import com.pratham.cloudstorage.ui_v2.theme.*
 fun SharedAccessControlScreenV2(
     shareCode: String,
     onCopyCode: () -> Unit,
+    /** S17: the console link the browser accepts (null until the node has a valid id and relay). */
+    consoleUrl: String? = null,
     onShareInvite: (VaultRole, Int) -> Unit,
     onScanQr: (() -> Unit)? = null,
     onGenerateQr: (() -> Unit)? = null,
@@ -166,12 +168,12 @@ fun SharedAccessControlScreenV2(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "ACTIVE CONNECT CODE",
+                        text = "OPEN FROM A BROWSER",
                         style = EnablitTypographyV2.labelSmall,
                         color = CharcoalMutedV2
                     )
                     BrutalistBadge(
-                        text = "HOST CODE",
+                        text = "CONSOLE LINK",
                         backgroundColor = EnablitYellowV2,
                         textColor = CharcoalV2
                     )
@@ -188,15 +190,12 @@ fun SharedAccessControlScreenV2(
                         .padding(vertical = 12.dp, horizontal = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
+                    // S17: no unusable 6-character code and no placeholder code; the real link or an explanation.
                     Text(
-                        text = if (shareCode.isNotBlank()) {
-                            val clean = shareCode.take(6).uppercase()
-                            if (clean.length == 6) "${clean.take(3)}-${clean.takeLast(3)}" else clean
-                        } else "684-920",
-                        style = EnablitTypographyV2.displayLarge.copy(
-                            fontSize = 32.sp,
-                            fontFamily = FontFamily.Monospace,
-                            letterSpacing = 4.sp
+                        text = consoleUrl ?: "Start the node and set a relay address to get a link.",
+                        style = EnablitTypographyV2.bodySmall.copy(
+                            fontSize = 13.sp,
+                            fontFamily = FontFamily.Monospace
                         ),
                         color = CharcoalV2,
                         fontWeight = FontWeight.Bold
@@ -210,7 +209,7 @@ fun SharedAccessControlScreenV2(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     BrutalistButton(
-                        text = "COPY CODE",
+                        text = "COPY LINK",
                         onClick = onCopyCode,
                         backgroundColor = SurfaceContainerLowestV2,
                         textColor = CharcoalV2,

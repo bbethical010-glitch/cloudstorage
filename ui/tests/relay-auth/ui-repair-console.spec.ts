@@ -83,15 +83,14 @@ test.describe('UI repair — production console entry and authoritative API outc
     const host = await installUiRepairHost(page);
     await page.goto('/');
     await expect(authenticationHeading(page)).toBeVisible();
-    const digits = page.locator('input[inputmode="numeric"]');
-    await expect(digits).toHaveCount(6);
-    for (let index = 0; index < 6; index++) await digits.nth(index).fill(String(index + 1));
+    // S17: a short code cannot select a node; the entry takes a console link or node ID.
+    await page.getByLabel('Console link or node ID').fill('123456');
     await page.getByRole('button', { name: /^Connect to phone$/i }).click();
 
     // A code may select a node or be rejected as unsupported; neither outcome
     // permits a session without an authoritative credential exchange.
     await expect.soft(authenticationHeading(page)).toBeVisible({ timeout: uiTimeout });
-    await expect.soft(page.getByRole('alert')).toContainText(/code|password|auth|supported|pair/i, { timeout: uiTimeout });
+    await expect.soft(page.getByRole('alert')).toContainText(/code|password|auth|supported|pair|console link|node ID/i, { timeout: uiTimeout });
     expect(await page.evaluate(() => sessionStorage.getItem('node_session_token'))).toBeNull();
     expect(host.requests('/api/files')).toHaveLength(0);
     await expect(page.getByText(demoNames)).toHaveCount(0);
