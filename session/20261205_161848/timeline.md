@@ -43,3 +43,8 @@
   - Owner authorized S08 → DEFERRED_TESTS and S09 ACTIVE; status table updated.
   - V2 audit: web is clean. Native fixes: Home status now from TunnelStatus; Shared-screen fake "PROTECTED & SECURE", "0 CONNECTED" and the SecureVault placeholder path replaced.
   - Added TruthfulHostStatusTest (3). Combined npm test gate running.
+- 2026-12-09:
+  - Recorded the 2026-12-07 device run in the ledger (P1, P2, P8 and S09 status PASS; matrix not started).
+  - PR #5 CI: the emulator boots now (KVM), and 8 instrumentation tests run with 4 failing for setup reasons. Fixed in f4e9e381: scroll before click; Assume-skip for SAF-tree tests; grant POST_NOTIFICATIONS.
+  - Owner direction: code fixes now, device tests later. S09 → DEFERRED_TESTS, S10 ACTIVE.
+  - S10: confirmed that boot recovery was broken on Android 15 with dataSync and is fixed by specialUse. Guarded startForeground in both services. Added BootRecoveryServiceTypeTest (2) and phone checks P10/P11.

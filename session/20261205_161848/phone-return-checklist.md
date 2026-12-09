@@ -14,6 +14,8 @@ starting, set `log.tag.RelayDebug` to D, because vivo hides `Log.d`. Clear it ag
 | P6 | Console login on a clean browser | Fresh browser profile and the live console | Fields are empty, with autocomplete=username/current-password |
 | P7 | Typed errors on device | Upload the same file twice | The browser shows "Already on the phone", not a bare HTTP 409 |
 | P8 | Background-activity card | Revoke the exemption in settings, then open Home | The card shows; it disappears after the exemption is set again |
+| P10 | Boot recovery (S10) | With the node running, use `adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -p com.pratham.cloudstorage` after stopping the app, then do a real reboot | The node restarts without `ForegroundServiceStartNotAllowedException` and shows ONLINE only once connected |
+| P11 | Refused foreground start (S10) | Revoke notifications, or start from the background if reproducible | The node shows ERROR; no crash (`FOREGROUND_START` in View logs) |
 | P9 | Second OEM | Use the phone-kit for a friend's device with the current APK; rebuild the kit first | P3 passes on that phone |
 
 ## S08.6: browser-to-Android acceptance matrix (closes S08)
