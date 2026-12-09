@@ -24,8 +24,9 @@ class NativeFilesInstrumentedTest {
     @Test fun providerBackedBrowseCreateRenameOpenDeleteAndErrors() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val raw = InstrumentationRegistry.getArguments().getString("s11_tree_uri")
-            ?: error("Choose/grant a disposable SAF tree in the host and supply -e s11_tree_uri <tree-uri>")
-        val tree = Uri.parse(raw)
+        // Needs a manually granted disposable SAF tree; skipped (not failed) on CI/unprepared devices.
+        org.junit.Assume.assumeTrue("Choose/grant a disposable SAF tree in the host and supply -e s11_tree_uri <tree-uri>", raw != null)
+        val tree = Uri.parse(raw!!)
         val resolver = context.contentResolver
         val documents = SafNativeDocuments(resolver, tree)
         val repo = NativeFileRepository(documents) { write ->

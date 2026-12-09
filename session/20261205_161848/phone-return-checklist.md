@@ -1,6 +1,6 @@
 # Phone checklist: run when the vivo is back on USB
 
-All of these are DEFERRED_TESTS in `docs/production/DEVICE_TEST_LEDGER.md`. Use the SDK adb
+Done 2026-12-07: P1, P2, P8 PASS; M2 partial (1/3/7 MiB hashes match). All remaining rows are DEFERRED_TESTS in `docs/production/DEVICE_TEST_LEDGER.md`. Use the SDK adb
 (`~/Library/Android/sdk/platform-tools/adb`); Homebrew's adb 35 does not see this phone. Before
 starting, set `log.tag.RelayDebug` to D, because vivo hides `Log.d`. Clear it again at the end.
 

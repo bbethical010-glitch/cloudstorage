@@ -12,8 +12,9 @@ class OfflineStorageInstrumentedTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val uri = InstrumentationRegistry.getArguments().getString("s05_tree_uri")
-            ?: error("Select/grant a disposable SAF tree in the host, then provide -e s05_tree_uri <tree-uri>")
-        val root = Uri.parse(uri)
+        // Needs a manually granted disposable SAF tree; skipped (not failed) on CI/unprepared devices.
+        org.junit.Assume.assumeTrue("Select/grant a disposable SAF tree in the host, then provide -e s05_tree_uri <tree-uri>", uri != null)
+        val root = Uri.parse(uri!!)
         check(context.contentResolver.persistedUriPermissions.any { it.uri == root && it.isReadPermission && it.isWritePermission }) {
             "The canonical host must already hold read/write permission to the supplied disposable tree"
         }

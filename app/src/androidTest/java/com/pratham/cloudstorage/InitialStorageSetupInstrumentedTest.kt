@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.pratham.cloudstorage.ui_v2.screens.InitialStorageSetupSheetV2
 import org.junit.Assert.assertEquals
@@ -32,7 +33,8 @@ class InitialStorageSetupInstrumentedTest {
         compose.onNodeWithText("Username").performTextInput("alice")
         compose.onNodeWithText("Password (min 8 characters)").performTextInput("test-owner-password")
         compose.onNodeWithText("Confirm Password").performTextInput("test-owner-password")
-        compose.onNodeWithText("COMPLETE SETUP & START").performClick()
+        // The sheet scrolls; on small screens (CI emulator) the button starts below the fold.
+        compose.onNodeWithText("COMPLETE SETUP & START").performScrollTo().performClick()
 
         compose.runOnIdle {
             assertEquals("alice", submittedUsername)
