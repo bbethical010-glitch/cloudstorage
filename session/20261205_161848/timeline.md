@@ -67,3 +67,7 @@
   - V2 encrypted upload (vaultUpload.ts) and encrypted folders; VaultPathPolicy native guards. crypto.ts unchanged.
   - Tests: S14 spec 8/8, VaultNativeGuardTest 2/2.
   - S14 still needs an external crypto review before DONE.
+- 2026-12-09 (S15):
+  - S14 deferred (crypto review = release gate); S15 claimed.
+  - Closed the OWNER-invite side door (create, API, redeem).
+  - Invite creation no longer crashes the app on error. Added OwnerInviteLimitTest (3).

@@ -104,4 +104,5 @@ private fun AndroidOperationV2.label(): String = when (this) {
     AndroidOperationV2.REMOTE_CONNECTION -> "REMOTE CONNECTION FAILED"
     AndroidOperationV2.RELAY_ENDPOINT -> "RELAY ENDPOINT FAILED"
     AndroidOperationV2.PASSWORD_RESET -> "PASSWORD RESET FAILED"
+    AndroidOperationV2.INVITE -> "INVITATION FAILED"
 }

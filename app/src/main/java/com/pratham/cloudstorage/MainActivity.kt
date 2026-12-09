@@ -656,7 +656,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun shareInviteForRole(role: VaultRole, expiryHours: Int = 24) {
-        val invite = ServerService.createInvite(role, this, expiryHours)
+        val invite = try {
+            ServerService.createInvite(role, this, expiryHours)
+        } catch (error: RuntimeException) {
+            // e.g. owner setup incomplete, too many active invitations, or a role invites cannot grant.
+            reportOperationFailure(AndroidOperationV2.INVITE, error.message ?: "Could not create the invitation.")
+            return
+        }
         val inviteUrl = NodeUrlBuilder.buildRoleInviteUrl(relayBaseUrlState.value, shareCodeState.value, invite.code)
         val expiryText = when {
             expiryHours < 24 -> "$expiryHours ${if (expiryHours == 1) "hour" else "hours"}"

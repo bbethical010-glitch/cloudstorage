@@ -91,7 +91,7 @@ fun Route.nodeAuthRoutes(
                 val session = call.authSession(prefs, now(), ownerOnly = true) ?: return@authAction
                 val body = call.authBody(allowEmpty = true)
                 val role = body["role"] ?: "VIEWER"
-                if (role !in VaultRole.all.map { it.roleName }) throw AuthInputException()
+                if (role !in VaultRole.all.map { it.roleName } - "OWNER") throw AuthInputException() // S15: invites cannot grant OWNER
                 val hours = body["expiryHours"]?.toIntOrNull() ?: if (body.containsKey("expiryHours")) throw AuthInputException() else 24
                 val invite = NodeSecurity.withSession(prefs, call.nodeSessionToken(), "OWNER", now()) {
                     NodeSecurity.createInvite(prefs, role, hours, now())
