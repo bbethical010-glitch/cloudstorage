@@ -310,7 +310,15 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 **2026-10-13T03:19:02+0530 — S17 exact-commit rebuild/evidence checkpoint:** source revision `6a1ddfbef6f2eac587671ebc17a45782249dd3ee` rebuilt successfully with the full Gradle app/relay test, APK/bundle, Android-test compilation and lint command. UI offline typecheck, Chrome **98/98**, embedded packaging and artifact verification also pass. Artifact checker reports app **270/42**, relay **30/4**, debug/release lint **101/100 warnings plus 2 information, zero errors**, five-way asset parity, **37 documents/152 local links**, and status invariants `DONE:2`, `DEFERRED_TESTS:15`, `ACTIVE:1`, `PENDING:8`. Exact identities are in [S17_SUPPORTED_SURFACES](S17_SUPPORTED_SURFACES.md): debug APK SHA-256 `d36ba007b56a451aeaf733579783e0806053d98fa796420f811bcfc852c7233c`, release unsigned APK SHA-256 `03e81e05ee3a50818e104d1b7d75916f371b4ea843734dda9096f40ffcf914f1`, source-set SHA-256 `47019651542e8a73da0c47e2c868b243b36cb2f4f8e977cc8043b1a44fb21061`. S17-D01/D02/D03 remain open; evidence publication is next.
 
-## S16 work card — DEFERRED_TESTS
+## S16 work card — DEFERRED_TESTS (v1 scope cut)
+
+**2026-12-09 — owner decision: cut folder sync from v1.**
+- **Audit:** the October engine (durable journal, content hashes, conflict detection, verified destination commits) exists and is tested. However:
+  - It is reachable only through owner-only `/api/sync/folders`, `/api/sync/trigger` and `/api/sync/status`.
+  - Neither the V2 console nor the V2 app has a UI for it.
+  - WorkManager jobs exist only for folders configured through that API.
+- **Decision:** the engine and API are kept (inert unless configured; owner-only). No UI is added, and nothing user-facing claims sync.
+- This is an **approved scope cut**, so it does not block S25's "no unapproved scope cut" criterion. Revisit after launch.
 
 **2026-10-12T18:12:00+0530 — claim:** user explicitly requests S16 implementation while S02–S15 deferred tests remain postponed. S16 owns C2-09: replace the scan-and-log synchronization stub with explicit source/destination, verified byte publication, content-hash snapshots, conflict/deletion/error semantics, idempotent retry and honest WorkManager outcomes. S17–S25 remain PENDING.
 
@@ -326,7 +334,7 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 **2026-10-12T18:34:00+0530 — S16 publication checkpoint:** implementation, tests, generated web assets and evidence were committed as `0a881bd4` (`feat: implement verified synchronization`) and pushed to `origin/main`. S16 remains ACTIVE; device/live/review evidence is still deferred and no production approval is claimed.
 
-## S15 work card — ACTIVE
+## S15 work card — DEFERRED_TESTS
 
 **2026-12-09 — reclaim and audit:**
 - S14 is DEFERRED_TESTS; the owner deferred the cryptographic review as a release gate.

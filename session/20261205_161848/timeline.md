@@ -71,3 +71,4 @@
   - S14 deferred (crypto review = release gate); S15 claimed.
   - Closed the OWNER-invite side door (create, API, redeem).
   - Invite creation no longer crashes the app on error. Added OwnerInviteLimitTest (3).
+- 2026-12-09 (S16): S15 deferred; S16 audited. The sync engine has no V2 UI. Owner decision: cut sync from v1 (engine and API kept, inert). S16 → DEFERRED_TESTS as a recorded scope cut.
