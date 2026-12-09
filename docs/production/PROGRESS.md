@@ -276,7 +276,13 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 **2026-10-14T03:46:42+0530 — S19 dependency/container/final-review checkpoint:** Node `v22.23.2`, npm `10.9.8` and Java `17.0.15` are available. Root `npm audit --json` confirms only the three moderate `@capacitor/cli@8.5.3 -> xcode@3.0.1 -> uuid@7.0.3` advisory nodes; UI audit is clean, and `npm audit fix --dry-run --json` proposes zero changes except the incompatible/older Capacitor CLI `8.4.3` path, which remains unapplied. `bash -n scripts/docker_smoke.sh` passes, but the script exits `127` before image build because Docker is unavailable; both Dockerfiles have the required `/health/live` healthcheck. Artifact-verifier regressions pass **6/6**, `git diff --check` passes, and the final diff/status review found only intended S19 changes; generated Python cache files were removed and private `__agent__/` state preserved. S19.5 remains open for Docker-capable execution, GitHub-hosted CI on this unpushed tree and final production-test signal review.
 
-## S18 work card — DEFERRED_TESTS
+## S18 work card — ACTIVE
+
+**2026-12-10 — claim and revalidation:**
+- S17 is DEFERRED_TESTS (PR #10).
+- The October S18 code holds: readiness/liveness, count-only metrics, atomic registry persistence, env-only TURN credentials.
+- **Fixed:** the operator-token comparison is now constant-time (`adminTokenMatches`, `AdminTokenTest` 2).
+- **Remaining acceptance is infrastructure** (Render plan/disk, TURN secrets, live load/restart/rollback/TURN-network drills). These are listed as owner actions in [S18_RELAY_OPERATIONS](S18_RELAY_OPERATIONS.md). Missing infrastructure access is a recorded blocker.
 
 **2026-10-13T17:21:34+0530 — historical claim:** user explicitly requests S18 implementation while S02–S17 deferred tests remain postponed. S18 owns C2-11 relay/TURN operations: establish a supported single-instance deployment contract, truthful liveness/readiness, bounded request/connection state, durable bounded registry persistence, operational metrics and validated managed-TURN/degraded behavior. Live Render/TURN/load/restart/rollback acceptance requires infrastructure access and remains open. S19–S25 remain PENDING.
 
@@ -292,7 +298,7 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 **2026-10-13T19:22:07+0530 — S18 authorization/ICE exposure checkpoint:** review confirmed that configured static TURN credentials were exposed by the public `/signal/{shareCode}` browser status payload. Fixed the route to publish STUN-only public status, moved static TURN retrieval behind authenticated `/api/turn-credentials`, and preserved full configured ICE delivery to authenticated agents. Added regressions for public TURN redaction and authenticated static TURN retrieval without provider invocation. Focused relay authorization/registration tests and the full gate pass; relay now **55 tests/7 suites**, app **270 tests/42 suites**, debug/release lint (**102/101 warnings, 2 information, zero errors**), five-way asset parity and `git diff --check` pass. Fresh artifact identities: debug APK `c6e5601eb04a3e700fc191fea5ff1b5733d382fd270279a97b45b757c7aed7ae`, Android-test APK `1ef6d25bb0bf0bd3befe7eb6e6a6e488266cc745eba40e82821f22e3360ee7df`, release unsigned APK `6a4fabdac0185e5e46f920e662d7d2d51e0b2a594129c59f05bd17f0027406db`, relay JAR `694b7589a3817d9ded1af43692abdf45af20dfa40d9f6e199412a2fae5f099c2`, source-set digest `5cd9e3ebc73e243b8c65b2352a65334377b232b52f8356e35b95356d3d5ec64e`; artifact checker reports **38 documents/151 local links** and ordered statuses `DONE:2`, `DEFERRED_TESTS:16`, `ACTIVE:1`, `PENDING:7`. Docker is unavailable; live Render/TURN/load/restart/rollback acceptance remains open. S18 stays ACTIVE.
 
-## S17 work card — ACTIVE
+## S17 work card — DEFERRED_TESTS
 
 **2026-12-10 — V2 revalidation:**
 - **Dead entry point:** Home advertised a 6-character "connect code" that no browser could use. The console's numeric-only boxes always rejected it.

@@ -77,3 +77,4 @@
   - Fixed the dead "connect code": Home shows/copies the console link, and the browser accepts a link or node ID (parseConsoleTarget).
   - Loopback-only exposure confirmed; surfaces declared. console-entry.spec.ts (2).
 - 2026-12-10: S17 gate green on rerun. Flaky 5 s waits under full-suite load (owner-bootstrap 12-09, auth-recovery 12-10) both pass 3/3 alone; noted as a test-reliability item.
+- 2026-12-10 (S18): S17 deferred; S18 claimed. Constant-time admin token (AdminTokenTest 2). Infra acceptance listed as owner actions.

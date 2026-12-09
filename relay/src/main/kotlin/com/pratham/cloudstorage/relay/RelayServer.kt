@@ -447,7 +447,7 @@ internal fun Application.relayModule(
             post("/nodes/{nodeId}/wake") {
                 val adminToken = System.getenv("ADMIN_TOKEN") ?: ""
                 val provided = call.request.headers["X-Admin-Token"]?.trim() ?: ""
-                if (adminToken.isBlank() || provided != adminToken) {
+                if (!adminTokenMatches(adminToken, provided)) {
                     call.respondJson(mapOf("error" to "unauthorized"), HttpStatusCode.Unauthorized)
                     return@post
                 }
@@ -1441,4 +1441,13 @@ private fun buildRelayLandingPage(): String {
   </div>
 </body>
 </html>"""
+}
+
+/**
+ * S18: admin-token check for operator routes. Constant-time (MessageDigest.isEqual) so response timing
+ * does not reveal how much of a guessed token matched; a blank configured token never matches.
+ */
+internal fun adminTokenMatches(configured: String, provided: String): Boolean {
+    if (configured.isBlank()) return false
+    return java.security.MessageDigest.isEqual(configured.toByteArray(Charsets.UTF_8), provided.toByteArray(Charsets.UTF_8))
 }
