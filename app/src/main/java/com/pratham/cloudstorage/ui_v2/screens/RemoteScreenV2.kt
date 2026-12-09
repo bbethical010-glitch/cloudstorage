@@ -237,9 +237,7 @@ fun RemoteScreenV2(
             }
 
             if (showMyQrModal) {
-                val qrContent = if (shareCode.isNotBlank()) {
-                    "easystoragecloud://join?code=$shareCode&v=1"
-                } else "ENABLIT_NODE"
+                val qrContent = com.pratham.cloudstorage.JoinLinkContract.qrPayload(shareCode)
                 QrCodeModalV2(
                     title = "MY NODE QR CODE",
                     subtitle = "Scan this QR code from another device's Remote tab to connect instantly.",

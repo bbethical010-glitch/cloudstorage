@@ -537,9 +537,7 @@ fun HomeScreenV2(
         }
 
         if (showQrModal) {
-            val qrContent = if (shareCode.isNotBlank()) {
-                "easystoragecloud://join?code=$shareCode&v=1"
-            } else "ENABLIT_NODE"
+            val qrContent = com.pratham.cloudstorage.JoinLinkContract.qrPayload(shareCode)
             QrCodeModalV2(
                 title = "HOST QR CODE",
                 subtitle = "Scan with another phone's Remote tab or phone camera to connect.",

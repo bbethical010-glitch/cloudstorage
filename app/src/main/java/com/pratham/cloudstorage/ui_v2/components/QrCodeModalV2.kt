@@ -47,12 +47,13 @@ fun generateQrBitmap(content: String, size: Int = 512): Bitmap? {
 fun QrCodeModalV2(
     title: String = "MY NODE QR CODE",
     subtitle: String = "Scan this QR code from another device to connect instantly.",
-    qrContent: String,
+    /** Null when there is no valid connect code yet: shows an explanation instead of a dead QR. */
+    qrContent: String?,
     codeDisplay: String = "",
     onDismiss: () -> Unit
 ) {
     val qrBitmap = remember(qrContent) {
-        generateQrBitmap(qrContent, 512)
+        qrContent?.let { generateQrBitmap(it, 512) }
     }
 
     AlertDialog(
@@ -102,6 +103,11 @@ fun QrCodeModalV2(
                             modifier = Modifier.size(190.dp)
                         )
                     }
+                } else if (qrContent == null) {
+                    Text(
+                        text = "No connect code yet. Start the node to get a QR code.",
+                        color = CharcoalV2
+                    )
                 }
 
                 if (codeDisplay.isNotBlank()) {

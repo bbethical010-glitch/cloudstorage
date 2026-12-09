@@ -578,9 +578,7 @@ fun SharedAccessControlScreenV2(
         }
 
         if (showQrModal) {
-            val qrContent = if (shareCode.isNotBlank()) {
-                "easystoragecloud://join?code=$shareCode&v=1"
-            } else "ENABLIT_NODE"
+            val qrContent = com.pratham.cloudstorage.JoinLinkContract.qrPayload(shareCode)
             QrCodeModalV2(
                 title = "VAULT QR CODE",
                 subtitle = "Scan with any phone camera or remote client to join this shared vault.",

@@ -74,7 +74,7 @@ test('V2 protected download sends only a header grant and saves verified success
   await protectedShare(page, true);
   await expect(page.getByText('notes.txt', { exact: true })).toBeVisible();
   const received = page.waitForEvent('download');
-  await page.getByRole('button', { name: /Download/ }).click();
+  await page.getByRole('button', { name: 'Download notes.txt', exact: true }).click();
   const download = await received;
   expect(headerGrant).toBe(true);
   expect(noSecretQuery).toBe(true);
@@ -89,7 +89,7 @@ test('V2 denied download shows failure before offering a downloaded error body',
   await page.route(`**${api}/download*`, route => route.fulfill({ status: 403, json: { error: 'SHARE_PATH_OUT_OF_SCOPE' } }));
   await protectedShare(page, true);
   await expect(page.getByText('notes.txt', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: /Download/ }).click();
+  await page.getByRole('button', { name: 'Download notes.txt', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText(/download|outside/i);
   expect(downloads).toEqual([]);
 });
@@ -410,4 +410,33 @@ test('V2 failed large downloads abort the staged sink without committing an HTTP
   await expect(page.getByRole('alert')).toContainText('HTTP 503');
   await expect.poll(() => page.evaluate(() => Boolean((window as any).sinkAborted))).toBe(true);
   expect(await page.evaluate(() => Boolean((window as any).sinkCommitted || (window as any).sinkWritten))).toBe(false);
+});
+
+// S13: "Download all" streams the node's zip; completeness is proven by the End-Of-Central-Directory record.
+const emptyZip = Buffer.from([0x50, 0x4b, 0x05, 0x06, ...new Array(18).fill(0)]);
+test('V2 shared folder downloads all items as a verified zip and rejects a truncated archive', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'showSaveFilePicker', { value: undefined }));
+  let truncated = true;
+  let downloads = 0;
+  page.on('download', () => downloads++);
+  await page.route(`**${api}/files*`, route => route.fulfill({ json: folder }));
+  await page.route(`**${api}/download-archive*`, route => {
+    expect(new URL(route.request().url()).searchParams.get('path')).toBe('Shared/docs');
+    return route.fulfill({ body: truncated ? emptyZip.subarray(0, 10) : emptyZip, headers: { 'Content-Type': 'application/zip' } });
+  });
+  await page.goto(publicRoute);
+  await page.getByRole('button', { name: 'Download all (.zip)' }).click();
+  await expect(page.getByRole('alert')).toContainText('incomplete');
+  expect(downloads).toBe(0);
+  truncated = false;
+  const received = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download all (.zip)' }).click();
+  expect((await received).suggestedFilename()).toBe('docs.zip');
+});
+
+test('V2 empty shared folder offers no Download all', async ({ page }) => {
+  await page.route(`**${api}/files*`, route => route.fulfill({ json: { ...folder, items: [] } }));
+  await page.goto(publicRoute);
+  await expect(page.getByText('This shared folder is currently empty.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download all (.zip)' })).toHaveCount(0);
 });
