@@ -1,0 +1,30 @@
+export interface SharedEnv {
+  CONTROL_DB: D1Database;
+  /** Secret. Salt for hashing client IPs (rate limits, audit). */
+  IP_HASH_SALT?: string;
+}
+
+export interface AdminEnv extends SharedEnv {
+  ASSETS: Fetcher;
+  VERSION?: WorkerVersionMetadata;
+  RP_ID: string;
+  RP_ORIGIN: string;
+  RELAY_BASE_URL: string;
+  API_BASE_URL: string;
+  GITHUB_REPO: string;
+  ACCESS_REQUIRED: string;
+  ACCESS_TEAM_DOMAIN: string;
+  ACCESS_AUD: string;
+  /** Secret. One-time token that allows enrolling the first passkey. */
+  ADMIN_SETUP_TOKEN?: string;
+  /** Secret, optional. Read-only GitHub token for CI/PR/release data. */
+  GITHUB_TOKEN?: string;
+  /** Secret, optional. Render API key + service ID for deploy history. */
+  RENDER_API_KEY?: string;
+  RENDER_SERVICE_ID?: string;
+}
+
+export interface ApiEnv extends SharedEnv {
+  /** Secret. Shared with the relay for server-to-server HMAC. */
+  RELAY_HMAC_SECRET?: string;
+}
