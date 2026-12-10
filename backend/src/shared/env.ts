@@ -11,6 +11,8 @@ export interface AdminEnv extends SharedEnv {
   RP_ORIGIN: string;
   RELAY_BASE_URL: string;
   API_BASE_URL: string;
+  /** Service binding to the control API Worker. Workers can't reliably fetch another Worker's workers.dev URL. */
+  CONTROL_API?: Fetcher;
   GITHUB_REPO: string;
   ACCESS_REQUIRED: string;
   ACCESS_TEAM_DOMAIN: string;

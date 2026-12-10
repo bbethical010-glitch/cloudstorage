@@ -171,9 +171,12 @@ export interface ApiHealth {
 }
 
 export async function apiHealth(env: AdminEnv): Promise<Cached<ApiHealth>> {
-  if (!env.API_BASE_URL) return { data: null, fetchedAt: null, error: null, configured: false };
+  if (!env.CONTROL_API && !env.API_BASE_URL) return { data: null, fetchedAt: null, error: null, configured: false };
   return cached(env.CONTROL_DB, 'api-health', 60_000, async () => {
-    const res = await fetch(`${env.API_BASE_URL.replace(/\/+$/, '')}/v1/health`, { signal: AbortSignal.timeout(8_000) });
+    // Prefer the service binding: a Worker fetching another Worker's workers.dev URL gets a 404.
+    const res = env.CONTROL_API
+      ? await env.CONTROL_API.fetch('https://control-api.internal/v1/health', { signal: AbortSignal.timeout(8_000) })
+      : await fetch(`${env.API_BASE_URL.replace(/\/+$/, '')}/v1/health`, { signal: AbortSignal.timeout(8_000) });
     if (!res.ok) throw new Error(`control API ${res.status}`);
     return (await res.json()) as ApiHealth;
   });

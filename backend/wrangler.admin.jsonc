@@ -23,6 +23,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Private link to the control API Worker (a Worker can't fetch another Worker's workers.dev URL).
+  "services": [{ "binding": "CONTROL_API", "service": "easy-storage-control-api" }],
   "triggers": {
     // Every 5 minutes: relay probe (only when the configured interval is due) and housekeeping.
     "crons": ["*/5 * * * *"]
