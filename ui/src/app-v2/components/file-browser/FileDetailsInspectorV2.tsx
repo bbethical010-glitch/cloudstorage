@@ -25,11 +25,11 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
 
   if (!isOpen || !file) return null;
 
-  const ext = file.name.split('.').pop()?.toUpperCase() || 'FILE';
+  const ext = file.isDirectory ? 'FOLDER' : file.name.split('.').pop()?.toUpperCase() || 'FILE';
   const isVideo = ['MP4', 'MOV', 'WEBM', 'MKV'].includes(ext);
   const isImage = ['JPG', 'JPEG', 'PNG', 'WEBP', 'RAW', 'DNG', 'SVG'].includes(ext);
 
-  const formattedSize = file.size
+  const formattedSize = file.isDirectory ? 'Folder' : file.size
     ? file.size > 1e9
       ? `${(file.size / 1e9).toFixed(2)} GB`
       : `${(file.size / (1024 * 1024)).toFixed(1)} MB`
@@ -103,7 +103,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center bg-surface-container-low">
                   <span className="material-symbols-outlined text-6xl text-primary">description</span>
-                  <span className="font-headline font-bold text-xs uppercase mt-2">{ext} Document</span>
+                  <span className="font-headline font-bold text-xs uppercase mt-2">{file.isDirectory ? 'Folder on phone' : `${ext} Document`}</span>
                 </div>
               )}
             </div>
@@ -184,7 +184,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
             className="flex items-center gap-1.5 px-5 py-2 bg-primary-container text-on-primary-container border-2 border-primary font-headline text-xs font-extrabold uppercase tracking-wider hover:bg-primary hover:text-on-primary transition-all shadow-[4px_4px_0px_#1a1a1a]"
           >
             <span className="material-symbols-outlined text-[18px]">download</span>
-            <span>Download</span>
+            <span>{file.isDirectory ? 'Download (.zip)' : 'Download'}</span>
           </button>
         </footer>
       </aside>

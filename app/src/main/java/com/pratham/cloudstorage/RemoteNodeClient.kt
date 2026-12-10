@@ -898,13 +898,21 @@ class RemoteNodeClient(
                     }
                 } ?: throw java.io.IOException("Source file unavailable")
 
-                val complete = requestAwait(
-                    "/api/uploads/v1/$uploadId/complete", "POST", "upload_complete",
-                    headers = requestHeaders
-                )
-                if (complete.status !in 200..299) throw java.io.IOException("Upload finalization was unconfirmed (HTTP ${complete.status})")
-                val proof = gson.fromJson(String(complete.body, Charsets.UTF_8), Map::class.java) as? Map<*, *>
-                    ?: throw java.io.IOException("Upload final proof was malformed")
+                // A large publish can outlive the request deadline (RemoteRequests waits 120 s); its
+                // timeout is a CancellationException, which must not read as "Cancelled by user".
+                val complete = try {
+                    requestAwait("/api/uploads/v1/$uploadId/complete", "POST", "upload_complete", headers = requestHeaders)
+                } catch (_: TimeoutCancellationException) { null }
+                val proof = if (complete == null || complete.status == 504) {
+                    UploadPublication.await {
+                        val status = requestAwait("/api/uploads/v1/$uploadId/status", "GET", "upload_status", headers = requestHeaders)
+                        status.status to String(status.body, Charsets.UTF_8)
+                    }
+                } else {
+                    if (complete.status !in 200..299) throw java.io.IOException("Upload finalization was unconfirmed (HTTP ${complete.status})")
+                    gson.fromJson(String(complete.body, Charsets.UTF_8), Map::class.java) as? Map<*, *>
+                        ?: throw java.io.IOException("Upload final proof was malformed")
+                }
                 val proofBytes = (proof["bytesWritten"] as? Double)?.toLong()
                 if (proof["state"] != "COMPLETED" || proof["fingerprint"] != fingerprint || proof["path"] != canonicalDestination ||
                     proof["sha256"] != sourceHash || proofBytes != totalSize) throw java.io.IOException("Upload final-file proof was invalid")
