@@ -12,3 +12,6 @@ RELAY_HMAC_SECRET=replace-with-a-long-random-value
 RP_ID=localhost
 RP_ORIGIN=http://localhost:8787
 API_BASE_URL=http://localhost:8788
+ACCESS_REQUIRED=false
+ACCESS_TEAM_DOMAIN=
+ACCESS_AUD=
