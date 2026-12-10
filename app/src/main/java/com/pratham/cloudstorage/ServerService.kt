@@ -221,6 +221,7 @@ class ServerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashRecorder.install(this)
         TransferManager.attachJournal(FileTransferJournal(filesDir))
         uploadNotificationManager = UploadNotificationManager(this)
 
@@ -1852,8 +1853,7 @@ class ServerService : Service() {
                                     return@get
                                 }
 
-                                val folderName = (folderDoc.name ?: "download").replace(Regex("[^a-zA-Z0-9._-]"), "_")
-                                call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"${folderName}.zip\"")
+                                call.response.header(HttpHeaders.ContentDisposition, ContentDispositionHeader.value("${folderDoc.name ?: "download"}.zip"))
                                 call.response.header(HttpHeaders.ContentType, "application/zip")
 
                                 call.respondTrackedDownload(
@@ -1885,9 +1885,8 @@ class ServerService : Service() {
                             val targetFolder = targetDir?.findFile(folderName)
 
                             if (targetFolder != null && targetFolder.isDirectory) {
-                                // Set Content-Disposition for proper filename in browser downloads
-                                val safeFileName = folderName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-                                call.response.header("Content-Disposition", "attachment; filename=\"${safeFileName}.zip\"")
+                                // Exact folder name (spaces/Unicode) with an ASCII fallback for old clients
+                                call.response.header(HttpHeaders.ContentDisposition, ContentDispositionHeader.value("$folderName.zip"))
 
                                 call.respondTrackedDownload(contentType = ContentType.parse("application/zip"), status = HttpStatusCode.OK) {
                                     val zipOut = ZipOutputStream(this)
@@ -3311,7 +3310,7 @@ class ServerService : Service() {
 
         call.response.header(HttpHeaders.ContentType, mimeType)
         call.response.header(HttpHeaders.ContentLength, contentLength.toString())
-        call.response.header(HttpHeaders.ContentDisposition, "$disposition; filename=\"${file.name ?: "file"}\"")
+        call.response.header(HttpHeaders.ContentDisposition, ContentDispositionHeader.value(file.name ?: "file", disposition))
         call.response.header(HttpHeaders.ContentRange, "bytes $start-$end/$fileSize")
         call.response.header(HttpHeaders.AcceptRanges, "bytes")
 

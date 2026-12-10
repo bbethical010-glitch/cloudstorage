@@ -20,6 +20,7 @@ class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        CrashRecorder.install(context)
 
         val prefs = context.getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE)
         val wasRunning = prefs.getBoolean("node_was_running", false)

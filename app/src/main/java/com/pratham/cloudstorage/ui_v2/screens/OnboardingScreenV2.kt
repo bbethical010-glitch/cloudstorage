@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import android.net.Uri
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
@@ -88,7 +90,7 @@ fun OnboardingScreenV2(
                     color = CharcoalMutedV2,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clickable {
+                        .clickable(role = Role.Button) {
                             currentStep = 2
                         }
                         .padding(4.dp)
@@ -458,7 +460,7 @@ fun OnboardingScreenV2(
                             .weight(1f)
                             .background(if (idx == currentStep) CharcoalV2 else SurfaceContainerV2)
                             .border(1.dp, CharcoalV2)
-                            .clickable { currentStep = idx }
+                            .selectable(selected = idx == currentStep, role = Role.Tab) { currentStep = idx }
                             .padding(vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {

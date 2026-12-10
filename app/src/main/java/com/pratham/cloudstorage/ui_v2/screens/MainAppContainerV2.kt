@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import android.net.Uri
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
@@ -274,7 +276,7 @@ private fun BottomNavBarV2(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .clickable { onSelectTab(tab) }
+                        .selectable(selected = isSelected, role = Role.Tab) { onSelectTab(tab) }
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Box(

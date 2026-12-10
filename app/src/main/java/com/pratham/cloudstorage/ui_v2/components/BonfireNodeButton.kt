@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.components
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -93,6 +94,9 @@ fun BonfireNodeButton(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Button,
+                // TalkBack: "Double-tap to stop your cloud" instead of only reading the status text.
+                onClickLabel = if (isNodeRunning) "stop your cloud" else "start your cloud",
                 onClick = onToggle
             ),
         horizontalAlignment = Alignment.CenterHorizontally

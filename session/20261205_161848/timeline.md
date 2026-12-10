@@ -85,3 +85,4 @@
 - 2026-12-10 14:37: P10 PASS on OnePlus with Auto launch on (boot recovery ~2 min after boot, tunnel connected).
 - 2026-12-10 14:50: Auto launch guidance card added; shown, Open Settings and It's on verified on OnePlus.
 - 2026-12-10 15:00: ICE restart loop after relay fallback fixed (bounded direct retries) with a clock-driven Playwright test.
+- 2026-12-10 evening: FINAL_TEST_PLAN.md written; CW1–CW5 code items done (crash capture, a11y roles, RFC 5987 download names, Playwright 10 s expect, two chunks in flight).

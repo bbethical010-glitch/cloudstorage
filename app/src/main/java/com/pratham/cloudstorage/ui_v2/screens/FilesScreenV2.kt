@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.ui.semantics.Role
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -91,7 +92,7 @@ fun FilesScreenV2(
                             .size(36.dp)
                             .background(SurfaceContainerLowestV2)
                             .border(2.dp, CharcoalV2)
-                            .clickable {
+                            .clickable(role = Role.Button, onClickLabel = "go to the parent folder") {
                                 val parentRelative = state.path.relative.substringBeforeLast('/', "").ifEmpty { "" }
                                 onNavigate(CanonicalStoragePath.parse(parentRelative))
                             },
@@ -129,7 +130,7 @@ fun FilesScreenV2(
                         .size(36.dp)
                         .background(EnablitYellowV2)
                         .border(2.dp, CharcoalV2)
-                        .clickable { showCreateFolderDialog = true },
+                        .clickable(role = Role.Button) { showCreateFolderDialog = true },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -145,7 +146,7 @@ fun FilesScreenV2(
                             .size(36.dp)
                             .background(SurfaceContainerLowestV2)
                             .border(2.dp, CharcoalV2)
-                            .clickable(onClick = onUploadFile)
+                            .clickable(role = Role.Button, onClick = onUploadFile)
                             .semantics { contentDescription = "Upload a file" },
                     contentAlignment = Alignment.Center
                 ) {
@@ -162,7 +163,7 @@ fun FilesScreenV2(
                             .size(36.dp)
                             .background(SurfaceContainerLowestV2)
                             .border(2.dp, CharcoalV2)
-                            .clickable(onClick = onRefresh)
+                            .clickable(role = Role.Button, onClick = onRefresh)
                             .semantics { contentDescription = "Refresh files" },
                     contentAlignment = Alignment.Center
                 ) {

@@ -198,8 +198,7 @@ fun Route.nodeShareRoutes(
             val target = storage.entry(access.path) ?: return@action call.respond(HttpStatusCode.NotFound)
             if (target.isDirectory) return@action call.respond(HttpStatusCode.BadRequest, mapOf("error" to "SHARE_DOWNLOAD_REQUIRES_FILE"))
             val input = storage.input(access.path) ?: return@action call.respond(HttpStatusCode.ServiceUnavailable)
-            val safeName = target.name.replace(Regex("[\r\n\"\\\\]"), "_")
-            call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"$safeName\"")
+            call.response.header(HttpHeaders.ContentDisposition, ContentDispositionHeader.value(target.name))
             call.respondTrackedDownload(ContentType.Application.OctetStream) {
                 input.use { source ->
                     AuthorizedStorageIo.copy(source, this, access.path.relative, { path ->

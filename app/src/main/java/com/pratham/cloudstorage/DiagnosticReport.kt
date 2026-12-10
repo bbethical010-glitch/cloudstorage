@@ -91,7 +91,8 @@ internal object DiagnosticReport {
         environment: List<Pair<String, String>>,
         relay: RelayDiagnosticsState,
         events: List<String>,
-        generatedAt: Instant = Instant.now()
+        generatedAt: Instant = Instant.now(),
+        crashes: List<String> = emptyList()
     ): String = buildString {
         appendLine("Easy Storage Cloud — diagnostics v1")
         appendLine("Generated (UTC): $generatedAt")
@@ -119,6 +120,11 @@ internal object DiagnosticReport {
             "Reconnect attempt" to relay.reconnectAttemptCount.toString(),
             "Reconnect observed at" to relay.lastReconnectTimestamp
         ).forEach { (key, value) -> appendLine("$key: ${DiagnosticRedactor.text(value).take(512)}") }
+        if (crashes.isNotEmpty()) {
+            appendLine()
+            appendLine("Crashes and recent app exits")
+            crashes.forEach { appendLine(DiagnosticRedactor.text(it).take(1024)) }
+        }
         appendLine()
         appendLine("Timeline (oldest → newest)")
         if (events.isEmpty()) appendLine("No events captured. Return Home and reproduce the issue.")

@@ -574,7 +574,7 @@ class RemoteNodeClient(
                         val headers = msg["headers"] as? Map<*, *>
                         val size = (msg["size"] as? Double)?.toLong() ?: -1L
                         val contentDisp = headers?.get("Content-Disposition") as? String
-                        val fileName = contentDisp?.substringAfter("filename=")?.trim('"') ?: "downloaded_file"
+                        val fileName = ContentDispositionHeader.fileName(contentDisp) ?: "downloaded_file"
                         
                         totalBytesMap[id] = size
                         accumulatedBytes[id] = 0L

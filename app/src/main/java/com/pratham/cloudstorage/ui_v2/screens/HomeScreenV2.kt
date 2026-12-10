@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import com.pratham.cloudstorage.HostReachability
 import com.pratham.cloudstorage.hostStatusText
 
@@ -322,7 +324,7 @@ fun HomeScreenV2(
                                 .weight(1f)
                                 .background(if (isSelected) EnablitYellowV2 else SurfaceContainerLowV2)
                                 .border(if (isSelected) 2.dp else 1.dp, CharcoalV2)
-                                .clickable { selectedRole = role }
+                                .selectable(selected = isSelected, role = Role.RadioButton) { selectedRole = role }
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -397,7 +399,7 @@ fun HomeScreenV2(
                                 .weight(1f)
                                 .background(if (isSelected) CharcoalV2 else SurfaceContainerLowV2)
                                 .border(1.5.dp, CharcoalV2)
-                                .clickable { selectedPresetIndex = index }
+                                .selectable(selected = isSelected, role = Role.RadioButton) { selectedPresetIndex = index }
                                 .padding(vertical = 7.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -459,7 +461,7 @@ fun HomeScreenV2(
                                     Box(
                                         modifier = Modifier
                                             .background(if (!customUnitIsDays) EnablitYellowV2 else Color.Transparent)
-                                            .clickable { customUnitIsDays = false }
+                                            .selectable(selected = !customUnitIsDays, role = Role.RadioButton) { customUnitIsDays = false }
                                             .padding(horizontal = 10.dp, vertical = 12.dp)
                                     ) {
                                         Text(
@@ -472,7 +474,7 @@ fun HomeScreenV2(
                                     Box(
                                         modifier = Modifier
                                             .background(if (customUnitIsDays) EnablitYellowV2 else Color.Transparent)
-                                            .clickable { customUnitIsDays = true }
+                                            .selectable(selected = customUnitIsDays, role = Role.RadioButton) { customUnitIsDays = true }
                                             .padding(horizontal = 10.dp, vertical = 12.dp)
                                     ) {
                                         Text(

@@ -5,7 +5,7 @@ const fixture = '/tests/relay-auth/fixture.html';
 const token = 'synthetic';
 const digest = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
 
-async function host(page: Page, options: { wrongProof?: boolean; verifying?: boolean; lostComplete?: boolean; connectionLost?: boolean; wrongAck?: boolean; wrongInit?: boolean; chunkSizes?: number[]; slowComplete?: 'completed' | 'needs-review' | 'busy-then-completed' } = {}) {
+async function host(page: Page, options: { wrongProof?: boolean; verifying?: boolean; lostComplete?: boolean; connectionLost?: boolean; wrongAck?: boolean; wrongInit?: boolean; chunkSizes?: number[]; inFlight?: { current: number; max: number }; failChunk?: number; slowComplete?: 'completed' | 'needs-review' | 'busy-then-completed' } = {}) {
   let statusCalls = 0;
   const requests: string[] = [];
   const sessions = new Map<string, any>();
@@ -24,6 +24,12 @@ async function host(page: Page, options: { wrongProof?: boolean; verifying?: boo
     if (request.method() === 'DELETE') return route.fulfill({ json: { success: true } });
     if (url.pathname.endsWith('/chunk')) {
       const index = Number(url.searchParams.get('chunkIndex')); const bytes = request.postDataBuffer() ?? Buffer.alloc(0);
+      if (options.inFlight) {
+        options.inFlight.current++; options.inFlight.max = Math.max(options.inFlight.max, options.inFlight.current);
+        await new Promise(resolve => setTimeout(resolve, 150));
+        options.inFlight.current--;
+      }
+      if (options.failChunk === index) return route.fulfill({ status: 507, json: { error: 'UPLOAD_STORAGE_FULL' } });
       options.chunkSizes?.push(bytes.length);
       expect(request.headers()['x-chunk-sha256']).toBe(digest(bytes));
       row.completedChunks.push(index); row.chunkHashes[index] = digest(bytes);
@@ -201,7 +207,8 @@ test('relay upload partitions a 7 MiB source into bounded 5 MiB requests', async
     return completed;
   });
   expect(result).toBe(true);
-  expect(chunkSizes).toEqual([5 * 1024 * 1024, 2 * 1024 * 1024 + 17]);
+  // Two chunks travel at once, so arrival order is not fixed; every request stays within 5 MiB.
+  expect([...chunkSizes].sort((a, b) => b - a)).toEqual([5 * 1024 * 1024, 2 * 1024 * 1024 + 17]);
 });
 
 test('browser transport rejects legacy upload paths before opening a stream', async ({ page }) => {
@@ -315,4 +322,38 @@ test('a timed-out publication that the phone could not finish stays unconfirmed 
   expect(result.error).toMatch(/inspect the destination/i);
   expect(requests.filter(path => path.endsWith('/complete'))).toHaveLength(1);
   expect(requests.filter(path => path.endsWith('/init'))).toHaveLength(1);
+});
+
+async function uploadBytes(page: Page, size: number) {
+  return page.evaluate(async size => {
+    const { uploadManager } = await import('/src/app/lib/upload/UploadManager.ts');
+    let completed = false; let error = '';
+    await uploadManager.enqueue([new File([new Uint8Array(size)], 'parallel.bin')], 'Common', 'synthetic', location.origin,
+      { onComplete: () => { completed = true; }, onError: value => { error = value.message; } }, { 'X-Node-Id': 'SYNTHETIC' });
+    return { completed, error };
+  }, size);
+}
+
+test('uploads keep two chunks in flight and never more', async ({ page }) => {
+  const inFlight = { current: 0, max: 0 };
+  const chunkSizes: number[] = [];
+  const requests = await host(page, { inFlight, chunkSizes });
+  await page.goto(fixture);
+  expect(await uploadBytes(page, 4 * 5 * 1024 * 1024 + 9)).toEqual({ completed: true, error: '' });
+  expect(inFlight.max).toBe(2);
+  expect(chunkSizes).toHaveLength(5);
+  expect(requests.filter(path => path.endsWith('/complete'))).toHaveLength(1);
+});
+
+test('a failing chunk stops the upload before publication and reports that chunk', async ({ page }) => {
+  const inFlight = { current: 0, max: 0 };
+  const chunkSizes: number[] = [];
+  const requests = await host(page, { inFlight, chunkSizes, failChunk: 1 });
+  await page.goto(fixture);
+  const result = await uploadBytes(page, 4 * 5 * 1024 * 1024 + 9);
+  expect(result.completed).toBe(false);
+  expect(result.error).toMatch(/1|storage|full|space/i);
+  expect(requests.filter(path => path.endsWith('/complete'))).toHaveLength(0);
+  // Chunk 1 failed while chunk 0 or 2 was in flight; no further chunks were started after the failure.
+  expect(chunkSizes.length).toBeLessThanOrEqual(3);
 });

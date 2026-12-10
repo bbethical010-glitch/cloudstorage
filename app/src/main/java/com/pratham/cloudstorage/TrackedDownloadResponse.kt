@@ -27,7 +27,7 @@ suspend fun ApplicationCall.respondTrackedDownload(
             response.headers["Digest"]?.let { put("Digest", it) }
         }
     )
-    val filename = response.headers[HttpHeaders.ContentDisposition]?.substringAfter("filename=", "")?.trim('"')?.takeIf { it.isNotBlank() }
+    val filename = ContentDispositionHeader.fileName(response.headers[HttpHeaders.ContentDisposition])
         ?: request.queryParameters["file"] ?: "Download stream"
     respondOutputStream(contentType, status, contentLength) {
         val id = "http:${UUID.randomUUID()}"
