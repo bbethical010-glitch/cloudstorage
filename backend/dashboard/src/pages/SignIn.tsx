@@ -4,6 +4,7 @@ import { IconAlert, IconPasskey, IconShield, IconX } from '../components/icons';
 
 const BLOCKED: Record<string, string> = {
   setup_token_not_configured: 'No setup token is configured. Set ADMIN_SETUP_TOKEN as a Worker secret to enroll the first passkey.',
+  setup_token_too_short: 'ADMIN_SETUP_TOKEN is set but shorter than 24 characters, so it is refused. Set a longer one (openssl rand -base64 32 gives 44 characters).',
   setup_token_already_used: 'The setup token was already used. To recover access, set a new ADMIN_SETUP_TOKEN (see the setup guide).',
 };
 

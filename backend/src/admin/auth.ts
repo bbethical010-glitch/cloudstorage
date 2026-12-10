@@ -82,7 +82,8 @@ function cleanName(value: unknown): string | null {
 async function setupState(c: AdminContext): Promise<{ available: boolean; reason: string | null }> {
   const token = c.env.ADMIN_SETUP_TOKEN;
   if ((await credentialCount(c.env.CONTROL_DB)) > 0) return { available: false, reason: 'already_enrolled' };
-  if (!token || token.length < MIN_SETUP_TOKEN_LENGTH) return { available: false, reason: 'setup_token_not_configured' };
+  if (!token) return { available: false, reason: 'setup_token_not_configured' };
+  if (token.length < MIN_SETUP_TOKEN_LENGTH) return { available: false, reason: 'setup_token_too_short' };
   const consumed = await c.env.CONTROL_DB.prepare("SELECT value FROM admin_meta WHERE key = 'consumed_setup_token'").first<{ value: string }>();
   if (consumed && consumed.value === (await sha256Hex(token))) return { available: false, reason: 'setup_token_already_used' };
   return { available: true, reason: null };
