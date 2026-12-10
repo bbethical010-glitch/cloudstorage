@@ -71,6 +71,7 @@ class StreamingUploadProxySession(
     private var bytesReceived = 0L
     private var state = UploadState.RECEIVING
     private var nextExpectedSeq = 0L
+    private var forwardStartedAt = 0L
     private val digest = MessageDigest.getInstance("SHA-256")
     private val expectedHash = TransferIntegrity.expectedHash(headers)
     private var fileOutput = java.io.FileOutputStream(tempFile)
@@ -151,6 +152,7 @@ class StreamingUploadProxySession(
             }
         }
         log("INFO", "All chunks received ($bytesReceived bytes). Starting extraction...")
+        forwardStartedAt = System.nanoTime()
         state = UploadState.FINALIZING
         try {
             fileOutput.close()
@@ -292,7 +294,8 @@ class StreamingUploadProxySession(
             try { fileOutput.close() } catch (_: Exception) {}
             if (tempFile.exists()) {
                 tempFile.delete()
-                log("INFO", "Scoped upload buffer removed")
+                val forwardMs = if (forwardStartedAt > 0) (System.nanoTime() - forwardStartedAt) / 1_000_000 else -1
+                log("INFO", "Scoped upload buffer removed (local forward ${forwardMs}ms)")
             }
         }
     }

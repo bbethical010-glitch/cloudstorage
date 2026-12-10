@@ -182,6 +182,19 @@ export const WebConsoleV2: React.FC = () => {
     }
   }, [webRtcEnabled, webRtcConnectionState]);
 
+  // The controller only publishes mode *changes*. After the phone agent drops and returns, a successful
+  // request in an unchanged relay mode emits nothing, so the console stayed on "Connecting to host"
+  // while the relay worked (device D6). Probe once and adopt the controller's verified mode.
+  const verifyHostPath = useCallback(async () => {
+    try {
+      const response = await request('/api/storage');
+      if (!response.ok) return;
+      const mode = browserTransportController.mode;
+      if (mode === 'p2p') setConnectionStatus('direct');
+      else if (mode === 'relay') setConnectionStatus('relay');
+    } catch { /* real transport failures are published by the controller */ }
+  }, [request]);
+
   useEffect(() => {
     const onP2PConnectionChange = (event: Event) => {
       if (!webRtcEnabled) return;
@@ -199,6 +212,7 @@ export const WebConsoleV2: React.FC = () => {
       const online = (event as CustomEvent<{ agentOnline?: boolean }>).detail?.agentOnline;
       setConnectionStatus(previous => online === false ? 'offline'
         : previous === 'direct' || previous === 'relay' ? previous : 'connecting');
+      if (online === true) void verifyHostPath();
     };
     const onConnectionFailed = () => {
       if (webRtcEnabled) setConnectionStatus(previous => previous === 'relay' ? 'relay' : 'failed');
@@ -217,7 +231,7 @@ export const WebConsoleV2: React.FC = () => {
       window.removeEventListener('connection-failed', onConnectionFailed);
       window.removeEventListener('connection-restored', onConnectionRestored);
     };
-  }, [webRtcEnabled]);
+  }, [webRtcEnabled, verifyHostPath]);
 
   // Selection & Modal States
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -265,10 +279,12 @@ export const WebConsoleV2: React.FC = () => {
     setLoginError(null);
   }, [nodeId]);
 
-  const loadQueuedActions = useCallback(async () => {
+  const loadQueuedActions = useCallback(async (refreshContext = true) => {
     try {
       let context = await cachedOfflineContext(window.location.origin, getHeaders);
-      if (navigator.onLine) {
+      // The queue is local; only refresh the host context when asked or when the cached one is
+      // missing/expired. The 1 s tick used to send /api/offline/context to the phone every second.
+      if (navigator.onLine && (refreshContext || !context)) {
         try { context = await captureOfflineContext(window.location.origin, getHeaders); }
         catch { /* ignore */ }
       }
@@ -335,7 +351,7 @@ export const WebConsoleV2: React.FC = () => {
   useEffect(() => {
     if (!isAuthenticated) return;
     const interval = setInterval(() => {
-      loadQueuedActions();
+      loadQueuedActions(false);
     }, 1000);
     return () => clearInterval(interval);
   }, [isAuthenticated, loadQueuedActions]);

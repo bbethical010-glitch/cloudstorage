@@ -150,6 +150,25 @@ test.describe('Phase 2 — V2 authoritative WebRTC/controller lifecycle', () => 
     expect(host.unexpected).toEqual([]);
   });
 
+  test('after the phone agent drops and returns, the console reports the relay again once a request succeeds (device D6)', async ({ page }) => {
+    const host = await installUiRepairHost(page);
+    await holdWebRtcSignal(page);
+    await seedConsoleSession(page);
+    await page.goto(UI_REPAIR_CONSOLE);
+    await expect(page.getByText(UI_REPAIR_FILE, { exact: true }).first()).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Host request path active/)).toBeVisible({ timeout: uiTimeout });
+
+    // The node restarts while the console stays open: the relay reports the agent offline, then online.
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('agent-status', { detail: { agentOnline: false } })));
+    await expect(page.getByText(/Host offline/)).toBeVisible({ timeout: uiTimeout });
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('agent-status', { detail: { agentOnline: true } })));
+    // The controller is still in relay mode, so a successful request publishes nothing new; the console
+    // must still return to the relay state instead of staying on "Connecting to host".
+    await expect(page.getByText(/Host request path active/)).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Connecting to host|Host offline/)).toHaveCount(0);
+    expect(host.unexpected).toEqual([]);
+  });
+
   test('retry invokes WebRTC reconnect and waits for the real HTTP result', async ({ page }) => {
     const host = await installUiRepairHost(page);
     host.state.filesStatus = 503;

@@ -14,8 +14,9 @@ async function readMutationResponse(response: Response): Promise<unknown> {
   try {
     return await response.json();
   } catch {
-    // Older hosts returned plain-text success for folder creation. A successful
-    // mutation is still safe to accept while the host is being upgraded.
+    // Hosts answer some successful mutations without a JSON body: folder creation
+    // returned plain text, and the node's /rename returns 200 with an empty body
+    // (device run 2026-12-10 showed a completed rename reported as a JSON error).
     return { success: true };
   }
 }
@@ -136,7 +137,7 @@ export const StorageAdapter = {
     if (apiFetch) {
       const res = await apiFetch(fullEndpoint, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed to delete item");
-      return await res.json();
+      return await readMutationResponse(res);
     } else {
       const token = getAuthToken();
       const res = await consoleFetch(fullEndpoint, {
@@ -147,7 +148,7 @@ export const StorageAdapter = {
         }
       });
       if (!res.ok) throw new Error("Failed to delete item");
-      return await res.json();
+      return await readMutationResponse(res);
     }
   },
   renameItem: async (params: { id?: string; path?: string, newName: string }, apiFetch?: any) => {
@@ -175,7 +176,7 @@ export const StorageAdapter = {
             body: body.toString()
         });
         if (!res.ok) throw new Error("Failed to rename item");
-        return await res.json();
+        return await readMutationResponse(res);
     } else {
         const token = getAuthToken();
         const res = await consoleFetch(endpoint, {
@@ -187,7 +188,7 @@ export const StorageAdapter = {
             body: body.toString()
         });
         if (!res.ok) throw new Error("Failed to rename item");
-        return await res.json();
+        return await readMutationResponse(res);
     }
   },
   createFolder: async (params: { name: string, path: string }, apiFetch?: any) => {
@@ -235,7 +236,7 @@ export const StorageAdapter = {
             body: JSON.stringify(params)
         });
         if (!res.ok) throw new Error("Failed to move items");
-        return await res.json();
+        return await readMutationResponse(res);
     } else {
         const token = getAuthToken();
         const res = await consoleFetch(endpoint, {
@@ -247,7 +248,7 @@ export const StorageAdapter = {
             body: JSON.stringify(params)
         });
         if (!res.ok) throw new Error("Failed to move items");
-        return await res.json();
+        return await readMutationResponse(res);
     }
   }
 };

@@ -178,6 +178,8 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
           const file = host.files.find(file => file.path === `${parent}/${body.get('oldName') ?? body.get('id')}`)!;
           file.name = body.get('newName')!;
           file.path = `/${file.name}`;
+          // ServerService /rename answers success with HTTP 200 and an empty body.
+          return route.fulfill({ status: 200, body: '' });
         }
         if (url.pathname === '/api/delete') host.files.splice(host.files.findIndex(file => file.path === url.searchParams.get('path')), 1);
         if (url.pathname === '/api/folder') {

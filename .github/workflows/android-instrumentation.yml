@@ -71,10 +71,14 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           emulator-boot-timeout: 900
-          api-level: 35
-          target: google_apis
+          # The full API 35 google_apis image timed out booting in 7 of the last 8 runs. The
+          # Automated Test Device image is headless and boots much faster; the instrumented
+          # tests do not depend on API 35-only behaviour (minSdk 26).
+          api-level: 34
+          target: aosp_atd
           arch: x86_64
-          emulator-options: -no-window -no-audio -gpu swiftshader_indirect
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -camera-back none -gpu swiftshader_indirect
           script: |
             ./gradlew :app:assembleDebug
             ./gradlew :app:connectedDebugAndroidTest --console=plain
