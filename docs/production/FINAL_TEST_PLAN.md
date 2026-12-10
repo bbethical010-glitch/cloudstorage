@@ -193,11 +193,11 @@ the relay probe and retention. What only a real browser or a real account can ch
 
 | ID | Test | Pass | Last result |
 |---|---|---|---|
-| P1 | Real passkey, local: run `rm -rf .wrangler/state && npm run db:migrate:local`, then enroll with Touch ID/Windows Hello using the token from `.dev.vars`, sign out, sign in | Enroll and sign-in succeed; a wrong token is refused; the token cannot be reused | Not run |
+| P1 | Real passkey, local: run `rm -rf .wrangler/state && npm run db:migrate:local`, then enroll with Touch ID/Windows Hello using the token from `.dev.vars`, sign out, sign in | Enroll and sign-in succeed; a wrong token is refused; the token cannot be reused | Partial: first passkey enrolled on production 12-11 (audit `auth.setup` ok, token marked used, then deleted); sign-out/sign-in not yet recorded |
 | P2 | Step-up with a real passkey: change a config value after 5 min idle; cancel once, confirm once | Cancel → nothing saved, "Confirmation was cancelled"; confirm → saved and audited | Partial: cancel path passed with a seeded session |
 | P3 | Add a second passkey on another device, remove the first | Both work; removing one ends its sessions; the last cannot be removed | Not run |
-| P4 | Deploy to `workers.dev` per `backend/README.md` with Access enabled | Dashboard loads only after Access; `curl` without the Access cookie gets 403; `/v1/health` on the API is public | Not run |
-| P5 | Cron on Cloudflare | A relay sample appears within 5 min of deploy, then at the configured interval | Not run (local `__scheduled` run probed the live relay: 17 s wake-up) |
+| P4 | Deploy to `workers.dev` per `backend/README.md` with Access enabled | Dashboard loads only after Access; requests without an Access login never reach the Worker; `/v1/health` on the API is public | Passed 12-11: no login and a forged token both redirect to the Access login; API health public; preview URLs 404 |
+| P5 | Cron on Cloudflare | A relay sample appears within 5 min of deploy, then at the configured interval | Partial: first production sample recorded 12-11; interval not yet observed over hours |
 | P6 | Integrations with real tokens: `GITHUB_TOKEN`, `RENDER_API_KEY` + `RENDER_SERVICE_ID` | Delivery page shows workflows, PRs, releases, deploys; a bad token shows a clear error | Not run (repo is private, so the token is required) |
 | P7 | Admin Worker reaches the control API | Credentials shows `RELAY_HMAC_SECRET` status; Overview shows "Control API · Reachable" | Passed locally (both Workers on localhost) |
 | P8 | Phone check-in and relay events end to end (after the app and relay are wired) | Phones page fills; relay online/offline follows the phone | Blocked: wiring not approved yet |
