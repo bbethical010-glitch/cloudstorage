@@ -7,6 +7,8 @@ interface FolderGridV2Props {
   onOpenFolder: (path: string) => void;
   onCreateFolderClick: () => void;
   onOpenOptions?: (folder: FileNode, e: React.MouseEvent) => void;
+  /** Folders without actions (the SecureVault root must not be renamed, moved or deleted from here). */
+  hasOptions?: (folder: FileNode) => boolean;
 }
 
 export const FolderGridV2: React.FC<FolderGridV2Props> = ({
@@ -14,6 +16,7 @@ export const FolderGridV2: React.FC<FolderGridV2Props> = ({
   onOpenFolder,
   onCreateFolderClick,
   onOpenOptions,
+  hasOptions = () => true,
 }) => {
   const { canCreateFolder } = usePermissions();
 
@@ -70,9 +73,11 @@ export const FolderGridV2: React.FC<FolderGridV2Props> = ({
                 </div>
               </div>
 
-              {onOpenOptions && (
+              {onOpenOptions && hasOptions(folder) && (
                 <button
                   type="button"
+                  aria-label={`Folder actions for ${folder.name}`}
+                  title="Rename, delete or share"
                   onClick={(e) => {
                     e.stopPropagation();
                     onOpenOptions(folder, e);

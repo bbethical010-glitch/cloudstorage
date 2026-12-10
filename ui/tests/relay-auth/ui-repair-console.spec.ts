@@ -397,6 +397,32 @@ test.describe('UI repair — production console entry and authoritative API outc
     expect(host.requests('/api/files').length).toBeGreaterThanOrEqual(4);
   });
 
+  test('folders can be renamed and deleted from their actions; the SecureVault root has none', async ({ page }) => {
+    const host = await installUiRepairHost(page);
+    host.state.mutationStatus = 200;
+    host.files.push({ id: 'vault-root', name: 'SecureVault', path: '/SecureVault', isDirectory: true, size: 0, lastModified: 1_700_000_000_000 });
+    await openConsole(page, host);
+    await expect(page.getByRole('button', { name: 'Folder actions for SecureVault' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: `Folder actions for ${UI_REPAIR_FOLDER}` }).click();
+    await expect(inspector(page).getByText('Folder on phone')).toBeVisible();
+    await inspector(page).getByRole('button', { name: 'Rename', exact: true }).click();
+    await page.getByRole('textbox', { name: /New Name/i }).fill('renamed-folder');
+    await page.getByRole('button', { name: /Save New Name$/i }).click();
+    await expect(page.locator('main').getByText('renamed-folder', { exact: true })).toBeVisible();
+    const rename = new URLSearchParams(host.requests('/api/rename', 'POST')[0].body || '');
+    expect(rename.get('path')).toBe('/');
+    expect(rename.get('id')).toBe(UI_REPAIR_FOLDER);
+    expect(rename.get('newName')).toBe('renamed-folder');
+
+    await page.getByRole('button', { name: 'Folder actions for renamed-folder' }).click();
+    await inspector(page).getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('button', { name: /Delete Permanently$/i }).click();
+    await expect(page.locator('main').getByText('renamed-folder', { exact: true })).toHaveCount(0);
+    expect(host.requests('/api/delete')[0].url.searchParams.get('path')).toBe('/renamed-folder');
+    expect(host.files.map(file => file.name)).toEqual([UI_REPAIR_FILE, 'SecureVault']);
+  });
+
   test('download success contains the actual host bytes before completion history appears', async ({ page }) => {
     const host = await installUiRepairHost(page);
     host.state.downloadMode = 'success';

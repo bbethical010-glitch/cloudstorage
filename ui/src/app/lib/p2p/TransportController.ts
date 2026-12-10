@@ -155,7 +155,10 @@ export class BrowserTransportController {
       this.publish('relay', operationGeneration);
       return response;
     } catch (error) {
-      this.publish('offline', operationGeneration);
+      // A request the caller aborted (refresh, cancel, session change) says nothing about whether the
+      // host is reachable; publishing offline here made a working relay read as offline (device D6).
+      const aborted = options.signal?.aborted || (error instanceof DOMException && error.name === 'AbortError');
+      if (!aborted) this.publish('offline', operationGeneration);
       throw error;
     }
   }

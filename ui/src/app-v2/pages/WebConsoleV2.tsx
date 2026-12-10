@@ -1080,6 +1080,8 @@ export const WebConsoleV2: React.FC = () => {
                     folders={folders}
                     onOpenFolder={(path) => loadFiles(path)}
                     onCreateFolderClick={() => setIsNewFolderOpen(true)}
+                    onOpenOptions={(folder) => setActiveInspectorFile(folder)}
+                    hasOptions={(folder) => canonicalPath(folder.path) !== 'SecureVault'}
                   />
 
                   {/* Files Grid / List */}

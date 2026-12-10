@@ -119,6 +119,37 @@ test.describe('Phase 2 — V2 authoritative WebRTC/controller lifecycle', () => 
     expect(host.unexpected).toEqual([]);
   });
 
+  test('a working relay stays reported through an aborted request and a failed WebRTC attempt (device D6)', async ({ page }) => {
+    const host = await installUiRepairHost(page);
+    await holdWebRtcSignal(page);
+    await seedConsoleSession(page);
+    await page.goto(UI_REPAIR_CONSOLE);
+    await expect(page.getByText(UI_REPAIR_FILE, { exact: true }).first()).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Host request path active/)).toBeVisible({ timeout: uiTimeout });
+
+    const mode = await page.evaluate(async () => {
+      const transportModulePath = '/src/app/lib/p2p/TransportController.ts';
+      const storeModulePath = '/src/app/stores/useWebRTCStore.ts';
+      const { browserTransportController } = await import(transportModulePath) as typeof TransportControllerModule;
+      const { useWebRTCStore } = await import(storeModulePath) as typeof WebRTCStoreModule;
+      // An aborted request says nothing about the host's reachability.
+      const aborted = new AbortController(); aborted.abort();
+      await browserTransportController.fetch(`${location.origin}/api/files`, { signal: aborted.signal, bypassP2P: true }).catch(() => undefined);
+      // The live sequence on the phone: signalling ran, ICE failed, the console fell back to the relay.
+      const set = useWebRTCStore.getState().setConnectionState;
+      for (const state of ['connecting', 'signaling', 'ice-gathering', 'dc-opening', 'failed', 'fallback'] as const) {
+        set(state); await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      window.dispatchEvent(new CustomEvent('connection-failed'));
+      window.dispatchEvent(new CustomEvent('agent-status', { detail: { agentOnline: true } }));
+      return browserTransportController.mode;
+    });
+    expect(mode).toBe('relay');
+    await expect(page.getByText(/Host request path active/)).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Connecting to host|Connection failed|Host offline/)).toHaveCount(0);
+    expect(host.unexpected).toEqual([]);
+  });
+
   test('retry invokes WebRTC reconnect and waits for the real HTTP result', async ({ page }) => {
     const host = await installUiRepairHost(page);
     host.state.filesStatus = 503;

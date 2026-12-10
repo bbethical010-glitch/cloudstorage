@@ -294,6 +294,7 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
   - Test harness: `NativeTransfersInstrumentedTest` grants notifications only when missing.
 - Open defects: D4 (no folder actions in the web console), D6 (console transport status untruthful), P10 (no boot restart on OnePlus), D3 remainder (`ResumableUploadManager`, Android `RemoteNodeClient`).
 - Gate after the fixes: browser 279, app 340, relay 65, check:artifacts PASS. D3 and D5 need a Render deploy for live verification.
+- **Follow-up (after PR #12 merged):** D4 (folder actions, S11/S17), D3 in Android `RemoteNodeClient` (S06), D6 (aborted requests no longer mark the relay offline, S09). Details in the ledger. Device re-check pending.
 
 **2026-10-13T17:21:34+0530 — historical claim:** user explicitly requests S18 implementation while S02–S17 deferred tests remain postponed. S18 owns C2-11 relay/TURN operations: establish a supported single-instance deployment contract, truthful liveness/readiness, bounded request/connection state, durable bounded registry persistence, operational metrics and validated managed-TURN/degraded behavior. Live Render/TURN/load/restart/rollback acceptance requires infrastructure access and remains open. S19–S25 remain PENDING.
 
