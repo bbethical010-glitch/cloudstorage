@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -232,7 +234,7 @@ fun SettingsScreenV2(
                                 .weight(1f)
                                 .background(if (isSelected) EnablitYellowV2 else SurfaceContainerLowV2)
                                 .border(2.dp, CharcoalV2)
-                                .clickable { onSetMemoryMode(mode) }
+                                .selectable(selected = isSelected, role = Role.RadioButton) { onSetMemoryMode(mode) }
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {

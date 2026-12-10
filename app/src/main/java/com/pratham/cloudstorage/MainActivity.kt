@@ -198,6 +198,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashRecorder.install(this)
         TransferManager.attachJournal(FileTransferJournal(filesDir))
         UploadNotificationManager(this)
         DebugEventLogger.log("APP_ACTIVITY_CREATE version=${BuildConfig.VERSION_NAME} code=${BuildConfig.VERSION_CODE} restored=${savedInstanceState != null}")

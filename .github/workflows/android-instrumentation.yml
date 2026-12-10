@@ -15,6 +15,18 @@ jobs:
     timeout-minutes: 90
 
     steps:
+      # The emulator needs several GB free; run 48516861746 failed with "Your device does not have
+      # enough disk space to run avd". Remove large preinstalled toolchains this build never uses
+      # (the app has no NDK/CMake build).
+      - name: Free runner disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost \
+            /usr/local/share/powershell /usr/share/swift /opt/hostedtoolcache/CodeQL \
+            /usr/local/lib/android/sdk/ndk
+          sudo docker image prune --all --force || true
+          df -h /
+
       - name: Checkout
         uses: actions/checkout@v4
 

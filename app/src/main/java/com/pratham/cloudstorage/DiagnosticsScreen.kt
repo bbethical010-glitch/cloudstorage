@@ -138,7 +138,8 @@ internal fun captureDiagnosticReport(context: Context): String {
         "Owner ready" to runCatching { NodeSecurity.canServe(context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)) }.getOrDefault(false).toString(),
         "Storage selected" to (root != null).toString(),
         "Storage read/write grant" to grant.toString()
-    ), RelayDiagnostics.state.value, DebugEventLogger.events.value)
+    ), RelayDiagnostics.state.value, DebugEventLogger.events.value,
+        crashes = listOfNotNull(CrashRecorder.lastCrash(context)) + CrashRecorder.recentExits(context))
 }
 
 @Composable

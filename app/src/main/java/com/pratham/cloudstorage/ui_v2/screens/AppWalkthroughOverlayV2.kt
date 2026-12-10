@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -142,7 +143,7 @@ fun AppWalkthroughOverlayV2(
                     modifier = Modifier
                         .background(SurfaceContainerLowestV2)
                         .border(1.5.dp, CharcoalV2)
-                        .clickable { onSkip() }
+                        .clickable(role = Role.Button) { onSkip() }
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(

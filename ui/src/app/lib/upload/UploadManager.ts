@@ -77,6 +77,10 @@ export interface UploadCallbacks {
 
 class UploadManager {
   private readonly chunkSize = RELAY_SAFE_UPLOAD_CHUNK_BYTES;
+  // Two chunks in flight: on device about half of each sequential chunk cycle was the acknowledgement
+  // round trip (relay → phone 1–2 s, save ~0.8 s, idle ~3 s). Chunks are independent (index + SHA-256)
+  // and the phone saves them one at a time under its upload lock.
+  private readonly chunksInFlight = 2;
   // The node answers relay control requests within 20 s (RelayControlRequests). Publishing a large
   // file (final hash + SAF commit) can take longer on slow storage, so a 504 from /complete means
   // "still publishing", not failure. complete() is idempotent and /status waits on the same lock,
@@ -243,7 +247,12 @@ class UploadManager {
     let uploadId: string | undefined;
     let completionStarted = false;
     const request = batch.request ?? consoleFetch;
-    const send = (path: string, init: RequestInit = {}) => request(path, { ...init, signal: batch.callbacks.signal });
+    // Aborted by the user's signal, or by the first failing chunk so its sibling stops too.
+    const transfer = new AbortController();
+    const outer = batch.callbacks.signal;
+    const forwardAbort = () => transfer.abort(outer?.reason);
+    if (outer?.aborted) transfer.abort(outer.reason); else outer?.addEventListener('abort', forwardAbort, { once: true });
+    const send = (path: string, init: RequestInit = {}) => request(path, { ...init, signal: transfer.signal });
     const cleanupAcceptedUpload = async () => {
       if (!uploadId) return;
       const response = await request(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/${uploadId}`, { method: 'DELETE', headers });
@@ -262,8 +271,8 @@ class UploadManager {
       uploadId = identity.uploadId;
       batch.callbacks.onAccepted?.({ uploadId: identity.uploadId, sourcePath: file.name, destinationPath: destination, totalBytes: file.size,
         sessionHash: context.context.sessionHash, storageId: context.context.storageId });
-      for (let index = 0; index < totalChunks; index++) {
-        batch.callbacks.signal?.throwIfAborted();
+      const uploadChunk = async (index: number) => {
+        transfer.signal.throwIfAborted();
         const body = file.slice(index * this.chunkSize, Math.min((index + 1) * this.chunkSize, file.size));
         const hash = await sha256(body);
         let response: Response;
@@ -272,15 +281,29 @@ class UploadManager {
             method: 'PUT', headers: { ...headers, 'Content-Type': 'application/octet-stream', 'X-Chunk-Sha256': hash }, body,
           });
         } catch (error) {
-          if (batch.callbacks.signal?.aborted) throw error;
+          if (transfer.signal.aborted) throw error;
           throw new UploadAmbiguousError(`Chunk ${index} outcome is unconfirmed. Inspect the host before retrying.`);
         }
         if (!response.ok) throw new UploadRejectedError(describeUploadRejection('chunk', response.status, await readUploadErrorCode(response), index));
         const acknowledgement = await response.json();
         if (acknowledgement.chunkIndex !== index) throw new UploadAmbiguousError(`Chunk ${index} acknowledgement is mismatched. Upload is unconfirmed.`);
         onProgress(body.size);
-        batch.callbacks.signal?.throwIfAborted();
-      }
+        transfer.signal.throwIfAborted();
+      };
+      let nextChunk = 0;
+      let firstFailure: unknown = null;
+      const worker = async () => {
+        while (firstFailure === null && nextChunk < totalChunks) {
+          const index = nextChunk++;
+          try { await uploadChunk(index); }
+          catch (error) {
+            if (firstFailure === null) { firstFailure = error; transfer.abort(error); }
+            return;
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(this.chunksInFlight, totalChunks) }, worker));
+      if (firstFailure !== null) throw firstFailure;
       completionStarted = true;
       let complete: Response;
       try {
@@ -324,6 +347,8 @@ class UploadManager {
         }
       }
       throw error;
+    } finally {
+      outer?.removeEventListener('abort', forwardAbort);
     }
   }
 

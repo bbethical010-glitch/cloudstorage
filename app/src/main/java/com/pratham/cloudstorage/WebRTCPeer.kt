@@ -469,9 +469,7 @@ class WebRTCPeer(
                 
                 var fileName = "download.bin"
                 responseHeaders["Content-Disposition"]?.let { disp ->
-                    if (disp.contains("filename=")) {
-                        fileName = disp.substringAfter("filename=").trim('"')
-                    }
+                    ContentDispositionHeader.fileName(disp)?.let { fileName = it }
                 } ?: run {
                     fileName = path.substringAfterLast("/").substringBefore("?")
                 }
@@ -528,9 +526,7 @@ class WebRTCPeer(
                 
                 var fileName = "download.bin"
                 responseHeaders["Content-Disposition"]?.let { disp ->
-                    if (disp.contains("filename=")) {
-                        fileName = disp.substringAfter("filename=").trim('"')
-                    }
+                    ContentDispositionHeader.fileName(disp)?.let { fileName = it }
                 } ?: run {
                     fileName = path.substringAfterLast("/").substringBefore("?")
                 }
@@ -797,9 +793,7 @@ class WebRTCPeer(
                     
                     var fileName = "Downloading file..."
                     responseHeaders["Content-Disposition"]?.let { disp ->
-                        if (disp.contains("filename=")) {
-                            fileName = disp.substringAfter("filename=").trim('"')
-                        }
+                        ContentDispositionHeader.fileName(disp)?.let { fileName = it }
                     } ?: run {
                         fileName = path.substringAfterLast("/")
                     }

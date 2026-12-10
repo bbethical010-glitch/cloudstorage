@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.components
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -76,6 +77,7 @@ fun BrutalistCard(
                         Modifier.clickable(
                             interactionSource = interactionSource,
                             indication = null,
+                            role = Role.Button,
                             onClick = onClick
                         )
                     } else Modifier
@@ -134,6 +136,7 @@ fun BrutalistButton(
                     enabled = enabled,
                     interactionSource = interactionSource,
                     indication = null,
+                    role = Role.Button,
                     onClick = onClick
                 )
                 .padding(horizontal = 16.dp, vertical = 14.dp),
