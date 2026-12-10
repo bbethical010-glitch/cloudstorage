@@ -19,7 +19,7 @@
     {
       "binding": "CONTROL_DB",
       "database_name": "easy-storage-control",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "d8f0c5f6-e3ef-4f0d-92fa-948ae1d911f2",
       "migrations_dir": "migrations"
     }
   ],
@@ -30,10 +30,10 @@
   "version_metadata": { "binding": "VERSION" },
   "observability": { "enabled": true },
   "vars": {
-    "RP_ID": "localhost",
-    "RP_ORIGIN": "http://localhost:8787",
+    "RP_ID": "easy-storage-control-admin.pratham07work.workers.dev",
+    "RP_ORIGIN": "https://easy-storage-control-admin.pratham07work.workers.dev",
     "RELAY_BASE_URL": "https://easy-storage-relay.onrender.com",
-    "API_BASE_URL": "http://localhost:8788",
+    "API_BASE_URL": "https://easy-storage-control-api.pratham07work.workers.dev",
     "GITHUB_REPO": "bbethical010-glitch/cloudstorage",
     "ACCESS_REQUIRED": "false",
     "ACCESS_TEAM_DOMAIN": "",

@@ -10,7 +10,7 @@
     {
       "binding": "CONTROL_DB",
       "database_name": "easy-storage-control",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "d8f0c5f6-e3ef-4f0d-92fa-948ae1d911f2",
       "migrations_dir": "migrations"
     }
   ],
