@@ -1,0 +1,196 @@
+import { Hono, type Context } from 'hono';
+import { readPublicConfig } from '../shared/config';
+import { hashIp, randomToken } from '../shared/crypto';
+import type { ApiEnv } from '../shared/env';
+import { clientIp, consumeNonce, rateLimit } from '../shared/store';
+import { CLOCK_SKEW_MS, verifyNodeRequest, verifyRelayRequest } from './nodeAuth';
+
+type ApiApp = { Bindings: ApiEnv };
+const MAX_BODY = 16 * 1024;
+
+export const app = new Hono<ApiApp>();
+
+app.use('*', async (c, next) => {
+  await next();
+  c.res.headers.set('X-Content-Type-Options', 'nosniff');
+  c.res.headers.set('Referrer-Policy', 'no-referrer');
+  if (!c.res.headers.has('Cache-Control')) c.res.headers.set('Cache-Control', 'no-store');
+});
+
+function err(c: Context<ApiApp>, status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 503, error: string) {
+  return c.json({ error }, status);
+}
+
+async function readBody(c: Context<ApiApp>): Promise<string | null> {
+  if (Number(c.req.header('Content-Length') ?? '0') > MAX_BODY) return null;
+  const text = await c.req.text();
+  return text.length > MAX_BODY ? null : text;
+}
+
+function corsPublic(c: Context<ApiApp>) {
+  c.header('Access-Control-Allow-Origin', '*');
+  c.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  c.header('Access-Control-Allow-Headers', 'Content-Type');
+  c.header('Access-Control-Max-Age', '86400');
+}
+
+app.get('/v1/health', (c) =>
+  c.json({
+    ok: true,
+    relayIngestConfigured: Boolean(c.env.RELAY_HMAC_SECRET && c.env.RELAY_HMAC_SECRET.length >= 32),
+    ipSaltConfigured: Boolean(c.env.IP_HASH_SALT),
+    version: null,
+  }),
+);
+
+// ── Public: config for phones, the console and the website ─────────────────
+app.options('/v1/public/*', (c) => {
+  corsPublic(c);
+  return c.body(null, 204);
+});
+
+app.get('/v1/public/config', async (c) => {
+  corsPublic(c);
+  c.header('Cache-Control', 'public, max-age=60');
+  return c.json(await readPublicConfig(c.env.CONTROL_DB));
+});
+
+const ABUSE_CATEGORIES = new Set(['csam', 'copyright', 'malware', 'phishing', 'harassment', 'other']);
+
+app.post('/v1/public/abuse-reports', async (c) => {
+  corsPublic(c);
+  const ipHash = await hashIp(clientIp(c.req.raw), c.env.IP_HASH_SALT);
+  if (!(await rateLimit(c.env.CONTROL_DB, `abuse:${ipHash ?? 'unknown'}`, 5, 60 * 60 * 1000))) return err(c, 429, 'rate_limited');
+  const text = await readBody(c);
+  if (text === null) return err(c, 413, 'too_large');
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return err(c, 400, 'invalid_json');
+  }
+  const link = typeof body.link === 'string' ? body.link.trim() : '';
+  let parsed: URL | null = null;
+  try {
+    parsed = new URL(link);
+  } catch {
+    parsed = null;
+  }
+  if (!parsed || !/^https?:$/.test(parsed.protocol) || link.length > 500) return err(c, 400, 'invalid_link');
+  const category = typeof body.category === 'string' && ABUSE_CATEGORIES.has(body.category) ? body.category : null;
+  if (!category) return err(c, 400, 'invalid_category');
+  const details = typeof body.details === 'string' ? body.details.trim().slice(0, 2000) : null;
+  const contact = typeof body.contact === 'string' ? body.contact.trim().slice(0, 200) : null;
+  const id = randomToken(12);
+  await c.env.CONTROL_DB.prepare(
+    'INSERT INTO abuse_reports (id, created_at, link, category, details, contact, ip_hash) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)',
+  )
+    .bind(id, Date.now(), link, category, details || null, contact || null, ipHash)
+    .run();
+  return c.json({ ok: true, reference: id }, 201);
+});
+
+// ── Phones: signed check-in ────────────────────────────────────────────────
+function str(value: unknown, max: number): string | null {
+  return typeof value === 'string' && value.length > 0 ? value.slice(0, max) : null;
+}
+function intOrNull(value: unknown, min: number, max: number): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max ? value : null;
+}
+
+app.post('/v1/node/checkin', async (c) => {
+  const text = await readBody(c);
+  if (text === null) return err(c, 413, 'too_large');
+  const auth = await verifyNodeRequest(c.req.raw.headers, text);
+  if (!auth.ok) return err(c, 401, auth.error);
+  if (!(await rateLimit(c.env.CONTROL_DB, `checkin:${auth.nodeId}`, 30, 60 * 60 * 1000))) return err(c, 429, 'rate_limited');
+  if (!(await consumeNonce(c.env.CONTROL_DB, `node:${auth.nonce}`, 2 * CLOCK_SKEW_MS))) return err(c, 401, 'replayed');
+
+  const blocked = await c.env.CONTROL_DB.prepare("SELECT 1 AS b FROM blocklist WHERE kind = 'node' AND value = ?1 AND removed_at IS NULL")
+    .bind(auth.nodeId)
+    .first();
+
+  let body: Record<string, unknown>;
+  try {
+    body = text ? JSON.parse(text) : {};
+  } catch {
+    return err(c, 400, 'invalid_json');
+  }
+  const now = Date.now();
+  await c.env.CONTROL_DB.batch([
+    c.env.CONTROL_DB.prepare(
+      `INSERT INTO nodes (node_id, public_key, first_seen_at, last_seen_at, app_version_name, app_version_code, android_sdk, manufacturer, model, notifications_enabled)
+       VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+       ON CONFLICT(node_id) DO UPDATE SET last_seen_at = ?3, app_version_name = ?4, app_version_code = ?5, android_sdk = ?6,
+         manufacturer = ?7, model = ?8, notifications_enabled = ?9`,
+    ).bind(
+      auth.nodeId,
+      auth.publicKey,
+      now,
+      str(body.appVersionName, 40),
+      intOrNull(body.appVersionCode, 0, 2_000_000_000),
+      intOrNull(body.androidSdk, 1, 100),
+      str(body.manufacturer, 40),
+      str(body.model, 60),
+      body.notificationsEnabled === true ? 1 : 0,
+    ),
+    c.env.CONTROL_DB.prepare("INSERT INTO node_events (node_id, at, type) VALUES (?1, ?2, 'checkin')").bind(auth.nodeId, now),
+  ]);
+
+  return c.json({ ok: true, blocked: Boolean(blocked), config: await readPublicConfig(c.env.CONTROL_DB), nextCheckinSeconds: 6 * 60 * 60 });
+});
+
+// ── Relay: online/offline events and the blocklist (HMAC) ──────────────────
+app.post('/v1/relay/events', async (c) => {
+  const text = await readBody(c);
+  if (text === null) return err(c, 413, 'too_large');
+  const auth = await verifyRelayRequest(c.env.RELAY_HMAC_SECRET, 'POST', '/v1/relay/events', c.req.raw.headers, text);
+  if (!auth.ok) return err(c, auth.status, auth.error);
+  if (!(await consumeNonce(c.env.CONTROL_DB, `relay:${auth.nonce}`, 2 * CLOCK_SKEW_MS))) return err(c, 401, 'replayed');
+  let events: unknown;
+  try {
+    events = (JSON.parse(text) as { events?: unknown }).events;
+  } catch {
+    return err(c, 400, 'invalid_json');
+  }
+  if (!Array.isArray(events) || events.length > 100) return err(c, 400, 'invalid_events');
+  const db = c.env.CONTROL_DB;
+  const statements: D1PreparedStatement[] = [];
+  const now = Date.now();
+  for (const e of events as Array<Record<string, unknown>>) {
+    const nodeId = typeof e.nodeId === 'string' ? e.nodeId : '';
+    const type = e.type === 'online' || e.type === 'offline' ? e.type : null;
+    const at = intOrNull(e.at, now - 24 * 60 * 60 * 1000, now + 60_000) ?? now;
+    if (!/^[A-F0-9]{64}$/.test(nodeId) || !type) continue;
+    statements.push(
+      db.prepare('INSERT INTO node_events (node_id, at, type) VALUES (?1, ?2, ?3)').bind(nodeId, at, `relay_${type}`),
+      db
+        .prepare('UPDATE nodes SET relay_online = ?1, relay_state_at = ?2 WHERE node_id = ?3 AND (relay_state_at IS NULL OR relay_state_at <= ?2)')
+        .bind(type === 'online' ? 1 : 0, at, nodeId),
+    );
+  }
+  if (statements.length) await db.batch(statements);
+  return c.json({ ok: true, accepted: statements.length / 2 });
+});
+
+app.get('/v1/relay/blocklist', async (c) => {
+  const auth = await verifyRelayRequest(c.env.RELAY_HMAC_SECRET, 'GET', '/v1/relay/blocklist', c.req.raw.headers, '');
+  if (!auth.ok) return err(c, auth.status, auth.error);
+  if (!(await consumeNonce(c.env.CONTROL_DB, `relay:${auth.nonce}`, 2 * CLOCK_SKEW_MS))) return err(c, 401, 'replayed');
+  const rows = await c.env.CONTROL_DB.prepare('SELECT kind, value FROM blocklist WHERE removed_at IS NULL').all<{ kind: string; value: string }>();
+  const config = await readPublicConfig(c.env.CONTROL_DB);
+  return c.json({
+    nodes: rows.results.filter((r) => r.kind === 'node').map((r) => r.value),
+    shares: rows.results.filter((r) => r.kind === 'share').map((r) => r.value),
+    remoteAccessEnabled: config.remote_access_enabled,
+    fetchedAt: Date.now(),
+  });
+});
+
+app.notFound((c) => err(c, 404, 'not_found'));
+app.onError((error, c) => {
+  console.error('api error', error instanceof Error ? error.message : 'unknown');
+  return c.json({ error: 'internal_error' }, 500);
+});
+
+export default app;

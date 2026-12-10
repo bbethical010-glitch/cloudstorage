@@ -1,0 +1,92 @@
+import { Hono } from 'hono';
+import { hashIp } from '../shared/crypto';
+import type { AdminEnv } from '../shared/env';
+import { clientIp } from '../shared/store';
+import { probeIsDue, probeRelay } from '../jobs/relayProbe';
+import { runHousekeeping } from '../jobs/housekeeping';
+import { checkAccess } from './access';
+import { authRoutes } from './auth';
+import { apiError, type AdminApp } from './context';
+import { dataRoutes } from './routes';
+import { loadSession, readSessionToken } from './session';
+
+export const SECURITY_HEADERS: Record<string, string> = {
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; " +
+    "frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'",
+  'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), publickey-credentials-get=(self), publickey-credentials-create=(self)',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'X-Robots-Tag': 'noindex, nofollow',
+};
+
+function withSecurityHeaders(response: Response, noStore: boolean): Response {
+  const out = new Response(response.body, response);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) out.headers.set(name, value);
+  if (noStore) out.headers.set('Cache-Control', 'no-store');
+  return out;
+}
+
+export const app = new Hono<AdminApp>();
+
+// 1. Outer layer: Cloudflare Access (fail closed when configured or required).
+app.use('*', async (c, next) => {
+  const access = await checkAccess(c.req.raw, c.env);
+  if (!access.ok) {
+    return withSecurityHeaders(new Response(JSON.stringify({ error: access.reason }), { status: 403, headers: { 'content-type': 'application/json' } }), true);
+  }
+  c.set('accessEmail', access.email);
+  c.set('ipHash', await hashIp(clientIp(c.req.raw), c.env.IP_HASH_SALT));
+  await next();
+});
+
+// 2. API: same-origin checks for anything that changes state, then the session.
+app.use('/api/*', async (c, next) => {
+  const method = c.req.method;
+  if (method !== 'GET' && method !== 'HEAD') {
+    const origin = c.req.header('Origin');
+    if (origin !== c.env.RP_ORIGIN) return apiError(c, 403, 'bad_origin');
+    const site = c.req.header('Sec-Fetch-Site');
+    if (site && site !== 'same-origin') return apiError(c, 403, 'bad_origin');
+    const type = c.req.header('Content-Type') ?? '';
+    if (method !== 'DELETE' && !type.toLowerCase().startsWith('application/json')) return apiError(c, 415, 'json_required');
+  }
+  const token = readSessionToken(c.req.raw);
+  c.set('session', token ? await loadSession(c.env.CONTROL_DB, token) : null);
+  await next();
+  const res = c.res;
+  c.res = undefined;
+  c.res = withSecurityHeaders(res, true);
+});
+
+app.route('/api/auth', authRoutes);
+app.route('/api', dataRoutes);
+app.all('/api/*', (c) => apiError(c, 404, 'not_found'));
+
+// 3. Dashboard assets.
+app.all('*', async (c) => {
+  if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return c.text('Method not allowed', 405);
+  const res = await c.env.ASSETS.fetch(c.req.raw);
+  const type = res.headers.get('Content-Type') ?? '';
+  return withSecurityHeaders(res, type.includes('text/html'));
+});
+
+app.onError((error, c) => {
+  console.error('admin error', error instanceof Error ? error.message : 'unknown');
+  return withSecurityHeaders(c.json({ error: 'internal_error' }, 500), true);
+});
+
+export default {
+  fetch: app.fetch,
+  async scheduled(controller: ScheduledController, env: AdminEnv, ctx: ExecutionContext) {
+    const now = controller.scheduledTime || Date.now();
+    const due = await probeIsDue(env.CONTROL_DB, now);
+    if (due.due) await probeRelay(env.CONTROL_DB, env.RELAY_BASE_URL, 'cron', fetch, now);
+    // Hourly retention pass.
+    if (new Date(now).getUTCMinutes() < 5) ctx.waitUntil(runHousekeeping(env.CONTROL_DB, now));
+  },
+} satisfies ExportedHandler<AdminEnv>;

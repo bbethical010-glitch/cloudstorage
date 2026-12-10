@@ -185,6 +185,23 @@ Status key: **Not run**, **Passed (older build)**, **Failed → fixed (re-run)**
 | O3 | Battery and data use over O1 | Recorded; nothing abnormal (e.g. no WebRTC retry churn) | Not run |
 | O4 | Console open for 2 h | No request storm; status stays truthful | Not run |
 
+## P. Control backend and admin dashboard (Cloudflare, `backend/`)
+
+Automated already: 49 Workers-runtime tests. They cover passkey enrollment, sign-in and step-up with a
+software authenticator, sessions, origin checks, the Access JWT check, signed phone check-ins, relay HMAC,
+the relay probe and retention. What only a real browser or a real account can check:
+
+| ID | Test | Pass | Last result |
+|---|---|---|---|
+| P1 | Real passkey, local: run `rm -rf .wrangler/state && npm run db:migrate:local`, then enroll with Touch ID/Windows Hello using the token from `.dev.vars`, sign out, sign in | Enroll and sign-in succeed; a wrong token is refused; the token cannot be reused | Not run |
+| P2 | Step-up with a real passkey: change a config value after 5 min idle; cancel once, confirm once | Cancel → nothing saved, "Confirmation was cancelled"; confirm → saved and audited | Partial: cancel path passed with a seeded session |
+| P3 | Add a second passkey on another device, remove the first | Both work; removing one ends its sessions; the last cannot be removed | Not run |
+| P4 | Deploy to `workers.dev` per `backend/README.md` with Access enabled | Dashboard loads only after Access; `curl` without the Access cookie gets 403; `/v1/health` on the API is public | Not run |
+| P5 | Cron on Cloudflare | A relay sample appears within 5 min of deploy, then at the configured interval | Not run (local `__scheduled` run probed the live relay: 17 s wake-up) |
+| P6 | Integrations with real tokens: `GITHUB_TOKEN`, `RENDER_API_KEY` + `RENDER_SERVICE_ID` | Delivery page shows workflows, PRs, releases, deploys; a bad token shows a clear error | Not run (repo is private, so the token is required) |
+| P7 | Admin Worker reaches the control API | Credentials shows `RELAY_HMAC_SECRET` status; Overview shows "Control API · Reachable" | Passed locally (both Workers on localhost) |
+| P8 | Phone check-in and relay events end to end (after the app and relay are wired) | Phones page fills; relay online/offline follows the phone | Blocked: wiring not approved yet |
+
 ## Deferred (not part of the long sessions)
 
 - Independent reviews: S14-D03 (vault cryptography), S15-D03, S16-D03, S17-D03.

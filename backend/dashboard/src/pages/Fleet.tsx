@@ -1,0 +1,139 @@
+import { useEffect, useState } from 'react';
+import { useApi } from '../api';
+import { ChartFrame, HBars, LineChart } from '../components/charts';
+import { Empty, ErrorNotice, LoadingRows, PageHead, Panel, Status } from '../components/ui';
+import { fmtAgo, fmtDay, fmtInt } from '../format';
+
+interface NodeRow {
+  node_id: string;
+  first_seen_at: number;
+  last_seen_at: number;
+  app_version_name: string | null;
+  app_version_code: number | null;
+  android_sdk: number | null;
+  manufacturer: string | null;
+  model: string | null;
+  notifications_enabled: number;
+  relay_online: number | null;
+  relay_state_at: number | null;
+}
+
+interface FleetData {
+  nodes: NodeRow[];
+  distributions: { appVersion: { label: string; n: number }[]; androidSdk: { label: string; n: number }[]; manufacturer: { label: string; n: number }[] };
+  dailyActive: { day: number; n: number }[];
+}
+
+export function Fleet() {
+  const [query, setQuery] = useState('');
+  const [debounced, setDebounced] = useState('');
+  useEffect(() => {
+    const id = window.setTimeout(() => setDebounced(query.trim()), 250);
+    return () => window.clearTimeout(id);
+  }, [query]);
+  const fleet = useApi<FleetData>(`/fleet?q=${encodeURIComponent(debounced)}`);
+  const f = fleet.data;
+  const empty = f && f.nodes.length === 0 && !debounced;
+
+  return (
+    <div className="page">
+      <PageHead title="Phones" description="Storage nodes that check in with the control API. Identified only by node ID (a hash of the phone’s key)." />
+      <ErrorNotice error={fleet.error} onRetry={fleet.reload} />
+      {fleet.loading && !f ? (
+        <Panel title="Phones" flush>
+          <LoadingRows />
+        </Panel>
+      ) : empty ? (
+        <Panel title="No phones have checked in yet" flush>
+          <Empty title="Phone check-in isn’t wired into the app yet">
+            <span>
+              The control API already accepts signed check-ins at <span className="mono">POST /v1/node/checkin</span>. Once the Android app sends them (next build step), this page fills
+              with:
+            </span>
+            <ul>
+              <li>every registered phone, its app and Android version, and its last check-in;</li>
+              <li>whether the relay currently sees it online (needs the relay → control API events);</li>
+              <li>version, Android release and manufacturer mix, and daily active phones.</li>
+            </ul>
+          </Empty>
+        </Panel>
+      ) : (
+        f && (
+          <>
+            <div className="grid-3">
+              <Panel title="App version · 30 d">
+                {f.distributions.appVersion.length ? <HBars rows={f.distributions.appVersion.map((r) => ({ label: r.label, value: r.n }))} format={fmtInt} /> : <span className="muted">No data</span>}
+              </Panel>
+              <Panel title="Android API level · 30 d">
+                {f.distributions.androidSdk.length ? <HBars rows={f.distributions.androidSdk.map((r) => ({ label: `API ${r.label}`, value: r.n }))} format={fmtInt} /> : <span className="muted">No data</span>}
+              </Panel>
+              <Panel title="Manufacturer · 30 d">
+                {f.distributions.manufacturer.length ? <HBars rows={f.distributions.manufacturer.map((r) => ({ label: r.label, value: r.n }))} format={fmtInt} /> : <span className="muted">No data</span>}
+              </Panel>
+            </div>
+            <ChartFrame title="Active phones per day" subtitle="Distinct phones with any check-in or relay event" table={{ columns: ['Day', 'Phones'], rows: f.dailyActive.map((d) => [fmtDay(d.day), fmtInt(d.n)]) }}>
+              <LineChart label="Active phones per day" xs={f.dailyActive.map((d) => d.day)} series={[{ name: 'Active phones', color: 'var(--series-1)', values: f.dailyActive.map((d) => d.n) }]} yFormat={fmtInt} xFormat={fmtDay} area counts />
+            </ChartFrame>
+            <Panel
+              title="Registry"
+              description={`${f.nodes.length} shown${f.nodes.length === 200 ? ' (first 200)' : ''}`}
+              actions={
+                <input type="search" aria-label="Search phones" placeholder="Node ID, model or maker" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: 240, height: 30 }} />
+              }
+              flush
+            >
+              {f.nodes.length === 0 ? (
+                <Empty title="No phones match that search" />
+              ) : (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Node</th>
+                        <th>Device</th>
+                        <th>App</th>
+                        <th>Relay</th>
+                        <th>Notifications</th>
+                        <th className="num">Last check-in</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {f.nodes.map((n) => (
+                        <tr key={n.node_id}>
+                          <td className="mono" title={n.node_id}>
+                            {n.node_id.slice(0, 12)}…
+                          </td>
+                          <td>
+                            {[n.manufacturer, n.model].filter(Boolean).join(' ') || <span className="faint">unknown</span>}
+                            <span className="sub">{n.android_sdk ? `API ${n.android_sdk}` : ''}</span>
+                          </td>
+                          <td>
+                            {n.app_version_name ?? '—'}
+                            <span className="sub">{n.app_version_code !== null ? `code ${n.app_version_code}` : ''}</span>
+                          </td>
+                          <td>
+                            {n.relay_online === null ? (
+                              <Status tone="neutral">No events</Status>
+                            ) : n.relay_online ? (
+                              <Status tone="good">Online</Status>
+                            ) : (
+                              <Status tone="neutral">Offline</Status>
+                            )}
+                          </td>
+                          <td>{n.notifications_enabled ? 'Allowed' : <span className="faint">Off</span>}</td>
+                          <td className="num" title={new Date(n.last_seen_at).toString()}>
+                            {fmtAgo(n.last_seen_at)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Panel>
+          </>
+        )
+      )}
+    </div>
+  );
+}

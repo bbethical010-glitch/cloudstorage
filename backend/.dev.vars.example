@@ -1,0 +1,9 @@
+# Copy to .dev.vars for local development only. Never commit .dev.vars.
+# Generate each value yourself, e.g.:  openssl rand -base64 32
+ADMIN_SETUP_TOKEN=replace-with-a-long-random-value
+IP_HASH_SALT=replace-with-a-long-random-value
+RELAY_HMAC_SECRET=replace-with-a-long-random-value
+# Optional integrations
+# GITHUB_TOKEN=
+# RENDER_API_KEY=
+# RENDER_SERVICE_ID=

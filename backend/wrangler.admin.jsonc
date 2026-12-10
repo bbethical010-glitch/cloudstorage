@@ -1,0 +1,42 @@
+{
+  // Admin dashboard + admin API. Protect this Worker with Cloudflare Access (see docs/SETUP.md).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "easy-storage-control-admin",
+  "main": "src/admin/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // No unprotected per-version copies of the admin Worker.
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dashboard/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Every request (including the HTML) goes through the Worker so security headers and the
+    // Access check apply to everything.
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "CONTROL_DB",
+      "database_name": "easy-storage-control",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": {
+    // Every 5 minutes: relay probe (only when the configured interval is due) and housekeeping.
+    "crons": ["*/5 * * * *"]
+  },
+  "version_metadata": { "binding": "VERSION" },
+  "observability": { "enabled": true },
+  "vars": {
+    "RP_ID": "localhost",
+    "RP_ORIGIN": "http://localhost:8787",
+    "RELAY_BASE_URL": "https://easy-storage-relay.onrender.com",
+    "API_BASE_URL": "http://localhost:8788",
+    "GITHUB_REPO": "bbethical010-glitch/cloudstorage",
+    "ACCESS_REQUIRED": "false",
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": ""
+  }
+}
