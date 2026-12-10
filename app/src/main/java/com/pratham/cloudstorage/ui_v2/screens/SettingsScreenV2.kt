@@ -197,6 +197,8 @@ fun SettingsScreenV2(
             }
         }
 
+        ControlPrivacyCardV2()
+
         // ── Hardware & Memory Tuning ──────────────────────────────────────
         BrutalistCard(
             backgroundColor = SurfaceContainerLowestV2,

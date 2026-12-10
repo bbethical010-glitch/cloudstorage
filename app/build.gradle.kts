@@ -30,6 +30,8 @@ android {
         manifestPlaceholders["appLinkHost"] = readConfig("APP_LINK_HOST").ifBlank { "invite.easystoragecloud.app" }
         buildConfigField("String", "APP_LINK_HOST", "\"${readConfig("APP_LINK_HOST")}\"")
         buildConfigField("String", "RELAY_BASE_URL", "\"${readConfig("RELAY_BASE_URL").ifBlank { "https://easy-storage-relay.onrender.com" }}\"")
+        // Control backend (Cloudflare Workers, backend/). Override with CONTROL_API_BASE_URL in local.properties.
+        buildConfigField("String", "CONTROL_API_BASE_URL", "\"${readConfig("CONTROL_API_BASE_URL").ifBlank { "https://easy-storage-control-api.pratham07work.workers.dev" }}\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

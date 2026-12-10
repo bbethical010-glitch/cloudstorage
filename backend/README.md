@@ -107,9 +107,9 @@ Passkeys are bound to the hostname (`RP_ID`). After moving the admin Worker to a
 1. Update `RP_ID`, `RP_ORIGIN` and the Access application.
 2. Enroll again with a new setup token, then remove the old passkeys.
 
-## Wiring still to do (needs owner approval: crypto/auth and relay are danger zones)
+## Wiring
 
-- **Android app → `POST /v1/node/checkin`.**
+- **Android app → `POST /v1/node/checkin`: done** (`app/.../ControlPlane.kt`, contract pinned by `test/android-contract.test.ts`). For reference, the protocol:
   - Sign with the existing Keystore identity (`SHA256withECDSA`, DER, base64url) over:
     ```
     control-checkin-v1
@@ -121,7 +121,7 @@ Passkeys are bound to the hostname (`RP_ID`). After moving the admin Worker to a
   - Send the headers `X-Node-Id`, `X-Node-Public-Key` (SPKI base64url), `X-Node-Timestamp`, `X-Node-Nonce` and
     `X-Node-Signature`.
   - The node ID must be the hex SHA-256 of the public key, as the relay already requires.
-- **Relay → control API.**
+- **Relay → control API: not wired yet** (relay code plus a Render env secret; needs owner approval).
   - `X-Relay-Signature` = hex HMAC-SHA256(`RELAY_HMAC_SECRET`) over
     `relay-v1\n<METHOD>\n<path>\n<timestamp>\n<nonce>\n<body>`.
   - Also send `X-Relay-Timestamp` and `X-Relay-Nonce`.

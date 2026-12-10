@@ -203,6 +203,8 @@ class MainActivity : ComponentActivity() {
         UploadNotificationManager(this)
         DebugEventLogger.log("APP_ACTIVITY_CREATE version=${BuildConfig.VERSION_NAME} code=${BuildConfig.VERSION_CODE} restored=${savedInstanceState != null}")
         preferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        // Control backend check-in every 6 h (no-op until local owner setup exists).
+        ControlPlane.schedule(this)
         bindService(Intent(this, P2PClientService::class.java), remoteServiceConnection, Context.BIND_AUTO_CREATE)
         consumeIncomingIntent(intent)
 

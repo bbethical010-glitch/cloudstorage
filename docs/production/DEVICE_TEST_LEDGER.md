@@ -88,6 +88,13 @@
 
 - **Status:** DEFERRED_TESTS; not run.
 
+## 2026-12-11 — DEFERRED_TESTS: control backend check-in from the app
+
+- **Change:** the app checks in with the Cloudflare control API (`ControlPlane.kt`): signed with the existing node key through the domain-separated `NodeIdentity.signControlCheckin` (`control-checkin-v1`), every 6 h via WorkManager (KEEP) and on node start (at most once per 10 min), only after local owner setup. Remote config drives a Home notice card and the relay kill switch (pause only on a confirmed `remote_access_enabled: false`; a pause lapses after 24 h without confirmation; errors never pause).
+- **Evidence so far:** JVM tests `ControlCheckinProtocolTest` (6) and `ControlPolicyTest` (7) pass; a fixed openssl P-256 vector is verified by both the Kotlin test and `backend/test/android-contract.test.ts`, so the canonical text, body hash and DER signature agree byte for byte.
+- **Not run:** a real check-in from a phone; `adb devices -l` returned no device on 12-11. Tests P8 and P10 in `FINAL_TEST_PLAN.md`.
+- **Status:** DEFERRED_TESTS.
+
 ## 2026-11-03 — live tester feedback repair retest remains open
 
 - Consolidated execution instructions for the next ADB-capable agent are in [`ADB_DEVICE_EXECUTION_RUNBOOK.md`](ADB_DEVICE_EXECUTION_RUNBOOK.md). It binds the current artifact hashes to direct instrumentation commands, critical repair scenarios, the PR-01–PR-72 matrix, evidence rules and cleanup.

@@ -188,6 +188,7 @@ fun HomeScreenV2(
         }
 
         // ── Typed remote-access problem (hidden while connected or stopped) ──
+        ControlNoticeCardV2()
         RelayIssueCardV2(isNodeRunning = isNodeRunning)
         BackgroundAccessCardV2(isNodeRunning = isNodeRunning)
         AutoLaunchCardV2(isNodeRunning = isNodeRunning)

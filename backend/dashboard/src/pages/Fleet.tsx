@@ -45,15 +45,15 @@ export function Fleet() {
         </Panel>
       ) : empty ? (
         <Panel title="No phones have checked in yet" flush>
-          <Empty title="Phone check-in isn’t wired into the app yet">
+          <Empty title="Waiting for the first phone">
             <span>
-              The control API already accepts signed check-ins at <span className="mono">POST /v1/node/checkin</span>. Once the Android app sends them (next build step), this page fills
-              with:
+              Phones running the new app build check in at <span className="mono">POST /v1/node/checkin</span> when the node starts and every 6 hours, once local
+              owner setup is done. They then appear here with:
             </span>
             <ul>
-              <li>every registered phone, its app and Android version, and its last check-in;</li>
-              <li>whether the relay currently sees it online (needs the relay → control API events);</li>
-              <li>version, Android release and manufacturer mix, and daily active phones.</li>
+              <li>their node ID, app version, Android version and last check-in (model and maker only if the owner allows it in Settings);</li>
+              <li>whether the relay sees them online (after the relay → control API events are wired);</li>
+              <li>version, Android release and maker mix, and daily active phones.</li>
             </ul>
           </Empty>
         </Panel>
