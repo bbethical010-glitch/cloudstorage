@@ -33,10 +33,15 @@ data class UploadRecord(val version: Int = 1, val id: String, val owner: UploadO
         "bytesWritten" to if (state == "COMPLETED") spec.size else null, "error" to error)
 }
 
+/** Bytes copied between mid-copy authority re-checks (see AuthorityRecheck). */
+internal const val AUTHORITY_RECHECK_BYTES = 1024L * 1024
+
 /** Private, fsynced chunk/receipt journal. Provider publication happens only after full readback. */
 class VerifiedUploadStore(private val directory: File, private val storage: OfflineStorage,
     private val now: () -> Long = System::currentTimeMillis, private val capacity: Int = 512,
-    private val observer: (UploadRecord, TransferStatus, Long) -> Unit = { _, _, _ -> }) {
+    private val observer: (UploadRecord, TransferStatus, Long) -> Unit = { _, _, _ -> },
+    /** One line per received chunk with where the time went; content-free (no paths, names or hashes). */
+    private val timing: (String) -> Unit = {}) {
     private val gson = Gson()
     private val lock = directory.absolutePath.intern()
     init { if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Upload journal unavailable") }
@@ -97,18 +102,36 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
         val row = UploadRecord(id = id, owner = owner, spec = spec, createdAt = now())
         current(allowed, row); save(row); row
     }
+    /**
+     * Re-checks upload authority before a copy, after every [AUTHORITY_RECHECK_BYTES] and after the copy.
+     * The decisions that matter (before and after each chunk is copied, before publication, at commit)
+     * are unchanged; mid-copy checks only stop a revoked transfer early. Checking around every read cost
+     * ~2,500 checks (~9 s) per 5 MiB chunk on device, because request streams return ~4 KiB per read.
+     */
+    private class AuthorityRecheck(private val check: () -> Unit) {
+        private var sinceCheck = 0L
+        init { check() }
+        fun advanced(count: Int) {
+            sinceCheck += count
+            if (sinceCheck >= AUTHORITY_RECHECK_BYTES) { check(); sinceCheck = 0 }
+        }
+        fun finish() = check()
+    }
     private fun copyHash(input: InputStream, limit: Long, allowed: () -> Unit, output: java.io.OutputStream? = null,
         progress: (Long) -> Unit = {}): Pair<Long, String> {
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(64 * 1024); var bytes = 0L
+        val recheck = AuthorityRecheck(allowed)
         while (true) {
-            allowed(); val count = input.read(buffer); allowed()
+            val count = input.read(buffer)
             if (count < 0) break
             bytes += count
             if (bytes > limit) throw IllegalArgumentException("Upload length mismatch")
             digest.update(buffer, 0, count); output?.write(buffer, 0, count)
             progress(bytes)
+            recheck.advanced(count)
         }
+        recheck.finish()
         return bytes to digest.digest().joinToString("") { "%02x".format(it) }
     }
     fun receive(owner: UploadOwner, id: String, index: Int, hash: String, input: InputStream, allowed: (String) -> Boolean): UploadRecord = synchronized(lock) {
@@ -120,13 +143,21 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
         val temporary = File.createTempFile("incoming_", ".tmp", work(id))
         val base = acceptedBytes(row) - if (index in row.hashes) length else 0L
         observe(row, TransferStatus.ACTIVE)
+        val started = System.nanoTime(); var checkNanos = 0L; var checks = 0; var syncNanos = 0L
         try {
             val received = FileOutputStream(temporary).use { output ->
-                val result = input.use { copyHash(it, length, { current(allowed, row) }, output) {
+                val result = input.use { copyHash(it, length, {
+                    val checkStarted = System.nanoTime()
+                    current(allowed, row)
+                    checkNanos += System.nanoTime() - checkStarted; checks++
+                }, output) {
                     bytes -> observe(row, TransferStatus.ACTIVE, base + bytes)
                 } }
-                output.fd.sync(); result
+                val syncStarted = System.nanoTime(); output.fd.sync(); syncNanos = System.nanoTime() - syncStarted
+                result
             }
+            timing("UPLOAD_CHUNK_TIMING bytes=$length totalMs=${(System.nanoTime() - started) / 1_000_000} " +
+                "authorityChecks=$checks authorityMs=${checkNanos / 1_000_000} fsyncMs=${syncNanos / 1_000_000}")
             require(received.first == length && received.second == hash)
             current(allowed, row)
             if (row.hashes[index] != null) {
@@ -179,12 +210,15 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
                     if (verified.first != length || verified.second != row.hashes[index]) throw UploadConflict()
                     file.inputStream().use { input ->
                         val buffer = ByteArray(64 * 1024)
+                        val recheck = AuthorityRecheck { current(allowed, row) }
                         while (true) {
-                            current(allowed, row); val count = input.read(buffer); current(allowed, row)
+                            val count = input.read(buffer)
                             if (count < 0) break
                             total += count; require(total <= row.spec.size)
                             digest.update(buffer, 0, count); output.write(buffer, 0, count)
+                            recheck.advanced(count)
                         }
+                        recheck.finish()
                     }
                 }
             }

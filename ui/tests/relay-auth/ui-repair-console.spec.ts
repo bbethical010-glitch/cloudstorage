@@ -423,6 +423,16 @@ test.describe('UI repair — production console entry and authoritative API outc
     expect(host.files.map(file => file.name)).toEqual([UI_REPAIR_FILE, 'SecureVault']);
   });
 
+  test('the queued-action refresh does not poll the phone for offline context every second', async ({ page }) => {
+    const host = await installUiRepairHost(page);
+    await openConsole(page, host);
+    await expect.poll(() => host.requests('/api/offline/context').length, { timeout: uiTimeout }).toBeGreaterThan(0);
+    const before = host.requests('/api/offline/context').length;
+    await page.waitForTimeout(4_500);
+    // The 1 s local queue refresh reuses the cached context; it used to send ~4 requests here.
+    expect(host.requests('/api/offline/context').length - before).toBeLessThanOrEqual(1);
+  });
+
   test('download success contains the actual host bytes before completion history appears', async ({ page }) => {
     const host = await installUiRepairHost(page);
     host.state.downloadMode = 'success';

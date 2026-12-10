@@ -18,6 +18,7 @@
 
 import { useEffect, useRef, useCallback, useMemo } from 'react';
 import { P2PTransport } from './p2pTransport';
+import { nextDirectRetryDelay } from '../lib/p2p/directRetryPolicy';
 import { RelayTransport } from '../lib/p2p/RelayTransport';
 import { useWebRTCStore } from '../stores/useWebRTCStore';
 import { consoleFetch } from "../lib/apiUtils";
@@ -66,6 +67,11 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
   const autoReconnectTimerRef = useRef<any>(null);
   const reconnectBackoffRef = useRef(1000);
   const reconnectRef = useRef<number>(0);
+  // Bounded direct retries after a fallback to the relay (see directRetryPolicy).
+  const directFailuresRef = useRef(0);
+  const directRetryTimerRef = useRef<any>(null);
+  const iceRestartedRef = useRef(false);
+  const startNewSessionRef = useRef<((ws: WebSocket, attemptId: number) => Promise<void>) | null>(null);
   const connectionStateRef = useRef<P2PConnectionState>(connectionState);
 
   // Strict Stage Timeouts
@@ -126,11 +132,70 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     if (dcTimeoutRef.current) { clearTimeout(dcTimeoutRef.current); dcTimeoutRef.current = null; }
   }, []);
 
+  const clearDirectRetry = useCallback(() => {
+    if (directRetryTimerRef.current) { clearTimeout(directRetryTimerRef.current); directRetryTimerRef.current = null; }
+  }, []);
+
+  /** Closes only the peer connection and its channels; the signalling socket also carries relay traffic. */
+  const closePeer = useCallback(() => {
+    if (dcRef.current) {
+      dcRef.current.onopen = null;
+      dcRef.current.onclose = null;
+      dcRef.current.close();
+      dcRef.current = null;
+    }
+    if (controlDcRef.current) {
+      controlDcRef.current.onopen = null;
+      controlDcRef.current.onclose = null;
+      controlDcRef.current.onmessage = null;
+      controlDcRef.current.close();
+      controlDcRef.current = null;
+    }
+    if (heartbeatIntervalRef.current) {
+      clearInterval(heartbeatIntervalRef.current);
+      heartbeatIntervalRef.current = null;
+    }
+    if (pcRef.current) {
+      pcRef.current.onicecandidate = null;
+      pcRef.current.onconnectionstatechange = null;
+      pcRef.current.oniceconnectionstatechange = null;
+      pcRef.current.onnegotiationneeded = null;
+      pcRef.current.close();
+      pcRef.current = null;
+    }
+    iceCandidateQueueRef.current = [];
+    setIsReady(false);
+    setIsDataChannelReady(false);
+  }, [setIsReady, setIsDataChannelReady]);
+
+  const scheduleDirectRetry = useCallback(() => {
+    if (directRetryTimerRef.current) return;
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    const delay = nextDirectRetryDelay(directFailuresRef.current);
+    directFailuresRef.current += 1;
+    if (delay === null) {
+      console.warn(`[PC_DEBUG] Direct connection unavailable after ${directFailuresRef.current} attempts; staying on the relay until reconnect.`);
+      return;
+    }
+    const attemptId = connectionAttemptRef.current;
+    console.log(`[PC_DEBUG] Retrying the direct connection in ${delay} ms`);
+    directRetryTimerRef.current = setTimeout(() => {
+      directRetryTimerRef.current = null;
+      if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
+      if (wsRef.current !== ws || ws.readyState !== WebSocket.OPEN || !sessionStartedRef.current) return;
+      void startNewSessionRef.current?.(ws, attemptId);
+    }, delay);
+  }, []);
+
   const failAndFallback = useCallback((reason: string) => {
     console.warn(`[PC_DEBUG] HARD_FAIL: ${reason}. Triggering fallbackToRelay().`);
     setConnectionState('fallback');
     clearAllTimeouts();
-  }, [clearAllTimeouts]);
+    // Stop this attempt for good: a failed peer connection left open kept restarting ICE forever.
+    closePeer();
+    scheduleDirectRetry();
+  }, [clearAllTimeouts, closePeer, scheduleDirectRetry]);
 
   const cleanup = useCallback(() => {
     cancelledRef.current = true;
@@ -143,6 +208,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
       clearTimeout(autoReconnectTimerRef.current);
       autoReconnectTimerRef.current = null;
     }
+    clearDirectRetry();
 
     if (dcRef.current) {
       dcRef.current.onopen = null;
@@ -193,7 +259,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     iceCandidateQueueRef.current = [];
     setIsReady(false);
     setIsDataChannelReady(false);
-  }, [clearAllTimeouts, setIsReady, setIsDataChannelReady]);
+  }, [clearAllTimeouts, clearDirectRetry, setIsReady, setIsDataChannelReady]);
 
   const connect = useCallback(() => {
     try {
@@ -201,6 +267,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
 
       cleanup();
       cancelledRef.current = false;
+      directFailuresRef.current = 0;
       const attemptId = connectionAttemptRef.current + 1;
       connectionAttemptRef.current = attemptId;
       sessionStartedRef.current = false;
@@ -260,6 +327,9 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
               if (msg.agentOnline) {
                 if (!sessionStartedRef.current) {
                   sessionStartedRef.current = true;
+                  // A phone that (re)joins is a new chance for a direct path.
+                  directFailuresRef.current = 0;
+                  clearDirectRetry();
                   void startNewSession(ws, attemptId);
 
                 }
@@ -299,6 +369,8 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     }
   }, [cleanup, relayUrl, shareCode, enabled, failAndFallback, setConnectionState, fetchIceServers]);
 
+  startNewSessionRef.current = startNewSession;
+
   async function startNewSession(ws: WebSocket, attemptId: number) {
     if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
     if (ws.readyState === WebSocket.OPEN) {
@@ -316,6 +388,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
   async function initiatePeerConnection(ws: WebSocket, attemptId: number) {
     if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
     console.log('[PC_DEBUG] INITIALIZING');
+    iceRestartedRef.current = false;
     if (pcRef.current) {
       pcRef.current.onicecandidate = null;
       pcRef.current.ondatachannel = null;
@@ -363,6 +436,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
         console.log('[DC_DEBUG] BOTH DATA CHANNELS OPEN — P2P Live');
         transportRef.current?.attach(controlDc, dc);
         clearAllTimeouts();
+        directFailuresRef.current = 0;
         setConnectionState('connected');
         setIsReady(true);
         setIsDataChannelReady(true);
@@ -472,7 +546,9 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
       if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
       console.log('[PC_DEBUG] STATE:', pc.connectionState);
       if (pc.connectionState === 'failed') {
-        // Fix 5: Try ICE restart before falling back
+        // One ICE restart per peer connection, then fall back (and close it).
+        if (iceRestartedRef.current) { failAndFallback('PC_STATE_FAILED'); return; }
+        iceRestartedRef.current = true;
         console.log('[PC_DEBUG] Attempting ICE restart before fallback');
         pc.restartIce();
         setTimeout(() => {
@@ -503,9 +579,8 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
         // Fix 5: Wait 10s for ICE to recover before cleaning up
         console.warn('[ICE_DEBUG] ICE disconnected, waiting for recovery...');
       } else if (pc.iceConnectionState === 'failed') {
-        // Fix 5: Try ICE restart
-        console.warn('[ICE_DEBUG] ICE failed, attempting restart');
-        pc.restartIce();
+        // The connection-state handler owns the single ICE restart and the fallback.
+        console.warn('[ICE_DEBUG] ICE failed');
       }
     };
 
@@ -627,6 +702,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
   const reconnect = useCallback(() => {
     reconnectRef.current = 0;
     reconnectBackoffRef.current = 1000; // Reset backoff on manual reconnect
+    directFailuresRef.current = 0;
     connect();
   }, [connect]);
 

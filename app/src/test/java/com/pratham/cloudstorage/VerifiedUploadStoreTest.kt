@@ -72,6 +72,59 @@ class VerifiedUploadStoreTest {
         assertEquals("COMPLETED", store.complete(owner, row.id, { true }).state)
         assertEquals(bytes.size.toLong(), store.status(owner, row.id, { true }).payload()["bytesWritten"])
     }
+    @Test fun eachReceivedChunkReportsContentFreeTiming() {
+        val lines = mutableListOf<String>()
+        val storage = Storage(temporary.newFolder("provider"))
+        val store = VerifiedUploadStore(temporary.newFolder("journal"), storage, timing = { lines += it })
+        val bytes = "abcdefg".toByteArray(); val row = store.initialize(owner, spec(bytes), { true })
+        var checks = 0
+        send(store, row, bytes, 0) { checks++; true }
+        assertEquals(1, lines.size)
+        val line = lines.single()
+        assertTrue(line, line.startsWith("UPLOAD_CHUNK_TIMING bytes=3 totalMs="))
+        assertTrue(line, Regex("authorityChecks=(\\d+)").find(line)!!.groupValues[1].toInt() > 0)
+        assertTrue(line, line.contains("fsyncMs="))
+        assertFalse(line, line.contains(row.spec.path) || line.contains(row.spec.sha256) || line.contains(row.id))
+    }
+    /** Request bodies arrive ~4 KiB per read on device; this reproduces that shape. */
+    private fun dribble(bytes: ByteArray) = object : java.io.InputStream() {
+        private val source = bytes.inputStream()
+        override fun read() = source.read()
+        override fun read(buffer: ByteArray, offset: Int, length: Int) = source.read(buffer, offset, minOf(length, 4096))
+    }
+    @Test fun authorityIsRecheckedPerMebibyteNotPerRead() {
+        val storage = Storage(temporary.newFolder("provider")); val store = VerifiedUploadStore(temporary.newFolder("journal"), storage)
+        val bytes = ByteArray(3 * 1024 * 1024) { (it % 251).toByte() }
+        val row = store.initialize(owner, spec(bytes, "big.bin", chunk = bytes.size), { true })
+        var checks = 0
+        store.receive(owner, row.id, 0, offlineHash(bytes), dribble(bytes)) { checks++; true }
+        // start + 3 MiB boundaries + end of copy + the explicit check before the chunk is accepted (+ status reads)
+        assertTrue("authority checked $checks times", checks in 4..10)
+        assertEquals(listOf(0), store.status(owner, row.id, { true }).payload()["completedChunks"])
+    }
+    @Test fun authorityRevokedDuringACopyStillRejectsTheChunk() {
+        val storage = Storage(temporary.newFolder("provider")); val store = VerifiedUploadStore(temporary.newFolder("journal"), storage)
+        val bytes = ByteArray(3 * 1024 * 1024) { (it % 251).toByte() }
+        val row = store.initialize(owner, spec(bytes, "big.bin", chunk = bytes.size), { true })
+        var calls = 0
+        // Allowed at the start of the copy, revoked from the first mid-copy re-check onward.
+        assertThrows(StorageDeniedException::class.java) {
+            store.receive(owner, row.id, 0, offlineHash(bytes), dribble(bytes)) { calls++ <= 1 }
+        }
+        assertEquals(emptyList<Int>(), store.status(owner, row.id, { true }).payload()["completedChunks"])
+        // Revoked only after the last byte: the end-of-copy check still refuses it.
+        var copied = false
+        val lateRevoke = object : java.io.InputStream() {
+            private val source = bytes.inputStream()
+            override fun read() = source.read()
+            override fun read(buffer: ByteArray, offset: Int, length: Int) =
+                source.read(buffer, offset, minOf(length, 4096)).also { if (it < 0) copied = true }
+        }
+        assertThrows(StorageDeniedException::class.java) {
+            store.receive(owner, row.id, 0, offlineHash(bytes), lateRevoke) { !copied }
+        }
+        assertEquals(emptyList<Int>(), store.status(owner, row.id, { true }).payload()["completedChunks"])
+    }
     @Test fun emptyRootFileAndLongUnicodeNameRemainExact() {
         val storage = Storage(temporary.newFolder()); val store = VerifiedUploadStore(temporary.newFolder(), storage)
         val bytes = byteArrayOf(); val name = "ü".repeat(70) + " spaces.txt"

@@ -80,3 +80,8 @@
 - 2026-12-10 (S18): S17 deferred; S18 claimed. Constant-time admin token (AdminTokenTest 2). Infra acceptance listed as owner actions.
 - 2026-12-10 (device, OnePlus): P1–P3, P5–P8, M2 bytes, M3, M5, M7 pass on the relay path. Defects D1–D6 and P10 recorded; D1, D2, D3 (console), D5 fixed and gated. See device-20261210/summary.md.
 - 2026-12-10 (after PR #12): D4 folder actions, D3 Android RemoteNodeClient status polling, D6 abort-not-offline fixed with tests.
+- 2026-12-10 (after PR #13): upload chunk timing instrumentation; offline-context polling removed from the 1 s tick; CI emulator switched to API 34 ATD.
+- 2026-12-10 afternoon (device): throughput fix verified (10.9 s → ~1 s per 5 MiB chunk); D3/D4 live pass; D5 empty-body and D6 agent-return fixes added.
+- 2026-12-10 14:37: P10 PASS on OnePlus with Auto launch on (boot recovery ~2 min after boot, tunnel connected).
+- 2026-12-10 14:50: Auto launch guidance card added; shown, Open Settings and It's on verified on OnePlus.
+- 2026-12-10 15:00: ICE restart loop after relay fallback fixed (bounded direct retries) with a clock-driven Playwright test.

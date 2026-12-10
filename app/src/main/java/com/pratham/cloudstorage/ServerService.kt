@@ -935,7 +935,8 @@ class ServerService : Service() {
                             }
                         })
                         verifiedUploads = VerifiedUploadStore(java.io.File(filesDir, "upload-journal-v1"),
-                            SafOfflineStorage(this@ServerService, rootUri), observer = uploadProgress::observe)
+                            SafOfflineStorage(this@ServerService, rootUri), observer = uploadProgress::observe,
+                            timing = { line -> android.util.Log.i("VerifiedUploadStore", line) })
                         nodeVerifiedUploadRoutes(authorizationPrefs,
                             verifiedUploads,
                             nodeId = { NodeIdentity.getOrCreate(this@ServerService).nodeId },
