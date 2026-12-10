@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api, ApiError, useApi } from '../api';
-import { addPasskey, passkeyErrorMessage, type AuthState } from '../auth';
+import { addPasskey, KindPicker, passkeyErrorMessage, usePlatformAuthenticator, type AuthState, type PasskeyKind } from '../auth';
 import { IconPasskey } from '../components/icons';
 import { Empty, ErrorNotice, LoadingRows, PageHead, Panel, Status } from '../components/ui';
 import { fmtAgo, fmtDayTime } from '../format';
@@ -12,6 +12,7 @@ interface Passkey {
   backedUp: boolean;
   createdAt: number;
   lastUsedAt: number | null;
+  attachment: string | null;
   current: boolean;
 }
 
@@ -36,6 +37,9 @@ export function Security({ auth, refreshAuth }: { auth: AuthState; refreshAuth: 
   const passkeys = useApi<{ passkeys: Passkey[] }>('/auth/passkeys');
   const sessions = useApi<{ sessions: Session[] }>('/auth/sessions');
   const [name, setName] = useState('');
+  const platform = usePlatformAuthenticator();
+  const [kind, setKind] = useState<PasskeyKind | null>(null);
+  const chosenKind: PasskeyKind = kind ?? (platform === false ? 'phone' : 'device');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,7 +48,8 @@ export function Security({ auth, refreshAuth }: { auth: AuthState; refreshAuth: 
     setBusy(true);
     setError(null);
     try {
-      await addPasskey(name.trim());
+      await addPasskey(name.trim(), chosenKind);
+      refreshAuth();
       setName('');
       passkeys.reload();
     } catch (err) {
@@ -97,12 +102,20 @@ export function Security({ auth, refreshAuth }: { auth: AuthState; refreshAuth: 
             <dd>{auth.session ? fmtDayTime(Math.min(auth.session.expiresAt, auth.session.idleExpiresAt)) : '—'} if idle</dd>
           </dl>
         </Panel>
-        <Panel title="Add a passkey" description="Keep at least two, on different devices, so losing one doesn’t lock you out.">
+        <Panel
+          title="Add a passkey"
+          description={
+            auth.devicePasskeys === 0
+              ? 'Add this computer’s fingerprint to sign in without your phone. Keep a phone passkey too, as a backup.'
+              : 'Keep at least two, on different devices, so losing one doesn’t lock you out.'
+          }
+        >
           <form className="stack" onSubmit={add}>
             <div className="field">
               <label htmlFor="new-passkey">Name</label>
-              <input id="new-passkey" type="text" placeholder="e.g. iPhone, YubiKey" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} required />
+              <input id="new-passkey" type="text" placeholder={chosenKind === 'device' ? 'e.g. MacBook Touch ID' : 'e.g. Pixel 8'} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
+            <KindPicker value={chosenKind} onChange={setKind} platformAvailable={platform} />
             <div>
               <button type="submit" className="btn primary" disabled={busy || !name.trim()}>
                 <IconPasskey />
@@ -134,7 +147,10 @@ export function Security({ auth, refreshAuth }: { auth: AuthState; refreshAuth: 
                     <td>
                       {p.name} {p.current && <span className="tag">This session</span>}
                     </td>
-                    <td className="muted">{p.deviceType === 'multiDevice' ? `Synced${p.backedUp ? ', backed up' : ''}` : 'Single device'}</td>
+                    <td className="muted">
+                      {p.attachment === 'platform' ? 'Computer (fingerprint)' : p.attachment === 'cross-platform' ? 'Phone or security key' : 'Not recorded'}
+                      <span className="sub">{p.deviceType === 'multiDevice' ? `Synced${p.backedUp ? ', backed up' : ''}` : 'Single device'}</span>
+                    </td>
                     <td className="num">{fmtAgo(p.createdAt)}</td>
                     <td className="num">{fmtAgo(p.lastUsedAt)}</td>
                     <td className="row-actions">

@@ -162,3 +162,14 @@ export const IconMoon = (p: P) => (
     <path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8a5.5 5.5 0 1 0 6.8 6.8Z" />
   </Icon>
 );
+export const IconFingerprint = (p: P) => (
+  <Icon {...p}>
+    <path d="M4.2 3.6A5.6 5.6 0 0 1 13.6 7.6v1.2" />
+    <path d="M2.6 6.2A5.6 5.6 0 0 1 3.1 5" />
+    <path d="M2.5 9.6v-1.8" />
+    <path d="M5.2 13.4A8 8 0 0 1 4.6 9.6V8a3.4 3.4 0 0 1 6.8 0v1.4" />
+    <path d="M8 8v1.8a6 6 0 0 0 1.8 4.3" />
+    <path d="M11.3 11.8a10 10 0 0 0 .4 2" />
+    <path d="M13.5 11a11 11 0 0 1-.1 1.6" />
+  </Icon>
+);

@@ -27,6 +27,14 @@ interface CredentialRow {
   counter: number;
   transports: string | null;
   name: string;
+  attachment: string | null;
+}
+
+/** Where the user wants the new passkey: on this computer (fingerprint) or on a phone / security key. */
+type PasskeyKind = 'device' | 'phone';
+
+function kindOf(value: unknown): PasskeyKind | undefined {
+  return value === 'device' || value === 'phone' ? value : undefined;
 }
 
 async function storeChallenge(db: D1Database, purpose: Purpose, challenge: string, sessionHash: string | null): Promise<string> {
@@ -53,13 +61,23 @@ async function takeChallenge(db: D1Database, id: unknown, purpose: Purpose, sess
   return row.challenge;
 }
 
+async function devicePasskeyCount(db: D1Database): Promise<number> {
+  const row = await db.prepare("SELECT COUNT(*) AS n FROM admin_credentials WHERE attachment = 'platform'").first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
+/** WebAuthn Level 3 hints; the browser library passes them straight through to the browser. */
+function withHints<T extends object>(options: T, hints: string[]): T & { hints: string[] } {
+  return { ...options, hints };
+}
+
 async function credentialCount(db: D1Database): Promise<number> {
   const row = await db.prepare('SELECT COUNT(*) AS n FROM admin_credentials').first<{ n: number }>();
   return row?.n ?? 0;
 }
 
 async function listCredentials(db: D1Database): Promise<CredentialRow[]> {
-  const rows = await db.prepare('SELECT id, public_key, counter, transports, name FROM admin_credentials').all<CredentialRow>();
+  const rows = await db.prepare('SELECT id, public_key, counter, transports, name, attachment FROM admin_credentials').all<CredentialRow>();
   return rows.results;
 }
 
@@ -108,7 +126,7 @@ async function startSession(c: AdminContext, credentialId: string) {
   c.header('Set-Cookie', sessionCookie(token, Math.floor(SESSION_ABSOLUTE_MS / 1000)));
 }
 
-async function registrationOptions(c: AdminContext, existing: CredentialRow[]) {
+async function registrationOptions(c: AdminContext, existing: CredentialRow[], kind?: PasskeyKind) {
   return generateRegistrationOptions({
     rpName: RP_NAME,
     rpID: c.env.RP_ID,
@@ -118,6 +136,8 @@ async function registrationOptions(c: AdminContext, existing: CredentialRow[]) {
     attestationType: 'none',
     excludeCredentials: existing.map((row) => ({ id: row.id, transports: transportsOf(row) })),
     authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+    // 'device' → Touch ID / Windows Hello on this computer; 'phone' → QR code to a phone.
+    preferredAuthenticatorType: kind === 'device' ? 'localDevice' : kind === 'phone' ? 'remoteDevice' : undefined,
   });
 }
 
@@ -137,12 +157,13 @@ async function insertCredential(
   db: D1Database,
   info: Awaited<ReturnType<typeof verifyRegistration>>,
   name: string,
+  attachment: unknown,
 ): Promise<string> {
   const { credential } = info;
   await db
     .prepare(
-      `INSERT INTO admin_credentials (id, public_key, counter, transports, device_type, backed_up, name, created_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`,
+      `INSERT INTO admin_credentials (id, public_key, counter, transports, device_type, backed_up, name, created_at, attachment)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
     )
     .bind(
       credential.id,
@@ -153,6 +174,7 @@ async function insertCredential(
       info.credentialBackedUp ? 1 : 0,
       name,
       Date.now(),
+      attachment === 'platform' || attachment === 'cross-platform' ? attachment : null,
     )
     .run();
   return credential.id;
@@ -166,7 +188,7 @@ async function verifyAssertion(
 ): Promise<CredentialRow> {
   if (!response || typeof response.id !== 'string') throw new Error('bad response');
   if (allowed && !allowed.has(response.id)) throw new Error('credential not allowed');
-  const row = await c.env.CONTROL_DB.prepare('SELECT id, public_key, counter, transports, name FROM admin_credentials WHERE id = ?1')
+  const row = await c.env.CONTROL_DB.prepare('SELECT id, public_key, counter, transports, name, attachment FROM admin_credentials WHERE id = ?1')
     .bind(response.id)
     .first<CredentialRow>();
   if (!row) throw new Error('unknown credential');
@@ -198,6 +220,7 @@ authRoutes.get('/state', async (c) => {
   const setup = await setupState(c);
   return c.json({
     enrolled,
+    devicePasskeys: await devicePasskeyCount(c.env.CONTROL_DB),
     setupAvailable: setup.available,
     setupBlockedReason: setup.reason,
     rpId: c.env.RP_ID,
@@ -218,14 +241,14 @@ authRoutes.get('/state', async (c) => {
 // ── First passkey (setup token) ─────────────────────────────────────────────
 authRoutes.post('/setup/options', async (c) => {
   if (await limited(c, 'setup', 5)) return apiError(c, 429, 'rate_limited', 'Too many attempts. Wait 15 minutes.');
-  const body = await readJson<{ setupToken?: unknown; name?: unknown }>(c);
+  const body = await readJson<{ setupToken?: unknown; name?: unknown; kind?: unknown }>(c);
   const name = cleanName(body?.name);
   if (!name) return apiError(c, 400, 'invalid_name', 'Give the passkey a name of 1–40 characters.');
   if (!(await checkSetupToken(c, body?.setupToken))) {
     await audit(c.env.CONTROL_DB, { actor: null, action: 'auth.setup', outcome: 'denied', ipHash: c.get('ipHash'), detail: 'bad or unavailable setup token' });
     return apiError(c, 403, 'setup_denied', 'Setup is not available with that token.');
   }
-  const options = await registrationOptions(c, []);
+  const options = await registrationOptions(c, [], kindOf(body?.kind));
   const challengeId = await storeChallenge(c.env.CONTROL_DB, 'setup', options.challenge, null);
   return c.json({ challengeId, options });
 });
@@ -239,7 +262,7 @@ authRoutes.post('/setup/verify', async (c) => {
   if (!(await checkSetupToken(c, body.setupToken))) return apiError(c, 403, 'setup_denied', 'Setup is not available with that token.');
   try {
     const info = await verifyRegistration(c, challenge, body.response);
-    const credentialId = await insertCredential(c.env.CONTROL_DB, info, name);
+    const credentialId = await insertCredential(c.env.CONTROL_DB, info, name, body.response.authenticatorAttachment);
     const now = Date.now();
     await c.env.CONTROL_DB.prepare(
       "INSERT INTO admin_meta (key, value, updated_at) VALUES ('consumed_setup_token', ?1, ?2) ON CONFLICT(key) DO UPDATE SET value = ?1, updated_at = ?2",
@@ -259,9 +282,23 @@ authRoutes.post('/setup/verify', async (c) => {
 authRoutes.post('/login/options', async (c) => {
   if (await limited(c, 'login', 30)) return apiError(c, 429, 'rate_limited', 'Too many attempts. Wait 15 minutes.');
   if ((await credentialCount(c.env.CONTROL_DB)) === 0) return apiError(c, 409, 'not_enrolled');
+  const body = await readJson<{ mode?: unknown }>(c);
+  if (body?.mode === 'device') {
+    // Fingerprint sign-in: only passkeys saved on a computer, so the browser goes straight to
+    // Touch ID / Windows Hello instead of offering a QR code for a phone.
+    const device = (await listCredentials(c.env.CONTROL_DB)).filter((row) => row.attachment === 'platform');
+    if (device.length === 0) return apiError(c, 409, 'no_device_passkey', 'No fingerprint passkey is saved yet. Sign in with your phone, then add this computer under Passkeys & sessions.');
+    const options = await generateAuthenticationOptions({
+      rpID: c.env.RP_ID,
+      userVerification: 'required',
+      allowCredentials: device.map((row) => ({ id: row.id, transports: ['internal'] })),
+    });
+    const challengeId = await storeChallenge(c.env.CONTROL_DB, 'login', options.challenge, null);
+    return c.json({ challengeId, options: withHints(options, ['client-device']) });
+  }
   const options = await generateAuthenticationOptions({ rpID: c.env.RP_ID, userVerification: 'required' });
   const challengeId = await storeChallenge(c.env.CONTROL_DB, 'login', options.challenge, null);
-  return c.json({ challengeId, options });
+  return c.json({ challengeId, options: body?.mode === 'phone' ? withHints(options, ['hybrid']) : options });
 });
 
 authRoutes.post('/login/verify', async (c) => {
@@ -293,13 +330,16 @@ authRoutes.post('/stepup/options', requireSession, async (c) => {
   if (await limited(c, 'stepup', 20)) return apiError(c, 429, 'rate_limited');
   const session = c.get('session')!;
   const credentials = await listCredentials(c.env.CONTROL_DB);
+  // Offer this computer's fingerprint first when one is enrolled; phones still work.
+  const ordered = [...credentials].sort((a, b) => Number(b.attachment === 'platform') - Number(a.attachment === 'platform'));
   const options = await generateAuthenticationOptions({
     rpID: c.env.RP_ID,
     userVerification: 'required',
-    allowCredentials: credentials.map((row) => ({ id: row.id, transports: transportsOf(row) })),
+    allowCredentials: ordered.map((row) => ({ id: row.id, transports: transportsOf(row) })),
   });
   const challengeId = await storeChallenge(c.env.CONTROL_DB, 'stepup', options.challenge, session.tokenHash);
-  return c.json({ challengeId, options });
+  const hasDevice = credentials.some((row) => row.attachment === 'platform');
+  return c.json({ challengeId, options: hasDevice ? withHints(options, ['client-device']) : options });
 });
 
 authRoutes.post('/stepup/verify', requireSession, async (c) => {
@@ -321,8 +361,8 @@ authRoutes.post('/stepup/verify', requireSession, async (c) => {
 // ── Passkey management ──────────────────────────────────────────────────────
 authRoutes.get('/passkeys', requireSession, async (c) => {
   const rows = await c.env.CONTROL_DB.prepare(
-    'SELECT id, name, device_type, backed_up, created_at, last_used_at FROM admin_credentials ORDER BY created_at',
-  ).all<{ id: string; name: string; device_type: string | null; backed_up: number; created_at: number; last_used_at: number | null }>();
+    'SELECT id, name, device_type, backed_up, created_at, last_used_at, attachment FROM admin_credentials ORDER BY created_at',
+  ).all<{ id: string; name: string; device_type: string | null; backed_up: number; created_at: number; last_used_at: number | null; attachment: string | null }>();
   const current = c.get('session')!.credentialId;
   return c.json({
     passkeys: rows.results.map((r) => ({
@@ -332,6 +372,7 @@ authRoutes.get('/passkeys', requireSession, async (c) => {
       backedUp: r.backed_up === 1,
       createdAt: r.created_at,
       lastUsedAt: r.last_used_at,
+      attachment: r.attachment,
       current: r.id === current,
     })),
   });
@@ -339,7 +380,8 @@ authRoutes.get('/passkeys', requireSession, async (c) => {
 
 authRoutes.post('/passkeys/options', requireStepUp, async (c) => {
   const session = c.get('session')!;
-  const options = await registrationOptions(c, await listCredentials(c.env.CONTROL_DB));
+  const body = await readJson<{ kind?: unknown }>(c);
+  const options = await registrationOptions(c, await listCredentials(c.env.CONTROL_DB), kindOf(body?.kind));
   const challengeId = await storeChallenge(c.env.CONTROL_DB, 'add_passkey', options.challenge, session.tokenHash);
   return c.json({ challengeId, options });
 });
@@ -352,7 +394,7 @@ authRoutes.post('/passkeys/verify', requireStepUp, async (c) => {
   if (!name || !challenge || !body?.response) return apiError(c, 400, 'invalid_request');
   try {
     const info = await verifyRegistration(c, challenge, body.response);
-    await insertCredential(c.env.CONTROL_DB, info, name);
+    await insertCredential(c.env.CONTROL_DB, info, name, body.response.authenticatorAttachment);
     await audit(c.env.CONTROL_DB, { actor: actorOf(c), action: 'passkey.add', target: name, outcome: 'ok', ipHash: c.get('ipHash') });
     return c.json({ ok: true });
   } catch (error) {

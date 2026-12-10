@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { enrollFirstPasskey, passkeyErrorMessage, signInWithPasskey, webAuthnSupported, type AuthState } from '../auth';
-import { IconAlert, IconPasskey, IconShield, IconX } from '../components/icons';
+import { enrollFirstPasskey, KindPicker, passkeyErrorMessage, signInWithPasskey, usePlatformAuthenticator, webAuthnSupported, type AuthState, type PasskeyKind } from '../auth';
+import { IconAlert, IconFingerprint, IconPasskey, IconPhone, IconShield, IconX } from '../components/icons';
 
 const BLOCKED: Record<string, string> = {
   setup_token_not_configured: 'No setup token is configured. Set ADMIN_SETUP_TOKEN as a Worker secret to enroll the first passkey.',
@@ -14,15 +14,24 @@ export function SignIn({ auth, onSignedIn }: { auth: AuthState; onSignedIn: () =
   const [token, setToken] = useState('');
   const [name, setName] = useState('');
   const supported = webAuthnSupported();
+  const platform = usePlatformAuthenticator();
+  const [kind, setKind] = useState<PasskeyKind | null>(null);
+  const chosenKind: PasskeyKind = kind ?? (platform === false ? 'phone' : 'device');
+  const hasFingerprint = auth.devicePasskeys > 0;
 
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (fn: () => Promise<void>, deviceAttempt = false) => {
     setBusy(true);
     setError(null);
     try {
       await fn();
       onSignedIn();
     } catch (e) {
-      setError(passkeyErrorMessage(e));
+      const cancelled = e instanceof Error && (e.name === 'NotAllowedError' || e.name === 'WebAuthnError' || e.constructor.name === 'WebAuthnError');
+      setError(
+        deviceAttempt && cancelled
+          ? 'The fingerprint prompt was closed, or this computer has no fingerprint passkey for this dashboard. Try again, or use your phone.'
+          : passkeyErrorMessage(e),
+      );
     } finally {
       setBusy(false);
     }
@@ -30,7 +39,7 @@ export function SignIn({ auth, onSignedIn }: { auth: AuthState; onSignedIn: () =
 
   const submitSetup = (e: FormEvent) => {
     e.preventDefault();
-    void run(() => enrollFirstPasskey(token.trim(), name.trim()));
+    void run(() => enrollFirstPasskey(token.trim(), name.trim(), chosenKind));
   };
 
   const setupMode = !auth.enrolled;
@@ -81,6 +90,7 @@ export function SignIn({ auth, onSignedIn }: { auth: AuthState; onSignedIn: () =
                 <label htmlFor="passkey-name">Name this passkey</label>
                 <input id="passkey-name" type="text" placeholder="e.g. MacBook Touch ID" value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} />
               </div>
+              <KindPicker value={chosenKind} onChange={setKind} platformAvailable={platform} />
               <button type="submit" className="btn primary block" disabled={busy || !supported}>
                 <IconPasskey />
                 {busy ? 'Waiting for passkey…' : 'Create passkey'}
@@ -93,10 +103,31 @@ export function SignIn({ auth, onSignedIn }: { auth: AuthState; onSignedIn: () =
             </div>
           )
         ) : (
-          <button type="button" className="btn primary block" onClick={() => void run(signInWithPasskey)} disabled={busy || !supported} autoFocus>
-            <IconPasskey />
-            {busy ? 'Waiting for passkey…' : 'Sign in with passkey'}
-          </button>
+          <div className="stack" style={{ gap: 10 }}>
+            {hasFingerprint ? (
+              <>
+                <button type="button" className="btn primary block" onClick={() => void run(() => signInWithPasskey('device'), true)} disabled={busy || !supported} autoFocus>
+                  <IconFingerprint />
+                  {busy ? 'Touch the fingerprint sensor…' : 'Sign in with fingerprint'}
+                </button>
+                <button type="button" className="btn block" onClick={() => void run(() => signInWithPasskey('phone'))} disabled={busy || !supported}>
+                  <IconPhone />
+                  Use my phone instead
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="btn primary block" onClick={() => void run(() => signInWithPasskey('any'))} disabled={busy || !supported} autoFocus>
+                  <IconPasskey />
+                  {busy ? 'Waiting for passkey…' : 'Sign in with passkey'}
+                </button>
+                <p className="hint faint" style={{ fontSize: 12 }}>
+                  After you sign in, add this computer’s fingerprint under Passkeys &amp; sessions. Next time you can sign in with Touch ID or Windows Hello, with no phone or
+                  QR code.
+                </p>
+              </>
+            )}
+          </div>
         )}
 
         <div className="auth-foot">

@@ -217,6 +217,7 @@ dataRoutes.get('/overview', async (c) => {
     count(db, 'SELECT COUNT(*) AS n FROM blocklist WHERE removed_at IS NULL'),
     count(db, "SELECT COUNT(*) AS n FROM admin_meta WHERE key = 'consumed_setup_token'"),
   ]);
+  const devicePasskeys = await count(db, "SELECT COUNT(*) AS n FROM admin_credentials WHERE attachment = 'platform'");
 
   const latest = latestSample(latestRow);
   const relayStatus = !latest ? 'unknown' : !latest.ok ? 'down' : latest.ready === false ? 'degraded' : 'ready';
@@ -235,6 +236,8 @@ dataRoutes.get('/overview', async (c) => {
   if (!c.env.IP_HASH_SALT) attention.push({ severity: 'warning', title: 'IP_HASH_SALT is not set', detail: 'Set it as a Worker secret.', href: '/credentials' });
   if (setupConsumed && c.env.ADMIN_SETUP_TOKEN)
     attention.push({ severity: 'info', title: 'Setup token still present', detail: 'It has been used. Delete the ADMIN_SETUP_TOKEN secret.', href: '/credentials' });
+  if (devicePasskeys === 0)
+    attention.push({ severity: 'info', title: 'Add this computer’s fingerprint', detail: 'Sign in with Touch ID or Windows Hello instead of scanning a QR code with your phone.', href: '/security' });
   if (failedLogins >= 5) attention.push({ severity: 'warning', title: `${failedLogins} failed sign-in attempts in 24 h`, detail: 'Review the audit log.', href: '/audit' });
   if (openReports > 0) attention.push({ severity: 'warning', title: `${openReports} open abuse report${openReports === 1 ? '' : 's'}`, detail: 'Hosting rules expect timely action.', href: '/abuse' });
   if (belowMin > 0) attention.push({ severity: 'info', title: `${belowMin} active phone${belowMin === 1 ? '' : 's'} below the minimum version`, detail: `Minimum versionCode is ${minVersion}.`, href: '/fleet' });

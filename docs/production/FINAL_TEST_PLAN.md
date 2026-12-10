@@ -200,6 +200,7 @@ the relay probe and retention. What only a real browser or a real account can ch
 | P5 | Cron on Cloudflare | A relay sample appears within 5 min of deploy, then at the configured interval | Partial: first production sample recorded 12-11; interval not yet observed over hours |
 | P6 | Integrations with real tokens: `GITHUB_TOKEN`, `RENDER_API_KEY` + `RENDER_SERVICE_ID` | Delivery page shows workflows, PRs, releases, deploys; a bad token shows a clear error | Not run (repo is private, so the token is required) |
 | P7 | Admin Worker reaches the control API | Credentials shows `RELAY_HMAC_SECRET` status; Overview shows "Control API · Reachable" | Passed locally (both Workers on localhost) |
+| P9 | Fingerprint sign-in: sign in once with the phone, then within 5 min add "This computer (fingerprint)"; sign out; sign in with fingerprint | Touch ID / Windows Hello prompt only, no QR code; "Use my phone instead" still works | Not run |
 | P8 | Phone check-in and relay events end to end (after the app and relay are wired) | Phones page fills; relay online/offline follows the phone | Blocked: wiring not approved yet |
 
 ## Deferred (not part of the long sessions)
