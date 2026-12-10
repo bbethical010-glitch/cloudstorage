@@ -61,9 +61,10 @@ fun BackgroundAccessCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(text = "ALLOW BACKGROUND ACTIVITY", color = CharcoalV2, fontWeight = FontWeight.Bold)
                     Text(
-                        text = "This phone can pause the app when the screen is off, which disconnects remote " +
-                            "access and fails uploads. Open battery settings, find Easy Storage, and choose " +
-                            "“Don’t optimize” or “Allow background activity”.",
+                        text = "This phone can pause the app soon after you leave it or the screen turns off, " +
+                            "which disconnects remote access and fails uploads. Open battery settings and set " +
+                            "Easy Storage Cloud to “Unrestricted” (on some phones: “Don’t optimize”). " +
+                            "Turning on “Allow background usage” alone is not enough.",
                         color = CharcoalV2
                     )
                 }

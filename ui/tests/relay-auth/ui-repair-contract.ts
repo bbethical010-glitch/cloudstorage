@@ -173,7 +173,9 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
         if (url.pathname === '/api/folder') host.files.push({ id: 'created-folder', name: body.get('name')!, path: `/${body.get('name')}`,
           isDirectory: true, size: 0, lastModified: Date.now() });
         if (url.pathname === '/api/rename') {
-          const file = host.files.find(file => file.path === body.get('path'))!;
+          // Mirrors ServerService /rename: `path` is the parent folder, `id` (or `oldName`) the entry name.
+          const parent = (body.get('path') || '/').replace(/\/+$/, '');
+          const file = host.files.find(file => file.path === `${parent}/${body.get('oldName') ?? body.get('id')}`)!;
           file.name = body.get('newName')!;
           file.path = `/${file.name}`;
         }

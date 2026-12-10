@@ -558,7 +558,11 @@ export const WebConsoleV2: React.FC = () => {
   // Rename Item
   const handleRenameItem = async (item: FileNode, newName: string) => {
     // Lookup uses the stored (encrypted) path; only the new name is freshly encrypted (S14 contract).
-    try { await StorageAdapter.renameItem({ id: item.id, path: item.path, newName }, request); }
+    // The node's /api/rename takes the parent folder as `path` and the stored entry name as `id`
+    // (item.id is a SAF content URI, which the node rejects with INVALID_AUTHORIZATION_INPUT).
+    const segments = canonicalPath(item.path).split('/');
+    const storedName = segments.pop() ?? '';
+    try { await StorageAdapter.renameItem({ id: storedName, path: `/${segments.join('/')}`, newName }, request); }
     catch (error) { throw vaultActionError(error, 'rename this item'); }
     setActiveInspectorFile(null);
     await loadFiles(currentPath);

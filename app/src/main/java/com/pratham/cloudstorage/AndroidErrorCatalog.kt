@@ -9,7 +9,7 @@ enum class AndroidErrorKind(val title: String, val guidance: String) {
     RELAY_NOT_FOUND("Relay address not found", "Check the relay address in Settings and that the phone has internet."),
     RELAY_SECURE_CONNECTION("Secure connection failed", "The relay's certificate was not accepted. Check the phone's date and time, and the relay address."),
     RELAY_UNREACHABLE("Relay not reachable", "The relay did not accept the connection. It may be starting up (this can take up to a minute); the node keeps retrying."),
-    RELAY_CONNECTION_DROPPED("Connection to the relay dropped", "The node is reconnecting. If this happens when the screen turns off, allow background activity for this app and plug the phone in: otherwise the phone may pause the app and cut remote access."),
+    RELAY_CONNECTION_DROPPED("Connection to the relay dropped", "The node is reconnecting. If this happens after you leave the app or the screen turns off, set this app’s battery use to Unrestricted and plug the phone in: otherwise the phone may pause the app and cut remote access."),
     RELAY_TIMEOUT("Relay did not respond in time", "The network may be slow. The node keeps retrying."),
     RELAY_REJECTED("Relay refused this phone", "The relay did not accept this node's sign-in. Open View logs for details, or restart the node."),
     STORAGE_ACCESS_LOST("Storage folder unavailable", "Choose the storage folder again so the app can read and write it."),
