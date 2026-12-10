@@ -5,7 +5,8 @@ const fixture = '/tests/relay-auth/fixture.html';
 const token = 'synthetic';
 const digest = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
 
-async function host(page: Page, options: { wrongProof?: boolean; verifying?: boolean; lostComplete?: boolean; connectionLost?: boolean; wrongAck?: boolean; wrongInit?: boolean; chunkSizes?: number[] } = {}) {
+async function host(page: Page, options: { wrongProof?: boolean; verifying?: boolean; lostComplete?: boolean; connectionLost?: boolean; wrongAck?: boolean; wrongInit?: boolean; chunkSizes?: number[]; slowComplete?: 'completed' | 'needs-review' | 'busy-then-completed' } = {}) {
+  let statusCalls = 0;
   const requests: string[] = [];
   const sessions = new Map<string, any>();
   await page.route(url => url.pathname.startsWith('/api/'), async route => {
@@ -28,7 +29,18 @@ async function host(page: Page, options: { wrongProof?: boolean; verifying?: boo
       row.completedChunks.push(index); row.chunkHashes[index] = digest(bytes);
       return route.fulfill({ json: { ...row, chunkIndex: options.wrongAck ? index + 1 : index } });
     }
+    if (url.pathname.endsWith('/status') && options.slowComplete) {
+      statusCalls++;
+      if (options.slowComplete === 'busy-then-completed' && statusCalls === 1) return route.fulfill({ status: 504, json: { error: 'LOCAL_NODE_TIMEOUT' } });
+      return route.fulfill({ json: row });
+    }
     if (url.pathname.endsWith('/complete')) {
+      if (options.slowComplete) {
+        // The node keeps publishing after the relay deadline answers the browser with 504.
+        if (options.slowComplete === 'needs-review') { row.state = 'NEEDS_REVIEW'; row.error = 'PUBLICATION_INTERRUPTED'; }
+        else { row.state = 'COMPLETED'; row.bytesWritten = row.totalSize; }
+        return route.fulfill({ status: 504, json: { error: 'LOCAL_NODE_TIMEOUT' } });
+      }
       if (options.connectionLost) return route.abort('connectionreset');
       if (options.lostComplete) return route.fulfill({ status: 500, body: 'Publication outcome unknown' });
       row.state = options.verifying ? 'VERIFYING' : 'COMPLETED'; row.bytesWritten = row.totalSize;
@@ -276,4 +288,31 @@ test('production TAR rejects short or overlong sources instead of padding or dro
   });
   expect(errors).toHaveLength(2);
   errors.forEach(error => expect(error).toMatch(/source|size|length|bytes/i));
+});
+
+test('a publication that outlives the relay deadline is confirmed from status instead of reported as failed', async ({ page }) => {
+  const requests = await host(page, { slowComplete: 'completed' });
+  await page.goto(fixture);
+  expect(await upload(page)).toMatchObject({ completed: true, error: '' });
+  expect(requests.filter(path => path.endsWith('/complete'))).toHaveLength(1);
+  expect(requests.filter(path => path.endsWith('/status')).length).toBeGreaterThanOrEqual(1);
+});
+
+test('status polling keeps waiting while the phone is still publishing', async ({ page }) => {
+  const requests = await host(page, { slowComplete: 'busy-then-completed' });
+  await page.goto(fixture);
+  expect(await upload(page)).toMatchObject({ completed: true, error: '' });
+  expect(requests.filter(path => path.endsWith('/status'))).toHaveLength(2);
+  expect(requests.filter(path => path.endsWith('/complete'))).toHaveLength(1);
+});
+
+test('a timed-out publication that the phone could not finish stays unconfirmed and is never resent', async ({ page }) => {
+  const requests = await host(page, { slowComplete: 'needs-review' });
+  await page.goto(fixture);
+  const result = await upload(page);
+  expect(result.completed).toBe(false);
+  expect(result.error).toMatch(/NEEDS_REVIEW/);
+  expect(result.error).toMatch(/inspect the destination/i);
+  expect(requests.filter(path => path.endsWith('/complete'))).toHaveLength(1);
+  expect(requests.filter(path => path.endsWith('/init'))).toHaveLength(1);
 });

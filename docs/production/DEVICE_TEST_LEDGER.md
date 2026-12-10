@@ -719,3 +719,20 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
   - They stay DEFERRED_TESTS in `session/20261205_161848/phone-return-checklist.md`. Test files `m-1mib`, `m-7mib`, `m-50mib` and `m-50mib-interrupt` are prepared on the Mac.
 - **Owner direction (2026-12-09):** the phone is unavailable for an extended period. Continue the code fixes step by step with device tests deferred; bugs found later are fixed then.
 
+
+### 2026-12-10 — Second-OEM device run (P9): OnePlus Nord 4, Android 16/API 36 (S03/S06/S08/S10/S11)
+- **Setup:** debug 1.18/code18, fresh install, then `install -r` with the D1/D2 fixes (owner data kept). Relay path through Render. The console attempted WebRTC and ICE FAILED, but the Mac and phone were on different subnets, so the direct path is **not tested**; every row below is the relay path. Full evidence, hashes and timings: `session/20261205_161848/device-20261210/summary.md`.
+- **PASS:**
+  - P1 (specialUse), P2 (dataSync override only), P3 (screen-off 7 MiB, 0 resets), P5 (instrumented: owner fields start empty), P6, P7, P8.
+  - M2 bytes at 1/7/50 MiB, M3 1/7/50 MiB, M5 (interrupt, typed error, retry gives one file), M7 (5 min screen off).
+  - Instrumented suite: 8 pass, 2 skipped (no SAF tree arg); NativeTransfers passes after the grant-only-if-missing test fix.
+- **FAIL (defects, each needs repair):**
+  - **D1 (S10):** native SIGILL in `PeerConnectionFactory.nativeFreeFactory` when a frozen process thaws with a pending stop (concurrent double `WebRTCPeer.destroy`). Fixed: destroy runs once. A normal stop does not crash; the thaw race was not re-run.
+  - **D2 (S08/P9):** OnePlus froze the node ~30 s after leaving the app with battery use "Optimised" (Hans freeze, then "Stopping service due to app idle"). The in-app card told users to "Allow background activity", which leaves "Optimised". Fixed copy: "Unrestricted". Owner set Unrestricted for this phone.
+  - **D3 (S06/S08):** 50 MiB upload correct on the phone but the console shows `HTTP 504 · LOCAL_NODE_TIMEOUT` ("saving the finished file"): `/complete` exceeds the 20 s tunnel control deadline. Node records for both 50 MiB uploads ended `COMPLETED`. Fixed in the console `UploadManager` (poll `/status` after 504); `ResumableUploadManager` and Android `RemoteNodeClient` share the 20 s path and are not fixed; the stuck "57% REPORTED, Active" dock entry is unexplained. Live verification needs a Render deploy.
+  - **D4 (S11/S17):** web console has no rename/delete/move/share for folders. Open.
+  - **D5 (S11):** web console rename always fails on a real node (`400 INVALID_AUTHORIZATION_INPUT`; sent the file path and a SAF URI). Fixed in the console. Live verification needs a Render deploy.
+  - **D6 (S09):** console sidebar showed "CONNECTING TO HOST" / "Host name unavailable" and the inspector "Transport not reported" while relay operations worked (M1 transport criterion fails). Open.
+  - **P10:** no node restart after a real reboot. BootReceiver never logged and the app process never started. Suspected cause (not shown): OnePlus "Auto launch" restriction; re-test with it enabled. Android 16 refuses the adb BOOT_COMPLETED broadcast.
+- **Not run:** P4 (unplugged; needs wireless adb), P11, M4 (needs Viewer/Contributor accounts), M6 (session revoke), M1 rename after the D5 fix.
+- **Status:** S08 and S10 stay DEFERRED_TESTS; the defects above are recorded for repair.

@@ -20,8 +20,10 @@ class NativeTransfersInstrumentedTest {
 
     @Test fun uiAndSystemNotificationShareCancellationAndCompletionState() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            // Grant the runtime permission ourselves so CI emulators can run this test.
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            // Grant the runtime permission ourselves so CI emulators can run this test. Only when it is
+            // missing: some OEMs (OnePlus "permission monitoring") refuse shell grants even if already granted.
             InstrumentationRegistry.getInstrumentation().uiAutomation
                 .grantRuntimePermission(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
         }

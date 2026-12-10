@@ -284,6 +284,17 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 - **Fixed:** the operator-token comparison is now constant-time (`adminTokenMatches`, `AdminTokenTest` 2).
 - **Remaining acceptance is infrastructure** (Render plan/disk, TURN secrets, live load/restart/rollback/TURN-network drills). These are listed as owner actions in [S18_RELAY_OPERATIONS](S18_RELAY_OPERATIONS.md). Missing infrastructure access is a recorded blocker.
 
+**2026-12-10 — phone returned: second-OEM device run (OnePlus Nord 4, Android 16), while S18 is ACTIVE:**
+- Results and defects are in the ledger entry "2026-12-10 — Second-OEM device run" and `session/20261205_161848/device-20261210/summary.md`. No step status changed.
+- Fixes made during the run, by owning step:
+  - **S10 (D1):** `WebRTCPeer.destroy()` / `PeerManager.destroy()` run once; a concurrent double dispose crashed the process after an OEM freeze.
+  - **S08 (D2):** background-access card and RELAY_CONNECTION_DROPPED guidance name "Unrestricted".
+  - **S06/S08 (D3):** the console confirms a `/complete` that hit the 20 s tunnel deadline from `/status` instead of reporting failure (3 Playwright cases).
+  - **S11 (D5):** console rename sends the parent folder and stored name; the UI-repair mock now mirrors `ServerService /rename`.
+  - Test harness: `NativeTransfersInstrumentedTest` grants notifications only when missing.
+- Open defects: D4 (no folder actions in the web console), D6 (console transport status untruthful), P10 (no boot restart on OnePlus), D3 remainder (`ResumableUploadManager`, Android `RemoteNodeClient`).
+- Gate after the fixes: browser 279, app 340, relay 65, check:artifacts PASS. D3 and D5 need a Render deploy for live verification.
+
 **2026-10-13T17:21:34+0530 — historical claim:** user explicitly requests S18 implementation while S02–S17 deferred tests remain postponed. S18 owns C2-11 relay/TURN operations: establish a supported single-instance deployment contract, truthful liveness/readiness, bounded request/connection state, durable bounded registry persistence, operational metrics and validated managed-TURN/degraded behavior. Live Render/TURN/load/restart/rollback acceptance requires infrastructure access and remains open. S19–S25 remain PENDING.
 
 - [ ] S18.1 Trace/reproduce relay deployment, registry persistence, health/readiness, TURN provider, request-body, connection/stream limits and operational observability boundaries.

@@ -77,6 +77,12 @@ export interface UploadCallbacks {
 
 class UploadManager {
   private readonly chunkSize = RELAY_SAFE_UPLOAD_CHUNK_BYTES;
+  // The node answers relay control requests within 20 s (RelayControlRequests). Publishing a large
+  // file (final hash + SAF commit) can take longer on slow storage, so a 504 from /complete means
+  // "still publishing", not failure. complete() is idempotent and /status waits on the same lock,
+  // so the console asks /status for the real outcome instead of reporting a false failure.
+  private readonly completionWaitMs = 10 * 60_000;
+  private readonly completionPollMs = 3_000;
   private queue: UploadBatch[] = [];
   private isProcessing = false;
   private currentBatchId: string | null = null;
@@ -200,6 +206,33 @@ class UploadManager {
     };
   }
 
+  /** Waits for a publication whose /complete request outlived the relay deadline. Returns the final record. */
+  private async awaitPublication(send: (path: string, init?: RequestInit) => Promise<Response>, statusUrl: string,
+    headers: Record<string, string>, signal?: AbortSignal): Promise<any> {
+    const deadline = Date.now() + this.completionWaitMs;
+    while (Date.now() < deadline) {
+      signal?.throwIfAborted();
+      let response: Response;
+      try {
+        response = await send(statusUrl, { method: 'GET', headers });
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        throw new UploadAmbiguousError('The phone is still saving the file, but its status could not be read. Inspect the destination before retrying.');
+      }
+      if (response.ok) {
+        const row = await response.json();
+        if (row.state === 'COMPLETED') return row;
+        if (row.state !== 'VERIFYING' && row.state !== 'PUBLISHING') {
+          throw new UploadAmbiguousError(`The phone did not confirm the saved file (${row.state}${row.error ? ` · ${row.error}` : ''}). Inspect the destination before retrying.`);
+        }
+      } else if (response.status !== 504) {
+        throw new UploadAmbiguousError(`The phone's save status could not be read (HTTP ${response.status}). Inspect the destination before retrying.`);
+      }
+      await new Promise<void>(resolve => setTimeout(resolve, this.completionPollMs));
+    }
+    throw new UploadAmbiguousError('The phone did not confirm the saved file within 10 minutes. Inspect the destination before retrying.');
+  }
+
   private async uploadFileViaV1(batch: UploadBatch, context: { headers: Record<string, string>; context: UploadContext }, file: File, source: { path: string; size: number; sha256: string }, onProgress: (bytes: number) => void): Promise<void> {
     const headers = context.headers;
     const destination = canonicalPath(source.path);
@@ -255,8 +288,14 @@ class UploadManager {
       } catch {
         throw new UploadAmbiguousError('Upload publication outcome is unknown. Inspect the destination; no automatic resend was attempted.');
       }
-      if (!complete.ok) throw new UploadRejectedError(describeUploadRejection('complete', complete.status, await readUploadErrorCode(complete)));
-      const proof = await complete.json();
+      let proof: any;
+      if (complete.status === 504) {
+        proof = await this.awaitPublication(send, `${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/${uploadId}/status`, headers, batch.callbacks.signal);
+      } else if (!complete.ok) {
+        throw new UploadRejectedError(describeUploadRejection('complete', complete.status, await readUploadErrorCode(complete)));
+      } else {
+        proof = await complete.json();
+      }
       if (proof.state !== 'COMPLETED' || proof.path !== destination || proof.sha256 !== source.sha256 || proof.bytesWritten !== file.size || proof.fingerprint !== fingerprint) {
         throw new UploadAmbiguousError('Upload final-file proof is invalid. Inspect the destination; no automatic resend was attempted.');
       }

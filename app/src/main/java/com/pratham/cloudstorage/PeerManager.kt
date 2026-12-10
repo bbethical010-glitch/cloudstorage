@@ -139,6 +139,8 @@ class PeerManager(
      * and DataChannel management. Created with lifecycle callbacks that
      * feed into this PeerManager's observability layer.
      */
+    private val destroyed = java.util.concurrent.atomic.AtomicBoolean(false)
+
     val webRTCPeer: WebRTCPeer = WebRTCPeer(
         context = context,
         rootUri = rootUri,
@@ -249,6 +251,7 @@ class PeerManager(
      * Clean up all connections and reset state.
      */
     fun destroy() {
+        if (!destroyed.compareAndSet(false, true)) return
         webRTCPeer.destroy()
         peerRegistry.clear()
         reconnectionCounts.clear()

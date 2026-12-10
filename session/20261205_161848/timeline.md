@@ -78,3 +78,4 @@
   - Loopback-only exposure confirmed; surfaces declared. console-entry.spec.ts (2).
 - 2026-12-10: S17 gate green on rerun. Flaky 5 s waits under full-suite load (owner-bootstrap 12-09, auth-recovery 12-10) both pass 3/3 alone; noted as a test-reliability item.
 - 2026-12-10 (S18): S17 deferred; S18 claimed. Constant-time admin token (AdminTokenTest 2). Infra acceptance listed as owner actions.
+- 2026-12-10 (device, OnePlus): P1–P3, P5–P8, M2 bytes, M3, M5, M7 pass on the relay path. Defects D1–D6 and P10 recorded; D1, D2, D3 (console), D5 fixed and gated. See device-20261210/summary.md.

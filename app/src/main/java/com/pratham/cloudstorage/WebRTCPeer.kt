@@ -79,6 +79,11 @@ class WebRTCPeer(
 ) {
     private val gson = Gson()
     private val factory: PeerConnectionFactory
+    // The relay client can tear the peer down from two threads at once (service stop on the main
+    // thread and the tunnel session's finally block). PeerConnectionFactory.dispose() is not safe to
+    // run concurrently: two callers can both pass its null check and free the native factory twice,
+    // which aborts the process (SIGILL in nativeFreeFactory). Only the first destroy() does any work.
+    private val destroyed = java.util.concurrent.atomic.AtomicBoolean(false)
     private val peerConnections = ConcurrentHashMap<String, PeerConnection>()
     private val dataChannels = ConcurrentHashMap<String, DataChannel>()
     private val controlChannels = ConcurrentHashMap<String, DataChannel>()
@@ -1030,6 +1035,7 @@ class WebRTCPeer(
     }
 
     fun destroy() {
+        if (!destroyed.compareAndSet(false, true)) return
         try {
             dataChannels.values.forEach { 
                 it.close()

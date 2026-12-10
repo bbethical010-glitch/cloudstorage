@@ -161,7 +161,8 @@ test.describe('UI repair — production console entry and authoritative API outc
     await expect.poll(() => host.requests('/api/rename', 'POST').length, { timeout: uiTimeout }).toBe(1);
     const call = host.requests('/api/rename', 'POST')[0];
     expectAuthorized(call);
-    expect(new URLSearchParams(call.body || '').get('path')).toBe(`/${UI_REPAIR_FILE}`);
+    expect(new URLSearchParams(call.body || '').get('path')).toBe('/');
+    expect(new URLSearchParams(call.body || '').get('id')).toBe(UI_REPAIR_FILE);
     expect(new URLSearchParams(call.body || '').get('newName')).toBe('rejected-renamed-note.txt');
     await expect.soft(errorAlert(page)).toBeVisible({ timeout: uiTimeout });
     await expect(fileSection(page).getByText('rejected-renamed-note.txt', { exact: true })).toHaveCount(0);
