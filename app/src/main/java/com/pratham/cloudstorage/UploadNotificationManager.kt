@@ -51,12 +51,17 @@ class UploadNotificationManager(context: Context) {
         })
         synchronized(UploadNotificationManager::class.java) {
             if (job == null) job = scope.launch {
-                var previous = emptyMap<String, TransferItem>()
+                // Null until the first render in this process: saved history is then a baseline, not news.
+                var previous: Map<String, TransferItem>? = null
 
                 fun render(snapshot: TransferSnapshot) {
-                    if (!NotificationManagerCompat.from(app).areNotificationsEnabled()) return
                     // Bounded notifications; the summary counts all jobs and the screen shows every record.
                     val visible = (snapshot.active.take(5) + snapshot.history.take(5)).associateBy { it.id }
+                    if (!NotificationManagerCompat.from(app).areNotificationsEnabled()) {
+                        // Outcomes that happen while notifications are off are not replayed later.
+                        previous = visible
+                        return
+                    }
                     try {
                         manager.activeNotifications.filter { it.tag?.startsWith(TAG_PREFIX) == true && it.tag!!.removePrefix(TAG_PREFIX) !in visible }
                             .forEach { manager.cancel(it.tag, it.id) }
@@ -68,7 +73,7 @@ class UploadNotificationManager(context: Context) {
                         // summary is canceled in the same render pass; terminal outcomes must
                         // remain observable after the active transfer has ended.
                         if (snapshot.active.isEmpty()) manager.cancel("native-transfers", SUMMARY_ID)
-                        visible.values.filter { previous[it.id] != it }.forEach { item ->
+                        TransferNotificationPolicy.toPost(previous, visible.values, System.currentTimeMillis()).forEach { item ->
                             val builder = NotificationCompat.Builder(app, CHANNEL_ID)
                                 .setSmallIcon(if (item.status == TransferStatus.FAILED || item.status == TransferStatus.NEEDS_REVIEW) android.R.drawable.stat_notify_error else android.R.drawable.stat_sys_upload)
                                 .setContentTitle("${if (item.isDownload) "Download" else "Upload"}: ${item.status.label}")
@@ -93,7 +98,8 @@ class UploadNotificationManager(context: Context) {
                         previous = visible
                     } catch (_: SecurityException) {
                         // Notification permission can be revoked between the enabled check and notify.
-                        previous = emptyMap()
+                        // Start again from a baseline rather than replaying the whole history.
+                        previous = null
                     }
                 }
 
@@ -102,7 +108,7 @@ class UploadNotificationManager(context: Context) {
                     // publishing terminal transitions without waiting for the throttle.
                     .transformLatest { snapshot ->
                         val terminalChanged = snapshot.items.any { item ->
-                            item.status.terminal && previous[item.id]?.status != item.status
+                            item.status.terminal && previous?.get(item.id)?.status != item.status
                         }
                         if (terminalChanged) emit(snapshot)
                         else {
@@ -135,6 +141,21 @@ class UploadNotificationManager(context: Context) {
     fun cancelAll() {
         TransferManager.getActiveTransfers().filter { it.id.startsWith("legacy:") }.forEach { TransferManager.finish(it.id, TransferStatus.INTERRUPTED) }
     }
+}
+
+/**
+ * Which transfer notifications to (re)post on a render. Once a baseline exists, anything that changed
+ * since the last render is posted. On the first render in a process (no baseline) the saved history
+ * would otherwise come back as a burst of old "Completed" notifications on every app start, so only
+ * active transfers and outcomes from the last [RECENT_MS] (e.g. a transfer the restart interrupted)
+ * are posted.
+ */
+internal object TransferNotificationPolicy {
+    const val RECENT_MS = 15 * 60_000L
+
+    fun toPost(previous: Map<String, TransferItem>?, visible: Collection<TransferItem>, now: Long): List<TransferItem> =
+        if (previous == null) visible.filter { !it.status.terminal || now - it.lastUpdateMs in 0..RECENT_MS }
+        else visible.filter { previous[it.id] != it }
 }
 
 class TransferCancelReceiver : BroadcastReceiver() {

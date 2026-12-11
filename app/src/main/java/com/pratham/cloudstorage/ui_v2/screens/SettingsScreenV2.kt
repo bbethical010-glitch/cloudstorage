@@ -42,6 +42,7 @@ fun SettingsScreenV2(
     onOpenNotificationSettings: () -> Unit,
     onManageUsers: () -> Unit,
     onReplayTutorial: () -> Unit = {},
+    onViewLogs: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -336,6 +337,42 @@ fun SettingsScreenV2(
                     textColor = CharcoalV2,
                     shadowColor = CharcoalV2,
                     icon = Icons.Filled.Tour
+                )
+            }
+        }
+
+        // ── Logs & Diagnostics ────────────────────────────────────────────
+        // Error messages across the app point here ("Open Settings → View logs").
+        BrutalistCard(
+            modifier = Modifier.fillMaxWidth(),
+            backgroundColor = SurfaceContainerLowestV2,
+            shadowColor = CharcoalV2,
+            shadowOffset = 3.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "LOGS & DIAGNOSTICS",
+                    style = EnablitTypographyV2.labelMedium,
+                    color = CharcoalV2,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Copy or download a report of connection stages and recent crashes. Passwords, tokens and file names are never included.",
+                    style = EnablitTypographyV2.bodySmall,
+                    color = CharcoalMutedV2
+                )
+                BrutalistButton(
+                    text = "VIEW LOGS",
+                    onClick = onViewLogs,
+                    backgroundColor = SurfaceContainerLowestV2,
+                    textColor = CharcoalV2,
+                    shadowColor = CharcoalV2,
+                    icon = Icons.Filled.BugReport
                 )
             }
         }

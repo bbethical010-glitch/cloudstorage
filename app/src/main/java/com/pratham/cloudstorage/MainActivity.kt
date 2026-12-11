@@ -389,9 +389,9 @@ class MainActivity : ComponentActivity() {
                         .collect { status ->
                             if (status == TunnelStatus.Error && isNodeRunningState.value) {
                                 val message = if (RelayDiagnostics.state.value.lastExceptionMessage == "missing_agent_challenge") {
-                                    "Relay authentication did not complete. Open View logs for diagnostics."
+                                    "Relay authentication did not complete. Open Settings → View logs for diagnostics."
                                 } else {
-                                    "Relay connection failed. Open View logs to copy or download diagnostics."
+                                    "Relay connection failed. Open Settings → View logs to copy or download diagnostics."
                                 }
                                 reportOperationFailure(AndroidOperationV2.RELAY_ENDPOINT, message)
                                 Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
@@ -652,7 +652,7 @@ class MainActivity : ComponentActivity() {
             } catch (error: Exception) {
                 DebugEventLogger.failure("UI_START_FOREGROUND_SERVICE", error)
                 reportOperationFailure(AndroidOperationV2.HOST_START, "Could not start the local host. Check logs and retry.")
-                Toast.makeText(this, "Could not start node. Open View logs for diagnostics.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Could not start node. Open Settings → View logs for diagnostics.", Toast.LENGTH_LONG).show()
                 return
             }
         }
