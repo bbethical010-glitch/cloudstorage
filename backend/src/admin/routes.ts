@@ -96,7 +96,28 @@ async function count(db: D1Database, sql: string, ...binds: unknown[]): Promise<
   return row?.n ?? 0;
 }
 
-function credentialsReport(c: AdminContext, apiHealthData: { relayIngestConfigured: boolean; ipSaltConfigured: boolean } | null, setupConsumed: boolean) {
+type RelayTurnStatus = { configured: boolean | null; sampledAt: number | null };
+
+/** TURN state as the relay last reported it on /metrics (`relay_turn_configured`), from the newest probe sample. */
+async function relayTurnStatus(db: D1Database): Promise<RelayTurnStatus> {
+  const row = await db
+    .prepare('SELECT at, metrics FROM relay_samples WHERE metrics IS NOT NULL ORDER BY at DESC LIMIT 1')
+    .first<{ at: number; metrics: string }>();
+  if (!row) return { configured: null, sampledAt: null };
+  try {
+    const value = (JSON.parse(row.metrics) as Record<string, number>).relay_turn_configured;
+    return { configured: value === undefined ? null : value === 1, sampledAt: row.at };
+  } catch {
+    return { configured: null, sampledAt: row.at };
+  }
+}
+
+function credentialsReport(
+  c: AdminContext,
+  apiHealthData: { relayIngestConfigured: boolean; ipSaltConfigured: boolean } | null,
+  setupConsumed: boolean,
+  turn: RelayTurnStatus = { configured: null, sampledAt: null },
+) {
   const env = c.env;
   const isLocal = env.RP_ID === 'localhost';
   type Item = { name: string; purpose: string; location: string; status: 'configured' | 'missing' | 'optional_missing' | 'external' | 'action'; detail: string; rotateDays: number | null };
@@ -159,8 +180,13 @@ function credentialsReport(c: AdminContext, apiHealthData: { relayIngestConfigur
       name: 'TURN_SHARED_SECRET',
       purpose: 'Short-lived TURN credentials',
       location: 'Render env + coturn (never here)',
-      status: 'external',
-      detail: 'Pending: TURN needs a domain first.',
+      status: turn.configured === true ? 'configured' : turn.configured === false ? 'missing' : 'external',
+      detail:
+        turn.configured === true
+          ? 'The relay reports TURN configured (relay_turn_configured 1 at the last probe).'
+          : turn.configured === false
+            ? 'The relay reports no TURN. Set TURN_SHARED_SECRET (and TURN_URLS) on Render; it must equal static-auth-secret on the coturn VM.'
+            : 'Not known yet: no relay probe with metrics has been recorded.',
       rotateDays: 180,
     },
     {
@@ -502,13 +528,14 @@ dataRoutes.post('/blocklist/:id/remove', requireStepUp, async (c) => {
 // ── Credentials (status only — values never leave Cloudflare) ───────────────
 dataRoutes.get('/credentials', async (c) => {
   const db = c.env.CONTROL_DB;
-  const [health, consumed, meta] = await Promise.all([
+  const [health, consumed, meta, turn] = await Promise.all([
     apiHealth(c.env),
     db.prepare("SELECT 1 AS n FROM admin_meta WHERE key = 'consumed_setup_token'").first(),
     db.prepare('SELECT name, rotated_at, note FROM credential_meta').all<{ name: string; rotated_at: number | null; note: string | null }>(),
+    relayTurnStatus(db),
   ]);
   const metaByName = new Map(meta.results.map((m) => [m.name, m]));
-  const items = credentialsReport(c, health.data, Boolean(consumed)).map((item) => {
+  const items = credentialsReport(c, health.data, Boolean(consumed), turn).map((item) => {
     const m = metaByName.get(item.name);
     const rotatedAt = m?.rotated_at ?? null;
     const dueAt = rotatedAt && item.rotateDays ? rotatedAt + item.rotateDays * DAY : null;

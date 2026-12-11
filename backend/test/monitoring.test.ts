@@ -114,6 +114,21 @@ describe('dashboard data', () => {
     expect(res.json.items.find((i: { name: string }) => i.name === 'IP_HASH_SALT').status).toBe('configured');
   });
 
+  it('reports TURN from the newest relay probe sample', async () => {
+    const session = await seedSession();
+    const turnItem = async () =>
+      (await call('/api/credentials', { session })).json.items.find((i: { name: string }) => i.name === 'TURN_SHARED_SECRET');
+    expect((await turnItem()).status).toBe('external');
+    const insert = (at: number, value: number) =>
+      env.CONTROL_DB.prepare('INSERT INTO relay_samples (at, ok, metrics) VALUES (?1, 1, ?2)')
+        .bind(at, JSON.stringify({ relay_turn_configured: value }))
+        .run();
+    await insert(1_000, 0);
+    expect((await turnItem()).status).toBe('missing');
+    await insert(2_000, 1);
+    expect((await turnItem()).status).toBe('configured');
+  });
+
   it('validates blocklist entries and audits them', async () => {
     const session = await seedSession();
     expect((await call('/api/blocklist', { body: { kind: 'node', value: 'xyz', reason: 'r' }, session })).status).toBe(400);
