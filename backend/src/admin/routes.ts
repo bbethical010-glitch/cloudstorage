@@ -4,7 +4,7 @@ import { audit, rateLimit } from '../shared/store';
 import { probeIsDue, probeRelay } from '../jobs/relayProbe';
 import { actorOf, apiError, readJson, requireSession, requireStepUp, type AdminApp, type AdminContext } from './context';
 import { apiHealth, githubSummary, renderSummary } from './integrations';
-import { parseServiceAccount } from '../shared/fcm';
+import { parseServiceAccount, serviceAccountProblem } from '../shared/fcm';
 import { sendToNode, TEST_MESSAGE } from '../jobs/pushAlerts';
 
 const HOUR = 60 * 60 * 1000;
@@ -179,7 +179,7 @@ function credentialsReport(c: AdminContext, apiHealthData: { relayIngestConfigur
       detail: env.FCM_SERVICE_ACCOUNT
         ? parseServiceAccount(env.FCM_SERVICE_ACCOUNT)
           ? `Project ${parseServiceAccount(env.FCM_SERVICE_ACCOUNT)!.project_id}.`
-          : 'Set, but not a valid service-account JSON key.'
+          : `Set, but unusable: ${serviceAccountProblem(env.FCM_SERVICE_ACCOUNT)}`
         : 'Needed for offline alerts and test notifications. See docs/production/FCM_SETUP.md.',
       rotateDays: 365,
     },

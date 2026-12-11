@@ -763,7 +763,7 @@ export const WebConsole: React.FC = () => {
       >
         <div style={{ padding: '0 8px 24px 8px' }}>
           <h1 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: '#FFFFFF', fontFamily: "var(--font-display, 'Space Grotesk')" }}>
-            Easy Storage
+            Enablit
           </h1>
           <span style={{ fontSize: '12px', color: 'var(--esc-ice-blue, #D9EAF7)' }}>Web Console</span>
         </div>

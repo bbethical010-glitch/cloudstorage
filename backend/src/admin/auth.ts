@@ -14,7 +14,7 @@ import { actorOf, apiError, readJson, requireSession, requireStepUp, type AdminA
 import { clearSessionCookie, createSession, revokeSession, sessionCookie, SESSION_ABSOLUTE_MS, STEPUP_WINDOW_MS } from './session';
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
-const RP_NAME = 'Easy Storage Cloud control';
+const RP_NAME = 'Enablit control';
 const ADMIN_USER_ID = new TextEncoder().encode('easy-storage-cloud-owner');
 const MIN_SETUP_TOKEN_LENGTH = 24;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
@@ -131,7 +131,7 @@ async function registrationOptions(c: AdminContext, existing: CredentialRow[], k
     rpName: RP_NAME,
     rpID: c.env.RP_ID,
     userName: 'owner',
-    userDisplayName: 'Easy Storage Cloud owner',
+    userDisplayName: 'Enablit owner',
     userID: ADMIN_USER_ID,
     attestationType: 'none',
     excludeCredentials: existing.map((row) => ({ id: row.id, transports: transportsOf(row) })),

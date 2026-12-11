@@ -1114,7 +1114,7 @@ class StreamingDownloadSession(
         // Acquire wake lock
         try {
             val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "EasyStorage::HostDownloadWakeLock")
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Enablit::HostDownloadWakeLock")
             wakeLock?.acquire(30 * 60 * 1000L) // 30 mins limit
         } catch (e: Exception) {
             Log.e("StreamingDownload", "Failed to acquire wake lock", e)

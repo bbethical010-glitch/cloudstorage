@@ -10,13 +10,13 @@ export const OFFLINE_ALERT_MAX_AGE_MS = 24 * 60 * 60_000;
 
 export const OFFLINE_MESSAGE: PushMessage = {
   title: 'Your cloud is offline',
-  body: 'Easy Storage Cloud stopped running on this phone. Open the app to start it again.',
+  body: 'Enablit stopped running on this phone. Open the app to start it again.',
   data: { kind: 'node_offline' },
 };
 
 export const TEST_MESSAGE: PushMessage = {
   title: 'Test notification',
-  body: 'Push notifications from your Easy Storage Cloud dashboard work.',
+  body: 'Push notifications from your Enablit dashboard work.',
   data: { kind: 'test' },
 };
 

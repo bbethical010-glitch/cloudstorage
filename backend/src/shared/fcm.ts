@@ -30,6 +30,31 @@ export function parseServiceAccount(raw: string | undefined): ServiceAccount | n
   }
 }
 
+/**
+ * Why a configured value is unusable, without ever echoing its contents (length only).
+ * Null when it parses as a service-account key.
+ */
+export function serviceAccountProblem(raw: string | undefined): string | null {
+  if (!raw) return 'not set';
+  if (parseServiceAccount(raw)) return null;
+  const length = raw.length;
+  let json: Record<string, unknown>;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    const trimmed = raw.trim();
+    if (trimmed.startsWith('{') && !trimmed.endsWith('}')) {
+      return `value is cut off (${length} characters). It was probably pasted into the prompt, which keeps only the first line; pipe the file instead: cat key.json | npx wrangler secret put FCM_SERVICE_ACCOUNT -c wrangler.admin.jsonc`;
+    }
+    return `value isn't JSON (${length} characters). Upload the downloaded key file itself.`;
+  }
+  if (json.type && json.type !== 'service_account') return `this is a "${String(json.type).slice(0, 30)}" credential, not a service-account key (from Google Cloud → Service accounts → Keys).`;
+  for (const field of ['project_id', 'client_email', 'private_key']) {
+    if (!json[field]) return `the key has no "${field}". Download a new JSON key for the service account.`;
+  }
+  return 'project_id has an unexpected format.';
+}
+
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const encoder = new TextEncoder();
 

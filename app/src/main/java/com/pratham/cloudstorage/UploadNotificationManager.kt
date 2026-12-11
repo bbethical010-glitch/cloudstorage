@@ -87,7 +87,7 @@ class UploadNotificationManager(context: Context) {
                             manager.notify(TAG_PREFIX + item.id, 0, builder.build())
                         }
                         if (snapshot.active.isNotEmpty()) manager.notify("native-transfers", SUMMARY_ID, NotificationCompat.Builder(app, CHANNEL_ID)
-                            .setSmallIcon(android.R.drawable.stat_sys_upload).setContentTitle("Easy Storage transfers")
+                            .setSmallIcon(android.R.drawable.stat_sys_upload).setContentTitle("Enablit transfers")
                             .setContentText("${snapshot.active.size} pending or active • Open Transfers for details")
                             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).setGroup("native-transfers").setGroupSummary(true).build())
                         previous = visible

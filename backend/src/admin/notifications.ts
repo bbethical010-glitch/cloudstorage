@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { randomToken } from '../shared/crypto';
-import { parseServiceAccount, sendPush, type PushMessage, type ServiceAccount } from '../shared/fcm';
+import { parseServiceAccount, sendPush, serviceAccountProblem, type PushMessage, type ServiceAccount } from '../shared/fcm';
 import { audit, rateLimit } from '../shared/store';
 import { sendToNode } from '../jobs/pushAlerts';
 import { actorOf, apiError, readJson, requireSession, requireStepUp, type AdminApp } from './context';
@@ -295,6 +295,8 @@ notificationRoutes.get('/notifications', async (c) => {
   ]);
   return c.json({
     fcmConfigured: Boolean(parseServiceAccount(c.env.FCM_SERVICE_ACCOUNT)),
+    fcmProblem: serviceAccountProblem(c.env.FCM_SERVICE_ACCOUNT),
+    fcmProject: parseServiceAccount(c.env.FCM_SERVICE_ACCOUNT)?.project_id ?? null,
     reachablePhones: reachable,
     sentLast7Days: sent7d?.n ?? 0,
     limits: { title: TITLE_MAX, body: BODY_MAX, batch: BATCH_SIZE },

@@ -68,7 +68,7 @@ fun OnboardingScreen(
             Spacer(modifier = Modifier.height(ESCSpacing.Sp24))
 
             Text(
-                text = "Easy Storage Cloud",
+                text = "Enablit",
                 style = MaterialTheme.typography.displayLarge,
                 color = Ink,
                 textAlign = TextAlign.Center

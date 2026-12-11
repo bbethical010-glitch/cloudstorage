@@ -31,10 +31,10 @@ object AutoLaunchGuidance {
     }
 
     fun steps(family: Family): String = when (family) {
-        Family.OPLUS -> "Open Settings, search for “Auto launch”, and turn it on for Easy Storage Cloud."
-        Family.VIVO -> "Open Settings, search for “Autostart” (or “Auto-start”), and allow Easy Storage Cloud."
-        Family.XIAOMI -> "Open Settings, search for “Autostart”, and turn it on for Easy Storage Cloud."
-        Family.HUAWEI -> "Open Settings, search for “App launch”, and let Easy Storage Cloud start automatically."
+        Family.OPLUS -> "Open Settings, search for “Auto launch”, and turn it on for Enablit."
+        Family.VIVO -> "Open Settings, search for “Autostart” (or “Auto-start”), and allow Enablit."
+        Family.XIAOMI -> "Open Settings, search for “Autostart”, and turn it on for Enablit."
+        Family.HUAWEI -> "Open Settings, search for “App launch”, and let Enablit start automatically."
     }
 
     fun currentFamily(): Family? = family(Build.MANUFACTURER, Build.BRAND)

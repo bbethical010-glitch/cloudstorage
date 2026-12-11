@@ -679,7 +679,7 @@ class MainActivity : ComponentActivity() {
             else -> "$expiryHours hours"
         }
         val shareText = buildString {
-            appendLine("Easy Storage Cloud vault invite")
+            appendLine("Enablit vault invite")
             appendLine()
             appendLine("Role: ${role.roleName}")
             appendLine("Invite link: $inviteUrl")
@@ -689,7 +689,7 @@ class MainActivity : ComponentActivity() {
         copyToClipboard(inviteUrl, "${role.roleName.lowercase().replaceFirstChar { it.uppercase() }} invite link copied")
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Easy Storage Cloud Invite")
+            putExtra(Intent.EXTRA_SUBJECT, "Enablit Invite")
             putExtra(Intent.EXTRA_TEXT, shareText)
         }
         startActivity(Intent.createChooser(sendIntent, "Share App Invite"))

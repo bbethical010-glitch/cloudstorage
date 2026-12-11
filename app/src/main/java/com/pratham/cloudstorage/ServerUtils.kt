@@ -189,13 +189,13 @@ object NodeUrlBuilder {
         val inviteLink = buildInviteLink(shareCode)
         val publicUrl = buildRelayBrowserUrl(relayBaseUrl, shareCode) ?: buildRelayBrowserUrl(shareCode)
         return buildString {
-            appendLine("Easy Storage Cloud node invite")
+            appendLine("Enablit node invite")
             appendLine()
             appendLine("Share code: $shareCode")
             appendLine("Invite link: $inviteLink")
             appendLine("Public console: $publicUrl")
             appendLine()
-            append("Open the invite link in Easy Storage Cloud or paste the share code manually.")
+            append("Open the invite link in Enablit or paste the share code manually.")
         }
     }
 }

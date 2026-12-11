@@ -137,7 +137,7 @@ class VerifyArtifactsNegativeTests(unittest.TestCase):
             for page in ("index.html", "privacy/index.html", "support/index.html", "deletion/index.html", "terms/index.html", "join/index.html"):
                 p = pages / page
                 p.parent.mkdir(parents=True, exist_ok=True)
-                title = "Privacy Policy" if "privacy" in page else ("Support & Security" if "support" in page else ("Data & Account Deletion" if "deletion" in page else ("Terms of Service" if "terms" in page else ("Easy Storage Cloud Invite" if "join" in page else "EASY STORAGE CLOUD"))))
+                title = "Privacy Policy" if "privacy" in page else ("Support & Security" if "support" in page else ("Data & Account Deletion" if "deletion" in page else ("Terms of Service" if "terms" in page else ("Enablit Invite" if "join" in page else "ENABLIT"))))
                 p.write_text(f"<h1>{title}</h1>")
             al = pages / ".well-known/assetlinks.json"
             al.parent.mkdir(parents=True, exist_ok=True)

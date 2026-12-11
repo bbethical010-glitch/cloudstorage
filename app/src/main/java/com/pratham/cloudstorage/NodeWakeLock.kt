@@ -106,7 +106,7 @@ class NodeWakeLockController(
 ) {
     private val lock: PowerManager.WakeLock =
         (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "EasyStorage::NodeHostWakeLock")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Enablit::NodeHostWakeLock")
             .apply { setReferenceCounted(false) }
     private val charging = MutableStateFlow(false)
     private val receiver = object : BroadcastReceiver() {

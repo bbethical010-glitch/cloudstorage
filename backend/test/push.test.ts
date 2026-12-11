@@ -214,3 +214,19 @@ describe('dashboard test notification', () => {
     expect((await call('/api/fleet/nope/test-push', { body: {}, session })).status).toBe(400);
   });
 });
+
+describe('service account diagnostics', () => {
+  it('explains what is wrong without echoing the value', async () => {
+    const { serviceAccountProblem } = await import('../src/shared/fcm');
+    expect(serviceAccountProblem(undefined)).toBe('not set');
+    const pastedFirstLine = serviceAccountProblem('{')!;
+    expect(pastedFirstLine).toContain('cut off (1 characters)');
+    expect(pastedFirstLine).toContain('cat key.json');
+    expect(serviceAccountProblem('secret-value-here')).toContain("isn't JSON");
+    expect(serviceAccountProblem('secret-value-here')).not.toContain('secret-value-here');
+    expect(serviceAccountProblem('{"type":"authorized_user"}')).toContain('not a service-account key');
+    expect(serviceAccountProblem('{"type":"service_account","project_id":"abcde"}')).toContain('client_email');
+    const { raw } = await makeServiceAccount();
+    expect(serviceAccountProblem(raw)).toBeNull();
+  });
+});
