@@ -267,7 +267,9 @@ internal data class RelayConfig(
     val maxInlineResponseBytes: Int,
     val requireTurn: Boolean,
     val turnConfigured: Boolean,
-    val iceServers: List<Map<String, String>>
+    val iceServers: List<Map<String, String>>,
+    /** Control backend link; null when CONTROL_API_BASE_URL / CONTROL_API_HMAC_SECRET are unset. */
+    val controlApi: ControlApiConfig? = null
 ) {
     val persistenceFile: File get() = File(dataDir, "nodes_registry.json")
     val staticTurnConfigured: Boolean
@@ -287,7 +289,7 @@ internal data class RelayConfig(
             "maxPendingRequests=$maxPendingRequests, maxActiveStreams=$maxActiveStreams, " +
             "maxBufferedRequestBytes=$maxBufferedRequestBytes, maxInlineResponseBytes=$maxInlineResponseBytes, " +
             "requireTurn=$requireTurn, turnConfigured=$turnConfigured, " +
-            "iceServers=${redactedIceServers()})"
+            "iceServers=${redactedIceServers()}, controlApi=$controlApi)"
 
     private fun redactedIceServers(): List<Map<String, String>> = iceServers.map { server ->
         server.mapValues { (key, value) ->
@@ -312,6 +314,7 @@ internal data class RelayConfig(
             val meteredConfigured = appName.isNotBlank() || apiKey.isNotBlank()
             if (meteredConfigured) validateMeteredPair(appName, apiKey)
             val turnConfigured = meteredConfigured || iceServers.any { isTurnIceUrl(it["urls"].orEmpty()) }
+            val controlApi = parseControlApi(environment)
 
             return RelayConfig(
                 topology = topology,
@@ -330,8 +333,25 @@ internal data class RelayConfig(
                 maxInlineResponseBytes = boundedInt(environment, "RELAY_MAX_INLINE_RESPONSE_BYTES", DEFAULT_RELAY_MAX_INLINE_RESPONSE_BYTES, 1, MAX_RELAY_MAX_INLINE_RESPONSE_BYTES),
                 requireTurn = boolean(environment, "RELAY_REQUIRE_TURN", false),
                 turnConfigured = turnConfigured,
-                iceServers = iceServers
+                iceServers = iceServers,
+                controlApi = controlApi
             )
+        }
+
+        private fun parseControlApi(environment: Map<String, String>): ControlApiConfig? {
+            val base = environment["CONTROL_API_BASE_URL"]?.trim().orEmpty().trimEnd('/')
+            val secret = environment["CONTROL_API_HMAC_SECRET"]?.trim().orEmpty()
+            if (base.isEmpty() && secret.isEmpty()) return null
+            if (base.isEmpty() || secret.isEmpty()) {
+                // Optional link: a half-configured deploy (e.g. secret not added in Render yet) runs without it.
+                println("CONTROL_LINK disabled: CONTROL_API_BASE_URL and CONTROL_API_HMAC_SECRET must both be set")
+                return null
+            }
+            if (!base.startsWith("https://") && !base.startsWith("http://localhost") && !base.startsWith("http://127.0.0.1")) {
+                throw RelayConfigurationException("CONTROL_API_BASE_URL must use https")
+            }
+            if (secret.length < 32) throw RelayConfigurationException("CONTROL_API_HMAC_SECRET must be at least 32 characters")
+            return ControlApiConfig(base, secret)
         }
 
         private fun env(environment: Map<String, String>, name: String, fallback: String): String =

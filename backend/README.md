@@ -121,7 +121,7 @@ Passkeys are bound to the hostname (`RP_ID`). After moving the admin Worker to a
   - Send the headers `X-Node-Id`, `X-Node-Public-Key` (SPKI base64url), `X-Node-Timestamp`, `X-Node-Nonce` and
     `X-Node-Signature`.
   - The node ID must be the hex SHA-256 of the public key, as the relay already requires.
-- **Relay → control API: not wired yet** (relay code plus a Render env secret; needs owner approval).
+- **Relay → control API: done in code** (`relay/.../ControlPlaneLink.kt`). Live once `CONTROL_API_HMAC_SECRET` (same value as this Worker's `RELAY_HMAC_SECRET`) is set on Render; `CONTROL_API_BASE_URL` is in `render.yaml`.
   - `X-Relay-Signature` = hex HMAC-SHA256(`RELAY_HMAC_SECRET`) over
     `relay-v1\n<METHOD>\n<path>\n<timestamp>\n<nonce>\n<body>`.
   - Also send `X-Relay-Timestamp` and `X-Relay-Nonce`.

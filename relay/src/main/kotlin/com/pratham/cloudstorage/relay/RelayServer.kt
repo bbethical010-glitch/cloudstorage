@@ -81,7 +81,8 @@ fun Application.relayModule() {
 internal fun Application.relayModule(
     fetchTurnCredentials: suspend () -> String,
     sessionValidationTimeoutMillis: Long = 5_000L,
-    relayConfig: RelayConfig? = null
+    relayConfig: RelayConfig? = null,
+    controlLink: ControlPlaneLink? = null
 ) {
     require(sessionValidationTimeoutMillis > 0)
     val config = relayConfig ?: RelayConfig.fromEnvironment()
@@ -139,6 +140,8 @@ internal fun Application.relayModule(
     }
 
     val registry = SignalingRegistry(config, metrics)
+    val control = controlLink ?: ControlPlaneLink(config.controlApi)
+    control.start(this)
 
     fun readinessReasons(): List<String> = buildList {
         if (config.requireTurn && !config.turnConfigured) add("turn_not_configured")
@@ -258,6 +261,7 @@ internal fun Application.relayModule(
                     close(CloseReason(CloseReason.Codes.TRY_AGAIN_LATER, "relay_capacity"))
                     return@webSocket
                 }
+                control.nodeOnline(requestedNodeId)
                 send(Frame.Text(gson.toJson(mapOf(
                     "type" to "connected",
                     "shareCode" to requestedNodeId,
@@ -336,7 +340,11 @@ internal fun Application.relayModule(
                 println("WS_DISCONNECTED: ${e.javaClass.simpleName ?: "unknown"}")
             } finally {
                 pingJob.cancel()
-                authenticatedAgent?.let { registry.unregisterAgent(it) }
+                authenticatedAgent?.let {
+                    registry.unregisterAgent(it)
+                    // A replacement connection for the same node keeps it online.
+                    if (registry.getAgent(requestedNodeId) == null) control.nodeOffline(requestedNodeId)
+                }
             }
         }
 
@@ -344,6 +352,10 @@ internal fun Application.relayModule(
             val shareCode = call.parameters["shareCode"]?.trim()?.uppercase().orEmpty()
             if (!NODE_ID_REGEX.matches(shareCode)) {
                 close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, "Invalid node identity"))
+                return@webSocket
+            }
+            control.denial(shareCode, "")?.let { denial ->
+                close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, denial.error))
                 return@webSocket
             }
 
@@ -471,11 +483,11 @@ internal fun Application.relayModule(
             }
 
             route("{...}") {
-                get { call.proxyApiRequest(registry, config, metrics) }
-                post { call.proxyApiRequest(registry, config, metrics) }
-                put { call.proxyApiRequest(registry, config, metrics) }
-                delete { call.proxyApiRequest(registry, config, metrics) }
-                head { call.proxyApiRequest(registry, config, metrics) }
+                get { call.proxyApiRequest(registry, config, metrics, control) }
+                post { call.proxyApiRequest(registry, config, metrics, control) }
+                put { call.proxyApiRequest(registry, config, metrics, control) }
+                delete { call.proxyApiRequest(registry, config, metrics, control) }
+                head { call.proxyApiRequest(registry, config, metrics, control) }
                 options { call.respond(HttpStatusCode.OK) }
             }
         }
@@ -1081,7 +1093,8 @@ private fun disconnectedResponse(requestId: String) = RelayEnvelope(type = "resp
 private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
     registry: SignalingRegistry,
     config: RelayConfig,
-    metrics: RelayMetrics
+    metrics: RelayMetrics,
+    control: ControlPlaneLink
 ) {
     if (request.path().startsWith("/api/offline/")) {
         // These selectors are scalar, including when HTTP combines repeated fields with commas.
@@ -1106,6 +1119,12 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
 
     if (nodeId.isNullOrBlank()) {
         respondJson(mapOf("error" to "missing_node_id"), HttpStatusCode.BadRequest)
+        return
+    }
+
+    // Operator blocklist and remote-access pause from the control backend (fails open).
+    control.denial(nodeId, request.path())?.let { denial ->
+        respondJson(mapOf("error" to denial.error), denial.status)
         return
     }
 
