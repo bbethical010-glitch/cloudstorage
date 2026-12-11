@@ -153,6 +153,13 @@ private fun optionalIceString(element: JsonElement?, label: String, maxBytes: In
 private fun isForbiddenIceCharacter(character: Char): Boolean =
     character.isWhitespace() || character.isISOControl()
 
+/** True only for a well-formed `turn:`/`turns:` URL (same rules as configured ICE JSON). */
+internal fun isValidTurnUrl(url: String): Boolean = try {
+    validateIceUrl(url)
+} catch (_: RelayConfigurationException) {
+    false
+}
+
 private fun validateIceUrl(url: String): Boolean {
     if (url.isEmpty() || url.toByteArray(Charsets.UTF_8).size > MAX_ICE_URL_BYTES || url.any(::isForbiddenIceCharacter)) {
         throw RelayConfigurationException("TURN ICE URL is invalid")
@@ -269,11 +276,20 @@ internal data class RelayConfig(
     val turnConfigured: Boolean,
     val iceServers: List<Map<String, String>>,
     /** Control backend link; null when CONTROL_API_BASE_URL / CONTROL_API_HMAC_SECRET are unset. */
-    val controlApi: ControlApiConfig? = null
+    val controlApi: ControlApiConfig? = null,
+    /** Self-hosted TURN with short-lived credentials; null when TURN_SHARED_SECRET / TURN_URLS are unset. */
+    val turnSecret: TurnSecretConfig? = null
 ) {
     val persistenceFile: File get() = File(dataDir, "nodes_registry.json")
     val staticTurnConfigured: Boolean
         get() = iceServers.any { isTurnIceUrl(it["urls"].orEmpty()) }
+
+    /**
+     * ICE servers for one node, with fresh TURN credentials when a shared secret is configured.
+     * Only for the node's own agent socket and its signed-in browsers, never public signaling.
+     */
+    fun mintedIceServers(nodeId: String, nowMillis: Long = System.currentTimeMillis()): List<Map<String, String>> =
+        turnSecret?.let { TurnRestCredentials.iceServers(it, nodeId, nowMillis, publicIceServers) } ?: iceServers
 
     /** ICE data safe to include in the public browser signaling status message. */
     val publicIceServers: List<Map<String, String>>
@@ -289,7 +305,7 @@ internal data class RelayConfig(
             "maxPendingRequests=$maxPendingRequests, maxActiveStreams=$maxActiveStreams, " +
             "maxBufferedRequestBytes=$maxBufferedRequestBytes, maxInlineResponseBytes=$maxInlineResponseBytes, " +
             "requireTurn=$requireTurn, turnConfigured=$turnConfigured, " +
-            "iceServers=${redactedIceServers()}, controlApi=$controlApi)"
+            "iceServers=${redactedIceServers()}, controlApi=$controlApi, turnSecret=$turnSecret)"
 
     private fun redactedIceServers(): List<Map<String, String>> = iceServers.map { server ->
         server.mapValues { (key, value) ->
@@ -313,7 +329,17 @@ internal data class RelayConfig(
             val apiKey = environment["METERED_API_KEY"]?.trim().orEmpty()
             val meteredConfigured = appName.isNotBlank() || apiKey.isNotBlank()
             if (meteredConfigured) validateMeteredPair(appName, apiKey)
-            val turnConfigured = meteredConfigured || iceServers.any { isTurnIceUrl(it["urls"].orEmpty()) }
+            val turnSecret = parseTurnSecretConfig(
+                environment,
+                boundedLong(
+                    environment,
+                    "TURN_CREDENTIAL_TTL_SECONDS",
+                    DEFAULT_TURN_CREDENTIAL_TTL_SECONDS,
+                    MIN_TURN_CREDENTIAL_TTL_SECONDS,
+                    MAX_TURN_CREDENTIAL_TTL_SECONDS
+                )
+            )
+            val turnConfigured = turnSecret != null || meteredConfigured || iceServers.any { isTurnIceUrl(it["urls"].orEmpty()) }
             val controlApi = parseControlApi(environment)
 
             return RelayConfig(
@@ -334,7 +360,8 @@ internal data class RelayConfig(
                 requireTurn = boolean(environment, "RELAY_REQUIRE_TURN", false),
                 turnConfigured = turnConfigured,
                 iceServers = iceServers,
-                controlApi = controlApi
+                controlApi = controlApi,
+                turnSecret = turnSecret
             )
         }
 

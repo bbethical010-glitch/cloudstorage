@@ -173,6 +173,12 @@ class WebRTCPeer(
             val signalMap = msg["signal"] as? Map<*, *> ?: return
             val signalType = signalMap["type"] as? String ?: return
 
+            if (signalType == "offer") {
+                // The relay attaches freshly minted TURN credentials to each offer, because the
+                // credentials from the tunnel's "connected" message expire while the tunnel lives on.
+                parseOfferIceServers(msg["iceServers"])?.let { updateIceServers(it) }
+            }
+
             when (signalType) {
                 "SESSION_RESET" -> {
                     Log.i(TAG, "[SIGNAL_DEBUG] SESSION_RESET from $browserId")
@@ -1248,4 +1254,19 @@ class StreamingDownloadSession(
 private fun finishTrackedDownload(id: String, cancelled: Boolean) {
     val requested = TransferManager.snapshot.value.items.singleOrNull { it.id == id }?.status == TransferStatus.CANCEL_REQUESTED
     TransferManager.finish(id, if (!cancelled) TransferStatus.FAILED else if (requested) TransferStatus.CANCELLED else TransferStatus.INTERRUPTED)
+}
+
+/** String-only ICE entries from an offer's `iceServers`, or null when absent or malformed. */
+internal fun parseOfferIceServers(value: Any?): List<Map<String, String>>? {
+    val list = value as? List<*> ?: return null
+    val servers: List<Map<String, String>> = list.mapNotNull { entry ->
+        val map = entry as? Map<*, *> ?: return@mapNotNull null
+        val urls = map["urls"] as? String ?: return@mapNotNull null
+        buildMap<String, String> {
+            put("urls", urls)
+            (map["username"] as? String)?.let { put("username", it) }
+            (map["credential"] as? String)?.let { put("credential", it) }
+        }
+    }
+    return servers.takeIf { it.isNotEmpty() }
 }

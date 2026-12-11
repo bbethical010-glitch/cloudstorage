@@ -72,6 +72,41 @@ class RelaySessionAuthorizationTest {
     }
 
     @Test
+    fun `authenticated browser gets freshly minted shared-secret TURN for its own node`() = testApplication {
+        val providerCalls = AtomicInteger()
+        val secret = "0123456789abcdef0123456789abcdef"
+        val config = RelayConfig.fromEnvironment(
+            mapOf(
+                "RELAY_DATA_DIR" to "build/test-work/turn-shared-secret-browser",
+                "TURN_SHARED_SECRET" to secret,
+                "TURN_URLS" to "turn:turn.example:3478?transport=udp"
+            )
+        )
+        application {
+            relayModule(fetchTurnCredentials = { providerCalls.incrementAndGet(); "[]" }, relayConfig = config)
+        }
+        withNode { nodeId ->
+            val response = client.get("/api/turn-credentials") {
+                header("X-Node-Id", nodeId)
+                header("X-Session-Token", "valid-$nodeId")
+            }
+            assertEquals(HttpStatusCode.OK, response.status)
+            val turn = JsonParser.parseString(response.bodyAsText()).asJsonArray.map { it.asJsonObject }
+                .single { it["urls"].asString.startsWith("turn:") }
+            val username = turn["username"].asString
+            assertEquals(nodeId, username.substringAfter(':'))
+            assertTrue(username.substringBefore(':').toLong() > System.currentTimeMillis() / 1_000)
+            assertEquals(TurnRestCredentials.credential(secret, username), turn["credential"].asString)
+            assertFalse(response.bodyAsText().contains(secret))
+            assertEquals(0, providerCalls.get())
+
+            val anonymous = client.get("/api/turn-credentials") { header("X-Node-Id", nodeId) }
+            assertFalse(anonymous.status == HttpStatusCode.OK)
+            assertFalse(anonymous.bodyAsText().contains("turn:"))
+        }
+    }
+
+    @Test
     fun `random token cannot list nodes`() = testApplication {
         application { relayModule() }
         withNode { nodeId ->

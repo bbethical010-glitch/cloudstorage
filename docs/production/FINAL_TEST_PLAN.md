@@ -126,7 +126,7 @@ Status key: **Not run**, **Passed (older build)**, **Failed → fixed (re-run)**
 | ID | Test | Pass | Last result |
 |---|---|---|---|
 | H1 | Same Wi-Fi: direct WebRTC transfer (S22-D03, S08-D01 direct column) | Console reports direct; transfers work and match | Not tested (only different subnets so far) |
-| H2 | Mobile data / restrictive NAT through TURN (S22-D04) | Direct via TURN or clean relay fallback | Not run (TURN not configured) |
+| H2 | Mobile data / restrictive NAT through TURN (S22-D04) | Direct via TURN or clean relay fallback | Not run. TURN server verified 12-11 (relay candidates on UDP, TCP and TLS); relay support built 12-12. Pending deploy, `TURN_SHARED_SECRET` on Render and the new APK |
 | H3 | Relay fallback after ICE failure | One ICE restart, then relay; direct retried at 1/2/4 min only | Fixed in code (re-run live) |
 | H4 | Sidebar status stays truthful: relay working, phone restart, aborted requests (D6) | "Host request path active" while the relay works; offline only when it is | Failed live → fixed (re-run) |
 | H5 | Phone screen off 5 min, then use the console (M7) | First request succeeds or shows typed "phone offline" | Passed (older build) |

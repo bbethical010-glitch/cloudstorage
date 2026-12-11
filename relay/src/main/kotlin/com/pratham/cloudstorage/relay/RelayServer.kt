@@ -265,7 +265,7 @@ internal fun Application.relayModule(
                 send(Frame.Text(gson.toJson(mapOf(
                     "type" to "connected",
                     "shareCode" to requestedNodeId,
-                    "iceServers" to config.iceServers
+                    "iceServers" to config.mintedIceServers(requestedNodeId)
                 ))))
 
                 for (frame in incoming) {
@@ -383,6 +383,11 @@ internal fun Application.relayModule(
                         if (msg["type"] == "signal") {
                             val enriched = msg.toMutableMap()
                             enriched["browserId"] = browserId
+                            // The phone's tunnel outlives any one TURN credential: hand it fresh ones
+                            // with each offer. This goes only to the agent socket, never to the browser.
+                            if (config.turnSecret != null && (msg["signal"] as? Map<*, *>)?.get("type") == "offer") {
+                                enriched["iceServers"] = config.mintedIceServers(shareCode)
+                            }
                             registry.forwardToAgent(shareCode, gson.toJson(enriched))
                         }
                     }
@@ -421,9 +426,11 @@ internal fun Application.relayModule(
 
             // TURN credentials endpoint
             get("/turn-credentials") {
-                call.requireNodeSession(registry, SESSION_ROLES, sessionValidationTimeoutMillis) ?: return@get
+                val agent = call.requireNodeSession(registry, SESSION_ROLES, sessionValidationTimeoutMillis) ?: return@get
                 try {
-                    val credentials = if (config.staticTurnConfigured) {
+                    val credentials = if (config.turnSecret != null) {
+                        gson.toJson(config.mintedIceServers(agent.shareCode))
+                    } else if (config.staticTurnConfigured) {
                         gson.toJson(config.iceServers)
                     } else {
                         fetchTurnCredentials()
