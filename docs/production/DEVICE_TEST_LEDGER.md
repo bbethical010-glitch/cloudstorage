@@ -88,6 +88,16 @@
 
 - **Status:** DEFERRED_TESTS; not run.
 
+## 2026-12-11 — DEFERRED_TESTS: push notifications (FCM)
+
+- **Change:**
+  - App: `firebase-messaging` (BoM 33.7.0, no Analytics) and a `PushMessagingService` (manifest). The check-in carries `fcmToken` only while notifications are allowed. There's a new "Cloud status" channel.
+  - Backend: migration `0003_push.sql`. The API Worker stores or removes tokens. The admin Worker sends FCM HTTP v1 messages through a Web Crypto RS256 OAuth flow (`FCM_SERVICE_ACCOUNT`, FCM role only). The offline alert cron fires 10 min after the relay reports a node offline, at most once per outage and per 6 h, and can be switched off in Remote config. Dashboard: Phones has a Push column and Send test (step-up, audited).
+- **Evidence so far:** 68 backend tests (JWT verified against the public key, token caching, retry, UNREGISTERED cleanup, alert timing and caps, token storage on check-in). App unit tests, including the payload with `fcmToken`. Migration applied and both Workers deployed on 12-11.
+- **Update 12-11:** the owner created Firebase project `enablit-12b9b` and set `FCM_SERVICE_ACCOUNT` on the admin Worker. `app/google-services.json` was replaced, and the debug APK builds against sender `641815971040`.
+- **Not run:** anything on a device (no phone connected). Tests P11–P13 in `FINAL_TEST_PLAN.md`.
+- **Status:** DEFERRED_TESTS.
+
 ## 2026-12-11 — DEFERRED_TESTS: relay ↔ control backend link
 
 - **Change:** the relay (`ControlPlaneLink.kt`) reports node online/offline to `POST /v1/relay/events` (batched every 10 s, bounded queue, retried with backoff) and polls `GET /v1/relay/blocklist` every 5 min, both HMAC-signed with `CONTROL_API_HMAC_SECRET`. Before proxying, blocked nodes get 403 `node_blocked`, blocked share links 410 `share_blocked`, and a remote-access pause 503 `remote_access_paused`; browser signaling to a blocked node is refused. Agents stay connected (no reconnect loops). Fails open: unset config, backend errors or a blocklist older than 30 min block nothing.

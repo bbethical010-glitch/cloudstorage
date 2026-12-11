@@ -84,6 +84,19 @@ export const CONFIG_DEFINITIONS = [
       return value;
     },
   } satisfies ConfigDefinition<number>,
+  {
+    key: 'offline_alerts_enabled',
+    label: 'Offline push alerts',
+    description: 'Send "Your cloud is offline" to a phone the relay has seen offline for 10 minutes (at most once per outage and per 6 hours).',
+    defaultValue: true,
+    public: false,
+    sensitive: false,
+    consumedBy: 'control backend',
+    parse(value: unknown): boolean {
+      if (typeof value !== 'boolean') throw new ConfigError('must be true or false');
+      return value;
+    },
+  } satisfies ConfigDefinition<boolean>,
 ] as const;
 
 export type ConfigKey = (typeof CONFIG_DEFINITIONS)[number]['key'];

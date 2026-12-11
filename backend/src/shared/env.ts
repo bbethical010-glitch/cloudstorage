@@ -21,6 +21,8 @@ export interface AdminEnv extends SharedEnv {
   ADMIN_SETUP_TOKEN?: string;
   /** Secret, optional. Read-only GitHub token for CI/PR/release data. */
   GITHUB_TOKEN?: string;
+  /** Secret, optional. FCM service account JSON (only the FCM role) for push notifications. */
+  FCM_SERVICE_ACCOUNT?: string;
   /** Secret, optional. Render API key + service ID for deploy history. */
   RENDER_API_KEY?: string;
   RENDER_SERVICE_ID?: string;

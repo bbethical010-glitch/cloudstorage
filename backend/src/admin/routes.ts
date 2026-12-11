@@ -4,6 +4,8 @@ import { audit, rateLimit } from '../shared/store';
 import { probeIsDue, probeRelay } from '../jobs/relayProbe';
 import { actorOf, apiError, readJson, requireSession, requireStepUp, type AdminApp, type AdminContext } from './context';
 import { apiHealth, githubSummary, renderSummary } from './integrations';
+import { parseServiceAccount } from '../shared/fcm';
+import { sendToNode, TEST_MESSAGE } from '../jobs/pushAlerts';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -170,11 +172,15 @@ function credentialsReport(c: AdminContext, apiHealthData: { relayIngestConfigur
       rotateDays: 180,
     },
     {
-      name: 'FCM service account',
-      purpose: 'Push notifications',
-      location: 'Worker secret (planned)',
-      status: 'external',
-      detail: 'Not integrated yet (build step 4).',
+      name: 'FCM_SERVICE_ACCOUNT',
+      purpose: 'Sends push notifications (FCM role only)',
+      location: 'Worker secret (admin)',
+      status: env.FCM_SERVICE_ACCOUNT ? (parseServiceAccount(env.FCM_SERVICE_ACCOUNT) ? 'configured' : 'action') : 'optional_missing',
+      detail: env.FCM_SERVICE_ACCOUNT
+        ? parseServiceAccount(env.FCM_SERVICE_ACCOUNT)
+          ? `Project ${parseServiceAccount(env.FCM_SERVICE_ACCOUNT)!.project_id}.`
+          : 'Set, but not a valid service-account JSON key.'
+        : 'Needed for offline alerts and test notifications. See docs/production/FCM_SETUP.md.',
       rotateDays: 365,
     },
     {
@@ -218,6 +224,12 @@ dataRoutes.get('/overview', async (c) => {
     count(db, "SELECT COUNT(*) AS n FROM admin_meta WHERE key = 'consumed_setup_token'"),
   ]);
   const devicePasskeys = await count(db, "SELECT COUNT(*) AS n FROM admin_credentials WHERE attachment = 'platform'");
+  const [pushTokens, pushSent24h, pushFailed24h] = await Promise.all([
+    count(db, 'SELECT COUNT(*) AS n FROM push_tokens'),
+    count(db, "SELECT COUNT(*) AS n FROM push_log WHERE status = 'sent' AND at >= ?1", now - DAY),
+    count(db, "SELECT COUNT(*) AS n FROM push_log WHERE status != 'sent' AND at >= ?1", now - DAY),
+  ]);
+  const fcmConfigured = Boolean(parseServiceAccount(c.env.FCM_SERVICE_ACCOUNT));
 
   const latest = latestSample(latestRow);
   const relayStatus = !latest ? 'unknown' : !latest.ok ? 'down' : latest.ready === false ? 'degraded' : 'ready';
@@ -236,6 +248,8 @@ dataRoutes.get('/overview', async (c) => {
   if (!c.env.IP_HASH_SALT) attention.push({ severity: 'warning', title: 'IP_HASH_SALT is not set', detail: 'Set it as a Worker secret.', href: '/credentials' });
   if (setupConsumed && c.env.ADMIN_SETUP_TOKEN)
     attention.push({ severity: 'info', title: 'Setup token still present', detail: 'It has been used. Delete the ADMIN_SETUP_TOKEN secret.', href: '/credentials' });
+  if (pushTokens > 0 && !fcmConfigured)
+    attention.push({ severity: 'warning', title: 'Push is not configured', detail: `${pushTokens} phone${pushTokens === 1 ? '' : 's'} can receive notifications, but FCM_SERVICE_ACCOUNT is not set.`, href: '/credentials' });
   if (devicePasskeys === 0)
     attention.push({ severity: 'info', title: 'Add this computer’s fingerprint', detail: 'Sign in with Touch ID or Windows Hello instead of scanning a QR code with your phone.', href: '/security' });
   if (failedLogins >= 5) attention.push({ severity: 'warning', title: `${failedLogins} failed sign-in attempts in 24 h`, detail: 'Review the audit log.', href: '/audit' });
@@ -253,6 +267,7 @@ dataRoutes.get('/overview', async (c) => {
       week: relayStats(samples7d),
     },
     fleet: { total: nodesTotal, active24h, active7d, onlineNow, belowMinVersion: belowMin, minVersion, wired: nodesTotal > 0 },
+    push: { configured: fcmConfigured, tokens: pushTokens, sent24h: pushSent24h, failed24h: pushFailed24h },
     security: { activeSessions: sessions, failedLogins24h: failedLogins, openAbuseReports: openReports, activeBlocks, accessEnforced },
     config: { remoteAccessEnabled: config.remote_access_enabled.value, maintenanceBanner: config.maintenance_banner.value },
     controlApi: { reachable: Boolean(health.data?.ok), error: health.error, configured: health.configured },
@@ -321,10 +336,11 @@ dataRoutes.get('/fleet', async (c) => {
   const [nodes, versions, sdks, makers, daily] = await Promise.all([
     db
       .prepare(
-        `SELECT node_id, first_seen_at, last_seen_at, app_version_name, app_version_code, android_sdk, manufacturer, model,
-                notifications_enabled, relay_online, relay_state_at
-         FROM nodes WHERE (?1 = '' OR node_id LIKE ?2 OR model LIKE ?2 OR manufacturer LIKE ?2)
-         ORDER BY last_seen_at DESC LIMIT 200`,
+        `SELECT n.node_id, n.first_seen_at, n.last_seen_at, n.app_version_name, n.app_version_code, n.android_sdk, n.manufacturer, n.model,
+                n.notifications_enabled, n.relay_online, n.relay_state_at, (t.node_id IS NOT NULL) AS push_enabled
+         FROM nodes n LEFT JOIN push_tokens t ON t.node_id = n.node_id
+         WHERE (?1 = '' OR n.node_id LIKE ?2 OR n.model LIKE ?2 OR n.manufacturer LIKE ?2)
+         ORDER BY n.last_seen_at DESC LIMIT 200`,
       )
       .bind(q, like)
       .all(),
@@ -341,6 +357,26 @@ dataRoutes.get('/fleet', async (c) => {
     distributions: { appVersion: versions.results, androidSdk: sdks.results, manufacturer: makers.results },
     dailyActive: daily.results,
   });
+});
+
+dataRoutes.post('/fleet/:nodeId/test-push', requireStepUp, async (c) => {
+  const nodeId = c.req.param('nodeId').toUpperCase();
+  if (!/^[A-F0-9]{64}$/.test(nodeId)) return apiError(c, 400, 'invalid_node_id');
+  const sa = parseServiceAccount(c.env.FCM_SERVICE_ACCOUNT);
+  if (!sa) return apiError(c, 409, 'fcm_not_configured', 'Set the FCM_SERVICE_ACCOUNT secret on the admin Worker first.');
+  if (!(await rateLimit(c.env.CONTROL_DB, `test-push:${nodeId}`, 3, 10 * 60_000))) return apiError(c, 429, 'rate_limited', 'At most 3 test notifications per phone every 10 minutes.');
+  const result = await sendToNode(c.env.CONTROL_DB, sa, nodeId, 'test', TEST_MESSAGE);
+  await audit(c.env.CONTROL_DB, {
+    actor: actorOf(c),
+    action: 'push.test',
+    target: `${nodeId.slice(0, 12)}…`,
+    detail: result.ok ? 'sent' : result.error,
+    outcome: result.ok ? 'ok' : 'failed',
+    ipHash: c.get('ipHash'),
+  });
+  if (!result.ok && result.error === 'no_token') return apiError(c, 409, 'no_push_token', 'This phone has no push token. Notifications are off or it has not checked in with a push-capable build yet.');
+  if (!result.ok) return apiError(c, 502, 'push_failed', result.unregistered ? 'FCM says the token is no longer valid; it was removed.' : `FCM error: ${result.error}`);
+  return c.json({ ok: true });
 });
 
 dataRoutes.get('/project', async (c) => {

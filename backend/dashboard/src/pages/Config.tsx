@@ -61,6 +61,14 @@ function Row({ item, onSaved }: { item: ConfigItem; onSaved: () => void }) {
         />
       </div>
     );
+  } else if (typeof item.defaultValue === 'boolean') {
+    const on = draft === true;
+    control = (
+      <div className="inline" style={{ justifyContent: 'space-between' }}>
+        <span>{on ? 'On' : 'Off'}</span>
+        <Switch checked={on} disabled={saving} label={item.label} onChange={(v) => void save(v)} />
+      </div>
+    );
   } else if (item.key === 'relay_probe_interval_minutes') {
     control = (
       <select aria-label={item.label} value={String(draft)} disabled={saving} onChange={(e) => void save(Number(e.target.value))}>

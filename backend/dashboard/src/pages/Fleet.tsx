@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useApi } from '../api';
+import { api, ApiError, useApi } from '../api';
 import { ChartFrame, HBars, LineChart } from '../components/charts';
 import { Empty, ErrorNotice, LoadingRows, PageHead, Panel, Status } from '../components/ui';
 import { fmtAgo, fmtDay, fmtInt } from '../format';
@@ -16,12 +16,43 @@ interface NodeRow {
   notifications_enabled: number;
   relay_online: number | null;
   relay_state_at: number | null;
+  push_enabled: number;
 }
 
 interface FleetData {
   nodes: NodeRow[];
   distributions: { appVersion: { label: string; n: number }[]; androidSdk: { label: string; n: number }[]; manufacturer: { label: string; n: number }[] };
   dailyActive: { day: number; n: number }[];
+}
+
+function PushCell({ node }: { node: NodeRow }) {
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | string>('idle');
+  if (!node.push_enabled) return <span className="faint">{node.notifications_enabled ? 'No token yet' : 'Off'}</span>;
+  const send = async () => {
+    setState('sending');
+    try {
+      await api(`/fleet/${node.node_id}/test-push`, { body: {} });
+      setState('sent');
+    } catch (e) {
+      setState(e instanceof ApiError ? e.message : 'Failed');
+    }
+  };
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      <div className="inline">
+        <Status tone="good">On</Status>
+        <button type="button" className="btn small" disabled={state === 'sending'} onClick={() => void send()}>
+          {state === 'sending' ? 'Sending…' : 'Send test'}
+        </button>
+      </div>
+      {state === 'sent' && <span className="sub">Sent. Check the phone.</span>}
+      {state !== 'idle' && state !== 'sending' && state !== 'sent' && (
+        <span className="sub" role="alert">
+          {state}
+        </span>
+      )}
+    </div>
+  );
 }
 
 export function Fleet() {
@@ -93,7 +124,7 @@ export function Fleet() {
                         <th>Device</th>
                         <th>App</th>
                         <th>Relay</th>
-                        <th>Notifications</th>
+                        <th>Push</th>
                         <th className="num">Last check-in</th>
                       </tr>
                     </thead>
@@ -120,7 +151,9 @@ export function Fleet() {
                               <Status tone="neutral">Offline</Status>
                             )}
                           </td>
-                          <td>{n.notifications_enabled ? 'Allowed' : <span className="faint">Off</span>}</td>
+                          <td>
+                            <PushCell node={n} />
+                          </td>
                           <td className="num" title={new Date(n.last_seen_at).toString()}>
                             {fmtAgo(n.last_seen_at)}
                           </td>

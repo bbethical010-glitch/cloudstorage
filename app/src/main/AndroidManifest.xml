@@ -71,6 +71,28 @@
                 android:value="Self-hosted personal file server. While the owner keeps the node switched on, this service runs a local HTTP server over the owner's chosen storage folder and an outbound tunnel so the owner (and people they invite) can reach their own files from a browser. It runs only after the owner turns the node on, shows an ongoing notification with a Stop action, and stops when the owner turns it off." />
         </service>
 
+        <!-- Push notifications from the control backend (FCM). See docs/production/FCM_SETUP.md. -->
+        <service
+            android:name=".PushMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="cloud_status" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@android:drawable/stat_sys_warning" />
+        <!-- No analytics: Firebase is used only for push delivery. -->
+        <meta-data
+            android:name="firebase_analytics_collection_deactivated"
+            android:value="true" />
+        <meta-data
+            android:name="google_analytics_adid_collection_enabled"
+            android:value="false" />
+
         <service
             android:name=".P2PClientService"
             android:enabled="true"

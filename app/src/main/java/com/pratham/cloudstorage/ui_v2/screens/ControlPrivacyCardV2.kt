@@ -51,7 +51,8 @@ fun ControlPrivacyCardV2() {
             Text(
                 text = "Every few hours this phone tells the service operator its node ID, app version, Android version " +
                     "and whether notifications are on, and receives notices such as \"update required\". " +
-                    "File names, contents and passwords are never sent.",
+                    "While notifications are allowed it also sends a push token (via Google Firebase) so you can be told " +
+                    "when your cloud stops. File names, contents and passwords are never sent.",
                 style = EnablitTypographyV2.bodySmall,
                 color = CharcoalMutedV2
             )

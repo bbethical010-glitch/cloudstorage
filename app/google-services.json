@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "936094526057",
-    "project_id": "easy-storage-cloud",
-    "storage_bucket": "easy-storage-cloud.firebasestorage.app"
+    "project_number": "641815971040",
+    "project_id": "enablit-12b9b",
+    "storage_bucket": "enablit-12b9b.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:936094526057:android:bf5945976e651b137e90f8",
+        "mobilesdk_app_id": "1:641815971040:android:53284a57aad9c98f917c85",
         "android_client_info": {
           "package_name": "com.pratham.cloudstorage"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBT6V_9vaIY-gLGItqJvdazVu0HWqQteRM"
+          "current_key": "AIzaSyBhsw26yyoU4Sqmln8VP1hgMFUfCLgSYRo"
         }
       ],
       "services": {

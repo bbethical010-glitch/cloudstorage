@@ -4,6 +4,8 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.android.compose.screenshot")
+    // Reads app/google-services.json (Firebase project for push notifications; see docs/production/FCM_SETUP.md).
+    id("com.google.gms.google-services")
 }
 
 val localProperties = Properties().apply {
@@ -120,6 +122,9 @@ dependencies {
 
     // WorkManager for background sync jobs
     implementation("androidx.work:work-runtime-ktx:2.8.1")
+    // Push notifications only: no Analytics, no Crashlytics.
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-messaging")
 
     // Ktor for embedded web server
     implementation("io.ktor:ktor-server-core:2.2.4")

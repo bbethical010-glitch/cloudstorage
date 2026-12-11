@@ -4,6 +4,7 @@ import type { AdminEnv } from '../shared/env';
 import { clientIp } from '../shared/store';
 import { probeIsDue, probeRelay } from '../jobs/relayProbe';
 import { runHousekeeping } from '../jobs/housekeeping';
+import { runOfflineAlerts } from '../jobs/pushAlerts';
 import { checkAccess } from './access';
 import { authRoutes } from './auth';
 import { apiError, type AdminApp } from './context';
@@ -86,6 +87,7 @@ export default {
     const now = controller.scheduledTime || Date.now();
     const due = await probeIsDue(env.CONTROL_DB, now);
     if (due.due) await probeRelay(env.CONTROL_DB, env.RELAY_BASE_URL, 'cron', fetch, now);
+    ctx.waitUntil(runOfflineAlerts(env.CONTROL_DB, env.FCM_SERVICE_ACCOUNT, fetch, now).then(() => undefined));
     // Hourly retention pass.
     if (new Date(now).getUTCMinutes() < 5) ctx.waitUntil(runHousekeeping(env.CONTROL_DB, now));
   },

@@ -205,6 +205,7 @@ class MainActivity : ComponentActivity() {
         preferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         // Control backend check-in every 6 h (no-op until local owner setup exists).
         ControlPlane.schedule(this)
+        PushNotifications.ensureChannel(this)
         bindService(Intent(this, P2PClientService::class.java), remoteServiceConnection, Context.BIND_AUTO_CREATE)
         consumeIncomingIntent(intent)
 

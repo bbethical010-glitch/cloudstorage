@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -43,7 +44,9 @@ data class CheckinPayload(
     val androidSdk: Int,
     val manufacturer: String? = null,
     val model: String? = null,
-    val notificationsEnabled: Boolean
+    val notificationsEnabled: Boolean,
+    /** FCM token, only while notifications are allowed. Null is omitted from the JSON. */
+    val fcmToken: String? = null
 )
 
 @Suppress("PropertyName")
@@ -164,6 +167,31 @@ object ControlPlane {
         prefs(context).edit().putBoolean("share_device_details", share).apply()
     }
 
+    private val backgroundScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    /** FCM issued a new token: remember it and tell the backend straight away. */
+    fun onNewPushToken(context: Context, token: String) {
+        val app = context.applicationContext
+        prefs(app).edit().putString("fcm_token", token).apply()
+        backgroundScope.launch { checkIn(app, reason = "push_token") }
+    }
+
+    /** Current FCM token, or null if Firebase isn't available (no Play services, no config). */
+    private fun pushToken(context: Context): String? {
+        val fresh = runCatching {
+            com.google.android.gms.tasks.Tasks.await(
+                com.google.firebase.messaging.FirebaseMessaging.getInstance().token,
+                10,
+                TimeUnit.SECONDS
+            )
+        }.getOrNull()
+        if (!fresh.isNullOrBlank()) {
+            prefs(context).edit().putString("fcm_token", fresh).apply()
+            return fresh
+        }
+        return prefs(context).getString("fcm_token", null)
+    }
+
     /** Periodic check-in every 6 hours while online. KEEP so app starts don't reset the schedule. */
     fun schedule(context: Context) {
         val request = PeriodicWorkRequestBuilder<ControlCheckinWorker>(6, TimeUnit.HOURS)
@@ -189,13 +217,15 @@ object ControlPlane {
         if (baseUrl.isBlank()) return@withContext current
 
         val share = shareDeviceDetails(app)
+        val notificationsOn = NotificationManagerCompat.from(app).areNotificationsEnabled()
         val payload = CheckinPayload(
             appVersionName = BuildConfig.VERSION_NAME,
             appVersionCode = BuildConfig.VERSION_CODE,
             androidSdk = Build.VERSION.SDK_INT,
             manufacturer = if (share) Build.MANUFACTURER?.take(40) else null,
             model = if (share) Build.MODEL?.take(60) else null,
-            notificationsEnabled = NotificationManagerCompat.from(app).areNotificationsEnabled()
+            notificationsEnabled = notificationsOn,
+            fcmToken = if (notificationsOn) pushToken(app) else null
         )
         val body = ControlCheckinProtocol.body(payload)
         val timestamp = System.currentTimeMillis()
