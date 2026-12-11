@@ -125,8 +125,10 @@ describe('dashboard data', () => {
         .run();
     await insert(1_000, 0);
     expect((await turnItem()).status).toBe('missing');
+    expect((await call('/api/overview', { session })).json.turn).toEqual({ configured: false, sampledAt: 1_000 });
     await insert(2_000, 1);
     expect((await turnItem()).status).toBe('configured');
+    expect((await call('/api/overview', { session })).json.turn).toEqual({ configured: true, sampledAt: 2_000 });
   });
 
   it('validates blocklist entries and audits them', async () => {

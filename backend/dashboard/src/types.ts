@@ -41,6 +41,8 @@ export interface Overview {
   security: { activeSessions: number; failedLogins24h: number; openAbuseReports: number; activeBlocks: number; accessEnforced: boolean };
   config: { remoteAccessEnabled: boolean; maintenanceBanner: string };
   controlApi: { reachable: boolean; error: string | null; configured: boolean };
+  /** From the relay's own `relay_turn_configured` at the newest probe; null before any probe with metrics. */
+  turn: { configured: boolean | null; sampledAt: number | null };
   attention: { severity: 'critical' | 'warning' | 'info'; title: string; detail: string; href: string }[];
 }
 
