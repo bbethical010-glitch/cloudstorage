@@ -294,6 +294,17 @@ export function Overview() {
               <dd className="num">{fmtInt(o.fleet.belowMinVersion)}</dd>
               <dt>Minimum versionCode</dt>
               <dd className="num">{o.fleet.minVersion || 'off'}</dd>
+              <dt>Push notifications</dt>
+              <dd>
+                {!o.push.configured ? (
+                  <Status tone="neutral">Not configured</Status>
+                ) : (
+                  <span className="num">
+                    {fmtInt(o.push.tokens)} phones · {fmtInt(o.push.sent24h)} sent
+                    {o.push.failed24h ? ` · ${fmtInt(o.push.failed24h)} failed` : ''} · 24 h
+                  </span>
+                )}
+              </dd>
             </dl>
           </Panel>
           <Panel title="Security" flush actions={<Link to="/security" className="btn small">Sessions</Link>}>

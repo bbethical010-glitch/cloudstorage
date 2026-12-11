@@ -13,5 +13,7 @@ export async function runHousekeeping(db: D1Database, now = Date.now()): Promise
     db.prepare('DELETE FROM admin_audit WHERE at < ?1').bind(now - 365 * DAY),
     db.prepare("DELETE FROM abuse_reports WHERE status != 'open' AND resolved_at < ?1").bind(now - 365 * DAY),
     db.prepare('DELETE FROM cache WHERE expires_at < ?1').bind(now - DAY),
+    db.prepare('DELETE FROM push_log WHERE at < ?1').bind(now - 90 * DAY),
+    db.prepare('DELETE FROM push_tokens WHERE node_id NOT IN (SELECT node_id FROM nodes)'),
   ]);
 }

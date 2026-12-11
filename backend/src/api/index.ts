@@ -98,6 +98,17 @@ function intOrNull(value: unknown, min: number, max: number): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max ? value : null;
 }
 
+/** FCM token: stored while notifications are allowed, removed as soon as they're not. */
+const FCM_TOKEN = /^[A-Za-z0-9_:.-]{20,4096}$/;
+function pushTokenStatement(db: D1Database, nodeId: string, body: Record<string, unknown>, now: number): D1PreparedStatement {
+  if (body.notificationsEnabled !== true) return db.prepare('DELETE FROM push_tokens WHERE node_id = ?1').bind(nodeId);
+  const token = typeof body.fcmToken === 'string' && FCM_TOKEN.test(body.fcmToken) ? body.fcmToken : null;
+  if (!token) return db.prepare('SELECT 1 WHERE ?1 IS NOT NULL').bind(nodeId); // no change
+  return db
+    .prepare('INSERT INTO push_tokens (node_id, token, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT(node_id) DO UPDATE SET token = ?2, updated_at = ?3')
+    .bind(nodeId, token, now);
+}
+
 app.post('/v1/node/checkin', async (c) => {
   const text = await readBody(c);
   if (text === null) return err(c, 413, 'too_large');
@@ -135,6 +146,7 @@ app.post('/v1/node/checkin', async (c) => {
       body.notificationsEnabled === true ? 1 : 0,
     ),
     c.env.CONTROL_DB.prepare("INSERT INTO node_events (node_id, at, type) VALUES (?1, ?2, 'checkin')").bind(auth.nodeId, now),
+    pushTokenStatement(c.env.CONTROL_DB, auth.nodeId, body, now),
   ]);
 
   return c.json({ ok: true, blocked: Boolean(blocked), config: await readPublicConfig(c.env.CONTROL_DB), nextCheckinSeconds: 6 * 60 * 60 });

@@ -40,6 +40,11 @@ class ControlCheckinProtocolTest {
         assertEquals("""{"appVersionName":"1.18","appVersionCode":18,"androidSdk":35,"manufacturer":"OnePlus","model":"CPH2661","notificationsEnabled":false}""", body)
     }
 
+    @Test fun pushTokenIsSentLastAndOnlyWhenPresent() {
+        val body = ControlCheckinProtocol.body(CheckinPayload("1.19", 19, 35, notificationsEnabled = true, fcmToken = "tok:APA91b-x")).toString(Charsets.UTF_8)
+        assertEquals("""{"appVersionName":"1.19","appVersionCode":19,"androidSdk":35,"notificationsEnabled":true,"fcmToken":"tok:APA91b-x"}""", body)
+    }
+
     @Test fun canonicalTextMatchesTheBackend() {
         val canonical = ControlCheckinProtocol.canonical(Vector.NODE_ID, Vector.TIMESTAMP, Vector.NONCE, Vector.BODY_SHA256)
         assertEquals(

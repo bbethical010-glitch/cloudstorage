@@ -37,6 +37,7 @@ export interface Overview {
     week: RelayStats;
   };
   fleet: { total: number; active24h: number; active7d: number; onlineNow: number; belowMinVersion: number; minVersion: number; wired: boolean };
+  push: { configured: boolean; tokens: number; sent24h: number; failed24h: number };
   security: { activeSessions: number; failedLogins24h: number; openAbuseReports: number; activeBlocks: number; accessEnforced: boolean };
   config: { remoteAccessEnabled: boolean; maintenanceBanner: string };
   controlApi: { reachable: boolean; error: string | null; configured: boolean };
