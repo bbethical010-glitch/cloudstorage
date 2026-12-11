@@ -208,9 +208,9 @@ describe('offline alerts', () => {
 });
 
 describe('dashboard test notification', () => {
-  it('explains when FCM is not configured and validates the node', async () => {
+  it('explains when the phone has no token and validates the node', async () => {
     const session = await seedSession();
-    expect((await call(`/api/fleet/${'A'.repeat(64)}/test-push`, { body: {}, session })).json.error).toBe('fcm_not_configured');
+    expect((await call(`/api/fleet/${'A'.repeat(64)}/test-push`, { body: {}, session })).json.error).toBe('no_push_token');
     expect((await call('/api/fleet/nope/test-push', { body: {}, session })).status).toBe(400);
   });
 });

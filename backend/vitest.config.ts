@@ -1,5 +1,16 @@
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 import { defineConfig } from 'vitest/config';
+import { generateKeyPairSync } from 'node:crypto';
+
+// Throwaway service account so FCM code paths run; tests never let it reach Google.
+const testKey = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
+const TEST_SERVICE_ACCOUNT = JSON.stringify({
+  type: 'service_account',
+  project_id: 'esc-test-project',
+  client_email: 'fcm@esc-test-project.iam.gserviceaccount.com',
+  private_key: testKey.privateKey,
+  token_uri: 'https://oauth2.googleapis.com/token',
+});
 
 export default defineConfig(async () => {
   const migrations = await readD1Migrations('./migrations');
@@ -17,6 +28,7 @@ export default defineConfig(async () => {
             RP_ID: 'localhost',
             RP_ORIGIN: 'http://localhost:8787',
             API_BASE_URL: '',
+            FCM_SERVICE_ACCOUNT: TEST_SERVICE_ACCOUNT,
           },
         },
       }),

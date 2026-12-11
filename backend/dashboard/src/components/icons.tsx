@@ -173,3 +173,9 @@ export const IconFingerprint = (p: P) => (
     <path d="M13.5 11a11 11 0 0 1-.1 1.6" />
   </Icon>
 );
+export const IconBell = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 11V7.2a4 4 0 0 1 8 0V11l1.2 1.5H2.8Z" />
+    <path d="M6.5 14a1.6 1.6 0 0 0 3 0" />
+  </Icon>
+);

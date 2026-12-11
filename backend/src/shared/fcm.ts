@@ -79,6 +79,10 @@ export interface PushMessage {
   body: string;
   /** Small string map delivered to the app (e.g. kind). */
   data?: Record<string, string>;
+  /** Android channel: 'cloud_status' (alerts) or 'announcements' (operator messages). */
+  channelId?: 'cloud_status' | 'announcements';
+  /** FCM delivery priority. Use 'high' only for time-critical alerts. */
+  priority?: 'normal' | 'high';
 }
 
 export type PushResult =
@@ -105,9 +109,9 @@ export async function sendPush(
       notification: { title: message.title, body: message.body },
       data: message.data ?? {},
       android: {
-        priority: 'HIGH',
-        ttl: '3600s',
-        notification: { channel_id: 'cloud_status', tag: message.data?.kind ?? 'control' },
+        priority: message.priority === 'normal' ? 'NORMAL' : 'HIGH',
+        ttl: message.priority === 'normal' ? '86400s' : '3600s',
+        notification: { channel_id: message.channelId ?? 'cloud_status', tag: message.data?.tag ?? message.data?.kind ?? 'control' },
       },
     },
   };

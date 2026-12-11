@@ -32,25 +32,37 @@ class PushMessagingService : FirebaseMessagingService() {
             applicationContext,
             title = notification.title ?: "Easy Storage Cloud",
             body = notification.body.orEmpty(),
-            tag = kind.ifBlank { "control" }
+            tag = message.data["tag"] ?: kind.ifBlank { "control" },
+            channelId = if (message.data["channel"] == PushNotifications.ANNOUNCEMENTS_ID) PushNotifications.ANNOUNCEMENTS_ID else PushNotifications.CHANNEL_ID
         )
     }
 }
 
 object PushNotifications {
+    /** Urgent: your cloud stopped, service alerts. */
     const val CHANNEL_ID = "cloud_status"
+    /** Operator announcements; people can mute these without losing alerts. */
+    const val ANNOUNCEMENTS_ID = "announcements"
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Cloud status", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Alerts when your cloud stops running, and notices from the service"
-            }
-        )
+        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "Cloud status", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Alerts when your cloud stops running, and urgent service alerts"
+                }
+            )
+        }
+        if (manager.getNotificationChannel(ANNOUNCEMENTS_ID) == null) {
+            manager.createNotificationChannel(
+                NotificationChannel(ANNOUNCEMENTS_ID, "Announcements", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "News and notices from the Easy Storage Cloud team"
+                }
+            )
+        }
     }
 
-    fun show(context: Context, title: String, body: String, tag: String) {
+    fun show(context: Context, title: String, body: String, tag: String, channelId: String = CHANNEL_ID) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
@@ -61,12 +73,12 @@ object PushNotifications {
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val built = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_warning)
+        val built = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(if (channelId == CHANNEL_ID) android.R.drawable.stat_sys_warning else android.R.drawable.ic_dialog_info)
             .setContentTitle(title.take(100))
             .setContentText(body.take(300))
             .setStyle(NotificationCompat.BigTextStyle().bigText(body.take(300)))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(if (channelId == CHANNEL_ID) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(open)
             .build()
