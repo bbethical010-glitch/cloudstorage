@@ -72,6 +72,24 @@ object NodeIdentity {
         )
     }
 
+    /**
+     * Signs a control-backend check-in. Domain-separated from the relay's `agent-auth-v1`
+     * challenge: the canonical text is built here, so this can't be used to sign arbitrary bytes.
+     */
+    fun signControlCheckin(context: Context, timestamp: Long, nonce: String, bodySha256Hex: String): ControlCheckinSignature {
+        val identity = getOrCreate(context)
+        val canonical = ControlCheckinProtocol.canonical(identity.nodeId, timestamp, nonce, bodySha256Hex)
+        val signature = Signature.getInstance("SHA256withECDSA").apply {
+            initSign(identity.privateKey)
+            update(canonical.toByteArray(Charsets.UTF_8))
+        }.sign()
+        return ControlCheckinSignature(
+            nodeId = identity.nodeId,
+            publicKey = identity.publicKey,
+            signature = Base64.getUrlEncoder().withoutPadding().encodeToString(signature)
+        )
+    }
+
     fun deriveNodeId(publicKey: ByteArray): String = MessageDigest.getInstance("SHA-256")
         .digest(publicKey)
         .joinToString("") { "%02X".format(java.util.Locale.US, it) }
@@ -114,6 +132,12 @@ data class AgentChallengeMaterial(
 data class AgentAuthMaterial(
     val type: String = "agent_auth",
     val challengeId: String,
+    val nodeId: String,
+    val publicKey: String,
+    val signature: String
+)
+
+data class ControlCheckinSignature(
     val nodeId: String,
     val publicKey: String,
     val signature: String

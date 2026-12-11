@@ -193,14 +193,17 @@ the relay probe and retention. What only a real browser or a real account can ch
 
 | ID | Test | Pass | Last result |
 |---|---|---|---|
-| P1 | Real passkey, local: run `rm -rf .wrangler/state && npm run db:migrate:local`, then enroll with Touch ID/Windows Hello using the token from `.dev.vars`, sign out, sign in | Enroll and sign-in succeed; a wrong token is refused; the token cannot be reused | Not run |
+| P1 | Real passkey, local: run `rm -rf .wrangler/state && npm run db:migrate:local`, then enroll with Touch ID/Windows Hello using the token from `.dev.vars`, sign out, sign in | Enroll and sign-in succeed; a wrong token is refused; the token cannot be reused | Partial: first passkey enrolled on production 12-11 (audit `auth.setup` ok, token marked used, then deleted); sign-out/sign-in not yet recorded |
 | P2 | Step-up with a real passkey: change a config value after 5 min idle; cancel once, confirm once | Cancel → nothing saved, "Confirmation was cancelled"; confirm → saved and audited | Partial: cancel path passed with a seeded session |
 | P3 | Add a second passkey on another device, remove the first | Both work; removing one ends its sessions; the last cannot be removed | Not run |
-| P4 | Deploy to `workers.dev` per `backend/README.md` with Access enabled | Dashboard loads only after Access; `curl` without the Access cookie gets 403; `/v1/health` on the API is public | Not run |
-| P5 | Cron on Cloudflare | A relay sample appears within 5 min of deploy, then at the configured interval | Not run (local `__scheduled` run probed the live relay: 17 s wake-up) |
+| P4 | Deploy to `workers.dev` per `backend/README.md` with Access enabled | Dashboard loads only after Access; requests without an Access login never reach the Worker; `/v1/health` on the API is public | Passed 12-11: no login and a forged token both redirect to the Access login; API health public; preview URLs 404 |
+| P5 | Cron on Cloudflare | A relay sample appears within 5 min of deploy, then at the configured interval | Partial: first production sample recorded 12-11; interval not yet observed over hours |
 | P6 | Integrations with real tokens: `GITHUB_TOKEN`, `RENDER_API_KEY` + `RENDER_SERVICE_ID` | Delivery page shows workflows, PRs, releases, deploys; a bad token shows a clear error | Not run (repo is private, so the token is required) |
 | P7 | Admin Worker reaches the control API | Credentials shows `RELAY_HMAC_SECRET` status; Overview shows "Control API · Reachable" | Passed locally (both Workers on localhost) |
-| P8 | Phone check-in and relay events end to end (after the app and relay are wired) | Phones page fills; relay online/offline follows the phone | Blocked: wiring not approved yet |
+| P9 | Fingerprint sign-in: sign in once with the phone, then within 5 min add "This computer (fingerprint)"; sign out; sign in with fingerprint | Touch ID / Windows Hello prompt only, no QR code; "Use my phone instead" still works | Not run |
+| P8 | Phone check-in (app 1.18+ with `ControlPlane`): start the node on a set-up phone | Dashboard → Phones shows the node within a minute (app version, Android API; model only if "Also share phone model" is on); a second start within 10 min sends nothing; `CONTROL_CHECKIN … status=200` in View logs | Not run (JVM + backend contract tests pass) |
+| P8b | Relay online/offline events and blocklist (relay → control API) | Phones page shows Online/Offline following the phone; blocking the node on the dashboard makes the console get `node_blocked` (403) within 5 min; a blocked share link gets `share_blocked` (410); pausing remote access gives `remote_access_paused` (503) | Not run: needs `CONTROL_API_HMAC_SECRET` on Render and a relay deploy (relay tests and backend contract pass) |
+| P10 | Remote config on the phone: set a maintenance banner, then minimum version 19, then pause remote access; reopen the app or restart the node after each | Home shows NOTICE, then UPDATE REQUIRED, then REMOTE ACCESS PAUSED; while paused the relay tunnel stops (`RELAY_TUNNEL_PAUSED`) and local access still works; turning it back on resumes the tunnel at the next check-in | Not run |
 
 ## Deferred (not part of the long sessions)
 

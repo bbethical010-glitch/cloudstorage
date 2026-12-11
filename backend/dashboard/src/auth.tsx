@@ -1,11 +1,15 @@
 import { startAuthentication, startRegistration, browserSupportsWebAuthn, WebAuthnError } from '@simplewebauthn/browser';
 import { useEffect, useState } from 'react';
 import { api, ApiError, setStepUpHandler } from './api';
-import { Dialog } from './components/ui';
+import { Dialog, Segmented } from './components/ui';
 import { IconPasskey, IconX } from './components/icons';
+
+export type PasskeyKind = 'device' | 'phone';
+export type SignInMode = 'device' | 'phone' | 'any';
 
 export interface AuthState {
   enrolled: boolean;
+  devicePasskeys: number;
   setupAvailable: boolean;
   setupBlockedReason: string | null;
   rpId: string;
@@ -26,20 +30,20 @@ export function passkeyErrorMessage(e: unknown): string {
 type Options = { challengeId: string; options: Parameters<typeof startAuthentication>[0]['optionsJSON'] };
 type RegOptions = { challengeId: string; options: Parameters<typeof startRegistration>[0]['optionsJSON'] };
 
-export async function signInWithPasskey() {
-  const { challengeId, options } = await api<Options>('/auth/login/options', { body: {} });
+export async function signInWithPasskey(mode: SignInMode = 'any') {
+  const { challengeId, options } = await api<Options>('/auth/login/options', { body: { mode } });
   const response = await startAuthentication({ optionsJSON: options });
   await api('/auth/login/verify', { body: { challengeId, response } });
 }
 
-export async function enrollFirstPasskey(setupToken: string, name: string) {
-  const { challengeId, options } = await api<RegOptions>('/auth/setup/options', { body: { setupToken, name } });
+export async function enrollFirstPasskey(setupToken: string, name: string, kind: PasskeyKind) {
+  const { challengeId, options } = await api<RegOptions>('/auth/setup/options', { body: { setupToken, name, kind } });
   const response = await startRegistration({ optionsJSON: options });
   await api('/auth/setup/verify', { body: { challengeId, setupToken, name, response } });
 }
 
-export async function addPasskey(name: string) {
-  const { challengeId, options } = await api<RegOptions>('/auth/passkeys/options', { body: { name } });
+export async function addPasskey(name: string, kind: PasskeyKind) {
+  const { challengeId, options } = await api<RegOptions>('/auth/passkeys/options', { body: { name, kind } });
   const response = await startRegistration({ optionsJSON: options });
   await api('/auth/passkeys/verify', { body: { challengeId, name, response } });
 }
@@ -111,5 +115,50 @@ export function StepUpDialog() {
         </div>
       </div>
     </Dialog>
+  );
+}
+
+/** Whether this computer has a fingerprint reader / Windows Hello the browser can use for passkeys. */
+export function usePlatformAuthenticator(): boolean | null {
+  const [available, setAvailable] = useState<boolean | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const check = typeof PublicKeyCredential !== 'undefined' ? PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable?.() : undefined;
+    Promise.resolve(check ?? false)
+      .then((v) => !cancelled && setAvailable(Boolean(v)))
+      .catch(() => !cancelled && setAvailable(false));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return available;
+}
+
+export const KIND_LABEL: Record<PasskeyKind, string> = {
+  device: 'This computer (fingerprint)',
+  phone: 'My phone (QR code)',
+};
+
+export function KindPicker({ value, onChange, platformAvailable }: { value: PasskeyKind; onChange: (k: PasskeyKind) => void; platformAvailable: boolean | null }) {
+  return (
+    <div className="field">
+      <span className="label">Save the passkey on</span>
+      <Segmented<PasskeyKind>
+        label="Where to save the passkey"
+        value={value}
+        onChange={onChange}
+        options={[
+          { value: 'device', label: KIND_LABEL.device },
+          { value: 'phone', label: KIND_LABEL.phone },
+        ]}
+      />
+      <span className="hint">
+        {value === 'device'
+          ? platformAvailable === false
+            ? 'This browser reports no fingerprint reader or Windows Hello here; the browser may fall back to another option.'
+            : 'You’ll touch the fingerprint sensor. Sign-ins on this computer then skip the phone and QR code.'
+          : 'Your browser shows a QR code; scan it with your phone. Bluetooth must be on for both.'}
+      </span>
+    </div>
   );
 }

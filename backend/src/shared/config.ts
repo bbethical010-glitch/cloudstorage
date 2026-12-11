@@ -36,7 +36,7 @@ export const CONFIG_DEFINITIONS = [
     defaultValue: 0,
     public: true,
     sensitive: true,
-    consumedBy: null,
+    consumedBy: 'Android app',
     parse: int(0, 2_000_000_000),
   } satisfies ConfigDefinition<number>,
   {
@@ -46,7 +46,7 @@ export const CONFIG_DEFINITIONS = [
     defaultValue: true,
     public: true,
     sensitive: true,
-    consumedBy: null,
+    consumedBy: 'Android app',
     parse(value: unknown): boolean {
       if (typeof value !== 'boolean') throw new ConfigError('must be true or false');
       return value;
@@ -59,7 +59,7 @@ export const CONFIG_DEFINITIONS = [
     defaultValue: '',
     public: true,
     sensitive: false,
-    consumedBy: null,
+    consumedBy: 'Android app',
     parse(value: unknown): string {
       if (typeof value !== 'string') throw new ConfigError('must be text');
       const trimmed = value.trim();

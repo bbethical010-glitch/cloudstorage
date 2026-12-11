@@ -105,7 +105,7 @@ function Row({ item, onSaved }: { item: ConfigItem; onSaved: () => void }) {
         <div className="meta">
           {item.sensitive && <span className="tag">Needs passkey confirmation</span>}
           {item.public ? <span className="tag">Sent to clients</span> : <span className="tag">Backend only</span>}
-          {item.public && !item.consumedBy && <span className="tag">Not read by the app yet</span>}
+          {item.public && (item.consumedBy ? <span className="tag">Read by {item.consumedBy}</span> : <span className="tag">Not read by the app yet</span>)}
           <span className="faint" style={{ fontSize: 12 }}>
             {item.updatedAt ? `Changed ${fmtAgo(item.updatedAt)} by ${item.updatedBy}` : 'Default value'}
           </span>

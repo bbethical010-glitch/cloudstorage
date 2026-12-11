@@ -229,3 +229,52 @@ describe('passkey management', () => {
     expect((await call('/api/overview', { session })).status).toBe(401);
   });
 });
+
+describe('fingerprint sign-in (passkey on this computer)', () => {
+  it('asks the browser for a platform passkey when "this device" is chosen', async () => {
+    const opts = await call('/api/auth/setup/options', { body: { setupToken: SETUP_TOKEN, name: 'MacBook', kind: 'device' } });
+    expect(opts.json.options.authenticatorSelection.authenticatorAttachment).toBe('platform');
+    expect(opts.json.options.hints).toEqual(['client-device']);
+    const phone = await call('/api/auth/setup/options', { body: { setupToken: SETUP_TOKEN, name: 'Pixel', kind: 'phone' } });
+    expect(phone.json.options.hints).toEqual(['hybrid']);
+  });
+
+  it('offers fingerprint sign-in only for passkeys saved on a computer', async () => {
+    const { auth } = await enroll('MacBook', 'platform');
+    expect((await call('/api/auth/state')).json.devicePasskeys).toBe(1);
+    const opts = await call('/api/auth/login/options', { body: { mode: 'device' } });
+    expect(opts.status).toBe(200);
+    expect(opts.json.options.hints).toEqual(['client-device']);
+    expect(opts.json.options.allowCredentials).toEqual([{ id: auth.id, type: 'public-key', transports: ['internal'] }]);
+    const res = await call('/api/auth/login/verify', { body: { challengeId: opts.json.challengeId, response: await auth.assert(opts.json.options) } });
+    expect(res.status).toBe(200);
+  });
+
+  it('explains when only a phone passkey exists', async () => {
+    await enroll('Pixel', 'cross-platform');
+    expect((await call('/api/auth/state')).json.devicePasskeys).toBe(0);
+    const opts = await call('/api/auth/login/options', { body: { mode: 'device' } });
+    expect(opts.status).toBe(409);
+    expect(opts.json.error).toBe('no_device_passkey');
+    // Phone sign-in still works.
+    expect((await call('/api/auth/login/options', { body: { mode: 'phone' } })).json.options.hints).toEqual(['hybrid']);
+  });
+
+  it('lets a phone-only owner add the laptop right after signing in, without a second phone prompt', async () => {
+    const { auth, session } = await enroll('Pixel', 'cross-platform');
+    // Sign-in counts as a fresh confirmation, so adding a passkey needs no extra QR scan.
+    const loginOpts = await call('/api/auth/login/options', { body: {} });
+    const fresh = sessionFrom((await call('/api/auth/login/verify', { body: { challengeId: loginOpts.json.challengeId, response: await auth.assert(loginOpts.json.options) } })).res)!;
+    const laptop = await SoftAuthenticator.create();
+    const opts = await call('/api/auth/passkeys/options', { body: { name: 'MacBook', kind: 'device' }, session: fresh });
+    expect(opts.status).toBe(200);
+    expect(opts.json.options.authenticatorSelection.authenticatorAttachment).toBe('platform');
+    const added = await call('/api/auth/passkeys/verify', { body: { challengeId: opts.json.challengeId, name: 'MacBook', response: await laptop.register(opts.json.options) }, session: fresh });
+    expect(added.status).toBe(200);
+    const list = await call('/api/auth/passkeys', { session });
+    expect(list.json.passkeys.map((p: { name: string; attachment: string }) => [p.name, p.attachment])).toEqual([
+      ['Pixel', 'cross-platform'],
+      ['MacBook', 'platform'],
+    ]);
+  });
+});

@@ -88,6 +88,20 @@
 
 - **Status:** DEFERRED_TESTS; not run.
 
+## 2026-12-11 — DEFERRED_TESTS: relay ↔ control backend link
+
+- **Change:** the relay (`ControlPlaneLink.kt`) reports node online/offline to `POST /v1/relay/events` (batched every 10 s, bounded queue, retried with backoff) and polls `GET /v1/relay/blocklist` every 5 min, both HMAC-signed with `CONTROL_API_HMAC_SECRET`. Before proxying, blocked nodes get 403 `node_blocked`, blocked share links 410 `share_blocked`, and a remote-access pause 503 `remote_access_paused`; browser signaling to a blocked node is refused. Agents stay connected (no reconnect loops). Fails open: unset config, backend errors or a blocklist older than 30 min block nothing.
+- **Evidence so far:** relay suite 74/74 including `ControlPlaneLinkTest` (7) and `ControlPlaneRelayIntegrationTest` (2); openssl-computed HMAC vectors verified by both the relay test and `backend/test/android-contract.test.ts`.
+- **Not run:** live link; it needs the secret in the Render dashboard and a relay deploy. Test P8b in `FINAL_TEST_PLAN.md`.
+- **Status:** DEFERRED_TESTS.
+
+## 2026-12-11 — DEFERRED_TESTS: control backend check-in from the app
+
+- **Change:** the app checks in with the Cloudflare control API (`ControlPlane.kt`): signed with the existing node key through the domain-separated `NodeIdentity.signControlCheckin` (`control-checkin-v1`), every 6 h via WorkManager (KEEP) and on node start (at most once per 10 min), only after local owner setup. Remote config drives a Home notice card and the relay kill switch (pause only on a confirmed `remote_access_enabled: false`; a pause lapses after 24 h without confirmation; errors never pause).
+- **Evidence so far:** JVM tests `ControlCheckinProtocolTest` (6) and `ControlPolicyTest` (7) pass; a fixed openssl P-256 vector is verified by both the Kotlin test and `backend/test/android-contract.test.ts`, so the canonical text, body hash and DER signature agree byte for byte.
+- **Not run:** a real check-in from a phone; `adb devices -l` returned no device on 12-11. Tests P8 and P10 in `FINAL_TEST_PLAN.md`.
+- **Status:** DEFERRED_TESTS.
+
 ## 2026-11-03 — live tester feedback repair retest remains open
 
 - Consolidated execution instructions for the next ADB-capable agent are in [`ADB_DEVICE_EXECUTION_RUNBOOK.md`](ADB_DEVICE_EXECUTION_RUNBOOK.md). It binds the current artifact hashes to direct instrumentation commands, critical repair scenarios, the PR-01–PR-72 matrix, evidence rules and cleanup.

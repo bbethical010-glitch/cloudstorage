@@ -41,7 +41,7 @@ function SystemStrip({ o }: { o: OverviewData }) {
             <div className="hop-value num">
               {fmtInt(latest?.connectedNodes)} <span className="muted" style={{ fontWeight: 400 }}>on relay</span>
             </div>
-            <div className="hop-detail">Phone check-in not wired yet</div>
+            <div className="hop-detail">No phone has checked in yet</div>
           </>
         )}
       </div>

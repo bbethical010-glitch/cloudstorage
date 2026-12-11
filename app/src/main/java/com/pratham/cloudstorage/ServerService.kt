@@ -67,6 +67,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.newSingleThreadContext
 import io.ktor.server.plugins.contentnegotiation.*
 import io.ktor.server.plugins.statuspages.StatusPages
@@ -161,6 +164,10 @@ class ServerService : Service() {
     private val serverLifecycleLock = Any()
     @Volatile private var server: ApplicationEngine? = null
     private var relayTunnelClient: RelayTunnelClient? = null
+    /** Owns the per-tunnel loops (heartbeat, peer forwarding) so stopping a tunnel stops them too. */
+    private var relayTunnelJob: kotlinx.coroutines.Job? = null
+    /** Last requested tunnel config, kept so the operator's remote-access switch can resume it. */
+    @Volatile private var relayTunnelParams: Triple<String, String, Uri>? = null
     private val wakeLockController by lazy {
         NodeWakeLockController(this, tunnelStatusFlow, serviceRunning = { isServiceRunning })
     }
@@ -472,6 +479,19 @@ class ServerService : Service() {
         startKtorServer(rootUri, ownerGeneration) {
             DebugEventLogger.log("START_RELAY_TUNNEL")
             startRelayTunnel(relayBaseUrl, shareCode, rootUri)
+        }
+
+        // Control backend: check in when the node starts, then follow the operator's
+        // remote-access switch (pause/resume the relay tunnel only; local access is unaffected).
+        scope.launch {
+            ControlPlane.checkIn(this@ServerService, reason = "node_start", minIntervalMs = ControlPolicy.MIN_START_INTERVAL_MS)
+        }
+        scope.launch {
+            ControlPlane.stateFlow(this@ServerService)
+                .map { state -> state?.let { ControlPolicy.remoteAccessAllowed(it, System.currentTimeMillis()) } ?: true }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { allowed -> applyRemoteAccessSwitch(allowed) }
         }
 
         // Broadcast activity events to all connected browsers for real-time updates
@@ -2842,6 +2862,9 @@ class ServerService : Service() {
         relayStatusRevision.incrementAndGet()
         relayTunnelClient?.stop()
         relayTunnelClient = null
+        relayTunnelJob?.cancel()
+        relayTunnelJob = null
+        relayTunnelParams = null
         tunnelStatusFlow.value = TunnelStatus.Offline
         relayPingMsFlow.value = null
         stoppedServer?.stop(1000, 2000)
@@ -2864,9 +2887,38 @@ class ServerService : Service() {
         handleForegroundServiceTimeout(startId, fgsType)
     }
 
+    private fun applyRemoteAccessSwitch(allowed: Boolean) {
+        if (!isServiceRunning) return
+        if (allowed) {
+            val params = relayTunnelParams ?: return
+            if (relayTunnelClient == null) {
+                DebugEventLogger.log("RELAY_TUNNEL_RESUMED operator_kill_switch")
+                startRelayTunnel(params.first, params.second, params.third)
+            }
+        } else {
+            val client = relayTunnelClient ?: return
+            DebugEventLogger.log("RELAY_TUNNEL_PAUSED operator_kill_switch")
+            relayStatusRevision.incrementAndGet()
+            client.stop()
+            relayTunnelClient = null
+            relayTunnelJob?.cancel()
+            relayTunnelJob = null
+            tunnelStatusFlow.value = TunnelStatus.Offline
+            relayPingMsFlow.value = null
+            updateNodeNotification()
+        }
+    }
+
     private fun startRelayTunnel(relayBaseUrl: String, shareCode: String, rootUri: Uri) {
         if (relayBaseUrl.isBlank() || shareCode.isBlank()) {
             DebugEventLogger.log("RELAY_TUNNEL_SKIPPED configuration_missing")
+            tunnelStatusFlow.value = TunnelStatus.Offline
+            return
+        }
+        relayTunnelParams = Triple(relayBaseUrl, shareCode, rootUri)
+        // Operator kill switch from the control backend. Fails open: only a confirmed pause stops it.
+        if (!ControlPlane.remoteAccessAllowed(this)) {
+            DebugEventLogger.log("RELAY_TUNNEL_PAUSED operator_kill_switch")
             tunnelStatusFlow.value = TunnelStatus.Offline
             return
         }
@@ -2880,6 +2932,10 @@ class ServerService : Service() {
 
         val revision = relayStatusRevision.incrementAndGet()
         current?.stop()
+        relayTunnelJob?.cancel()
+        val tunnelJob = SupervisorJob(scope.coroutineContext[kotlinx.coroutines.Job])
+        relayTunnelJob = tunnelJob
+        val tunnelScope = CoroutineScope(scope.coroutineContext + tunnelJob)
         relayTunnelClient = RelayTunnelClient(
             context = this,
             relayBaseUrl = relayBaseUrl,
@@ -2896,7 +2952,7 @@ class ServerService : Service() {
             client.start()
 
             // Periodic heartbeat stats sender to relay (every 15s)
-            scope.launch {
+            tunnelScope.launch {
                 while (isActive) {
                     try {
                         kotlinx.coroutines.delay(15_000)
@@ -2922,7 +2978,7 @@ class ServerService : Service() {
             }
 
             // Observe peer lifecycle — re-attach whenever the relay (re)connects
-            scope.launch {
+            tunnelScope.launch {
                 tunnelStatusFlow.collectLatest { status ->
                     if (status == TunnelStatus.Connected) {
                         // Brief delay for relay to create PeerManager after connection

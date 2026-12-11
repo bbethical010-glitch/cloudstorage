@@ -32,3 +32,10 @@ services:
         sync: false
       - key: METERED_API_KEY
         sync: false
+      # Control backend (backend/): node online/offline events and the operator blocklist.
+      # The secret must equal RELAY_HMAC_SECRET on the easy-storage-control-api Worker.
+      # Until it is set in the Render dashboard the relay runs without the link.
+      - key: CONTROL_API_BASE_URL
+        value: https://easy-storage-control-api.pratham07work.workers.dev
+      - key: CONTROL_API_HMAC_SECRET
+        sync: false

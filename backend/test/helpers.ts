@@ -51,7 +51,7 @@ export class SoftAuthenticator {
     return bytesToBase64Url(this.credentialId);
   }
 
-  async register(options: { challenge: string }, origin = ORIGIN, rpId = RP_ID) {
+  async register(options: { challenge: string }, origin = ORIGIN, rpId = RP_ID, attachment: 'platform' | 'cross-platform' = 'platform') {
     const jwk = (await crypto.subtle.exportKey('jwk', this.keys.publicKey)) as JsonWebKey;
     const b64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0));
     const cose = isoCBOR.encode(
@@ -78,7 +78,7 @@ export class SoftAuthenticator {
       rawId: this.id,
       type: 'public-key',
       clientExtensionResults: {},
-      authenticatorAttachment: 'platform',
+      authenticatorAttachment: attachment,
       response: {
         clientDataJSON: bytesToBase64Url(clientDataJSON),
         attestationObject: bytesToBase64Url(attestationObject),
@@ -133,12 +133,12 @@ export async function call(path: string, init: { method?: string; body?: unknown
 }
 
 /** Enrolls a passkey through the real setup flow and returns its authenticator and session. */
-export async function enroll(name = 'Laptop'): Promise<{ auth: SoftAuthenticator; session: string }> {
+export async function enroll(name = 'Laptop', attachment: 'platform' | 'cross-platform' = 'platform'): Promise<{ auth: SoftAuthenticator; session: string }> {
   const auth = await SoftAuthenticator.create();
   const opts = await call('/api/auth/setup/options', { body: { setupToken: SETUP_TOKEN, name } });
   if (opts.status !== 200) throw new Error(`setup options ${opts.status} ${JSON.stringify(opts.json)}`);
   const verify = await call('/api/auth/setup/verify', {
-    body: { challengeId: opts.json.challengeId, setupToken: SETUP_TOKEN, name, response: await auth.register(opts.json.options) },
+    body: { challengeId: opts.json.challengeId, setupToken: SETUP_TOKEN, name, response: await auth.register(opts.json.options, ORIGIN, RP_ID, attachment) },
   });
   if (verify.status !== 200) throw new Error(`setup verify ${verify.status} ${JSON.stringify(verify.json)}`);
   return { auth, session: sessionFrom(verify.res)! };

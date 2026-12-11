@@ -2,6 +2,8 @@ import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { counterDelta, parseMetrics, probeIsDue, probeRelay } from '../src/jobs/relayProbe';
 import { runHousekeeping } from '../src/jobs/housekeeping';
+import { apiHealth } from '../src/admin/integrations';
+import type { AdminEnv } from '../src/shared/env';
 import { resetAccessKeyCache, verifyAccessJwt } from '../src/admin/access';
 import { bytesToBase64Url } from '../src/shared/crypto';
 import { call, seedSession } from './helpers';
@@ -154,5 +156,20 @@ describe('Cloudflare Access token check', () => {
     const forged = (await makeIssuer()).sign;
     resetAccessKeyCache();
     await expect(verifyAccessJwt(await forged(base()), opts)).rejects.toThrow();
+  });
+});
+
+describe('control API health', () => {
+  it('uses the service binding instead of the public workers.dev URL', async () => {
+    const seen: string[] = [];
+    const binding = {
+      fetch: async (input: RequestInfo | URL) => {
+        seen.push(String(input));
+        return Response.json({ ok: true, relayIngestConfigured: true, ipSaltConfigured: true, version: null });
+      },
+    } as unknown as Fetcher;
+    const result = await apiHealth({ CONTROL_DB: env.CONTROL_DB, CONTROL_API: binding, API_BASE_URL: 'https://unreachable.invalid' } as unknown as AdminEnv);
+    expect(result.data?.relayIngestConfigured).toBe(true);
+    expect(seen).toEqual(['https://control-api.internal/v1/health']);
   });
 });
