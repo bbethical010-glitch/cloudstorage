@@ -94,7 +94,8 @@
   - App: `firebase-messaging` (BoM 33.7.0, no Analytics) and a `PushMessagingService` (manifest). The check-in carries `fcmToken` only while notifications are allowed. There's a new "Cloud status" channel.
   - Backend: migration `0003_push.sql`. The API Worker stores or removes tokens. The admin Worker sends FCM HTTP v1 messages through a Web Crypto RS256 OAuth flow (`FCM_SERVICE_ACCOUNT`, FCM role only). The offline alert cron fires 10 min after the relay reports a node offline, at most once per outage and per 6 h, and can be switched off in Remote config. Dashboard: Phones has a Push column and Send test (step-up, audited).
 - **Evidence so far:** 68 backend tests (JWT verified against the public key, token caching, retry, UNREGISTERED cleanup, alert timing and caps, token storage on check-in). App unit tests, including the payload with `fcmToken`. Migration applied and both Workers deployed on 12-11.
-- **Not run:** anything on a device. The owner is creating a new Firebase project; the tracked `app/google-services.json` is still the old one and must be replaced before P11. Tests P11–P13 in `FINAL_TEST_PLAN.md`.
+- **Update 12-11:** the owner created Firebase project `enablit-12b9b` and set `FCM_SERVICE_ACCOUNT` on the admin Worker. `app/google-services.json` was replaced, and the debug APK builds against sender `641815971040`.
+- **Not run:** anything on a device (no phone connected). Tests P11–P13 in `FINAL_TEST_PLAN.md`.
 - **Status:** DEFERRED_TESTS.
 
 ## 2026-12-11 — DEFERRED_TESTS: relay ↔ control backend link
