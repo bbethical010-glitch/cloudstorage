@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ComponentType } from 'react';
 import { api, setUnauthorizedHandler, useApi } from './api';
 import { StepUpDialog, type AuthState } from './auth';
 import {
+  IconBell,
   IconBranch,
   IconFlag,
   IconKey,
@@ -26,6 +27,7 @@ import { Abuse } from './pages/Abuse';
 import { Credentials } from './pages/Credentials';
 import { Security } from './pages/Security';
 import { Audit } from './pages/Audit';
+import { Notifications } from './pages/Notifications';
 import { Skeleton } from './components/ui';
 
 interface Route {
@@ -41,6 +43,7 @@ const ROUTES: Route[] = [
   { path: '/relay', label: 'Relay', icon: IconRelay, page: Relay, group: 'Monitor' },
   { path: '/fleet', label: 'Phones', icon: IconPhone, page: Fleet, group: 'Monitor' },
   { path: '/project', label: 'Delivery', icon: IconBranch, page: Project, group: 'Monitor' },
+  { path: '/notifications', label: 'Notifications', icon: IconBell, page: Notifications, group: 'Operate' },
   { path: '/config', label: 'Remote config', icon: IconSliders, page: Config, group: 'Operate' },
   { path: '/abuse', label: 'Abuse & blocks', icon: IconFlag, page: Abuse, group: 'Operate' },
   { path: '/credentials', label: 'Credentials', icon: IconKey, page: Credentials, group: 'Protect' },

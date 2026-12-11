@@ -9,6 +9,7 @@ import { checkAccess } from './access';
 import { authRoutes } from './auth';
 import { apiError, type AdminApp } from './context';
 import { dataRoutes } from './routes';
+import { notificationRoutes, runCampaigns } from './notifications';
 import { loadSession, readSessionToken } from './session';
 
 export const SECURITY_HEADERS: Record<string, string> = {
@@ -65,6 +66,7 @@ app.use('/api/*', async (c, next) => {
 });
 
 app.route('/api/auth', authRoutes);
+app.route('/api', notificationRoutes);
 app.route('/api', dataRoutes);
 app.all('/api/*', (c) => apiError(c, 404, 'not_found'));
 
@@ -87,7 +89,9 @@ export default {
     const now = controller.scheduledTime || Date.now();
     const due = await probeIsDue(env.CONTROL_DB, now);
     if (due.due) await probeRelay(env.CONTROL_DB, env.RELAY_BASE_URL, 'cron', fetch, now);
-    ctx.waitUntil(runOfflineAlerts(env.CONTROL_DB, env.FCM_SERVICE_ACCOUNT, fetch, now).then(() => undefined));
+    ctx.waitUntil(
+      runOfflineAlerts(env.CONTROL_DB, env.FCM_SERVICE_ACCOUNT, fetch, now).then(() => runCampaigns(env.CONTROL_DB, env.FCM_SERVICE_ACCOUNT, fetch, now)),
+    );
     // Hourly retention pass.
     if (new Date(now).getUTCMinutes() < 5) ctx.waitUntil(runHousekeeping(env.CONTROL_DB, now));
   },
