@@ -5,6 +5,7 @@ import { clientIp } from '../shared/store';
 import { probeIsDue, probeRelay } from '../jobs/relayProbe';
 import { runHousekeeping } from '../jobs/housekeeping';
 import { runOfflineAlerts } from '../jobs/pushAlerts';
+import { parseServiceAccount, serviceAccountProblem } from '../shared/fcm';
 import { checkAccess } from './access';
 import { authRoutes } from './auth';
 import { apiError, type AdminApp } from './context';
@@ -87,6 +88,9 @@ export default {
   fetch: app.fetch,
   async scheduled(controller: ScheduledController, env: AdminEnv, ctx: ExecutionContext) {
     const now = controller.scheduledTime || Date.now();
+    // Operational status of the push key in Workers Logs (never the key itself).
+    const fcmProblem = serviceAccountProblem(env.FCM_SERVICE_ACCOUNT);
+    console.log(fcmProblem ? `FCM_KEY_STATUS problem: ${fcmProblem.split('.')[0]}` : `FCM_KEY_STATUS ok project=${parseServiceAccount(env.FCM_SERVICE_ACCOUNT)!.project_id}`);
     const due = await probeIsDue(env.CONTROL_DB, now);
     if (due.due) await probeRelay(env.CONTROL_DB, env.RELAY_BASE_URL, 'cron', fetch, now);
     ctx.waitUntil(

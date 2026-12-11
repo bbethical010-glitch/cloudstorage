@@ -82,7 +82,7 @@ function Shell({ auth, refreshAuth }: { auth: AuthState; refreshAuth: () => void
   const Page = route.page;
 
   useEffect(() => {
-    document.title = `${route.label} · Easy Storage Cloud control`;
+    document.title = `${route.label} · Enablit control`;
   }, [route.label]);
 
   const signOut = async () => {
@@ -102,7 +102,7 @@ function Shell({ auth, refreshAuth }: { auth: AuthState; refreshAuth: () => void
         <div className="brand">
           <img className="brand-mark" src="/favicon.svg" alt="" />
           <div>
-            <div className="brand-name">Easy Storage Cloud</div>
+            <div className="brand-name">Enablit</div>
             <div className="brand-sub">Control · {auth.rpId === 'localhost' ? 'local' : auth.rpId.split('.')[0]}</div>
           </div>
         </div>

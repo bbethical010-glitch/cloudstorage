@@ -94,7 +94,7 @@ internal object DiagnosticReport {
         generatedAt: Instant = Instant.now(),
         crashes: List<String> = emptyList()
     ): String = buildString {
-        appendLine("Easy Storage Cloud — diagnostics v1")
+        appendLine("Enablit — diagnostics v1")
         appendLine("Generated (UTC): $generatedAt")
         appendLine("Current app process only; latest 200 events, at most 96 KiB of event text.")
         appendLine("Curated startup/network/service events; not a full Android system log.")

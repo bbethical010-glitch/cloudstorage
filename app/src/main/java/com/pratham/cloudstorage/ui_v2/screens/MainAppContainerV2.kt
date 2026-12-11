@@ -89,6 +89,7 @@ fun MainAppContainerV2(
     var currentTab by remember { mutableStateOf(AppTabV2.Host) }
     var showQrScannerModal by remember { mutableStateOf(false) }
     var showUsers by remember { mutableStateOf(false) }
+    var showLogs by remember { mutableStateOf(false) }
     var pendingRemoteNodeId by remember { mutableStateOf<String?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -119,6 +120,7 @@ fun MainAppContainerV2(
                     .padding(paddingValues)
                 ) {
                     when {
+                        currentTab == AppTabV2.Settings && showLogs -> com.pratham.cloudstorage.DiagnosticsScreen(onBack = { showLogs = false })
                         currentTab == AppTabV2.Settings && showUsers -> UsersScreenV2(profileManager,
                             consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode), onBack = { showUsers = false })
                         currentTab == AppTabV2.Host && uiState.dashboardLoading ->
@@ -203,7 +205,8 @@ fun MainAppContainerV2(
                             onOpenBatterySettings = onOpenBatterySettings,
                             onOpenNotificationSettings = onOpenNotificationSettings,
                             onManageUsers = { showUsers = true },
-                            onReplayTutorial = { showTutorial = true }
+                            onReplayTutorial = { showTutorial = true },
+                            onViewLogs = { showLogs = true }
                         )
                     }
                 }

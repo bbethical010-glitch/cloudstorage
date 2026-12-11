@@ -76,7 +76,7 @@ fun HomeScreen(
         ) {
             Column {
                 Text(
-                    text = "Easy Storage Cloud",
+                    text = "Enablit",
                     style = MaterialTheme.typography.headlineLarge,
                     color = Ink
                 )

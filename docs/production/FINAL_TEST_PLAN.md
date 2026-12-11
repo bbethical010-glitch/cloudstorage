@@ -42,28 +42,28 @@ Status key: **Not run**, **Passed (older build)**, **Failed → fixed (re-run)**
 | A1 | Fresh install, first launch, owner setup | Username and Password start empty; folder picker works; node starts only after setup | Passed (older build): DEV-A instrumented, 12-10 |
 | A2 | Console login on a fresh browser profile | Fields empty, `autocomplete=username/current-password` | Passed (older build): 12-10 |
 | A3 | Remote signup is impossible before local setup (S03-D01) | Browser cannot create an owner; only the phone can | Not run |
-| A4 | Notification permission denied, then granted (S20-D02) | No crash; node notification appears once granted; clear guidance while denied | Not run |
-| A5 | Launcher icon, app name, 16 KB page-size library load on Android 15/16 (S20-D01) | Icon correct; WebRTC and other native libraries load | Not run |
-| A6 | Cloud backup / device transfer exclusion (S20-D03) | `NodeAuthSettings.xml` and `cloud_storage_app.xml` are not restored to a new device | Not run |
-| A7 | Upgrade install over an older version | Owner, folder grant and identity kept; node starts | Passed (older build): `install -r` several times 12-10 |
-| A8 | Diagnostics report shows crashes: force a crash (or use a phone with a recent crash), open Settings → Diagnostics, copy the report | "Crashes and recent app exits" lists the uncaught crash record and Android exit reasons (e.g. CRASH_NATIVE, ANR); no messages, tokens or paths | Not run (new) |
+| A4 | Notification permission denied, then granted (S20-D02) | No crash; node notification appears once granted; clear guidance while denied | Passed 12-11: DEV-B, start refused with guidance, no crash |
+| A5 | Launcher icon, app name, 16 KB page-size library load on Android 15/16 (S20-D01) | Icon correct; WebRTC and other native libraries load | Partial 12-11: DEV-B library 16 KiB-aligned, uncompressed; 4 KiB-page device, so no 16 KiB load shown |
+| A6 | Cloud backup / device transfer exclusion (S20-D03) | `NodeAuthSettings.xml` and `cloud_storage_app.xml` are not restored to a new device | Partial 12-11: DEV-B `bmgr` refuses backup; device transfer not tested |
+| A7 | Upgrade install over an older version | Owner, folder grant and identity kept; node starts | Passed 12-11: DEV-B `install -r` over 12-07 build |
+| A8 | Diagnostics report shows crashes: force a crash (or use a phone with a recent crash), open Settings → Diagnostics, copy the report | "Crashes and recent app exits" lists the uncaught crash record and Android exit reasons (e.g. CRASH_NATIVE, ANR); no messages, tokens or paths | Failed 12-11 (D7) → fixed: Settings → View logs (re-run) |
 
 ## B. Node lifecycle and background
 
 | ID | Test | Pass | Last result |
 |---|---|---|---|
-| B1 | specialUse foreground service (P1) | `dumpsys` shows `ServerService` foreground `types=0x40000000` | Passed (older build): DEV-A, DEV-B |
-| B2 | No 6-hour dataSync stop (P2): `device_config put activity_manager data_sync_fgs_timeout_duration 60000`, 2 min background, then delete it | Heartbeats continue, no `SERVICE_TIMEOUT` | Passed (older build): DEV-A, DEV-B |
+| B1 | specialUse foreground service (P1) | `dumpsys` shows `ServerService` foreground `types=0x40000000` | Passed 12-11: DEV-B (final-candidate build) |
+| B2 | No 6-hour dataSync stop (P2): `device_config put activity_manager data_sync_fgs_timeout_duration 60000`, 2 min background, then delete it | Heartbeats continue, no `SERVICE_TIMEOUT` | Passed 12-11: DEV-B, 25 heartbeats |
 | B3 | Screen-off 7 MiB upload while charging (P3) | Hash matches, 0 `RELAY_TRANSPORT_RESET` | Passed (older build): DEV-A |
 | B4 | Screen-off upload unplugged (P4); use wireless adb or the app's View logs | Upload passes; at worst a short reconnect | Not run |
 | B5 | Battery card (P8) | Shown while not "Unrestricted"; gone once set | Passed (older build): DEV-A, DEV-B |
-| B6 | Auto launch card | Shown on OEM phones after the battery exemption; Open settings works; "It's on" hides it for good | Passed (older build): DEV-A |
+| B6 | Auto launch card | Shown on OEM phones after the battery exemption; Open settings works; "It's on" hides it for good | Passed 12-11: DEV-B vivo copy; Open settings works |
 | B7 | Real reboot recovery (P10), Auto launch on | Node restarts without `ForegroundServiceStartNotAllowedException`; ONLINE only after the tunnel connects | Passed (older build): DEV-A (~2 min after boot) |
 | B8 | Real reboot, Auto launch off | Node stays offline; Home shows "DEVICE OFFLINE • TAP TO START"; Auto launch card explains why | Passed (older build): DEV-A (offline, truthful) |
-| B9 | Refused foreground start (P11): revoke notifications or start from background | Node shows ERROR; no crash; `FOREGROUND_START` in View logs | Not run |
+| B9 | Refused foreground start (P11): revoke notifications or start from background | Node shows ERROR; no crash; `FOREGROUND_START` in View logs | Partial 12-11: DEV-B permission path passes; start-from-background not run |
 | B10 | Freeze then thaw with a pending stop (D1): leave the app on "Optimised", wait for an OEM freeze, reopen | No native crash (`nativeFreeFactory`) | Failed → fixed (re-run) |
 | B11 | Doze and long idle: screen off 30 min, then use the console (S10-D01, M7 extended) | First request succeeds or shows a typed "phone offline" error | Partial: 5 min passed DEV-A |
-| B12 | Process kill (`am kill`), stop/start from the notification, swipe from recents (S10-D01, S22-D01) | Truthful state; node recovers when expected; no orphaned uploads | Not run |
+| B12 | Process kill (`am kill`), stop/start from the notification, swipe from recents (S10-D01, S22-D01) | Truthful state; node recovers when expected; no orphaned uploads | Partial 12-11: DEV-B `am kill` and recents swipe keep the node; notification Stop not run |
 | B13 | Normal stop while connected and mid-upload (M5) | No crash; no partial file; typed error in console; retry gives one file | Passed (older build): DEV-A |
 | B14 | DEV-C: install and run on minimum SDK (S10-D01) | Setup, start, upload and download work | Not run |
 
@@ -126,7 +126,7 @@ Status key: **Not run**, **Passed (older build)**, **Failed → fixed (re-run)**
 | ID | Test | Pass | Last result |
 |---|---|---|---|
 | H1 | Same Wi-Fi: direct WebRTC transfer (S22-D03, S08-D01 direct column) | Console reports direct; transfers work and match | Not tested (only different subnets so far) |
-| H2 | Mobile data / restrictive NAT through TURN (S22-D04) | Direct via TURN or clean relay fallback | Not run (TURN not configured) |
+| H2 | Mobile data / restrictive NAT through TURN (S22-D04) | Direct via TURN or clean relay fallback | Not run. TURN server verified 12-11 (relay candidates on UDP, TCP and TLS); relay support built 12-12. Pending deploy, `TURN_SHARED_SECRET` on Render and the new APK |
 | H3 | Relay fallback after ICE failure | One ICE restart, then relay; direct retried at 1/2/4 min only | Fixed in code (re-run live) |
 | H4 | Sidebar status stays truthful: relay working, phone restart, aborted requests (D6) | "Host request path active" while the relay works; offline only when it is | Failed live → fixed (re-run) |
 | H5 | Phone screen off 5 min, then use the console (M7) | First request succeeds or shows typed "phone offline" | Passed (older build) |
@@ -161,6 +161,7 @@ Status key: **Not run**, **Passed (older build)**, **Failed → fixed (re-run)**
 | L2 | Transfers tab and notifications: progress, cancel, completion, failure (S12-D01) | UI and notification agree | Passed (instrumented, DEV-A 12-10) |
 | L3 | Transfers across process restart (S12-D02) | Truthful recovery state | Not run |
 | L4 | Remote tab: connect to a second node, list, download, upload (S17-D01) | Works with exact hashes; auth denial typed | Not run |
+| L5 | Relaunch the app with old finished transfers in history; turn notifications off and on during a transfer (D8) | No old "Upload: Completed/Interrupted" notifications come back; only active transfers and outcomes from the last 15 min are shown | Failed 12-11 (D8) → fixed (re-run) |
 
 ## M. Storage providers
 
@@ -201,12 +202,12 @@ the relay probe and retention. What only a real browser or a real account can ch
 | P6 | Integrations with real tokens: `GITHUB_TOKEN`, `RENDER_API_KEY` + `RENDER_SERVICE_ID` | Delivery page shows workflows, PRs, releases, deploys; a bad token shows a clear error | Not run (repo is private, so the token is required) |
 | P7 | Admin Worker reaches the control API | Credentials shows `RELAY_HMAC_SECRET` status; Overview shows "Control API · Reachable" | Passed locally (both Workers on localhost) |
 | P9 | Fingerprint sign-in: sign in once with the phone, then within 5 min add "This computer (fingerprint)"; sign out; sign in with fingerprint | Touch ID / Windows Hello prompt only, no QR code; "Use my phone instead" still works | Not run |
-| P8 | Phone check-in (app 1.18+ with `ControlPlane`): start the node on a set-up phone | Dashboard → Phones shows the node within a minute (app version, Android API; model only if "Also share phone model" is on); a second start within 10 min sends nothing; `CONTROL_CHECKIN … status=200` in View logs | Not run (JVM + backend contract tests pass) |
-| P11 | Push: install a build with the **new** `google-services.json`, allow notifications, start the node; then Dashboard → Phones → Send test | Phones shows Push: On; the test notification arrives; audit log has `push.test` | Not run (needs the new Firebase project and `FCM_SERVICE_ACCOUNT`) |
+| P8 | Phone check-in (app 1.18+ with `ControlPlane`): start the node on a set-up phone | Dashboard → Phones shows the node within a minute (app version, Android API; model only if "Also share phone model" is on); a second start within 10 min sends nothing; `CONTROL_CHECKIN … status=200` in View logs | Passed 12-11: DEV-B status=200, phone listed, throttle holds |
+| P11 | Push: install a build with the **new** `google-services.json`, allow notifications, start the node; then Dashboard → Phones → Send test | Phones shows Push: On; the test notification arrives; audit log has `push.test` | Partial 12-11: token stored; Send test not run |
 | P12 | Offline alert: with the relay link live (P8b), force-stop the app and wait about 10 min | "Your cloud is offline" arrives once, and only once more after 6 h if it goes offline again; tapping it opens the app | Not run |
-| P13 | Notifications turned off for the app, then a check-in | Phones shows Push: Off; the stored token is gone | Not run |
-| P14 | Notifications control room: write a notification, send a test to one phone, then send to Everyone | The test arrives with a "[Test]" prefix; the campaign shows Sending with a progress bar, then Sent; Details lists each phone; the audit log has `notification.test` and `notification.send` | Not run |
-| P15 | Announcement vs service alert: send one of each | The announcement goes to the "Announcements" channel (can be muted alone in Android settings); the alert goes to "Cloud status" | Not run (needs the new APK) |
+| P13 | Notifications turned off for the app, then a check-in | Phones shows Push: Off; the stored token is gone | Not run 12-11: needs notifications kept off across a 6 h periodic check-in (node cannot start meanwhile) |
+| P14 | Notifications control room: write a notification, send a test to one phone, then send to Everyone | The test arrives with a "[Test]" prefix; the campaign shows Sending with a progress bar, then Sent; Details lists each phone; the audit log has `notification.test` and `notification.send` | Partial 12-11: send to everyone delivered in 3 s; [Test] send not run |
+| P15 | Announcement vs service alert: send one of each | The announcement goes to the "Announcements" channel (can be muted alone in Android settings); the alert goes to "Cloud status" | Partial 12-11: announcement seen on Announcements; alert received in the foreground, Cloud status channel inferred from code (not observed); background alert not run |
 | P16 | Schedule a notification 10 min ahead, close the dashboard; schedule a second one and cancel it | The first arrives within about 5 min of its time with the tab closed; the cancelled one never arrives | Not run |
 | P8b | Relay online/offline events and blocklist (relay → control API) | Phones page shows Online/Offline following the phone; blocking the node on the dashboard makes the console get `node_blocked` (403) within 5 min; a blocked share link gets `share_blocked` (410); pausing remote access gives `remote_access_paused` (503) | Not run: needs `CONTROL_API_HMAC_SECRET` on Render and a relay deploy (relay tests and backend contract pass) |
 | P10 | Remote config on the phone: set a maintenance banner, then minimum version 19, then pause remote access; reopen the app or restart the node after each | Home shows NOTICE, then UPDATE REQUIRED, then REMOTE ACCESS PAUSED; while paused the relay tunnel stops (`RELAY_TUNNEL_PAUSED`) and local access still works; turning it back on resumes the tunnel at the next check-in | Not run |
@@ -229,3 +230,5 @@ Tracked here until empty; each item adds or updates tests above when it lands.
 | CW3 | Download names keep spaces/Unicode (`filename*`, RFC 5987) for folders, files and share links | Done (unit tests; device check E6) |
 | CW4 | Playwright assertion timeout 5 s → 10 s (two flakes under full-suite load) | Done |
 | CW5 | Upload throughput: ~half of each chunk cycle was the acknowledgement round trip; console now keeps two chunks in flight | Done (Playwright; device check F10) |
+| CW6 | Diagnostics reachable: Settings → View logs; error copy points there (D7) | Done (unit tests; device check A8) |
+| CW7 | Transfer notifications: saved history is not re-posted on app start or after notifications are re-enabled (D8) | Done (unit tests; device check L5) |

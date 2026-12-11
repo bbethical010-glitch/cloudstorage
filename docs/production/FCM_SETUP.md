@@ -108,7 +108,7 @@ and delete the old key in Google Cloud.
   - POSTs to `https://fcm.googleapis.com/v1/projects/<project>/messages:send`.
   - Deletes the stored token on `UNREGISTERED` / `INVALID_ARGUMENT`, and retries 429/5xx once.
 - **Offline alert:** the admin Worker's cron (it can be switched off in Remote config) finds nodes with `relay_online = 0` for at least 10 minutes and no alert in the last 6 hours,
-  then sends: *"Your cloud is offline. Open Easy Storage Cloud to restart it."* It needs the relay link (PR #17)
+  then sends: *"Your cloud is offline. Open Enablit to restart it."* It needs the relay link (PR #17)
   to be live.
 - Dashboard:
   - Phones: a "Push" column and a **Send test notification** button (needs a fresh passkey confirmation; audited).

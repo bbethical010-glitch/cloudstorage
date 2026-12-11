@@ -88,7 +88,7 @@ export const SideNav: React.FC<SideNavProps> = ({
                 margin: 0,
               }}
             >
-              Easy Storage
+              Enablit
             </h1>
             <span style={{ fontSize: '12px', color: 'rgba(217, 234, 247, 0.8)', fontWeight: 500 }}>
               Personal Cloud

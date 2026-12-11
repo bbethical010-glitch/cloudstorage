@@ -2,10 +2,10 @@
 
 |  |
 |:--:|
-| <h1 id="project-header">Easy Storage Cloud</h1> |
+| <h1 id="project-header">Enablit</h1> |
 | <em>Your phone. Your cloud. Your data.</em> |
 | ![Version](https://img.shields.io/badge/version-v1.18-2563EB?style=for-the-badge) ![Platform](https://img.shields.io/badge/platform-Android-10B981?style=for-the-badge) ![Relay](https://img.shields.io/badge/relay-Render-0EA5E9?style=for-the-badge) ![Web](https://img.shields.io/badge/web-React%20%2B%20Vite-7C3AED?style=for-the-badge) ![Language](https://img.shields.io/badge/language-Kotlin-F97316?style=for-the-badge) ![License](https://img.shields.io/badge/license-MIT-111827?style=for-the-badge) ![Target API](https://img.shields.io/badge/targetSdk-35-success?style=for-the-badge) |
-| Easy Storage Cloud transforms an Android device into a private, self-hosted personal storage node and lightweight NAS reachable from any modern browser or peer Android device. The system combines an embedded Kotlin/Ktor server on Android, a high-contrast React + Vite web management console, and a lightweight Kotlin/Ktor relay deployed on Render for signaling, NAT traversal, and memory-bounded fallback streaming when direct connectivity is unavailable. Its primary transport path is browser-to-device file transfer over encrypted WebRTC DataChannels, keeping the phone as the sole authoritative storage host while the relay handles public discovery. |
+| Enablit transforms an Android device into a private, self-hosted personal storage node and lightweight NAS reachable from any modern browser or peer Android device. The system combines an embedded Kotlin/Ktor server on Android, a high-contrast React + Vite web management console, and a lightweight Kotlin/Ktor relay deployed on Render for signaling, NAT traversal, and memory-bounded fallback streaming when direct connectivity is unavailable. Its primary transport path is browser-to-device file transfer over encrypted WebRTC DataChannels, keeping the phone as the sole authoritative storage host while the relay handles public discovery. |
 
 ## Table of Contents
 1. [Features & Measured Limits](#features--measured-limits)
@@ -58,7 +58,7 @@ flowchart LR
     B <-.->|"WebRTC P2P DataChannel<br/>direct file data"| A
 ```
 
-Easy Storage Cloud is built as a three-layer system. The Android phone is the storage authority, the relay makes that phone reachable over the public internet, and the web console provides a browser-native control plane. In normal operation the browser and phone negotiate a direct WebRTC channel, so file bytes can bypass the relay entirely. When that is not possible, the relay proxies `/api/*` requests over a persistent WebSocket tunnel to the phone.
+Enablit is built as a three-layer system. The Android phone is the storage authority, the relay makes that phone reachable over the public internet, and the web console provides a browser-native control plane. In normal operation the browser and phone negotiate a direct WebRTC channel, so file bytes can bypass the relay entirely. When that is not possible, the relay proxies `/api/*` requests over a persistent WebSocket tunnel to the phone.
 
 ### Layer 1 — Android Node (Kotlin + Ktor)
 The Android application runs an embedded Ktor server inside `ServerService.kt` as a foreground service on port `8080`. It owns file listing, chunk upload handling, download streaming with range support, storage statistics, folder manifest pre-creation, folder finalization, and transfer status reporting. All filesystem access goes through Android's Storage Access Framework and `DocumentFile`, which means the node can operate against user-approved storage roots on stock Android devices without root access. When the node starts, it also opens a WebSocket tunnel to the relay and registers the current `shareCode` so remote browsers can find it.
@@ -261,7 +261,7 @@ npm --prefix ui run build:embedded
 ```
 
 4. First-Run Onboarding on Device:
-   - Launch Easy Storage Cloud on your Android phone.
+   - Launch Enablit on your Android phone.
    - Set a strong local owner password (hashed locally using PBKDF2 with 120,000 iterations).
    - Grant the notification permission if prompted (required on Android 13+ for the foreground service status banner).
    - Tap "Select Storage Directory" and choose your desired folder or attached USB drive via the system Storage Access Framework (SAF) picker.
@@ -500,7 +500,7 @@ Current beta note: a successful delete typically returns `HTTP 200` with an empt
 | `POST` | `/api/auth/logout` | Clear the active token |
 
 ## File Transfer Pipeline
-Easy Storage Cloud uses two transfer paths that share the same user-facing flow but differ in transport. The browser always starts from the web console, computes whether a direct P2P channel is available, and then sends the same logical operation through either WebRTC or HTTP/relay fallback. The Android node remains the writer and reader of record in both modes.
+Enablit uses two transfer paths that share the same user-facing flow but differ in transport. The browser always starts from the web console, computes whether a direct P2P channel is available, and then sends the same logical operation through either WebRTC or HTTP/relay fallback. The Android node remains the writer and reader of record in both modes.
 
 For uploads, the browser begins with the file picker or drag-and-drop flow in `WebConsole.tsx`. Folder uploads first build a manifest from `webkitRelativePath` values and send that manifest to `/api/folder_manifest` so the server can pre-create directories before any file bytes arrive. Each file is then sliced with `File.slice()` into `5 MB` chunks, and the client posts those chunks sequentially to `/api/upload_chunk` with query parameters describing `filename`, `chunkIndex`, `totalChunks`, `totalSize`, `path`, and optional `relativePath`. In direct P2P mode, `P2PTransport` further packetizes the chunk into `64 KB` DataChannel messages; in relay or direct HTTP mode, the chunk is sent as raw `application/octet-stream`.
 

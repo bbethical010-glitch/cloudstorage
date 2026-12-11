@@ -43,7 +43,7 @@ class DiagnosticsViewModel(application: Application, private val savedState: Sav
     fun copy() {
         runCatching {
             val clipboard = getApplication<Application>().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("Easy Storage diagnostics", report()))
+            clipboard.setPrimaryClip(ClipData.newPlainText("Enablit diagnostics", report()))
         }.onSuccess { _message.value = "Logs copied. Paste them into your support message." }
             .onFailure {
                 DebugEventLogger.failure("LOG_COPY", it)

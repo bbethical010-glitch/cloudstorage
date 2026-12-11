@@ -50,7 +50,7 @@ export function SignIn({ auth, onSignedIn }: { auth: AuthState; onSignedIn: () =
         <div className="brand" style={{ padding: 0 }}>
           <img className="brand-mark" src="/favicon.svg" alt="" />
           <div>
-            <div className="brand-name">Easy Storage Cloud</div>
+            <div className="brand-name">Enablit</div>
             <div className="brand-sub">Control dashboard</div>
           </div>
         </div>

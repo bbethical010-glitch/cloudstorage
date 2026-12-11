@@ -39,6 +39,9 @@ unsupported topology fail configuration before the application starts.
 | `RELAY_MAX_INLINE_RESPONSE_BYTES` | 1048576 | Ordinary buffered response |
 | `RELAY_REQUIRE_TURN` | `false` | Whether missing managed TURN makes readiness fail |
 | `TURN_ICE_SERVERS_JSON` | empty | Optional validated static ICE server array |
+| `TURN_SHARED_SECRET` | empty | coturn `static-auth-secret` (Render secret, ≥ 32 characters). With `TURN_URLS`, enables minted TURN credentials |
+| `TURN_URLS` | empty | Comma-separated `turn:`/`turns:` URLs (max 8) for the self-hosted TURN server |
+| `TURN_CREDENTIAL_TTL_SECONDS` | 21600 | Lifetime of each minted credential, 600–86400 s |
 
 Streaming routes retain their existing per-frame, per-stream, idle and
 backpressure limits. Ordinary proxy bodies now use `RELAY_MAX_BUFFERED_REQUEST_BYTES`
@@ -53,6 +56,15 @@ instead of an unbounded `receive<ByteArray>()`.
   data through the authenticated `/api/turn-credentials` path. The authenticated
   agent `connected` payload may include configured static ICE data so the Android
   node can participate in TURN-backed WebRTC.
+- **Self-hosted TURN (2026-12-12).** With `TURN_SHARED_SECRET` and `TURN_URLS`
+  set, the relay mints TURN REST credentials (username `<expiry>:<nodeId>`,
+  credential base64 HMAC-SHA1 over it) instead of using static ICE or Metered. They go
+  to signed-in browsers through `/api/turn-credentials`, to the agent in `connected`,
+  and to the agent again with every forwarded browser `offer` (the tunnel outlives a
+  credential). Public signaling stays STUN-only. Only one of the two variables set
+  logs `TURN_SECRET disabled` and runs without TURN; a short secret or non-TURN URL
+  fails startup. coturn rejects expired credentials on allocation refresh too, so a
+  TURN session lasts at most `TURN_CREDENTIAL_TTL_SECONDS` (6 h by default).
 - TURN entries must include `urls`, `username`, and `credential`; secrets are
   never emitted by `/metrics` or public browser status.
 - The authenticated `/api/turn-credentials` path validates the provider JSON

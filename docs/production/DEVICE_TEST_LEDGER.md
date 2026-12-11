@@ -112,6 +112,28 @@
 - **Not run:** a real check-in from a phone; `adb devices -l` returned no device on 12-11. Tests P8 and P10 in `FINAL_TEST_PLAN.md`.
 - **Status:** DEFERRED_TESTS.
 
+## 2026-12-11 (evening) — Device run: control backend, push, permissions and lifecycle (vivo V2544, Android 16)
+
+- **Setup:** debug 1.18/code18 from `126f0957` (SHA-256 `fd06ca80…8e8e8`), `install -r` over the 12-07 build with the owner kept, USB power, mobile data. The owner used the phone during the run. Full table and redacted event log: `session/20261211_200556/`.
+- **PASS:**
+  - P8: `CONTROL_CHECKIN … status=200` on the first token and the first periodic run; the dashboard database lists the phone (code 18, SDK 36, notifications on); a node start within 10 min sent nothing.
+  - P14 (send to everyone): the campaign reached the phone 3 s after sending, posted on the "Announcements" channel (seen in `dumpsys notification`).
+  - A4 / B9 (permission path): with notifications denied, start is refused (`UI_NODE_START_BLOCKED notifications_disabled`) and opens the app's notification settings; no crash.
+  - A7, B1, B2 (25 heartbeats over 125 s with the 60 s dataSync override; override deleted), B6 on vivo ("Autostart" copy; Open settings works).
+  - S09/H4 truthful status through two real DNS outages: "Connection to the relay dropped" / Reconnecting until the tunnel connected.
+- **PARTIAL:** P15 (a service alert arrived in 12 s with the app in the foreground; its "Cloud status" channel follows from the code path but was not observed, and the background case was not run), P11 (token stored; Send test not run), A5 (library 16 KiB-aligned and uncompressed; device uses 4 KiB pages), A6 (`bmgr` refuses backup; device transfer not tested), B12 (`am kill` and a recents swipe leave the node running; Stop from the notification not tested).
+- **FAIL / defects:**
+  - **D7 (A8):** the Diagnostics screen is not reachable from the V2 UI, and error messages tell users to "Open View logs", which does not exist.
+  - **D8:** the app re-posts every old transfer notification from earlier runs (four "Upload: Completed", one "Upload: Interrupted") whenever the transfer list changes: at launch (20:06:18) and again at 20:35:25, after the owner had cleared them.
+- **Not run:** P13. With notifications off the node cannot start, so only the 6 h periodic check-in can report it, and WorkManager did not run early when forced. Notifications were re-granted afterwards, so the next periodic run does not test P13. Consequence to note: after a user turns notifications off, the dashboard keeps showing Push: On and keeps sending for up to 6 h.
+- **Observed, unexplained:** at 20:35:25 a 33 MiB upload record appeared in Transfers as "Waiting for sender" (0 B) with no upload, chunk or stream event in the node log. The owner was using the phone, so it may be theirs. Re-check with L3 (truthful recovery).
+- **Also not run:** P10, P16, the single-phone "[Test]" send, instrumented tests (restarting the process would have stopped the owner's transfer), and everything listed under "Not run" in the session summary.
+- **Status:** DEFERRED_TESTS. D7 and D8 are recorded for repair.
+- **Follow-up fixes (same evening), device re-check pending (the phone disconnected before install):**
+  - **D7:** Settings has a "Logs & diagnostics" card with VIEW LOGS, which opens the existing Diagnostics screen (Back returns to Settings). Error messages now say "Open Settings → View logs". `AndroidErrorCatalogTest` (6) passes with the new wording.
+  - **D8:** on the first render in a process, saved transfer history is a baseline: only active transfers and outcomes from the last 15 min are posted. Outcomes that happen while notifications are off are not replayed when they are turned back on. `TransferNotificationPolicyTest` (4).
+  - App unit tests 378/378, lint, debug APK (SHA-256 `4333c8c4…`) and test APK build. Re-check on the phone: A8 (open Settings → View logs, copy the report) and L5 (relaunch the app; no old "Upload: Completed" notifications).
+
 ## 2026-11-03 — live tester feedback repair retest remains open
 
 - Consolidated execution instructions for the next ADB-capable agent are in [`ADB_DEVICE_EXECUTION_RUNBOOK.md`](ADB_DEVICE_EXECUTION_RUNBOOK.md). It binds the current artifact hashes to direct instrumentation commands, critical repair scenarios, the PR-01–PR-72 matrix, evidence rules and cleanup.

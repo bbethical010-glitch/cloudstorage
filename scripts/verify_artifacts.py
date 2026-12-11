@@ -169,12 +169,12 @@ def verify_distribution_prerequisites(root: Path) -> None:
         raise VerificationError("Missing github-pages directory")
 
     required_pages = (
-        ("index.html", "EASY STORAGE CLOUD"),
+        ("index.html", "ENABLIT"),
         ("privacy/index.html", "Privacy Policy"),
         ("support/index.html", "Support & Security"),
         ("deletion/index.html", "Data & Account Deletion"),
         ("terms/index.html", "Terms of Service"),
-        ("join/index.html", "Easy Storage Cloud Invite"),
+        ("join/index.html", "Enablit Invite"),
     )
     for rel_path, required_str in required_pages:
         page_file = pages_dir / rel_path

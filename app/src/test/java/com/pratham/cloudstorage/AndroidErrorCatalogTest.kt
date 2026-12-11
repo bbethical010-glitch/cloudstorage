@@ -35,8 +35,8 @@ class AndroidErrorCatalogTest {
 
     @Test fun `operation messages classify into actionable kinds`() {
         val c = { op: AndroidOperationV2, m: String -> AndroidErrorCatalog.classify(op, m) }
-        assertEquals(AndroidErrorKind.RELAY_REJECTED, c(AndroidOperationV2.RELAY_ENDPOINT, "Relay authentication did not complete. Open View logs for diagnostics."))
-        assertEquals(AndroidErrorKind.RELAY_UNREACHABLE, c(AndroidOperationV2.RELAY_ENDPOINT, "Relay connection failed. Open View logs to copy or download diagnostics."))
+        assertEquals(AndroidErrorKind.RELAY_REJECTED, c(AndroidOperationV2.RELAY_ENDPOINT, "Relay authentication did not complete. Open Settings → View logs for diagnostics."))
+        assertEquals(AndroidErrorKind.RELAY_UNREACHABLE, c(AndroidOperationV2.RELAY_ENDPOINT, "Relay connection failed. Open Settings → View logs to copy or download diagnostics."))
         assertEquals(AndroidErrorKind.STORAGE_ACCESS_LOST, c(AndroidOperationV2.FILE_LISTING, "Storage folder is no longer accessible"))
         assertEquals(AndroidErrorKind.STORAGE_FULL, c(AndroidOperationV2.UPLOAD, "write failed: ENOSPC (No space left on device)"))
         assertEquals(AndroidErrorKind.ALREADY_EXISTS, c(AndroidOperationV2.UPLOAD, "A file with that name already exists"))

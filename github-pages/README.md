@@ -1,4 +1,4 @@
-# GitHub Pages Host For Easy Storage Cloud
+# GitHub Pages Host For Enablit
 
 This folder is the minimal static host for Android App Links.
 
@@ -60,5 +60,5 @@ Once GitHub Pages is live and `APP_LINK_HOST` matches:
 
 1. The app shares `https://<your-github-username>.github.io/join?code=...`
 2. Android can verify the host with `assetlinks.json`
-3. Opening the link routes users directly into Easy Storage Cloud
+3. Opening the link routes users directly into Enablit
 4. The in-app invite console handles the rest

@@ -266,7 +266,7 @@ export const ShareLandingPage: React.FC<{ baseUrl?: string }> = ({ baseUrl = '' 
             }}
           >
             <ShieldCheck size={16} />
-            <span>Easy Storage Cloud — Shared with You</span>
+            <span>Enablit — Shared with You</span>
           </div>
           <h1
             style={{

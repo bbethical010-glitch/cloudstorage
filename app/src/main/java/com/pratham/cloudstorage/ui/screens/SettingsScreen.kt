@@ -206,14 +206,14 @@ fun SettingsScreen(
             radius = ESCRadius.Large
         ) {
             Text(
-                text = "About Easy Storage Cloud",
+                text = "About Enablit",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = Ink
             )
             Spacer(modifier = Modifier.height(ESCSpacing.Sp4))
             Text(
-                text = "Easy Storage Cloud turns your phone into a secure personal cloud server. Your files stay on your phone — not in a corporate data center. You can access them from any laptop browser or friend's phone securely.",
+                text = "Enablit turns your phone into a secure personal cloud server. Your files stay on your phone — not in a corporate data center. You can access them from any laptop browser or friend's phone securely.",
                 style = MaterialTheme.typography.bodySmall,
                 color = InkSecondary,
                 lineHeight = 20.sp

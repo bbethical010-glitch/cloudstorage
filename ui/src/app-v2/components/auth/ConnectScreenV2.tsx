@@ -246,7 +246,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
     e.preventDefault();
     const nodeId = parseConsoleTarget(targetInput);
     if (!nodeId) {
-      setError('That is not a console link or node ID from the Easy Storage app. Copy the console link from the app\'s Home screen.');
+      setError('That is not a console link or node ID from the Enablit app. Copy the console link from the app\'s Home screen.');
       return;
     }
     setError(null);
@@ -444,7 +444,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                       Open your phone's console
                     </label>
                     <p className="font-body text-xs text-on-surface-variant mt-1 leading-relaxed">
-                      In the Easy Storage app, copy the console link from Home and paste it here (or paste the node ID). You will sign in on the next screen.
+                      In the Enablit app, copy the console link from Home and paste it here (or paste the node ID). You will sign in on the next screen.
                     </p>
                   </div>
 

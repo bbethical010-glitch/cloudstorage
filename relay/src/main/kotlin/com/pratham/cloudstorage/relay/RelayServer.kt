@@ -50,7 +50,7 @@ import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 
 // ──────────────────────────────────────────────────────────────────────────────
-// Easy Storage Relay — WebRTC Signaling + API Fallback Relay
+// Enablit Relay — WebRTC Signaling + API Fallback Relay
 // ──────────────────────────────────────────────────────────────────────────────
 
 private val gson = Gson()
@@ -67,7 +67,7 @@ private class StreamProtocolException(message: String) : Exception(message)
 
 fun main() {
     val port = System.getenv("PORT")?.toIntOrNull() ?: 8787
-    println("RELAY_BOOT: Easy Storage Relay starting on 0.0.0.0:$port")
+    println("RELAY_BOOT: Enablit Relay starting on 0.0.0.0:$port")
     
     embeddedServer(Netty, host = "0.0.0.0", port = port) {
         relayModule()
@@ -265,7 +265,7 @@ internal fun Application.relayModule(
                 send(Frame.Text(gson.toJson(mapOf(
                     "type" to "connected",
                     "shareCode" to requestedNodeId,
-                    "iceServers" to config.iceServers
+                    "iceServers" to config.mintedIceServers(requestedNodeId)
                 ))))
 
                 for (frame in incoming) {
@@ -383,6 +383,11 @@ internal fun Application.relayModule(
                         if (msg["type"] == "signal") {
                             val enriched = msg.toMutableMap()
                             enriched["browserId"] = browserId
+                            // The phone's tunnel outlives any one TURN credential: hand it fresh ones
+                            // with each offer. This goes only to the agent socket, never to the browser.
+                            if (config.turnSecret != null && (msg["signal"] as? Map<*, *>)?.get("type") == "offer") {
+                                enriched["iceServers"] = config.mintedIceServers(shareCode)
+                            }
                             registry.forwardToAgent(shareCode, gson.toJson(enriched))
                         }
                     }
@@ -421,9 +426,11 @@ internal fun Application.relayModule(
 
             // TURN credentials endpoint
             get("/turn-credentials") {
-                call.requireNodeSession(registry, SESSION_ROLES, sessionValidationTimeoutMillis) ?: return@get
+                val agent = call.requireNodeSession(registry, SESSION_ROLES, sessionValidationTimeoutMillis) ?: return@get
                 try {
-                    val credentials = if (config.staticTurnConfigured) {
+                    val credentials = if (config.turnSecret != null) {
+                        gson.toJson(config.mintedIceServers(agent.shareCode))
+                    } else if (config.staticTurnConfigured) {
                         gson.toJson(config.iceServers)
                     } else {
                         fetchTurnCredentials()
@@ -1420,7 +1427,7 @@ private fun buildRelayLandingPage(): String {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Easy Storage Relay</title>
+  <title>Enablit Relay</title>
   <style>
     :root { color-scheme: dark; --bg: #061018; --panel: #0c1622; --line: #18384f; --text: #e2edf7; --muted: #87a0b5; --accent: #3dd2ff; }
     * { box-sizing: border-box; }
@@ -1451,7 +1458,7 @@ private fun buildRelayLandingPage(): String {
     </div>
     <div class="card">
       <div class="label">OPEN A NODE BY SHARE CODE</div>
-      <p class="muted">Paste the share code from the Easy Storage app.</p>
+      <p class="muted">Paste the share code from the Enablit app.</p>
       <form action="/join" method="get">
         <input name="code" placeholder="e.g. E9455A2DC9" autocomplete="off" autocapitalize="characters">
         <button type="submit">Go →</button>

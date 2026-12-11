@@ -28,6 +28,16 @@ services:
         value: "1048576"
       - key: RELAY_MAX_INLINE_RESPONSE_BYTES
         value: "1048576"
+      # Self-hosted TURN (coturn on Azure, use-auth-secret). The relay mints short-lived credentials
+      # per signed-in browser and per offer to the phone. TURN_SHARED_SECRET must equal
+      # static-auth-secret in /etc/turnserver.conf; set it only in the Render dashboard.
+      # Until it is set the relay runs without TURN (RELAY_REQUIRE_TURN stays false).
+      - key: TURN_URLS
+        value: turn:enablit-turn.eastasia.cloudapp.azure.com:3478?transport=udp,turn:enablit-turn.eastasia.cloudapp.azure.com:3478?transport=tcp,turns:enablit-turn.eastasia.cloudapp.azure.com:5349?transport=tcp
+      - key: TURN_CREDENTIAL_TTL_SECONDS
+        value: "21600"
+      - key: TURN_SHARED_SECRET
+        sync: false
       - key: METERED_APP_NAME
         sync: false
       - key: METERED_API_KEY

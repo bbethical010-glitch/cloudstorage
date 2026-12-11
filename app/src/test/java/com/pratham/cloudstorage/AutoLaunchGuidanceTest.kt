@@ -24,7 +24,7 @@ class AutoLaunchGuidanceTest {
     @Test fun everyFamilyNamesTheSettingAndTheApp() {
         AutoLaunchGuidance.Family.values().forEach { family ->
             val steps = AutoLaunchGuidance.steps(family)
-            assertTrue(steps, steps.contains("Easy Storage Cloud"))
+            assertTrue(steps, steps.contains("Enablit"))
             assertTrue(steps, steps.startsWith("Open Settings, search for"))
         }
         assertTrue(AutoLaunchGuidance.steps(AutoLaunchGuidance.Family.OPLUS).contains("“Auto launch”"))

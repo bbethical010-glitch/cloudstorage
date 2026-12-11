@@ -30,7 +30,7 @@ class PushMessagingService : FirebaseMessagingService() {
         DebugEventLogger.log("PUSH_RECEIVED kind=${kind.ifBlank { "none" }}")
         PushNotifications.show(
             applicationContext,
-            title = notification.title ?: "Easy Storage Cloud",
+            title = notification.title ?: "Enablit",
             body = notification.body.orEmpty(),
             tag = message.data["tag"] ?: kind.ifBlank { "control" },
             channelId = if (message.data["channel"] == PushNotifications.ANNOUNCEMENTS_ID) PushNotifications.ANNOUNCEMENTS_ID else PushNotifications.CHANNEL_ID
@@ -56,7 +56,7 @@ object PushNotifications {
         if (manager.getNotificationChannel(ANNOUNCEMENTS_ID) == null) {
             manager.createNotificationChannel(
                 NotificationChannel(ANNOUNCEMENTS_ID, "Announcements", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "News and notices from the Easy Storage Cloud team"
+                    description = "News and notices from the Enablit team"
                 }
             )
         }

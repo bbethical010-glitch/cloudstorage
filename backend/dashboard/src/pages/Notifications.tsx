@@ -30,6 +30,8 @@ interface Campaign {
 
 interface Overview {
   fcmConfigured: boolean;
+  fcmProblem: string | null;
+  fcmProject: string | null;
   reachablePhones: number;
   sentLast7Days: number;
   limits: { title: number; body: number; batch: number };
@@ -102,7 +104,7 @@ function PhonePreview({ title, body, channel }: { title: string; body: string; c
       <button type="button" className="phone-notification" onClick={() => setExpanded((e) => !e)} aria-expanded={expanded}>
         <div className="phone-notification-head">
           <img src="/favicon.svg" alt="" width={18} height={18} />
-          <span>Easy Storage Cloud</span>
+          <span>Enablit</span>
           <span className="faint">· now</span>
         </div>
         <div className="phone-notification-title">{title.trim() || 'Notification title'}</div>
@@ -352,7 +354,15 @@ export function Notifications() {
         <div className="notice warn" role="alert">
           <IconAlert size={14} />
           <span>
-            Push isn’t configured. Add <span className="mono">FCM_SERVICE_ACCOUNT</span> to the admin Worker (docs/production/FCM_SETUP.md) to send notifications.
+            {overview.data.fcmProblem === 'not set' ? (
+              <>
+                Push isn’t configured. Add <span className="mono">FCM_SERVICE_ACCOUNT</span> to the admin Worker (docs/production/FCM_SETUP.md) to send notifications.
+              </>
+            ) : (
+              <>
+                <span className="mono">FCM_SERVICE_ACCOUNT</span> is set but can’t be used: {overview.data.fcmProblem}
+              </>
+            )}
           </span>
         </div>
       )}

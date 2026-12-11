@@ -218,7 +218,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
     private fun acquireWakeLock() {
         if (wakeLock?.isHeld != true) {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "EasyStorage::P2PClientWakeLock")
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Enablit::P2PClientWakeLock")
             wakeLock?.acquire(30 * 60 * 1000L) // 30 min max for a single file
             Log.i(TAG, "WakeLock acquired")
         }
