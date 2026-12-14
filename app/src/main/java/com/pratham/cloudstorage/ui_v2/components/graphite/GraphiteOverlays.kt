@@ -1,5 +1,9 @@
 package com.pratham.cloudstorage.ui_v2.components.graphite
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -272,6 +276,8 @@ fun GCoachMark(
     }
 }
 
+internal const val NAV_LABEL_MAX_FONT_SCALE = 1.2f
+
 data class GNavItem<T>(val key: T, val label: String, val icon: ImageVector, val badgeCount: Int = 0)
 
 /**
@@ -311,12 +317,18 @@ fun <T> GNavBar(items: List<GNavItem<T>>, selected: T, onSelect: (T) -> Unit, mo
                             Box(Modifier.align(Alignment.TopEnd).size(8.dp).clip(CircleShape).background(c.primary))
                         }
                     }
-                    Text(
-                        item.label,
-                        style = EnablitTypographyV2.labelSmall,
-                        color = if (isSelected) c.primaryText else c.text2,
-                        maxLines = 1
-                    )
+                    // Five labels share a 360 dp bar: past 1.2x text they would be cut mid-word, so the label stops
+                    // growing there (the icon and TalkBack still name the tab; the rest of the app scales fully).
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(NAV_LABEL_MAX_FONT_SCALE))) {
+                        Text(
+                            item.label,
+                            style = EnablitTypographyV2.labelSmall,
+                            color = if (isSelected) c.primaryText else c.text2,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

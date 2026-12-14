@@ -1,50 +1,82 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
-import com.pratham.cloudstorage.ui_v2.components.weather.WeatherNodeControl
-import com.pratham.cloudstorage.HostLifecycleUiState
-import com.pratham.cloudstorage.StorageAccessUiState
-import com.pratham.cloudstorage.TransferSnapshot
-import com.pratham.cloudstorage.ui_v2.components.weather.WeatherState
-import com.pratham.cloudstorage.ui_v2.components.weather.weatherStateOf
-
-import com.pratham.cloudstorage.ui_v2.icons.Lucide
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.selectable
-import com.pratham.cloudstorage.HostReachability
-import com.pratham.cloudstorage.hostStatusText
-
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.pratham.cloudstorage.AuditAction
 import com.pratham.cloudstorage.AuditEvent
+import com.pratham.cloudstorage.HostLifecycleUiState
+import com.pratham.cloudstorage.HostReachability
+import com.pratham.cloudstorage.JoinLinkContract
+import com.pratham.cloudstorage.StorageAccessUiState
+import com.pratham.cloudstorage.TransferSnapshot
 import com.pratham.cloudstorage.VaultRole
-import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
-import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
-import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
+import com.pratham.cloudstorage.hostStatusText
+import com.pratham.cloudstorage.storageFolderLabel
 import com.pratham.cloudstorage.ui_v2.components.QrCodeModalV2
-import com.pratham.cloudstorage.ui_v2.theme.*
+import com.pratham.cloudstorage.ui_v2.components.graphite.GBottomSheet
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
+import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
+import com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GSectionHeader
+import com.pratham.cloudstorage.ui_v2.components.graphite.GSegmented
+import com.pratham.cloudstorage.ui_v2.components.graphite.GTextField
+import com.pratham.cloudstorage.ui_v2.components.weather.WeatherElement
+import com.pratham.cloudstorage.ui_v2.components.weather.WeatherNodeControl
+import com.pratham.cloudstorage.ui_v2.components.weather.WeatherState
+import com.pratham.cloudstorage.ui_v2.components.weather.weatherStateOf
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteType
 
 /**
- * Screen 09-inspired: Enablit Host Dashboard Home Screen.
- * Houses the animated Bonfire controller, the console link, quick navigation cards,
- * real-time hardware telemetry, and recent audit activity.
+ * Home (G3c, approved mockup): the weather is the cloud's status and its on/off control; problems sit right under
+ * it; then your link, inviting someone, your folder and recent activity. Phone details (processor, memory, speed)
+ * stay folded away. Same parameters and callbacks as before; [onOpenSettings] is new and optional.
  */
 @Composable
 fun HomeScreenV2(
@@ -70,733 +102,336 @@ fun HomeScreenV2(
     modifier: Modifier = Modifier,
     /** The core element's state (G2). Null falls back to what this screen's own parameters show. */
     weather: WeatherState? = null,
+    /** Opens More, where the online address can be checked (the "Check the address" fix). */
+    onOpenSettings: (() -> Unit)? = null,
 ) {
-    val scrollState = rememberScrollState()
-    // S09: "online" only when the relay tunnel is actually connected.
+    val c = GraphiteTheme.colors
+    // S09: "works in any browser" only when the cloud is really reachable online.
     val hostStatus = hostStatusText(isNodeRunning, isNodeStarting, tunnelStatus)
-    var selectedRole by remember { mutableStateOf<VaultRole>(VaultRole.Editor) }
-    val presetOptions = listOf(
-        "1 Hour" to 1,
-        "6 Hours" to 6,
-        "24 Hours" to 24,
-        "7 Days" to 168,
-        "30 Days" to 720,
-        "Custom" to -1
+    val shownWeather = weather ?: weatherStateOf(
+        lifecycle = when {
+            isNodeStarting -> HostLifecycleUiState.STARTING
+            isNodeRunning -> HostLifecycleUiState.RUNNING
+            else -> HostLifecycleUiState.STOPPED
+        },
+        reachability = hostStatus.reachability,
+        storage = if (folderUri == null) StorageAccessUiState.NOT_CONFIGURED else StorageAccessUiState.READY,
+        deviceOnline = true,
+        transfers = TransferSnapshot(),
+        hostStartFailed = false,
     )
-    var selectedPresetIndex by remember { mutableIntStateOf(2) } // default: 24 Hours
-    var customAmountInput by remember { mutableStateOf("3") }
-    var customUnitIsDays by remember { mutableStateOf(false) } // false = Hours, true = Days
     var showQrModal by remember { mutableStateOf(false) }
-
-    val effectiveExpiryHours = remember(selectedPresetIndex, customAmountInput, customUnitIsDays) {
-        if (selectedPresetIndex != 5) {
-            presetOptions[selectedPresetIndex].second
-        } else {
-            val amount = customAmountInput.trim().toIntOrNull()?.coerceAtLeast(1) ?: 1
-            if (customUnitIsDays) amount * 24 else amount
-        }
-    }
+    var showInvite by remember { mutableStateOf(false) }
+    var showDetails by rememberSaveable { mutableStateOf(false) }
+    val largeText = LocalDensity.current.fontScale > 1.3f
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(GraphiteTheme.colors.bg)
+            .background(c.bg)
             .statusBarsPadding()
-            .verticalScroll(scrollState)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // ── Top Header ────────────────────────────────────────────────────
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "ENABLIT",
-                    style = EnablitTypographyV2.headlineMedium,
-                    color = GraphiteTheme.colors.text,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp
-                )
-
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(GraphiteRadius.Button))
-                        .background(when (hostStatus.reachability) {
-                            HostReachability.REACHABLE -> GraphiteTheme.colors.successBg
-                            HostReachability.STARTING, HostReachability.CONNECTING -> GraphiteTheme.colors.warningBg
-                            HostReachability.RELAY_ERROR -> GraphiteTheme.colors.errorBg
-                            else -> GraphiteTheme.colors.surface2
-                        })
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = hostStatus.badge,
-                        style = EnablitTypographyV2.labelSmall,
-                        color = when (hostStatus.reachability) {
-                            HostReachability.REACHABLE -> GraphiteTheme.colors.success
-                            HostReachability.STARTING, HostReachability.CONNECTING -> GraphiteTheme.colors.warning
-                            HostReachability.RELAY_ERROR -> GraphiteTheme.colors.error
-                            else -> GraphiteTheme.colors.neutral
-                        },
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .background(GraphiteTheme.colors.surface2),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Lucide.User,
-                    contentDescription = null,
-                    tint = GraphiteTheme.colors.text,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WeatherElement(shownWeather, size = 28.dp, still = true, contentDescription = null)
+            Text("Enablit", style = EnablitTypographyV2.titleLarge, color = c.text, modifier = Modifier.semantics { heading() })
         }
 
-        // ── System Status Strip ───────────────────────────────────────────
-        BrutalistCard(
-            backgroundColor = if (isNodeRunning) GraphiteTheme.colors.successBg else GraphiteTheme.colors.surface2,
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(if (hostStatus.reachability == HostReachability.REACHABLE) GraphiteTheme.colors.success else GraphiteTheme.colors.error)
-                    )
-                    Text(
-                        text = hostStatus.line,
-                        style = EnablitTypographyV2.labelSmall,
-                        color = if (isNodeRunning) GraphiteTheme.colors.success else GraphiteTheme.colors.text,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Text(
-                    text = tunnelStatus.uppercase(),
-                    style = GraphiteType.technical,
-                    color = if (isNodeRunning) GraphiteTheme.colors.success else GraphiteTheme.colors.text2
-                )
-            }
-        }
-
-        // ── Typed remote-access problem (hidden while connected or stopped) ──
-        ControlNoticeCardV2()
-        RelayIssueCardV2(isNodeRunning = isNodeRunning)
-        BackgroundAccessCardV2(isNodeRunning = isNodeRunning)
-        AutoLaunchCardV2(isNodeRunning = isNodeRunning)
-
-        // ── Core element: the Weather is the cloud's status and its on/off control (G2) ──
         WeatherNodeControl(
-            weather = weather ?: weatherStateOf(
-                lifecycle = when {
-                    isNodeStarting -> HostLifecycleUiState.STARTING
-                    isNodeRunning -> HostLifecycleUiState.RUNNING
-                    else -> HostLifecycleUiState.STOPPED
-                },
-                reachability = hostStatus.reachability,
-                storage = if (folderUri == null) StorageAccessUiState.NOT_CONFIGURED else StorageAccessUiState.READY,
-                deviceOnline = true,
-                transfers = TransferSnapshot(),
-                hostStartFailed = false,
-            ),
+            weather = shownWeather,
             isNodeRunning = isNodeRunning,
             isNodeStarting = isNodeStarting,
             onToggle = onToggleNode
         )
 
-        // ── Console link card (S17: replaces the unusable 6-digit code) ──
-        BrutalistCard(
-            backgroundColor = GraphiteTheme.colors.surface,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "OPEN FROM A BROWSER",
-                            style = EnablitTypographyV2.titleMedium,
-                            color = GraphiteTheme.colors.text,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Open this link in a laptop browser, then sign in",
-                            style = EnablitTypographyV2.bodySmall,
-                            color = GraphiteTheme.colors.text2
-                        )
-                    }
+        // Problems right under the weather ("One quick fix below"); each hides itself when not needed.
+        ControlNoticeCardV2()
+        RelayIssueCardV2(isNodeRunning = isNodeRunning, onOpenSettings = onOpenSettings)
+        BackgroundAccessCardV2(isNodeRunning = isNodeRunning)
+        AutoLaunchCardV2(isNodeRunning = isNodeRunning)
 
-                    BrutalistBadge(
-                        text = "CONSOLE LINK",
-)
-                }
+        LinkCard(
+            cloudOn = isNodeRunning || isNodeStarting,
+            reachability = hostStatus.reachability,
+            consoleUrl = consoleUrl,
+            onCopy = onCopyCode,
+            onShowCode = { showQrModal = true },
+        )
 
-                Spacer(modifier = Modifier.height(12.dp))
+        RowCard(
+            icon = Lucide.Users,
+            title = "Invite someone",
+            line = "Give someone a link to look at or add files",
+            onClickLabel = "invite someone",
+            onClick = { showInvite = true }
+        )
 
-                // High-Contrast Slot
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(GraphiteTheme.colors.surface2)
-                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    // S17: shows the real console link; the old 6-character code could not be used in any browser.
+        GCard(onClick = onNavigateToFiles, onClickLabel = "open your files") {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Lucide.HardDrive, contentDescription = null, tint = c.text2)
+                Column(Modifier.weight(1f)) {
+                    Text("Your folder", style = EnablitTypographyV2.labelMedium, color = c.text2)
                     Text(
-                        text = consoleUrl ?: "Start the node and set a relay address to get a link.",
-                        style = EnablitTypographyV2.bodySmall.copy(
-                            fontSize = 13.sp,
-                            fontFamily = PlexMonoV2
-                        ),
-                        color = GraphiteTheme.colors.text,
-                        fontWeight = FontWeight.Bold
+                        storageFolderLabel(folderUri?.lastPathSegment),
+                        style = EnablitTypographyV2.titleSmall,
+                        color = c.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Divider line with label
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(modifier = Modifier.weight(1f).height(1.dp).background(GraphiteTheme.colors.border))
-                    Text(
-                        text = "SHARING OPTIONS",
-                        style = EnablitTypographyV2.labelSmall,
-                        color = GraphiteTheme.colors.text2,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
-                    Box(modifier = Modifier.weight(1f).height(1.dp).background(GraphiteTheme.colors.border))
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // 1. User Permissions Selector
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "USER PERMISSIONS",
-                        style = EnablitTypographyV2.labelSmall,
-                        color = GraphiteTheme.colors.text,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = when (selectedRole) {
-                            VaultRole.Viewer -> "READ ONLY"
-                            VaultRole.Editor -> "VIEW & UPLOAD"
-                            VaultRole.Manager -> "FULL CONTROL"
-                            VaultRole.Owner -> "OWNER"
-                        },
-                        style = EnablitTypographyV2.labelSmall,
-                        color = GraphiteTheme.colors.text2,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Permissions Selection Chips
-                val roles = listOf(
-                    VaultRole.Viewer to "VIEWER",
-                    VaultRole.Editor to "CONTRIBUTOR",
-                    VaultRole.Manager to "MANAGER"
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    roles.forEach { (role, label) ->
-                        val isSelected = selectedRole == role
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(GraphiteRadius.Button))
-                                .background(if (isSelected) GraphiteTheme.colors.primarySubtle else GraphiteTheme.colors.surface2)
-                                .border(if (isSelected) GraphiteStroke.Emphasis else GraphiteStroke.Hairline, if (isSelected) GraphiteTheme.colors.primary else GraphiteTheme.colors.border, RoundedCornerShape(GraphiteRadius.Button))
-                                .selectable(selected = isSelected, role = Role.RadioButton) { selectedRole = role }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                style = EnablitTypographyV2.labelSmall,
-                                color = if (isSelected) GraphiteTheme.colors.primaryText else GraphiteTheme.colors.text,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-
-                // Subtitle explaining selected permission
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = when (selectedRole) {
-                        VaultRole.Viewer -> "Connected users can browse and download files only."
-                        VaultRole.Editor -> "Connected users can browse, download, and upload new files."
-                        VaultRole.Manager -> "Connected users have full access: view, upload, rename, and delete."
-                        VaultRole.Owner -> "Full administrative access."
-                    },
-                    style = EnablitTypographyV2.bodySmall,
-                    color = GraphiteTheme.colors.text2
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // 2. Link Timing of Expiration Options
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "LINK EXPIRATION",
-                        style = EnablitTypographyV2.labelSmall,
-                        color = GraphiteTheme.colors.text,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(GraphiteRadius.Button))
-                            .background(GraphiteTheme.colors.surface2)
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        val activeDisplay = if (selectedPresetIndex != 5) {
-                            presetOptions[selectedPresetIndex].first
-                        } else {
-                            "$effectiveExpiryHours Hours"
-                        }
-                        Text(
-                            text = activeDisplay.uppercase(),
-                            style = EnablitTypographyV2.labelSmall,
-                            color = GraphiteTheme.colors.text,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Expiration Preset Chips
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    presetOptions.forEachIndexed { index, (label, _) ->
-                        val isSelected = selectedPresetIndex == index
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .background(if (isSelected) GraphiteTheme.colors.primarySubtle else GraphiteTheme.colors.surface2)
-                                .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
-                                .selectable(selected = isSelected, role = Role.RadioButton) { selectedPresetIndex = index }
-                                .padding(vertical = 7.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                style = EnablitTypographyV2.labelSmall,
-                                color = if (isSelected) GraphiteTheme.colors.primaryText else GraphiteTheme.colors.text,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-
-                // Custom Time Frame Input when "Custom" is selected
-                if (selectedPresetIndex == 5) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(GraphiteTheme.colors.surface2)
-                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
-                            .padding(10.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "CUSTOM EXPIRATION DURATION",
-                                style = EnablitTypographyV2.labelSmall,
-                                color = GraphiteTheme.colors.text,
-                                fontWeight = FontWeight.Bold
-                            )
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                OutlinedTextField(
-                                    value = customAmountInput,
-                                    onValueChange = { input ->
-                                        if (input.all { it.isDigit() } && input.length <= 4) customAmountInput = input
-                                    },
-                                    label = { Text("Duration", style = EnablitTypographyV2.labelSmall) },
-                                    placeholder = { Text("e.g. 3") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = GraphiteTheme.colors.primary,
-                                        unfocusedBorderColor = GraphiteTheme.colors.controlBorder,
-                                        focusedContainerColor = GraphiteTheme.colors.surface,
-                                        unfocusedContainerColor = GraphiteTheme.colors.surface
-                                    )
-                                )
-
-                                Row(
-                                    modifier = Modifier
-                                        .background(GraphiteTheme.colors.surface)
-                                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .background(if (!customUnitIsDays) GraphiteTheme.colors.primarySubtle else Color.Transparent)
-                                            .selectable(selected = !customUnitIsDays, role = Role.RadioButton) { customUnitIsDays = false }
-                                            .padding(horizontal = 10.dp, vertical = 12.dp)
-                                    ) {
-                                        Text(
-                                            text = "HOURS",
-                                            style = EnablitTypographyV2.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = GraphiteTheme.colors.text
-                                        )
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .background(if (customUnitIsDays) GraphiteTheme.colors.primarySubtle else Color.Transparent)
-                                            .selectable(selected = customUnitIsDays, role = Role.RadioButton) { customUnitIsDays = true }
-                                            .padding(horizontal = 10.dp, vertical = 12.dp)
-                                    ) {
-                                        Text(
-                                            text = "DAYS",
-                                            style = EnablitTypographyV2.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = GraphiteTheme.colors.text
-                                        )
-                                    }
-                                }
-                            }
-
-                            Text(
-                                text = "Link valid for $effectiveExpiryHours total hours (${if (effectiveExpiryHours >= 24) "${effectiveExpiryHours / 24} days" else "$effectiveExpiryHours hours"}).",
-                                style = EnablitTypographyV2.bodySmall,
-                                color = GraphiteTheme.colors.text2
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Actions: Copy console link, Generate QR, Invite Link
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    BrutalistButton(
-                        text = "COPY LINK",
-                        onClick = onCopyCode,
-                        backgroundColor = GraphiteTheme.colors.surface,
-                        textColor = GraphiteTheme.colors.text,
-                        icon = Lucide.Copy,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    BrutalistButton(
-                        text = "GENERATE QR",
-                        onClick = { showQrModal = true },
-                        backgroundColor = GraphiteTheme.colors.surface,
-                        textColor = GraphiteTheme.colors.text,
-                        icon = Lucide.QrCode,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                BrutalistButton(
-                    text = "INVITE LINK",
-                    onClick = { onShareInvite(selectedRole, effectiveExpiryHours) },
-                    backgroundColor = GraphiteTheme.colors.surface,
-                borderColor = GraphiteTheme.colors.controlBorder,
-                    textColor = GraphiteTheme.colors.text,
-                    icon = Lucide.Share2,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (!largeText) GButton("Change", onSelectFolder, style = GButtonStyle.Tertiary, size = GButtonSize.Small)
             }
+            if (largeText) GButton("Change folder", onSelectFolder, style = GButtonStyle.Tertiary, fullWidth = true)
         }
 
-        if (showQrModal) {
-            val qrContent = com.pratham.cloudstorage.JoinLinkContract.qrPayload(shareCode)
-            QrCodeModalV2(
-                title = "HOST QR CODE",
-                subtitle = "Scan with another phone's Remote tab or phone camera to connect.",
-                qrContent = qrContent,
-                codeDisplay = shareCode,
-                onDismiss = { showQrModal = false }
-            )
-        }
+        RecentActivity(recentEvents)
 
-        // ── Quick Navigation Cards Row ────────────────────────────────────
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // My Files Card
-            BrutalistCard(
-                modifier = Modifier.weight(1f),
-                backgroundColor = GraphiteTheme.colors.surface,
-                onClick = onNavigateToFiles
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(GraphiteRadius.Button))
-                            .background(GraphiteTheme.colors.surface2),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Lucide.Folder,
-                            contentDescription = null,
-                            tint = GraphiteTheme.colors.ftFolder,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+        PhoneDetails(
+            expanded = showDetails,
+            onToggle = { showDetails = !showDetails },
+            cpu = cpu,
+            memory = memory,
+            speed = speed,
+            connection = tunnelStatus,
+        )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
+    }
 
-                    Text(
-                        text = "MY FILES",
-                        style = EnablitTypographyV2.labelMedium,
-                        color = GraphiteTheme.colors.text,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = if (folderUri != null) "Ready to browse" else "Select folder",
-                        style = EnablitTypographyV2.bodySmall,
-                        color = GraphiteTheme.colors.text2
-                    )
-                }
+    if (showQrModal) {
+        QrCodeModalV2(
+            title = "Your phone's code",
+            subtitle = "Scan it from another phone's Enablit (More, then Connect another phone) or with its camera.",
+            qrContent = JoinLinkContract.qrPayload(shareCode),
+            codeDisplay = shareCode,
+            onDismiss = { showQrModal = false }
+        )
+    }
+    if (showInvite) {
+        InviteSheet(
+            onDismiss = { showInvite = false },
+            onCreate = { role, hours ->
+                showInvite = false
+                onShareInvite(role, hours)
             }
-
-            // Transfers Card
-            BrutalistCard(
-                modifier = Modifier.weight(1f),
-                backgroundColor = GraphiteTheme.colors.surface,
-                onClick = onNavigateToTransfers
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .background(GraphiteTheme.colors.infoBg)
-                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Lucide.ArrowLeftRight,
-                            contentDescription = null,
-                            tint = GraphiteTheme.colors.text,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Text(
-                        text = "TRANSFERS",
-                        style = EnablitTypographyV2.labelMedium,
-                        color = GraphiteTheme.colors.text,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Live queue & speed",
-                        style = EnablitTypographyV2.bodySmall,
-                        color = GraphiteTheme.colors.text2
-                    )
-                }
-            }
-        }
-
-        // ── System Health Section ─────────────────────────────────────────
-        BrutalistCard(
-            backgroundColor = GraphiteTheme.colors.surface,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp)
-            ) {
-                Text(
-                    text = "NODE APP USAGE",
-                    style = EnablitTypographyV2.labelSmall,
-                    color = GraphiteTheme.colors.text2,
-                    letterSpacing = 1.sp
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // S12: these are this app's process figures (MainActivity sampler), not phone-wide.
-                    HealthMetricBox(label = "APP CPU", value = cpu, modifier = Modifier.weight(1f))
-                    HealthMetricBox(label = "APP MEMORY", value = memory, modifier = Modifier.weight(1f))
-                    HealthMetricBox(label = "APP NETWORK", value = speed, modifier = Modifier.weight(1f))
-                }
-            }
-        }
-
-        // ── Recent Activity Section ───────────────────────────────────────
-        BrutalistCard(
-            backgroundColor = GraphiteTheme.colors.surface,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "RECENT ACTIVITY",
-                        style = EnablitTypographyV2.labelSmall,
-                        color = GraphiteTheme.colors.text2,
-                        letterSpacing = 1.sp
-                    )
-                    Text(
-                        text = "${recentEvents.size} EVENTS",
-                        style = EnablitTypographyV2.labelSmall,
-                        fontFamily = PlexMonoV2,
-                        color = GraphiteTheme.colors.text2
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                if (recentEvents.isEmpty()) {
-                    Text(
-                        text = "No recent transfer or authentication events.",
-                        style = EnablitTypographyV2.bodySmall,
-                        color = GraphiteTheme.colors.text3
-                    )
-                } else {
-                    recentEvents.take(5).forEach { event ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .background(GraphiteTheme.colors.success)
-                            )
-                            val label = when (event.action) {
-                                com.pratham.cloudstorage.AuditAction.FILE_UPLOAD -> "Uploaded ${event.path.substringAfterLast('/')}"
-                                com.pratham.cloudstorage.AuditAction.FILE_DOWNLOAD -> "Downloaded ${event.path.substringAfterLast('/')}"
-                                com.pratham.cloudstorage.AuditAction.FILE_DELETE -> "Deleted ${event.path.substringAfterLast('/')}"
-                                com.pratham.cloudstorage.AuditAction.FILE_RENAME -> "Renamed ${event.path.substringAfterLast('/')}"
-                                com.pratham.cloudstorage.AuditAction.FOLDER_CREATE -> "Created folder ${event.path.substringAfterLast('/')}"
-                                com.pratham.cloudstorage.AuditAction.FOLDER_DELETE -> "Deleted folder ${event.path.substringAfterLast('/')}"
-                                com.pratham.cloudstorage.AuditAction.LOGIN_SUCCESS -> "Node sign-in verified"
-                                com.pratham.cloudstorage.AuditAction.LOGIN_FAILURE -> "Sign-in challenge failed"
-                                com.pratham.cloudstorage.AuditAction.SHARE_CREATED -> "Share link generated"
-                                com.pratham.cloudstorage.AuditAction.SHARE_REVOKED -> "Share link revoked"
-                            }
-                            Text(
-                                text = label,
-                                style = EnablitTypographyV2.bodySmall,
-                                color = GraphiteTheme.colors.text,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
+        )
     }
 }
 
 @Composable
-private fun HealthMetricBox(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
+private fun LinkCard(
+    cloudOn: Boolean,
+    reachability: HostReachability,
+    consoleUrl: String?,
+    onCopy: () -> Unit,
+    onShowCode: () -> Unit,
 ) {
-    Box(
-        modifier = modifier
-            .background(GraphiteTheme.colors.surface2)
-            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
-            .padding(8.dp)
-    ) {
-        Column {
+    val c = GraphiteTheme.colors
+    val context = LocalContext.current
+    if (!cloudOn) {
+        GCard {
             Text(
-                text = label,
-                style = EnablitTypographyV2.labelSmall,
-                color = GraphiteTheme.colors.text2
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = value,
-                style = EnablitTypographyV2.labelMedium,
-                fontFamily = PlexMonoV2,
-                color = GraphiteTheme.colors.text,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
+                "When it's on, you'll get a link to open your files from any browser.",
+                style = EnablitTypographyV2.bodyMedium,
+                color = c.text2,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
         }
+        return
+    }
+    val caption = when (reachability) {
+        HostReachability.REACHABLE -> "Works in any browser"
+        HostReachability.STARTING -> "Getting it ready…"
+        else -> "Works once you're back online"
+    }
+    val largeText = LocalDensity.current.fontScale > 1.3f
+    GCard {
+        if (largeText) {
+            Text("Your link", style = EnablitTypographyV2.titleSmall, color = c.text, modifier = Modifier.semantics { heading() })
+            Text(caption, style = EnablitTypographyV2.labelMedium, color = c.text2)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Your link", style = EnablitTypographyV2.titleSmall, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
+                Text(caption, style = EnablitTypographyV2.labelMedium, color = c.text2)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(GraphiteRadius.Input))
+                .background(c.surface2)
+                .padding(start = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Lucide.Link, contentDescription = null, tint = c.text2, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                consoleUrl ?: "Your link appears once your cloud is online.",
+                style = if (consoleUrl != null) GraphiteType.technical else EnablitTypographyV2.bodySmall,
+                color = if (consoleUrl != null) c.text else c.text2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(vertical = 12.dp)
+            )
+            if (consoleUrl != null) GIconButton(Lucide.Copy, "Copy link", onCopy)
+        }
+        Spacer(Modifier.height(10.dp))
+        val sendLink = {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, consoleUrl)
+            try { context.startActivity(Intent.createChooser(send, "Send your link").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            catch (_: ActivityNotFoundException) { onCopy() }
+        }
+        if (largeText) {
+            // Big text: side-by-side buttons would cut their labels, so stack them.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                GButton("Show code", onShowCode, icon = Lucide.QrCode, fullWidth = true)
+                GButton("Send link", sendLink, icon = Lucide.Share2, enabled = consoleUrl != null, fullWidth = true)
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GButton("Show code", onShowCode, Modifier.weight(1f), size = GButtonSize.Small, icon = Lucide.QrCode)
+                GButton("Send link", sendLink, Modifier.weight(1f), size = GButtonSize.Small, icon = Lucide.Share2, enabled = consoleUrl != null)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowCard(icon: ImageVector, title: String, line: String, onClickLabel: String, onClick: () -> Unit) {
+    val c = GraphiteTheme.colors
+    GCard(onClick = onClick, onClickLabel = onClickLabel) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(icon, contentDescription = null, tint = c.text2)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = EnablitTypographyV2.titleSmall, color = c.text)
+                Text(line, style = EnablitTypographyV2.bodySmall, color = c.text2)
+            }
+            Icon(Lucide.ChevronRight, contentDescription = null, tint = c.text2)
+        }
+    }
+}
+
+/** Plain words for each audit event (P1). Exhaustive, so a new event needs words before it compiles. */
+internal fun AuditEvent.homeLabel(): Pair<ImageVector, String> {
+    val name = path.substringAfterLast('/')
+    return when (action) {
+        AuditAction.FILE_UPLOAD -> Lucide.Upload to "Added $name"
+        AuditAction.FILE_DOWNLOAD -> Lucide.Download to "Downloaded $name"
+        AuditAction.FILE_DELETE -> Lucide.Trash2 to "Deleted $name"
+        AuditAction.FILE_RENAME -> Lucide.Pencil to "Renamed $name"
+        AuditAction.FOLDER_CREATE -> Lucide.FolderPlus to "Made the folder $name"
+        AuditAction.FOLDER_DELETE -> Lucide.FolderX to "Deleted the folder $name"
+        AuditAction.LOGIN_SUCCESS -> Lucide.User to "Signed in from a browser"
+        AuditAction.LOGIN_FAILURE -> Lucide.Lock to "A sign-in didn't work"
+        AuditAction.SHARE_CREATED -> Lucide.Link to "Made a share link"
+        AuditAction.SHARE_REVOKED -> Lucide.Link2Off to "Stopped a share link"
+    }
+}
+
+@Composable
+private fun RecentActivity(events: List<AuditEvent>) {
+    val c = GraphiteTheme.colors
+    GCard {
+        GSectionHeader("Recent activity")
+        if (events.isEmpty()) {
+            Text("Nothing yet. Files you add or open will show up here.", style = EnablitTypographyV2.bodySmall, color = c.text2)
+        } else {
+            events.take(6).forEach { event ->
+                val (icon, label) = event.homeLabel()
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(icon, contentDescription = null, tint = c.text2, modifier = Modifier.size(18.dp))
+                    Text(label, style = EnablitTypographyV2.bodyMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhoneDetails(expanded: Boolean, onToggle: () -> Unit, cpu: String, memory: String, speed: String, connection: String) {
+    val c = GraphiteTheme.colors
+    GCard {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClickLabel = if (expanded) "hide phone details" else "show phone details", onClick = onToggle),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(Lucide.Gauge, contentDescription = null, tint = c.text2)
+            Text("Phone details", style = EnablitTypographyV2.titleSmall, color = c.text, modifier = Modifier.weight(1f))
+            Icon(if (expanded) Lucide.ChevronUp else Lucide.ChevronDown, contentDescription = null, tint = c.text2)
+        }
+        if (expanded) {
+            listOf("Processor" to cpu, "Memory" to memory, "Speed" to speed, "Connection" to connection).forEach { (label, value) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Text(label, style = EnablitTypographyV2.bodySmall, color = c.text2, modifier = Modifier.weight(1f))
+                    Text(value, style = GraphiteType.technical, color = c.text)
+                }
+            }
+        }
+    }
+}
+
+private val inviteRoles = listOf(VaultRole.Viewer to "Viewer", VaultRole.Editor to "Contributor", VaultRole.Manager to "Manager")
+private const val CUSTOM = -1
+
+internal fun inviteDuration(hours: Int): String = when {
+    hours < 24 -> "$hours ${if (hours == 1) "hour" else "hours"}"
+    hours % 24 == 0 -> "${hours / 24} ${if (hours / 24 == 1) "day" else "days"}"
+    else -> "$hours hours"
+}
+
+/** Who can do what, and for how long. Same choices as before: three roles, five lengths or a custom one. */
+@Composable
+private fun InviteSheet(onDismiss: () -> Unit, onCreate: (VaultRole, Int) -> Unit) {
+    val c = GraphiteTheme.colors
+    var role by remember { mutableStateOf<VaultRole>(VaultRole.Editor) }
+    var preset by remember { mutableIntStateOf(24) }
+    var customAmount by remember { mutableStateOf("3") }
+    var customDays by remember { mutableStateOf(false) }
+    val hours = if (preset != CUSTOM) preset else {
+        val amount = customAmount.trim().toIntOrNull()?.coerceAtLeast(1) ?: 1
+        if (customDays) amount * 24 else amount
+    }
+    GBottomSheet(onDismiss = onDismiss, title = "Invite someone") {
+        Text("What can they do?", style = EnablitTypographyV2.titleSmall, color = c.text)
+        GSegmented(inviteRoles, role, { role = it })
+        Text(
+            when (role) {
+                VaultRole.Viewer -> "They can look at and download files."
+                VaultRole.Editor -> "They can look at, download and add files."
+                VaultRole.Manager -> "They can do everything: add, rename and delete."
+                VaultRole.Owner -> "Everything, like you."
+            },
+            style = EnablitTypographyV2.bodySmall,
+            color = c.text2
+        )
+        Text("How long does the link work?", style = EnablitTypographyV2.titleSmall, color = c.text)
+        GSegmented(listOf(1 to "1 hour", 6 to "6 hours", 24 to "1 day"), preset, { preset = it })
+        GSegmented(listOf(168 to "7 days", 720 to "30 days", CUSTOM to "Other"), preset, { preset = it })
+        if (preset == CUSTOM) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                GTextField(
+                    value = customAmount,
+                    onValueChange = { v -> customAmount = v.filter(Char::isDigit).take(4) },
+                    label = "How many",
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+                GSegmented(listOf(false to "Hours", true to "Days"), customDays, { customDays = it }, Modifier.weight(1f))
+            }
+        }
+        Text("The link works for ${inviteDuration(hours)}.", style = EnablitTypographyV2.bodySmall, color = c.text2)
+        GButton("Make invite link", { onCreate(role, hours) }, style = GButtonStyle.Primary, icon = Lucide.Share2, fullWidth = true)
     }
 }

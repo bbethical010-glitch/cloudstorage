@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.components.graphite.GNavItem
+import com.pratham.cloudstorage.ui_v2.components.graphite.GNavBar
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
@@ -27,18 +29,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 
-enum class AppTabV2(val label: String, val icon: ImageVector) {
-    Host("Host", Lucide.Server),
+/**
+ * App destinations. Names are kept (the tour, QR pairing and Sharing switch to them directly); labels follow the
+ * approved mockup. Remote has no tab of its own: it opens from More → Connect another phone.
+ */
+enum class AppTabV2(val label: String, val icon: ImageVector, val inNavBar: Boolean = true) {
+    Host("Home", Lucide.House),
     Files("Files", Lucide.FolderOpen),
-    Transfers("Transfers", Lucide.ArrowLeftRight),
-    Shared("Shared", Lucide.Share2),
-    Remote("Remote", Lucide.Cloud),
-    Settings("Settings", Lucide.SlidersHorizontal)
+    Transfers("Activity", Lucide.ArrowDownUp),
+    Shared("Sharing", Lucide.Link),
+    Remote("Connect another phone", Lucide.Smartphone, inNavBar = false),
+    Settings("More", Lucide.Ellipsis);
+
+    /** The nav item lit while this destination is open. */
+    val navOwner: AppTabV2 get() = if (inNavBar) this else Settings
 }
 
 /**
- * Main application shell orchestrating Neo-Bauhaus screens,
- * bottom navigation, onboarding flow, and storage disconnected states.
+ * Main app shell: Graphite bottom navigation, setup, the tour and the folder-missing screen.
  */
 @Composable
 fun MainAppContainerV2(
@@ -114,10 +122,16 @@ fun MainAppContainerV2(
             Scaffold(
                 containerColor = GraphiteTheme.colors.bg,
                 bottomBar = {
-                    BottomNavBarV2(
-                        currentTab = currentTab,
-                        onSelectTab = { currentTab = it },
-                        activeTransferCount = transferSnapshot.active.size
+                    GNavBar(
+                        items = AppTabV2.entries.filter { it.inNavBar }.map { tab ->
+                            GNavItem(tab, tab.label, tab.icon, badgeCount = if (tab == AppTabV2.Transfers) transferSnapshot.active.size else 0)
+                        },
+                        selected = currentTab.navOwner,
+                        onSelect = { tab ->
+                            // Re-tapping More while inside Users or Diagnostics returns to More itself.
+                            if (tab == AppTabV2.Settings && currentTab == AppTabV2.Settings) { showUsers = false; showLogs = false }
+                            currentTab = tab
+                        }
                     )
                 }
             ) { paddingValues ->
@@ -162,7 +176,8 @@ fun MainAppContainerV2(
                             onNavigateToFiles = { currentTab = AppTabV2.Files },
                             onNavigateToTransfers = { currentTab = AppTabV2.Transfers },
                             onNavigateToShared = { currentTab = AppTabV2.Shared },
-                            onNavigateToVault = { currentTab = AppTabV2.Files }
+                            onNavigateToVault = { currentTab = AppTabV2.Files },
+                            onOpenSettings = { currentTab = AppTabV2.Settings }
                         )
 
                         currentTab == AppTabV2.Files -> FilesScreenV2(
@@ -219,7 +234,8 @@ fun MainAppContainerV2(
                             onOpenNotificationSettings = onOpenNotificationSettings,
                             onManageUsers = { showUsers = true },
                             onReplayTutorial = { showTutorial = true },
-                            onViewLogs = { showLogs = true }
+                            onViewLogs = { showLogs = true },
+                            onOpenRemote = { currentTab = AppTabV2.Remote }
                         )
                     }
                 }
@@ -264,76 +280,5 @@ fun MainAppContainerV2(
                     .padding(12.dp)
             )
         }
-    }
-}
-
-@Composable
-private fun BottomNavBarV2(
-    currentTab: AppTabV2,
-    onSelectTab: (AppTabV2) -> Unit,
-    activeTransferCount: Int
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(GraphiteTheme.colors.surface)
-            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
-            .navigationBarsPadding()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 6.dp, horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AppTabV2.values().forEach { tab ->
-                val isSelected = currentTab == tab
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .selectable(selected = isSelected, role = Role.Tab) { onSelectTab(tab) }
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(GraphiteRadius.Button))
-                            .background(if (isSelected) GraphiteTheme.colors.primarySubtle else Color.Transparent)
-                            .padding(horizontal = 10.dp, vertical = 3.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = tab.icon,
-                                contentDescription = tab.label,
-                                tint = if (isSelected) GraphiteTheme.colors.primaryText else GraphiteTheme.colors.text2,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            if (tab == AppTabV2.Transfers && activeTransferCount > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(GraphiteTheme.colors.primary)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(2.dp))
-
-                    Text(
-                        text = tab.label.uppercase(),
-                        style = EnablitTypographyV2.labelSmall,
-                        color = if (isSelected) GraphiteTheme.colors.primaryText else GraphiteTheme.colors.text2,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                    )
-                }
-            }
-        }
-
     }
 }

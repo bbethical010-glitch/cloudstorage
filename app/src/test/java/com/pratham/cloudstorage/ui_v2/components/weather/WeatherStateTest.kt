@@ -43,7 +43,10 @@ class WeatherStateTest {
         assertEquals(WeatherState.Needs, w(lifecycle = ERROR))
         assertEquals(WeatherState.Needs, w(lifecycle = STOPPED, startFailed = true))
         // Every enum value is reachable from the cases above.
-        assertTrue(WeatherState.entries.all { it.title.isNotBlank() && it.line.isNotBlank() })
+        assertTrue(WeatherState.entries.all { it.title.isNotBlank() && it.line.isNotBlank() && it.hint.isNotBlank() })
+        // P1: enum text is on screen but outside the wording guard's regex, so check it here.
+        val banned = Regex("\\b(node|host|server|relay|tunnel|endpoint|peer|console)\\b", RegexOption.IGNORE_CASE)
+        assertTrue(WeatherState.entries.none { w -> listOf(w.title, w.line, w.hint).any { banned.containsMatchIn(it) } })
     }
 
     @Test fun waitingOrFinishedTransfersAreNotMovingFiles() {

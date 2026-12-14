@@ -34,7 +34,7 @@ import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 
 /**
  * Home's core control (P2): the weather shows the cloud's real state, and the whole card is the start/stop
- * button, exactly as the bonfire was (same callback, same TalkBack action: "start your cloud" / "stop your cloud").
+ * button, exactly as the bonfire was (same callback, TalkBack action: "turn your cloud on" / "turn your cloud off").
  */
 @Composable
 fun WeatherNodeControl(
@@ -43,13 +43,18 @@ fun WeatherNodeControl(
     isNodeStarting: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Overrides the state's own hint (Home passes live progress while files move). */
+    hint: String? = null,
 ) {
     val c = GraphiteTheme.colors
     val shape = RoundedCornerShape(GraphiteRadius.Card)
-    val hint = when {
-        isNodeStarting -> "Starting your cloud…"
-        isNodeRunning -> "Tap to stop your cloud"
-        else -> "Tap to start your cloud"
+    val shownHint = hint ?: weather.hint
+    // The whole hero toggles the cloud. When the hint talks about something else (reconnecting, Wi-Fi only…),
+    // still say what a tap does, so a tap never turns the cloud off by surprise.
+    val tapCue = when {
+        isNodeStarting || weather == WeatherState.On || weather == WeatherState.Off -> null
+        isNodeRunning -> "Tap to turn it off"
+        else -> "Tap to turn it on"
     }
     Column(
         modifier = modifier
@@ -59,8 +64,8 @@ fun WeatherNodeControl(
             .border(GraphiteStroke.Hairline, c.border, shape)
             .clickable(
                 role = Role.Button,
-                // TalkBack: "Double-tap to stop your cloud" instead of only reading the status text.
-                onClickLabel = if (isNodeRunning) "stop your cloud" else "start your cloud",
+                // TalkBack: "Double-tap to turn your cloud off" instead of only reading the status text.
+                onClickLabel = if (isNodeRunning) "turn your cloud off" else "turn your cloud on",
                 onClick = onToggle
             )
             .padding(vertical = 24.dp, horizontal = 16.dp),
@@ -75,7 +80,8 @@ fun WeatherNodeControl(
             textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() }
         )
-        Text(hint, style = EnablitTypographyV2.bodyMedium, color = c.text2, textAlign = TextAlign.Center)
+        Text(shownHint, style = EnablitTypographyV2.bodyMedium, color = c.text2, textAlign = TextAlign.Center)
+        if (tapCue != null) Text(tapCue, style = EnablitTypographyV2.labelMedium, color = c.text2, textAlign = TextAlign.Center)
     }
 }
 

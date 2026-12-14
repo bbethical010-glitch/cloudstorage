@@ -49,6 +49,8 @@ fun SettingsScreenV2(
     onManageUsers: () -> Unit,
     onReplayTutorial: () -> Unit = {},
     onViewLogs: () -> Unit = {},
+    /** G3c: "Connect another phone" lives under More now that it has no tab of its own. */
+    onOpenRemote: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -88,6 +90,19 @@ fun SettingsScreenV2(
                 backgroundColor = GraphiteTheme.colors.surface3,
                 textColor = GraphiteTheme.colors.text
             )
+        }
+
+        if (onOpenRemote != null) {
+            com.pratham.cloudstorage.ui_v2.components.graphite.GCard(onClick = onOpenRemote, onClickLabel = "connect another phone") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(Lucide.Smartphone, contentDescription = null, tint = GraphiteTheme.colors.text2)
+                    Column(Modifier.weight(1f)) {
+                        Text("Connect another phone", style = EnablitTypographyV2.titleMedium, color = GraphiteTheme.colors.text)
+                        Text("Open a friend's Enablit from here", style = EnablitTypographyV2.bodySmall, color = GraphiteTheme.colors.text2)
+                    }
+                    Icon(Lucide.ChevronRight, contentDescription = null, tint = GraphiteTheme.colors.text2)
+                }
+            }
         }
 
         BrutalistCard {
