@@ -11,7 +11,7 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
     - `--disable-gpu`, the throttling flags, renderer reuse and headed mode do not help.
   - **Fix:** `ui-repair-console.spec.ts` and `ui-repair-phase2.spec.ts` hard-coded a 4 s `uiTimeout` that bypassed the config's 10 s expect timeout. Both are now 10 s; all 54 uses are positive waits. Negative windows are unchanged.
   - **Evidence:** full browser run on an idle machine, 289/296 passed (was 256/296). The 7 left are first-page freezes longer than the waits, reproduced at 11.8 s after `transport-controller.spec.ts`.
-  - **Owner decision pending:** try Playwright's bundled headless Chromium (~100 MB download) or rebuild the macOS font caches.
+  - **Owner decision (2026-12-14):** leave the 7 environment failures for now. The bundled-Chromium and font-cache options stay open. Until then, a full browser run on this Mac is expected to show about 7 first-page freeze failures; judge regressions by comparison with HEAD, not by a green suite.
 
 - **2026-12-14T17:20+0530 — Redesign G1 (Graphite components + Lucide icons) implemented and gated; committed on `redesign/graphite-signal` (not pushed).**
   - Icons: one map (`design/icons/icon-map.json`) and `scripts/lucide-icons.mjs` generate the Android ImageVectors and the typed web `AppIcon`. Material icons, Material Symbols and Google Fonts are removed; guards block their return.
