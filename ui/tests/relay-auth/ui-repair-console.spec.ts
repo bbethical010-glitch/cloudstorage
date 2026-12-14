@@ -6,7 +6,10 @@ import {
 } from './ui-repair-contract';
 
 const demoNames = /^(Documents|Camera Photos|Audio Recordings|Vacation_Video_4K\.mp4|Project_Proposal_2026\.pdf|Camera_Roll_Sunset\.raw|Family_Archive_Backup\.zip|Enablit_Device_Audit\.pdf|PXL_20250218_142011\.jpg|Voice_Memo_034_Brief\.mp3|Node_Config_Backup\.tar\.gz)$/;
-const uiTimeout = 4_000;
+// Positive waits only (something must appear). Matches the config's 10 s expect timeout: headless Chrome 158
+// on macOS freezes a new page for 4-6 s on its first text layout (measured 2026-12-14, also on untouched HEAD),
+// so a 4 s wait failed whenever the freeze overlapped it. Negative windows below keep their own short timeouts.
+const uiTimeout = 10_000;
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));

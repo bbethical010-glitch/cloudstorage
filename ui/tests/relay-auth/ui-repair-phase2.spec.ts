@@ -6,7 +6,10 @@ import {
   installUiRepairHost, seedConsoleSession, UI_REPAIR_CONSOLE, UI_REPAIR_FILE,
 } from './ui-repair-contract';
 
-const uiTimeout = 4_000;
+// Positive waits only (something must appear). Matches the config's 10 s expect timeout: headless Chrome 158
+// on macOS freezes a new page for 4-6 s on its first text layout (measured 2026-12-14, also on untouched HEAD),
+// so a 4 s wait failed whenever the freeze overlapped it. Negative windows below keep their own short timeouts.
+const uiTimeout = 10_000;
 
 async function holdWebRtcSignal(page: Page) {
   await page.addInitScript(() => {
