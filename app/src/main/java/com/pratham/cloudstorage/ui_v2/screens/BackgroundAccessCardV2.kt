@@ -25,8 +25,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.pratham.cloudstorage.BackgroundAccess
-import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
-import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
 
 /**
  * Shown while the node runs but Android may still pause the app in the background.

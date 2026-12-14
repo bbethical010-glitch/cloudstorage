@@ -11,13 +11,7 @@ import java.io.File
  */
 class P1WordingGuardTest {
 
-    private val exempt = setOf(
-        "SettingsScreenV2.kt",
-        "OnboardingScreenV2.kt",
-        "LaunchingAnimationScreenV2.kt", "ControlPrivacyCardV2.kt", "BrutalistCards.kt",
-        "DiagnosticsScreen.kt",
-        "DashboardSkeletonV2.kt",
-    )
+    private val exempt = emptySet<String>() // G3 done: every live screen uses the plain words
 
     private val uiString = Regex(
         "(?:\\bText\\(\\s*|\\b(?:text|title|label|message|why|contentDescription|placeholder|helper|error|line|badge|" +

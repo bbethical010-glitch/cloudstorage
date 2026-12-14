@@ -6,7 +6,7 @@ import com.pratham.cloudstorage.TransferItem
 import com.pratham.cloudstorage.TransferSnapshot
 import com.pratham.cloudstorage.TransferStatus
 import com.pratham.cloudstorage.ui_v2.screens.HomeScreenV2
-import com.pratham.cloudstorage.ui_v2.screens.OnboardingScreenV2
+import com.pratham.cloudstorage.ui_v2.screens.SetupFlowV2
 import com.pratham.cloudstorage.ui_v2.screens.SettingsScreenV2
 import com.pratham.cloudstorage.ui_v2.screens.StorageDisconnectedScreenV2
 import com.pratham.cloudstorage.ui_v2.screens.TransfersScreenV2
@@ -73,7 +73,7 @@ class GraphiteG0Shots {
     }
 
     @Test fun setup() = shot("setup") {
-        OnboardingScreenV2(folderUri = null, hasPasswordSet = false, onSelectFolder = {}, onSetPassword = { _, _ -> }, onComplete = {})
+        SetupFlowV2(folderUri = null, hasPasswordSet = false, onSelectFolder = {}, onSetPassword = { _, _ -> }, onComplete = {})
     }
 
     @Test fun folderMissing() = shot("folder_missing") {

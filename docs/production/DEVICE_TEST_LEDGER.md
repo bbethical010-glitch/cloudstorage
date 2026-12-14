@@ -832,3 +832,14 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
   shows the full code and "Copy full code" copies it; Another phone connects through the address set in More.
 - **Status:** DEFERRED_TESTS.
 
+### 2026-12-15 — DEFERRED_TESTS: password reset confirmation restored (G3g)
+- **Found:** since the Neo-Bauhaus rebuild (`87d35a81`) "Reset owner password" only set
+  `ownerResetConfirmationState`, and nothing drew the dialog, so the button did nothing on the phone.
+- **Fix (UI only):** MainActivity draws a Graphite confirmation with the original warning (cloud off, everyone
+  signed out, every invite cancelled; files, folder and link kept; no reset from a browser) and calls the
+  unchanged `confirmOwnerReset()`. The account state is now kept in the activity, so after a reset the setup
+  asks for a new name and password.
+- **On a device, check:** More → Reset your password → confirm → the cloud stops, browser sessions end, setup
+  opens at "Choose a name and password", and the new password signs in from a browser.
+- **Status:** DEFERRED_TESTS.
+

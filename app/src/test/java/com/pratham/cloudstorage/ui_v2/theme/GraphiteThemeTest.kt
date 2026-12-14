@@ -63,12 +63,14 @@ class GraphiteThemeTest {
         val root = listOf(File("src/main/java/com/pratham/cloudstorage"), File("app/src/main/java/com/pratham/cloudstorage"))
             .first { it.exists() }
         val live = root.resolve("ui_v2").walkTopDown().filter { it.extension == "kt" && it.parentFile?.name != "theme" }.toList() +
-            listOf(root.resolve("MainActivity.kt"))
+            listOf(root.resolve("MainActivity.kt"), root.resolve("DiagnosticsScreen.kt"))
         val banned = Regex(
             "Color\\(0x|\\bColor\\.(White|Black|Red|Green|Blue|Yellow|Gray|DarkGray|LightGray|Cyan|Magenta)\\b|" +
                 "\\b(CharcoalV2|CharcoalMutedV2|CharcoalSubtleV2|CanvasV2|SurfaceContainer\\w*V2|EnablitYellow\\w*V2|FlameRed\\w*V2|" +
                 "ElectricBlue\\w*V2|FreshMintV2|WarningAmberV2|AlertRedV2|SpaceGroteskV2|LocalEnablitColors|shadowColor|shadowOffset)\\b|" +
-                "\\bIcons\\.(Default|Filled|Outlined|Rounded|AutoMirrored)\\b"
+                "\\bIcons\\.(Default|Filled|Outlined|Rounded|AutoMirrored)\\b|" +
+                // G3g: the live UI never falls back to the legacy kit's theme or components.
+                "com\\.pratham\\.cloudstorage\\.ui\\.(theme|components)\\."
         )
         val hits = live.flatMap { file ->
             file.readLines().mapIndexedNotNull { i, line ->

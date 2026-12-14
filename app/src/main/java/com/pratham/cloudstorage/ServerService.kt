@@ -394,7 +394,7 @@ class ServerService : Service() {
                     val fallbackNotification = NotificationCompat.Builder(this, CHANNEL_ID)
                         .setSmallIcon(R.drawable.ic_stat_weather_nofolder)
                         .setContentTitle("Enablit")
-                        .setContentText("Cannot start: no storage folder selected")
+                        .setContentText("Can't turn on yet. Choose a folder in the app first.")
                         .build()
                     startNodeForeground(fallbackNotification)
                     stopSelf()
@@ -411,7 +411,7 @@ class ServerService : Service() {
                         val fallbackNotification = NotificationCompat.Builder(this, CHANNEL_ID)
                             .setSmallIcon(R.drawable.ic_stat_weather_nofolder)
                             .setContentTitle("Enablit")
-                            .setContentText("Cannot start: storage permission revoked")
+                            .setContentText("Can't turn on. Enablit lost access to your folder. Choose it again in the app.")
                             .build()
                         startNodeForeground(fallbackNotification)
                         stopSelf()
@@ -424,7 +424,7 @@ class ServerService : Service() {
                     val fallbackNotification = NotificationCompat.Builder(this, CHANNEL_ID)
                         .setSmallIcon(R.drawable.ic_stat_weather_needs)
                         .setContentTitle("Enablit")
-                        .setContentText("Cannot start: invalid storage configuration")
+                        .setContentText("Can't turn on. Choose your folder again in the app.")
                         .build()
                     startNodeForeground(fallbackNotification)
                     stopSelf()
@@ -470,8 +470,8 @@ class ServerService : Service() {
 
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_weather_starting)
-            .setContentTitle("Storage node starting")
-            .setContentText("Validating and starting the local service")
+            .setContentTitle("Enablit")
+            .setContentText("Waking up…")
             .setOngoing(true)
             .build()
 
@@ -516,7 +516,7 @@ class ServerService : Service() {
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Node Status",
+            "Your cloud",
             NotificationManager.IMPORTANCE_LOW
         )
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -3050,9 +3050,9 @@ class ServerService : Service() {
             android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(notificationGlyph(hostStatusText(isNodeRunning = true, isNodeStarting = false, tunnelStatusFlow.value.name).reachability))
-            .setContentTitle("Local storage service running")
+            .setContentTitle("Enablit")
             .setContentText(hostStatusText(isNodeRunning = true, isNodeStarting = false, tunnelStatusFlow.value.name).notification).setContentIntent(open)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop node", stop)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Turn off", stop)
             .setOngoing(true).setOnlyAlertOnce(true).build()
         try { (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(1, notification) }
         catch (_: SecurityException) { /* Permission changed after start; UI state remains authoritative. */ }

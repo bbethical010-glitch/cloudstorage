@@ -22,8 +22,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.AutoLaunchGuidance
 import com.pratham.cloudstorage.BackgroundAccess
-import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
-import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
 
 /**
  * Shown on phones whose OEM blocks start-after-reboot unless "Auto launch" is allowed, once the

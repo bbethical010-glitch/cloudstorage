@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.AndroidErrorCatalog
 import com.pratham.cloudstorage.RelayDiagnostics
 import com.pratham.cloudstorage.ServerService
-import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
 
 /** Explains, in plain words, why your link is not working right now; hidden while connected or stopped. */
 @Composable

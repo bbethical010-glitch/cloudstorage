@@ -201,7 +201,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
         val stop = android.app.PendingIntent.getService(this, 101, Intent(this, P2PClientService::class.java).setAction(ACTION_DISCONNECT_REMOTE), android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Remote node access")
+            .setContentTitle("Another phone")
             .setContentText(text)
             .setContentIntent(open)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Disconnect", stop)
@@ -234,7 +234,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
     }
 
     private fun createNotificationChannel() {
-        val channel = NotificationChannel(CHANNEL_ID, "P2P Client", NotificationManager.IMPORTANCE_LOW)
+        val channel = NotificationChannel(CHANNEL_ID, "Another phone", NotificationManager.IMPORTANCE_LOW)
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(channel)
     }

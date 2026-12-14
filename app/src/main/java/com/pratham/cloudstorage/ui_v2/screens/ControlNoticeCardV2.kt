@@ -29,7 +29,6 @@ import com.pratham.cloudstorage.BuildConfig
 import com.pratham.cloudstorage.ControlPlane
 import com.pratham.cloudstorage.ControlPolicy
 import com.pratham.cloudstorage.ControlState
-import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
 
 /** The single most important notice from the operator's remote config, if any, with any extra text to show. */
 internal data class ControlNotice(val kind: NoticeKind, val body: String? = null, val details: String? = null)

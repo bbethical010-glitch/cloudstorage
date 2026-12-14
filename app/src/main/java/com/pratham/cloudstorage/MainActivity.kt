@@ -19,6 +19,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.screens.MainAppContainerV2
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
@@ -98,6 +100,8 @@ class MainActivity : ComponentActivity() {
     private val themeModeState = mutableStateOf(ThemeMode.SYSTEM)
     private var ownerSetupRequiredState = mutableStateOf(false)
     private var ownerResetConfirmationState = mutableStateOf(false)
+    /** Whether an owner account exists. Kept here so a password reset can send people back through setup. */
+    private val hasAccountState = mutableStateOf(false)
 
     private val recentEventsState = mutableStateListOf<AuditEvent>()
 
@@ -269,6 +273,7 @@ class MainActivity : ComponentActivity() {
                 DebugEventLogger.failure("OWNER_STATE_INIT", it)
             }
         ownerSetupRequiredState.value = !NodeSecurity.canServe(authPrefs)
+        hasAccountState.value = NodeSecurity.hasAccount(authPrefs)
         guestAccessEnabledState.value = authPrefs.getBoolean("guest_access_enabled", false)
         memoryModeState.value = authPrefs.getString("memory_mode", "Balanced") ?: "Balanced"
         
@@ -285,7 +290,7 @@ class MainActivity : ComponentActivity() {
                 val transferSnapshot by TransferManager.snapshot.collectAsState()
                 val authPrefs = remember { getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE) }
                 val appPrefs = remember { getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
-                var hasAccount by remember { mutableStateOf(NodeSecurity.hasAccount(authPrefs)) }
+                var hasAccount by hasAccountState
                 var hasSeenTutorial by remember { mutableStateOf(appPrefs.getBoolean("tutorial_completed_v3", false)) }
 
                 LaunchedEffect(selectedUriState.value) {
@@ -385,6 +390,21 @@ class MainActivity : ComponentActivity() {
                     onRetryOperation = { retryOperation() },
                     onDismissOperation = { operationErrorState.value = null }
                 )
+                // The reset confirmation was lost in an earlier rebuild, so "Reset your password" did nothing.
+                // Same behaviour and warning as the original dialog; the reset itself is unchanged.
+                if (ownerResetConfirmationState.value) {
+                    GDialog(
+                        title = "Reset your password?",
+                        message = "This turns your cloud off, signs everyone out and cancels every invite. Then you set a " +
+                            "new name and password on this phone. Your files, your folder and your link stay as they are. " +
+                            "A password can't be reset from a browser.",
+                        confirmLabel = "Reset and sign everyone out",
+                        onConfirm = { confirmOwnerReset() },
+                        onDismiss = { ownerResetConfirmationState.value = false },
+                        destructive = true,
+                        icon = Lucide.RotateCcwKey,
+                    )
+                }
             }
         }
     }
@@ -837,12 +857,15 @@ class MainActivity : ComponentActivity() {
                 ownerSetupRequiredState.value = true
                 guestAccessEnabledState.value = false
                 operationErrorState.value = null
-                Toast.makeText(this, "All owner sessions revoked; establish the owner locally", Toast.LENGTH_LONG).show()
+                // Setup asks for a new name and password once the account is gone.
+                hasAccountState.value = NodeSecurity.hasAccount(prefs)
+                Toast.makeText(this, "Everyone is signed out. Set a new name and password to finish.", Toast.LENGTH_LONG).show()
             }
             .onFailure {
                 ownerSetupRequiredState.value = !NodeSecurity.canServe(prefs)
+                hasAccountState.value = NodeSecurity.hasAccount(prefs)
                 reportOperationFailure(AndroidOperationV2.PASSWORD_RESET, "Owner reset could not be saved. Keep the host stopped and retry local recovery.")
-                Toast.makeText(this, "Owner reset could not be saved. Keep the node stopped and retry local recovery.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Couldn't reset your password. Keep your cloud off and try again.", Toast.LENGTH_LONG).show()
             }
     }
 

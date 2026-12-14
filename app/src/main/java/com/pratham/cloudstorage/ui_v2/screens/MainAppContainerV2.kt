@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.sp
 import com.pratham.cloudstorage.*
 import com.pratham.cloudstorage.ui_v2.components.weather.rememberDeviceOnline
 import com.pratham.cloudstorage.ui_v2.components.weather.weatherState
-import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
 import com.pratham.cloudstorage.ui_v2.theme.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
