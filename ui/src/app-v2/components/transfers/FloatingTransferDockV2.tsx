@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 import { isTransferInFlight, type TransferRecord, transferStatusLabel } from '../../lib/transferStore';
 
 interface FloatingTransferDockV2Props {
@@ -28,16 +29,14 @@ export const FloatingTransferDockV2: React.FC<FloatingTransferDockV2Props> = ({
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-[18px] text-gs-bg animate-spin">
-                sync
-              </span>
+              <AppIcon name="refresh-cw" size={18} className="text-gs-bg animate-spin" />
               <span className="font-headline font-bold text-xs uppercase tracking-wider text-gs-bg">
                 Transferring {activeTransfers.length} {activeTransfers.length === 1 ? 'file' : 'files'}
               </span>
             </div>
             <div className="flex items-center gap-1.5 text-xs font-headline font-bold">
               <span>{transferStatusLabel(currentTransfer.status)}</span>
-              <span className="material-symbols-outlined text-[16px]">expand_less</span>
+              <AppIcon name="chevron-up" size={16} />
             </div>
           </div>
 

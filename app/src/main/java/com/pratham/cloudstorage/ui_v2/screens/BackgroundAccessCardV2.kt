@@ -1,14 +1,12 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryAlert
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,7 +49,7 @@ fun BackgroundAccessCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(imageVector = Icons.Filled.BatteryAlert, contentDescription = null, tint = GraphiteTheme.colors.error)
+                Icon(imageVector = Lucide.BatteryWarning, contentDescription = null, tint = GraphiteTheme.colors.error)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(text = "ALLOW BACKGROUND ACTIVITY", color = GraphiteTheme.colors.text, fontWeight = FontWeight.Bold)
                     Text(
@@ -68,7 +66,7 @@ fun BackgroundAccessCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier
                 onClick = { BackgroundAccess.openSettings(context) },
                 backgroundColor = GraphiteTheme.colors.primary,
                 textColor = GraphiteTheme.colors.onPrimary,
-                icon = Icons.Filled.Settings,
+                icon = Lucide.Settings,
                 modifier = Modifier.fillMaxWidth()
             )
         }

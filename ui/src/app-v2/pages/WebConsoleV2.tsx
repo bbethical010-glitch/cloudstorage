@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { AppIcon } from '../components/ui/AppIcon';
 import { useParams, useSearchParams } from 'react-router';
 import '../styles/v2-theme.css';
 
@@ -693,7 +694,7 @@ export const WebConsoleV2: React.FC = () => {
       <div className="min-h-screen bg-gs-bg flex flex-col items-center justify-center p-6 select-none font-body">
         <div className="max-w-md w-full bg-gs-surface border-2 border-gs-border p-8 text-center flex flex-col items-center gap-4">
           <div className="w-14 h-14 bg-gs-error-bg border-2 border-gs-border flex items-center justify-center">
-            <span className="material-symbols-outlined text-gs-bg text-3xl">key</span>
+            <AppIcon name="key" size={30} className="text-gs-bg" />
           </div>
           <h2 className="font-headline font-black text-xl uppercase tracking-tight text-gs-text">
             Local owner setup required
@@ -718,7 +719,7 @@ export const WebConsoleV2: React.FC = () => {
         <div className="max-w-md w-full bg-gs-surface border-2 border-gs-border p-8 flex flex-col gap-6">
           <div className="text-center flex flex-col items-center gap-2">
             <div className="w-14 h-14 bg-gs-primary-subtle border-2 border-gs-border flex items-center justify-center mb-1">
-              <span className="material-symbols-outlined text-3xl text-gs-text">lock</span>
+              <AppIcon name="lock" size={30} className="text-gs-text" />
             </div>
             <h2 className="font-headline font-black text-2xl uppercase tracking-tight text-gs-text">
               Node Locked
@@ -942,7 +943,7 @@ export const WebConsoleV2: React.FC = () => {
                       )}
                     </label>
                   </div>
-                  <span className="material-symbols-outlined text-gs-text-3 text-[16px]">chevron_right</span>
+                  <AppIcon name="chevron-right" size={16} className="text-gs-text-3" />
                   <div
                     onClick={() => loadFiles('/')}
                     className="flex items-center gap-1 px-2.5 py-1 bg-gs-surface-2 border-2 border-gs-border text-gs-text hover:bg-gs-primary-subtle cursor-pointer transition-colors"
@@ -951,9 +952,9 @@ export const WebConsoleV2: React.FC = () => {
                   </div>
                   {currentPath !== '/' && (
                     <>
-                      <span className="material-symbols-outlined text-gs-text-3 text-[16px]">chevron_right</span>
+                      <AppIcon name="chevron-right" size={16} className="text-gs-text-3" />
                       <div className="flex items-center gap-1 px-3 py-1 bg-gs-text text-gs-bg border-2 border-gs-border">
-                        <span className="material-symbols-outlined text-[16px] text-gs-bg">folder</span>
+                        <AppIcon name="folder" size={16} className="text-gs-bg" />
                         <span>{currentPath.split('/').filter(Boolean).pop()}</span>
                       </div>
                     </>
@@ -970,7 +971,7 @@ export const WebConsoleV2: React.FC = () => {
                     className="p-1.5 bg-gs-bg border-2 border-gs-border text-gs-text hover:bg-gs-primary transition-all"
                     title="Refresh Directory"
                   >
-                    <span className="material-symbols-outlined text-[18px]">refresh</span>
+                    <AppIcon name="refresh-cw" size={18} />
                   </button>
                 </div>
               </div>
@@ -989,7 +990,7 @@ export const WebConsoleV2: React.FC = () => {
                   >
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 bg-gs-primary-subtle border-2 border-gs-border flex items-center justify-center text-gs-text group-hover:rotate-12 transition-transform">
-                        <span className="material-symbols-outlined text-[20px]">cloud_upload</span>
+                        <AppIcon name="cloud-upload" size={20} />
                       </div>
                       <div>
                         <span className="font-headline font-bold text-xs uppercase tracking-wider block">

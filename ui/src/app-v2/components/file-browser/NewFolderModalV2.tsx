@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 
 interface NewFolderModalV2Props {
   currentPath: string;
@@ -61,7 +62,7 @@ const NewFolderSession: React.FC<NewFolderModalV2Props> = ({
         <div className="bg-gs-primary-subtle px-5 py-3 border-b-2 border-gs-border flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-7 h-7 bg-gs-text text-gs-bg border border-gs-border flex items-center justify-center">
-              <span className="material-symbols-outlined text-[18px]">create_new_folder</span>
+              <AppIcon name="folder-plus" size={18} />
             </div>
             <h2 id={`${id}-title`} className="font-headline font-extrabold text-base uppercase tracking-tight text-gs-text leading-none">
               Create New Folder
@@ -83,9 +84,7 @@ const NewFolderSession: React.FC<NewFolderModalV2Props> = ({
           {error && <div id={`${id}-error`} role="alert" className="p-3 border-2 border-gs-error bg-gs-error-bg text-gs-error text-xs font-bold">{error}</div>}
           {/* Target Directory Path Badge */}
           <div className="flex items-center gap-2.5 p-2.5 bg-gs-surface-2 border-2 border-gs-border">
-            <span className="material-symbols-outlined text-[20px] text-gs-text-2">
-              subdirectory_arrow_right
-            </span>
+            <AppIcon name="corner-down-right" size={20} className="text-gs-text-2" />
             <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0">
               <span className="font-headline text-[11px] font-bold uppercase tracking-wider text-gs-text-2">
                 Destination Node:
@@ -123,7 +122,7 @@ const NewFolderSession: React.FC<NewFolderModalV2Props> = ({
               />
             </div>
             <p className="font-body text-[11px] text-gs-text-2 flex items-center gap-1 mt-0.5">
-              <span className="material-symbols-outlined text-[13px] text-gs-text-2">info</span>
+              <AppIcon name="info" size={13} className="text-gs-text-2" />
               Supports letters, numbers, hyphens, and spaces.
             </p>
           </div>
@@ -175,7 +174,7 @@ const NewFolderSession: React.FC<NewFolderModalV2Props> = ({
               disabled={!folderName.trim() || isSubmitting}
               className="flex items-center gap-2 px-5 py-2.5 bg-gs-primary text-gs-on-primary border-2 border-gs-border font-headline text-xs font-extrabold uppercase tracking-wider hover:bg-gs-text hover:text-gs-bg transition-all disabled:opacity-50"
             >
-              <span className="material-symbols-outlined text-[18px]">create_new_folder</span>
+              <AppIcon name="folder-plus" size={18} />
               <span>{isSubmitting ? 'Creating...' : 'Create Folder'}</span>
             </button>
           </div>

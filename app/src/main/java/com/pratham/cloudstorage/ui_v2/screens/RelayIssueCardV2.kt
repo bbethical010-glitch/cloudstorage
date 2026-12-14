@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.*
 import android.content.Context
 import android.net.ConnectivityManager
@@ -10,8 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,7 +53,7 @@ fun RelayIssueCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth().padding(14.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(imageVector = Icons.Filled.CloudOff, contentDescription = "Remote access problem", tint = GraphiteTheme.colors.error)
+            Icon(imageVector = Lucide.CloudOff, contentDescription = "Remote access problem", tint = GraphiteTheme.colors.error)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(text = issue.title.uppercase(), color = GraphiteTheme.colors.text, fontWeight = FontWeight.Bold)
                 Text(text = issue.guidance, color = GraphiteTheme.colors.text)

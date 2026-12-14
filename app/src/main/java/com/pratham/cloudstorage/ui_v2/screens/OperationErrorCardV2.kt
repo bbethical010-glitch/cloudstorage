@@ -1,14 +1,12 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,7 +41,7 @@ fun OperationErrorCardV2(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(
-                    imageVector = Icons.Filled.ErrorOutline,
+                    imageVector = Lucide.CircleAlert,
                     contentDescription = "Operation failed",
                     tint = GraphiteTheme.colors.error
                 )
@@ -68,7 +66,7 @@ fun OperationErrorCardV2(
                     onClick = onRetry,
                     backgroundColor = GraphiteTheme.colors.primary,
                     textColor = GraphiteTheme.colors.onPrimary,
-                    icon = Icons.Filled.Refresh,
+                    icon = Lucide.RefreshCw,
                     modifier = Modifier.weight(1f)
                 )
                 BrutalistButton(

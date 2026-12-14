@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
 
 interface RenameModalV2Props {
@@ -58,9 +59,7 @@ const RenameSession: React.FC<RenameModalV2Props & { item: FileNode }> = ({
         {/* Header Bar */}
         <div className="bg-gs-text text-gs-bg px-5 py-3 border-b-2 border-gs-border flex items-center justify-between select-none">
           <div className="flex items-center gap-2.5">
-            <span className="material-symbols-outlined text-gs-bg text-[20px] animate-flame">
-              edit_note
-            </span>
+            <AppIcon name="file-pen-line" size={20} className="text-gs-bg animate-flame" />
             <h2 id={`${id}-title`} className="font-headline font-extrabold text-sm sm:text-base tracking-tight uppercase leading-none">
               RENAME {item.isDirectory ? 'FOLDER' : 'FILE'}
             </h2>
@@ -84,9 +83,7 @@ const RenameSession: React.FC<RenameModalV2Props & { item: FileNode }> = ({
           {/* Target File Card */}
           <div className="p-4 bg-gs-bg border-2 border-gs-border flex items-center gap-4">
             <div className="w-12 h-12 bg-gs-error-bg border-2 border-gs-border flex items-center justify-center shrink-0">
-              <span className="material-symbols-outlined text-gs-bg text-[28px]">
-                {item.isDirectory ? 'folder' : 'description'}
-              </span>
+              <AppIcon name={item.isDirectory ? 'folder' : 'file-text'} size={28} className="text-gs-bg" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 mb-1">
@@ -124,7 +121,7 @@ const RenameSession: React.FC<RenameModalV2Props & { item: FileNode }> = ({
             {/* Smart input with locked extension badge */}
             <div className="flex items-stretch border-2 border-gs-border bg-gs-surface focus-within:border-gs-primary transition-all">
               <div className="flex items-center pl-3 pr-1 text-gs-text-2 select-none">
-                <span className="material-symbols-outlined text-[20px]">edit</span>
+                <AppIcon name="pencil" size={20} />
               </div>
               <input
                 id={`${id}-name`}
@@ -142,7 +139,7 @@ const RenameSession: React.FC<RenameModalV2Props & { item: FileNode }> = ({
                   className="flex items-center gap-1.5 px-3.5 bg-gs-primary-subtle text-gs-primary-text border-l-2 border-gs-border select-none shrink-0 font-headline font-extrabold text-sm uppercase tracking-wider"
                   title="Existing file extension is preserved"
                 >
-                  <span className="material-symbols-outlined text-[16px]">lock</span>
+                  <AppIcon name="lock" size={16} />
                   <span>{extension}</span>
                 </div>
               )}
@@ -150,7 +147,7 @@ const RenameSession: React.FC<RenameModalV2Props & { item: FileNode }> = ({
 
             {extension && (
               <div className="mt-2 p-3 bg-gs-bg border-2 border-gs-border flex items-start gap-2.5">
-                <span className="material-symbols-outlined text-gs-info text-[20px] shrink-0 mt-0.5">info</span>
+                <AppIcon name="info" size={20} className="text-gs-info shrink-0 mt-0.5" />
                 <p className="text-xs font-body text-gs-text leading-relaxed">
                   The extension <strong className="font-headline font-bold text-gs-text bg-gs-surface-3 px-1 py-0.5 border border-gs-border">{extension}</strong> is preserved when renaming this file.
                 </p>
@@ -173,7 +170,7 @@ const RenameSession: React.FC<RenameModalV2Props & { item: FileNode }> = ({
               disabled={!baseName.trim() || isSubmitting}
               className="flex items-center gap-2 px-6 py-2.5 bg-gs-text text-gs-bg border-2 border-gs-border font-headline text-xs font-extrabold uppercase tracking-wider hover:bg-gs-primary hover:text-gs-on-primary transition-all disabled:opacity-50"
             >
-              <span className="material-symbols-outlined text-[18px]">check</span>
+              <AppIcon name="check" size={18} />
               <span>{isSubmitting ? 'Saving...' : 'Save New Name'}</span>
             </button>
           </div>

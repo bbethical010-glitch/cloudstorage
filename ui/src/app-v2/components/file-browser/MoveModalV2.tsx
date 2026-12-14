@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
 
 interface MoveModalV2Props {
@@ -75,7 +76,7 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
         {/* Modal Header */}
         <div className="bg-gs-primary-subtle px-4 py-2.5 border-b-2 border-gs-border flex items-center justify-between">
           <div className="flex items-center gap-2 text-gs-text font-headline font-bold text-xs uppercase tracking-wider">
-            <span className="material-symbols-outlined text-[18px]">drive_file_move</span>
+            <AppIcon name="folder-input" size={18} />
             <span id={`${id}-title`}>Move {items.length} {items.length === 1 ? 'Item' : 'Items'}</span>
           </div>
           <button
@@ -112,7 +113,7 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
               Current Location
             </span>
             <div className="flex items-center gap-1.5 font-headline font-semibold text-gs-text bg-gs-surface-3 px-2.5 py-1.5 border border-gs-border truncate">
-              <span className="material-symbols-outlined text-[16px] text-gs-text">folder_open</span>
+              <AppIcon name="folder-open" size={16} className="text-gs-text" />
               <span>{currentPath || '/'}</span>
             </div>
           </div>
@@ -127,9 +128,7 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
 
             <div className="relative flex items-center">
               <label htmlFor={`${id}-search`} className="sr-only">Search destination folders</label>
-              <span className="material-symbols-outlined absolute left-2.5 text-gs-text-2 text-[18px]">
-                search
-              </span>
+              <AppIcon name="search" size={18} className="absolute left-2.5 text-gs-text-2" />
               <input
                 id={`${id}-search`}
                 disabled={isSubmitting}
@@ -158,7 +157,7 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
                       className="flex items-center justify-between px-3 py-2 border-b border-gs-border bg-gs-surface-3/40 cursor-not-allowed opacity-60"
                     >
                       <div className="flex items-center gap-2.5">
-                        <span className="material-symbols-outlined text-[18px] text-gs-text-2">folder</span>
+                        <AppIcon name="folder" size={18} className="text-gs-text-2" />
                         <span className="font-headline font-bold text-xs uppercase text-gs-text-2">
                           {folder.name}
                         </span>
@@ -184,9 +183,7 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
-                      <span className={`material-symbols-outlined text-[18px] ${isSelected ? 'text-gs-primary-text font-bold': 'text-gs-text'}`}>
-                        folder
-                      </span>
+                      <AppIcon name="folder" size={18} className={`${isSelected ? 'text-gs-primary-text font-bold': 'text-gs-text'}`} />
                       <span className="font-headline font-bold text-xs uppercase text-gs-text">
                         {folder.name}
                       </span>
@@ -203,9 +200,7 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
                         </span>
                       )}
                       {isSelected && (
-                        <span className="material-symbols-outlined text-[18px] text-gs-primary-text font-bold">
-                          check_circle
-                        </span>
+                        <AppIcon name="circle-check" size={18} className="text-gs-primary-text font-bold" />
                       )}
                     </span>
                   </button>
@@ -237,7 +232,7 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
                 disabled={!selectedTarget || !validTarget || isSubmitting}
                 className="flex items-center gap-1.5 px-4 py-2 bg-gs-primary text-gs-on-primary border-2 border-gs-border font-headline text-xs font-bold uppercase tracking-wider hover:bg-gs-text hover:text-gs-bg transition-all disabled:opacity-50"
               >
-                <span className="material-symbols-outlined text-[18px]">drive_file_move</span>
+                <AppIcon name="folder-input" size={18} />
                 <span>{isSubmitting ? 'Moving...' : 'Move Here'}</span>
               </button>
             </div>

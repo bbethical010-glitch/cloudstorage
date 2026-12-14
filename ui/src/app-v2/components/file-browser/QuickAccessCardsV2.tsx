@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
 
 interface QuickAccessCardsV2Props {
@@ -66,15 +67,13 @@ export const QuickAccessCardsV2: React.FC<QuickAccessCardsV2Props> = ({
                   }`}
                 >
                   {isSelected && (
-                    <span className="material-symbols-outlined text-[18px] text-gs-text font-bold">
-                      check
-                    </span>
+                    <AppIcon name="check" size={18} className="text-gs-text font-bold" />
                   )}
                 </div>
 
                 {isPdf ? (
                   <div className="w-full h-full p-4 flex flex-col justify-between bg-gs-surface-2">
-                    <span className="material-symbols-outlined text-[36px] text-gs-error pl-8">picture_as_pdf</span>
+                    <AppIcon name="file-text" size={36} className="text-gs-error pl-8" />
                     <div className="space-y-1.5">
                       <div className="h-2 w-3/4 bg-gs-text/20" />
                       <div className="h-2 w-1/2 bg-gs-text/20" />
@@ -84,7 +83,7 @@ export const QuickAccessCardsV2: React.FC<QuickAccessCardsV2Props> = ({
                   <div className="w-full h-full p-4 flex flex-col justify-between bg-gs-primary-subtle/30">
                     <div className="flex justify-between items-start">
                       <div className="w-10 h-10 bg-gs-primary-subtle border-2 border-gs-border flex items-center justify-center">
-                        <span className="material-symbols-outlined text-[24px] text-gs-text">folder_zip</span>
+                        <AppIcon name="folder-archive" size={24} className="text-gs-text" />
                       </div>
                       <span className="px-2 py-0.5 bg-gs-bg text-gs-text text-[10px] font-headline font-extrabold uppercase border border-gs-border">
                         Archive
@@ -96,16 +95,14 @@ export const QuickAccessCardsV2: React.FC<QuickAccessCardsV2Props> = ({
                   </div>
                 ) : isMedia ? (
                   <div className="w-full h-full flex items-center justify-center bg-gs-surface-3 relative">
-                    <span className="material-symbols-outlined text-4xl text-gs-primary-text">
-                      {['MP4', 'MOV', 'WEBM'].includes(ext) ? 'movie' : 'photo_camera'}
-                    </span>
+                    <AppIcon name={['MP4', 'MOV', 'WEBM'].includes(ext) ? 'film' : 'camera'} size={36} className="text-gs-primary-text" />
                     <span className="absolute top-2 right-2 px-1.5 py-0.5 bg-gs-text text-gs-bg text-[10px] font-headline font-bold uppercase">
                       {ext}
                     </span>
                   </div>
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-gs-surface-2">
-                    <span className="material-symbols-outlined text-4xl text-gs-text">description</span>
+                    <AppIcon name="file-text" size={36} className="text-gs-text" />
                   </div>
                 )}
               </div>
@@ -113,9 +110,7 @@ export const QuickAccessCardsV2: React.FC<QuickAccessCardsV2Props> = ({
               {/* Card Footer Info */}
               <div className="p-3 flex items-center justify-between gap-2 bg-gs-surface border-t border-gs-border/20">
                 <div className="min-w-0 flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[18px] text-gs-primary-text shrink-0">
-                    {isPdf ? 'description' : isMedia ? 'movie' : isZip ? 'folder_zip' : 'draft'}
-                  </span>
+                  <AppIcon name={isPdf ? 'file-text' : isMedia ? 'film' : isZip ? 'folder-archive' : 'file'} size={18} className="text-gs-primary-text shrink-0" />
                   <div className="min-w-0">
                     <span
                       className="font-headline font-bold text-xs uppercase truncate block group-hover:text-gs-info transition-colors"
@@ -130,13 +125,14 @@ export const QuickAccessCardsV2: React.FC<QuickAccessCardsV2Props> = ({
                 </div>
                 <button
                   type="button"
+                  aria-label={`Details for ${file.name}`}
                   onClick={(e) => {
                     e.stopPropagation();
                     onOpenInspector(file);
                   }}
                   className="p-1 hover:bg-gs-surface-2 text-gs-text transition-all shrink-0"
                 >
-                  <span className="material-symbols-outlined text-[18px]">more_vert</span>
+                  <AppIcon name="ellipsis-vertical" size={18} />
                 </button>
               </div>
             </div>

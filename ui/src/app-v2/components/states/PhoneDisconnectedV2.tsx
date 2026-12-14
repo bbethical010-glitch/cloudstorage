@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 
 interface PhoneDisconnectedV2Props {
   onRetry: () => void;
@@ -53,7 +54,7 @@ export const PhoneDisconnectedV2: React.FC<PhoneDisconnectedV2Props> = ({
         {/* Bold Alert Banner Header */}
         <div className="bg-gs-error-bg text-gs-error border-b-[3px] border-gs-border px-5 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[20px]">power_off</span>
+            <AppIcon name="power-off" size={20} />
             <span className="font-headline font-extrabold text-xs sm:text-sm uppercase tracking-widest text-gs-bg">
               PAUSED // DRIVE UNPLUGGED
             </span>
@@ -97,7 +98,7 @@ export const PhoneDisconnectedV2: React.FC<PhoneDisconnectedV2Props> = ({
           {/* 3-Step Simple User Checklist */}
           <div className="space-y-3">
             <span className="font-headline text-xs font-bold uppercase tracking-wider text-gs-text flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-base text-gs-primary-text">checklist</span>
+              <AppIcon name="list-checks" size={16} className="text-gs-primary-text" />
               Quick Checklist to Reconnect:
             </span>
             <div className="grid grid-cols-1 gap-2.5">
@@ -131,7 +132,7 @@ export const PhoneDisconnectedV2: React.FC<PhoneDisconnectedV2Props> = ({
               disabled={isRetrying}
               className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-gs-primary text-gs-on-primary border-2 border-gs-border font-headline text-xs font-extrabold uppercase tracking-wider hover:bg-gs-text hover:text-gs-bg transition-all"
             >
-              <span className="material-symbols-outlined text-[18px]">refresh</span>
+              <AppIcon name="refresh-cw" size={18} />
               <span>{isRetrying ? 'Reconnecting...' : 'Try Reconnecting Now'}</span>
             </button>
           </div>

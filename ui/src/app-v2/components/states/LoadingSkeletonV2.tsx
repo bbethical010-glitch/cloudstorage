@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 
 interface LoadingSkeletonV2Props {
   title?: string;
@@ -62,7 +63,7 @@ export const LoadingSkeletonV2: React.FC<LoadingSkeletonV2Props> = ({
       <div className="w-full bg-gs-surface-2 border-2 border-gs-border p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
           <div className="w-8 h-8 skeleton-box border border-gs-border flex items-center justify-center">
-            <span className="material-symbols-outlined text-[16px] text-gs-text-2">home</span>
+            <AppIcon name="house" size={16} className="text-gs-text-2" />
           </div>
           <span className="font-headline font-black text-sm text-gs-text-2">/</span>
           <div className="h-8 w-28 skeleton-box border border-gs-border" />
@@ -94,14 +95,14 @@ export const LoadingSkeletonV2: React.FC<LoadingSkeletonV2Props> = ({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <div className="w-6 h-6 bg-gs-primary-subtle border border-gs-border flex items-center justify-center">
-                    <span className="material-symbols-outlined text-[14px]">description</span>
+                    <AppIcon name="file-text" size={14} />
                   </div>
                   <div className="h-4 w-28 skeleton-box border border-gs-border" />
                 </div>
                 <div className="w-4 h-4 skeleton-box rounded-full" />
               </div>
               <div className="w-full h-32 skeleton-box border border-gs-border relative flex items-center justify-center">
-                <span className="material-symbols-outlined text-4xl text-gs-text-2/30">photo_library</span>
+                <AppIcon name="images" size={36} className="text-gs-text-2/30" />
               </div>
               <div className="flex items-center justify-between pt-1 border-t border-gs-border/60">
                 <div className="h-3 w-16 skeleton-box" />

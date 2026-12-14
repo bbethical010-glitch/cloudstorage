@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
 
 interface DeleteConfirmModalV2Props {
@@ -56,7 +57,7 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
         {/* Modal Header */}
         <div className="bg-gs-error-bg px-4 py-2 border-b-2 border-gs-border flex items-center justify-between">
           <div className="flex items-center gap-2 text-gs-bg font-headline font-bold text-xs uppercase tracking-wider">
-            <span className="material-symbols-outlined text-[18px]">warning</span>
+            <AppIcon name="triangle-alert" size={18} />
             <span>Permanent Deletion Warning</span>
           </div>
           <button
@@ -74,7 +75,7 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
           {error && <div role="alert" className="p-3 border-2 border-gs-error bg-gs-error-bg text-gs-error text-xs font-bold">{error}</div>}
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 bg-gs-error-bg border-2 border-gs-border flex items-center justify-center shrink-0">
-              <span className="material-symbols-outlined text-gs-primary-text text-[28px]">delete_forever</span>
+              <AppIcon name="trash-2" size={28} className="text-gs-primary-text" />
             </div>
             <div className="flex-1">
               <h3 id={`${id}-title`} className="font-headline font-extrabold text-xl uppercase tracking-tight text-gs-text leading-tight">
@@ -101,9 +102,7 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
                   className="flex items-center justify-between px-2 py-1.5 bg-gs-surface border border-gs-border hover:border-gs-border transition-colors"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="material-symbols-outlined text-[16px] text-gs-primary-text shrink-0">
-                      {item.isDirectory ? 'folder' : 'description'}
-                    </span>
+                    <AppIcon name={item.isDirectory ? 'folder' : 'file-text'} size={16} className="text-gs-primary-text shrink-0" />
                     <span className="text-xs font-headline font-bold uppercase truncate max-w-[240px]">
                       {item.name}
                     </span>
@@ -132,7 +131,7 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
               disabled={isDeleting}
               className="flex items-center gap-1.5 px-4 py-2 bg-gs-error-fill text-gs-on-error border-2 border-gs-border font-headline text-xs font-bold uppercase tracking-wider hover:bg-gs-error-fill transition-all disabled:opacity-50"
             >
-              <span className="material-symbols-outlined text-[18px]">delete</span>
+              <AppIcon name="trash-2" size={18} />
               <span>{isDeleting ? 'Deleting...' : 'Delete Permanently'}</span>
             </button>
           </div>

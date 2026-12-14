@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 import { usePermissions } from '../../../../src/app/hooks/usePermissions';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
 
@@ -33,7 +34,7 @@ export const FolderGridV2: React.FC<FolderGridV2Props> = ({
             onClick={onCreateFolderClick}
             className="text-xs font-headline font-bold uppercase text-gs-text hover:text-gs-primary-text flex items-center gap-1 transition-colors"
           >
-            <span className="material-symbols-outlined text-[16px]">create_new_folder</span>
+            <AppIcon name="folder-plus" size={16} />
             <span>New Folder</span>
           </button>
         )}
@@ -61,7 +62,7 @@ export const FolderGridV2: React.FC<FolderGridV2Props> = ({
                 <div
                   className={`w-10 h-10 ${bgClass} border-2 border-gs-border flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform`}
                 >
-                  <span className={`material-symbols-outlined text-[24px] ${iconClass}`}>folder</span>
+                  <AppIcon name="folder" size={24} className={`${iconClass}`} />
                 </div>
                 <div className="min-w-0">
                   <span className="font-headline font-bold text-sm uppercase truncate block group-hover:text-gs-info transition-colors">
@@ -84,7 +85,7 @@ export const FolderGridV2: React.FC<FolderGridV2Props> = ({
                   }}
                   className="p-1.5 hover:bg-gs-surface-2 border border-transparent hover:border-gs-border text-gs-text transition-all"
                 >
-                  <span className="material-symbols-outlined text-[18px]">more_vert</span>
+                  <AppIcon name="ellipsis-vertical" size={18} />
                 </button>
               )}
             </div>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 import { usePermissions } from '../../../../src/app/hooks/usePermissions';
 
 export type NavTabV2 = 'dashboard' | 'my-files' | 'shared-with-me' | 'recent' | 'favorites' | 'transfers-activity' | 'bin-trash' | 'device-settings';
@@ -60,9 +61,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
         >
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 bg-gs-error-bg border-2 border-gs-border flex items-center justify-center">
-              <span className="material-symbols-outlined text-gs-bg text-[18px] animate-flame">
-                local_fire_department
-              </span>
+              <AppIcon name="flame" size={18} className="text-gs-bg animate-flame" />
             </div>
             <div>
               <span className="font-headline font-extrabold text-lg tracking-tight uppercase leading-none block">
@@ -84,7 +83,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
             onClick={onUploadClick}
             className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-gs-primary text-gs-on-primary border-2 border-gs-border hover:bg-gs-text hover:text-gs-bg transition-all duration-150 font-headline font-bold text-sm uppercase tracking-wider"
           >
-            <span className="material-symbols-outlined text-[20px]">add_circle</span>
+            <AppIcon name="circle-plus" size={20} />
             <span>+ New / Upload</span>
           </button>
         )}
@@ -103,7 +102,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
             }`}
           >
             <span className="flex items-center gap-3">
-              <span className="material-symbols-outlined text-[20px]">folder</span>
+              <AppIcon name="folder" size={20} />
               My Files
             </span>
             <span className="text-[11px] font-headline font-bold px-1.5 py-0.5 border border-gs-control-border bg-gs-surface">
@@ -121,7 +120,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
             }`}
           >
             <span className="flex items-center gap-3">
-              <span className="material-symbols-outlined text-[20px]">group</span>
+              <AppIcon name="users" size={20} />
               Shared with Me
             </span>
           </button>
@@ -136,7 +135,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
             }`}
           >
             <span className="flex items-center gap-3">
-              <span className="material-symbols-outlined text-[20px]">schedule</span>
+              <AppIcon name="clock" size={20} />
               Recent
             </span>
           </button>
@@ -151,7 +150,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
             }`}
           >
             <span className="flex items-center gap-3">
-              <span className="material-symbols-outlined text-[20px]">star</span>
+              <AppIcon name="star" size={20} />
               Favorites
             </span>
           </button>
@@ -166,7 +165,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
             }`}
           >
             <span className="flex items-center gap-3">
-              <span className="material-symbols-outlined text-[20px]">sync_alt</span>
+              <AppIcon name="arrow-left-right" size={20} />
               Transfers
             </span>
             <span className="text-[10px] font-headline font-bold px-1.5 py-0.5 bg-gs-error-bg text-gs-error border border-gs-border animate-pulse">
@@ -184,7 +183,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
             }`}
           >
             <span className="flex items-center gap-3">
-              <span className="material-symbols-outlined text-[20px]">delete</span>
+              <AppIcon name="trash-2" size={20} />
               Bin / Trash
             </span>
           </button>
@@ -197,7 +196,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
         <div className="flex flex-col gap-1.5">
           <div className="flex justify-between items-center text-xs font-headline font-bold uppercase">
             <span className="flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[16px]">smartphone</span>
+              <AppIcon name="smartphone" size={16} />
               Phone Storage
             </span>
             <span className="text-gs-text-2">{usedPct === null ? '—' : `${usedPct}%`}</span>
@@ -220,7 +219,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
         <div className="p-3 bg-gs-text text-gs-bg border-2 border-gs-border animate-bonfire">
           <div className="flex items-center justify-between mb-1">
             <span className="text-xs font-headline font-bold text-gs-bg uppercase tracking-wider flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[14px] text-gs-bg animate-flame">flare</span>
+              <AppIcon name="sparkles" size={14} className="text-gs-bg animate-flame" />
               {connectionLabel}
             </span>
             <span className="w-2 h-2 rounded-full bg-gs-primary-subtle animate-ping" />
@@ -236,10 +235,10 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
           className="w-full flex items-center justify-between text-xs font-headline font-bold uppercase text-gs-text-2 hover:text-gs-primary-text py-1 tracking-wider transition-colors"
         >
           <span className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[16px]">power_settings_new</span>
+            <AppIcon name="power" size={16} />
             Disconnect Node
           </span>
-          <span className="material-symbols-outlined text-[16px]">chevron_right</span>
+          <AppIcon name="chevron-right" size={16} />
         </button>
       </div>
     </aside>

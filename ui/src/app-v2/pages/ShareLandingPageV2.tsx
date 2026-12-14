@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { AppIcon } from '../components/ui/AppIcon';
 import { useParams, useSearchParams, useLocation } from 'react-router';
 import { canonicalSharePath, isShareCapability, isShareNodeId } from '../lib/shareApi';
 import { ErrorStateV2 } from '../components/states/ErrorStateV2';
@@ -387,9 +388,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       <header className="h-16 bg-gs-bg border-b-2 border-gs-border px-6 flex items-center justify-between select-none">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 bg-gs-error-bg border-2 border-gs-border flex items-center justify-center">
-            <span className="material-symbols-outlined text-gs-bg text-[18px] animate-flame">
-              local_fire_department
-            </span>
+            <AppIcon name="flame" size={18} className="text-gs-bg animate-flame" />
           </div>
           <span className="font-headline font-black text-lg tracking-tight uppercase">
             ENABLIT SHARE
@@ -409,7 +408,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       <main className="flex-1 max-w-4xl w-full mx-auto p-6 md:p-8 flex flex-col gap-6">
         {errorMsg && !['error', 'offline', 'expired', 'disconnected', 'loading'].includes(listingState.status) && (
           <div role="alert" className="p-4 bg-gs-error-bg text-gs-error border-2 border-gs-error font-headline text-xs font-bold uppercase flex items-center gap-2.5">
-            <span className="material-symbols-outlined text-[20px]">error</span>
+            <AppIcon name="circle-alert" size={20} />
             <span>{errorMsg}</span>
             <button type="button" disabled={isLoading || isVerifyingPassword} onClick={() => void fetchFiles(currentPath, accessToken)} className="ml-auto underline">Try again</button>
           </div>
@@ -438,7 +437,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
           <div className="max-w-md w-full mx-auto my-auto bg-gs-surface border-2 border-gs-border p-6 flex flex-col gap-5">
             <div className="text-center">
               <div className="w-12 h-12 bg-gs-primary-subtle border-2 border-gs-border flex items-center justify-center mx-auto mb-3">
-                <span className="material-symbols-outlined text-2xl text-gs-text">lock</span>
+                <AppIcon name="lock" size={24} className="text-gs-text" />
               </div>
               <h2 className="font-headline font-black text-xl uppercase tracking-tight text-gs-text">
                 Password required
@@ -483,9 +482,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
             <div className="bg-gs-surface border-2 border-gs-border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 bg-gs-primary-subtle border-2 border-gs-border flex items-center justify-center">
-                  <span className="material-symbols-outlined text-3xl text-gs-text">
-                    folder_shared
-                  </span>
+                  <AppIcon name="folder-symlink" size={30} className="text-gs-text" />
                 </div>
                 <div>
                   <h1 className="font-headline font-extrabold text-xl uppercase tracking-tight text-gs-text">
@@ -545,7 +542,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
                         onClick={() => item.isDirectory ? void fetchFiles(item.path, accessToken) : void handleDownloadFile(item)}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-gs-primary text-gs-on-primary border-2 border-gs-border font-headline text-xs font-bold uppercase tracking-wider hover:bg-gs-text hover:text-gs-bg transition-all shrink-0"
                       >
-                        <span className="material-symbols-outlined text-[16px]">download</span>
+                        <AppIcon name="download" size={16} />
                         <span>{item.isDirectory ? 'Open folder' : downloading ? 'Downloading...' : 'Download'}</span>
                       </button>
                     </div>

@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 import { usePermissions } from '../../../../src/app/hooks/usePermissions';
 import { isTransferInFlight, type TransferRecord, transferStatusLabel } from '../../lib/transferStore';
 import { ErrorStateV2 } from '../states/ErrorStateV2';
@@ -91,7 +92,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
             onClick={() => fileInputRef.current?.click()}
             className="px-5 py-2.5 bg-gs-primary text-gs-on-primary border-2 border-gs-border hover:bg-gs-text hover:text-gs-bg font-headline text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all"
           >
-            <span className="material-symbols-outlined text-[18px]">add_photo_alternate</span>
+            <AppIcon name="image-plus" size={18} />
             <span>Send Files Now</span>
           </button>
         )}
@@ -117,7 +118,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
         <div className="p-4 bg-gs-surface border-2 border-gs-border flex flex-col justify-between">
           <div className="flex items-center justify-between text-gs-text-2 font-headline text-xs font-bold uppercase">
             <span>Active Pipe Speed</span>
-            <span className="material-symbols-outlined text-gs-primary-text text-[20px] animate-pulse">bolt</span>
+            <AppIcon name="zap" size={20} className="text-gs-primary-text animate-pulse" />
           </div>
           <div className="my-2">
             <div className="text-3xl font-headline font-extrabold text-gs-text tracking-tight">
@@ -136,7 +137,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
         <div className="p-4 bg-gs-surface border-2 border-gs-border flex flex-col justify-between">
           <div className="flex items-center justify-between text-gs-text-2 font-headline text-xs font-bold uppercase">
             <span>Session Transfers</span>
-            <span className="material-symbols-outlined text-gs-info text-[20px]">task_alt</span>
+            <AppIcon name="circle-check" size={20} className="text-gs-info" />
           </div>
           <div className="my-2">
                <div className="text-3xl font-headline font-extrabold text-gs-text tracking-tight">
@@ -155,7 +156,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
         <div className="p-4 bg-gs-surface border-2 border-gs-border flex flex-col justify-between">
           <div className="flex items-center justify-between text-gs-text-2 font-headline text-xs font-bold uppercase">
             <span>Phone Destination</span>
-            <span className="material-symbols-outlined text-gs-text text-[20px]">phone_android</span>
+            <AppIcon name="smartphone" size={20} className="text-gs-text" />
           </div>
           <div className="my-2">
             <div className="text-2xl font-headline font-bold text-gs-text tracking-tight uppercase truncate">
@@ -175,7 +176,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
         <div className="p-4 bg-gs-text text-gs-bg border-2 border-gs-border flex flex-col justify-between">
           <div className="flex items-center justify-between font-headline text-xs font-bold uppercase tracking-wider text-gs-bg">
             <span>Security Protocol</span>
-            <span className="material-symbols-outlined text-[20px] text-gs-bg">shield_lock</span>
+            <AppIcon name="shield" size={20} className="text-gs-bg" />
           </div>
           <div className="my-2">
             <div className="text-2xl font-headline font-bold text-gs-bg tracking-tight uppercase">
@@ -200,7 +201,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
           className="relative group cursor-pointer border-2 border-dashed border-gs-border bg-gs-surface-2 hover:bg-gs-surface p-8 md:p-12 transition-all duration-200 text-center flex flex-col items-center justify-center gap-4"
         >
           <div className="w-16 h-16 bg-gs-primary-subtle text-gs-primary-text border-2 border-gs-border flex items-center justify-center transition-transform">
-            <span className="material-symbols-outlined text-[36px]">cloud_upload</span>
+            <AppIcon name="cloud-upload" size={36} />
           </div>
           <div className="max-w-xl">
             <h3 className="text-xl md:text-2xl font-headline font-extrabold uppercase tracking-tight text-gs-text">
@@ -259,9 +260,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-1">
                   <div className="flex items-start gap-3.5">
                     <div className="w-12 h-12 bg-gs-error-bg border-2 border-gs-border flex items-center justify-center text-gs-error flex-shrink-0">
-                      <span className="material-symbols-outlined text-[26px]">
-                        {item.direction === 'upload' ? 'upload_file' : 'download'}
-                      </span>
+                      <AppIcon name={item.direction === 'upload' ? 'file-up' : 'download'} size={26} />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
@@ -319,7 +318,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
              {transfers.filter((item) => !isTransferInFlight(item.status)).map((item) => (
                <div key={item.id} className="p-3 flex items-center justify-between text-xs font-headline">
                  <div className="flex items-center gap-2">
-                   <span className="material-symbols-outlined text-[18px] text-gs-text">{item.status === 'completed' ? 'check_circle' : item.status === 'ambiguous' ? 'help' : item.status === 'cancelled' ? 'cancel' : 'error'}</span>
+                   <AppIcon name={item.status === 'completed' ? 'circle-check' : item.status === 'ambiguous' ? 'circle-help' : item.status === 'cancelled' ? 'circle-x' : 'circle-alert'} size={18} className="text-gs-text" />
                    <span className="font-bold uppercase truncate max-w-md">{item.name}</span>
                  </div>
                  <span className="text-gs-text-2 uppercase">

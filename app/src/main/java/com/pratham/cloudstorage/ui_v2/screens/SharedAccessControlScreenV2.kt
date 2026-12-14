@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
@@ -10,8 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -130,7 +129,7 @@ fun SharedAccessControlScreenV2(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.VerifiedUser,
+                        imageVector = Lucide.ShieldCheck,
                         contentDescription = null,
                         tint = GraphiteTheme.colors.info,
                         modifier = Modifier.size(16.dp)
@@ -212,7 +211,7 @@ fun SharedAccessControlScreenV2(
                         onClick = onCopyCode,
                         backgroundColor = GraphiteTheme.colors.surface,
                         textColor = GraphiteTheme.colors.text,
-                        icon = Icons.Filled.ContentCopy,
+                        icon = Lucide.Copy,
                         modifier = Modifier.weight(1f)
                     )
 
@@ -228,7 +227,7 @@ fun SharedAccessControlScreenV2(
                         backgroundColor = GraphiteTheme.colors.surface,
                 borderColor = GraphiteTheme.colors.controlBorder,
                         textColor = GraphiteTheme.colors.text,
-                        icon = Icons.Filled.QrCode,
+                        icon = Lucide.QrCode,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -249,7 +248,7 @@ fun SharedAccessControlScreenV2(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Share,
+                        imageVector = Lucide.Share2,
                         contentDescription = null,
                         tint = GraphiteTheme.colors.text,
                         modifier = Modifier.size(20.dp)
@@ -508,7 +507,7 @@ fun SharedAccessControlScreenV2(
                     trailingIcon = {
                         IconButton(onClick = { passwordVisible = !passwordVisible }) {
                             Icon(
-                                imageVector = if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                imageVector = if (passwordVisible) Lucide.EyeOff else Lucide.Eye,
                                 contentDescription = null
                             )
                         }
@@ -531,7 +530,7 @@ fun SharedAccessControlScreenV2(
                     backgroundColor = GraphiteTheme.colors.surface,
                 borderColor = GraphiteTheme.colors.controlBorder,
                     textColor = GraphiteTheme.colors.text,
-                    icon = Icons.Filled.Link
+                    icon = Lucide.Link
                 )
             }
         }

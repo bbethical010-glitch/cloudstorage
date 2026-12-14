@@ -26,6 +26,7 @@ val GraphiteContrastPairs = listOf(
     GraphiteContrastPair("Error text on surface", 4.5, { it.error }, { it.surface }),
     GraphiteContrastPair("Info text on its background", 4.5, { it.info }, { it.infoBg }),
     GraphiteContrastPair("Neutral status on surface", 4.5, { it.neutral }, { it.surface }),
+    GraphiteContrastPair("Neutral status on surface 2", 4.5, { it.neutral }, { it.surface2 }),
     GraphiteContrastPair("Destructive button label", 4.5, { it.onError }, { it.errorFill }),
     GraphiteContrastPair("Input and control edge", 3.0, { it.controlBorder }, { it.surface }),
     GraphiteContrastPair("Focus ring on background", 3.0, { it.focus }, { it.bg }),

@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 import { roleLabel, usePermissions } from '../../../../src/app/hooks/usePermissions';
 
 interface TopBarV2Props {
@@ -37,9 +38,7 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
       {/* Search Input Bar with ⌘K */}
       <div className="w-full md:flex-1 md:max-w-2xl min-w-0">
         <div className="relative flex items-center">
-          <span className="material-symbols-outlined absolute left-3 text-gs-text text-[20px]">
-            search
-          </span>
+          <AppIcon name="search" size={20} className="absolute left-3 text-gs-text" />
           <input
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
@@ -60,9 +59,7 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
         {/* Node Online Badge */}
         {phoneName && isOnline !== undefined && (
           <div className="hidden xl:flex items-center gap-2 px-2.5 py-1.5 bg-gs-surface border-2 border-gs-border text-xs font-headline font-bold uppercase">
-            <span className={`material-symbols-outlined text-[16px] ${isOnline ? 'text-gs-primary-text': 'text-gs-error'}`}>
-              {isOnline ? 'check_circle' : 'cloud_off'}
-            </span>
+            <AppIcon name={isOnline ? 'circle-check' : 'cloud-off'} size={16} className={`${isOnline ? 'text-gs-primary-text': 'text-gs-error'}`} />
             <span>{phoneName} {isOnline ? 'Host path active' : 'Offline'}</span>
           </div>
         )}
@@ -70,7 +67,7 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
         {/* Battery & Free Space Telemetry */}
         {(batteryPct !== undefined || freeSpace !== undefined) && (
           <div className="hidden lg:flex items-center gap-2 px-2.5 py-1.5 bg-gs-surface-2 border-2 border-gs-border text-xs font-headline font-semibold uppercase">
-            {batteryPct !== undefined && <><span className="material-symbols-outlined text-[16px]">battery_unknown</span><span>{batteryPct}%</span></>}
+            {batteryPct !== undefined && <><AppIcon name="battery-warning" size={16} /><span>{batteryPct}%</span></>}
             {batteryPct !== undefined && freeSpace !== undefined && <span className="text-gs-text-3">•</span>}
             {freeSpace !== undefined && <span>{freeSpace}</span>}
           </div>
@@ -83,7 +80,7 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
             onClick={onCopyTestLogs}
             className="flex items-center gap-1.5 px-2.5 py-1.5 bg-gs-info-bg text-gs-info border-2 border-gs-border font-headline font-bold text-[10px] uppercase hover:bg-gs-info-bg hover:text-gs-info transition-colors"
           >
-            <span className="material-symbols-outlined text-[16px]">content_copy</span>
+            <AppIcon name="copy" size={16} />
             <span>{testLogsState === 'copied' ? 'Logs copied' : testLogsState === 'error' ? 'Copy failed' : 'Copy test logs'}</span>
           </button>
         )}
@@ -99,7 +96,7 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
             }`}
             title="Grid View"
           >
-            <span className="material-symbols-outlined text-[18px]">grid_view</span>
+            <AppIcon name="layout-grid" size={18} />
           </button>
           <button
             onClick={() => onToggleViewMode('list')}
@@ -110,7 +107,7 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
             }`}
             title="List View"
           >
-            <span className="material-symbols-outlined text-[18px]">view_list</span>
+            <AppIcon name="list" size={18} />
           </button>
         </div>
 
@@ -120,7 +117,7 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
             onClick={onUploadClick}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-gs-text text-gs-bg border-2 border-gs-border font-headline font-bold text-xs uppercase hover:bg-gs-primary hover:text-gs-on-primary transition-colors"
           >
-            <span className="material-symbols-outlined text-[16px]">upload_file</span>
+            <AppIcon name="file-up" size={16} />
             <span>Upload</span>
           </button>
         )}
@@ -128,7 +125,7 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
         {/* Host Node / Profile */}
         <div className="flex items-center gap-2 pl-2 border-l-2 border-gs-border">
           <div className="w-8 h-8 rounded-full bg-gs-text flex items-center justify-center">
-            <span className="material-symbols-outlined text-gs-bg text-[18px]">person</span>
+            <AppIcon name="user" size={18} className="text-gs-bg" />
           </div>
           <div className="flex flex-col text-left">
             <span aria-label="Your role" className="text-xs font-headline font-bold leading-none uppercase">{roleLabel(role)}</span>

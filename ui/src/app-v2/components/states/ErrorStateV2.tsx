@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppIcon, type IconName } from '../../components/ui/AppIcon';
 import type { RequestErrorKind } from '../../lib/requestState';
 
 interface ErrorStateV2Props {
@@ -11,61 +12,61 @@ interface ErrorStateV2Props {
   compact?: boolean;
 }
 
-const errorCopy: Record<RequestErrorKind, { title: string; message: string; icon: string }> = {
+const errorCopy: Record<RequestErrorKind, { title: string; message: string; icon: IconName }> = {
   'authentication-expired': {
     title: 'Session expired',
     message: 'Your host session is no longer valid. Sign in again before retrying this request.',
-    icon: 'lock_clock',
+    icon: 'clock-alert',
   },
   'phone-unavailable': {
     title: 'Phone unavailable',
     message: 'The Android host did not respond. Check the host connection, then try again.',
-    icon: 'phonelink_erase',
+    icon: 'smartphone',
   },
   'storage-disconnected': {
     title: 'Storage unavailable',
     message: 'The host storage is disconnected or no longer accessible. Reconnect it, then try again.',
-    icon: 'storage',
+    icon: 'hard-drive',
   },
   'permission-denied': {
     title: 'Access denied',
     message: 'This session is not allowed to perform the request. Verify your role or sign in again.',
-    icon: 'block',
+    icon: 'ban',
   },
   'timed-out': {
     title: 'Request timed out',
     message: 'The host took too long to respond. No successful result was recorded.',
-    icon: 'hourglass_disabled',
+    icon: 'timer-off',
   },
   'needs-review': {
     title: 'Operation needs review',
     message: 'The host did not confirm the final result. Inspect the destination before retrying.',
-    icon: 'rate_review',
+    icon: 'message-square-warning',
   },
   unsupported: {
     title: 'Operation unavailable',
     message: 'This operation is not supported by the current host contract.',
-    icon: 'block',
+    icon: 'ban',
   },
   conflict: {
     title: 'Already on the phone',
     message: 'A file with this name already exists in that folder, or this exact upload already finished. Rename the file or check the folder before retrying.',
-    icon: 'file_copy',
+    icon: 'copy',
   },
   'too-large': {
     title: 'File too large',
     message: 'The phone or relay does not accept a request this large.',
-    icon: 'data_alert',
+    icon: 'file-warning',
   },
   busy: {
     title: 'Phone is busy',
     message: 'The phone or relay is handling other transfers. Wait a moment, then try again.',
-    icon: 'hourglass_top',
+    icon: 'hourglass',
   },
   generic: {
     title: 'Something went wrong',
     message: 'An unexpected error occurred while communicating with your phone.',
-    icon: 'error',
+    icon: 'circle-alert',
   },
 };
 
@@ -81,7 +82,7 @@ export const ErrorStateV2: React.FC<ErrorStateV2Props> = ({
   return (
     <div role="alert" aria-live="assertive" data-request-error-kind={kind} className={`w-full ${compact ? 'py-6 px-4': 'py-16 px-6'} flex flex-col items-center justify-center text-center`}>
       <div className={`${compact ? 'w-11 h-11 mb-3': 'w-16 h-16 mb-6'} bg-gs-error-bg border-2 border-gs-border flex items-center justify-center text-gs-error`}>
-        <span aria-hidden="true" className="material-symbols-outlined text-3xl">{copy.icon}</span>
+        <AppIcon name={copy.icon} size={30} />
       </div>
       <h3 className={`${compact ? 'text-lg': 'text-2xl'} font-headline font-extrabold uppercase tracking-tight text-gs-text mb-2`}>
         {title || copy.title}
@@ -95,7 +96,7 @@ export const ErrorStateV2: React.FC<ErrorStateV2Props> = ({
           onClick={onRetry}
           className="flex items-center gap-2 px-5 py-2.5 bg-gs-text text-gs-bg border-2 border-gs-border font-headline text-xs font-bold uppercase tracking-wider hover:bg-gs-primary hover:text-gs-on-primary transition-all"
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-[18px]">refresh</span>
+          <AppIcon name="refresh-cw" size={18} />
           <span>Try again</span>
         </button>
       )}
@@ -105,7 +106,7 @@ export const ErrorStateV2: React.FC<ErrorStateV2Props> = ({
           onClick={onDismiss}
           className="flex items-center gap-2 px-5 py-2.5 bg-gs-bg text-gs-text border-2 border-gs-border font-headline text-xs font-bold uppercase tracking-wider transition-all"
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-[18px]">close</span>
+          <AppIcon name="x" size={18} />
           <span>Dismiss</span>
         </button>
       )}

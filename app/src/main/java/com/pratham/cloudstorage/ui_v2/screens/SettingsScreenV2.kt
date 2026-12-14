@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,8 +13,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,6 +26,7 @@ import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
 import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
 import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
 import com.pratham.cloudstorage.ui_v2.theme.*
+import com.pratham.cloudstorage.ui_v2.components.graphite.GSegmented
 
 /**
  * Screen 16-inspired: Enablit Node Configuration & Settings Screen.
@@ -94,7 +94,7 @@ fun SettingsScreenV2(
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("USERS & ACCESS", style = EnablitTypographyV2.titleMedium)
                 Text("Give each person their own username, password and Viewer, Contributor or Manager role.")
-                BrutalistButton(text = "MANAGE USERS", onClick = onManageUsers, icon = Icons.Filled.People)
+                BrutalistButton(text = "MANAGE USERS", onClick = onManageUsers, icon = Lucide.Users)
             }
         }
 
@@ -112,7 +112,7 @@ fun SettingsScreenV2(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Lock,
+                        imageVector = Lucide.Lock,
                         contentDescription = null,
                         tint = GraphiteTheme.colors.text,
                         modifier = Modifier.size(20.dp)
@@ -140,7 +140,7 @@ fun SettingsScreenV2(
                     onClick = onResetPassword,
                     backgroundColor = GraphiteTheme.colors.errorFill,
                     textColor = GraphiteTheme.colors.onError,
-                    icon = Icons.Filled.LockReset
+                    icon = Lucide.RotateCcwKey
                 )
             }
         }
@@ -223,42 +223,11 @@ fun SettingsScreenV2(
                     color = GraphiteTheme.colors.text2
                 )
                 Spacer(modifier = Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(
-                        ThemeMode.SYSTEM to "System",
-                        ThemeMode.LIGHT to "Light",
-                        ThemeMode.DARK to "Dark"
-                    ).forEach { (mode, label) ->
-                        val isSelected = themeMode == mode
-                        val shape = RoundedCornerShape(GraphiteRadius.Button)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .clip(shape)
-                                .background(if (isSelected) GraphiteTheme.colors.primarySubtle else GraphiteTheme.colors.surface)
-                                .border(
-                                    if (isSelected) GraphiteStroke.Emphasis else GraphiteStroke.Hairline,
-                                    if (isSelected) GraphiteTheme.colors.primary else GraphiteTheme.colors.controlBorder,
-                                    shape
-                                )
-                                .selectable(selected = isSelected, role = Role.RadioButton) { onSetThemeMode(mode) }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                style = EnablitTypographyV2.labelLarge,
-                                color = if (isSelected) GraphiteTheme.colors.primaryText else GraphiteTheme.colors.text
-                            )
-                        }
-                    }
-                }
+                GSegmented(
+                    options = listOf(ThemeMode.SYSTEM to "System", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark"),
+                    selected = themeMode,
+                    onSelect = onSetThemeMode
+                )
             }
         }
 
@@ -390,7 +359,7 @@ fun SettingsScreenV2(
                     onClick = onReplayTutorial,
                     backgroundColor = GraphiteTheme.colors.primary,
                     textColor = GraphiteTheme.colors.onPrimary,
-                    icon = Icons.Filled.Tour
+                    icon = Lucide.Map
                 )
             }
         }
@@ -423,7 +392,7 @@ fun SettingsScreenV2(
                     onClick = onViewLogs,
                     backgroundColor = GraphiteTheme.colors.surface,
                     textColor = GraphiteTheme.colors.text,
-                    icon = Icons.Filled.BugReport
+                    icon = Lucide.Bug
                 )
             }
         }
@@ -438,7 +407,7 @@ fun SettingsScreenV2(
                 onClick = onOpenBatterySettings,
                 backgroundColor = GraphiteTheme.colors.surface,
                 textColor = GraphiteTheme.colors.text,
-                icon = Icons.Filled.BatteryChargingFull,
+                icon = Lucide.BatteryCharging,
                 modifier = Modifier.weight(1f)
             )
 
@@ -447,7 +416,7 @@ fun SettingsScreenV2(
                 onClick = onOpenNotificationSettings,
                 backgroundColor = GraphiteTheme.colors.surface,
                 textColor = GraphiteTheme.colors.text,
-                icon = Icons.Filled.Notifications,
+                icon = Lucide.Bell,
                 modifier = Modifier.weight(1f)
             )
         }

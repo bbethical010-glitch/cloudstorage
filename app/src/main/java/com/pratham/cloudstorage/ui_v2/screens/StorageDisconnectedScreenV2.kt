@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
@@ -7,8 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -71,7 +70,7 @@ fun StorageDisconnectedScreenV2(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Person,
+                    imageVector = Lucide.User,
                     contentDescription = null,
                     tint = GraphiteTheme.colors.text,
                     modifier = Modifier.size(18.dp)
@@ -176,7 +175,7 @@ fun StorageDisconnectedScreenV2(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.UsbOff,
+                                imageVector = Lucide.Unplug,
                                 contentDescription = null,
                                 tint = GraphiteTheme.colors.text,
                                 modifier = Modifier.size(42.dp)
@@ -190,7 +189,7 @@ fun StorageDisconnectedScreenV2(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.FolderOff,
+                                imageVector = Lucide.FolderX,
                                 contentDescription = null,
                                 tint = GraphiteTheme.colors.error,
                                 modifier = Modifier.size(16.dp)
@@ -260,7 +259,7 @@ fun StorageDisconnectedScreenV2(
                         onClick = onSelectFolder,
                         backgroundColor = GraphiteTheme.colors.primary,
                     textColor = GraphiteTheme.colors.onPrimary,
-                    icon = Icons.Filled.FolderOpen
+                    icon = Lucide.FolderOpen
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -270,7 +269,7 @@ fun StorageDisconnectedScreenV2(
                     onClick = onRetry,
                     backgroundColor = GraphiteTheme.colors.surface,
                     textColor = GraphiteTheme.colors.text,
-                    icon = Icons.Filled.Refresh
+                    icon = Lucide.RefreshCw
                 )
             }
         }
@@ -293,7 +292,7 @@ fun StorageDisconnectedScreenV2(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Info,
+                        imageVector = Lucide.Info,
                         contentDescription = null,
                         tint = GraphiteTheme.colors.info,
                         modifier = Modifier.size(16.dp)

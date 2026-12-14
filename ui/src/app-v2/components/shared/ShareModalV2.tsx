@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 import type { FileNode } from '../../../app/components/web/console/types';
 import { ShareApiError, validateShareUrl, type CreateShareParams } from '../../lib/shareApi';
 
@@ -94,7 +95,7 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
         <div className="bg-gs-text text-gs-bg px-5 py-3 border-b-2 border-gs-border flex items-center justify-between select-none">
           <div className="flex items-center gap-2.5">
             <div className="w-7 h-7 bg-gs-primary-subtle text-gs-primary-text border border-gs-border flex items-center justify-center">
-              <span className="material-symbols-outlined text-[18px]">share</span>
+              <AppIcon name="share-2" size={18} />
             </div>
             <div className="flex flex-col">
               <h2 className="font-headline font-extrabold text-sm uppercase tracking-wider text-gs-bg leading-tight">
@@ -121,9 +122,7 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
           <div className="bg-gs-surface border-2 border-gs-border p-3 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-12 h-12 bg-gs-error-bg border-2 border-gs-border flex flex-col items-center justify-center text-gs-error shrink-0">
-                <span className="material-symbols-outlined text-[20px] leading-none">
-                  {item.isDirectory ? 'folder' : 'movie'}
-                </span>
+                <AppIcon name={item.isDirectory ? 'folder' : 'film'} size={20} className="leading-none" />
                 <span className="text-[8px] font-headline font-extrabold uppercase mt-0.5 tracking-tighter">
                   {item.isDirectory ? 'DIR' : 'FILE'}
                 </span>
@@ -138,7 +137,7 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
                   </span>
                 </div>
                 <p className="text-[11px] font-mono text-gs-text-2 truncate mt-0.5 flex items-center gap-1">
-                  <span className="material-symbols-outlined text-[13px] text-gs-primary-text">phone_android</span>
+                  <AppIcon name="smartphone" size={13} className="text-gs-primary-text" />
                   {item.path}
                 </p>
               </div>
@@ -178,9 +177,7 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
                 disabled={!generatedLink || isGenerating}
                 className="flex items-center justify-center gap-1.5 px-4 py-2 bg-gs-primary text-gs-on-primary border-2 border-gs-border font-headline font-bold text-xs uppercase tracking-wider hover:bg-gs-text hover:text-gs-bg transition-all shrink-0"
               >
-                <span className="material-symbols-outlined text-[16px]">
-                  {copied ? 'check' : 'content_copy'}
-                </span>
+                <AppIcon name={copied ? 'check' : 'copy'} size={16} />
                 <span>{copied ? 'Copied!' : 'Copy Link'}</span>
               </button>
             </div>
@@ -254,7 +251,7 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
           <div className="border-2 border-gs-border bg-gs-bg p-4 flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-gs-border pb-2">
               <span className="font-headline font-extrabold text-xs uppercase tracking-wider text-gs-text flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[16px] text-gs-primary-text">lock</span>
+                <AppIcon name="lock" size={16} className="text-gs-primary-text" />
                 Security &amp; Expiry Constraints
               </span>
               <span className="text-[10px] font-headline font-bold uppercase text-gs-primary-text">
@@ -278,9 +275,7 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
                     <option value="1h">1 Hour</option>
                     <option value="7d">7 Days</option>
                   </select>
-                  <span className="material-symbols-outlined absolute right-2.5 top-2.5 pointer-events-none text-[18px]">
-                    expand_more
-                  </span>
+                  <AppIcon name="chevron-down" size={18} className="absolute right-2.5 top-2.5 pointer-events-none" />
                 </div>
               </div>
 
@@ -310,9 +305,7 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
                     autoComplete="new-password"
                     aria-label="New share password"
                   />
-                  <span className="material-symbols-outlined absolute right-2.5 top-2.5 text-[16px] text-gs-text-2">
-                    key
-                  </span>
+                  <AppIcon name="key" size={16} className="absolute right-2.5 top-2.5 text-gs-text-2" />
                 </div>
               </div>
             </div>
@@ -323,7 +316,7 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
         {/* Modal Footer */}
         <div className="bg-gs-surface-3 px-6 py-4 border-t-2 border-gs-border flex items-center justify-between gap-3">
           <div className="hidden sm:flex items-center gap-1 text-[11px] font-mono text-gs-text-2 uppercase">
-            <span className="material-symbols-outlined text-[15px] text-gs-text">verified_user</span>
+            <AppIcon name="shield-check" size={15} className="text-gs-text" />
             {generatedLink ? 'Share link confirmed' : 'Awaiting node confirmation'}
           </div>
           <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
@@ -339,7 +332,7 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
               disabled={isGenerating}
               className="w-1/2 sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 bg-gs-text text-gs-bg border-2 border-gs-border font-headline text-xs font-extrabold uppercase tracking-wider hover:bg-gs-primary hover:text-gs-on-primary transition-all"
             >
-              <span className="material-symbols-outlined text-[18px]">vpn_key</span>
+              <AppIcon name="key-round" size={18} />
               <span>{isGenerating ? 'Generating...' : 'Create Share Link'}</span>
             </button>
           </div>

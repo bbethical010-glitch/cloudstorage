@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
 
 interface FileListV2Props {
@@ -86,9 +87,7 @@ export const FileListV2: React.FC<FileListV2Props> = ({
                       }`}
                     >
                       {isSelected && (
-                        <span className="material-symbols-outlined text-[18px] text-gs-text font-bold">
-                          check
-                        </span>
+                        <AppIcon name="check" size={18} className="text-gs-text font-bold" />
                       )}
                     </div>
                     <div className={`w-10 h-10 border-2 border-gs-border flex items-center justify-center font-headline font-bold text-xs ${typeBg}`}>
@@ -107,7 +106,7 @@ export const FileListV2: React.FC<FileListV2Props> = ({
                       className="p-1 bg-gs-surface border border-gs-border hover:bg-gs-primary transition-colors"
                       title="Download File"
                     >
-                      <span className="material-symbols-outlined text-[16px]">download</span>
+                      <AppIcon name="download" size={16} />
                     </button>
                     <button
                       type="button"
@@ -118,7 +117,7 @@ export const FileListV2: React.FC<FileListV2Props> = ({
                       className="p-1 bg-gs-surface border border-gs-border hover:bg-gs-primary transition-colors"
                       title="Inspector & Details"
                     >
-                      <span className="material-symbols-outlined text-[16px]">more_horiz</span>
+                      <AppIcon name="ellipsis" size={16} />
                     </button>
                   </div>
                 </div>
@@ -180,9 +179,7 @@ export const FileListV2: React.FC<FileListV2Props> = ({
                     }`}
                   >
                     {isSelected && (
-                      <span className="material-symbols-outlined text-[16px] text-gs-text font-bold">
-                        check
-                      </span>
+                      <AppIcon name="check" size={16} className="text-gs-text font-bold" />
                     )}
                   </div>
                   <span className="px-1.5 py-0.5 text-[10px] font-headline font-bold uppercase border border-gs-border bg-gs-surface-3 shrink-0">
@@ -198,13 +195,14 @@ export const FileListV2: React.FC<FileListV2Props> = ({
                   <span className="w-20 text-right font-semibold text-gs-text">{formattedSize}</span>
                   <button
                     type="button"
+                    aria-label={`Download ${file.name}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       onDownloadItem(file);
                     }}
                     className="p-1 border border-gs-border hover:bg-gs-primary transition-colors"
                   >
-                    <span className="material-symbols-outlined text-[16px]">download</span>
+                    <AppIcon name="download" size={16} />
                   </button>
                 </div>
               </div>

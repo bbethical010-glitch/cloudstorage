@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
@@ -7,8 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -100,7 +99,7 @@ fun TransfersScreenV2(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.SyncAlt,
+                        imageVector = Lucide.ArrowLeftRight,
                         contentDescription = null,
                         tint = GraphiteTheme.colors.text2,
                         modifier = Modifier.size(40.dp)
@@ -168,7 +167,7 @@ fun TransfersScreenV2(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
-                                                imageVector = if (!item.isDownload) Icons.Filled.ArrowUpward else Icons.Filled.ArrowDownward,
+                                                imageVector = if (!item.isDownload) Lucide.ArrowUp else Lucide.ArrowDown,
                                                 contentDescription = null,
                                                 tint = GraphiteTheme.colors.text,
                                                 modifier = Modifier.size(18.dp)
@@ -195,7 +194,7 @@ fun TransfersScreenV2(
 
                                     IconButton(onClick = { cancelTargetId = item.id }) {
                                         Icon(
-                                            imageVector = Icons.Filled.Close,
+                                            imageVector = Lucide.X,
                                             contentDescription = "Cancel",
                                             tint = GraphiteTheme.colors.error,
                                             modifier = Modifier.size(20.dp)
@@ -283,7 +282,7 @@ fun TransfersScreenV2(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            imageVector = if (item.status == TransferStatus.COMPLETED) Icons.Filled.Check else Icons.Filled.ErrorOutline,
+                                            imageVector = if (item.status == TransferStatus.COMPLETED) Lucide.Check else Lucide.CircleAlert,
                                             contentDescription = null,
                                             tint = if (item.status == TransferStatus.COMPLETED) GraphiteTheme.colors.success else GraphiteTheme.colors.error,
                                             modifier = Modifier.size(16.dp)

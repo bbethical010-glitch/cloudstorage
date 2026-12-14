@@ -67,7 +67,8 @@ class GraphiteThemeTest {
         val banned = Regex(
             "Color\\(0x|\\bColor\\.(White|Black|Red|Green|Blue|Yellow|Gray|DarkGray|LightGray|Cyan|Magenta)\\b|" +
                 "\\b(CharcoalV2|CharcoalMutedV2|CharcoalSubtleV2|CanvasV2|SurfaceContainer\\w*V2|EnablitYellow\\w*V2|FlameRed\\w*V2|" +
-                "ElectricBlue\\w*V2|FreshMintV2|WarningAmberV2|AlertRedV2|SpaceGroteskV2|LocalEnablitColors|shadowColor|shadowOffset)\\b"
+                "ElectricBlue\\w*V2|FreshMintV2|WarningAmberV2|AlertRedV2|SpaceGroteskV2|LocalEnablitColors|shadowColor|shadowOffset)\\b|" +
+                "\\bIcons\\.(Default|Filled|Outlined|Rounded|AutoMirrored)\\b"
         )
         val hits = live.flatMap { file ->
             file.readLines().mapIndexedNotNull { i, line ->

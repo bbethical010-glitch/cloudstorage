@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import android.net.Uri
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
@@ -9,8 +10,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -129,7 +128,7 @@ fun InitialStorageSetupSheetV2(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = if (folderUri != null) Icons.Filled.Check else Icons.Filled.FolderOpen,
+                                    imageVector = if (folderUri != null) Lucide.Check else Lucide.FolderOpen,
                                     contentDescription = null,
                                     tint = if (folderUri != null) GraphiteTheme.colors.success else GraphiteTheme.colors.primaryText,
                                     modifier = Modifier.size(24.dp)
@@ -151,7 +150,7 @@ fun InitialStorageSetupSheetV2(
                             }
 
                             Icon(
-                                imageVector = if (folderUri != null) Icons.Filled.CheckCircle else Icons.Filled.ArrowForward,
+                                imageVector = if (folderUri != null) Lucide.CircleCheck else Lucide.ArrowRight,
                                 contentDescription = null,
                                 tint = if (folderUri != null) GraphiteTheme.colors.success else GraphiteTheme.colors.text
                             )
@@ -184,7 +183,7 @@ fun InitialStorageSetupSheetV2(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            imageVector = if (hasPasswordSet) Icons.Filled.Check else Icons.Filled.Lock,
+                                            imageVector = if (hasPasswordSet) Lucide.Check else Lucide.Lock,
                                             contentDescription = null,
                                             tint = if (hasPasswordSet) GraphiteTheme.colors.success else GraphiteTheme.colors.text,
                                             modifier = Modifier.size(16.dp)
@@ -240,7 +239,7 @@ fun InitialStorageSetupSheetV2(
                                     trailingIcon = {
                                         IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                             Icon(
-                                                imageVector = if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                                imageVector = if (passwordVisible) Lucide.EyeOff else Lucide.Eye,
                                                 contentDescription = null
                                             )
                                         }
@@ -324,7 +323,7 @@ fun InitialStorageSetupSheetV2(
                         backgroundColor = GraphiteTheme.colors.surface,
                 borderColor = GraphiteTheme.colors.controlBorder,
                         textColor = GraphiteTheme.colors.text,
-                        icon = Icons.Filled.ArrowForward
+                        icon = Lucide.ArrowRight
                     )
                 }
             }

@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 import { usePermissions } from '../../../../src/app/hooks/usePermissions';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
 
@@ -52,9 +53,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
         <header className="bg-gs-primary-subtle px-5 py-3.5 border-b-2 border-gs-border flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 bg-gs-text text-gs-bg border-2 border-gs-border flex items-center justify-center">
-              <span className="material-symbols-outlined text-[20px]">
-                {isVideo ? 'videocam' : isImage ? 'image' : 'description'}
-              </span>
+              <AppIcon name={isVideo ? 'video' : isImage ? 'image' : 'file-text'} size={20} />
             </div>
             <div className="flex flex-col">
               <span className="font-headline font-extrabold text-sm md:text-base uppercase tracking-tight text-gs-text leading-none">
@@ -86,9 +85,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
             <div className="relative w-full aspect-video border-2 border-gs-border bg-gs-text overflow-hidden flex items-center justify-center">
               {isVideo || isImage ? (
                 <div className="w-full h-full flex flex-col items-center justify-center bg-gs-surface-3 relative">
-                  <span className="material-symbols-outlined text-6xl text-gs-primary-text">
-                    {isVideo ? 'movie' : 'photo_library'}
-                  </span>
+                  <AppIcon name={isVideo ? 'film' : 'images'} size={60} className="text-gs-primary-text" />
                   {isVideo && (
                     <div className="absolute top-2 left-2 flex items-center gap-1.5">
                       <span className="px-2 py-0.5 bg-gs-error-bg text-gs-error border-2 border-gs-border font-headline text-[10px] font-extrabold tracking-wider uppercase">
@@ -102,7 +99,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
                 </div>
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center bg-gs-surface-2">
-                  <span className="material-symbols-outlined text-6xl text-gs-text">description</span>
+                  <AppIcon name="file-text" size={60} className="text-gs-text" />
                   <span className="font-headline font-bold text-xs uppercase mt-2">{file.isDirectory ? 'Folder on phone' : `${ext} Document`}</span>
                 </div>
               )}
@@ -110,11 +107,11 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
 
             <div className="px-2 py-1.5 bg-gs-surface-2 flex flex-wrap items-center justify-between text-[11px] font-headline font-bold uppercase text-gs-text">
               <span className="flex items-center gap-1">
-                <span className="material-symbols-outlined text-[16px] text-gs-info">storage</span>
+                <AppIcon name="database" size={16} className="text-gs-info" />
                 {formattedSize}
               </span>
               <span className="flex items-center gap-1">
-                <span className="material-symbols-outlined text-[16px] text-gs-primary-text">verified</span>
+                <AppIcon name="badge-check" size={16} className="text-gs-primary-text" />
                  Transport not reported
               </span>
             </div>
@@ -183,7 +180,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
             onClick={() => onDownload(file)}
             className="flex items-center gap-1.5 px-5 py-2 bg-gs-primary text-gs-on-primary border-2 border-gs-border font-headline text-xs font-extrabold uppercase tracking-wider hover:bg-gs-text hover:text-gs-bg transition-all"
           >
-            <span className="material-symbols-outlined text-[18px]">download</span>
+            <AppIcon name="download" size={18} />
             <span>{file.isDirectory ? 'Download (.zip)' : 'Download'}</span>
           </button>
         </footer>

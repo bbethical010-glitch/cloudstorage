@@ -44,3 +44,28 @@
 - Passed: check:ui, check:gradle (app 382, relay 82), and the artifact checks other than browser JUnit.
 - Browser: 260 passed and 26 failed. Every failure reproduces or flakes on untouched HEAD (worktree A/B).
 - Committed on redesign/graphite-signal and pushed, as the owner asked ("re-run the gradle gates ... then push").
+
+## G1 (components + Lucide icons), 2026-12-14 evening
+- Icons:
+  - `design/icons/icon-map.json` maps old Material names to Lucide.
+  - `scripts/lucide-icons.mjs` generates `ui_v2/icons/LucideIcons.kt` (Compose ImageVectors, no resources, 1.75 stroke) and `ui/src/app-v2/components/ui/AppIcon.tsx` (typed to Lucide names only, no runtime fallback).
+  - Its `--check` runs in tokens:check.
+  - All Material icons are gone on Android (105 uses) and web (124 spans plus 14 dynamic). Google Fonts / Material Symbols are removed from index.html, and the guards block their return.
+  - Icon-only buttons now have aria-labels (password toggle, file details, download).
+- Android components in `ui_v2/components/graphite/`:
+  - GButton (6 styles, loading, dashed disabled, fullWidth, 48 dp target) and GIconButton.
+  - GTextField, GSwitchRow, GCheckboxRow, GSegmented.
+  - GCard, GSectionHeader, GFileTypeIcon, GFileRow, GFolderCard, GEmptyState.
+  - GStatusBadge (+ TransferStatus.toGStatus), GProgressBar (still mode), GErrorCard (quiet/nudge/stop, details for support).
+  - GDialog, GMenu, GToast, GBottomSheet, GCoachMark, GNavBar, GDivider.
+  - The Android tooltip is deliberately omitted (not idiomatic on touch).
+- Web components in `ui/src/app-v2/components/ui/`:
+  - controls (Button, IconButton, TextField, Switch, Checkbox, Segmented).
+  - feedback (Card, StatusBadge, ProgressBar, ErrorCard, Toast, EmptyState).
+  - overlays (Dialog with focus trap/Escape/focus return/busy lock, ConfirmDialog, Menu with arrow keys, Tooltip).
+- Token change: light `neutral` #656D6E → #5C6465, because component tests found neutral badges on surface-2 at 4.34:1. A new contrast pair enforces it.
+- Tests:
+  - GraphiteComponentsTest (5): status mapping, badge/button contrast both themes, red only for primary/destructive, icon set.
+  - graphite-components.spec.ts (10): Playwright on the gallery fixture.
+  - Robolectric gallery GraphiteG1Shots (opt-in).
+- Screens still use the old Brutalist wrappers; G3/G4 move them to the new components.

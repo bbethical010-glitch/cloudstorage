@@ -88,6 +88,11 @@ html {
   to { transform: rotate(360deg); }
 }
 
+@keyframes gs-sweep {
+  from { left: -33%; }
+  to { left: 100%; }
+}
+
 @keyframes gs-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.55; }
@@ -106,23 +111,4 @@ html {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-flame, .animate-bonfire, .radar-beam, .skeleton-box { animation: none; }
-}
-
-/* Material Symbols helper, kept until G1 swaps the console to Lucide icons. */
-.material-symbols-outlined {
-  font-family: 'Material Symbols Outlined';
-  font-weight: normal;
-  font-style: normal;
-  font-size: 24px;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  display: inline-block;
-  width: 1em;
-  overflow: hidden;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  -webkit-font-feature-settings: 'liga';
-  -webkit-font-smoothing: antialiased;
 }

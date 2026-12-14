@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -15,8 +16,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -149,7 +148,7 @@ fun HomeScreenV2(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Person,
+                    imageVector = Lucide.User,
                     contentDescription = null,
                     tint = GraphiteTheme.colors.text,
                     modifier = Modifier.size(18.dp)
@@ -513,7 +512,7 @@ fun HomeScreenV2(
                         onClick = onCopyCode,
                         backgroundColor = GraphiteTheme.colors.surface,
                         textColor = GraphiteTheme.colors.text,
-                        icon = Icons.Filled.ContentCopy,
+                        icon = Lucide.Copy,
                         modifier = Modifier.weight(1f)
                     )
 
@@ -522,7 +521,7 @@ fun HomeScreenV2(
                         onClick = { showQrModal = true },
                         backgroundColor = GraphiteTheme.colors.surface,
                         textColor = GraphiteTheme.colors.text,
-                        icon = Icons.Filled.QrCode,
+                        icon = Lucide.QrCode,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -535,7 +534,7 @@ fun HomeScreenV2(
                     backgroundColor = GraphiteTheme.colors.surface,
                 borderColor = GraphiteTheme.colors.controlBorder,
                     textColor = GraphiteTheme.colors.text,
-                    icon = Icons.Filled.Share,
+                    icon = Lucide.Share2,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -576,7 +575,7 @@ fun HomeScreenV2(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Folder,
+                            imageVector = Lucide.Folder,
                             contentDescription = null,
                             tint = GraphiteTheme.colors.ftFolder,
                             modifier = Modifier.size(20.dp)
@@ -618,7 +617,7 @@ fun HomeScreenV2(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.SyncAlt,
+                            imageVector = Lucide.ArrowLeftRight,
                             contentDescription = null,
                             tint = GraphiteTheme.colors.text,
                             modifier = Modifier.size(20.dp)

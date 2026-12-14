@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import android.net.Uri
@@ -8,8 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,12 +26,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 
 enum class AppTabV2(val label: String, val icon: ImageVector) {
-    Host("Host", Icons.Filled.Dns),
-    Files("Files", Icons.Filled.FolderOpen),
-    Transfers("Transfers", Icons.Filled.SyncAlt),
-    Shared("Shared", Icons.Filled.Share),
-    Remote("Remote", Icons.Filled.Cloud),
-    Settings("Settings", Icons.Filled.Tune)
+    Host("Host", Lucide.Server),
+    Files("Files", Lucide.FolderOpen),
+    Transfers("Transfers", Lucide.ArrowLeftRight),
+    Shared("Shared", Lucide.Share2),
+    Remote("Remote", Lucide.Cloud),
+    Settings("Settings", Lucide.SlidersHorizontal)
 }
 
 /**

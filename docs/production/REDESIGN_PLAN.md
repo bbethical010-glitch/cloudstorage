@@ -14,7 +14,7 @@ revision (kept below in history).
   - **Separate light and dark themes.** The app follows the system by default, with a saved Light / Dark / System choice.
   - **Source of truth:** the approved preview `docs/design/redesign/v2/graphite.html`, including its AA
     adjustments. On light: text-3 `#656D6E`; primary text on subtle `#AA2D24`; success/warning/error/neutral text
-    `#12703F` / `#8A5A08` / `#B92B2B` / `#656D6E`; control border `#8A9190`; folder outline `#9A7712`. On dark:
+    `#12703F` / `#8A5A08` / `#B92B2B` / `#5C6465` (neutral darkened from the preview's `#656D6E` in G1: neutral badges on surface-2 measured 4.34:1); control border `#8A9190`; folder outline `#9A7712`. On dark:
     on-primary `#151719`; pressed `#DE5348`; control border `#808A8D`.
   - Owner's usage rules:
     - red only for the main action, the active nav item, uploads and selection;

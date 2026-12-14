@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.*
@@ -8,8 +9,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -54,7 +53,7 @@ fun AppWalkthroughOverlayV2(
         listOf(
             TutorialStepInfo(
                 tab = AppTabV2.Host,
-                icon = Icons.Filled.LocalFireDepartment,
+                icon = Lucide.Flame,
                 iconBgColor = gc.primarySubtle,
                 stepLabel = "1 OF 6 // HOST CLOUD",
                 title = "TURN PHONE INTO CLOUD",
@@ -63,7 +62,7 @@ fun AppWalkthroughOverlayV2(
             ),
             TutorialStepInfo(
                 tab = AppTabV2.Files,
-                icon = Icons.Filled.FolderOpen,
+                icon = Lucide.FolderOpen,
                 iconBgColor = gc.primarySubtle,
                 stepLabel = "2 OF 6 // BROWSE FILES",
                 title = "MANAGE YOUR FILES",
@@ -72,7 +71,7 @@ fun AppWalkthroughOverlayV2(
             ),
             TutorialStepInfo(
                 tab = AppTabV2.Transfers,
-                icon = Icons.Filled.SyncAlt,
+                icon = Lucide.ArrowLeftRight,
                 iconBgColor = gc.infoBg,
                 stepLabel = "3 OF 6 // LIVE QUEUE",
                 title = "TRANSFER SPEEDS & QUEUE",
@@ -81,7 +80,7 @@ fun AppWalkthroughOverlayV2(
             ),
             TutorialStepInfo(
                 tab = AppTabV2.Shared,
-                icon = Icons.Filled.Share,
+                icon = Lucide.Share2,
                 iconBgColor = gc.successBg,
                 stepLabel = "4 OF 6 // SHARE LINKS",
                 title = "CREATE SHARE LINKS",
@@ -90,7 +89,7 @@ fun AppWalkthroughOverlayV2(
             ),
             TutorialStepInfo(
                 tab = AppTabV2.Remote,
-                icon = Icons.Filled.Cloud,
+                icon = Lucide.Cloud,
                 iconBgColor = gc.infoBg,
                 stepLabel = "5 OF 6 // REMOTE ACCESS",
                 title = "CONNECT TO OTHER PHONES",
@@ -99,7 +98,7 @@ fun AppWalkthroughOverlayV2(
             ),
             TutorialStepInfo(
                 tab = AppTabV2.Settings,
-                icon = Icons.Filled.Tune,
+                icon = Lucide.SlidersHorizontal,
                 iconBgColor = gc.surface3,
                 stepLabel = "6 OF 6 // SETTINGS",
                 title = "CUSTOMIZE YOUR CLOUD",
@@ -256,7 +255,7 @@ fun AppWalkthroughOverlayV2(
                                 onClick = { stepIndex-- },
                                 backgroundColor = GraphiteTheme.colors.surface,
                                 textColor = GraphiteTheme.colors.text,
-                                icon = Icons.Filled.ArrowBack,
+                                icon = Lucide.ArrowLeft,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -273,7 +272,7 @@ fun AppWalkthroughOverlayV2(
                             backgroundColor = GraphiteTheme.colors.surface,
                 borderColor = GraphiteTheme.colors.controlBorder,
                             textColor = GraphiteTheme.colors.text,
-                            icon = Icons.Filled.ArrowForward,
+                            icon = Lucide.ArrowRight,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -292,7 +291,7 @@ fun AppWalkthroughOverlayV2(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.ArrowDownward,
+                        imageVector = Lucide.ArrowDown,
                         contentDescription = null,
                         tint = GraphiteTheme.colors.onSecondary,
                         modifier = Modifier.size(16.dp)

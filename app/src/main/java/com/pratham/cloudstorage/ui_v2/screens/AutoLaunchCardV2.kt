@@ -1,15 +1,12 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,7 +38,7 @@ fun AutoLaunchCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier) {
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(imageVector = Icons.Filled.RestartAlt, contentDescription = null, tint = GraphiteTheme.colors.text)
+                Icon(imageVector = Lucide.RotateCcw, contentDescription = null, tint = GraphiteTheme.colors.text)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(text = "RESTART AFTER REBOOT", color = GraphiteTheme.colors.text, fontWeight = FontWeight.Bold)
                     Text(
@@ -56,7 +53,7 @@ fun AutoLaunchCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier) {
                 onClick = { AutoLaunchGuidance.openSettings(context) },
                 backgroundColor = GraphiteTheme.colors.primary,
                 textColor = GraphiteTheme.colors.onPrimary,
-                icon = Icons.Filled.Settings,
+                icon = Lucide.Settings,
                 modifier = Modifier.fillMaxWidth()
             )
             BrutalistButton(
@@ -65,7 +62,7 @@ fun AutoLaunchCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier) {
                     AutoLaunchGuidance.acknowledge(context)
                     acknowledged.value = true
                 },
-                icon = Icons.Filled.Check,
+                icon = Lucide.Check,
                 modifier = Modifier.fillMaxWidth()
             )
         }

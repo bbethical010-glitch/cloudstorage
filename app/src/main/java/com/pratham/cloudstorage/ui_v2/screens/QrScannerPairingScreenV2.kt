@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -8,8 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -71,7 +70,7 @@ fun QrScannerPairingScreenV2(
             ) {
                 IconButton(onClick = onClose) {
                     Icon(
-                        imageVector = Icons.Filled.Close,
+                        imageVector = Lucide.X,
                         contentDescription = "Close",
                         tint = GraphiteTheme.colors.text
                     )
@@ -140,7 +139,7 @@ fun QrScannerPairingScreenV2(
 
                     // Center Reticle
                     Icon(
-                        imageVector = Icons.Filled.QrCodeScanner,
+                        imageVector = Lucide.ScanQrCode,
                         contentDescription = null,
                         tint = GraphiteTheme.colors.text3,
                         modifier = Modifier
@@ -156,7 +155,7 @@ fun QrScannerPairingScreenV2(
                     onClick = onScanQr,
                     backgroundColor = GraphiteTheme.colors.primary,
                     textColor = GraphiteTheme.colors.onPrimary,
-                    icon = Icons.Filled.PhotoCamera
+                    icon = Lucide.Camera
                 )
             }
         }
@@ -220,7 +219,7 @@ fun QrScannerPairingScreenV2(
                     backgroundColor = GraphiteTheme.colors.surface,
                 borderColor = GraphiteTheme.colors.controlBorder,
                     textColor = GraphiteTheme.colors.text,
-                    icon = Icons.Filled.ArrowForward,
+                    icon = Lucide.ArrowRight,
                     enabled = com.pratham.cloudstorage.nodeIdFromUserInput(manualCode) != null
                 )
             }

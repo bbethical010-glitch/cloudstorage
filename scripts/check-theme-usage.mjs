@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const dir = join(root, 'ui/src/app-v2');
+const extraFiles = [join(root, 'ui/index.html')];
 const OLD = ['primary', 'on-primary', 'primary-container', 'on-primary-container', 'primary-fixed', 'primary-fixed-dim',
   'secondary', 'on-secondary', 'secondary-container', 'on-secondary-container', 'secondary-fixed', 'on-secondary-fixed',
   'tertiary', 'on-tertiary', 'tertiary-container', 'on-tertiary-container', 'background', 'on-background', 'surface',
@@ -19,6 +20,8 @@ const rules = [
   { name: 'raw hex colour', re: /#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3}(?:[0-9a-fA-F]{2})?)?\b(?![\w-])/g },
   { name: 'hard offset shadow', re: /shadow-\[\d+px_\d+px_0/g },
   { name: 'Space Grotesk', re: /Space Grotesk/g },
+  { name: 'Material Symbols icon (use AppIcon)', re: /material-symbols/g },
+  { name: 'third-party font host', re: /fonts\.(?:googleapis|gstatic)\.com/g },
 ];
 const files = [];
 (function walk(d) {
@@ -28,6 +31,7 @@ const files = [];
     else if (/\.(tsx?|css)$/.test(n) && !n.startsWith('graphite-tokens')) files.push(p);
   }
 })(dir);
+files.push(...extraFiles);
 const hits = [];
 for (const f of files) {
   readFileSync(f, 'utf8').split('\n').forEach((line, i) => {

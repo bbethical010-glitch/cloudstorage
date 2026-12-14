@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,8 +9,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -112,7 +111,7 @@ fun RemoteScreenV2(
                     backgroundColor = GraphiteTheme.colors.surface,
                 borderColor = GraphiteTheme.colors.controlBorder,
                     textColor = GraphiteTheme.colors.text,
-                    icon = Icons.Filled.QrCodeScanner,
+                    icon = Lucide.ScanQrCode,
                     modifier = Modifier.weight(1f)
                 )
 
@@ -121,7 +120,7 @@ fun RemoteScreenV2(
                     onClick = { showMyQrModal = true },
                     backgroundColor = GraphiteTheme.colors.surface,
                     textColor = GraphiteTheme.colors.text,
-                    icon = Icons.Filled.QrCode,
+                    icon = Lucide.QrCode,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -164,7 +163,7 @@ fun RemoteScreenV2(
                             trailingIcon = {
                                 IconButton(onClick = onScanQr) {
                                     Icon(
-                                        imageVector = Icons.Filled.QrCodeScanner,
+                                        imageVector = Lucide.ScanQrCode,
                                         contentDescription = "Scan QR",
                                         tint = GraphiteTheme.colors.text
                                     )
@@ -260,7 +259,7 @@ fun RemoteScreenV2(
                 )
                 IconButton(onClick = onRefreshFiles) {
                     Icon(
-                        imageVector = Icons.Filled.Refresh,
+                        imageVector = Lucide.RefreshCw,
                         contentDescription = "Refresh",
                         tint = GraphiteTheme.colors.text
                     )
@@ -306,7 +305,7 @@ fun RemoteScreenV2(
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(
-                                        imageVector = if (file.isDirectory) Icons.Filled.Folder else Icons.Filled.InsertDriveFile,
+                                        imageVector = if (file.isDirectory) Lucide.Folder else Lucide.File,
                                         contentDescription = null,
                                         tint = if (file.isDirectory) GraphiteTheme.colors.ftFolder else GraphiteTheme.colors.text2
                                     )

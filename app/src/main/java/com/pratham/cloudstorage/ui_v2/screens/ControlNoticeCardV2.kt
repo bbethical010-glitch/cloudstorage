@@ -1,16 +1,12 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.PauseCircle
-import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,21 +32,21 @@ internal data class ControlNotice(val icon: ImageVector, val title: String, val 
 
 internal fun controlNoticeFor(state: ControlState, versionCode: Long, versionName: String, now: Long): ControlNotice? = when {
     state.blocked -> ControlNotice(
-        Icons.Filled.Block,
+        Lucide.Ban,
         "BLOCKED BY THE OPERATOR",
         "The service operator has blocked this device from the shared relay. Files stay on this phone. Contact support if you think this is a mistake."
     )
     !ControlPolicy.remoteAccessAllowed(state, now) -> ControlNotice(
-        Icons.Filled.PauseCircle,
+        Lucide.CirclePause,
         "REMOTE ACCESS PAUSED",
         "The operator has paused remote access for all phones, usually during an incident. Your files are safe and still work on your local network. It resumes automatically."
     )
     ControlPolicy.updateRequired(state, versionCode) -> ControlNotice(
-        Icons.Filled.SystemUpdate,
+        Lucide.CircleArrowUp,
         "UPDATE REQUIRED",
         "This version ($versionName) is older than the oldest version the operator supports. Install the latest version to keep remote access working."
     )
-    state.maintenanceBanner.isNotBlank() -> ControlNotice(Icons.Filled.Campaign, "NOTICE", state.maintenanceBanner)
+    state.maintenanceBanner.isNotBlank() -> ControlNotice(Lucide.Megaphone, "NOTICE", state.maintenanceBanner)
     else -> null
 }
 

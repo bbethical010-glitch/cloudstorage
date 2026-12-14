@@ -4,6 +4,20 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-14T17:20+0530 — Redesign G1 (Graphite components + Lucide icons) implemented and gated; committed on `redesign/graphite-signal` (not pushed).**
+  - Icons: one map (`design/icons/icon-map.json`) and `scripts/lucide-icons.mjs` generate the Android ImageVectors and the typed web `AppIcon`. Material icons, Material Symbols and Google Fonts are removed; guards block their return.
+  - Components:
+    - Android: `ui_v2/components/graphite/`.
+    - Web: `ui/src/app-v2/components/ui/` (buttons, inputs, status, progress, P5 error cards, dialogs, menus, toasts, sheets, coach marks, nav).
+  - Token `neutral` (light) changed to #5C6465 after component tests measured 4.34:1.
+  - **Evidence:**
+    - `check:ui` pass.
+    - `check:gradle` pass: app 387/387 (adds `GraphiteComponentsTest` 5), relay 82/82.
+    - New `graphite-components.spec.ts` 10/10.
+    - Artifact checks pass apart from browser JUnit.
+    - Browser full run (machine slowed, 1.8 h): 256 passed, 40 failed. The 9 tests newly failing since G0 all pass in isolation. `ui-repair-console.spec.ts` alone: 13/30 failing on G1, against 17/30 on G0 and on untouched HEAD 19de0c61. This is the same pre-existing 4 s `uiTimeout` flakiness and remains a separate fix.
+  - **Next:** G2 (Weather element), or the browser-timing fix first, as the owner chooses.
+
 - **2026-12-14T14:40+0530 — Redesign G0 (Graphite Signal tokens and themes) implemented and gated; committed on `redesign/graphite-signal` and pushed with owner authorization.**
   - Single token source `design/tokens/graphite-signal.json`. `scripts/design-tokens.mjs` generates the Kotlin tokens, contrast-test pairs, CSS variables and Android window colours. `scripts/check-theme-usage.mjs` guards the web console. Both run in `check:ui`.
   - Android: light and dark Graphite themes with a saved System/Light/Dark choice (Settings → Appearance). Every `ui_v2` screen moved to theme roles: no hard shadows, 1 dp borders, nothing under 12 sp. `ColorV2.kt` removed.

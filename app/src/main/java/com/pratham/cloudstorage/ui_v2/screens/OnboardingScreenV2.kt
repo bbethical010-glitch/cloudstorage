@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import android.net.Uri
@@ -13,8 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -173,9 +172,9 @@ fun OnboardingScreenV2(
                             ) {
                                 Icon(
                                     imageVector = when (currentStep) {
-                                        0 -> Icons.Filled.FolderOpen
-                                        1 -> Icons.Filled.LocalFireDepartment
-                                        else -> Icons.Filled.VpnKey
+                                        0 -> Lucide.FolderOpen
+                                        1 -> Lucide.Flame
+                                        else -> Lucide.KeyRound
                                     },
                                     contentDescription = null,
                                     tint = GraphiteTheme.colors.primaryText,
@@ -287,7 +286,7 @@ fun OnboardingScreenV2(
                             }
 
                             Icon(
-                                imageVector = if (folderUri != null) Icons.Filled.CheckCircle else Icons.Filled.ArrowForward,
+                                imageVector = if (folderUri != null) Lucide.CircleCheck else Lucide.ArrowRight,
                                 contentDescription = null,
                                 tint = if (folderUri != null) GraphiteTheme.colors.success else GraphiteTheme.colors.text
                             )
@@ -348,7 +347,7 @@ fun OnboardingScreenV2(
                                 trailingIcon = {
                                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                         Icon(
-                                            imageVector = if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                            imageVector = if (passwordVisible) Lucide.EyeOff else Lucide.Eye,
                                             contentDescription = null
                                         )
                                     }
@@ -508,7 +507,7 @@ fun OnboardingScreenV2(
                         }
                     }
                 },
-                icon = Icons.Filled.ArrowForward
+                icon = Lucide.ArrowRight
             )
 
             Spacer(modifier = Modifier.height(8.dp))

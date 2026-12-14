@@ -102,6 +102,12 @@ const xml = (t) => ['<?xml version="1.0" encoding="utf-8"?>', `<!-- ${HEADER} --
 
 const files = { [OUT.kotlin]: kotlin, [OUT.kotlinTest]: kotlinTest, [OUT.css]: css, [OUT.xmlLight]: xml('light'), [OUT.xmlDark]: xml('dark') };
 const check = process.argv.includes('--check');
+// The browser-chrome colours in ui/index.html must equal the bg tokens.
+const html = readFileSync(join(root, 'ui/index.html'), 'utf8');
+for (const t of themes) {
+  const want = `<meta name="theme-color" content="${tokens.color[t].bg}" media="(prefers-color-scheme: ${t})" />`;
+  if (!html.includes(want)) problems.push(`ui/index.html theme-color for ${t} must be ${tokens.color[t].bg}`);
+}
 for (const [rel, content] of Object.entries(files)) {
   const abs = join(root, rel);
   if (check) {

@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
@@ -13,8 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -101,7 +100,7 @@ fun FilesScreenV2(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.ArrowBack,
+                            imageVector = Lucide.ArrowLeft,
                             contentDescription = "Back",
                             tint = GraphiteTheme.colors.text
                         )
@@ -137,7 +136,7 @@ fun FilesScreenV2(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.CreateNewFolder,
+                        imageVector = Lucide.FolderPlus,
                         contentDescription = "New Folder",
                         tint = GraphiteTheme.colors.text,
                         modifier = Modifier.size(20.dp)
@@ -154,7 +153,7 @@ fun FilesScreenV2(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.UploadFile,
+                        imageVector = Lucide.FileUp,
                         contentDescription = "Upload",
                         tint = GraphiteTheme.colors.text,
                         modifier = Modifier.size(20.dp)
@@ -171,7 +170,7 @@ fun FilesScreenV2(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Refresh,
+                        imageVector = Lucide.RefreshCw,
                         contentDescription = "Refresh",
                         tint = GraphiteTheme.colors.text,
                         modifier = Modifier.size(20.dp)
@@ -187,7 +186,7 @@ fun FilesScreenV2(
             placeholder = { Text("Search files in this directory...", style = EnablitTypographyV2.bodySmall) },
             leadingIcon = {
                 Icon(
-                    imageVector = Icons.Filled.Search,
+                    imageVector = Lucide.Search,
                     contentDescription = null,
                     tint = GraphiteTheme.colors.text
                 )
@@ -214,7 +213,7 @@ fun FilesScreenV2(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.FolderOff,
+                        imageVector = Lucide.FolderX,
                         contentDescription = null,
                         tint = GraphiteTheme.colors.error,
                         modifier = Modifier.size(48.dp)
@@ -254,7 +253,7 @@ fun FilesScreenV2(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.ErrorOutline,
+                        imageVector = Lucide.CircleAlert,
                         contentDescription = "File listing error",
                         tint = GraphiteTheme.colors.error,
                         modifier = Modifier.size(44.dp)
@@ -276,7 +275,7 @@ fun FilesScreenV2(
                         onClick = onRefresh,
                         backgroundColor = GraphiteTheme.colors.primary,
                         textColor = GraphiteTheme.colors.onPrimary,
-                        icon = Icons.Filled.Refresh
+                        icon = Lucide.RefreshCw
                     )
                 }
             }
@@ -311,7 +310,7 @@ fun FilesScreenV2(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.FolderOpen,
+                            imageVector = Lucide.FolderOpen,
                             contentDescription = null,
                             tint = GraphiteTheme.colors.text2,
                             modifier = Modifier.size(40.dp)
@@ -396,7 +395,7 @@ fun FilesScreenV2(
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     IconButton(onClick = { renameTarget = doc }) {
                                         Icon(
-                                            imageVector = Icons.Filled.Edit,
+                                            imageVector = Lucide.Pencil,
                                             contentDescription = "Rename",
                                             tint = GraphiteTheme.colors.text2,
                                             modifier = Modifier.size(18.dp)
@@ -404,7 +403,7 @@ fun FilesScreenV2(
                                     }
                                     IconButton(onClick = { deleteTarget = doc }) {
                                         Icon(
-                                            imageVector = Icons.Filled.Delete,
+                                            imageVector = Lucide.Trash2,
                                             contentDescription = "Delete",
                                             tint = GraphiteTheme.colors.error,
                                             modifier = Modifier.size(18.dp)
@@ -552,15 +551,15 @@ fun FilesScreenV2(
 }
 
 private fun getFileIcon(doc: NativeDocument): ImageVector {
-    if (doc.directory) return Icons.Filled.Folder
+    if (doc.directory) return Lucide.Folder
     val mime = doc.mimeType.lowercase()
     val name = doc.name.lowercase()
     return when {
-        mime.startsWith("image/") || name.endsWith(".jpg") || name.endsWith(".png") || name.endsWith(".raw") -> Icons.Filled.Image
-        mime.startsWith("video/") || name.endsWith(".mp4") || name.endsWith(".mov") -> Icons.Filled.VideoFile
-        mime.startsWith("audio/") || name.endsWith(".mp3") || name.endsWith(".wav") -> Icons.Filled.Audiotrack
-        mime.contains("pdf") || name.endsWith(".pdf") -> Icons.Filled.PictureAsPdf
-        mime.contains("zip") || mime.contains("tar") || name.endsWith(".zip") -> Icons.Filled.Archive
-        else -> Icons.Filled.Description
+        mime.startsWith("image/") || name.endsWith(".jpg") || name.endsWith(".png") || name.endsWith(".raw") -> Lucide.Image
+        mime.startsWith("video/") || name.endsWith(".mp4") || name.endsWith(".mov") -> Lucide.FileVideo
+        mime.startsWith("audio/") || name.endsWith(".mp3") || name.endsWith(".wav") -> Lucide.Music
+        mime.contains("pdf") || name.endsWith(".pdf") -> Lucide.FileText
+        mime.contains("zip") || mime.contains("tar") || name.endsWith(".zip") -> Lucide.FileArchive
+        else -> Lucide.FileText
     }
 }

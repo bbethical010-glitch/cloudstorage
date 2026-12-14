@@ -37,7 +37,7 @@
       "on-error": "#FFFFFF",
       "info": "#315F9E",
       "info-bg": "#E8F0FA",
-      "neutral": "#656D6E",
+      "neutral": "#5C6465",
       "ft-pdf": "#C9362B",
       "ft-image": "#315F9E",
       "ft-video": "#7552A3",
@@ -97,47 +97,251 @@
     }
   },
   "contrast": [
-    { "name": "Body text on background", "fg": "text", "bg": "bg", "min": 4.5 },
-    { "name": "Body text on surface", "fg": "text", "bg": "surface", "min": 4.5 },
-    { "name": "Body text on surface 2", "fg": "text", "bg": "surface-2", "min": 4.5 },
-    { "name": "Secondary text on surface", "fg": "text-2", "bg": "surface", "min": 4.5 },
-    { "name": "Secondary text on background", "fg": "text-2", "bg": "bg", "min": 4.5 },
-    { "name": "Secondary text on surface 2", "fg": "text-2", "bg": "surface-2", "min": 4.5 },
-    { "name": "Hint text on surface", "fg": "text-3", "bg": "surface", "min": 4.5 },
-    { "name": "Hint text on background", "fg": "text-3", "bg": "bg", "min": 4.5 },
-    { "name": "Primary button label", "fg": "on-primary", "bg": "primary", "min": 4.5 },
-    { "name": "Primary button label, hover", "fg": "on-primary", "bg": "primary-hover", "min": 4.5 },
-    { "name": "Primary button label, pressed", "fg": "on-primary", "bg": "primary-pressed", "min": 4.5 },
-    { "name": "Active nav text", "fg": "primary-text", "bg": "primary-subtle", "min": 4.5 },
-    { "name": "Red text on surface", "fg": "primary-text", "bg": "surface", "min": 4.5 },
-    { "name": "Mustard button label", "fg": "on-secondary", "bg": "secondary", "min": 4.5 },
-    { "name": "Success text on its background", "fg": "success", "bg": "success-bg", "min": 4.5 },
-    { "name": "Warning text on its background", "fg": "warning", "bg": "warning-bg", "min": 4.5 },
-    { "name": "Error text on its background", "fg": "error", "bg": "error-bg", "min": 4.5 },
-    { "name": "Error text on surface", "fg": "error", "bg": "surface", "min": 4.5 },
-    { "name": "Info text on its background", "fg": "info", "bg": "info-bg", "min": 4.5 },
-    { "name": "Neutral status on surface", "fg": "neutral", "bg": "surface", "min": 4.5 },
-    { "name": "Destructive button label", "fg": "on-error", "bg": "error-fill", "min": 4.5 },
-    { "name": "Input and control edge", "fg": "control-border", "bg": "surface", "min": 3 },
-    { "name": "Focus ring on background", "fg": "focus", "bg": "bg", "min": 3 },
-    { "name": "Upload bar on track", "fg": "primary", "bg": "surface-3", "min": 3 },
-    { "name": "Download bar on track", "fg": "info", "bg": "surface-3", "min": 3 },
-    { "name": "Success bar on track", "fg": "success", "bg": "surface-3", "min": 3 },
-    { "name": "Folder outline on surface", "fg": "folder-ink", "bg": "surface", "min": 3 },
-    { "name": "Primary fill on surface", "fg": "primary", "bg": "surface", "min": 3 }
+    {
+      "name": "Body text on background",
+      "fg": "text",
+      "bg": "bg",
+      "min": 4.5
+    },
+    {
+      "name": "Body text on surface",
+      "fg": "text",
+      "bg": "surface",
+      "min": 4.5
+    },
+    {
+      "name": "Body text on surface 2",
+      "fg": "text",
+      "bg": "surface-2",
+      "min": 4.5
+    },
+    {
+      "name": "Secondary text on surface",
+      "fg": "text-2",
+      "bg": "surface",
+      "min": 4.5
+    },
+    {
+      "name": "Secondary text on background",
+      "fg": "text-2",
+      "bg": "bg",
+      "min": 4.5
+    },
+    {
+      "name": "Secondary text on surface 2",
+      "fg": "text-2",
+      "bg": "surface-2",
+      "min": 4.5
+    },
+    {
+      "name": "Hint text on surface",
+      "fg": "text-3",
+      "bg": "surface",
+      "min": 4.5
+    },
+    {
+      "name": "Hint text on background",
+      "fg": "text-3",
+      "bg": "bg",
+      "min": 4.5
+    },
+    {
+      "name": "Primary button label",
+      "fg": "on-primary",
+      "bg": "primary",
+      "min": 4.5
+    },
+    {
+      "name": "Primary button label, hover",
+      "fg": "on-primary",
+      "bg": "primary-hover",
+      "min": 4.5
+    },
+    {
+      "name": "Primary button label, pressed",
+      "fg": "on-primary",
+      "bg": "primary-pressed",
+      "min": 4.5
+    },
+    {
+      "name": "Active nav text",
+      "fg": "primary-text",
+      "bg": "primary-subtle",
+      "min": 4.5
+    },
+    {
+      "name": "Red text on surface",
+      "fg": "primary-text",
+      "bg": "surface",
+      "min": 4.5
+    },
+    {
+      "name": "Mustard button label",
+      "fg": "on-secondary",
+      "bg": "secondary",
+      "min": 4.5
+    },
+    {
+      "name": "Success text on its background",
+      "fg": "success",
+      "bg": "success-bg",
+      "min": 4.5
+    },
+    {
+      "name": "Warning text on its background",
+      "fg": "warning",
+      "bg": "warning-bg",
+      "min": 4.5
+    },
+    {
+      "name": "Error text on its background",
+      "fg": "error",
+      "bg": "error-bg",
+      "min": 4.5
+    },
+    {
+      "name": "Error text on surface",
+      "fg": "error",
+      "bg": "surface",
+      "min": 4.5
+    },
+    {
+      "name": "Info text on its background",
+      "fg": "info",
+      "bg": "info-bg",
+      "min": 4.5
+    },
+    {
+      "name": "Neutral status on surface",
+      "fg": "neutral",
+      "bg": "surface",
+      "min": 4.5
+    },
+    {
+      "name": "Neutral status on surface 2",
+      "fg": "neutral",
+      "bg": "surface-2",
+      "min": 4.5
+    },
+    {
+      "name": "Destructive button label",
+      "fg": "on-error",
+      "bg": "error-fill",
+      "min": 4.5
+    },
+    {
+      "name": "Input and control edge",
+      "fg": "control-border",
+      "bg": "surface",
+      "min": 3
+    },
+    {
+      "name": "Focus ring on background",
+      "fg": "focus",
+      "bg": "bg",
+      "min": 3
+    },
+    {
+      "name": "Upload bar on track",
+      "fg": "primary",
+      "bg": "surface-3",
+      "min": 3
+    },
+    {
+      "name": "Download bar on track",
+      "fg": "info",
+      "bg": "surface-3",
+      "min": 3
+    },
+    {
+      "name": "Success bar on track",
+      "fg": "success",
+      "bg": "surface-3",
+      "min": 3
+    },
+    {
+      "name": "Folder outline on surface",
+      "fg": "folder-ink",
+      "bg": "surface",
+      "min": 3
+    },
+    {
+      "name": "Primary fill on surface",
+      "fg": "primary",
+      "bg": "surface",
+      "min": 3
+    }
   ],
-  "radius": { "button": 4, "input": 5, "card": 6, "dialog": 8, "sheet": 12 },
-  "space": { "1": 4, "2": 8, "3": 12, "4": 16, "5": 20, "6": 24, "8": 32, "10": 40, "12": 48, "16": 64 },
-  "stroke": { "hairline": 1, "emphasis": 2, "icon": 1.75 },
+  "radius": {
+    "button": 4,
+    "input": 5,
+    "card": 6,
+    "dialog": 8,
+    "sheet": 12
+  },
+  "space": {
+    "1": 4,
+    "2": 8,
+    "3": 12,
+    "4": 16,
+    "5": 20,
+    "6": 24,
+    "8": 32,
+    "10": 40,
+    "12": 48,
+    "16": 64
+  },
+  "stroke": {
+    "hairline": 1,
+    "emphasis": 2,
+    "icon": 1.75
+  },
   "type": {
-    "display": { "size": 32, "weight": 700, "line": 40 },
-    "page-heading": { "size": 26, "weight": 700, "line": 32 },
-    "section-heading": { "size": 20, "weight": 600, "line": 28 },
-    "card-heading": { "size": 16, "weight": 600, "line": 22 },
-    "body-large": { "size": 16, "weight": 400, "line": 24 },
-    "body": { "size": 14, "weight": 400, "line": 20 },
-    "label": { "size": 13, "weight": 500, "line": 18 },
-    "caption": { "size": 12, "weight": 400, "line": 16 },
-    "technical": { "size": 12, "weight": 500, "line": 16, "mono": true }
+    "display": {
+      "size": 32,
+      "weight": 700,
+      "line": 40
+    },
+    "page-heading": {
+      "size": 26,
+      "weight": 700,
+      "line": 32
+    },
+    "section-heading": {
+      "size": 20,
+      "weight": 600,
+      "line": 28
+    },
+    "card-heading": {
+      "size": 16,
+      "weight": 600,
+      "line": 22
+    },
+    "body-large": {
+      "size": 16,
+      "weight": 400,
+      "line": 24
+    },
+    "body": {
+      "size": 14,
+      "weight": 400,
+      "line": 20
+    },
+    "label": {
+      "size": 13,
+      "weight": 500,
+      "line": 18
+    },
+    "caption": {
+      "size": 12,
+      "weight": 400,
+      "line": 16
+    },
+    "technical": {
+      "size": 12,
+      "weight": 500,
+      "line": 16,
+      "mono": true
+    }
   }
 }
