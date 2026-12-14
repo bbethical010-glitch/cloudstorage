@@ -1,114 +1,96 @@
-import React from 'react';
+import React, { useId, useState } from 'react';
 import { AppIcon, type IconName } from '../../components/ui/AppIcon';
+import { Button } from '../../components/ui/controls';
+import { WEB_FIX_LABELS, WEB_PROBLEMS } from '../../lib/copy.generated';
 import type { RequestErrorKind } from '../../lib/requestState';
 
 interface ErrorStateV2Props {
   kind?: RequestErrorKind;
+  /** Overrides the approved title (rarely needed). */
   title?: string;
+  /** A plain sentence from the caller that replaces the approved "why" line. */
   message?: string;
+  /** Raw technical text (server codes, HTTP status). Folded under "Details for support". */
+  details?: string;
   onRetry?: () => void;
   /** Shown for errors the user can only acknowledge (for example a failed upload). */
   onDismiss?: () => void;
   compact?: boolean;
 }
 
-const errorCopy: Record<RequestErrorKind, { title: string; message: string; icon: IconName }> = {
-  'authentication-expired': {
-    title: 'Session expired',
-    message: 'Your host session is no longer valid. Sign in again before retrying this request.',
-    icon: 'clock-alert',
-  },
-  'phone-unavailable': {
-    title: 'Phone unavailable',
-    message: 'The Android host did not respond. Check the host connection, then try again.',
-    icon: 'smartphone',
-  },
-  'storage-disconnected': {
-    title: 'Storage unavailable',
-    message: 'The host storage is disconnected or no longer accessible. Reconnect it, then try again.',
-    icon: 'hard-drive',
-  },
-  'permission-denied': {
-    title: 'Access denied',
-    message: 'This session is not allowed to perform the request. Verify your role or sign in again.',
-    icon: 'ban',
-  },
-  'timed-out': {
-    title: 'Request timed out',
-    message: 'The host took too long to respond. No successful result was recorded.',
-    icon: 'timer-off',
-  },
-  'needs-review': {
-    title: 'Operation needs review',
-    message: 'The host did not confirm the final result. Inspect the destination before retrying.',
-    icon: 'message-square-warning',
-  },
-  unsupported: {
-    title: 'Operation unavailable',
-    message: 'This operation is not supported by the current host contract.',
-    icon: 'ban',
-  },
-  conflict: {
-    title: 'Already on the phone',
-    message: 'A file with this name already exists in that folder, or this exact upload already finished. Rename the file or check the folder before retrying.',
-    icon: 'copy',
-  },
-  'too-large': {
-    title: 'File too large',
-    message: 'The phone or relay does not accept a request this large.',
-    icon: 'file-warning',
-  },
-  busy: {
-    title: 'Phone is busy',
-    message: 'The phone or relay is handling other transfers. Wait a moment, then try again.',
-    icon: 'hourglass',
-  },
-  generic: {
-    title: 'Something went wrong',
-    message: 'An unexpected error occurred while communicating with your phone.',
-    icon: 'circle-alert',
-  },
+const icons: Record<RequestErrorKind, IconName> = {
+  'authentication-expired': 'clock-alert',
+  'phone-unavailable': 'smartphone',
+  'storage-disconnected': 'hard-drive',
+  'permission-denied': 'ban',
+  'timed-out': 'timer-off',
+  'needs-review': 'message-square-warning',
+  unsupported: 'ban',
+  conflict: 'copy',
+  'too-large': 'file-warning',
+  busy: 'hourglass',
+  generic: 'circle-alert',
 };
 
+/**
+ * A request that did not work, in the P5 shape (G4): approved title, one plain line of why, one real fix.
+ * The words come from design/copy/errors.json (copy.generated.ts), the same source as the Android app.
+ */
 export const ErrorStateV2: React.FC<ErrorStateV2Props> = ({
   kind = 'generic',
   title,
   message,
+  details,
   onRetry,
   onDismiss,
   compact = false,
 }) => {
-  const copy = errorCopy[kind];
+  const copy = WEB_PROBLEMS[kind];
+  const [open, setOpen] = useState(false);
+  const detailsId = useId();
+  const stop = copy.level === 'stop';
+  // The retry button only ever retries, so it always says so (a sign-in lives on the sign-in screen).
+  const retryLabel = WEB_FIX_LABELS.TRY_AGAIN;
   return (
-    <div role="alert" aria-live="assertive" data-request-error-kind={kind} className={`w-full ${compact ? 'py-6 px-4': 'py-16 px-6'} flex flex-col items-center justify-center text-center`}>
-      <div className={`${compact ? 'w-11 h-11 mb-3': 'w-16 h-16 mb-6'} bg-gs-error-bg border-2 border-gs-border flex items-center justify-center text-gs-error`}>
-        <AppIcon name={copy.icon} size={30} />
+    <div
+      role="alert"
+      aria-live="assertive"
+      data-request-error-kind={kind}
+      className={`w-full ${compact ? 'py-6 px-4' : 'py-14 px-6'} flex flex-col items-center justify-center text-center`}
+    >
+      <span
+        className={`${compact ? 'h-10 w-10 mb-3' : 'h-14 w-14 mb-5'} flex items-center justify-center rounded-full ${stop ? 'bg-gs-error-bg text-gs-error' : 'bg-gs-warning-bg text-gs-warning'}`}
+      >
+        <AppIcon name={icons[kind]} size={compact ? 20 : 26} />
+      </span>
+      <h3 className={`${compact ? 'text-base' : 'text-xl'} font-semibold text-gs-text mb-1.5`}>{title || copy.title}</h3>
+      <p className="text-sm text-gs-text-2 max-w-md mb-5 leading-relaxed">{message || copy.why}</p>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {onRetry && (
+          <Button variant={stop ? 'primary' : 'secondary'} onClick={onRetry} icon="refresh-cw">{retryLabel}</Button>
+        )}
+        {onDismiss && (
+          <Button variant="tertiary" onClick={onDismiss} icon="x">Dismiss</Button>
+        )}
       </div>
-      <h3 className={`${compact ? 'text-lg': 'text-2xl'} font-headline font-extrabold uppercase tracking-tight text-gs-text mb-2`}>
-        {title || copy.title}
-      </h3>
-      <p className="font-body text-sm text-gs-text-2 max-w-md mb-6 leading-relaxed">
-        {message || copy.message}
-      </p>
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="flex items-center gap-2 px-5 py-2.5 bg-gs-text text-gs-bg border-2 border-gs-border font-headline text-xs font-bold uppercase tracking-wider hover:bg-gs-primary hover:text-gs-on-primary transition-all"
-        >
-          <AppIcon name="refresh-cw" size={18} />
-          <span>Try again</span>
-        </button>
-      )}
-      {onDismiss && (
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="flex items-center gap-2 px-5 py-2.5 bg-gs-bg text-gs-text border-2 border-gs-border font-headline text-xs font-bold uppercase tracking-wider transition-all"
-        >
-          <AppIcon name="x" size={18} />
-          <span>Dismiss</span>
-        </button>
+      {details && details !== message && (
+        <div className="mt-4">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={detailsId}
+            onClick={() => setOpen((v) => !v)}
+            className="inline-flex min-h-9 items-center gap-1 text-[13px] font-medium text-gs-text-2 hover:text-gs-text"
+          >
+            <AppIcon name={open ? 'chevron-up' : 'chevron-down'} size={16} />
+            Details for support
+          </button>
+          {open && (
+            <pre id={detailsId} className="mt-1 max-w-md whitespace-pre-wrap break-all rounded-gs-input bg-gs-surface-2 p-3 text-left font-mono text-xs text-gs-text-2">
+              {details}
+            </pre>
+          )}
+        </div>
       )}
     </div>
   );

@@ -17,19 +17,97 @@
     "PICK_ANOTHER_NAME": "Pick another name"
   },
   "androidKinds": {
-    "NO_INTERNET": { "level": "nudge", "title": "You're offline", "why": "Your laptop can't reach this phone until it's back online. We'll reconnect by ourselves.", "fix": "OPEN_WIFI", "weather": "Offline" },
-    "RELAY_NOT_FOUND": { "level": "nudge", "title": "Can't find Enablit online", "why": "The address in advanced settings may be wrong, or the internet is patchy.", "fix": "CHECK_ADDRESS", "weather": "Waiting" },
-    "RELAY_SECURE_CONNECTION": { "level": "nudge", "title": "Couldn't make a safe connection", "why": "This usually means the phone's date or time is wrong.", "fix": "OPEN_DATE_TIME", "weather": "Needs" },
-    "RELAY_UNREACHABLE": { "level": "quiet", "title": "Enablit online is waking up", "why": "It naps when nobody's using it. This can take up to a minute. Your files are safe.", "fix": null, "weather": "Waiting" },
-    "RELAY_CONNECTION_DROPPED": { "level": "quiet", "title": "Lost the connection for a moment", "why": "Reconnecting now. If this keeps happening with the screen off, your phone may be pausing Enablit.", "fix": "KEEP_AWAKE", "weather": "Waiting" },
-    "RELAY_TIMEOUT": { "level": "quiet", "title": "The internet is slow right now", "why": "We'll keep trying. Nothing for you to do.", "fix": null, "weather": "Waiting" },
-    "RELAY_REJECTED": { "level": "nudge", "title": "Enablit online didn't let this phone in", "why": "Turning your cloud off and on again usually fixes it.", "fix": "RESTART_CLOUD", "weather": "Needs" },
-    "STORAGE_ACCESS_LOST": { "level": "stop", "title": "Can't find your folder", "why": "The USB drive may be unplugged, or Android took back access. Your files are still on it.", "fix": "CHOOSE_FOLDER", "weather": "NoFolder" },
-    "PERMISSION_DENIED": { "level": "nudge", "title": "Enablit needs your OK", "why": "Android asks before Enablit can do this.", "fix": "GIVE_PERMISSION", "weather": "Needs" },
-    "STORAGE_FULL": { "level": "nudge", "title": "Your phone is full", "why": "There's no room left for new files.", "fix": "SEE_SPACE", "weather": "Needs" },
-    "ALREADY_EXISTS": { "level": "inline", "title": "That name is taken", "why": "There's already something with that name here.", "fix": "PICK_ANOTHER_NAME", "weather": null },
-    "INVALID_INPUT": { "level": "inline", "title": "Check what you entered", "why": "Fix the highlighted field, then try again.", "fix": null, "weather": null },
-    "UNKNOWN": { "level": "nudge", "title": "That didn't work", "why": "Try again. If it keeps happening, copy the details for support.", "fix": "TRY_AGAIN", "weather": "Needs" }
+    "NO_INTERNET": {
+      "level": "nudge",
+      "title": "You're offline",
+      "why": "Your laptop can't reach this phone until it's back online. We'll reconnect by ourselves.",
+      "fix": "OPEN_WIFI",
+      "weather": "Offline"
+    },
+    "RELAY_NOT_FOUND": {
+      "level": "nudge",
+      "title": "Can't find Enablit online",
+      "why": "The address in advanced settings may be wrong, or the internet is patchy.",
+      "fix": "CHECK_ADDRESS",
+      "weather": "Waiting"
+    },
+    "RELAY_SECURE_CONNECTION": {
+      "level": "nudge",
+      "title": "Couldn't make a safe connection",
+      "why": "This usually means the phone's date or time is wrong.",
+      "fix": "OPEN_DATE_TIME",
+      "weather": "Needs"
+    },
+    "RELAY_UNREACHABLE": {
+      "level": "quiet",
+      "title": "Enablit online is waking up",
+      "why": "It naps when nobody's using it. This can take up to a minute. Your files are safe.",
+      "fix": null,
+      "weather": "Waiting"
+    },
+    "RELAY_CONNECTION_DROPPED": {
+      "level": "quiet",
+      "title": "Lost the connection for a moment",
+      "why": "Reconnecting now. If this keeps happening with the screen off, your phone may be pausing Enablit.",
+      "fix": "KEEP_AWAKE",
+      "weather": "Waiting"
+    },
+    "RELAY_TIMEOUT": {
+      "level": "quiet",
+      "title": "The internet is slow right now",
+      "why": "We'll keep trying. Nothing for you to do.",
+      "fix": null,
+      "weather": "Waiting"
+    },
+    "RELAY_REJECTED": {
+      "level": "nudge",
+      "title": "Enablit online didn't let this phone in",
+      "why": "Turning your cloud off and on again usually fixes it.",
+      "fix": "RESTART_CLOUD",
+      "weather": "Needs"
+    },
+    "STORAGE_ACCESS_LOST": {
+      "level": "stop",
+      "title": "Can't find your folder",
+      "why": "The USB drive may be unplugged, or Android took back access. Your files are still on it.",
+      "fix": "CHOOSE_FOLDER",
+      "weather": "NoFolder"
+    },
+    "PERMISSION_DENIED": {
+      "level": "nudge",
+      "title": "Enablit needs your OK",
+      "why": "Android asks before Enablit can do this.",
+      "fix": "GIVE_PERMISSION",
+      "weather": "Needs"
+    },
+    "STORAGE_FULL": {
+      "level": "nudge",
+      "title": "Your phone is full",
+      "why": "There's no room left for new files.",
+      "fix": "SEE_SPACE",
+      "weather": "Needs"
+    },
+    "ALREADY_EXISTS": {
+      "level": "inline",
+      "title": "That name is taken",
+      "why": "There's already something with that name here.",
+      "fix": "PICK_ANOTHER_NAME",
+      "weather": null
+    },
+    "INVALID_INPUT": {
+      "level": "inline",
+      "title": "Check what you entered",
+      "why": "Fix the highlighted field, then try again.",
+      "fix": null,
+      "weather": null
+    },
+    "UNKNOWN": {
+      "level": "nudge",
+      "title": "That didn't work",
+      "why": "Try again. If it keeps happening, copy the details for support.",
+      "fix": "TRY_AGAIN",
+      "weather": "Needs"
+    }
   },
   "operations": {
     "HOST_START": "Your cloud couldn't turn on",
@@ -45,13 +123,146 @@
     "INVITE": "Couldn't make the invite"
   },
   "notices": {
-    "BLOCKED": { "level": "stop", "title": "This phone can't use Enablit online", "why": "Your files stay on this phone. If you think this is a mistake, copy the details and tell us.", "fix": "COPY_DETAILS", "weather": "Needs" },
-    "REMOTE_PAUSED": { "level": "quiet", "title": "Enablit online is taking a short break", "why": "We're fixing something. Your files still work on your home Wi-Fi. It comes back by itself.", "fix": null, "weather": "Local" },
-    "UPDATE_REQUIRED": { "level": "stop", "title": "Time for a quick update", "why": "This version is too old to connect. Updating takes a minute.", "fix": null, "weather": "Needs" },
-    "MAINTENANCE": { "level": "quiet", "title": "A note from Enablit", "why": "", "fix": null, "weather": null },
-    "LOCAL_ONLY": { "level": "quiet", "title": "Only on your Wi-Fi", "why": "Your cloud is on but can't be reached from outside right now. It reconnects by itself.", "fix": null, "weather": "Local" },
-    "BATTERY": { "level": "nudge", "title": "Your phone may pause Enablit", "why": "Some phones stop apps when the screen is off. Set battery use to Unrestricted to keep your link working.", "fix": "OPEN_BATTERY", "weather": "On" },
-    "AUTO_LAUNCH": { "level": "nudge", "title": "Let Enablit start on its own", "why": "This phone stops apps from starting by themselves unless you allow it.", "fix": "SHOW_AUTOLAUNCH", "weather": "On" },
-    "NOTIFICATIONS": { "level": "nudge", "title": "You won't see when it's on", "why": "Android needs your OK to show the \"cloud is on\" notification.", "fix": "ALLOW_NOTIFICATIONS", "weather": "On" }
+    "BLOCKED": {
+      "level": "stop",
+      "title": "This phone can't use Enablit online",
+      "why": "Your files stay on this phone. If you think this is a mistake, copy the details and tell us.",
+      "fix": "COPY_DETAILS",
+      "weather": "Needs"
+    },
+    "REMOTE_PAUSED": {
+      "level": "quiet",
+      "title": "Enablit online is taking a short break",
+      "why": "We're fixing something. Your files still work on your home Wi-Fi. It comes back by itself.",
+      "fix": null,
+      "weather": "Local"
+    },
+    "UPDATE_REQUIRED": {
+      "level": "stop",
+      "title": "Time for a quick update",
+      "why": "This version is too old to connect. Updating takes a minute.",
+      "fix": null,
+      "weather": "Needs"
+    },
+    "MAINTENANCE": {
+      "level": "quiet",
+      "title": "A note from Enablit",
+      "why": "",
+      "fix": null,
+      "weather": null
+    },
+    "LOCAL_ONLY": {
+      "level": "quiet",
+      "title": "Only on your Wi-Fi",
+      "why": "Your cloud is on but can't be reached from outside right now. It reconnects by itself.",
+      "fix": null,
+      "weather": "Local"
+    },
+    "BATTERY": {
+      "level": "nudge",
+      "title": "Your phone may pause Enablit",
+      "why": "Some phones stop apps when the screen is off. Set battery use to Unrestricted to keep your link working.",
+      "fix": "OPEN_BATTERY",
+      "weather": "On"
+    },
+    "AUTO_LAUNCH": {
+      "level": "nudge",
+      "title": "Let Enablit start on its own",
+      "why": "This phone stops apps from starting by themselves unless you allow it.",
+      "fix": "SHOW_AUTOLAUNCH",
+      "weather": "On"
+    },
+    "NOTIFICATIONS": {
+      "level": "nudge",
+      "title": "You won't see when it's on",
+      "why": "Android needs your OK to show the \"cloud is on\" notification.",
+      "fix": "ALLOW_NOTIFICATIONS",
+      "weather": "On"
+    }
+  },
+  "webFixes": {
+    "TRY_AGAIN": "Try again",
+    "SIGN_IN_AGAIN": "Sign in again",
+    "PICK_ANOTHER_NAME": "Pick another name",
+    "COPY_DETAILS": "Copy details for support"
+  },
+  "webKinds": {
+    "authentication-expired": {
+      "level": "stop",
+      "title": "Please sign in again",
+      "why": "For your safety, sign-ins end after a while, or when the phone's password changes.",
+      "fix": "SIGN_IN_AGAIN",
+      "weather": null
+    },
+    "phone-unavailable": {
+      "level": "nudge",
+      "title": "Can't reach your phone",
+      "why": "Make sure its cloud is on and online. Your files are safe on it.",
+      "fix": "TRY_AGAIN",
+      "weather": "waiting"
+    },
+    "storage-disconnected": {
+      "level": "stop",
+      "title": "Your phone can't find its folder",
+      "why": "The USB drive may be unplugged, or Android took back access. Fix it on the phone, then try again.",
+      "fix": "TRY_AGAIN",
+      "weather": "nofolder"
+    },
+    "permission-denied": {
+      "level": "nudge",
+      "title": "You can't do that here",
+      "why": "Your role doesn't allow it. Ask the owner if you need more.",
+      "fix": null,
+      "weather": null
+    },
+    "timed-out": {
+      "level": "nudge",
+      "title": "That took too long",
+      "why": "Your phone may be busy or on a slow connection. Nothing was saved, so try again.",
+      "fix": "TRY_AGAIN",
+      "weather": "waiting"
+    },
+    "needs-review": {
+      "level": "nudge",
+      "title": "Not sure that finished",
+      "why": "Check the file on your phone before trying again, so nothing ends up twice.",
+      "fix": null,
+      "weather": "needs"
+    },
+    "unsupported": {
+      "level": "inline",
+      "title": "Not available here yet",
+      "why": "This can't be done from a browser yet.",
+      "fix": null,
+      "weather": null
+    },
+    "conflict": {
+      "level": "inline",
+      "title": "That name is taken",
+      "why": "Something with that name is already here.",
+      "fix": "PICK_ANOTHER_NAME",
+      "weather": null
+    },
+    "too-large": {
+      "level": "inline",
+      "title": "That file is too big",
+      "why": "Files this large can't be sent this way. Try a smaller one.",
+      "fix": null,
+      "weather": null
+    },
+    "busy": {
+      "level": "nudge",
+      "title": "Enablit is busy",
+      "why": "A lot is moving right now. Try again in a minute.",
+      "fix": "TRY_AGAIN",
+      "weather": null
+    },
+    "generic": {
+      "level": "nudge",
+      "title": "That didn't work",
+      "why": "Try again. If it keeps happening, copy the details for support.",
+      "fix": "TRY_AGAIN",
+      "weather": null
+    }
   }
 }

@@ -40,11 +40,11 @@ function failureMessage(error: unknown, fallback: string): string {
 
 /** Map a production request failure to a user-actionable state without inventing success. */
 export function classifyRequestFailure(error: unknown, context: FailureContext = {}): ClassifiedRequestFailure {
-  const message = failureMessage(error, 'The host could not complete this request. Try again.');
+  const message = failureMessage(error, "Your phone couldn't finish this. Try again.");
   const lower = message.toLowerCase();
   const online = context.online ?? (typeof navigator === 'undefined' ? true : navigator.onLine);
 
-  // Exact host/relay codes first (see app/lib/upload/uploadErrors.ts): they are more precise than wording.
+  // Exact phone/relay codes first (see app/lib/upload/uploadErrors.ts): they are more precise than wording.
   if (/\bUPLOAD_CONFLICT\b/.test(message) || /http\s*409\b/i.test(message)) {
     return { status: 'error', kind: 'conflict', message };
   }
@@ -80,11 +80,11 @@ export function classifyRequestFailure(error: unknown, context: FailureContext =
     return { status: 'error', kind: 'needs-review', message };
   }
   if (!online) {
-    return { status: 'offline', kind: 'phone-unavailable', message: 'Your browser is offline. Reconnect, then try again.' };
+    return { status: 'offline', kind: 'phone-unavailable', message: 'This computer is offline. Reconnect to the internet, then try again.' };
   }
   if (context.connectionStatus === 'offline' || context.connectionStatus === 'failed' ||
       lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('network error')) {
-    return { status: 'disconnected', kind: 'phone-unavailable', message: 'The phone is unavailable. Check the host connection, then try again.' };
+    return { status: 'disconnected', kind: 'phone-unavailable', message: "Can't reach your phone. Make sure its cloud is on and online, then try again." };
   }
   return { status: 'error', kind: 'generic', message };
 }

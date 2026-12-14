@@ -35,7 +35,7 @@ test.describe('Phase 4 — truthful V2 request states', () => {
     await seedConsoleSession(page);
     await page.goto(UI_REPAIR_CONSOLE);
 
-    await expect(page.getByRole('heading', { name: 'Request timed out', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'That took too long', exact: true })).toBeVisible();
     await expect(page.getByRole('alert')).toHaveAttribute('data-request-error-kind', 'timed-out');
     await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
     await expect(page.getByText(UI_REPAIR_FILE, { exact: true })).toHaveCount(0);
