@@ -49,12 +49,13 @@ class NodeShareRoutesTest {
             }
         }
     }
+    private val created = mutableListOf<String>()
     private fun ApplicationTestBuilder.setup(prefs: MemoryPreferences, shares: PublicShareAccess, storage: Storage) {
         application {
             install(ContentNegotiation) { gson() }; install(DoubleReceive)
             routing {
                 nodeAuthorization(prefs)
-                route("/api") { nodeShareRoutes(prefs, shares, storage) { _, token -> "http://localhost/#/share/$token?nodeId=test-node" } }
+                route("/api") { nodeShareRoutes(prefs, shares, storage, onShareCreated = { created += it }) { _, token -> "http://localhost/#/share/$token?nodeId=test-node" } }
             }
         }
     }
@@ -167,5 +168,14 @@ class NodeShareRoutesTest {
         assertEquals(HttpStatusCode.Forbidden,client.delete("/api/shares/$token") { bearerAuth(other) }.status)
         assertTrue(client.get("/api/shares") { bearerAuth(owner) }.bodyAsText().contains(token))
         assertEquals(HttpStatusCode.OK,client.delete("/api/shares/$token") { bearerAuth(manager) }.status)
+    }
+
+    @Test fun `share-created hook fires only after a share really exists`() = testApplication {
+        val (prefs, owner) = owner(); val storage = Storage(); val shares = PublicShareAccess({ NodeSecurity.ownerGeneration(prefs) }); setup(prefs, shares, storage)
+        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/shares") { setBody("""{"path":"Common"}""") }.status)
+        assertEquals(HttpStatusCode.NotFound, client.post("/api/shares") { bearerAuth(owner); setBody("""{"path":"Missing"}""") }.status)
+        assertTrue(created.isEmpty())
+        assertEquals(HttpStatusCode.OK, client.post("/api/shares") { bearerAuth(owner); setBody("""{"path":"Common"}""") }.status)
+        assertEquals(listOf("Common"), created)
     }
 }

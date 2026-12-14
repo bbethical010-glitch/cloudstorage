@@ -967,7 +967,9 @@ class ServerService : Service() {
                         nodeOfflineRoutes(authorizationPrefs, SafOfflineStorage(this@ServerService, rootUri),
                             nodeId = { NodeIdentity.getOrCreate(this@ServerService).nodeId },
                             rootAvailable = ::selectedRootAvailable, fileMutex = fileOpMutex)
-                        nodeShareRoutes(authorizationPrefs, shareAuthority, SafShareStorage(this@ServerService, rootUri)) { request, token ->
+                        nodeShareRoutes(authorizationPrefs, shareAuthority, SafShareStorage(this@ServerService, rootUri),
+                            onShareCreated = { path -> AuditLogger.emit(AuditEvent(actor = "browser", action = AuditAction.SHARE_CREATED, path = path, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS)) }
+                        ) { request, token ->
                             val configured = getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE).getString("relay_base_url", BuildConfig.RELAY_BASE_URL).orEmpty()
                             val origin = trustedShareOrigin(request.request.headers["Origin"], configured)
                             "$origin/#/share/$token?nodeId=${NodeIdentity.getOrCreate(this@ServerService).nodeId}&v=${NodeUrlBuilder.CONTRACT_VERSION}"
@@ -976,7 +978,14 @@ class ServerService : Service() {
                         nodeAuthRoutes(
                             getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE),
                             attemptAllowed = ::isAuthAttemptAllowed,
-                            activity = { action, role, actor -> emitActivity(action, role, actor, authorizationPaths = emptyList()) }
+                            activity = { action, role, actor ->
+                                emitActivity(action, role, actor, authorizationPaths = emptyList())
+                                // G3: real signals for the setup's last step and the tour (owner-approved, emit only).
+                                when (action) {
+                                    "login", "invite_redeemed" -> AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.LOGIN_SUCCESS, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
+                                    "invite_created" -> AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.SHARE_CREATED, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
+                                }
+                            }
                         )
 
                         get("/media/token") {

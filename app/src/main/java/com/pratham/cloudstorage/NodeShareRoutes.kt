@@ -37,6 +37,8 @@ fun Route.nodeShareRoutes(
     prefs: SharedPreferences,
     shares: PublicShareAccess,
     storage: ShareStorage,
+    /** Called after a share link is really created (G3: audit event for the "share something" mission). */
+    onShareCreated: (path: String) -> Unit = {},
     shareUrl: (ApplicationCall, String) -> String
 ) {
     fun ApplicationCall.principal(): PublicShareAccess.Principal? =
@@ -145,7 +147,10 @@ fun Route.nodeShareRoutes(
                 }
             } ?: return@action call.respond(HttpStatusCode.Unauthorized)
             when (result) {
-                is PublicShareAccess.Result.Allowed -> call.respond(payload(result.value) + ("shareUrl" to shareUrl(call, result.value.token)))
+                is PublicShareAccess.Result.Allowed -> {
+                    call.respond(payload(result.value) + ("shareUrl" to shareUrl(call, result.value.token)))
+                    onShareCreated(path.relative)
+                }
                 is PublicShareAccess.Result.Denied -> call.denied(result)
             }
         }

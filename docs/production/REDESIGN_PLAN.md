@@ -216,6 +216,16 @@ fixed separately, under its own name.
 | G5 | Icon and polish | Notification icon from the element; launcher icon (owner decides: today's or from the element); splash; motion pass | Owner sign-off |
 | G6 | Verification | Full gate; contrast audit; TalkBack and 200% font pass (device, deferred if no phone) | Evidence recorded in PROGRESS |
 
+**G3 decisions (owner, 2026-12-14):**
+- Add `LOGIN_SUCCESS` (after a successful browser sign-in) and `SHARE_CREATED` (after a share link is created) audit
+  emits. They are additive only; auth and share logic are unchanged. Tour missions 2 and 4 and setup step 6
+  complete on these real events.
+- Users who finished the old tour (`tutorial_completed_v3`) get a one-time, dismissible "Learn by doing" card on
+  Home. More → Show me around replays the tour.
+- No support channel or store listing exists yet. "Send a report" and "Contact support" become "Copy details for
+  support"; "Update now" is left out until there is a store listing.
+- G3 is committed in parts (G3a–G3g), each after `check:ui` and `check:gradle`, with the full gate before push.
+
 **New dependencies (need owner approval before install):**
 - `ui/` (npm): `lucide-react`, `@fontsource/inter`, `@fontsource/ibm-plex-mono`.
 - Dev only: `lucide-static`, the SVG source for Android vector drawables.
