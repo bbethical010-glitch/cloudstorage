@@ -44,7 +44,7 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
       if (active.current) onClose();
     } catch (failure) {
       if (active.current) setError(failure instanceof Error && failure.message.trim()
-        ? failure.message : 'Could not complete deletion. Review the file list before retrying.');
+        ? failure.message : "Couldn't delete everything. Check the list before trying again.");
     } finally {
       inFlight.current = false;
       if (active.current) setIsDeleting(false);
@@ -53,18 +53,18 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gs-text/40 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-warning`} aria-busy={isDeleting} className="relative w-full max-w-lg bg-gs-surface border-2 border-gs-border flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-warning`} aria-busy={isDeleting} className="relative w-full max-w-lg bg-gs-surface border border-gs-border flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Modal Header */}
-        <div className="bg-gs-error-bg px-4 py-2 border-b-2 border-gs-border flex items-center justify-between">
-          <div className="flex items-center gap-2 text-gs-bg font-headline font-bold text-xs uppercase tracking-wider">
+        <div className="bg-gs-error-bg px-4 py-2 border-b border-gs-border flex items-center justify-between">
+          <div className="flex items-center gap-2 text-gs-bg font-bold text-xs ">
             <AppIcon name="triangle-alert" size={18} />
-            <span>Permanent Deletion Warning</span>
+            <span>Delete for good?</span>
           </div>
           <button
             onClick={onClose}
             disabled={isDeleting}
             aria-label="Close delete dialog"
-            className="w-6 h-6 bg-gs-surface border-2 border-gs-border text-gs-text flex items-center justify-center font-headline font-bold text-xs hover:bg-gs-text hover:text-gs-bg transition-colors"
+            className="w-6 h-6 bg-gs-surface border border-gs-border text-gs-text flex items-center justify-center font-bold text-xs hover:bg-gs-text hover:text-gs-bg transition-colors"
           >
             ✕
           </button>
@@ -72,24 +72,24 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
 
         {/* Modal Content */}
         <div className="p-6 flex flex-col gap-5">
-          {error && <div role="alert" className="p-3 border-2 border-gs-error bg-gs-error-bg text-gs-error text-xs font-bold">{error}</div>}
+          {error && <div role="alert" className="p-3 border border-gs-error bg-gs-error-bg text-gs-error text-xs font-bold">{error}</div>}
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 bg-gs-error-bg border-2 border-gs-border flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 bg-gs-error-bg border border-gs-border flex items-center justify-center shrink-0">
               <AppIcon name="trash-2" size={28} className="text-gs-primary-text" />
             </div>
             <div className="flex-1">
-              <h3 id={`${id}-title`} className="font-headline font-extrabold text-xl uppercase tracking-tight text-gs-text leading-tight">
+              <h3 id={`${id}-title`} className=" font-semibold text-xl text-gs-text leading-tight">
                 Delete {items.length} {items.length === 1 ? 'item' : 'items'}?
               </h3>
               <p id={`${id}-warning`} className="mt-1 text-xs text-gs-text-2 font-body leading-relaxed">
-                These items will be permanently removed from your phone storage. This action cannot be undone.
+                They’ll be deleted from your phone. This can’t be undone.
               </p>
             </div>
           </div>
 
           {/* List of Files to Delete */}
-          <div className="border-2 border-gs-border bg-gs-surface flex flex-col max-h-48 overflow-y-auto">
-            <div className="px-3 py-1.5 bg-gs-surface-2 border-b-2 border-gs-border flex items-center justify-between text-[11px] font-headline font-bold uppercase sticky top-0">
+          <div className="border border-gs-border bg-gs-surface flex flex-col max-h-48 overflow-y-auto">
+            <div className="px-3 py-1.5 bg-gs-surface-2 border-b border-gs-border flex items-center justify-between text-[11px] font-bold sticky top-0">
               <span className="text-gs-text-2">Files Selected ({items.length})</span>
               <span className="px-1.5 py-0.5 bg-gs-primary-subtle text-gs-primary-text border border-gs-border text-[10px]">
                 Total: ~{formattedTotal}
@@ -103,11 +103,11 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <AppIcon name={item.isDirectory ? 'folder' : 'file-text'} size={16} className="text-gs-primary-text shrink-0" />
-                    <span className="text-xs font-headline font-bold uppercase truncate max-w-[240px]">
+                    <span className="text-xs font-bold truncate max-w-[240px]">
                       {item.name}
                     </span>
                   </div>
-                  <span className="text-[11px] font-headline font-semibold text-gs-text-2 shrink-0">
+                  <span className="text-[11px] font-semibold text-gs-text-2 shrink-0">
                     {item.size ? `${(item.size / (1024 * 1024)).toFixed(1)} MB` : 'Folder'}
                   </span>
                 </div>
@@ -121,7 +121,7 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
               type="button"
               onClick={onClose}
               disabled={isDeleting}
-              className="px-4 py-2 bg-gs-surface text-gs-text border-2 border-gs-border font-headline text-xs font-bold uppercase tracking-wider hover:bg-gs-surface-3 transition-all"
+              className="px-4 py-2 bg-gs-surface text-gs-text border border-gs-border text-xs font-bold hover:bg-gs-surface-3 transition-all"
             >
               Cancel
             </button>
@@ -129,10 +129,10 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
               type="button"
               onClick={handleConfirm}
               disabled={isDeleting}
-              className="flex items-center gap-1.5 px-4 py-2 bg-gs-error-fill text-gs-on-error border-2 border-gs-border font-headline text-xs font-bold uppercase tracking-wider hover:bg-gs-error-fill transition-all disabled:opacity-50"
+              className="flex items-center gap-1.5 px-4 py-2 bg-gs-error-fill text-gs-on-error border border-gs-border text-xs font-bold hover:bg-gs-error-fill transition-all disabled:opacity-50"
             >
               <AppIcon name="trash-2" size={18} />
-              <span>{isDeleting ? 'Deleting...' : 'Delete Permanently'}</span>
+              <span>{isDeleting ? 'Deleting…' : 'Delete permanently'}</span>
             </button>
           </div>
         </div>

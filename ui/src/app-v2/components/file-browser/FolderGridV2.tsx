@@ -26,16 +26,16 @@ export const FolderGridV2: React.FC<FolderGridV2Props> = ({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <span className="font-headline font-extrabold text-sm uppercase tracking-tight">
+        <span className=" font-semibold text-sm ">
           Folders ({folders.length})
         </span>
         {canCreateFolder && (
           <button
             onClick={onCreateFolderClick}
-            className="text-xs font-headline font-bold uppercase text-gs-text hover:text-gs-primary-text flex items-center gap-1 transition-colors"
+            className="text-xs font-bold text-gs-text hover:text-gs-primary-text flex items-center gap-1 transition-colors"
           >
             <AppIcon name="folder-plus" size={16} />
-            <span>New Folder</span>
+            <span>New folder</span>
           </button>
         )}
       </div>
@@ -56,20 +56,20 @@ export const FolderGridV2: React.FC<FolderGridV2Props> = ({
             <div
               key={folder.id}
               onClick={() => onOpenFolder(folder.path)}
-              className="p-4 bg-gs-bg border-2 border-gs-border transition-all flex items-center justify-between cursor-pointer group"
+              className="p-4 bg-gs-bg border border-gs-border transition-all flex items-center justify-between cursor-pointer group"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className={`w-10 h-10 ${bgClass} border-2 border-gs-border flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform`}
+                  className={`w-10 h-10 ${bgClass} border border-gs-border flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform`}
                 >
                   <AppIcon name="folder" size={24} className={`${iconClass}`} />
                 </div>
                 <div className="min-w-0">
-                  <span className="font-headline font-bold text-sm uppercase truncate block group-hover:text-gs-info transition-colors">
+                  <span className=" font-bold text-sm truncate block group-hover:text-gs-info transition-colors">
                     {folder.name}
                   </span>
                   <span className="text-[11px] font-body text-gs-text-2">
-                    Folder on Phone
+                    Folder
                   </span>
                 </div>
               </div>

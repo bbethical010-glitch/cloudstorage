@@ -9,18 +9,18 @@ test.describe('Phase 6 — navigation and surface contracts', () => {
     await expect(page.getByText(UI_REPAIR_FILE, { exact: true }).first()).toBeVisible();
 
     await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
-    await expect(page.getByText(/Quick Access & Recent Pins/i)).toBeVisible();
+    await expect(page.getByText('Recent files', { exact: true })).toBeVisible();
 
     const navigation = page.getByRole('navigation');
 
     await navigation.getByRole('button', { name: 'All files', exact: true }).click();
-    await expect(page.getByText('Storage Root', { exact: true })).toBeVisible();
+    await expect(page.getByText('Your files', { exact: true })).toBeVisible();
 
     for (const surface of ['Shared with me', 'Recent', 'Favorites', 'Bin']) {
       await navigation.getByRole('button', { name: new RegExp(surface.replace('/', '\\/'), 'i') }).click();
       await expect(page.getByRole('heading', { name: `${surface} isn’t here yet`, exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Back to all files', exact: true }).click();
-      await expect(page.getByText('Storage Root', { exact: true })).toBeVisible();
+      await expect(page.getByText('Your files', { exact: true })).toBeVisible();
     }
 
     await navigation.getByRole('button', { name: /Transfers/i }).click();

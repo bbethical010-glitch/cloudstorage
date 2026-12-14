@@ -35,7 +35,7 @@ test.describe('Phase 7 — active-component regression and evidence matrix', () 
 
     await page.getByRole('button', { name: 'All files', exact: true }).focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByText('Storage Root', { exact: true })).toBeVisible();
+    await expect(page.getByText('Your files', { exact: true })).toBeVisible();
     expect(host.unexpected).toEqual([]);
   });
 

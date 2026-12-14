@@ -362,12 +362,12 @@ test('actual console reports storage failure and offers explicit source review i
   }, queueModule);
   await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
   await page.getByRole('button', { name: 'All files', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Review source', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Check it', exact: true })).toBeVisible();
   page.on('dialog', dialog => dialog.accept());
-  await page.getByRole('button', { name: 'Review source', exact: true }).click();
-  await expect(page.getByText('PENDING', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Replay / recover', exact: true }).click();
-  await expect(page.getByText('COMPLETED', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Check it', exact: true }).click();
+  await expect(page.getByText('Waiting to send', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Send now', exact: true }).click();
+  await expect(page.getByText('Sent', { exact: true })).toBeVisible();
 });
 test('explicit local discard releases expired foreign queue bytes without issuing a foreign host mutation', async ({ page }) => {
   await open(page); const backend = await host(page); await enqueue(page, 'old-session-upload', 'upload');

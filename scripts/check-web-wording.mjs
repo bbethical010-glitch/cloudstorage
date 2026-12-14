@@ -13,21 +13,11 @@ const SKIP = new Set(['lib/copy.generated.ts']); // checked by copy-gen.mjs
 
 // Files not yet rebuilt in G4. Shrink only.
 const EXEMPT = new Set(process.env.WEB_WORDING_SHOW_ALL ? [] : [
-  'components/file-browser/DeleteConfirmModalV2.tsx',
-  'components/file-browser/FileDetailsInspectorV2.tsx',
-  'components/file-browser/FileListV2.tsx',
-  'components/file-browser/FloatingActionBarV2.tsx',
-  'components/file-browser/FolderGridV2.tsx',
-  'components/file-browser/MoveModalV2.tsx',
-  'components/file-browser/NewFolderModalV2.tsx',
-  'components/file-browser/QuickAccessCardsV2.tsx',
-  'components/file-browser/RenameModalV2.tsx',
   'components/settings/SettingsViewV2.tsx',
   'components/shared/ShareModalV2.tsx',
   'components/transfers/FloatingTransferDockV2.tsx',
   'components/transfers/TransfersActivityPageV2.tsx',
   'pages/ShareLandingPageV2.tsx',
-  'pages/WebConsoleV2.tsx',
 ]);
 
 const BANNED = /\b(node|nodes|host|server|relay|tunnel|endpoint|peer|console|credentials?|authenticate|passkey|bridge)\b/i;

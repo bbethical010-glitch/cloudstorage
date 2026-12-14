@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const fixture = '/tests/relay-auth/s08-owned-mutation-dialogs-fixture.html';
-const actions = { folder: 'Create Folder', rename: 'Save New Name', delete: 'Delete Permanently', move: 'Move Here' };
+const actions = { folder: 'Create folder', rename: 'Save new name', delete: 'Delete permanently', move: 'Move here' };
 type Kind = keyof typeof actions;
 const kinds = Object.keys(actions) as Kind[];
 
@@ -11,14 +11,14 @@ async function control(page: Page, name: string) {
 }
 
 async function prepare(page: Page, kind: Kind) {
-  if (kind === 'folder') await page.getByPlaceholder('e.g., Summer Trip 2026').fill('Draft folder');
-  if (kind === 'rename') await page.getByLabel('NEW NAME', { exact: false }).fill('Draft name');
+  if (kind === 'folder') await page.getByPlaceholder('For example, Summer trip').fill('Draft folder');
+  if (kind === 'rename') await page.getByLabel('New name', { exact: false }).fill('Draft name');
   if (kind === 'move') await page.getByText('Archive', { exact: true }).click();
 }
 
 async function expectDraft(page: Page, kind: Kind) {
   if (kind === 'folder') await expect(page.getByLabel('Folder Name', { exact: false })).toHaveValue('Draft folder');
-  if (kind === 'rename') await expect(page.getByLabel('NEW NAME', { exact: false })).toHaveValue('Draft name');
+  if (kind === 'rename') await expect(page.getByLabel('New name', { exact: false })).toHaveValue('Draft name');
   if (kind === 'move') await expect(page.getByRole('button', { name: /Archive/ })).toHaveAttribute('aria-pressed', 'true');
   if (kind === 'delete') await expect(page.getByRole('dialog')).toContainText('notes.txt');
 }
@@ -65,7 +65,7 @@ for (const kind of kinds) {
     await expect(page.getByRole('button', { name: /^Close/ })).toBeDisabled();
     if (kind === 'folder' || kind === 'rename') await expect(page.getByRole('textbox')).toBeDisabled();
     await control(page, 'Reject without message');
-    await expect(page.getByRole('alert')).toContainText(/could not|unable/i);
+    await expect(page.getByRole('alert')).toContainText(/could not|couldn['’]t|unable/i);
     await expect(page.getByRole('button', { name: actions[kind], exact: false })).toBeEnabled();
   });
 
@@ -79,8 +79,8 @@ for (const kind of kinds) {
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(page.getByRole('dialog')).toContainText('Other');
     if (kind === 'folder') await expect(page.getByLabel('Folder Name', { exact: false })).toHaveValue('');
-    if (kind === 'rename') await expect(page.getByLabel('NEW NAME', { exact: false })).toHaveValue('notes');
-    if (kind === 'move') await expect(page.getByRole('button', { name: 'Move Here', exact: false })).toBeDisabled();
+    if (kind === 'rename') await expect(page.getByLabel('New name', { exact: false })).toHaveValue('notes');
+    if (kind === 'move') await expect(page.getByRole('button', { name: 'Move here', exact: false })).toBeDisabled();
     await prepare(page, kind);
     await page.getByRole('button', { name: actions[kind], exact: false }).click();
     await control(page, 'Reject fixture operation');
@@ -117,32 +117,32 @@ for (const kind of kinds) {
 test('folder: creation has no unsupported guest permission argument or switch', async ({ page }) => {
   await page.goto(`${fixture}?kind=folder`);
   await expect(page.getByRole('checkbox')).toHaveCount(0);
-  await expect(page.getByRole('dialog')).toContainText(/guest.*unavailable/i);
+  await expect(page.getByRole('dialog')).toContainText(/same sharing rules/i);
   await prepare(page, 'folder');
-  await page.getByRole('button', { name: /Create Folder/ }).click();
+  await page.getByRole('button', { name: /Create folder/ }).click();
   await expect(page.getByTestId('args')).toHaveText('["Draft folder"]');
 });
 
 test('move: destinations are explicit, labeled, keyboard-selectable and submitted exactly', async ({ page }) => {
   await page.goto(`${fixture}?kind=move`);
-  await expect(page.getByRole('button', { name: /Move Here/ })).toBeDisabled();
-  await page.getByLabel('Search destination folders', { exact: true }).fill('Archive');
+  await expect(page.getByRole('button', { name: /Move here/ })).toBeDisabled();
+  await page.getByLabel('Search folders', { exact: true }).fill('Archive');
   await page.getByRole('button', { name: /Archive/ }).focus();
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: /Move Here/ }).click();
+  await page.getByRole('button', { name: /Move here/ }).click();
   await expect(page.getByTestId('args')).toContainText('"Archive"]');
   await control(page, 'Reject fixture operation');
-  await expect(page.getByLabel('Search destination folders', { exact: true })).toHaveValue('Archive');
+  await expect(page.getByLabel('Search folders', { exact: true })).toHaveValue('Archive');
 });
 
 test('move: missing or removed destinations cannot submit fabricated or stale targets', async ({ page }) => {
   await page.goto(`${fixture}?kind=move&folders=none`);
-  await expect(page.getByRole('dialog')).toContainText(/no.*destination.*available/i);
-  await expect(page.getByRole('button', { name: /Move Here/ })).toBeDisabled();
+  await expect(page.getByRole('dialog')).toContainText(/no folders to move to/i);
+  await expect(page.getByRole('button', { name: /Move here/ })).toBeDisabled();
   await expect(page.getByText('/Work', { exact: true })).toHaveCount(0);
   await page.goto(`${fixture}?kind=move`);
   await prepare(page, 'move');
   await control(page, 'Remove fixture destinations');
-  await expect(page.getByRole('button', { name: /Move Here/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Move here/ })).toBeDisabled();
   await expect(page.getByTestId('calls')).toHaveText('0');
 });

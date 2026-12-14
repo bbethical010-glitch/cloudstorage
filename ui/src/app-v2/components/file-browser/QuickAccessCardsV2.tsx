@@ -21,11 +21,8 @@ export const QuickAccessCardsV2: React.FC<QuickAccessCardsV2Props> = ({
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="font-headline font-extrabold text-sm uppercase tracking-tight">
-            Quick Access &amp; Recent Pins
-          </span>
-          <span className="text-[10px] font-headline font-bold px-1.5 py-0.5 bg-gs-primary-subtle text-gs-text border border-gs-border">
-            Hot Node
+          <span className=" font-semibold text-sm ">
+            Recent files
           </span>
         </div>
       </div>
@@ -55,7 +52,7 @@ export const QuickAccessCardsV2: React.FC<QuickAccessCardsV2Props> = ({
               }`}
             >
               {/* Card Preview Banner */}
-              <div className="h-32 bg-gs-surface-2 relative overflow-hidden border-b-2 border-gs-border flex items-center justify-center">
+              <div className="h-32 bg-gs-surface-2 relative overflow-hidden border-b border-gs-border flex items-center justify-center">
                 {/* Select Checkbox at Top Left */}
                 <div
                   onClick={(e) => {
@@ -82,21 +79,21 @@ export const QuickAccessCardsV2: React.FC<QuickAccessCardsV2Props> = ({
                 ) : isZip ? (
                   <div className="w-full h-full p-4 flex flex-col justify-between bg-gs-primary-subtle/30">
                     <div className="flex justify-between items-start">
-                      <div className="w-10 h-10 bg-gs-primary-subtle border-2 border-gs-border flex items-center justify-center">
+                      <div className="w-10 h-10 bg-gs-primary-subtle border border-gs-border flex items-center justify-center">
                         <AppIcon name="folder-archive" size={24} className="text-gs-text" />
                       </div>
-                      <span className="px-2 py-0.5 bg-gs-bg text-gs-text text-[10px] font-headline font-extrabold uppercase border border-gs-border">
+                      <span className="px-2 py-0.5 bg-gs-bg text-gs-text text-[10px] font-semibold border border-gs-border">
                         Archive
                       </span>
                     </div>
-                    <span className="text-[10px] font-headline font-bold text-gs-text-2 uppercase tracking-wider">
+                    <span className="text-[10px] font-bold text-gs-text-2 ">
                       {ext} format
                     </span>
                   </div>
                 ) : isMedia ? (
                   <div className="w-full h-full flex items-center justify-center bg-gs-surface-3 relative">
                     <AppIcon name={['MP4', 'MOV', 'WEBM'].includes(ext) ? 'film' : 'camera'} size={36} className="text-gs-primary-text" />
-                    <span className="absolute top-2 right-2 px-1.5 py-0.5 bg-gs-text text-gs-bg text-[10px] font-headline font-bold uppercase">
+                    <span className="absolute top-2 right-2 px-1.5 py-0.5 bg-gs-text text-gs-bg text-[10px] font-bold ">
                       {ext}
                     </span>
                   </div>
@@ -113,7 +110,7 @@ export const QuickAccessCardsV2: React.FC<QuickAccessCardsV2Props> = ({
                   <AppIcon name={isPdf ? 'file-text' : isMedia ? 'film' : isZip ? 'folder-archive' : 'file'} size={18} className="text-gs-primary-text shrink-0" />
                   <div className="min-w-0">
                     <span
-                      className="font-headline font-bold text-xs uppercase truncate block group-hover:text-gs-info transition-colors"
+                      className=" font-bold text-xs truncate block group-hover:text-gs-info transition-colors"
                       title={file.name}
                     >
                       {file.name}

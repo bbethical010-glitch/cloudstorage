@@ -141,9 +141,9 @@ test.describe('UI repair — production console entry and authoritative API outc
   test('rejected create-folder leaves the authoritative files intact and reports failure', async ({ page }) => {
     const host = await installUiRepairHost(page);
     await openConsole(page, host);
-    await page.getByRole('button', { name: /New Folder$/i }).click();
+    await page.getByRole('button', { name: /New folder$/i }).click();
     await page.getByRole('textbox', { name: /Folder Name/i }).fill('rejected-new-folder');
-    await page.getByRole('button', { name: /Create Folder$/i }).click();
+    await page.getByRole('button', { name: /Create folder$/i }).click();
     await expect.poll(() => host.requests('/api/folder', 'POST').length, { timeout: uiTimeout }).toBe(1);
     const call = host.requests('/api/folder', 'POST')[0];
     expectAuthorized(call);
@@ -160,7 +160,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     await openInspector(page);
     await inspector(page).getByRole('button', { name: 'Rename', exact: true }).click();
     await page.getByRole('textbox', { name: /New Name/i }).fill('rejected-renamed-note');
-    await page.getByRole('button', { name: /Save New Name$/i }).click();
+    await page.getByRole('button', { name: /Save new name$/i }).click();
     await expect.poll(() => host.requests('/api/rename', 'POST').length, { timeout: uiTimeout }).toBe(1);
     const call = host.requests('/api/rename', 'POST')[0];
     expectAuthorized(call);
@@ -177,7 +177,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     await openConsole(page, host);
     await openInspector(page);
     await inspector(page).getByRole('button', { name: 'Delete', exact: true }).click();
-    await page.getByRole('button', { name: /Delete Permanently$/i }).click();
+    await page.getByRole('button', { name: /Delete permanently$/i }).click();
     await expect.poll(() => host.requests('/api/delete', 'DELETE').length, { timeout: uiTimeout }).toBe(1);
     const call = host.requests('/api/delete', 'DELETE')[0];
     expectAuthorized(call);
@@ -383,18 +383,18 @@ test.describe('UI repair — production console entry and authoritative API outc
     const host = await installUiRepairHost(page);
     host.state.mutationStatus = 200;
     await openConsole(page, host);
-    await page.getByRole('button', { name: /New Folder$/i }).click();
+    await page.getByRole('button', { name: /New folder$/i }).click();
     await page.getByRole('textbox', { name: /Folder Name/i }).fill('server-created-folder');
-    await page.getByRole('button', { name: /Create Folder$/i }).click();
+    await page.getByRole('button', { name: /Create folder$/i }).click();
     await expect(page.locator('main').getByText('server-created-folder', { exact: true })).toBeVisible();
     await openInspector(page);
     await inspector(page).getByRole('button', { name: 'Rename', exact: true }).click();
     await page.getByRole('textbox', { name: /New Name/i }).fill('server-renamed-note');
-    await page.getByRole('button', { name: /Save New Name$/i }).click();
+    await page.getByRole('button', { name: /Save new name$/i }).click();
     await expect(fileSection(page).getByText('server-renamed-note.txt', { exact: true })).toBeVisible();
     await fileSection(page).getByText('server-renamed-note.txt', { exact: true }).click();
     await inspector(page).getByRole('button', { name: 'Delete', exact: true }).click();
-    await page.getByRole('button', { name: /Delete Permanently$/i }).click();
+    await page.getByRole('button', { name: /Delete permanently$/i }).click();
     await expect(fileSection(page).getByText('server-renamed-note.txt', { exact: true })).toHaveCount(0);
     expect(host.files.map(file => file.name)).toEqual([UI_REPAIR_FOLDER, 'server-created-folder']);
     expect(host.requests('/api/files').length).toBeGreaterThanOrEqual(4);
@@ -411,7 +411,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     await expect(inspector(page).getByText('Folder on phone')).toBeVisible();
     await inspector(page).getByRole('button', { name: 'Rename', exact: true }).click();
     await page.getByRole('textbox', { name: /New Name/i }).fill('renamed-folder');
-    await page.getByRole('button', { name: /Save New Name$/i }).click();
+    await page.getByRole('button', { name: /Save new name$/i }).click();
     await expect(page.locator('main').getByText('renamed-folder', { exact: true })).toBeVisible();
     const rename = new URLSearchParams(host.requests('/api/rename', 'POST')[0].body || '');
     expect(rename.get('path')).toBe('/');
@@ -420,7 +420,7 @@ test.describe('UI repair — production console entry and authoritative API outc
 
     await page.getByRole('button', { name: 'Folder actions for renamed-folder' }).click();
     await inspector(page).getByRole('button', { name: 'Delete', exact: true }).click();
-    await page.getByRole('button', { name: /Delete Permanently$/i }).click();
+    await page.getByRole('button', { name: /Delete permanently$/i }).click();
     await expect(page.locator('main').getByText('renamed-folder', { exact: true })).toHaveCount(0);
     expect(host.requests('/api/delete')[0].url.searchParams.get('path')).toBe('/renamed-folder');
     expect(host.files.map(file => file.name)).toEqual([UI_REPAIR_FILE, 'SecureVault']);
@@ -482,7 +482,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     const host = await installUiRepairHost(page);
     await openConsole(page, host);
     host.state.filesStatus = 401;
-    await page.getByRole('button', { name: /Refresh Directory/i }).click();
+    await page.getByRole('button', { name: /Refresh this folder/i }).click();
     await expect(authenticationHeading(page)).toBeVisible();
     await expect(page.getByText(UI_REPAIR_FILE, { exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => sessionStorage.getItem('node_session_token'))).toBeNull();
