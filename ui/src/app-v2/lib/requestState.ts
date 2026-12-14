@@ -61,7 +61,7 @@ export function classifyRequestFailure(error: unknown, context: FailureContext =
   if (/\b(NODE_DISCONNECTED|NODE_UNREACHABLE|STREAM_REGISTRATION_LOST)\b/.test(message) || /http\s*502\b/i.test(message) || lower.includes('went offline')) {
     return { status: 'disconnected', kind: 'phone-unavailable', message };
   }
-  if (lower.includes('session expired') || lower.includes('session revoked') || /http\s*(401|410)\b/i.test(message)) {
+  if (lower.includes('session expired') || lower.includes('session revoked') || lower.includes('sign-in ended') || /http\s*(401|410)\b/i.test(message)) {
     return { status: 'expired', kind: 'authentication-expired', message };
   }
   if (lower.includes('permission') || lower.includes('denied') || /http\s*403\b/i.test(message)) {

@@ -1,7 +1,8 @@
 import React from 'react';
 import { WeatherElement } from '../ui/Weather';
 import { weatherForConsole, type WeatherState } from '../../lib/weather';
-import { AppIcon } from '../../components/ui/AppIcon';
+import { AppIcon, type IconName } from '../../components/ui/AppIcon';
+import { Button } from '../../components/ui/controls';
 import { usePermissions } from '../../../../src/app/hooks/usePermissions';
 
 export type NavTabV2 = 'dashboard' | 'my-files' | 'shared-with-me' | 'recent' | 'favorites' | 'transfers-activity' | 'bin-trash' | 'device-settings';
@@ -43,201 +44,116 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
   const totalGb = measuredStorage ? (storage!.totalBytes / 1e9).toFixed(1) : null;
   const usedGb = measuredStorage ? (storage!.usedBytes / 1e9).toFixed(1) : null;
   const usedPct = measuredStorage ? Math.min(100, Math.round((storage!.usedBytes / storage!.totalBytes) * 100)) : null;
-  const connectionLabel = connectionStatus === 'direct' ? 'Direct transport reported'
-    : connectionStatus === 'relay' ? 'Host request path active'
-      : connectionStatus === 'connecting' ? 'Connecting to host'
-        : connectionStatus === 'offline' ? 'Host offline'
-          : connectionStatus === 'failed' ? 'Connection failed' : 'Connection state unknown';
-  const connectionDescription = connectionStatus === 'direct' ? 'The active controller reported a direct transport.'
-    : connectionStatus === 'relay' ? 'Authenticated host requests are available; transport details are not reported.'
-      : connectionStatus === 'connecting' ? 'Waiting for the host connection to become usable.'
-        : connectionStatus === 'offline' ? 'Reconnect to continue using host operations.'
-          : connectionStatus === 'failed' ? 'The connection attempt failed. Retry to try again.'
-            : 'Waiting for a verified connection state.';
+  const connectionLabel = connectionStatus === 'direct' ? 'Connected directly'
+    : connectionStatus === 'relay' ? 'Connected through Enablit online'
+      : connectionStatus === 'connecting' ? 'Connecting to your phone…'
+        : connectionStatus === 'offline' ? 'Your phone is offline'
+          : connectionStatus === 'failed' ? 'Couldn’t connect' : 'Checking your phone…';
+  const connectionDescription = connectionStatus === 'direct' ? 'Files go straight between this computer and your phone.'
+    : connectionStatus === 'relay' ? 'You’re signed in and your phone is answering.'
+      : connectionStatus === 'connecting' ? 'Waiting for your phone to answer.'
+        : connectionStatus === 'offline' ? 'Turn your phone’s cloud on, or check its internet.'
+          : connectionStatus === 'failed' ? 'Try again in a moment.'
+            : 'Waiting to hear from your phone.';
+
+  const tabs: Array<{ id: NavTabV2; label: string; icon: IconName; aria?: string }> = [
+    { id: 'my-files', label: 'All files', icon: 'folder' },
+    { id: 'recent', label: 'Recent', icon: 'clock' },
+    { id: 'shared-with-me', label: 'Shared with me', icon: 'users' },
+    { id: 'favorites', label: 'Favorites', icon: 'star' },
+    { id: 'transfers-activity', label: 'Transfers', icon: 'arrow-up-down' },
+    { id: 'bin-trash', label: 'Bin', icon: 'trash-2' },
+  ];
 
   return (
-    <aside className="relative md:fixed left-0 top-0 h-auto md:h-screen w-full md:w-72 bg-gs-surface-2 border-b-2 md:border-b-0 md:border-r-2 border-gs-border z-50 flex flex-col justify-between select-none">
-      <div className="p-4 flex flex-col gap-6">
-        {/* Brand Header */}
+    <aside className="relative md:fixed left-0 top-0 h-auto md:h-screen w-full md:w-72 bg-gs-surface border-b md:border-b-0 md:border-r border-gs-border z-50 flex flex-col justify-between">
+      <div className="p-4 flex flex-col gap-5">
         <button
           type="button"
           aria-label="Dashboard"
           onClick={() => onSelectTab('dashboard')}
-          className="flex items-center justify-between pb-3 border-b-2 border-gs-border text-left w-full hover:bg-gs-surface-3 transition-colors cursor-pointer"
+          className="flex items-center gap-2.5 rounded-gs-button px-1 py-1.5 text-left hover:bg-gs-surface-2 transition-colors"
         >
-          <div className="flex items-center gap-2">
-            <WeatherElement state={weatherState} size={32} decorative still />
-            <div>
-              <span className="font-headline font-extrabold text-lg tracking-tight uppercase leading-none block">
-                ENABLIT
-              </span>
-              <span className="font-headline text-[9px] font-bold text-gs-text-2 tracking-wider uppercase">
-                 Host storage access
-              </span>
-            </div>
-          </div>
-          <span className="text-[10px] font-headline font-bold uppercase px-1.5 py-0.5 border border-gs-border bg-gs-primary-subtle text-gs-primary-text">
-             HOST
-          </span>
+          <WeatherElement state={weatherState} size={32} decorative still />
+          <span className="text-lg font-semibold text-gs-text">Enablit</span>
         </button>
 
-        {/* Upload Trigger: STRICTLY ABSENT from DOM for VIEWER */}
+        {/* Upload is absent from the DOM for viewers. */}
         {canUpload && (
-          <button
-            onClick={onUploadClick}
-            className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-gs-primary text-gs-on-primary border-2 border-gs-border hover:bg-gs-text hover:text-gs-bg transition-all duration-150 font-headline font-bold text-sm uppercase tracking-wider"
-          >
-            <AppIcon name="circle-plus" size={20} />
-            <span>+ New / Upload</span>
-          </button>
+          <Button variant="primary" icon="upload" onClick={onUploadClick} className="w-full">Upload</Button>
         )}
 
-        {/* Navigation Links */}
-        <nav className="flex flex-col gap-1.5">
-          {/* My Files */}
-          <button
-            type="button"
-            aria-label="My Files"
-            onClick={() => onSelectTab('my-files')}
-            className={`w-full flex items-center justify-between px-3 py-2 uppercase tracking-tight transition-all font-headline text-sm font-semibold text-left ${
-              currentTab === 'my-files'
-                ? 'bg-gs-primary-subtle text-gs-primary-text font-bold border-2 border-gs-border '
-                : 'text-gs-text-2 hover:text-gs-text hover:bg-gs-surface-3'
-            }`}
-          >
-            <span className="flex items-center gap-3">
-              <AppIcon name="folder" size={20} />
-              My Files
-            </span>
-            <span className="text-[11px] font-headline font-bold px-1.5 py-0.5 border border-gs-control-border bg-gs-surface">
-              {fileCount === undefined ? '—' : fileCount > 1000 ? `${(fileCount / 1000).toFixed(1)}K` : fileCount}
-            </span>
-          </button>
-
-          {/* Shared with Me */}
-          <button
-            onClick={() => onSelectTab('shared-with-me')}
-            className={`w-full flex items-center justify-between px-3 py-2 uppercase tracking-tight transition-all font-headline text-sm font-semibold text-left ${
-              currentTab === 'shared-with-me'
-                ? 'bg-gs-primary-subtle text-gs-primary-text font-bold border-2 border-gs-border '
-                : 'text-gs-text-2 hover:text-gs-text hover:bg-gs-surface-3'
-            }`}
-          >
-            <span className="flex items-center gap-3">
-              <AppIcon name="users" size={20} />
-              Shared with Me
-            </span>
-          </button>
-
-          {/* Recent */}
-          <button
-            onClick={() => onSelectTab('recent')}
-            className={`w-full flex items-center justify-between px-3 py-2 uppercase tracking-tight transition-all font-headline text-sm font-semibold text-left ${
-              currentTab === 'recent'
-                ? 'bg-gs-primary-subtle text-gs-primary-text font-bold border-2 border-gs-border '
-                : 'text-gs-text-2 hover:text-gs-text hover:bg-gs-surface-3'
-            }`}
-          >
-            <span className="flex items-center gap-3">
-              <AppIcon name="clock" size={20} />
-              Recent
-            </span>
-          </button>
-
-          {/* Favorites */}
-          <button
-            onClick={() => onSelectTab('favorites')}
-            className={`w-full flex items-center justify-between px-3 py-2 uppercase tracking-tight transition-all font-headline text-sm font-semibold text-left ${
-              currentTab === 'favorites'
-                ? 'bg-gs-primary-subtle text-gs-primary-text font-bold border-2 border-gs-border '
-                : 'text-gs-text-2 hover:text-gs-text hover:bg-gs-surface-3'
-            }`}
-          >
-            <span className="flex items-center gap-3">
-              <AppIcon name="star" size={20} />
-              Favorites
-            </span>
-          </button>
-
-          {/* Transfers */}
-          <button
-            onClick={() => onSelectTab('transfers-activity')}
-            className={`w-full flex items-center justify-between px-3 py-2 uppercase tracking-tight transition-all font-headline text-sm font-semibold text-left ${
-              currentTab === 'transfers-activity'
-                ? 'bg-gs-primary-subtle text-gs-primary-text font-bold border-2 border-gs-border '
-                : 'text-gs-text-2 hover:text-gs-text hover:bg-gs-surface-3'
-            }`}
-          >
-            <span className="flex items-center gap-3">
-              <AppIcon name="arrow-left-right" size={20} />
-              Transfers
-            </span>
-            <span className="text-[10px] font-headline font-bold px-1.5 py-0.5 bg-gs-error-bg text-gs-error border border-gs-border animate-pulse">
-              {transferSpeed || '—'}
-            </span>
-          </button>
-
-          {/* Bin / Trash */}
-          <button
-            onClick={() => onSelectTab('bin-trash')}
-            className={`w-full flex items-center justify-between px-3 py-2 uppercase tracking-tight transition-all font-headline text-sm font-semibold text-left ${
-              currentTab === 'bin-trash'
-                ? 'bg-gs-primary-subtle text-gs-primary-text font-bold border-2 border-gs-border '
-                : 'text-gs-text-2 hover:text-gs-text hover:bg-gs-surface-3'
-            }`}
-          >
-            <span className="flex items-center gap-3">
-              <AppIcon name="trash-2" size={20} />
-              Bin / Trash
-            </span>
-          </button>
+        <nav className="flex flex-col gap-0.5" aria-label="Sections">
+          {tabs.map((tab) => {
+            const active = currentTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-label={tab.label}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => onSelectTab(tab.id)}
+                className={`flex min-h-10 w-full items-center justify-between rounded-gs-button px-3 text-left text-sm transition-colors ${
+                  active ? 'bg-gs-primary-subtle font-semibold text-gs-primary-text' : 'text-gs-text-2 hover:bg-gs-surface-2 hover:text-gs-text'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <AppIcon name={tab.icon} size={18} />
+                  {tab.label}
+                </span>
+                {tab.id === 'my-files' && (
+                  <span className="font-mono text-xs text-gs-text-2">
+                    {fileCount === undefined ? '—' : fileCount > 1000 ? `${(fileCount / 1000).toFixed(1)}K` : fileCount}
+                  </span>
+                )}
+                {tab.id === 'transfers-activity' && transferSpeed && (
+                  <span className="font-mono text-xs text-gs-text-2">{transferSpeed}</span>
+                )}
+              </button>
+            );
+          })}
         </nav>
       </div>
 
-      {/* Bottom Telemetry & Disconnect */}
-      <div className="p-4 flex flex-col gap-4 border-t-2 border-gs-border bg-gs-bg">
-        {/* Storage Bar */}
+      <div className="p-4 flex flex-col gap-4 border-t border-gs-border">
         <div className="flex flex-col gap-1.5">
-          <div className="flex justify-between items-center text-xs font-headline font-bold uppercase">
+          <div className="flex items-center justify-between text-xs font-medium text-gs-text">
             <span className="flex items-center gap-1.5">
-              <AppIcon name="smartphone" size={16} />
-              Phone Storage
+              <AppIcon name="hard-drive" size={16} />
+              Phone storage
             </span>
-            <span className="text-gs-text-2">{usedPct === null ? '—' : `${usedPct}%`}</span>
+            <span className="font-mono text-gs-text-2">{usedPct === null ? '—' : `${usedPct}%`}</span>
           </div>
           {usedPct === null ? (
-            <div className="w-full h-3 border-2 border-gs-border bg-gs-surface flex items-center justify-center">
-              <span className="text-[8px] font-headline font-bold uppercase text-gs-text-2">Not measured</span>
-            </div>
+            <div className="h-2 w-full rounded-full bg-gs-surface-2" />
           ) : (
-            <div className="w-full h-3 border-2 border-gs-border bg-gs-surface overflow-hidden p-0.5">
-              <div className="h-full bg-gs-error-bg border-r border-gs-border transition-all duration-300" style={{ width: `${usedPct}%` }} />
+            <div className="h-2 w-full overflow-hidden rounded-full bg-gs-surface-2" role="progressbar" aria-valuenow={usedPct} aria-valuemin={0} aria-valuemax={100} aria-label="Phone storage used">
+              <div className="h-full rounded-full bg-gs-text-2 transition-all duration-300" style={{ width: `${usedPct}%` }} />
             </div>
           )}
-          <div className="text-[11px] font-headline font-semibold text-gs-text-2 uppercase">
-            {usedGb === null || totalGb === null ? 'Storage capacity unavailable' : `${usedGb} GB of ${totalGb} GB Used`}
+          <div className="text-xs text-gs-text-2">
+            {usedGb === null || totalGb === null ? 'Not measured yet' : `${usedGb} GB of ${totalGb} GB used`}
           </div>
         </div>
 
-        {/* Status: the Weather element (G2) with the verified connection label */}
-        <div className="flex items-center gap-3 rounded-gs-card border border-gs-border bg-gs-surface p-3" data-testid="console-weather">
-          <WeatherElement state={weatherState} size={48} decorative />
+        <div className="flex items-center gap-3 rounded-gs-card border border-gs-border bg-gs-surface-2 p-3" data-testid="console-weather">
+          <WeatherElement state={weatherState} size={44} decorative />
           <div className="min-w-0">
             <span className="block text-[13px] font-semibold text-gs-text">{connectionLabel}</span>
             <p className="text-xs leading-tight text-gs-text-2">
-              {connectionDescription}{phoneName ? ` Host: ${phoneName}.` : ''}
+              {connectionDescription}{phoneName ? ` Phone: ${phoneName}.` : ''}
             </p>
           </div>
         </div>
 
-        {/* Disconnect Action */}
         <button
+          type="button"
           onClick={onDisconnect}
-          className="w-full flex items-center justify-between text-xs font-headline font-bold uppercase text-gs-text-2 hover:text-gs-primary-text py-1 tracking-wider transition-colors"
+          className="flex min-h-10 w-full items-center justify-between rounded-gs-button px-1 text-sm text-gs-text-2 hover:text-gs-text transition-colors"
         >
           <span className="flex items-center gap-2">
             <AppIcon name="power" size={16} />
-            Disconnect Node
+            Sign out
           </span>
           <AppIcon name="chevron-right" size={16} />
         </button>

@@ -22,10 +22,10 @@ test('a pasted console link opens that node sign-in on this site and never authe
   let filesRequested = false;
   await page.route('**/api/files*', route => { filesRequested = true; return route.fulfill({ status: 401, json: { error: 'AUTH_FAILED' } }); });
   await page.goto('/');
-  await page.getByLabel('Console link or node ID').fill(`https://elsewhere.example/node/${id}`);
-  await page.getByRole('button', { name: /^Connect to phone$/i }).click();
+  await page.getByLabel('Your link or phone code').fill(`https://elsewhere.example/node/${id}`);
+  await page.getByRole('button', { name: /^Continue$/i }).click();
   await expect(page).toHaveURL(new RegExp(`^http://127\\.0\\.0\\.1:4175/#/console/${id.toUpperCase()}$`));
-  await expect(page.getByRole('heading', { name: 'Node Locked' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to your cloud' })).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem('node_session_token'))).toBeNull();
   expect(filesRequested).toBe(false);
 });

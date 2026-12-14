@@ -62,8 +62,8 @@ test.describe('Phase 2 — V2 authoritative WebRTC/controller lifecycle', () => 
     await page.goto(UI_REPAIR_CONSOLE);
     await expect.poll(() => host.requests('/api/auth/me').length, { timeout: uiTimeout }).toBeGreaterThan(0);
     await expect.poll(() => host.requests('/api/files').length, { timeout: uiTimeout }).toBeGreaterThan(0);
-    await expect(page.getByText(/Connecting to host/)).toBeVisible({ timeout: uiTimeout });
-    await expect(page.getByText(/Direct transport reported/)).toHaveCount(0);
+    await expect(page.getByText(/Connecting to your phone/)).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Connected directly/)).toHaveCount(0);
     releaseStorage();
     releaseFiles();
   });
@@ -74,8 +74,8 @@ test.describe('Phase 2 — V2 authoritative WebRTC/controller lifecycle', () => 
     await seedConsoleSession(page);
     await page.goto(UI_REPAIR_CONSOLE);
     await expect(page.getByText(UI_REPAIR_FILE, { exact: true }).first()).toBeVisible({ timeout: uiTimeout });
-    await expect(page.getByText(/Host request path active/)).toBeVisible({ timeout: uiTimeout });
-    await expect(page.getByText(/Direct transport reported/)).toHaveCount(0);
+    await expect(page.getByText(/Connected through Enablit online/)).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Connected directly/)).toHaveCount(0);
 
     const directResult = await page.evaluate(async () => {
       const transportModulePath = '/src/app/lib/p2p/TransportController.ts';
@@ -100,10 +100,10 @@ test.describe('Phase 2 — V2 authoritative WebRTC/controller lifecycle', () => 
       return { status: response.status, mode: browserTransportController.mode, body: await response.json() };
     });
     expect(directResult).toEqual({ status: 200, mode: 'p2p', body: { source: 'p2p' } });
-    await expect(page.getByText(/Direct transport reported/)).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Connected directly/)).toBeVisible({ timeout: uiTimeout });
 
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('p2p-connection-change', { detail: { status: 'disconnected' } })));
-    await expect(page.getByText(/Host offline/)).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Your phone is offline/)).toBeVisible({ timeout: uiTimeout });
 
     await page.route('**/api/transport-offline', route => route.abort());
     const offlineResult = await page.evaluate(async () => {
@@ -118,7 +118,7 @@ test.describe('Phase 2 — V2 authoritative WebRTC/controller lifecycle', () => 
       return browserTransportController.mode;
     });
     expect(offlineResult).toBe('offline');
-    await expect(page.getByText(/Host offline/)).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Your phone is offline/)).toBeVisible({ timeout: uiTimeout });
     expect(host.unexpected).toEqual([]);
   });
 
@@ -128,7 +128,7 @@ test.describe('Phase 2 — V2 authoritative WebRTC/controller lifecycle', () => 
     await seedConsoleSession(page);
     await page.goto(UI_REPAIR_CONSOLE);
     await expect(page.getByText(UI_REPAIR_FILE, { exact: true }).first()).toBeVisible({ timeout: uiTimeout });
-    await expect(page.getByText(/Host request path active/)).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Connected through Enablit online/)).toBeVisible({ timeout: uiTimeout });
 
     const mode = await page.evaluate(async () => {
       const transportModulePath = '/src/app/lib/p2p/TransportController.ts';
@@ -148,8 +148,8 @@ test.describe('Phase 2 — V2 authoritative WebRTC/controller lifecycle', () => 
       return browserTransportController.mode;
     });
     expect(mode).toBe('relay');
-    await expect(page.getByText(/Host request path active/)).toBeVisible({ timeout: uiTimeout });
-    await expect(page.getByText(/Connecting to host|Connection failed|Host offline/)).toHaveCount(0);
+    await expect(page.getByText(/Connected through Enablit online/)).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Connecting to your phone|Couldn’t connect|Your phone is offline/)).toHaveCount(0);
     expect(host.unexpected).toEqual([]);
   });
 
@@ -159,16 +159,16 @@ test.describe('Phase 2 — V2 authoritative WebRTC/controller lifecycle', () => 
     await seedConsoleSession(page);
     await page.goto(UI_REPAIR_CONSOLE);
     await expect(page.getByText(UI_REPAIR_FILE, { exact: true }).first()).toBeVisible({ timeout: uiTimeout });
-    await expect(page.getByText(/Host request path active/)).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Connected through Enablit online/)).toBeVisible({ timeout: uiTimeout });
 
     // The node restarts while the console stays open: the relay reports the agent offline, then online.
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('agent-status', { detail: { agentOnline: false } })));
-    await expect(page.getByText(/Host offline/)).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Your phone is offline/)).toBeVisible({ timeout: uiTimeout });
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('agent-status', { detail: { agentOnline: true } })));
     // The controller is still in relay mode, so a successful request publishes nothing new; the console
     // must still return to the relay state instead of staying on "Connecting to host".
-    await expect(page.getByText(/Host request path active/)).toBeVisible({ timeout: uiTimeout });
-    await expect(page.getByText(/Connecting to host|Host offline/)).toHaveCount(0);
+    await expect(page.getByText(/Connected through Enablit online/)).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Connecting to your phone|Your phone is offline/)).toHaveCount(0);
     expect(host.unexpected).toEqual([]);
   });
 
@@ -181,13 +181,13 @@ test.describe('Phase 2 — V2 authoritative WebRTC/controller lifecycle', () => 
     await expect(page.getByRole('alert')).toContainText(/Could not load|HTTP 503/i, { timeout: uiTimeout });
     const before = await attempts(page);
     expect(before).toBeGreaterThan(0);
-    await expect(page.getByText(/Direct transport reported/)).toHaveCount(0);
+    await expect(page.getByText(/Connected directly/)).toHaveCount(0);
 
     host.state.filesStatus = 200;
     await page.getByRole('button', { name: /Try Again/i }).click();
     await expect.poll(() => attempts(page), { timeout: uiTimeout }).toBeGreaterThan(before);
     await expect(page.getByText(UI_REPAIR_FILE, { exact: true }).first()).toBeVisible({ timeout: uiTimeout });
-    await expect(page.getByText(/Host request path active/)).toBeVisible({ timeout: uiTimeout });
-    await expect(page.getByText(/Direct transport reported/)).toHaveCount(0);
+    await expect(page.getByText(/Connected through Enablit online/)).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Connected directly/)).toHaveCount(0);
   });
 });

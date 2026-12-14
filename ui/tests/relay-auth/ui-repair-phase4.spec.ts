@@ -66,7 +66,7 @@ test.describe('Phase 4 — truthful V2 request states', () => {
     await page.goto(UI_REPAIR_CONSOLE);
     await expect(page.getByText(UI_REPAIR_FILE, { exact: true }).first()).toBeVisible();
     await expect(page.locator('[data-request-error-kind="storage-disconnected"]')).toBeVisible();
-    await expect(page.getByText(/Storage capacity unavailable|GB Used/i).first()).toBeVisible();
+    await expect(page.getByText(/Not measured yet|GB used/i).first()).toBeVisible();
     expect(host.unexpected).toEqual([]);
   });
 

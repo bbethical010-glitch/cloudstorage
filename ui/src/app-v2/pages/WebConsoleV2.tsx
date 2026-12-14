@@ -23,6 +23,7 @@ import { ErrorStateV2 } from '../components/states/ErrorStateV2';
 import { LoadingSkeletonV2 } from '../components/states/LoadingSkeletonV2';
 import { UnavailableSurfaceV2 } from '../components/states/UnavailableSurfaceV2';
 import { ConnectScreenV2 } from '../components/auth/ConnectScreenV2';
+import { CheckingSignInV2, OwnerSetupRequiredV2, SignInV2 } from '../components/auth/SignInScreensV2';
 
 import { StorageAdapter } from '../../app/lib/StorageAdapter';
 import { useWebRTC } from '../../app/hooks/useWebRTC';
@@ -50,10 +51,10 @@ type V2ConnectionStatus = 'direct' | 'relay' | 'connecting' | 'offline' | 'faile
 type StorageInfo = { usedBytes: number; freeBytes: number; totalBytes: number };
 
 const unavailableSurfaceLabels: Partial<Record<NavTabV2, string>> = {
-  'shared-with-me': 'Shared with Me',
+  'shared-with-me': 'Shared with me',
   recent: 'Recent',
   favorites: 'Favorites',
-  'bin-trash': 'Bin / Trash',
+  'bin-trash': 'Bin',
 };
 
 export const WebConsoleV2: React.FC = () => {
@@ -262,7 +263,7 @@ export const WebConsoleV2: React.FC = () => {
   const canUpload = !!session?.permissions.includes('UPLOAD');
 
   const getHeaders = useCallback((): Record<string, string> => {
-    if (!session || sessionStorage.getItem('node_session_token') !== session.token) throw new Error('Sign in to this host again.');
+    if (!session || sessionStorage.getItem('node_session_token') !== session.token) throw new Error('Please sign in again.');
     return { Authorization: `Bearer ${session.token}`, 'X-Node-Id': session.nodeId };
   }, [session]);
 
@@ -465,7 +466,7 @@ export const WebConsoleV2: React.FC = () => {
 
   // Connect Handler
   const handleConnect = async (code: string, password?: string) => {
-    if (!nodeId || !password) throw new Error('A six-digit code cannot authenticate this session. Open the full node link from your Android phone and sign in with your host credentials.');
+    if (!nodeId || !password) throw new Error('Open the full link from the Enablit app on your phone, then sign in.');
     await auth.login(usernameInput, password);
   };
 
@@ -705,121 +706,34 @@ export const WebConsoleV2: React.FC = () => {
   const isLoadingFiles = fileRequest.status === 'loading';
   const fileRequestFailed = ['error', 'offline', 'expired', 'disconnected'].includes(fileRequest.status);
 
-  if (ownerSetupRequired) {
-    return (
-      <div className="min-h-screen bg-gs-bg flex flex-col items-center justify-center p-6 select-none font-body">
-        <div className="max-w-md w-full bg-gs-surface border-2 border-gs-border p-8 text-center flex flex-col items-center gap-4">
-          <div className="w-14 h-14 bg-gs-error-bg border-2 border-gs-border flex items-center justify-center">
-            <AppIcon name="key" size={30} className="text-gs-bg" />
-          </div>
-          <h2 className="font-headline font-black text-xl uppercase tracking-tight text-gs-text">
-            Local owner setup required
-          </h2>
-          <p className="font-body text-sm text-gs-text-2 leading-relaxed">
-            Open the Android app on the host device to complete initial setup and set your cloud password.
-          </p>
-          <button
-            onClick={checkAuthStatus}
-            className="w-full mt-2 py-3 bg-gs-text text-gs-bg border-2 border-gs-border font-headline font-black text-sm uppercase tracking-wider hover:bg-gs-primary hover:text-gs-on-primary transition-all cursor-pointer"
-          >
-            Check again
-          </button>
-        </div>
-      </div>
-    );
-  }
+  if (ownerSetupRequired) return <OwnerSetupRequiredV2 onCheckAgain={checkAuthStatus} />;
 
   if (!isAuthenticated && nodeLocked) {
     return (
-      <div className="min-h-screen bg-gs-bg flex flex-col items-center justify-center p-6 select-none font-body">
-        <div className="max-w-md w-full bg-gs-surface border-2 border-gs-border p-8 flex flex-col gap-6">
-          <div className="text-center flex flex-col items-center gap-2">
-            <div className="w-14 h-14 bg-gs-primary-subtle border-2 border-gs-border flex items-center justify-center mb-1">
-              <AppIcon name="lock" size={30} className="text-gs-text" />
-            </div>
-            <h2 className="font-headline font-black text-2xl uppercase tracking-tight text-gs-text">
-              Node Locked
-            </h2>
-            <p className="font-body text-xs text-gs-text-2">
-              {inviteCode ? 'This invitation requires the host owner’s credentials. For your own user account, open the user sign-in link instead.' : 'Enter the username and password created for you in Android Settings → Manage users, or the owner credentials.'}
-            </p>
-          </div>
-
-          {inviteError && (
-            <div role="alert" className="p-3 bg-gs-error-bg text-gs-error border-2 border-gs-error font-headline text-xs font-bold uppercase">
-              {inviteError}
-            </div>
-          )}
-
-          {loginError && (
-            <div role="alert" className="p-3 bg-gs-error-bg text-gs-error border-2 border-gs-error font-headline text-xs font-bold uppercase">
-              {loginError}
-            </div>
-          )}
-
-          <form onSubmit={handleUnlockNodeBridge} className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="host-username" className="font-headline font-bold text-xs uppercase text-gs-text">Username</label>
-              <input
-                id="host-username"
-                name="username"
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                type="text"
-                placeholder="Username"
-                value={usernameInput}
-                onChange={(e) => setUsernameInput(e.target.value)}
-                className="w-full bg-gs-bg border-2 border-gs-border py-2.5 px-3.5 font-headline font-bold text-sm text-gs-text focus:outline-none"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="host-password" className="font-headline font-bold text-xs uppercase text-gs-text">Password</label>
-              <input
-                id="host-password"
-                name="password"
-                autoComplete="current-password"
-                type="password"
-                placeholder="Password"
-                value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                className="w-full bg-gs-bg border-2 border-gs-border py-2.5 px-3.5 font-body text-sm text-gs-text focus:outline-none"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={auth.canRetryValidation}
-              className="w-full mt-2 py-3 bg-gs-text text-gs-bg border-2 border-gs-border font-headline font-black text-sm uppercase tracking-wider hover:bg-gs-primary hover:text-gs-on-primary transition-all cursor-pointer"
-            >
-              Unlock Node Bridge
-            </button>
-          </form>
-          {auth.canRetryValidation && (
-            <button type="button" onClick={() => { setLoginError(null); void checkAuthStatus(); }} className="border-2 border-gs-border p-3 font-bold">
-              Retry session check
-            </button>
-          )}
-          {inviteCode && (
-            <button type="button" onClick={useHostLogin} className="border-2 border-gs-border p-3 font-bold">
-              Sign in with host credentials
-            </button>
-          )}
-        </div>
-      </div>
+      <SignInV2
+        inviteCode={inviteCode}
+        username={usernameInput}
+        password={passwordInput}
+        onUsernameChange={setUsernameInput}
+        onPasswordChange={setPasswordInput}
+        onSubmit={handleUnlockNodeBridge}
+        canRetryValidation={auth.canRetryValidation}
+        onRetryValidation={() => { setLoginError(null); void checkAuthStatus(); }}
+        onDropInvite={useHostLogin}
+        errors={[inviteError, loginError]}
+      />
     );
   }
 
   const freeSpaceText = storage.totalBytes > 0 ? `${(storage.freeBytes / 1e9).toFixed(1)} GB Free` : undefined;
 
-  if (auth.checking) return <div role="status" className="p-8">Verifying host session…</div>;
+  if (auth.checking) return <CheckingSignInV2 />;
 
   if (!isAuthenticated) {
     return (
       <div className="relative">
         {(inviteError || auth.error) && (
-          <div role="alert" className="fixed top-4 left-1/2 -translate-x-1/2 z-50 p-3 bg-gs-error-bg text-gs-error border-2 border-gs-error font-headline text-xs font-bold uppercase">
+          <div role="alert" className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-md rounded-gs-input border border-gs-error bg-gs-error-bg p-3 text-sm text-gs-error">
             {auth.error || inviteError}
           </div>
         )}

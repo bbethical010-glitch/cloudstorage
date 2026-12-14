@@ -12,8 +12,7 @@ const SRC = join(root, 'ui/src/app-v2');
 const SKIP = new Set(['lib/copy.generated.ts']); // checked by copy-gen.mjs
 
 // Files not yet rebuilt in G4. Shrink only.
-const EXEMPT = new Set([
-  'components/auth/ConnectScreenV2.tsx',
+const EXEMPT = new Set(process.env.WEB_WORDING_SHOW_ALL ? [] : [
   'components/file-browser/DeleteConfirmModalV2.tsx',
   'components/file-browser/FileDetailsInspectorV2.tsx',
   'components/file-browser/FileListV2.tsx',
@@ -23,14 +22,8 @@ const EXEMPT = new Set([
   'components/file-browser/NewFolderModalV2.tsx',
   'components/file-browser/QuickAccessCardsV2.tsx',
   'components/file-browser/RenameModalV2.tsx',
-  'components/layout/SideNavV2.tsx',
-  'components/layout/TopBarV2.tsx',
   'components/settings/SettingsViewV2.tsx',
   'components/shared/ShareModalV2.tsx',
-  'components/states/EmptyStateV2.tsx',
-  'components/states/LoadingSkeletonV2.tsx',
-  'components/states/PhoneDisconnectedV2.tsx',
-  'components/states/UnavailableSurfaceV2.tsx',
   'components/transfers/FloatingTransferDockV2.tsx',
   'components/transfers/TransfersActivityPageV2.tsx',
   'pages/ShareLandingPageV2.tsx',
@@ -46,6 +39,8 @@ const PATTERNS = [
   />\s*([^<>{}\n][^<>{}]*?)\s*</g,
   /\b(?:aria-label|title|placeholder|label|alt|message|description|subtitle|helper|actionLabel|confirmLabel|line|why|hint|heading)\s*=\s*(["'])((?:(?!\1).)+)\1/g,
   /\b(?:title|message|label|line|why|hint|description|subtitle|heading|actionLabel|confirmLabel)\s*:\s*(['"`])((?:(?!\1).)+)\1/g,
+  // JSX text on a line of its own (between an opening and a closing tag on other lines).
+  /^\s*([A-Za-z0-9+][^<>{}=;()`'"]*[A-Za-z.!?…:)])\s*$/g,
 ];
 
 function walk(dir) {

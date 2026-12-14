@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 // Scope to the real file section: quick-access pins intentionally duplicate names.
 const fileSection = (page: Page) => page.locator('main section').filter({ hasText: /Files\s*\(\d+\)/ });
 const inspector = (page: Page) => page.getByRole('complementary').filter({ hasText: 'File Inspector & Metadata' });
-const authenticationHeading = (page: Page) => page.getByRole('heading', { name: /^(Connect to Phone|Node Locked|Sign in)$/i });
+const authenticationHeading = (page: Page) => page.getByRole('heading', { name: /^(Open your cloud|Sign in to your cloud)$/i });
 const errorAlert = (page: Page) => page.getByRole('alert').filter({ hasText: /failed|error|unavailable|denied|permission|cannot|could not|unable|not allowed|incomplete|invalid|HTTP\s*[45]\d\d/i }).first();
 
 async function openConsole(page: Page, host: UiRepairHost) {
@@ -87,13 +87,13 @@ test.describe('UI repair — production console entry and authoritative API outc
     await page.goto('/');
     await expect(authenticationHeading(page)).toBeVisible();
     // S17: a short code cannot select a node; the entry takes a console link or node ID.
-    await page.getByLabel('Console link or node ID').fill('123456');
-    await page.getByRole('button', { name: /^Connect to phone$/i }).click();
+    await page.getByLabel('Your link or phone code').fill('123456');
+    await page.getByRole('button', { name: /^Continue$/i }).click();
 
     // A code may select a node or be rejected as unsupported; neither outcome
     // permits a session without an authoritative credential exchange.
     await expect.soft(authenticationHeading(page)).toBeVisible({ timeout: uiTimeout });
-    await expect.soft(page.getByRole('alert')).toContainText(/code|password|auth|supported|pair|console link|node ID/i, { timeout: uiTimeout });
+    await expect.soft(page.getByRole('alert')).toContainText(/code|password|auth|supported|pair|link from the Enablit app|console link|node ID/i, { timeout: uiTimeout });
     expect(await page.evaluate(() => sessionStorage.getItem('node_session_token'))).toBeNull();
     expect(host.requests('/api/files')).toHaveLength(0);
     await expect(page.getByText(demoNames)).toHaveCount(0);
@@ -318,7 +318,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     await page.goto(UI_REPAIR_CONSOLE);
     try {
       await expect.poll(() => host.requests('/api/auth/me').length).toBeGreaterThan(0);
-      await expect(page.getByRole('status')).toContainText(/verifying/i);
+      await expect(page.getByRole('status')).toContainText(/checking your sign-in/i);
       expect(host.requests('/api/files')).toHaveLength(0);
     } finally { release(); }
     await expectRealFilesPreserved(page);
@@ -330,7 +330,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     await page.goto(UI_REPAIR_CONSOLE);
     await page.getByRole('textbox', { name: 'Username', exact: true }).fill('Contract owner');
     await page.getByLabel('Password', { exact: true }).fill('fixture-only-password');
-    await page.getByRole('button', { name: 'Unlock Node Bridge' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expectRealFilesPreserved(page);
     expect(host.requests('/api/auth/verify', 'POST')).toHaveLength(1);
     expectAuthorized(host.requests('/api/auth/me')[0]);
@@ -341,10 +341,10 @@ test.describe('UI repair — production console entry and authoritative API outc
     const host = await installUiRepairHost(page);
     host.state.inviteAllowed = true;
     await page.goto(`${UI_REPAIR_CONSOLE}?invite=${'ab'.repeat(16)}&v=1`);
-    await expect(page.getByRole('heading', { name: 'Node Locked', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign in to your cloud', exact: true })).toBeVisible();
     await page.getByRole('textbox', { name: 'Username', exact: true }).fill('Contract owner');
     await page.getByLabel('Password', { exact: true }).fill('fixture-only-password');
-    await page.getByRole('button', { name: 'Unlock Node Bridge' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expectRealFilesPreserved(page);
     expect(host.requests('/api/auth/redeem-invite', 'POST')).toHaveLength(1);
     expectAuthorized(host.requests('/api/auth/me')[0]);
@@ -491,7 +491,7 @@ test.describe('UI repair — production console entry and authoritative API outc
   test('disconnect locks locally and sends only the original session to host logout', async ({ page }) => {
     const host = await installUiRepairHost(page);
     await openConsole(page, host);
-    await page.getByRole('button', { name: /Disconnect Node/i }).click();
+    await page.getByRole('button', { name: /Sign out/i }).click();
     await expect(authenticationHeading(page)).toBeVisible();
     expect(await page.evaluate(() => sessionStorage.getItem('node_session_token'))).toBeNull();
     await expect.poll(() => host.requests('/api/auth/logout', 'POST').length).toBe(1);

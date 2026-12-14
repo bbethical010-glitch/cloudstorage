@@ -11,7 +11,7 @@ const nodeId = 'c'.repeat(64);
 test('node login starts with empty credentials and correct autocomplete hints', async ({ page }) => {
   await page.route('**/api/auth/status*', route => route.fulfill({ json: { hasAccount: true, ownerSetupRequired: false } }));
   await page.goto(`/#/console/${nodeId}`);
-  await expect(page.getByRole('heading', { name: 'Node Locked' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to your cloud' })).toBeVisible();
   const username = page.getByPlaceholder('Username', { exact: true });
   const password = page.getByPlaceholder('Password', { exact: true });
   await expect(username).toHaveValue('');

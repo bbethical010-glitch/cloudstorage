@@ -57,7 +57,7 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
     });
     if (!response.ok) throw await authFailure(response);
     const data = await response.json();
-    if (!validPrincipal(data)) throw new Error('The host returned invalid session permissions. Sign in again.');
+    if (!validPrincipal(data)) throw new Error("Your phone sent back a sign-in we couldn't read. Please sign in again.");
     if (generation.current !== mine || route.current !== context) return;
     const verified = { nodeId, context, token, role: data.role, permissions: data.permissions };
     sessionStorage.setItem('node_session_token', token);
@@ -88,7 +88,7 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
     try {
       if (token) await validate(token, mine);
       else if (inviteCode) {
-        if (!/^[A-Za-z0-9_-]{32}$/.test(inviteCode)) throw new Error('Invalid invite code. Open the original invite link from the host.');
+        if (!/^[A-Za-z0-9_-]{32}$/.test(inviteCode)) throw new Error("This invite link isn't complete. Open the whole link you were sent.");
         // Invite links identify the node and invited role, but do not authenticate
         // the opener. The configured owner credentials are required at submit time.
       }
@@ -124,7 +124,7 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
   useEffect(() => {
     lifetime.current = new AbortController();
     void checkAuthStatus();
-    const expired = () => { clear(); setChecking(false); setError('Session expired. Sign in again.'); };
+    const expired = () => { clear(); setChecking(false); setError('Your sign-in ended. Please sign in again.'); };
     window.addEventListener('session-expired', expired);
     return () => {
       generation.current++;
@@ -135,9 +135,9 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
   }, [checkAuthStatus, clear]);
 
   const login = useCallback(async (username: string, password: string) => {
-    if (!nodeId) throw new Error('Open the full node link from the Android host. A six-digit code is not a supported node identity.');
-    if (!username.trim() || !password) throw new Error('Enter your host username and password.');
-    if (inviteCode && !/^[A-Za-z0-9_-]{32}$/.test(inviteCode)) throw new Error('Invalid invite code. Open the original invite link from the host.');
+    if (!nodeId) throw new Error('Open the full link from the Enablit app on your phone.');
+    if (!username.trim() || !password) throw new Error('Enter your username and password.');
+    if (inviteCode && !/^[A-Za-z0-9_-]{32}$/.test(inviteCode)) throw new Error("This invite link isn't complete. Open the whole link you were sent.");
     if (loginPending.current) return;
     loginPending.current = true;
     clear();
@@ -153,11 +153,11 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
       });
       if (response.status === 423) {
         if (route.current === context) setOwnerSetupRequired(true);
-        throw new Error('Complete local owner setup on the Android host.');
+        throw new Error('Finish setting up on your phone first.');
       }
       if (!response.ok) throw await authFailure(response);
       const data = await response.json();
-      if (typeof data.token !== 'string' || !data.token || data.token.length > 4096) throw new Error('The host did not issue a valid session.');
+      if (typeof data.token !== 'string' || !data.token || data.token.length > 4096) throw new Error("Your phone didn't confirm the sign-in. Try again.");
       if (generation.current === mine && route.current === context) {
         sessionStorage.setItem('node_session_token', data.token);
         sessionStorage.setItem('node_session_context', context);
@@ -193,8 +193,8 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
     assertCurrent();
     if (response.status === 401 || response.status === 410) {
       clear();
-      setError('Session expired or revoked. Sign in again.');
-      throw new Error('Session expired or revoked. Sign in again.');
+      setError('Your sign-in ended. Please sign in again.');
+      throw new Error('Your sign-in ended. Please sign in again.');
     }
     return response;
   }, [session, clear]);
@@ -208,7 +208,7 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
         headers: { Authorization: `Bearer ${captured.token}`, 'X-Node-Id': captured.nodeId }, signal: AbortSignal.timeout(15_000) });
       if (!response.ok) throw new Error('Unconfirmed remote logout');
     } catch {
-      if (route.current === captured.context && !current.current) setError('Disconnected locally. Host-side logout was not confirmed; ask the host to revoke this session.');
+      if (route.current === captured.context && !current.current) setError("You're signed out here, but your phone didn't confirm it. To end every sign-in, reset the password on the phone.");
     }
   }, [session, clear]);
 
