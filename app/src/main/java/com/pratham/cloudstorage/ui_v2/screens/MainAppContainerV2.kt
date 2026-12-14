@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.pratham.cloudstorage.ui_v2.components.graphite.GNavItem
 import com.pratham.cloudstorage.ui_v2.components.graphite.GNavBar
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
@@ -100,6 +101,8 @@ fun MainAppContainerV2(
     onDismissOperation: () -> Unit = {}
 ) {
     var showTutorial by remember { mutableStateOf(!hasSeenTutorial) }
+    // Decided on the first frame from state the activity reads synchronously (folder and owner account).
+    var setupActive by rememberSaveable { mutableStateOf(selectedUri == null || !hasOwnerAccount) }
     var currentTab by remember { mutableStateOf(AppTabV2.Host) }
     val deviceOnline = rememberDeviceOnline()
     var showQrScannerModal by remember { mutableStateOf(false) }
@@ -242,19 +245,31 @@ fun MainAppContainerV2(
             }
         }
 
-        // Post-tutorial setup modal: only appears after tutorial is completed or skipped
-        if (!showTutorial && (selectedUri == null || !hasOwnerAccount)) {
-            InitialStorageSetupSheetV2(
+        // Setup (G3d). New installs get the whole flow once; if the folder or the account goes missing later,
+        // only those steps come back. Installs that already have both never see it.
+        val needsBasics = selectedUri == null || !hasOwnerAccount
+        if (setupActive || needsBasics) {
+            val status = hostStatusText(isNodeRunning, isNodeStarting, tunnelStatus)
+            SetupFlowV2(
                 folderUri = selectedUri,
                 hasPasswordSet = hasOwnerAccount,
                 onSelectFolder = onSelectFolder,
                 onSetPassword = onSetOwnerPassword,
-                onComplete = {}
+                onComplete = { setupActive = false },
+                basicsOnly = !setupActive,
+                isNodeRunning = isNodeRunning,
+                isNodeStarting = isNodeStarting,
+                reachability = status.reachability,
+                consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode),
+                recentEvents = recentEvents,
+                onToggleNode = onToggleNode,
+                onCopyLink = onCopyCode,
+                onOpenNotificationSettings = onOpenNotificationSettings,
             )
         }
 
         // Interactive in-app spotlight walkthrough overlay
-        if (showTutorial) {
+        if (showTutorial && !setupActive && !needsBasics) {
             AppWalkthroughOverlayV2(
                 onComplete = {
                     showTutorial = false

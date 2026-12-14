@@ -805,3 +805,17 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
 - **P10, PASS with "Auto launch" on (owner enabled it):** node running and `node_was_running=true`; `adb reboot` at 14:30:39, boot completed 14:35:06, owner unlocked. OnePlus delivered boot broadcasts one app at a time: our `BootReceiver` process started 14:36:42 ("Boot detected — restarting node service"), `ServerService` foreground `types=0x40000000` at 14:37:03, `TUNNEL_STATUS Connected` / `AGENT_CONNECTED` 1.4 s later. No `ForegroundServiceStartNotAllowedException`, no crash; Home shows "ONLINE • REACHABLE FROM YOUR BROWSER". The morning failure is therefore the OnePlus Auto launch restriction, not the app: users on OnePlus/OPPO need in-app guidance to enable it (follow-up).
 - **Auto launch guidance (S10), PASS on the OnePlus:** new Home card "RESTART AFTER REBOOT" for OnePlus/OPPO/realme, vivo/iQOO, Xiaomi/Redmi/POCO and Huawei/Honor, shown only while the node runs and after the battery exemption is set. It shows OEM-specific search steps ("search for “Auto launch”" on OnePlus). "OPEN SETTINGS" opens the Settings home (the OnePlus Auto launch list is not exported and its action is permission-protected, so it cannot be opened directly). "IT'S ON" hides the card; it stays hidden after a force-stop and relaunch (`auto_launch_acknowledged=true`). `AutoLaunchGuidanceTest` (3). Other OEM families are not device-verified.
 - **Endless ICE restarts after fallback (S22), fixed in the working tree, live check pending a deploy:** the browser left the failed peer connection open after falling back to the relay, so its state handlers kept calling `restartIce()` every ~20 s indefinitely (hundreds of attempts in one console session, each one renegotiating with the phone). `useWebRTC` now restarts ICE once per peer connection, closes the peer on fallback (the signalling socket stays open because it also carries relay traffic), and retries the direct path at 1, 2 and 4 minutes (`directRetryPolicy`), then stays on the relay until a manual reconnect, a new phone session or a successful direct connection. Playwright `webrtc-fallback.spec.ts` drives a fake peer with a controlled clock and fails on the old hook.
+
+### 2026-12-15 — DEFERRED_TESTS: redesign G3 setup flow (instrumented)
+- **What changed:** the "complete setup" dialog (`InitialStorageSetupSheetV2`) is replaced by the six-step `SetupFlowV2`
+  (welcome, folder, name and password, keep it awake, turn it on, open it on your laptop). Same callbacks and rules
+  (name 1–64 characters, password at least 8, typed twice).
+- **Test updated in the same change:** `InitialStorageSetupInstrumentedTest` now walks the real flow ("Let's go" →
+  "Next" → "Your name" / "Password" / "Type it again" → "Next" → "I'll do this later" → "Go on without waiting" →
+  "I'll do it later") and still checks that the typed username is sent and setup completes. It compiles
+  (`compileDebugAndroidTestKotlin`); it needs an emulator or a spare device to run.
+- **On a device, also check:** the account step moves on only after the account exists; the notification and
+  battery rows turn to "done" after returning from Android settings; "Waiting for your laptop…" changes to "Your
+  laptop is in!" when a browser signs in (`LOGIN_SUCCESS`).
+- **Status:** DEFERRED_TESTS (no emulator; `connectedAndroidTest` is never run on the owner's phone).
+

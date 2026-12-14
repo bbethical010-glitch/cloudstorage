@@ -14,7 +14,7 @@ class P1WordingGuardTest {
     private val exempt = setOf(
         "SharedAccessControlScreenV2.kt", "SettingsScreenV2.kt",
         "FilesScreenV2.kt", "AppWalkthroughOverlayV2.kt", "RemoteScreenV2.kt", "TransfersScreenV2.kt",
-        "QrScannerPairingScreenV2.kt", "OnboardingScreenV2.kt", "InitialStorageSetupSheetV2.kt", "UsersScreenV2.kt",
+        "QrScannerPairingScreenV2.kt", "OnboardingScreenV2.kt", "UsersScreenV2.kt",
         "LaunchingAnimationScreenV2.kt", "QrCodeModalV2.kt", "ControlPrivacyCardV2.kt", "BrutalistCards.kt",
         "DiagnosticsScreen.kt",
         "DashboardSkeletonV2.kt",

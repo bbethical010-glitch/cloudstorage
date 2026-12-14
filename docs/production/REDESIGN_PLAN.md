@@ -225,6 +225,8 @@ fixed separately, under its own name.
 - No support channel or store listing exists yet. "Send a report" and "Contact support" become "Copy details for
   support"; "Update now" is left out until there is a store listing.
 - G3 is committed in parts (G3a–G3g), each after `check:ui` and `check:gradle`, with the full gate before push.
+- Bottom navigation has five tabs as in the approved mockup (Home, Files, Activity, Sharing, More); "Connect
+  another phone" (the old Remote tab) opens from More (owner, 2026-12-15).
 
 **New dependencies (need owner approval before install):**
 - `ui/` (npm): `lucide-react`, `@fontsource/inter`, `@fontsource/ibm-plex-mono`.
