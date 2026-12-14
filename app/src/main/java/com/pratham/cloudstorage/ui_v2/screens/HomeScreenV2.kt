@@ -1,5 +1,12 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.components.weather.WeatherNodeControl
+import com.pratham.cloudstorage.HostLifecycleUiState
+import com.pratham.cloudstorage.StorageAccessUiState
+import com.pratham.cloudstorage.TransferSnapshot
+import com.pratham.cloudstorage.ui_v2.components.weather.WeatherState
+import com.pratham.cloudstorage.ui_v2.components.weather.weatherStateOf
+
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pratham.cloudstorage.AuditEvent
 import com.pratham.cloudstorage.VaultRole
-import com.pratham.cloudstorage.ui_v2.components.BonfireNodeButton
 import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
 import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
 import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
@@ -61,7 +67,9 @@ fun HomeScreenV2(
     onNavigateToTransfers: () -> Unit,
     onNavigateToShared: () -> Unit,
     onNavigateToVault: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** The core element's state (G2). Null falls back to what this screen's own parameters show. */
+    weather: WeatherState? = null,
 ) {
     val scrollState = rememberScrollState()
     // S09: "online" only when the relay tunnel is actually connected.
@@ -199,8 +207,20 @@ fun HomeScreenV2(
         BackgroundAccessCardV2(isNodeRunning = isNodeRunning)
         AutoLaunchCardV2(isNodeRunning = isNodeRunning)
 
-        // ── Hero Animated Bonfire Node Controller ─────────────────────────
-        BonfireNodeButton(
+        // ── Core element: the Weather is the cloud's status and its on/off control (G2) ──
+        WeatherNodeControl(
+            weather = weather ?: weatherStateOf(
+                lifecycle = when {
+                    isNodeStarting -> HostLifecycleUiState.STARTING
+                    isNodeRunning -> HostLifecycleUiState.RUNNING
+                    else -> HostLifecycleUiState.STOPPED
+                },
+                reachability = hostStatus.reachability,
+                storage = if (folderUri == null) StorageAccessUiState.NOT_CONFIGURED else StorageAccessUiState.READY,
+                deviceOnline = true,
+                transfers = TransferSnapshot(),
+                hostStartFailed = false,
+            ),
             isNodeRunning = isNodeRunning,
             isNodeStarting = isNodeStarting,
             onToggle = onToggleNode

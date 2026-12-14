@@ -42,6 +42,7 @@ import { getAllActions, enqueue, reviewAction, approveReviewedAction, replayAll,
 import { storageMessage } from '../../app/lib/offline/BrowserStore';
 import type { FileNode } from '../../app/components/web/console/types';
 import { transferStore, useTransferRecords, type TransferScope, type TransferRecord } from '../lib/transferStore';
+import { weatherForConsole } from '../lib/weather';
 import { classifyRequestFailure, type RequestState } from '../lib/requestState';
 import { isTestLogsEnabled, recordTestLog, testLogReport } from '../lib/testDiagnostics';
 
@@ -122,6 +123,21 @@ export const WebConsoleV2: React.FC = () => {
   const transferReasons = useRef(new Map<string, 'cancelled' | 'paused'>());
   const transferSessionId = useMemo(() => crypto.randomUUID(), [session?.token, session?.nodeId]);
   const transfers = useTransferRecords();
+  const [browserOnline, setBrowserOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
+  useEffect(() => {
+    const update = () => setBrowserOnline(navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update); };
+  }, []);
+  // G2: the console's weather comes only from what the browser verified (connection, its own network,
+  // bytes actually moving, and the typed error of the latest file or storage request).
+  const consoleWeather = weatherForConsole({
+    connection: connectionStatus,
+    browserOnline,
+    movingFiles: transfers.some((record) => record.status === 'active' || record.status === 'verifying'),
+    errorKind: fileRequest.errorKind ?? storageRequest.errorKind ?? null,
+  });
   const transferSessionScope = useMemo(() => session ? {
     origin: window.location.origin,
     nodeId: session.nodeId,
@@ -840,6 +856,7 @@ export const WebConsoleV2: React.FC = () => {
         onUploadClick={() => fileInputRef.current?.click()}
         phoneName={undefined}
         connectionStatus={connectionStatus}
+        weather={consoleWeather}
         storage={storage}
         fileCount={isLoadingFiles || fileRequestFailed || fileRequest.status === 'idle' ? undefined : files.length}
         onDisconnect={() => { void auth.disconnect(); if (inviteCode) useHostLogin(); }}

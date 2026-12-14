@@ -48,7 +48,7 @@ export const FloatingTransferDockV2: React.FC<FloatingTransferDockV2Props> = ({
             />
           </div>
 
-          <div className="flex items-center justify-between text-[10px] font-headline uppercase font-semibold text-inverse-on-surface opacity-90">
+          <div className="flex items-center justify-between text-[10px] font-headline uppercase font-semibold text-gs-bg opacity-90">
             <span className="truncate max-w-[200px]">{currentTransfer.name}</span>
             <span>{avgProgress}% reported</span>
           </div>

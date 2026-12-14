@@ -1,6 +1,7 @@
 package com.pratham.cloudstorage
 
 import android.app.Notification
+import com.pratham.cloudstorage.ui_v2.components.weather.notificationGlyph
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
@@ -391,7 +392,7 @@ class ServerService : Service() {
                     Log.e("ServerService", "Cannot start node: no valid storage folder selected")
                     createNotificationChannel()
                     val fallbackNotification = NotificationCompat.Builder(this, CHANNEL_ID)
-                        .setSmallIcon(android.R.drawable.stat_sys_upload)
+                        .setSmallIcon(R.drawable.ic_stat_weather_nofolder)
                         .setContentTitle("Enablit")
                         .setContentText("Cannot start: no storage folder selected")
                         .build()
@@ -408,7 +409,7 @@ class ServerService : Service() {
                          Log.e("ServerService", "URI permission revoked")
                         createNotificationChannel()
                         val fallbackNotification = NotificationCompat.Builder(this, CHANNEL_ID)
-                            .setSmallIcon(android.R.drawable.stat_sys_upload)
+                            .setSmallIcon(R.drawable.ic_stat_weather_nofolder)
                             .setContentTitle("Enablit")
                             .setContentText("Cannot start: storage permission revoked")
                             .build()
@@ -421,7 +422,7 @@ class ServerService : Service() {
                     Log.e("ServerService", "Invalid storage URI (${e.javaClass.simpleName})")
                     createNotificationChannel()
                     val fallbackNotification = NotificationCompat.Builder(this, CHANNEL_ID)
-                        .setSmallIcon(android.R.drawable.stat_sys_upload)
+                        .setSmallIcon(R.drawable.ic_stat_weather_needs)
                         .setContentTitle("Enablit")
                         .setContentText("Cannot start: invalid storage configuration")
                         .build()
@@ -468,7 +469,7 @@ class ServerService : Service() {
         createNotificationChannel()
 
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setSmallIcon(R.drawable.ic_stat_weather_starting)
             .setContentTitle("Storage node starting")
             .setContentText("Validating and starting the local service")
             .setOngoing(true)
@@ -3039,7 +3040,8 @@ class ServerService : Service() {
         val stop = android.app.PendingIntent.getService(this, 0, Intent(this, ServerService::class.java).setAction(ACTION_STOP_SERVER),
             android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_upload).setContentTitle("Local storage service running")
+            .setSmallIcon(notificationGlyph(hostStatusText(isNodeRunning = true, isNodeStarting = false, tunnelStatusFlow.value.name).reachability))
+            .setContentTitle("Local storage service running")
             .setContentText(hostStatusText(isNodeRunning = true, isNodeStarting = false, tunnelStatusFlow.value.name).notification).setContentIntent(open)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop node", stop)
             .setOngoing(true).setOnlyAlertOnce(true).build()

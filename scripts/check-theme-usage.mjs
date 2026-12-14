@@ -13,7 +13,8 @@ const OLD = ['primary', 'on-primary', 'primary-container', 'on-primary-container
   'tertiary', 'on-tertiary', 'tertiary-container', 'on-tertiary-container', 'background', 'on-background', 'surface',
   'on-surface', 'on-surface-variant', 'surface-bright', 'surface-dim', 'surface-container', 'surface-container-lowest',
   'surface-container-low', 'surface-container-high', 'surface-container-highest', 'outline', 'outline-variant', 'error',
-  'on-error', 'error-container', 'on-error-container', 'success', 'warning', 'info'];
+  'on-error', 'error-container', 'on-error-container', 'success', 'warning', 'info',
+  'inverse-surface', 'inverse-on-surface', 'inverse-primary', 'primary-fixed-dim', 'surface-variant', 'surface-tint'];
 const PREFIX = '(?:bg|text|border|ring|divide|accent|fill|stroke|from|via|to|outline|decoration|placeholder|caret)';
 const rules = [
   { name: 'old kit utility', re: new RegExp(`(?<![\\w-])${PREFIX}-(?:${OLD.join('|')})(?:/\\d+)?(?![\\w-])`, 'g') },

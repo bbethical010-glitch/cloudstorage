@@ -4,6 +4,20 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-14T22:05+0530 — Redesign G2 (Weather core element) implemented and gated; committed on `redesign/graphite-signal`.**
+  - The nine weather states come from real signals only:
+    - Android: `weatherStateOf` uses host lifecycle, failed start, storage access, device online, reachability and transfers that are actually moving.
+    - Web: `weatherForConsole` uses the verified connection, browser online, moving transfers and the request error kind.
+  - Compose Canvas and React SVG ports of the approved drawing, with the same keyframes. Still/reduced-motion shows the rest pose.
+  - Home's `WeatherNodeControl` replaces the bonfire (same toggle and TalkBack action). The console side nav shows the weather. Ongoing and cannot-start notifications use weather glyphs; wording is unchanged until G3/G4.
+  - **Evidence:**
+    - `check:ui` pass.
+    - `check:gradle` pass: app 391/391 (adds `WeatherStateTest` 4), relay 82/82.
+    - Playwright `graphite-components.spec.ts` 14/14 and `ui-repair-phase2` 19/19 with the component spec.
+    - Artifact checks pass apart from browser JUnit.
+    - Full browser run 292/300. All 8 failures carry the known first-page-freeze signature; the 2 not seen before pass in isolation.
+  - **Next:** G3 (Android screens: voice, setup flow, mission tour, errors).
+
 - **2026-12-14T19:10+0530 — Browser-suite flakiness: root cause found (environment) and test waits fixed.**
   - **Root cause:** on this Mac, headless and headed Chrome 158 freeze the page main thread for 4–12 s the first time a new page lays out text.
     - Measured in-page: a timer chain stops; a no-text page never freezes; a one-line text page always does.

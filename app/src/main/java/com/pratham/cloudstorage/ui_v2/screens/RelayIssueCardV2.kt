@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.components.weather.rememberDeviceOnline
+
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.*
 import android.content.Context
@@ -62,24 +64,3 @@ fun RelayIssueCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-private fun rememberDeviceOnline(): Boolean {
-    val context = LocalContext.current
-    val connectivity = remember { context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
-    val online = remember { mutableStateOf(isOnline(connectivity)) }
-    DisposableEffect(connectivity) {
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) { online.value = isOnline(connectivity) }
-            override fun onLost(network: Network) { online.value = isOnline(connectivity) }
-            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { online.value = isOnline(connectivity) }
-        }
-        runCatching { connectivity.registerDefaultNetworkCallback(callback) }
-        onDispose { runCatching { connectivity.unregisterNetworkCallback(callback) } }
-    }
-    return online.value
-}
-
-private fun isOnline(connectivity: ConnectivityManager): Boolean = runCatching {
-    connectivity.getNetworkCapabilities(connectivity.activeNetwork)
-        ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-}.getOrDefault(true)

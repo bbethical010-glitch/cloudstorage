@@ -143,3 +143,41 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByLabel('Folder name').locator('..')).toHaveCSS('border-top-color', rgb(t['control-border']));
   });
 }
+
+// ---- G2: the Weather element ----
+import { weatherForConsole } from '../../src/app-v2/lib/weather';
+
+test('console weather comes from real browser signals, most urgent first', () => {
+  const base = { connection: 'relay' as const, browserOnline: true, movingFiles: false, errorKind: null };
+  expect(weatherForConsole(base)).toBe('on');
+  expect(weatherForConsole({ ...base, connection: 'direct', movingFiles: true })).toBe('busy');
+  expect(weatherForConsole({ ...base, connection: 'connecting' })).toBe('waiting');
+  expect(weatherForConsole({ ...base, connection: 'unknown' })).toBe('starting');
+  expect(weatherForConsole({ ...base, connection: 'offline' })).toBe('off');
+  expect(weatherForConsole({ ...base, connection: 'failed' })).toBe('off');
+  expect(weatherForConsole({ ...base, errorKind: 'phone-unavailable' })).toBe('off');
+  expect(weatherForConsole({ ...base, errorKind: 'storage-disconnected' })).toBe('nofolder');
+  expect(weatherForConsole({ ...base, errorKind: 'authentication-expired' })).toBe('needs');
+  expect(weatherForConsole({ ...base, browserOnline: false, errorKind: 'storage-disconnected' })).toBe('offline');
+  expect(weatherForConsole({ ...base, errorKind: 'storage-disconnected', movingFiles: true })).toBe('nofolder');
+});
+
+test('weather element names its state for screen readers and animates', async ({ page }) => {
+  await page.goto(GALLERY);
+  const weather = page.getByRole('region', { name: 'Weather' });
+  await expect(weather.getByRole('img')).toHaveCount(9);
+  await expect(weather.getByRole('img', { name: 'Status: On. Your cloud is on' })).toBeVisible();
+  await expect(weather.getByRole('img', { name: /Status: Folder missing/ })).toBeVisible();
+  const running = await page.locator('[data-weather="busy"] .gs-w-rain').first().evaluate((el) => getComputedStyle(el).animationName);
+  expect(running).toBe('gs-w-rain');
+});
+
+for (const mode of ['still', 'reduced-motion'] as const) {
+  test(`weather is still with ${mode}`, async ({ page }) => {
+    if (mode === 'reduced-motion') await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(mode === 'still' ? `${GALLERY}?still` : GALLERY);
+    const names = await page.locator('.gs-weather *').evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName));
+    expect(names.length).toBeGreaterThan(20);
+    expect(names.filter((n) => n !== 'none')).toEqual([]);
+  });
+}

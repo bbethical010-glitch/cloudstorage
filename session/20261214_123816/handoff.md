@@ -69,3 +69,17 @@
   - graphite-components.spec.ts (10): Playwright on the gallery fixture.
   - Robolectric gallery GraphiteG1Shots (opt-in).
 - Screens still use the old Brutalist wrappers; G3/G4 move them to the new components.
+
+## G2 (Weather element), 2026-12-14 night
+- State model:
+  - Android: `ui_v2/components/weather/WeatherState.kt`, `weatherStateOf(...)`. Priority: needs (host ERROR or failed HOST_START) > folder missing (storage unavailable) > starting/off (lifecycle) > no internet (deviceOnline) > reachability. Busy only while a transfer is ACTIVE or VERIFYING.
+  - Web: `ui/src/app-v2/lib/weather.ts`, `weatherForConsole(...)`. Inputs are connection, browser online, moving files and request errorKind.
+- Element:
+  - Compose `WeatherElement` (Canvas port of `element.js DRAW.weather`, same keyframes; still mode = rest pose, honours ANIMATOR_DURATION_SCALE 0).
+  - React `WeatherElement` (SVG + gs-w-* keyframes; still prop and prefers-reduced-motion).
+- Home: `WeatherNodeControl` replaces `BonfireNodeButton` (deleted) with the same toggle and the same TalkBack labels. `rememberDeviceOnline` moved into the weather package and is shared with RelayIssueCardV2.
+- Notifications: `ic_stat_weather_*` vector glyphs; `notificationGlyph(reachability)` picks the ongoing icon. The cannot-start notifications use the folder/needs glyphs. Wording is unchanged (G3).
+- Web: the side-nav status card and brand mark show the weather. Connection labels are unchanged so tests stay valid (wording in G4).
+- Guard now also blocks `inverse-*` and the other leftover M3 utility names.
+- Environment: this Mac wiped `~/.gradle` again around 20:20 (disk 94% full, ~12 GB free). Gradle 8.7 was re-fetched with curl and the SHA-256 verified.
+- Tests: WeatherStateTest (4), plus 4 new Playwright tests in graphite-components.spec.ts (mapping, label/animation, still, reduced motion).

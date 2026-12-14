@@ -1,4 +1,6 @@
 import React from 'react';
+import { WeatherElement } from '../ui/Weather';
+import { weatherForConsole, type WeatherState } from '../../lib/weather';
 import { AppIcon } from '../../components/ui/AppIcon';
 import { usePermissions } from '../../../../src/app/hooks/usePermissions';
 
@@ -17,6 +19,8 @@ interface SideNavV2Props {
   };
   phoneName?: string;
   connectionStatus?: 'direct' | 'relay' | 'connecting' | 'offline' | 'failed' | 'unknown';
+  /** The console's weather (G2). Defaults to the state implied by the connection alone. */
+  weather?: WeatherState;
   onDisconnect?: () => void;
 }
 
@@ -29,8 +33,10 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
   storage,
   phoneName,
   connectionStatus = 'unknown',
+  weather,
   onDisconnect,
 }) => {
+  const weatherState = weather ?? weatherForConsole({ connection: connectionStatus, browserOnline: typeof navigator === 'undefined' || navigator.onLine, movingFiles: false });
   const { canUpload } = usePermissions();
 
   const measuredStorage = Boolean(storage && storage.totalBytes > 0 && storage.usedBytes >= 0 && storage.usedBytes <= storage.totalBytes);
@@ -60,9 +66,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
           className="flex items-center justify-between pb-3 border-b-2 border-gs-border text-left w-full hover:bg-gs-surface-3 transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-gs-error-bg border-2 border-gs-border flex items-center justify-center">
-              <AppIcon name="flame" size={18} className="text-gs-bg animate-flame" />
-            </div>
+            <WeatherElement state={weatherState} size={32} decorative still />
             <div>
               <span className="font-headline font-extrabold text-lg tracking-tight uppercase leading-none block">
                 ENABLIT
@@ -215,18 +219,15 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
           </div>
         </div>
 
-        {/* Bonfire Status Badge */}
-        <div className="p-3 bg-gs-text text-gs-bg border-2 border-gs-border animate-bonfire">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-headline font-bold text-gs-bg uppercase tracking-wider flex items-center gap-1.5">
-              <AppIcon name="sparkles" size={14} className="text-gs-bg animate-flame" />
-              {connectionLabel}
-            </span>
-            <span className="w-2 h-2 rounded-full bg-gs-primary-subtle animate-ping" />
+        {/* Status: the Weather element (G2) with the verified connection label */}
+        <div className="flex items-center gap-3 rounded-gs-card border border-gs-border bg-gs-surface p-3" data-testid="console-weather">
+          <WeatherElement state={weatherState} size={48} decorative />
+          <div className="min-w-0">
+            <span className="block text-[13px] font-semibold text-gs-text">{connectionLabel}</span>
+            <p className="text-xs leading-tight text-gs-text-2">
+              {connectionDescription}{phoneName ? ` Host: ${phoneName}.` : ''}
+            </p>
           </div>
-          <p className="text-[11px] text-inverse-on-surface font-body opacity-90 leading-tight">
-            {connectionDescription}{phoneName ? ` Host: ${phoneName}.` : ''}
-          </p>
         </div>
 
         {/* Disconnect Action */}

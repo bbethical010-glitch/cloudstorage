@@ -109,6 +109,38 @@ html {
   animation: gs-shimmer 1.8s ease-in-out infinite;
 }
 
+/* ---- Weather core element (G2): timings match docs/design/redesign/v2/element.js; 0% is the rest pose ---- */
+.gs-weather * { transform-box: view-box; }
+@keyframes gs-w-drift { 0%,100% { transform: translateX(0); } 25% { transform: translateX(6px); } 75% { transform: translateX(-6px); } }
+@keyframes gs-w-turn { to { transform: rotate(360deg); } }
+@keyframes gs-w-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+@keyframes gs-w-rain { 0% { transform: translateY(0); opacity: .9; } 100% { transform: translateY(44px); opacity: 0; } }
+@keyframes gs-w-snow-l { 0% { transform: translate(0,0); opacity: .9; } 50% { transform: translate(8px,24px); } 100% { transform: translate(0,48px); opacity: 0; } }
+@keyframes gs-w-snow-r { 0% { transform: translate(0,0); opacity: .9; } 50% { transform: translate(-8px,24px); } 100% { transform: translate(0,48px); opacity: 0; } }
+@keyframes gs-w-flash { 0%,20% { opacity: 1; } 22%,56% { opacity: .15; } 58%,66% { opacity: 1; } 68%,96% { opacity: .15; } 100% { opacity: 1; } }
+@keyframes gs-w-wind { 0% { stroke-dashoffset: 0; } 35% { stroke-dashoffset: -1; } 35.1% { stroke-dashoffset: 1; } 100% { stroke-dashoffset: 0; } }
+@keyframes gs-w-fog { 0%,100% { transform: translateX(0); opacity: .9; } 50% { transform: translateX(12px); opacity: .35; } }
+@keyframes gs-w-twinkle { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.6); opacity: .3; } }
+@keyframes gs-w-rise { 0% { transform: translateY(30px); } 100% { transform: translateY(0); } }
+@keyframes gs-w-arrow { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes gs-w-hop { 0%,100% { transform: translateY(0); } 40% { transform: translateY(-8px); } 60% { transform: translateY(0); } }
+.gs-w-drift { animation: gs-w-drift 6s ease-in-out infinite; }
+.gs-w-turn { animation: gs-w-turn 48s linear infinite; }
+.gs-w-pulse { animation: gs-w-pulse 3s ease-in-out infinite; }
+.gs-w-rain { animation: gs-w-rain .8s ease-in infinite both; }
+.gs-w-snow-l { animation: gs-w-snow-l 2.2s ease-in infinite both; }
+.gs-w-snow-r { animation: gs-w-snow-r 2.2s ease-in infinite both; }
+.gs-w-flash { animation: gs-w-flash 3s linear infinite; }
+.gs-w-wind { animation: gs-w-wind 2.4s ease-in-out infinite; }
+.gs-w-fog { animation: gs-w-fog 3.4s ease-in-out infinite; }
+.gs-w-twinkle { animation: gs-w-twinkle 2s ease-in-out infinite; }
+.gs-w-rise { animation: gs-w-rise 3s ease-in-out infinite alternate; }
+.gs-w-arrow { animation: gs-w-arrow 2s ease-in-out infinite; }
+.gs-w-hop { animation: gs-w-hop 2.2s ease-in-out infinite; }
+/* Still and reduced motion: no animation, and no start delays, so every item sits at its rest pose. */
+.gs-weather-still *, .gs-weather-still { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .gs-weather * { animation: none !important; } }
+
 @media (prefers-reduced-motion: reduce) {
   .animate-flame, .animate-bonfire, .radar-beam, .skeleton-box { animation: none; }
 }

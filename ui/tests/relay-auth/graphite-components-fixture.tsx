@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   AppIcon, Button, Card, Checkbox, ConfirmDialog, EmptyState, ErrorCard, IconButton, Menu, ProgressBar, Segmented,
-  StatusBadge, Switch, TextField, Toast, Tooltip, statusStyles, type StatusKind,
+  StatusBadge, Switch, TextField, Toast, Tooltip, statusStyles, type StatusKind, WeatherElement,
 } from '../../src/app-v2/components/ui';
+import { WEATHER_COPY, type WeatherState } from '../../src/app-v2/lib/weather';
 import '../../src/app-v2/styles/v2-theme.css';
 
 function Gallery() {
@@ -68,6 +69,14 @@ function Gallery() {
           <Card><p className="text-sm">A plain card.</p></Card>
           <EmptyState icon="folder-open" title="This folder is empty" message="Upload from this computer." action={<Button variant="primary" icon="upload">Upload files</Button>} />
           <div className="flex gap-3 text-gs-text"><AppIcon name="cloud" /><AppIcon name="smartphone" /><AppIcon name="shield" /><AppIcon name="hard-drive" /></div>
+        </section>
+        <section aria-label="Weather" className="grid grid-cols-3 gap-4">
+          {(Object.keys(WEATHER_COPY) as WeatherState[]).map((state) => (
+            <figure key={state} className="flex flex-col items-center gap-1">
+              <WeatherElement state={state} size={112} still={new URLSearchParams(location.search).has('still')} />
+              <figcaption className="text-[13px] font-medium text-gs-text">{WEATHER_COPY[state].title}</figcaption>
+            </figure>
+          ))}
         </section>
         <output data-testid="confirmed">{confirmed}</output>
       </div>

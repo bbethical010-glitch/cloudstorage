@@ -19,6 +19,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pratham.cloudstorage.*
+import com.pratham.cloudstorage.ui_v2.components.weather.rememberDeviceOnline
+import com.pratham.cloudstorage.ui_v2.components.weather.weatherState
 import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
 import com.pratham.cloudstorage.ui_v2.theme.*
 import androidx.compose.foundation.shape.CircleShape
@@ -91,6 +93,7 @@ fun MainAppContainerV2(
 ) {
     var showTutorial by remember { mutableStateOf(!hasSeenTutorial) }
     var currentTab by remember { mutableStateOf(AppTabV2.Host) }
+    val deviceOnline = rememberDeviceOnline()
     var showQrScannerModal by remember { mutableStateOf(false) }
     var showUsers by remember { mutableStateOf(false) }
     var showLogs by remember { mutableStateOf(false) }
@@ -138,6 +141,10 @@ fun MainAppContainerV2(
                             )
 
                         currentTab == AppTabV2.Host -> HomeScreenV2(
+                            weather = uiState.weatherState(
+                                reachability = hostStatusText(isNodeRunning, isNodeStarting, tunnelStatus).reachability,
+                                deviceOnline = deviceOnline
+                            ),
                             isNodeRunning = isNodeRunning,
                             isNodeStarting = isNodeStarting,
                             tunnelStatus = tunnelStatus,
