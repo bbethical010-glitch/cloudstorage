@@ -47,6 +47,9 @@ test('new invitation in an authenticated tab cannot inherit Contributor and Mana
   }, { token: UI_REPAIR_SESSION, node: UI_REPAIR_NODE_ID });
   await page.goto(`${UI_REPAIR_CONSOLE}?invite=${'ab'.repeat(16)}`);
   await expect(page.getByLabel('Your role', { exact: true })).toHaveText('Contributor');
+  // Count only after the first tab's own listing has landed; the role label can render before that read,
+  // which made the "no new reads" check below race the first tab instead of testing the new one.
+  await expect(file(page)).toBeVisible();
   const readsBefore = host.requests('/api/files').length;
   await page.goto(`${UI_REPAIR_CONSOLE}?invite=${'cd'.repeat(16)}`);
   await expect(page.getByRole('heading', { name: 'Node Locked' })).toBeVisible();

@@ -4,6 +4,12 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-15T03:10+0530 — Redesign G3 (Android screens) implemented and gated in seven commits (G3a–G3g) on `redesign/graphite-signal`.**
+  - **G3a** plain wording source (`design/copy/errors.json` → `ProblemCopy.kt`, checked in `tokens:check`), status text, P1 wording guard; owner-approved `LOGIN_SUCCESS` and `SHARE_CREATED` audit emits (additive). **G3b** error cards on `GErrorCard`, folder-missing Stop screen. **G3c** five-tab frame (owner decision: Remote under More) and the new Home. **G3d** six-step setup flow. **G3e** mission tour on Home (real events only; one-time offer for old-tour users). **G3f** Files, Activity, Sharing, People, another phone, pairing, QR. **G3g** More, report a problem, notification text; old kit removed; P1 exemption list empty.
+  - **Defects found and fixed on the way:** the password-reset confirmation had been lost in an earlier rebuild, so "Reset your password" did nothing (restored, DEFERRED_TESTS row); Sharing showed a password field that was never sent; the QR popup showed an unusable six-character snippet; Remote used a hard-coded address instead of the configured one; guest access was described as Wi-Fi only.
+  - **Evidence:** `check:gradle` pass for every part (app 415 JVM tests, relay 82); `check:ui` pass; Robolectric review shots for every rebuilt screen in both themes (Home and setup also at 2× text). Browser suite 290/300 on the full run; G3 changed no web code. 8 of the 10 failures passed on re-run (first-page freeze). `user-roles.spec.ts:29` was a test race (counted file reads before the first tab's own listing landed), fixed by waiting for that listing; 12/12 role tests pass three times in a row. `public-share.spec.ts:193` stays a freeze timeout (fails and passes on both HEAD and the pre-G2 commit). `check:artifacts` is red only because the browser report is not clean, as expected under the owner's 2026-12-14 decision.
+  - **Device-only checks** (setup flow, Files/People instrumented tests, password reset) are in the ledger as DEFERRED_TESTS.
+  - **Next:** G4 (web console and share page), then deploy with the owner's go-ahead.
 - **2026-12-14T22:05+0530 — Redesign G2 (Weather core element) implemented and gated; committed on `redesign/graphite-signal`.**
   - The nine weather states come from real signals only:
     - Android: `weatherStateOf` uses host lifecycle, failed start, storage access, device online, reachability and transfers that are actually moving.
