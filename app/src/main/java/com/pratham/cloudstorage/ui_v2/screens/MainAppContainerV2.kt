@@ -231,7 +231,8 @@ fun MainAppContainerV2(
                             onScanQr = onScanQr,
                             onConnectRemote = onConnectRemote,
                             onDisconnectRemote = onDisconnectRemote,
-                            onRefreshFiles = onRefreshRemoteFiles
+                            onRefreshFiles = onRefreshRemoteFiles,
+                            onBack = { currentTab = AppTabV2.Settings }
                         )
 
                         currentTab == AppTabV2.Settings -> SettingsScreenV2(

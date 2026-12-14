@@ -1,27 +1,38 @@
 package com.pratham.cloudstorage.ui_v2.components
 
-import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
-import com.pratham.cloudstorage.ui_v2.theme.*
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
+import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteType
 
 fun generateQrBitmap(content: String, size: Int = 512): Bitmap? {
     if (content.isBlank()) return null
@@ -40,107 +51,56 @@ fun generateQrBitmap(content: String, size: Int = 512): Bitmap? {
 }
 
 /**
- * Reusable Neo-Brutalist QR Code dialog modal.
+ * Your phone's code as a QR (G3f). Shows the whole code with a copy button: the old six-character snippet
+ * could not be typed anywhere (S17). The QR keeps a white quiet zone in both themes so cameras can read it.
  */
 @Composable
 fun QrCodeModalV2(
-    title: String = "MY NODE QR CODE",
-    subtitle: String = "Scan this QR code from another device to connect instantly.",
-    /** Null when there is no valid node ID yet: shows an explanation instead of a dead QR. */
+    title: String = "Your phone's code",
+    subtitle: String = "Scan it from another phone's Enablit or with its camera.",
+    /** Null when there is no valid code yet: shows an explanation instead of a dead QR. */
     qrContent: String?,
     codeDisplay: String = "",
     onDismiss: () -> Unit
 ) {
-    val qrBitmap = remember(qrContent) {
-        qrContent?.let { generateQrBitmap(it, 512) }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = GraphiteTheme.colors.bg,
-        shape = RoundedCornerShape(0.dp),
-        title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+    val c = GraphiteTheme.colors
+    val clipboard = LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
+    val qrBitmap = remember(qrContent) { qrContent?.let { generateQrBitmap(it, 512) } }
+    GDialog(
+        title = title,
+        message = subtitle,
+        confirmLabel = "Done",
+        onConfirm = onDismiss,
+        onDismiss = onDismiss,
+        dismissLabel = "Close",
+        icon = Lucide.QrCode,
+    ) {
+        if (qrBitmap != null) {
+            Box(
+                Modifier.align(Alignment.CenterHorizontally)
+                    .clip(RoundedCornerShape(GraphiteRadius.Card))
+                    .background(Color.White) // graphite-allow: QR codes need a white quiet zone in both themes
+                    .padding(12.dp)
             ) {
-                Text(
-                    text = title,
-                    style = EnablitTypographyV2.titleMedium,
-                    color = GraphiteTheme.colors.text,
-                    fontWeight = FontWeight.Bold
-                )
-                IconButton(onClick = onDismiss) {
-                    Icon(imageVector = Lucide.X, contentDescription = "Close", tint = GraphiteTheme.colors.text)
-                }
+                Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "QR code for your phone", modifier = Modifier.size(190.dp))
             }
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = subtitle,
-                    style = EnablitTypographyV2.bodySmall,
-                    color = GraphiteTheme.colors.text2,
-                    textAlign = TextAlign.Center
-                )
-
-                if (qrBitmap != null) {
-                    Box(
-                        modifier = Modifier
-                            .background(Color.White) // graphite-allow: QR codes need a white quiet zone in both themes
-                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
-                            .padding(12.dp)
-                    ) {
-                        Image(
-                            bitmap = qrBitmap.asImageBitmap(),
-                            contentDescription = "QR Code",
-                            modifier = Modifier.size(190.dp)
-                        )
-                    }
-                } else if (qrContent == null) {
-                    Text(
-                        text = "No node ID yet. Start the node to get a QR code.",
-                        color = GraphiteTheme.colors.text
-                    )
-                }
-
-                if (codeDisplay.isNotBlank()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(GraphiteTheme.colors.surface2)
-                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
-                            .padding(vertical = 8.dp, horizontal = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val clean = codeDisplay.take(6).uppercase()
-                        val formatted = if (clean.length == 6) "${clean.take(3)}-${clean.takeLast(3)}" else clean
-                        Text(
-                            text = formatted,
-                            style = EnablitTypographyV2.titleLarge.copy(
-                                fontFamily = PlexMonoV2,
-                                letterSpacing = 3.sp
-                            ),
-                            color = GraphiteTheme.colors.text,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            BrutalistButton(
-                text = "DONE",
-                onClick = onDismiss,
-                backgroundColor = GraphiteTheme.colors.surface,
-                borderColor = GraphiteTheme.colors.controlBorder,
-                textColor = GraphiteTheme.colors.text,
+        } else {
+            Text("No code yet. Turn your cloud on to get one.", style = EnablitTypographyV2.bodyMedium, color = c.text)
+        }
+        if (codeDisplay.isNotBlank()) {
+            Text(
+                codeDisplay,
+                style = GraphiteType.technical,
+                color = c.text,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(GraphiteRadius.Input)).background(c.surface2).padding(10.dp)
+            )
+            GButton(
+                if (copied) "Copied" else "Copy full code",
+                { clipboard.setText(AnnotatedString(codeDisplay)); copied = true },
+                size = GButtonSize.Small,
+                icon = if (copied) Lucide.Check else Lucide.Copy
             )
         }
-    )
+    }
 }

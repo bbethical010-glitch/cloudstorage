@@ -1,47 +1,110 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
-import com.pratham.cloudstorage.ui_v2.icons.Lucide
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.pratham.cloudstorage.AndroidErrorKind
 import com.pratham.cloudstorage.CanonicalStoragePath
 import com.pratham.cloudstorage.NativeDocument
 import com.pratham.cloudstorage.NativeFileEntry
+import com.pratham.cloudstorage.NativeFilesErrorKind
 import com.pratham.cloudstorage.NativeFilesState
+import com.pratham.cloudstorage.VaultPathPolicy
 import com.pratham.cloudstorage.transferBytes
-import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
-import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
-import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
-import com.pratham.cloudstorage.ui_v2.theme.*
+import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
+import com.pratham.cloudstorage.ui_v2.components.graphite.GDivider
+import com.pratham.cloudstorage.ui_v2.components.graphite.GEmptyState
+import com.pratham.cloudstorage.ui_v2.components.graphite.GErrorCard
+import com.pratham.cloudstorage.ui_v2.components.graphite.GErrorLevel
+import com.pratham.cloudstorage.ui_v2.components.graphite.GFileRow
+import com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GMenu
+import com.pratham.cloudstorage.ui_v2.components.graphite.GMenuItem
+import com.pratham.cloudstorage.ui_v2.components.graphite.GSegmented
+import com.pratham.cloudstorage.ui_v2.components.graphite.GTextField
+import com.pratham.cloudstorage.ui_v2.copy.problem
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
+import com.pratham.cloudstorage.ui_v2.theme.FileTypeClass
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
+import com.pratham.cloudstorage.ui_v2.theme.fileTypeClassOf
+import java.util.Calendar
+import java.util.Locale
+
+/** Type filter (approved mockup T4: All, Photos, Documents). Photos holds videos too, like a camera roll. */
+enum class FilesFilter(val label: String) { All("All"), Photos("Photos"), Documents("Documents") }
+
+/** Folders always stay visible so people can still move around while filtering. */
+internal fun FilesFilter.accepts(doc: NativeDocument): Boolean {
+    if (this == FilesFilter.All || doc.directory) return true
+    val type = fileTypeClassOf(false, doc.mimeType, doc.name)
+    return when (this) {
+        FilesFilter.All -> true
+        FilesFilter.Photos -> type == FileTypeClass.IMAGE || type == FileTypeClass.VIDEO
+        FilesFilter.Documents -> type == FileTypeClass.PDF || type == FileTypeClass.DOCUMENT
+    }
+}
+
+/** "Today", "Yesterday" or a short date: people read days, not timestamps. */
+internal fun friendlyDay(modified: Long?, now: Long = System.currentTimeMillis(), locale: Locale = Locale.getDefault()): String {
+    if (modified == null || modified <= 0) return "Date unknown"
+    val then = Calendar.getInstance().apply { timeInMillis = modified }
+    val today = Calendar.getInstance().apply { timeInMillis = now }
+    val yesterday = Calendar.getInstance().apply { timeInMillis = now; add(Calendar.DAY_OF_YEAR, -1) }
+    fun Calendar.sameDay(other: Calendar) = get(Calendar.YEAR) == other.get(Calendar.YEAR) && get(Calendar.DAY_OF_YEAR) == other.get(Calendar.DAY_OF_YEAR)
+    return when {
+        then.sameDay(today) -> "Today"
+        then.sameDay(yesterday) -> "Yesterday"
+        else -> {
+            val month = then.getDisplayName(Calendar.MONTH, Calendar.SHORT, locale).orEmpty()
+            val day = then.get(Calendar.DAY_OF_MONTH)
+            if (then.get(Calendar.YEAR) == today.get(Calendar.YEAR)) "$day $month" else "$day $month ${then.get(Calendar.YEAR)}"
+        }
+    }
+}
+
+/** Plain words for each reason the folder can't be listed (P1/P5). The raw message stays under details. */
+internal data class FilesProblem(val title: String, val why: String, val fix: String?)
+
+internal fun filesProblem(kind: NativeFilesErrorKind?): FilesProblem = when (kind) {
+    NativeFilesErrorKind.NO_STORAGE_SELECTED -> FilesProblem("No folder chosen yet", "Choose where your files live.", "Choose folder")
+    NativeFilesErrorKind.OWNER_NOT_READY -> FilesProblem("Finish setting up first", "Set your name and password, then your files show up here.", null)
+    NativeFilesErrorKind.ACCESS_REVOKED -> AndroidErrorKind.STORAGE_ACCESS_LOST.problem().let { FilesProblem(it.title, it.why, "Choose folder again") }
+    NativeFilesErrorKind.PROVIDER_UNAVAILABLE -> FilesProblem("Can't open your folder right now", "The USB drive may be busy or unplugged. Try again in a moment.", "Try again")
+    NativeFilesErrorKind.STALE_CONTEXT -> FilesProblem("This folder changed", "Something moved while you were looking. Refresh to see the latest.", "Refresh")
+    NativeFilesErrorKind.OPERATION_FAILED, null -> FilesProblem("That didn't work", "Try again. If it keeps happening, copy the details for support.", "Try again")
+}
 
 /**
- * Screen 09-inspired: Enablit File Browser Screen.
- * Full SAF file browser with folder navigation, brutalist file cards,
- * create/rename/delete modals, and search filtering.
+ * Files (G3f, approved mockup T4). Same parameters and callbacks as before: a file tap opens the file, a folder
+ * tap opens the folder, rename and delete live in each row's "More" menu, and the system back button goes up.
  */
 @Composable
 fun FilesScreenV2(
@@ -58,359 +121,137 @@ fun FilesScreenV2(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var searchQuery by remember { mutableStateOf("") }
-    var showCreateFolderDialog by remember { mutableStateOf(false) }
+    val c = GraphiteTheme.colors
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(FilesFilter.All) }
+    var showCreateFolder by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<NativeDocument?>(null) }
     var deleteTarget by remember { mutableStateOf<NativeDocument?>(null) }
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    val atRoot = state.path.relative.isBlank()
+    val parent = CanonicalStoragePath.parse(state.path.relative.substringBeforeLast('/', ""))
 
-    // Android back handler for folder hierarchy navigation
-    BackHandler(enabled = state.path.relative.isNotBlank()) {
-        val parentRelative = state.path.relative.substringBeforeLast('/', "").ifEmpty { "" }
-        onNavigate(CanonicalStoragePath.parse(parentRelative))
-    }
+    BackHandler(enabled = !atRoot) { onNavigate(parent) }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(GraphiteTheme.colors.bg)
+            .background(c.bg)
             .statusBarsPadding()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // ── Top Header Strip ──────────────────────────────────────────────
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (state.path.relative.isNotBlank()) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .background(GraphiteTheme.colors.surface)
-                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
-                            .clickable(role = Role.Button, onClickLabel = "go to the parent folder") {
-                                val parentRelative = state.path.relative.substringBeforeLast('/', "").ifEmpty { "" }
-                                onNavigate(CanonicalStoragePath.parse(parentRelative))
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Lucide.ArrowLeft,
-                            contentDescription = "Back",
-                            tint = GraphiteTheme.colors.text
-                        )
-                    }
-                }
-
-                Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!atRoot) GIconButton(Lucide.ArrowLeft, "Go up a folder", { onNavigate(parent) }, tint = c.text)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (atRoot) "Files" else state.path.segments.last(),
+                    style = EnablitTypographyV2.headlineSmall,
+                    color = c.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() }
+                )
+                if (!atRoot) {
                     Text(
-                        text = "MY FILES",
-                        style = EnablitTypographyV2.titleLarge,
-                        color = GraphiteTheme.colors.text,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = if (state.path.relative.isBlank()) "Root / SecureVault" else state.path.relative,
+                        (listOf("Files") + state.path.segments.dropLast(1)).joinToString(" / "),
                         style = EnablitTypographyV2.bodySmall,
-                        fontFamily = PlexMonoV2,
-                        color = GraphiteTheme.colors.text2,
+                        color = c.text2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(GraphiteRadius.Button))
-                        .background(GraphiteTheme.colors.surface)
-                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.controlBorder, RoundedCornerShape(GraphiteRadius.Button))
-                        .clickable(role = Role.Button) { showCreateFolderDialog = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Lucide.FolderPlus,
-                        contentDescription = "New Folder",
-                        tint = GraphiteTheme.colors.text,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .background(GraphiteTheme.colors.surface)
-                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
-                            .clickable(role = Role.Button, onClick = onUploadFile)
-                            .semantics { contentDescription = "Upload a file" },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Lucide.FileUp,
-                        contentDescription = "Upload",
-                        tint = GraphiteTheme.colors.text,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .background(GraphiteTheme.colors.surface)
-                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
-                            .clickable(role = Role.Button, onClick = onRefresh)
-                            .semantics { contentDescription = "Refresh files" },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Lucide.RefreshCw,
-                        contentDescription = "Refresh",
-                        tint = GraphiteTheme.colors.text,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
+            GIconButton(Lucide.FolderPlus, "New folder", { showCreateFolder = true }, tint = c.text)
+            GIconButton(Lucide.Camera, "Scan a page into this folder", onUploadFile, tint = c.text)
+            GIconButton(Lucide.RefreshCw, "Refresh", onRefresh, tint = c.text)
         }
 
-        // ── Search Bar ────────────────────────────────────────────────────
-        OutlinedTextField(
+        GTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = { Text("Search files in this directory...", style = EnablitTypographyV2.bodySmall) },
-            leadingIcon = {
-                Icon(
-                    imageVector = Lucide.Search,
-                    contentDescription = null,
-                    tint = GraphiteTheme.colors.text
-                )
-            },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = GraphiteTheme.colors.primary,
-                unfocusedBorderColor = GraphiteTheme.colors.primary,
-                focusedContainerColor = GraphiteTheme.colors.surface,
-                unfocusedContainerColor = GraphiteTheme.colors.surface
-            )
+            label = "Search this folder",
+            leadingIcon = Lucide.Search,
+            trailing = if (searchQuery.isNotEmpty()) ({ GIconButton(Lucide.X, "Clear search", { searchQuery = "" }) }) else null
         )
+        GSegmented(FilesFilter.entries.map { it to it.label }, filter, { filter = it })
 
-        // ── Main Content Area ─────────────────────────────────────────────
-        if (folderUri == null) {
-            BrutalistCard(
-                backgroundColor = GraphiteTheme.colors.surface,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = Lucide.FolderX,
-                        contentDescription = null,
-                        tint = GraphiteTheme.colors.error,
-                        modifier = Modifier.size(48.dp)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "NO STORAGE SELECTED",
-                        style = EnablitTypographyV2.titleMedium,
-                        color = GraphiteTheme.colors.text,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Select a folder on your phone or plug in a USB drive to begin browsing and hosting files.",
-                        style = EnablitTypographyV2.bodySmall,
-                        color = GraphiteTheme.colors.text2,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    BrutalistButton(
-                        text = "CHOOSE STORAGE FOLDER",
-                        onClick = onSelectStorageFolder,
-                        backgroundColor = GraphiteTheme.colors.primary,
-                        textColor = GraphiteTheme.colors.onPrimary,
-                    )
+        when {
+            folderUri == null -> GEmptyState(
+                icon = Lucide.FolderOpen,
+                title = "No folder chosen yet",
+                message = "Choose a folder on this phone or a USB drive. That's what you'll see from your laptop.",
+                actionLabel = "Choose a folder",
+                onAction = onSelectStorageFolder
+            )
+            state.error != null -> {
+                val vault = state.error == VaultPathPolicy.NATIVE_WRITE_MESSAGE
+                val problem = filesProblem(state.errorKind)
+                val fixAction: (() -> Unit)? = when {
+                    vault -> null
+                    state.errorKind == NativeFilesErrorKind.NO_STORAGE_SELECTED || state.errorKind == NativeFilesErrorKind.ACCESS_REVOKED -> onSelectStorageFolder
+                    state.errorKind == NativeFilesErrorKind.OWNER_NOT_READY -> null
+                    else -> onRefresh
+                }
+                GErrorCard(
+                    level = GErrorLevel.Nudge,
+                    title = if (vault) "SecureVault opens in your browser" else problem.title,
+                    why = if (vault) state.error else problem.why,
+                    fixLabel = problem.fix?.takeIf { fixAction != null },
+                    onFix = fixAction,
+                    supportDetails = state.error.takeIf { !vault }
+                )
+            }
+            state.loading -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                repeat(5) {
+                    Box(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface2))
                 }
             }
-        } else if (state.error != null) {
-            BrutalistCard(
-                backgroundColor = GraphiteTheme.colors.surface,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Lucide.CircleAlert,
-                        contentDescription = "File listing error",
-                        tint = GraphiteTheme.colors.error,
-                        modifier = Modifier.size(44.dp)
+            else -> {
+                val entries = state.folder?.entries.orEmpty()
+                    .filter { searchQuery.isBlank() || it.document.name.contains(searchQuery, ignoreCase = true) }
+                    .filter { filter.accepts(it.document) }
+                if (entries.isEmpty()) {
+                    val filtering = searchQuery.isNotBlank() || filter != FilesFilter.All
+                    GEmptyState(
+                        icon = if (filtering) Lucide.Search else Lucide.FolderOpen,
+                        title = if (filtering) "Nothing matches" else "This folder is empty",
+                        message = if (filtering) "Try another word or show all files." else
+                            "Drag files into Enablit on your laptop and they land here.",
+                        actionLabel = if (filtering) "Show all files" else "New folder",
+                        onAction = if (filtering) ({ searchQuery = ""; filter = FilesFilter.All }) else ({ showCreateFolder = true })
                     )
+                } else {
                     Text(
-                        text = "FILES UNAVAILABLE",
-                        style = EnablitTypographyV2.titleMedium,
-                        color = GraphiteTheme.colors.text,
-                        fontWeight = FontWeight.Bold
+                        "${entries.size} ${if (entries.size == 1) "item" else "items"}",
+                        style = EnablitTypographyV2.labelMedium,
+                        color = c.text2
                     )
-                    Text(
-                        text = state.error,
-                        style = EnablitTypographyV2.bodySmall,
-                        color = GraphiteTheme.colors.text2,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-                    BrutalistButton(
-                        text = "REFRESH FILES",
-                        onClick = onRefresh,
-                        backgroundColor = GraphiteTheme.colors.primary,
-                        textColor = GraphiteTheme.colors.onPrimary,
-                        icon = Lucide.RefreshCw
-                    )
-                }
-            }
-        } else if (state.loading) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                repeat(4) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(64.dp)
-                            .background(GraphiteTheme.colors.surface2)
-                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
-                    )
-                }
-            }
-        } else {
-            val entries = state.folder?.entries.orEmpty()
-            val filteredEntries = if (searchQuery.isBlank()) {
-                entries
-            } else {
-                entries.filter { it.document.name.contains(searchQuery, ignoreCase = true) }
-            }
-
-            if (filteredEntries.isEmpty()) {
-                BrutalistCard(
-                    backgroundColor = GraphiteTheme.colors.surface,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = Lucide.FolderOpen,
-                            contentDescription = null,
-                            tint = GraphiteTheme.colors.text2,
-                            modifier = Modifier.size(40.dp)
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = if (searchQuery.isNotBlank()) "NO MATCHING FILES" else "FOLDER IS EMPTY",
-                            style = EnablitTypographyV2.labelMedium,
-                            color = GraphiteTheme.colors.text,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = if (searchQuery.isNotBlank()) "Try another search term" else "Tap Upload or New Folder above to add files.",
-                            style = EnablitTypographyV2.bodySmall,
-                            color = GraphiteTheme.colors.text2
-                        )
-                    }
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(filteredEntries, key = { it.document.id }) { entry ->
-                        val doc = entry.document
-                        BrutalistCard(
-                            backgroundColor = GraphiteTheme.colors.surface,
-                            onClick = {
-                                if (doc.directory) {
-                                    onNavigate(entry.path)
-                                } else {
-                                    // S11: a file tap opens the file (rename has its own button).
-                                    onOpen(entry)
+                    LazyColumn(Modifier.fillMaxSize().clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface)) {
+                        items(entries, key = { it.document.id }) { entry ->
+                            val doc = entry.document
+                            Box {
+                                GFileRow(
+                                    name = doc.name,
+                                    type = fileTypeClassOf(doc.directory, doc.mimeType, doc.name),
+                                    sizeText = if (doc.directory) "Folder" else transferBytes(doc.size ?: 0L),
+                                    modifiedText = friendlyDay(doc.modified),
+                                    // S11: a file tap opens the file; a folder tap opens the folder.
+                                    onClick = { if (doc.directory) onNavigate(entry.path) else onOpen(entry) },
+                                    onMore = { menuFor = doc.id }
+                                )
+                                Box(Modifier.align(Alignment.TopEnd)) {
+                                    GMenu(
+                                        expanded = menuFor == doc.id,
+                                        onDismiss = { menuFor = null },
+                                        items = listOf(
+                                            GMenuItem("Rename", Lucide.Pencil, onClick = { renameTarget = doc }),
+                                            GMenuItem("Delete", Lucide.Trash2, destructive = true, onClick = { deleteTarget = doc }),
+                                        )
+                                    )
                                 }
                             }
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(GraphiteRadius.Button))
-                                            .background(GraphiteTheme.colors.surface2),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = getFileIcon(doc),
-                                            contentDescription = null,
-                                            tint = fileTypeTint(doc.directory, doc.mimeType, doc.name),
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = doc.name,
-                                            style = EnablitTypographyV2.labelMedium,
-                                            color = GraphiteTheme.colors.text,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = if (doc.directory) "Directory" else transferBytes(doc.size ?: 0L),
-                                            style = EnablitTypographyV2.bodySmall,
-                                            color = GraphiteTheme.colors.text2
-                                        )
-                                    }
-                                }
-
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    IconButton(onClick = { renameTarget = doc }) {
-                                        Icon(
-                                            imageVector = Lucide.Pencil,
-                                            contentDescription = "Rename",
-                                            tint = GraphiteTheme.colors.text2,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                    IconButton(onClick = { deleteTarget = doc }) {
-                                        Icon(
-                                            imageVector = Lucide.Trash2,
-                                            contentDescription = "Delete",
-                                            tint = GraphiteTheme.colors.error,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                            }
+                            GDivider()
                         }
                     }
                 }
@@ -418,148 +259,55 @@ fun FilesScreenV2(
         }
     }
 
-    // ── Create Folder Modal ───────────────────────────────────────────────
-    if (showCreateFolderDialog) {
-        var folderNameInput by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showCreateFolderDialog = false },
-            containerColor = GraphiteTheme.colors.surface,
-            shape = androidx.compose.ui.graphics.RectangleShape,
-            modifier = Modifier.border(GraphiteStroke.Hairline, GraphiteTheme.colors.border),
-            title = {
-                Text("NEW FOLDER", style = EnablitTypographyV2.titleLarge, fontWeight = FontWeight.Bold, color = GraphiteTheme.colors.text)
-            },
-            text = {
-                OutlinedTextField(
-                    value = folderNameInput,
-                    onValueChange = { folderNameInput = it },
-                    label = { Text("Folder Name", style = EnablitTypographyV2.labelSmall) },
-                    placeholder = { Text("e.g. Invoices") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = GraphiteTheme.colors.primary,
-                        unfocusedBorderColor = GraphiteTheme.colors.controlBorder
-                    )
-                )
-            },
-            confirmButton = {
-                BrutalistButton(
-                    text = "CREATE",
-                    onClick = {
-                        if (folderNameInput.isNotBlank()) {
-                            onCreateFolder(folderNameInput.trim())
-                            showCreateFolderDialog = false
-                        }
-                    },
-                    backgroundColor = GraphiteTheme.colors.primary,
-                    textColor = GraphiteTheme.colors.onPrimary,
-                    enabled = folderNameInput.isNotBlank()
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { showCreateFolderDialog = false }) {
-                    Text("CANCEL", style = EnablitTypographyV2.labelSmall, color = GraphiteTheme.colors.text)
+    if (showCreateFolder) {
+        var name by remember { mutableStateOf("") }
+        GDialog(
+            title = "New folder",
+            message = "Give it a short name you'll recognise.",
+            confirmLabel = "Create",
+            onConfirm = {
+                if (name.isNotBlank()) {
+                    onCreateFolder(name.trim())
+                    showCreateFolder = false
                 }
-            }
-        )
+            },
+            onDismiss = { showCreateFolder = false },
+            icon = Lucide.FolderPlus,
+        ) {
+            GTextField(value = name, onValueChange = { name = it }, label = "Folder name", placeholder = "For example, Invoices")
+        }
     }
 
-    // ── Rename Modal ──────────────────────────────────────────────────────
-    if (renameTarget != null) {
-        val target = renameTarget!!
-        var newNameInput by remember { mutableStateOf(target.name) }
-        AlertDialog(
-            onDismissRequest = { renameTarget = null },
-            containerColor = GraphiteTheme.colors.surface,
-            shape = androidx.compose.ui.graphics.RectangleShape,
-            modifier = Modifier.border(GraphiteStroke.Hairline, GraphiteTheme.colors.border),
-            title = {
-                Text("RENAME ITEM", style = EnablitTypographyV2.titleLarge, fontWeight = FontWeight.Bold, color = GraphiteTheme.colors.text)
+    renameTarget?.let { target ->
+        var name by remember(target.id) { mutableStateOf(target.name) }
+        GDialog(
+            title = "Rename",
+            message = "Pick a new name for “${target.name}”.",
+            confirmLabel = "Rename",
+            onConfirm = {
+                if (name.isNotBlank() && name.trim() != target.name) onRename(target, name.trim())
+                renameTarget = null
             },
-            text = {
-                OutlinedTextField(
-                    value = newNameInput,
-                    onValueChange = { newNameInput = it },
-                    label = { Text("New Name", style = EnablitTypographyV2.labelSmall) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = GraphiteTheme.colors.primary,
-                        unfocusedBorderColor = GraphiteTheme.colors.controlBorder
-                    )
-                )
-            },
-            confirmButton = {
-                BrutalistButton(
-                    text = "RENAME",
-                    onClick = {
-                        if (newNameInput.isNotBlank() && newNameInput != target.name) {
-                            onRename(target, newNameInput.trim())
-                        }
-                        renameTarget = null
-                    },
-                    backgroundColor = GraphiteTheme.colors.primary,
-                    textColor = GraphiteTheme.colors.onPrimary,
-                    enabled = newNameInput.isNotBlank()
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { renameTarget = null }) {
-                    Text("CANCEL", style = EnablitTypographyV2.labelSmall, color = GraphiteTheme.colors.text)
-                }
-            }
-        )
+            onDismiss = { renameTarget = null },
+            icon = Lucide.Pencil,
+        ) {
+            GTextField(value = name, onValueChange = { name = it }, label = "New name")
+        }
     }
 
-    // ── Delete Confirmation Modal ─────────────────────────────────────────
-    if (deleteTarget != null) {
-        val target = deleteTarget!!
-        AlertDialog(
-            onDismissRequest = { deleteTarget = null },
-            containerColor = GraphiteTheme.colors.surface,
-            shape = androidx.compose.ui.graphics.RectangleShape,
-            modifier = Modifier.border(GraphiteStroke.Hairline, GraphiteTheme.colors.border),
-            title = {
-                Text("PERMANENTLY DELETE?", style = EnablitTypographyV2.titleLarge, fontWeight = FontWeight.Bold, color = GraphiteTheme.colors.error)
+    deleteTarget?.let { target ->
+        GDialog(
+            title = "Delete “${target.name}”?",
+            message = if (target.directory) "The folder and everything in it will be deleted from your phone. This can't be undone."
+                else "It will be deleted from your phone. This can't be undone.",
+            confirmLabel = "Delete",
+            onConfirm = {
+                onDelete(target)
+                deleteTarget = null
             },
-            text = {
-                Text(
-                    text = "Are you sure you want to delete '${target.name}'? This cannot be undone.",
-                    style = EnablitTypographyV2.bodyMedium,
-                    color = GraphiteTheme.colors.text
-                )
-            },
-            confirmButton = {
-                BrutalistButton(
-                    text = "DELETE",
-                    onClick = {
-                        onDelete(target)
-                        deleteTarget = null
-                    },
-                    backgroundColor = GraphiteTheme.colors.errorFill,
-                    textColor = GraphiteTheme.colors.onError,
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) {
-                    Text("CANCEL", style = EnablitTypographyV2.labelSmall, color = GraphiteTheme.colors.text)
-                }
-            }
+            onDismiss = { deleteTarget = null },
+            destructive = true,
+            icon = Lucide.Trash2,
         )
-    }
-}
-
-private fun getFileIcon(doc: NativeDocument): ImageVector {
-    if (doc.directory) return Lucide.Folder
-    val mime = doc.mimeType.lowercase()
-    val name = doc.name.lowercase()
-    return when {
-        mime.startsWith("image/") || name.endsWith(".jpg") || name.endsWith(".png") || name.endsWith(".raw") -> Lucide.Image
-        mime.startsWith("video/") || name.endsWith(".mp4") || name.endsWith(".mov") -> Lucide.FileVideo
-        mime.startsWith("audio/") || name.endsWith(".mp3") || name.endsWith(".wav") -> Lucide.Music
-        mime.contains("pdf") || name.endsWith(".pdf") -> Lucide.FileText
-        mime.contains("zip") || mime.contains("tar") || name.endsWith(".zip") -> Lucide.FileArchive
-        else -> Lucide.FileText
     }
 }

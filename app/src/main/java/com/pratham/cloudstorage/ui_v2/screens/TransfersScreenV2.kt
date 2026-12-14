@@ -1,34 +1,76 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
-import com.pratham.cloudstorage.ui_v2.icons.Lucide
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.pratham.cloudstorage.*
-import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
-import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
-import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
-import com.pratham.cloudstorage.ui_v2.theme.*
+import com.pratham.cloudstorage.TransferItem
+import com.pratham.cloudstorage.TransferSnapshot
+import com.pratham.cloudstorage.TransferStatus
+import com.pratham.cloudstorage.transferBytes
+import com.pratham.cloudstorage.transferProgressCaption
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
+import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
+import com.pratham.cloudstorage.ui_v2.components.graphite.GDivider
+import com.pratham.cloudstorage.ui_v2.components.graphite.GEmptyState
+import com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GProgressBar
+import com.pratham.cloudstorage.ui_v2.components.graphite.GStatusBadge
+import com.pratham.cloudstorage.ui_v2.components.graphite.progressTone
+import com.pratham.cloudstorage.ui_v2.components.graphite.toGStatus
+import com.pratham.cloudstorage.ui_v2.components.weather.rememberReduceMotion
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteType
 import kotlinx.coroutines.delay
 
 /**
- * Screen 15: Enablit Transfers & Activity Screen.
- * Live peer transfer queue, segmented progress meters, cancel operations,
- * and persistent transfer journal history.
+ * Plain words for each transfer state (P1). The enum's own labels stay for logs and notifications; S12 still
+ * holds: nothing reads "done" unless the phone confirmed it.
+ */
+internal fun TransferStatus.plainLabel(isDownload: Boolean): String = when (this) {
+    TransferStatus.ACTIVE -> if (isDownload) "Downloading" else "Uploading"
+    TransferStatus.WAITING -> "Waiting for the other side"
+    TransferStatus.VERIFYING -> "Checking it arrived safely"
+    TransferStatus.CANCEL_REQUESTED -> "Stopping…"
+    TransferStatus.COMPLETED -> "Done"
+    TransferStatus.FAILED -> "Didn't finish"
+    TransferStatus.CANCELLED -> "Stopped"
+    TransferStatus.INTERRUPTED -> "Interrupted. Send it again."
+    TransferStatus.NEEDS_REVIEW -> "Not sure it finished. Check the file."
+    TransferStatus.PAUSED -> "Paused. Send it again to finish."
+}
+
+/**
+ * Activity (G3f): files moving now, then what finished. Same parameters and callbacks as before; stopping a
+ * transfer still asks first.
  */
 @Composable
 fun TransfersScreenV2(
@@ -37,9 +79,11 @@ fun TransfersScreenV2(
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val c = GraphiteTheme.colors
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var cancelTargetId by remember { mutableStateOf<String?>(null) }
-
+    var confirmClear by remember { mutableStateOf(false) }
+    val reduceMotion = rememberReduceMotion()
     LaunchedEffect(Unit) {
         while (true) {
             delay(1000)
@@ -50,268 +94,54 @@ fun TransfersScreenV2(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(GraphiteTheme.colors.bg)
+            .background(c.bg)
             .statusBarsPadding()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // ── Top Header ────────────────────────────────────────────────────
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Activity", style = EnablitTypographyV2.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
                 Text(
-                    text = "TRANSFERS & ACTIVITY",
-                    style = EnablitTypographyV2.titleLarge,
-                    color = GraphiteTheme.colors.text,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = if (snapshot.active.isNotEmpty()) "${snapshot.active.size} active transfers" else "No active transfers",
+                    when (snapshot.active.size) {
+                        0 -> "Nothing moving right now"
+                        1 -> "1 file moving"
+                        else -> "${snapshot.active.size} files moving"
+                    },
                     style = EnablitTypographyV2.bodySmall,
-                    color = GraphiteTheme.colors.text2
+                    color = c.text2
                 )
             }
-
-            if (snapshot.history.isNotEmpty()) {
-                TextButton(onClick = onClearHistory) {
-                    Text(
-                        text = "CLEAR HISTORY",
-                        style = EnablitTypographyV2.labelSmall,
-                        color = GraphiteTheme.colors.text2,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
+            if (snapshot.history.isNotEmpty()) GButton("Clear list", { confirmClear = true }, style = GButtonStyle.Tertiary, size = GButtonSize.Small)
         }
 
-        // ── Active Transfers Section ──────────────────────────────────────
         if (snapshot.items.isEmpty()) {
-            BrutalistCard(
-                backgroundColor = GraphiteTheme.colors.surface,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = Lucide.ArrowLeftRight,
-                        contentDescription = null,
-                        tint = GraphiteTheme.colors.text2,
-                        modifier = Modifier.size(40.dp)
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "NO TRANSFERS YET",
-                        style = EnablitTypographyV2.labelMedium,
-                        color = GraphiteTheme.colors.text,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Live download and upload progress will appear here in real time.",
-                        style = EnablitTypographyV2.bodySmall,
-                        color = GraphiteTheme.colors.text2,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
+            GEmptyState(
+                icon = Lucide.ArrowDownUp,
+                title = "Nothing yet",
+                message = "Files you send to or from your phone show up here while they move."
+            )
+            return@Column
+        }
+
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (snapshot.active.isNotEmpty()) {
+                item { Text("Moving now", style = EnablitTypographyV2.titleSmall, color = c.text, modifier = Modifier.semantics { heading() }) }
+                items(snapshot.active, key = { it.id }) { item ->
+                    ActiveRow(item, now, reduceMotion, onStop = { cancelTargetId = item.id })
                 }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Active items
-                if (snapshot.active.isNotEmpty()) {
-                    item {
-                        Text(
-                            text = "IN PROGRESS // LIVE",
-                            style = EnablitTypographyV2.labelSmall,
-                            color = GraphiteTheme.colors.text2,
-                            letterSpacing = 1.sp
-                        )
-                    }
-
-                    items(snapshot.active, key = { it.id }) { item ->
-                        val progress = if (item.totalBytes > 0L) {
-                            (item.bytesTransferred.toFloat() / item.totalBytes.toFloat()).coerceIn(0f, 1f)
-                        } else 0f
-
-                        BrutalistCard(
-                            backgroundColor = GraphiteTheme.colors.surface,
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(32.dp)
-                                                .clip(RoundedCornerShape(GraphiteRadius.Button))
-                                                .background(if (!item.isDownload) GraphiteTheme.colors.primarySubtle else GraphiteTheme.colors.infoBg),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = if (!item.isDownload) Lucide.ArrowUp else Lucide.ArrowDown,
-                                                contentDescription = null,
-                                                tint = GraphiteTheme.colors.text,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = item.filename,
-                                                style = EnablitTypographyV2.labelMedium,
-                                                color = GraphiteTheme.colors.text,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = "${transferBytes(item.bytesTransferred)} / ${transferBytes(item.totalBytes)}",
-                                                style = EnablitTypographyV2.bodySmall,
-                                                fontFamily = PlexMonoV2,
-                                                color = GraphiteTheme.colors.text2
-                                            )
-                                        }
-                                    }
-
-                                    IconButton(onClick = { cancelTargetId = item.id }) {
-                                        Icon(
-                                            imageVector = Lucide.X,
-                                            contentDescription = "Cancel",
-                                            tint = GraphiteTheme.colors.error,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                // Brutalist Progress Bar
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(10.dp)
-                                        .background(GraphiteTheme.colors.surface3)
-                                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxHeight()
-                                            .fillMaxWidth(progress)
-                                            .background(if (item.isDownload) GraphiteTheme.colors.info else GraphiteTheme.colors.primary)
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(6.dp))
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = com.pratham.cloudstorage.transferProgressCaption(item.bytesTransferred, item.totalBytes),
-                                        style = EnablitTypographyV2.labelSmall,
-                                        fontFamily = PlexMonoV2,
-                                        color = GraphiteTheme.colors.text2
-                                    )
-                                    Text(
-                                        text = item.status.label.uppercase(),
-                                        style = EnablitTypographyV2.labelSmall,
-                                        fontFamily = PlexMonoV2,
-                                        color = GraphiteTheme.colors.text2,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                        }
-                    }
+            if (snapshot.history.isNotEmpty()) {
+                // Completed, failed, stopped and unconfirmed items alike (S12: no blanket "completed").
+                item {
+                    Text("Finished", style = EnablitTypographyV2.titleSmall, color = c.text,
+                        modifier = Modifier.padding(top = 8.dp).semantics { heading() })
                 }
-
-                // History items
-                if (snapshot.history.isNotEmpty()) {
-                    item {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            // Holds completed, failed, cancelled and needs-review items (S12: no blanket "completed").
-                            text = "FINISHED TRANSFERS",
-                            style = EnablitTypographyV2.labelSmall,
-                            color = GraphiteTheme.colors.text2,
-                            letterSpacing = 1.sp
-                        )
-                    }
-
-                    items(snapshot.history, key = { it.id }) { item ->
-                        BrutalistCard(
-                            backgroundColor = GraphiteTheme.colors.surface2,
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(RoundedCornerShape(GraphiteRadius.Button))
-                                            .background(if (item.status == TransferStatus.COMPLETED) GraphiteTheme.colors.successBg else GraphiteTheme.colors.errorBg),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = if (item.status == TransferStatus.COMPLETED) Lucide.Check else Lucide.CircleAlert,
-                                            contentDescription = null,
-                                            tint = if (item.status == TransferStatus.COMPLETED) GraphiteTheme.colors.success else GraphiteTheme.colors.error,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = item.filename,
-                                            style = EnablitTypographyV2.bodySmall,
-                                            color = GraphiteTheme.colors.text,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = transferBytes(item.totalBytes),
-                                            style = EnablitTypographyV2.bodySmall,
-                                            color = GraphiteTheme.colors.text2
-                                        )
-                                    }
-                                }
-
-                                BrutalistBadge(
-                                    text = item.status.name,
-                                    backgroundColor = if (item.status == TransferStatus.COMPLETED) GraphiteTheme.colors.surface3 else GraphiteTheme.colors.errorBg,
-                                    textColor = if (item.status == TransferStatus.COMPLETED) GraphiteTheme.colors.text else GraphiteTheme.colors.error
-                                )
-                            }
+                item {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface)) {
+                        snapshot.history.forEachIndexed { i, item ->
+                            if (i > 0) GDivider()
+                            FinishedRow(item)
                         }
                     }
                 }
@@ -319,41 +149,80 @@ fun TransfersScreenV2(
         }
     }
 
-    // Cancel confirmation dialog
-    if (cancelTargetId != null) {
-        val targetId = cancelTargetId!!
-        val targetItem = snapshot.active.firstOrNull { it.id == targetId }
-        AlertDialog(
-            onDismissRequest = { cancelTargetId = null },
-            containerColor = GraphiteTheme.colors.surface,
-            shape = androidx.compose.ui.graphics.RectangleShape,
-            modifier = Modifier.border(GraphiteStroke.Hairline, GraphiteTheme.colors.border),
-            title = {
-                Text("CANCEL TRANSFER?", style = EnablitTypographyV2.titleLarge, fontWeight = FontWeight.Bold, color = GraphiteTheme.colors.error)
+    cancelTargetId?.let { id ->
+        val target = snapshot.active.firstOrNull { it.id == id }
+        GDialog(
+            title = "Stop sending “${target?.filename ?: "this file"}”?",
+            message = "The part that already arrived is thrown away. You can send it again later.",
+            confirmLabel = "Stop",
+            dismissLabel = "Keep going",
+            onConfirm = {
+                onCancelTransfer(id)
+                cancelTargetId = null
             },
-            text = {
-                Text(
-                    text = "Are you sure you want to stop transferring '${targetItem?.filename ?: "this file"}'?",
-                    style = EnablitTypographyV2.bodyMedium,
-                    color = GraphiteTheme.colors.text
-                )
-            },
-            confirmButton = {
-                BrutalistButton(
-                    text = "STOP TRANSFER",
-                    onClick = {
-                        onCancelTransfer(targetId)
-                        cancelTargetId = null
-                    },
-                    backgroundColor = GraphiteTheme.colors.errorFill,
-                    textColor = GraphiteTheme.colors.onError,
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { cancelTargetId = null }) {
-                    Text("RESUME", style = EnablitTypographyV2.labelSmall, color = GraphiteTheme.colors.text)
-                }
-            }
+            onDismiss = { cancelTargetId = null },
+            destructive = true,
+            icon = Lucide.CirclePause,
         )
+    }
+    if (confirmClear) {
+        GDialog(
+            title = "Clear the finished list?",
+            message = "This only clears the list. Your files stay where they are.",
+            confirmLabel = "Clear list",
+            onConfirm = {
+                onClearHistory()
+                confirmClear = false
+            },
+            onDismiss = { confirmClear = false },
+        )
+    }
+}
+
+@Composable
+private fun ActiveRow(item: TransferItem, now: Long, reduceMotion: Boolean, onStop: () -> Unit) {
+    val c = GraphiteTheme.colors
+    val status = item.status.toGStatus(item.isDownload)
+    val progress = if (item.totalBytes > 0L) (item.bytesTransferred.toFloat() / item.totalBytes).coerceIn(0f, 1f) else null
+    val speed = item.recentSpeed(now)
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(if (item.isDownload) Lucide.ArrowDown else Lucide.ArrowUp, contentDescription = null, tint = c.text2)
+            Column(Modifier.weight(1f)) {
+                Text(item.filename, style = EnablitTypographyV2.bodyMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "${transferBytes(item.bytesTransferred)} of ${if (item.totalBytes > 0) transferBytes(item.totalBytes) else "unknown size"}" +
+                        if (speed > 0) " · ${transferBytes(speed)}/s" else "",
+                    style = GraphiteType.technical,
+                    color = c.text2
+                )
+            }
+            GIconButton(Lucide.X, "Stop sending ${item.filename}", onStop)
+        }
+        GProgressBar(progress, status.progressTone(), reduceMotion = reduceMotion)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(transferProgressCaption(item.bytesTransferred, item.totalBytes), style = EnablitTypographyV2.labelMedium, color = c.text2, modifier = Modifier.weight(1f))
+            GStatusBadge(status, label = item.status.plainLabel(item.isDownload))
+        }
+    }
+}
+
+@Composable
+private fun FinishedRow(item: TransferItem) {
+    val c = GraphiteTheme.colors
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(if (item.isDownload) Lucide.ArrowDown else Lucide.ArrowUp, contentDescription = if (item.isDownload) "Download" else "Upload", tint = c.text2)
+        Column(Modifier.weight(1f)) {
+            Text(item.filename, style = EnablitTypographyV2.bodyMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(transferBytes(item.totalBytes), style = GraphiteType.technical, color = c.text2)
+        }
+        GStatusBadge(item.status.toGStatus(item.isDownload), label = item.status.plainLabel(item.isDownload))
     }
 }

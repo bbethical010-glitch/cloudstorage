@@ -819,3 +819,16 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
   laptop is in!" when a browser signs in (`LOGIN_SUCCESS`).
 - **Status:** DEFERRED_TESTS (no emulator; `connectedAndroidTest` is never run on the owner's phone).
 
+### 2026-12-15 — DEFERRED_TESTS: redesign G3f screens (instrumented)
+- **What changed:** Files, Activity, Sharing, People, Another phone, pairing and the QR popup were rebuilt on
+  Graphite with plain words. Same callbacks and view models.
+- **Tests updated in the same change (compile with `compileDebugAndroidTestKotlin`; need an emulator to run):**
+  - `FilesScreenV2InstrumentedTest`: a file tap still opens the file; rename now lives in the row's
+    "More for report.pdf" menu and opens the "Rename" dialog.
+  - `UsersInstrumentedTest`: "Add someone", "Username" / "Password", role "Manager" then "Viewer", "Save",
+    "Edit alice" / "Remove alice" (icon buttons) and "Remove". The real login, downgrade and removal checks
+    are unchanged.
+- **On a device, also check:** Sharing no longer shows the old password field (it was never sent); the QR popup
+  shows the full code and "Copy full code" copies it; Another phone connects through the address set in More.
+- **Status:** DEFERRED_TESTS.
+

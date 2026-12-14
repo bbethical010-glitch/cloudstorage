@@ -77,6 +77,8 @@ fun GDialog(
     destructive: Boolean = false,
     icon: ImageVector? = null,
     confirmLoading: Boolean = false,
+    /** Off until the form inside is valid (the button says so instead of failing after a tap). */
+    confirmEnabled: Boolean = true,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val c = GraphiteTheme.colors
@@ -117,6 +119,7 @@ fun GDialog(
                     confirmLabel, onConfirm,
                     style = if (destructive) GButtonStyle.Destructive else GButtonStyle.Primary,
                     icon = if (destructive) icon else null,
+                    enabled = confirmEnabled,
                     loading = confirmLoading
                 )
             }

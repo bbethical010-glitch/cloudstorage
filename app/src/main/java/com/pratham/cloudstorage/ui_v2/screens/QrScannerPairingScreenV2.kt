@@ -1,32 +1,48 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
-import com.pratham.cloudstorage.ui_v2.icons.Lucide
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.animation.core.*
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
-import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
-import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
-import com.pratham.cloudstorage.ui_v2.theme.*
+import com.pratham.cloudstorage.nodeIdFromUserInput
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
+import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
+import com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GTextField
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 
 /**
- * Screen 10: QR Scanner — Fast Peer Pairing.
- * Camera viewfinder styling with corner brackets, laser scan line,
- * and 6-digit manual pairing fallback.
+ * Pair with another phone (G3f): scan its code with the camera, or paste the code or link it shows. Same
+ * callbacks as before. The old screen asked for a "6-digit code", which no phone shows; the real input is the
+ * full code or link, so it says that.
  */
 @Composable
 fun QrScannerPairingScreenV2(
@@ -35,194 +51,65 @@ fun QrScannerPairingScreenV2(
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val c = GraphiteTheme.colors
     var manualCode by remember { mutableStateOf("") }
+    val parsed = nodeIdFromUserInput(manualCode)
 
-    val infiniteTransition = rememberInfiniteTransition(label = "scanner")
-    val laserOffset by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 220f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "laserOffset"
-    )
+    BackHandler { onClose() }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(GraphiteTheme.colors.bg)
+            .background(c.bg)
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // ── Top Header ────────────────────────────────────────────────────
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                IconButton(onClick = onClose) {
-                    Icon(
-                        imageVector = Lucide.X,
-                        contentDescription = "Close",
-                        tint = GraphiteTheme.colors.text
-                    )
-                }
-                Text(
-                    text = "PAIR DEVICE",
-                    style = EnablitTypographyV2.titleLarge,
-                    color = GraphiteTheme.colors.text,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            BrutalistBadge(
-                text = "FAST CONNECT",
-)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GIconButton(Lucide.X, "Close", onClose, tint = c.text)
+            Text("Pair with another phone", style = EnablitTypographyV2.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
         }
 
-        // ── Viewfinder Card ───────────────────────────────────────────────
-        // The viewfinder always uses the dark palette, like a camera view, in both app themes.
-        CompositionLocalProvider(LocalGraphiteColors provides GraphiteDarkColors) {
-        BrutalistCard(
-            backgroundColor = GraphiteTheme.colors.bg,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+        GCard {
+            Box(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "SCAN QR CODE",
-                    style = EnablitTypographyV2.labelSmall,
-                    color = GraphiteTheme.colors.secondary,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Viewfinder Target Frame
                 Box(
-                    modifier = Modifier
-                        .size(240.dp)
-                        .background(GraphiteTheme.colors.surface)
-                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.secondary),
-                    contentAlignment = Alignment.TopCenter
-                ) {
-                    // Corner Brackets
-                    Box(modifier = Modifier.size(20.dp, 4.dp).align(Alignment.TopStart).background(GraphiteTheme.colors.text))
-                    Box(modifier = Modifier.size(4.dp, 20.dp).align(Alignment.TopStart).background(GraphiteTheme.colors.text))
-                    Box(modifier = Modifier.size(20.dp, 4.dp).align(Alignment.TopEnd).background(GraphiteTheme.colors.text))
-                    Box(modifier = Modifier.size(4.dp, 20.dp).align(Alignment.TopEnd).background(GraphiteTheme.colors.text))
-                    Box(modifier = Modifier.size(20.dp, 4.dp).align(Alignment.BottomStart).background(GraphiteTheme.colors.text))
-                    Box(modifier = Modifier.size(4.dp, 20.dp).align(Alignment.BottomStart).background(GraphiteTheme.colors.text))
-                    Box(modifier = Modifier.size(20.dp, 4.dp).align(Alignment.BottomEnd).background(GraphiteTheme.colors.text))
-                    Box(modifier = Modifier.size(4.dp, 20.dp).align(Alignment.BottomEnd).background(GraphiteTheme.colors.text))
-
-                    // Animated Laser Scan Line
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.dp)
-                            .offset(y = laserOffset.dp)
-                            .background(GraphiteTheme.colors.primary)
-                    )
-
-                    // Center Reticle
-                    Icon(
-                        imageVector = Lucide.ScanQrCode,
-                        contentDescription = null,
-                        tint = GraphiteTheme.colors.text3,
-                        modifier = Modifier
-                            .size(64.dp)
-                            .align(Alignment.Center)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                BrutalistButton(
-                    text = "OPEN CAMERA SCANNER",
-                    onClick = onScanQr,
-                    backgroundColor = GraphiteTheme.colors.primary,
-                    textColor = GraphiteTheme.colors.onPrimary,
-                    icon = Lucide.Camera
-                )
+                    Modifier.size(160.dp).clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface2),
+                    contentAlignment = Alignment.Center
+                ) { Icon(Lucide.ScanQrCode, contentDescription = null, tint = c.text2, modifier = Modifier.size(72.dp)) }
             }
-        }
+            Text(
+                "On the other phone, open Enablit and tap Show code. Then point this phone's camera at it.",
+                style = EnablitTypographyV2.bodyMedium,
+                color = c.text2
+            )
+            GButton("Open the camera", onScanQr, style = GButtonStyle.Primary, icon = Lucide.Camera, fullWidth = true,
+                modifier = Modifier.padding(top = 12.dp))
         }
 
-        // ── Manual Code Entry Fallback ────────────────────────────────────
-        BrutalistCard(
-            backgroundColor = GraphiteTheme.colors.surface,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-            ) {
-                Text(
-                    text = "OR ENTER 6-DIGIT CODE",
-                    style = EnablitTypographyV2.titleMedium,
-                    color = GraphiteTheme.colors.text,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Ask the host for their node ID or console link (shown on their Home screen).",
-                    style = EnablitTypographyV2.bodySmall,
-                    color = GraphiteTheme.colors.text2
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                OutlinedTextField(
-                    value = manualCode,
-                    onValueChange = {
-                        if (it.length <= 512) manualCode = it // a node ID or a pasted link
-                    },
-                    placeholder = {
-                        Text(
-                            "Paste the node ID or console link",
-                            style = EnablitTypographyV2.bodyMedium.copy(fontFamily = PlexMonoV2)
-                        )
-                    },
-                    singleLine = true,
-                    textStyle = EnablitTypographyV2.titleMedium.copy(
-                        fontFamily = PlexMonoV2,
-                        letterSpacing = 2.sp
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = GraphiteTheme.colors.primary,
-                        unfocusedBorderColor = GraphiteTheme.colors.controlBorder,
-                        focusedContainerColor = GraphiteTheme.colors.surface2,
-                        unfocusedContainerColor = GraphiteTheme.colors.surface2
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                BrutalistButton(
-                    text = "CONNECT TO PEER",
-                    onClick = {
-                        com.pratham.cloudstorage.nodeIdFromUserInput(manualCode)?.let(onManualConnect)
-                    },
-                    backgroundColor = GraphiteTheme.colors.surface,
-                borderColor = GraphiteTheme.colors.controlBorder,
-                    textColor = GraphiteTheme.colors.text,
-                    icon = Lucide.ArrowRight,
-                    enabled = com.pratham.cloudstorage.nodeIdFromUserInput(manualCode) != null
-                )
-            }
+        GCard {
+            Text("Or paste their code", style = EnablitTypographyV2.titleSmall, color = c.text, modifier = Modifier.semantics { heading() })
+            Text("Use the long code under their QR code, or the link they sent you.", style = EnablitTypographyV2.bodySmall, color = c.text2)
+            GTextField(
+                value = manualCode,
+                onValueChange = { if (it.length <= 512) manualCode = it }, // a code or a pasted link
+                label = "Their code or link",
+                error = if (manualCode.isNotBlank() && parsed == null) "That doesn't look like a phone code yet." else null,
+                modifier = Modifier.padding(top = 10.dp)
+            )
+            GButton(
+                "Continue",
+                { parsed?.let(onManualConnect) },
+                style = GButtonStyle.Secondary,
+                icon = Lucide.ArrowRight,
+                enabled = parsed != null,
+                fullWidth = true,
+                modifier = Modifier.padding(top = 10.dp)
+            )
         }
     }
 }

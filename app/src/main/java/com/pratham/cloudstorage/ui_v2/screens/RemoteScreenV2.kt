@@ -1,37 +1,65 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
-import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.pratham.cloudstorage.BuildConfig
+import com.pratham.cloudstorage.JoinLinkContract
 import com.pratham.cloudstorage.RemoteClientSnapshot
 import com.pratham.cloudstorage.RemoteConnectionStatus
+import com.pratham.cloudstorage.nodeIdFromUserInput
 import com.pratham.cloudstorage.transferBytes
-import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
-import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
-import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
 import com.pratham.cloudstorage.ui_v2.components.QrCodeModalV2
-import com.pratham.cloudstorage.ui_v2.theme.*
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
+import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
+import com.pratham.cloudstorage.ui_v2.components.graphite.GDivider
+import com.pratham.cloudstorage.ui_v2.components.graphite.GEmptyState
+import com.pratham.cloudstorage.ui_v2.components.graphite.GErrorCard
+import com.pratham.cloudstorage.ui_v2.components.graphite.GErrorLevel
+import com.pratham.cloudstorage.ui_v2.components.graphite.GFileRow
+import com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GProgressBar
+import com.pratham.cloudstorage.ui_v2.components.graphite.GProgressTone
+import com.pratham.cloudstorage.ui_v2.components.graphite.GStatus
+import com.pratham.cloudstorage.ui_v2.components.graphite.GStatusBadge
+import com.pratham.cloudstorage.ui_v2.components.graphite.GTextField
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
+import com.pratham.cloudstorage.ui_v2.theme.fileTypeClassOf
+
+/** The address used to reach the other phone: this app's own online address, else the built-in default. */
+internal fun remoteRelayAddress(configured: String): String = configured.trim().ifBlank { BuildConfig.RELAY_BASE_URL }
 
 /**
- * Screen 10-inspired: Enablit Remote Client Screen.
- * Connect to another device remotely using its node ID, console link or QR code.
+ * Connect another phone (G3f; opens from More). Same callbacks as before. Uses the app's configured online
+ * address instead of a hard-coded one, so a custom address in More applies here too.
  */
 @Composable
 fun RemoteScreenV2(
@@ -44,292 +72,118 @@ fun RemoteScreenV2(
     onRefreshFiles: () -> Unit,
     /** Node ID handed over from manual QR-pairing entry (S17: it used to be discarded). */
     initialNodeId: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Back to More (this screen has no tab of its own since G3c). */
+    onBack: (() -> Unit)? = null,
 ) {
-    val isConnected = remoteSnapshot.status == RemoteConnectionStatus.CONNECTED
-    var nodeIdInput by remember(initialNodeId) { mutableStateOf(initialNodeId.orEmpty()) }
-    var relayUrlInput by remember { mutableStateOf("https://easy-storage-relay.onrender.com") }
+    val c = GraphiteTheme.colors
+    val connected = remoteSnapshot.status == RemoteConnectionStatus.CONNECTED
+    val connecting = remoteSnapshot.status == RemoteConnectionStatus.CONNECTING || remoteSnapshot.status == RemoteConnectionStatus.AUTHENTICATING
+    var codeInput by remember(initialNodeId) { mutableStateOf(initialNodeId.orEmpty()) }
     var usernameInput by remember { mutableStateOf("") }
     var passwordInput by remember { mutableStateOf("") }
-    var showMyQrModal by remember { mutableStateOf(false) }
+    var showMyCode by remember { mutableStateOf(false) }
+
+    if (onBack != null) BackHandler { onBack() }
 
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(GraphiteTheme.colors.bg)
-            .statusBarsPadding()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        modifier = modifier.fillMaxSize().background(c.bg).statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // ── Top Header ────────────────────────────────────────────────────
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "REMOTE ACCESS",
-                    style = EnablitTypographyV2.titleLarge,
-                    color = GraphiteTheme.colors.text,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = if (isConnected) "Connected to remote device" else "Browse files on another device",
-                    style = EnablitTypographyV2.bodySmall,
-                    color = GraphiteTheme.colors.text2
-                )
-            }
-
-            if (isConnected) {
-                TextButton(onClick = onDisconnectRemote) {
-                    Text(
-                        text = "DISCONNECT",
-                        style = EnablitTypographyV2.labelSmall,
-                        color = GraphiteTheme.colors.error,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            } else {
-                BrutalistBadge(
-                    text = "REMOTE",
-                    backgroundColor = GraphiteTheme.colors.infoBg,
-                    textColor = GraphiteTheme.colors.text
-                )
-            }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) GIconButton(Lucide.ArrowLeft, "Back to More", onBack, tint = c.text)
+            Text("Another phone", style = EnablitTypographyV2.headlineSmall, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
+            if (connected) GStatusBadge(GStatus.Online, label = "Connected")
         }
 
-        if (!isConnected) {
-            // Quick QR Actions Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                BrutalistButton(
-                    text = "SCAN QR",
-                    onClick = onScanQr,
-                    backgroundColor = GraphiteTheme.colors.surface,
-                borderColor = GraphiteTheme.colors.controlBorder,
-                    textColor = GraphiteTheme.colors.text,
-                    icon = Lucide.ScanQrCode,
-                    modifier = Modifier.weight(1f)
+        if (!connected) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Open a friend's Enablit from this phone. You need their phone's code (or the link they sent) and a username and password they gave you.",
+                    style = EnablitTypographyV2.bodyMedium,
+                    color = c.text2
                 )
-
-                BrutalistButton(
-                    text = "GENERATE QR",
-                    onClick = { showMyQrModal = true },
-                    backgroundColor = GraphiteTheme.colors.surface,
-                    textColor = GraphiteTheme.colors.text,
-                    icon = Lucide.QrCode,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // Connection Form
-            val scrollState = rememberScrollState()
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                BrutalistCard(
-                    backgroundColor = GraphiteTheme.colors.surface,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp)
-                    ) {
-                        Text(
-                            text = "CONNECT TO ANOTHER DEVICE",
-                            style = EnablitTypographyV2.titleMedium,
-                            color = GraphiteTheme.colors.text,
-                            fontWeight = FontWeight.Bold
+                GButton("Scan their code", onScanQr, style = GButtonStyle.Secondary, icon = Lucide.ScanQrCode, fullWidth = true)
+                GCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GTextField(
+                            value = codeInput,
+                            onValueChange = { codeInput = it },
+                            label = "Their phone's code or link",
+                            helper = "The long code under their QR code, or the link they sent you.",
+                            trailing = { GIconButton(Lucide.ScanQrCode, "Scan their code", onScanQr) }
                         )
-                        Text(
-                            text = "Paste their node ID or console link, or scan their QR code.",
-                            style = EnablitTypographyV2.bodySmall,
-                            color = GraphiteTheme.colors.text2
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        OutlinedTextField(
-                            value = nodeIdInput,
-                            onValueChange = { nodeIdInput = it },
-                            label = { Text("Node ID or console link", style = EnablitTypographyV2.labelSmall) },
-                            placeholder = { Text("64-character node ID") },
-                            trailingIcon = {
-                                IconButton(onClick = onScanQr) {
-                                    Icon(
-                                        imageVector = Lucide.ScanQrCode,
-                                        contentDescription = "Scan QR",
-                                        tint = GraphiteTheme.colors.text
-                                    )
-                                }
-                            },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = GraphiteTheme.colors.primary,
-                                unfocusedBorderColor = GraphiteTheme.colors.controlBorder
-                            )
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        OutlinedTextField(
-                            value = usernameInput,
-                            onValueChange = { usernameInput = it },
-                            label = { Text("Username", style = EnablitTypographyV2.labelSmall) },
-                            placeholder = { Text("e.g. friend1") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = GraphiteTheme.colors.primary,
-                                unfocusedBorderColor = GraphiteTheme.colors.controlBorder
-                            )
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        OutlinedTextField(
+                        GTextField(value = usernameInput, onValueChange = { usernameInput = it }, label = "Username")
+                        GTextField(
                             value = passwordInput,
                             onValueChange = { passwordInput = it },
-                            label = { Text("Password", style = EnablitTypographyV2.labelSmall) },
-                            placeholder = { Text("Enter node password") },
-                            visualTransformation = PasswordVisualTransformation(),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = GraphiteTheme.colors.primary,
-                                unfocusedBorderColor = GraphiteTheme.colors.controlBorder
-                            )
+                            label = "Password",
+                            visualTransformation = PasswordVisualTransformation()
                         )
-
-                        if (remoteSnapshot.error != null) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = remoteSnapshot.error,
-                                color = GraphiteTheme.colors.error,
-                                style = EnablitTypographyV2.bodySmall,
-                                fontWeight = FontWeight.Bold
+                        remoteSnapshot.error?.let { message ->
+                            GErrorCard(
+                                level = GErrorLevel.Nudge,
+                                title = "Couldn't connect",
+                                why = "Check the code, username and password, and that their phone's cloud is on.",
+                                supportDetails = message
                             )
                         }
-
-                        Spacer(modifier = Modifier.height(18.dp))
-
-                        BrutalistButton(
-                            text = if (remoteSnapshot.status == RemoteConnectionStatus.CONNECTING) "CONNECTING..." else "CONNECT",
-                            onClick = {
-                                onConnectRemote(com.pratham.cloudstorage.nodeIdFromUserInput(nodeIdInput) ?: nodeIdInput.trim(), relayUrlInput.trim(), usernameInput.trim(), passwordInput.trim())
+                        GButton(
+                            if (connecting) "Connecting…" else "Connect",
+                            {
+                                onConnectRemote(
+                                    nodeIdFromUserInput(codeInput) ?: codeInput.trim(),
+                                    remoteRelayAddress(relayBaseUrl),
+                                    usernameInput.trim(),
+                                    passwordInput
+                                )
                             },
-                            backgroundColor = GraphiteTheme.colors.surface,
-                borderColor = GraphiteTheme.colors.controlBorder,
-                            textColor = GraphiteTheme.colors.text,
-                            enabled = nodeIdInput.isNotBlank() && remoteSnapshot.status != RemoteConnectionStatus.CONNECTING
+                            style = GButtonStyle.Primary,
+                            loading = connecting,
+                            enabled = codeInput.isNotBlank() && !connecting,
+                            fullWidth = true
                         )
                     }
                 }
-            }
-
-            if (showMyQrModal) {
-                val qrContent = com.pratham.cloudstorage.JoinLinkContract.qrPayload(shareCode)
-                QrCodeModalV2(
-                    title = "MY NODE QR CODE",
-                    subtitle = "Scan this QR code from another device's Remote tab to connect instantly.",
-                    qrContent = qrContent,
-                    codeDisplay = shareCode,
-                    onDismiss = { showMyQrModal = false }
-                )
+                GButton("Show my phone's code", { showMyCode = true }, style = GButtonStyle.Tertiary, icon = Lucide.QrCode, fullWidth = true)
             }
         } else {
-            // Connected: Browse Remote Files
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "REMOTE DIRECTORY // ${remoteSnapshot.currentPath}",
-                    style = EnablitTypographyV2.labelSmall,
-                    color = GraphiteTheme.colors.text2,
-                    fontFamily = PlexMonoV2
+                    (listOf("Their files") + remoteSnapshot.currentPath.split('/').filter { it.isNotBlank() }).joinToString(" / "),
+                    style = EnablitTypographyV2.bodySmall,
+                    color = c.text2,
+                    modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onRefreshFiles) {
-                    Icon(
-                        imageVector = Lucide.RefreshCw,
-                        contentDescription = "Refresh",
-                        tint = GraphiteTheme.colors.text
-                    )
-                }
+                GIconButton(Lucide.RefreshCw, "Refresh", onRefreshFiles)
             }
-
+            if (remoteSnapshot.loading) GProgressBar(null, GProgressTone.Pending)
             if (remoteSnapshot.files.isEmpty()) {
-                BrutalistCard(
-                    backgroundColor = GraphiteTheme.colors.surface,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "No files found in remote folder.",
-                            style = EnablitTypographyV2.bodyMedium,
-                            color = GraphiteTheme.colors.text2
-                        )
-                    }
-                }
+                GEmptyState(Lucide.FolderOpen, "Their folder is empty", "Nothing to show here yet.")
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(remoteSnapshot.files) { file ->
-                        BrutalistCard(
-                            backgroundColor = GraphiteTheme.colors.surface,
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        imageVector = if (file.isDirectory) Lucide.Folder else Lucide.File,
-                                        contentDescription = null,
-                                        tint = if (file.isDirectory) GraphiteTheme.colors.ftFolder else GraphiteTheme.colors.text2
-                                    )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = file.name,
-                                            style = EnablitTypographyV2.labelMedium,
-                                            color = GraphiteTheme.colors.text,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = transferBytes(file.size),
-                                            style = EnablitTypographyV2.bodySmall,
-                                            color = GraphiteTheme.colors.text2
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                LazyColumn(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface)) {
+                    items(remoteSnapshot.files, key = { it.id }) { file ->
+                        GFileRow(
+                            name = file.name,
+                            type = fileTypeClassOf(file.isDirectory, file.mimeType, file.name),
+                            sizeText = if (file.isDirectory) "Folder" else transferBytes(file.size),
+                            modifiedText = friendlyDay(file.lastModified),
+                        )
+                        GDivider()
                     }
                 }
             }
+            GButton("Disconnect", onDisconnectRemote, style = GButtonStyle.Secondary, icon = Lucide.Unplug, fullWidth = true)
         }
+    }
+
+    if (showMyCode) {
+        QrCodeModalV2(
+            title = "Your phone's code",
+            subtitle = "Scan it from another phone's Enablit (More, then Connect another phone) or with its camera.",
+            qrContent = JoinLinkContract.qrPayload(shareCode),
+            codeDisplay = shareCode,
+            onDismiss = { showMyCode = false }
+        )
     }
 }

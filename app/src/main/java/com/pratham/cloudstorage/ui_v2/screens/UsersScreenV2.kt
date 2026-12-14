@@ -1,30 +1,78 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.ProfileManager
 import com.pratham.cloudstorage.SecurityProfile
 import com.pratham.cloudstorage.VaultRole
-import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
-import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
-import com.pratham.cloudstorage.ui_v2.theme.*
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
+import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
+import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
+import com.pratham.cloudstorage.ui_v2.components.graphite.GErrorCard
+import com.pratham.cloudstorage.ui_v2.components.graphite.GErrorLevel
+import com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GProgressBar
+import com.pratham.cloudstorage.ui_v2.components.graphite.GProgressTone
+import com.pratham.cloudstorage.ui_v2.components.graphite.GSegmented
+import com.pratham.cloudstorage.ui_v2.components.graphite.GStatus
+import com.pratham.cloudstorage.ui_v2.components.graphite.GStatusBadge
+import com.pratham.cloudstorage.ui_v2.components.graphite.GTextField
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Local host authority only: no browser session or remote profile can open this flow. */
+/** What each role can do, in plain words (VaultRole's own descriptions stay as they are for the API). */
+internal fun VaultRole.plainDescription(): String = when (this) {
+    VaultRole.Viewer -> "Can look at and download files."
+    VaultRole.Editor -> "Can look at, download and add files, and make folders. Can't rename or delete."
+    VaultRole.Manager -> "Can also rename, move and delete files, and manage share links. Can't manage people or settings."
+    VaultRole.Owner -> "Everything, including people and settings."
+}
+
+private val assignableRoles = listOf(VaultRole.Viewer, VaultRole.Editor, VaultRole.Manager)
+
+/**
+ * People (G3f). Phone-only: no browser session can open this. Same ProfileManager calls as before
+ * (list, create, update, delete under the owner's generation); only the look and the words changed.
+ */
 @Composable
 fun UsersScreenV2(manager: ProfileManager, consoleUrl: String?, onBack: () -> Unit) {
+    val c = GraphiteTheme.colors
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     var generation by remember { mutableStateOf<String?>(null) }
@@ -35,7 +83,7 @@ fun UsersScreenV2(manager: ProfileManager, consoleUrl: String?, onBack: () -> Un
     var editorOpen by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<SecurityProfile?>(null) }
     var deleting by remember { mutableStateOf<SecurityProfile?>(null) }
-    var reload by remember { mutableStateOf(0) }
+    var reload by remember { mutableIntStateOf(0) }
 
     BackHandler { onBack() }
     LaunchedEffect(manager, reload) {
@@ -53,7 +101,7 @@ fun UsersScreenV2(manager: ProfileManager, consoleUrl: String?, onBack: () -> Un
         } catch (_: Exception) {
             generation = null
             profiles = emptyList()
-            error = "Could not load users. Complete owner setup or retry."
+            error = "Couldn't load the people list. Finish setting up your own name and password, then try again."
         } finally { busy = false }
     }
 
@@ -71,52 +119,93 @@ fun UsersScreenV2(manager: ProfileManager, consoleUrl: String?, onBack: () -> Un
                 editorOpen = false
                 editing = null
                 deleting = null
-                message = "Users updated. Changed or removed users must sign in again."
+                message = "Saved. Anyone you changed or removed has to sign in again."
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: IllegalArgumentException) {
                 error = failure.message ?: "Check the username, password and role."
             } catch (_: Exception) {
-                error = "Could not save users. Reopen this screen to load the latest accounts, then retry."
+                error = "Couldn't save. Leave this screen and come back to load the latest list, then try again."
             } finally { busy = false }
         }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = onBack) { Text("Back to Settings") }
-        Text("USERS & ACCESS", style = EnablitTypographyV2.titleLarge)
-        Text("Create a separate username and password for each person. They sign in on the normal console link, without an invitation or the owner's password.")
-        TextButton(enabled = consoleUrl != null, onClick = {
-            consoleUrl?.let { clipboard.setText(AnnotatedString(it)); message = "Sign-in link copied. Give each person their own credentials separately." }
-        }) { Text("Copy user sign-in link") }
-        Text("Roles apply to shared files and each user's own private workspace. Only the owner manages users and host settings.")
-        for (role in listOf(VaultRole.Viewer, VaultRole.Editor, VaultRole.Manager)) {
-            Text("${role.displayName}: ${role.description}", style = EnablitTypographyV2.bodySmall)
+    Column(
+        Modifier.fillMaxSize().background(c.bg).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GIconButton(Lucide.ArrowLeft, "Back to More", onBack, tint = c.text)
+            Text("People", style = EnablitTypographyV2.headlineSmall, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
         }
-        BrutalistButton(
-            backgroundColor = GraphiteTheme.colors.primary,
-            textColor = GraphiteTheme.colors.onPrimary,
-            text = "ADD USER", enabled = !busy && generation != null,
-            onClick = { editing = null; editorOpen = true; error = null })
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (generation == null && !busy) TextButton(onClick = { reload++ }) { Text("Retry loading users") }
-        message?.let { Text(it) }
-        if (!busy && generation != null && profiles.none { !it.isOwner }) Text("No other users yet. Tap Add user to create one.")
+        Text(
+            "Give each person their own username and password. They open your link and sign in, no invite needed.",
+            style = EnablitTypographyV2.bodyMedium,
+            color = c.text2
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GButton(
+                "Add someone",
+                { editing = null; editorOpen = true; error = null },
+                style = GButtonStyle.Primary,
+                icon = Lucide.Plus,
+                enabled = !busy && generation != null
+            )
+            GButton(
+                "Copy sign-in link",
+                {
+                    consoleUrl?.let {
+                        clipboard.setText(AnnotatedString(it))
+                        message = "Link copied. Tell each person their username and password separately."
+                    }
+                },
+                icon = Lucide.Copy,
+                enabled = consoleUrl != null
+            )
+        }
+        if (busy) GProgressBar(null, GProgressTone.Pending)
+        error?.let {
+            GErrorCard(
+                level = GErrorLevel.Nudge,
+                title = "That didn't work",
+                why = it,
+                fixLabel = if (generation == null && !busy) "Try again" else null,
+                onFix = if (generation == null && !busy) ({ reload++ }) else null
+            )
+        }
+        message?.let {
+            Text(it, style = EnablitTypographyV2.bodySmall, color = c.text2, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
+        if (!busy && generation != null && profiles.none { !it.isOwner }) {
+            Text("No one else yet. Tap Add someone to give a person their own sign-in.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
+        }
         profiles.forEach { profile ->
-            BrutalistCard {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(profile.displayName, style = EnablitTypographyV2.titleMedium)
-                    Text(VaultRole.fromName(profile.role).displayName)
-                    Text(if (profile.canLogin) "Username: ${profile.displayName}" else "Invitation access · no password login")
-                    if (!profile.isOwner) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(modifier = Modifier.weight(1f), enabled = !busy, onClick = { editing = profile; editorOpen = true; error = null }) { Text("Edit ${profile.displayName}") }
-                            TextButton(modifier = Modifier.weight(1f), enabled = !busy, onClick = { deleting = profile; error = null }) { Text("Remove ${profile.displayName}") }
-                        }
+            val role = VaultRole.fromName(profile.role)
+            GCard {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(if (profile.isOwner) Lucide.ShieldCheck else Lucide.User, contentDescription = null, tint = c.text2)
+                    Column(Modifier.weight(1f)) {
+                        Text(profile.displayName, style = EnablitTypographyV2.titleSmall, color = c.text)
+                        Text(
+                            if (profile.canLogin) "Signs in as ${profile.displayName}" else "Joined with an invite · no password",
+                            style = EnablitTypographyV2.bodySmall,
+                            color = c.text2
+                        )
+                    }
+                    GStatusBadge(GStatus.Neutral, label = if (profile.isOwner) "You" else role.displayName)
+                }
+                if (!profile.isOwner) {
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GIconButton(Lucide.Pencil, "Edit ${profile.displayName}", { editing = profile; editorOpen = true; error = null }, enabled = !busy)
+                        GIconButton(Lucide.Trash2, "Remove ${profile.displayName}", { deleting = profile; error = null }, enabled = !busy)
                     }
                 }
+            }
+        }
+        GCard {
+            Text("What each role can do", style = EnablitTypographyV2.titleSmall, color = c.text, modifier = Modifier.semantics { heading() })
+            assignableRoles.forEach { role ->
+                Text("${role.displayName}: ${role.plainDescription()}", style = EnablitTypographyV2.bodySmall, color = c.text2, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }
@@ -131,43 +220,59 @@ fun UsersScreenV2(manager: ProfileManager, consoleUrl: String?, onBack: () -> Un
             }
         })
     deleting?.let { profile ->
-        AlertDialog(onDismissRequest = { if (!busy) deleting = null },
-            title = { Text("Remove ${profile.displayName}?") },
-            text = { Column { Text("Their password and all sessions will stop working. Stored files are not deleted."); error?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
-            confirmButton = { TextButton(enabled = !busy, onClick = { mutate { check(delete(profile.profileId, profile.revision)) } }) { Text("Remove user") } },
-            dismissButton = { TextButton(enabled = !busy, onClick = { deleting = null }) { Text("Cancel") } })
+        GDialog(
+            title = "Remove ${profile.displayName}?",
+            message = "Their password and every sign-in stop working right away. Files they added stay where they are.",
+            confirmLabel = "Remove",
+            onConfirm = { mutate { check(delete(profile.profileId, profile.revision)) } },
+            onDismiss = { if (!busy) deleting = null },
+            destructive = true,
+            icon = Lucide.Trash2,
+            confirmLoading = busy,
+        ) {
+            error?.let { Text(it, style = EnablitTypographyV2.bodySmall, color = GraphiteTheme.colors.error) }
+        }
     }
 }
 
+/** Same rules as before: username 1–64 characters, no control characters; password 8–1024 (optional when editing). */
+internal fun userEditorValid(username: String, password: String, needsPassword: Boolean): Boolean =
+    username.trim().length in 1..64 && username.none { it.isISOControl() } &&
+        (password.length in 8..1024 || (!needsPassword && password.isEmpty()))
+
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 private fun UserEditorV2(
     profile: SecurityProfile?, busy: Boolean, error: String?, onDismiss: () -> Unit,
     onSave: (String, String, String) -> Unit
 ) {
     var username by remember { mutableStateOf(profile?.displayName.orEmpty()) }
     var password by remember { mutableStateOf("") }
-    var role by remember { mutableStateOf(profile?.role ?: "VIEWER") }
+    var role by remember { mutableStateOf(profile?.role ?: VaultRole.Viewer.roleName) }
     val needsPassword = profile?.canLogin != true
-    val valid = username.trim().length in 1..64 && username.none { it.isISOControl() } &&
-        (password.length in 8..1024 || (!needsPassword && password.isEmpty()))
-    AlertDialog(onDismissRequest = onDismiss,
-        title = { Text(if (profile == null) "Add user" else "Edit user") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = username, onValueChange = { username = it }, label = { Text("Username") },
-                    singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
-                Text("Use a unique username, 1–64 characters. Usernames ignore letter case.")
-                OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text(if (needsPassword) "Password" else "New password (optional)") },
-                    singleLine = true, enabled = !busy, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                Text(if (needsPassword) "Password: 8–1024 characters." else "Leave blank to keep the password. Saving changes signs this user out on all devices.")
-                for (option in listOf(VaultRole.Viewer, VaultRole.Editor, VaultRole.Manager)) {
-                    FilterChip(selected = role == option.roleName, enabled = !busy, onClick = { role = option.roleName }, label = { Text(option.displayName) })
-                }
-                Text(VaultRole.fromName(role).description)
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = { TextButton(enabled = valid && !busy, onClick = { onSave(username.trim(), role, password) }) { Text("Save user") } },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") } })
+    val valid = userEditorValid(username, password, needsPassword)
+    GDialog(
+        title = if (profile == null) "Add someone" else "Edit ${profile.displayName}",
+        message = if (profile == null) "They'll sign in with this username and password." else "Saving signs them out everywhere.",
+        confirmLabel = "Save",
+        onConfirm = { if (valid) onSave(username.trim(), role, password) },
+        onDismiss = onDismiss,
+        icon = if (profile == null) Lucide.Plus else Lucide.Pencil,
+        confirmLoading = busy,
+        confirmEnabled = valid,
+    ) {
+        GTextField(value = username, onValueChange = { username = it }, label = "Username", enabled = !busy,
+            helper = "1–64 characters. Capital letters don't matter.")
+        GTextField(
+            value = password,
+            onValueChange = { password = it },
+            label = if (needsPassword) "Password" else "New password (optional)",
+            enabled = !busy,
+            visualTransformation = PasswordVisualTransformation(),
+            helper = if (needsPassword) "At least 8 characters." else "Leave empty to keep their password."
+        )
+        Text("What can they do?", style = EnablitTypographyV2.labelLarge, color = GraphiteTheme.colors.text, modifier = Modifier.padding(top = 4.dp))
+        GSegmented(assignableRoles.map { it.roleName to it.displayName }, role, { if (!busy) role = it })
+        Text(VaultRole.fromName(role).plainDescription(), style = EnablitTypographyV2.bodySmall, color = GraphiteTheme.colors.text2)
+        error?.let { Text(it, style = EnablitTypographyV2.bodySmall, color = GraphiteTheme.colors.error) }
+    }
 }

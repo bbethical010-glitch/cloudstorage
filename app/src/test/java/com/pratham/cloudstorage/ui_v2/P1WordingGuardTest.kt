@@ -12,10 +12,9 @@ import java.io.File
 class P1WordingGuardTest {
 
     private val exempt = setOf(
-        "SharedAccessControlScreenV2.kt", "SettingsScreenV2.kt",
-        "FilesScreenV2.kt", "RemoteScreenV2.kt", "TransfersScreenV2.kt",
-        "QrScannerPairingScreenV2.kt", "OnboardingScreenV2.kt", "UsersScreenV2.kt",
-        "LaunchingAnimationScreenV2.kt", "QrCodeModalV2.kt", "ControlPrivacyCardV2.kt", "BrutalistCards.kt",
+        "SettingsScreenV2.kt",
+        "OnboardingScreenV2.kt",
+        "LaunchingAnimationScreenV2.kt", "ControlPrivacyCardV2.kt", "BrutalistCards.kt",
         "DiagnosticsScreen.kt",
         "DashboardSkeletonV2.kt",
     )

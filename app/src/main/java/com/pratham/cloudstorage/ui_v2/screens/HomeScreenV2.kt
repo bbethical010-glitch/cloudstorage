@@ -413,7 +413,7 @@ internal fun inviteDuration(hours: Int): String = when {
 
 /** Who can do what, and for how long. Same choices as before: three roles, five lengths or a custom one. */
 @Composable
-private fun InviteSheet(onDismiss: () -> Unit, onCreate: (VaultRole, Int) -> Unit) {
+internal fun InviteSheet(onDismiss: () -> Unit, onCreate: (VaultRole, Int) -> Unit) {
     val c = GraphiteTheme.colors
     var role by remember { mutableStateOf<VaultRole>(VaultRole.Editor) }
     var preset by remember { mutableIntStateOf(24) }
