@@ -59,16 +59,14 @@ fun InitialStorageSetupSheetV2(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(Color(0x991A1A1A))
+                .background(GraphiteTheme.colors.overlay)
                 .padding(16.dp),
             contentAlignment = Alignment.Center
         ) {
             val scrollState = rememberScrollState()
 
             BrutalistCard(
-                backgroundColor = CanvasV2,
-                shadowColor = CharcoalV2,
-                shadowOffset = 6.dp,
+                backgroundColor = GraphiteTheme.colors.bg,
                 modifier = Modifier
                     .fillMaxWidth()
                     .wrapContentHeight()
@@ -88,13 +86,11 @@ fun InitialStorageSetupSheetV2(
                     ) {
                         BrutalistBadge(
                             text = "INITIAL SETUP",
-                            backgroundColor = EnablitYellowV2,
-                            textColor = CharcoalV2
-                        )
+)
                         Text(
                             text = "REQUIRED TO START",
                             style = EnablitTypographyV2.labelSmall,
-                            color = CharcoalMutedV2,
+                            color = GraphiteTheme.colors.text2,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -103,20 +99,19 @@ fun InitialStorageSetupSheetV2(
                         Text(
                             text = "SET UP YOUR CLOUD",
                             style = EnablitTypographyV2.headlineMedium,
-                            color = CharcoalV2,
+                            color = GraphiteTheme.colors.text,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = "Authorize a folder to store files and create an 8-character password to protect your cloud.",
                             style = EnablitTypographyV2.bodySmall,
-                            color = CharcoalMutedV2
+                            color = GraphiteTheme.colors.text2
                         )
                     }
 
                     // ── Step 1: Storage Folder Selection ──────────────────────────
                     BrutalistCard(
-                        backgroundColor = if (folderUri != null) SurfaceContainerLowestV2 else SurfaceContainerLowV2,
-                        shadowOffset = 3.dp,
+                        backgroundColor = if (folderUri != null) GraphiteTheme.colors.surface else GraphiteTheme.colors.surface2,
                         onClick = onSelectFolder
                     ) {
                         Row(
@@ -129,14 +124,14 @@ fun InitialStorageSetupSheetV2(
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .background(if (folderUri != null) FreshMintV2 else EnablitYellowV2)
-                                    .border(2.dp, CharcoalV2),
+                                    .background(if (folderUri != null) GraphiteTheme.colors.successBg else GraphiteTheme.colors.primarySubtle)
+                                    .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = if (folderUri != null) Icons.Filled.Check else Icons.Filled.FolderOpen,
                                     contentDescription = null,
-                                    tint = CharcoalV2,
+                                    tint = if (folderUri != null) GraphiteTheme.colors.success else GraphiteTheme.colors.primaryText,
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
@@ -145,28 +140,27 @@ fun InitialStorageSetupSheetV2(
                                 Text(
                                     text = if (folderUri != null) "1. STORAGE FOLDER READY" else "1. SELECT STORAGE FOLDER",
                                     style = EnablitTypographyV2.labelMedium,
-                                    color = CharcoalV2,
+                                    color = GraphiteTheme.colors.text,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = if (folderUri != null) "Folder authorized and ready for file sharing." else "Tap to choose a folder on your phone or USB drive.",
-                                    style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
-                                    color = CharcoalMutedV2
+                                    style = EnablitTypographyV2.bodySmall,
+                                    color = GraphiteTheme.colors.text2
                                 )
                             }
 
                             Icon(
                                 imageVector = if (folderUri != null) Icons.Filled.CheckCircle else Icons.Filled.ArrowForward,
                                 contentDescription = null,
-                                tint = if (folderUri != null) FreshMintV2 else CharcoalV2
+                                tint = if (folderUri != null) GraphiteTheme.colors.success else GraphiteTheme.colors.text
                             )
                         }
                     }
 
                     // ── Step 2: Owner Username and Password Setup ───────────────────
                     BrutalistCard(
-                        backgroundColor = if (hasPasswordSet) SurfaceContainerLowestV2 else SurfaceContainerLowV2,
-                        shadowOffset = 3.dp
+                        backgroundColor = if (hasPasswordSet) GraphiteTheme.colors.surface else GraphiteTheme.colors.surface2,
                     ) {
                         Column(
                             modifier = Modifier
@@ -186,36 +180,36 @@ fun InitialStorageSetupSheetV2(
                                     Box(
                                         modifier = Modifier
                                             .size(28.dp)
-                                            .background(if (hasPasswordSet) FreshMintV2 else CharcoalV2),
+                                            .background(if (hasPasswordSet) GraphiteTheme.colors.successBg else GraphiteTheme.colors.surface2),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = if (hasPasswordSet) Icons.Filled.Check else Icons.Filled.Lock,
                                             contentDescription = null,
-                                            tint = Color.White,
+                                            tint = if (hasPasswordSet) GraphiteTheme.colors.success else GraphiteTheme.colors.text,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
                                     Text(
                                          text = if (hasPasswordSet) "2. OWNER ACCOUNT ESTABLISHED" else "2. SET OWNER ACCOUNT",
                                         style = EnablitTypographyV2.labelMedium,
-                                        color = CharcoalV2,
+                                        color = GraphiteTheme.colors.text,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
 
                                 BrutalistBadge(
                                      text = "USERNAME + PASSWORD",
-                                    backgroundColor = SurfaceContainerHighestV2,
-                                    textColor = CharcoalV2
+                                    backgroundColor = GraphiteTheme.colors.surface3,
+                                    textColor = GraphiteTheme.colors.text
                                 )
                             }
 
                             if (!hasPasswordSet) {
                                 Text(
                                      text = "Use this username and password to log in from your computer browser and manage files.",
-                                    style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
-                                    color = CharcoalMutedV2
+                                    style = EnablitTypographyV2.bodySmall,
+                                    color = GraphiteTheme.colors.text2
                                 )
 
                                 OutlinedTextField(
@@ -228,10 +222,10 @@ fun InitialStorageSetupSheetV2(
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = CharcoalV2,
-                                        unfocusedBorderColor = OutlineVariantV2,
-                                        focusedContainerColor = SurfaceContainerLowestV2,
-                                        unfocusedContainerColor = SurfaceContainerLowestV2
+                                        focusedBorderColor = GraphiteTheme.colors.primary,
+                                        unfocusedBorderColor = GraphiteTheme.colors.controlBorder,
+                                        focusedContainerColor = GraphiteTheme.colors.surface,
+                                        unfocusedContainerColor = GraphiteTheme.colors.surface
                                     )
                                 )
 
@@ -254,10 +248,10 @@ fun InitialStorageSetupSheetV2(
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = CharcoalV2,
-                                        unfocusedBorderColor = OutlineVariantV2,
-                                        focusedContainerColor = SurfaceContainerLowestV2,
-                                        unfocusedContainerColor = SurfaceContainerLowestV2
+                                        focusedBorderColor = GraphiteTheme.colors.primary,
+                                        unfocusedBorderColor = GraphiteTheme.colors.controlBorder,
+                                        focusedContainerColor = GraphiteTheme.colors.surface,
+                                        unfocusedContainerColor = GraphiteTheme.colors.surface
                                     )
                                 )
 
@@ -272,17 +266,17 @@ fun InitialStorageSetupSheetV2(
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = CharcoalV2,
-                                        unfocusedBorderColor = OutlineVariantV2,
-                                        focusedContainerColor = SurfaceContainerLowestV2,
-                                        unfocusedContainerColor = SurfaceContainerLowestV2
+                                        focusedBorderColor = GraphiteTheme.colors.primary,
+                                        unfocusedBorderColor = GraphiteTheme.colors.controlBorder,
+                                        focusedContainerColor = GraphiteTheme.colors.surface,
+                                        unfocusedContainerColor = GraphiteTheme.colors.surface
                                     )
                                 )
 
                                 if (validationError != null) {
                                     Text(
                                         text = validationError!!,
-                                        color = AlertRedV2,
+                                        color = GraphiteTheme.colors.error,
                                         style = EnablitTypographyV2.bodySmall,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -291,7 +285,7 @@ fun InitialStorageSetupSheetV2(
                                 Text(
                                     text = "Your password is set and ready.",
                                     style = EnablitTypographyV2.bodySmall,
-                                    color = FreshMintV2,
+                                    color = GraphiteTheme.colors.success,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -327,9 +321,9 @@ fun InitialStorageSetupSheetV2(
                             }
                             onComplete()
                         },
-                        backgroundColor = CharcoalV2,
-                        textColor = Color.White,
-                        shadowColor = EnablitYellowV2,
+                        backgroundColor = GraphiteTheme.colors.surface,
+                borderColor = GraphiteTheme.colors.controlBorder,
+                        textColor = GraphiteTheme.colors.text,
                         icon = Icons.Filled.ArrowForward
                     )
                 }

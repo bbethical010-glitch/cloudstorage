@@ -90,6 +90,19 @@ android {
         kotlinCompilerExtensionVersion = "1.5.10"
     }
     experimentalProperties["android.experimental.enableScreenshotTest"] = true
+    // Graphite review screenshots (Robolectric + Roborazzi). Off unless -PgraphiteShots is passed,
+    // so the normal unit-test gate is unchanged. Output: app/build/outputs/roborazzi/.
+    testOptions {
+        unitTests.isIncludeAndroidResources = project.hasProperty("graphiteShots")
+        unitTests.all {
+            if (project.hasProperty("graphiteShots")) {
+                it.systemProperty("roborazzi.test.record", "true")
+                it.filter.includeTestsMatching("com.pratham.cloudstorage.ui_v2.shots.*")
+            } else {
+                it.exclude("**/ui_v2/shots/**")
+            }
+        }
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -145,6 +158,11 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("io.ktor:ktor-server-test-host:2.2.4")
+    testImplementation(platform("androidx.compose:compose-bom:2023.10.00"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("org.robolectric:robolectric:4.12.2")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.20.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.20.0")
     androidTestImplementation(platform("androidx.compose:compose-bom:2023.10.00"))
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")

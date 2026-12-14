@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.theme.*
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -30,10 +31,6 @@ import com.pratham.cloudstorage.AndroidErrorCatalog
 import com.pratham.cloudstorage.RelayDiagnostics
 import com.pratham.cloudstorage.ServerService
 import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
-import com.pratham.cloudstorage.ui_v2.theme.AlertRedV2
-import com.pratham.cloudstorage.ui_v2.theme.CharcoalV2
-import com.pratham.cloudstorage.ui_v2.theme.FlameRedV2
-import com.pratham.cloudstorage.ui_v2.theme.SurfaceContainerLowestV2
 
 /** Explains why remote access is not working right now; hidden while connected or stopped. */
 @Composable
@@ -51,18 +48,16 @@ fun RelayIssueCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier) {
 
     BrutalistCard(
         modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-        backgroundColor = SurfaceContainerLowestV2,
-        shadowColor = FlameRedV2,
-        shadowOffset = 4.dp
+        backgroundColor = GraphiteTheme.colors.surface,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(imageVector = Icons.Filled.CloudOff, contentDescription = "Remote access problem", tint = AlertRedV2)
+            Icon(imageVector = Icons.Filled.CloudOff, contentDescription = "Remote access problem", tint = GraphiteTheme.colors.error)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(text = issue.title.uppercase(), color = CharcoalV2, fontWeight = FontWeight.Bold)
-                Text(text = issue.guidance, color = CharcoalV2)
+                Text(text = issue.title.uppercase(), color = GraphiteTheme.colors.text, fontWeight = FontWeight.Bold)
+                Text(text = issue.guidance, color = GraphiteTheme.colors.text)
             }
         }
     }

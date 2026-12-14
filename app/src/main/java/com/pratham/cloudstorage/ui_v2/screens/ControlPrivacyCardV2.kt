@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.theme.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -26,13 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.ControlPlane
 import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
-import com.pratham.cloudstorage.ui_v2.theme.CharcoalMutedV2
-import com.pratham.cloudstorage.ui_v2.theme.CharcoalV2
 import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
-import com.pratham.cloudstorage.ui_v2.theme.EnablitYellowV2
-import com.pratham.cloudstorage.ui_v2.theme.SurfaceContainerHighestV2
-import com.pratham.cloudstorage.ui_v2.theme.SurfaceContainerLowV2
-import com.pratham.cloudstorage.ui_v2.theme.SurfaceContainerLowestV2
 import java.text.DateFormat
 import java.util.Date
 
@@ -44,9 +39,9 @@ fun ControlPrivacyCardV2() {
     val flow = remember { ControlPlane.stateFlow(context) }
     val state by flow.collectAsState()
 
-    BrutalistCard(backgroundColor = SurfaceContainerLowestV2, shadowColor = CharcoalV2, shadowOffset = 4.dp) {
+    BrutalistCard(backgroundColor = GraphiteTheme.colors.surface) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Text(text = "SERVICE CHECK-IN", style = EnablitTypographyV2.titleMedium, color = CharcoalV2, fontWeight = FontWeight.Bold)
+            Text(text = "SERVICE CHECK-IN", style = EnablitTypographyV2.titleMedium, color = GraphiteTheme.colors.text, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "Every few hours this phone tells the service operator its node ID, app version, Android version " +
@@ -54,14 +49,14 @@ fun ControlPrivacyCardV2() {
                     "While notifications are allowed it also sends a push token (via Google Firebase) so you can be told " +
                     "when your cloud stops. File names, contents and passwords are never sent.",
                 style = EnablitTypographyV2.bodySmall,
-                color = CharcoalMutedV2
+                color = GraphiteTheme.colors.text2
             )
             Spacer(modifier = Modifier.height(14.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(SurfaceContainerLowV2)
-                    .border(1.5.dp, CharcoalV2)
+                    .background(GraphiteTheme.colors.surface2)
+                    .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                     .toggleable(value = share.value, role = Role.Switch) { checked ->
                         ControlPlane.setShareDeviceDetails(context, checked)
                         share.value = checked
@@ -71,21 +66,21 @@ fun ControlPrivacyCardV2() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = "ALSO SHARE PHONE MODEL", style = EnablitTypographyV2.labelSmall, color = CharcoalV2, fontWeight = FontWeight.Bold)
+                    Text(text = "ALSO SHARE PHONE MODEL", style = EnablitTypographyV2.labelSmall, color = GraphiteTheme.colors.text, fontWeight = FontWeight.Bold)
                     Text(
                         text = "Manufacturer and model help the operator fix phone-specific problems. Off unless you turn it on.",
                         style = EnablitTypographyV2.bodySmall,
-                        color = CharcoalMutedV2
+                        color = GraphiteTheme.colors.text2
                     )
                 }
                 Switch(
                     checked = share.value,
                     onCheckedChange = null,
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = CharcoalV2,
-                        checkedTrackColor = EnablitYellowV2,
-                        uncheckedThumbColor = CharcoalMutedV2,
-                        uncheckedTrackColor = SurfaceContainerHighestV2
+                        checkedThumbColor = GraphiteTheme.colors.onPrimary,
+                        checkedTrackColor = GraphiteTheme.colors.primary,
+                        uncheckedThumbColor = GraphiteTheme.colors.text2,
+                        uncheckedTrackColor = GraphiteTheme.colors.surface3
                     )
                 )
             }
@@ -98,7 +93,7 @@ fun ControlPrivacyCardV2() {
                     else -> "Last attempt failed (${current.lastError}). It retries automatically."
                 },
                 style = EnablitTypographyV2.bodySmall,
-                color = CharcoalMutedV2
+                color = GraphiteTheme.colors.text2
             )
         }
     }

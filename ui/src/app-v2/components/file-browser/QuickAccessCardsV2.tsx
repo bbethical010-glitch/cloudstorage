@@ -23,7 +23,7 @@ export const QuickAccessCardsV2: React.FC<QuickAccessCardsV2Props> = ({
           <span className="font-headline font-extrabold text-sm uppercase tracking-tight">
             Quick Access &amp; Recent Pins
           </span>
-          <span className="text-[10px] font-headline font-bold px-1.5 py-0.5 bg-primary-container text-primary border border-primary">
+          <span className="text-[10px] font-headline font-bold px-1.5 py-0.5 bg-gs-primary-subtle text-gs-text border border-gs-border">
             Hot Node
           </span>
         </div>
@@ -47,83 +47,83 @@ export const QuickAccessCardsV2: React.FC<QuickAccessCardsV2Props> = ({
             <div
               key={file.id}
               onClick={() => onOpenInspector(file)}
-              className={`group bg-surface border-2 border-primary transition-all flex flex-col cursor-pointer relative ${
+              className={`group bg-gs-bg border-2 border-gs-border transition-all flex flex-col cursor-pointer relative ${
                 isSelected
-                  ? 'bg-surface-bright ring-2 ring-primary shadow-[5px_5px_0px_#ffcc00]'
-                  : 'shadow-[4px_4px_0px_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0px_#1a1a1a]'
+                  ? 'bg-gs-surface ring-2 ring-gs-focus '
+                  : ' '
               }`}
             >
               {/* Card Preview Banner */}
-              <div className="h-32 bg-surface-container relative overflow-hidden border-b-2 border-primary flex items-center justify-center">
+              <div className="h-32 bg-gs-surface-2 relative overflow-hidden border-b-2 border-gs-border flex items-center justify-center">
                 {/* Select Checkbox at Top Left */}
                 <div
                   onClick={(e) => {
                     e.stopPropagation();
                     onToggleSelect(file.id);
                   }}
-                  className={`absolute top-2 left-2 z-10 w-6 h-6 border-2 border-primary flex items-center justify-center shadow-[1px_1px_0px_#1a1a1a] transition-colors ${
-                    isSelected ? 'bg-primary-container' : 'bg-surface-bright'
+                  className={`absolute top-2 left-2 z-10 w-6 h-6 border-2 border-gs-border flex items-center justify-center transition-colors ${
+                    isSelected ? 'bg-gs-primary-subtle' : 'bg-gs-surface'
                   }`}
                 >
                   {isSelected && (
-                    <span className="material-symbols-outlined text-[18px] text-on-primary-container font-bold">
+                    <span className="material-symbols-outlined text-[18px] text-gs-text font-bold">
                       check
                     </span>
                   )}
                 </div>
 
                 {isPdf ? (
-                  <div className="w-full h-full p-4 flex flex-col justify-between bg-surface-container-low">
-                    <span className="material-symbols-outlined text-[36px] text-error pl-8">picture_as_pdf</span>
+                  <div className="w-full h-full p-4 flex flex-col justify-between bg-gs-surface-2">
+                    <span className="material-symbols-outlined text-[36px] text-gs-error pl-8">picture_as_pdf</span>
                     <div className="space-y-1.5">
-                      <div className="h-2 w-3/4 bg-primary/20" />
-                      <div className="h-2 w-1/2 bg-primary/20" />
+                      <div className="h-2 w-3/4 bg-gs-text/20" />
+                      <div className="h-2 w-1/2 bg-gs-text/20" />
                     </div>
                   </div>
                 ) : isZip ? (
-                  <div className="w-full h-full p-4 flex flex-col justify-between bg-primary-container/30">
+                  <div className="w-full h-full p-4 flex flex-col justify-between bg-gs-primary-subtle/30">
                     <div className="flex justify-between items-start">
-                      <div className="w-10 h-10 bg-primary-container border-2 border-primary flex items-center justify-center shadow-[2px_2px_0px_#1a1a1a]">
-                        <span className="material-symbols-outlined text-[24px] text-on-surface">folder_zip</span>
+                      <div className="w-10 h-10 bg-gs-primary-subtle border-2 border-gs-border flex items-center justify-center">
+                        <span className="material-symbols-outlined text-[24px] text-gs-text">folder_zip</span>
                       </div>
-                      <span className="px-2 py-0.5 bg-surface text-on-surface text-[10px] font-headline font-extrabold uppercase border border-primary">
+                      <span className="px-2 py-0.5 bg-gs-bg text-gs-text text-[10px] font-headline font-extrabold uppercase border border-gs-border">
                         Archive
                       </span>
                     </div>
-                    <span className="text-[10px] font-headline font-bold text-on-surface-variant uppercase tracking-wider">
+                    <span className="text-[10px] font-headline font-bold text-gs-text-2 uppercase tracking-wider">
                       {ext} format
                     </span>
                   </div>
                 ) : isMedia ? (
-                  <div className="w-full h-full flex items-center justify-center bg-surface-container-high relative">
-                    <span className="material-symbols-outlined text-4xl text-secondary">
+                  <div className="w-full h-full flex items-center justify-center bg-gs-surface-3 relative">
+                    <span className="material-symbols-outlined text-4xl text-gs-primary-text">
                       {['MP4', 'MOV', 'WEBM'].includes(ext) ? 'movie' : 'photo_camera'}
                     </span>
-                    <span className="absolute top-2 right-2 px-1.5 py-0.5 bg-primary text-on-primary text-[10px] font-headline font-bold uppercase">
+                    <span className="absolute top-2 right-2 px-1.5 py-0.5 bg-gs-text text-gs-bg text-[10px] font-headline font-bold uppercase">
                       {ext}
                     </span>
                   </div>
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-surface-container-low">
-                    <span className="material-symbols-outlined text-4xl text-primary">description</span>
+                  <div className="w-full h-full flex items-center justify-center bg-gs-surface-2">
+                    <span className="material-symbols-outlined text-4xl text-gs-text">description</span>
                   </div>
                 )}
               </div>
 
               {/* Card Footer Info */}
-              <div className="p-3 flex items-center justify-between gap-2 bg-surface-bright border-t border-primary/20">
+              <div className="p-3 flex items-center justify-between gap-2 bg-gs-surface border-t border-gs-border/20">
                 <div className="min-w-0 flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[18px] text-secondary shrink-0">
+                  <span className="material-symbols-outlined text-[18px] text-gs-primary-text shrink-0">
                     {isPdf ? 'description' : isMedia ? 'movie' : isZip ? 'folder_zip' : 'draft'}
                   </span>
                   <div className="min-w-0">
                     <span
-                      className="font-headline font-bold text-xs uppercase truncate block group-hover:text-tertiary transition-colors"
+                      className="font-headline font-bold text-xs uppercase truncate block group-hover:text-gs-info transition-colors"
                       title={file.name}
                     >
                       {file.name}
                     </span>
-                    <span className="text-[11px] text-on-surface-variant font-body block truncate">
+                    <span className="text-[11px] text-gs-text-2 font-body block truncate">
                       {formattedSize}
                     </span>
                   </div>
@@ -134,7 +134,7 @@ export const QuickAccessCardsV2: React.FC<QuickAccessCardsV2Props> = ({
                     e.stopPropagation();
                     onOpenInspector(file);
                   }}
-                  className="p-1 hover:bg-surface-container text-on-surface transition-all shrink-0"
+                  className="p-1 hover:bg-gs-surface-2 text-gs-text transition-all shrink-0"
                 >
                   <span className="material-symbols-outlined text-[18px]">more_vert</span>
                 </button>

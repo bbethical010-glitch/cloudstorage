@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -37,7 +39,7 @@ fun StorageDisconnectedScreenV2(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(CanvasV2)
+            .background(GraphiteTheme.colors.bg)
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(scrollState)
@@ -57,7 +59,7 @@ fun StorageDisconnectedScreenV2(
                 Text(
                     text = "OOPS!",
                     style = EnablitTypographyV2.headlineMedium,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -65,13 +67,13 @@ fun StorageDisconnectedScreenV2(
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .background(CharcoalV2),
+                    .background(GraphiteTheme.colors.surface2),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Filled.Person,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = GraphiteTheme.colors.text,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -81,8 +83,8 @@ fun StorageDisconnectedScreenV2(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(FlameRedV2)
-                .border(2.dp, CharcoalV2)
+                .background(GraphiteTheme.colors.errorBg)
+                .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Row(
@@ -94,24 +96,24 @@ fun StorageDisconnectedScreenV2(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(modifier = Modifier.size(8.dp).background(EnablitYellowV2))
+                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(GraphiteTheme.colors.error))
                     Text(
                         text = "CAN'T FIND YOUR FILES",
                         style = EnablitTypographyV2.labelSmall,
-                        color = Color.White,
+                        color = GraphiteTheme.colors.error,
                         fontWeight = FontWeight.Bold
                     )
                 }
 
                 Box(
                     modifier = Modifier
-                        .background(CharcoalV2)
+                        .background(GraphiteTheme.colors.surface2)
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = "PAUSED",
-                        style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
-                        color = Color.White,
+                        style = EnablitTypographyV2.labelSmall,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -120,9 +122,7 @@ fun StorageDisconnectedScreenV2(
 
         // ── Primary Error Frame ───────────────────────────────────────────
         BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 5.dp
+            backgroundColor = GraphiteTheme.colors.surface,
         ) {
             Column(
                 modifier = Modifier
@@ -136,19 +136,19 @@ fun StorageDisconnectedScreenV2(
                 ) {
                     BrutalistBadge(
                         text = "DRIVE UNPLUGGED",
-                        backgroundColor = FlameRedV2,
-                        textColor = Color.White
+                        backgroundColor = GraphiteTheme.colors.errorBg,
+                        textColor = GraphiteTheme.colors.error
                     )
 
                     Box(
                         modifier = Modifier
-                            .background(SurfaceContainerHighV2)
+                            .background(GraphiteTheme.colors.surface3)
                             .padding(horizontal = 8.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = "YOUR PHONE",
-                            style = EnablitTypographyV2.labelSmall.copy(fontSize = 10.sp),
-                            color = CharcoalMutedV2,
+                            style = EnablitTypographyV2.labelSmall,
+                            color = GraphiteTheme.colors.text2,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -161,8 +161,8 @@ fun StorageDisconnectedScreenV2(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(160.dp)
-                        .background(SurfaceContainerLowV2)
-                        .border(2.dp, CharcoalV2),
+                        .background(GraphiteTheme.colors.surface2)
+                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
@@ -172,13 +172,13 @@ fun StorageDisconnectedScreenV2(
                         Box(
                             modifier = Modifier
                                 .size(72.dp)
-                                .background(CharcoalV2),
+                                .background(GraphiteTheme.colors.surface2),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.UsbOff,
                                 contentDescription = null,
-                                tint = EnablitYellowV2,
+                                tint = GraphiteTheme.colors.text,
                                 modifier = Modifier.size(42.dp)
                             )
                         }
@@ -192,13 +192,13 @@ fun StorageDisconnectedScreenV2(
                             Icon(
                                 imageVector = Icons.Filled.FolderOff,
                                 contentDescription = null,
-                                tint = FlameRedV2,
+                                tint = GraphiteTheme.colors.error,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = "CABLE OR FOLDER DISCONNECTED",
                                 style = EnablitTypographyV2.labelSmall,
-                                color = FlameRedV2,
+                                color = GraphiteTheme.colors.error,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -210,7 +210,7 @@ fun StorageDisconnectedScreenV2(
                 Text(
                     text = "WHERE DID YOUR FILES GO?",
                     style = EnablitTypographyV2.titleLarge,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold
                 )
 
@@ -219,7 +219,7 @@ fun StorageDisconnectedScreenV2(
                 Text(
                     text = "We lost connection to your USB drive or folder. Plug it back in, or choose another folder on your phone to keep going.",
                     style = EnablitTypographyV2.bodyMedium,
-                    color = CharcoalMutedV2
+                    color = GraphiteTheme.colors.text2
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -228,8 +228,8 @@ fun StorageDisconnectedScreenV2(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SurfaceContainerV2)
-                        .border(1.dp, CharcoalV2)
+                        .background(GraphiteTheme.colors.surface2)
+                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Row(
@@ -239,14 +239,14 @@ fun StorageDisconnectedScreenV2(
                         Text(
                             text = "PROBLEM:",
                             style = EnablitTypographyV2.labelSmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = CharcoalV2
+                            fontFamily = PlexMonoV2,
+                            color = GraphiteTheme.colors.text
                         )
                         Text(
                             text = "FOLDER NOT FOUND",
                             style = EnablitTypographyV2.labelSmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = FlameRedV2,
+                            fontFamily = PlexMonoV2,
+                            color = GraphiteTheme.colors.error,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -258,9 +258,8 @@ fun StorageDisconnectedScreenV2(
                     BrutalistButton(
                         text = "CHOOSE FOLDER",
                         onClick = onSelectFolder,
-                        backgroundColor = EnablitYellowV2,
-                    textColor = CharcoalV2,
-                    shadowColor = CharcoalV2,
+                        backgroundColor = GraphiteTheme.colors.primary,
+                    textColor = GraphiteTheme.colors.onPrimary,
                     icon = Icons.Filled.FolderOpen
                 )
 
@@ -269,9 +268,8 @@ fun StorageDisconnectedScreenV2(
                     BrutalistButton(
                         text = "TRY AGAIN",
                     onClick = onRetry,
-                    backgroundColor = SurfaceContainerLowestV2,
-                    textColor = CharcoalV2,
-                    shadowColor = CharcoalV2,
+                    backgroundColor = GraphiteTheme.colors.surface,
+                    textColor = GraphiteTheme.colors.text,
                     icon = Icons.Filled.Refresh
                 )
             }
@@ -279,8 +277,7 @@ fun StorageDisconnectedScreenV2(
 
         // ── Operational Tip Card ──────────────────────────────────────────
         BrutalistCard(
-            backgroundColor = SurfaceContainerV2,
-            shadowOffset = 3.dp
+            backgroundColor = GraphiteTheme.colors.surface2,
         ) {
             Row(
                 modifier = Modifier
@@ -292,13 +289,13 @@ fun StorageDisconnectedScreenV2(
                 Box(
                     modifier = Modifier
                         .size(28.dp)
-                        .background(ElectricBlueV2),
+                        .background(GraphiteTheme.colors.infoBg),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Info,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = GraphiteTheme.colors.info,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -307,14 +304,14 @@ fun StorageDisconnectedScreenV2(
                     Text(
                         text = "HANDY TIP",
                         style = EnablitTypographyV2.labelSmall,
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "Keep your USB drive plugged in so your other devices can open your files seamlessly.",
                         style = EnablitTypographyV2.bodySmall,
-                        color = CharcoalMutedV2
+                        color = GraphiteTheme.colors.text2
                     )
                 }
             }
@@ -328,28 +325,28 @@ fun StorageDisconnectedScreenV2(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .background(SurfaceContainerLowestV2)
-                    .border(2.dp, CharcoalV2)
+                    .background(GraphiteTheme.colors.surface)
+                    .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                     .padding(10.dp)
             ) {
                 Column {
-                    Text("STATUS", style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp), color = CharcoalMutedV2)
+                    Text("STATUS", style = EnablitTypographyV2.labelSmall, color = GraphiteTheme.colors.text2)
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text("UNPLUGGED", style = EnablitTypographyV2.labelMedium, color = FlameRedV2, fontWeight = FontWeight.Bold)
+                    Text("UNPLUGGED", style = EnablitTypographyV2.labelMedium, color = GraphiteTheme.colors.error, fontWeight = FontWeight.Bold)
                 }
             }
 
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .background(SurfaceContainerLowestV2)
-                    .border(2.dp, CharcoalV2)
+                    .background(GraphiteTheme.colors.surface)
+                    .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                     .padding(10.dp)
             ) {
                 Column {
-                    Text("LAST LOCATION", style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp), color = CharcoalMutedV2)
+                    Text("LAST LOCATION", style = EnablitTypographyV2.labelSmall, color = GraphiteTheme.colors.text2)
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text(lastKnownLocation, style = EnablitTypographyV2.labelMedium, color = CharcoalV2, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(lastKnownLocation, style = EnablitTypographyV2.labelMedium, color = GraphiteTheme.colors.text, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
         }

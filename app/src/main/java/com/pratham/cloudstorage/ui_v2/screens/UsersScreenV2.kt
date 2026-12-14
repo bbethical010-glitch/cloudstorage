@@ -94,7 +94,10 @@ fun UsersScreenV2(manager: ProfileManager, consoleUrl: String?, onBack: () -> Un
         for (role in listOf(VaultRole.Viewer, VaultRole.Editor, VaultRole.Manager)) {
             Text("${role.displayName}: ${role.description}", style = EnablitTypographyV2.bodySmall)
         }
-        BrutalistButton(text = "ADD USER", enabled = !busy && generation != null,
+        BrutalistButton(
+            backgroundColor = GraphiteTheme.colors.primary,
+            textColor = GraphiteTheme.colors.onPrimary,
+            text = "ADD USER", enabled = !busy && generation != null,
             onClick = { editing = null; editorOpen = true; error = null })
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

@@ -382,24 +382,24 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
   };
 
   return (
-    <div className="min-h-screen bg-background font-body text-on-surface antialiased flex flex-col">
+    <div className="min-h-screen bg-gs-bg font-body text-gs-text antialiased flex flex-col">
       {/* Header Bar */}
-      <header className="h-16 bg-surface border-b-2 border-primary px-6 flex items-center justify-between select-none">
+      <header className="h-16 bg-gs-bg border-b-2 border-gs-border px-6 flex items-center justify-between select-none">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 bg-secondary border-2 border-primary flex items-center justify-center shadow-[2px_2px_0px_#1a1a1a]">
-            <span className="material-symbols-outlined text-surface text-[18px] animate-flame">
+          <div className="w-8 h-8 bg-gs-error-bg border-2 border-gs-border flex items-center justify-center">
+            <span className="material-symbols-outlined text-gs-bg text-[18px] animate-flame">
               local_fire_department
             </span>
           </div>
           <span className="font-headline font-black text-lg tracking-tight uppercase">
             ENABLIT SHARE
           </span>
-          <span className="text-[10px] font-headline font-bold uppercase px-1.5 py-0.5 border border-primary bg-primary-container text-on-primary-container">
+          <span className="text-[10px] font-headline font-bold uppercase px-1.5 py-0.5 border border-gs-border bg-gs-primary-subtle text-gs-primary-text">
             PUBLIC SHARE
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs font-headline font-bold uppercase text-on-surface-variant">
+          <span className="text-xs font-headline font-bold uppercase text-gs-text-2">
             Host Node: {nodeId ? `#${nodeId.slice(0, 8)}` : 'Not specified'}
           </span>
         </div>
@@ -408,7 +408,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       {/* Main Container */}
       <main className="flex-1 max-w-4xl w-full mx-auto p-6 md:p-8 flex flex-col gap-6">
         {errorMsg && !['error', 'offline', 'expired', 'disconnected', 'loading'].includes(listingState.status) && (
-          <div role="alert" className="p-4 bg-error-container text-error border-2 border-error font-headline text-xs font-bold uppercase shadow-[4px_4px_0px_#1a1a1a] flex items-center gap-2.5">
+          <div role="alert" className="p-4 bg-gs-error-bg text-gs-error border-2 border-gs-error font-headline text-xs font-bold uppercase flex items-center gap-2.5">
             <span className="material-symbols-outlined text-[20px]">error</span>
             <span>{errorMsg}</span>
             <button type="button" disabled={isLoading || isVerifyingPassword} onClick={() => void fetchFiles(currentPath, accessToken)} className="ml-auto underline">Try again</button>
@@ -435,22 +435,22 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
 
         {passwordRequired ? (
           /* Password Card */
-          <div className="max-w-md w-full mx-auto my-auto bg-surface-bright border-2 border-primary shadow-[8px_8px_0px_#1a1a1a] p-6 flex flex-col gap-5">
+          <div className="max-w-md w-full mx-auto my-auto bg-gs-surface border-2 border-gs-border p-6 flex flex-col gap-5">
             <div className="text-center">
-              <div className="w-12 h-12 bg-primary-container border-2 border-primary flex items-center justify-center shadow-[3px_3px_0px_#1a1a1a] mx-auto mb-3">
-                <span className="material-symbols-outlined text-2xl text-on-primary-container">lock</span>
+              <div className="w-12 h-12 bg-gs-primary-subtle border-2 border-gs-border flex items-center justify-center mx-auto mb-3">
+                <span className="material-symbols-outlined text-2xl text-gs-text">lock</span>
               </div>
-              <h2 className="font-headline font-black text-xl uppercase tracking-tight text-on-surface">
+              <h2 className="font-headline font-black text-xl uppercase tracking-tight text-gs-text">
                 Password required
               </h2>
-              <p className="font-body text-xs text-on-surface-variant mt-1">
+              <p className="font-body text-xs text-gs-text-2 mt-1">
                 This peer folder is protected with a passphrase set by the sender.
               </p>
             </div>
 
             <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="share-password" className="font-headline font-bold text-xs uppercase text-on-surface">
+                <label htmlFor="share-password" className="font-headline font-bold text-xs uppercase text-gs-text">
                   Share password
                 </label>
                 <input
@@ -463,14 +463,14 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
                   placeholder="Enter share password"
-                  className="w-full bg-surface border-2 border-primary py-2 px-3 font-body text-sm text-on-surface focus:outline-none shadow-[2px_2px_0px_#1a1a1a]"
+                  className="w-full bg-gs-bg border-2 border-gs-border py-2 px-3 font-body text-sm text-gs-text focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
                 aria-label="Unlock share"
                 disabled={isVerifyingPassword || !passwordInput}
-                className="w-full py-2.5 bg-primary text-on-primary border-2 border-primary font-headline text-xs font-extrabold uppercase tracking-wider hover:bg-primary-container hover:text-on-primary-container transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[4px_4px_0px_#ffcc00] disabled:opacity-50"
+                className="w-full py-2.5 bg-gs-text text-gs-bg border-2 border-gs-border font-headline text-xs font-extrabold uppercase tracking-wider hover:bg-gs-primary hover:text-gs-on-primary transition-all disabled:opacity-50"
               >
                 {isVerifyingPassword ? 'Verifying...' : 'Unlock share'}
               </button>
@@ -480,37 +480,37 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
           /* Files View */
           <div className="flex flex-col gap-5">
             {/* Folder Header */}
-            <div className="bg-surface-bright border-2 border-primary p-5 shadow-[4px_4px_0px_#1a1a1a] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="bg-gs-surface border-2 border-gs-border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 bg-primary-container border-2 border-primary flex items-center justify-center shadow-[2px_2px_0px_#1a1a1a]">
-                  <span className="material-symbols-outlined text-3xl text-on-primary-container">
+                <div className="w-12 h-12 bg-gs-primary-subtle border-2 border-gs-border flex items-center justify-center">
+                  <span className="material-symbols-outlined text-3xl text-gs-text">
                     folder_shared
                   </span>
                 </div>
                 <div>
-                  <h1 className="font-headline font-extrabold text-xl uppercase tracking-tight text-on-surface">
+                  <h1 className="font-headline font-extrabold text-xl uppercase tracking-tight text-gs-text">
                     {folderData.path.split('/').filter(Boolean).pop() || 'Shared Files'}
                   </h1>
-                  <span className="font-body text-xs text-on-surface-variant">
+                  <span className="font-body text-xs text-gs-text-2">
                     {folderData.items.length} shared items
                   </span>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
-                {rootPath.current !== null && currentPath !== rootPath.current && <button type="button" onClick={() => void fetchFiles(rootPath.current!, accessToken)} className="px-2 py-1 border border-primary text-xs font-bold">Back to shared root</button>}
-                <button type="button" aria-label="Refresh shared files" onClick={() => void fetchFiles(currentPath, accessToken)} className="px-2 py-1 border border-primary text-xs font-bold">Refresh</button>
-                {folderData.items.length > 0 && <button type="button" disabled={downloading} onClick={() => void handleDownloadArchive()} className="px-2 py-1 border border-primary text-xs font-bold disabled:opacity-50">{downloading ? 'Downloading...' : 'Download all (.zip)'}</button>}
-                <span className="px-2 py-1 bg-surface border border-primary font-headline text-xs font-bold uppercase">
+                {rootPath.current !== null && currentPath !== rootPath.current && <button type="button" onClick={() => void fetchFiles(rootPath.current!, accessToken)} className="px-2 py-1 border border-gs-border text-xs font-bold">Back to shared root</button>}
+                <button type="button" aria-label="Refresh shared files" onClick={() => void fetchFiles(currentPath, accessToken)} className="px-2 py-1 border border-gs-border text-xs font-bold">Refresh</button>
+                {folderData.items.length > 0 && <button type="button" disabled={downloading} onClick={() => void handleDownloadArchive()} className="px-2 py-1 border border-gs-border text-xs font-bold disabled:opacity-50">{downloading ? 'Downloading...' : 'Download all (.zip)'}</button>}
+                <span className="px-2 py-1 bg-gs-bg border border-gs-border font-headline text-xs font-bold uppercase">
                   {folderData.permission === 'READ_WRITE' ? 'Read / Upload permission' : 'Read Only'}
                 </span>
               </div>
             </div>
 
             {/* Shared Files List */}
-            <div className="border-2 border-primary bg-surface shadow-[4px_4px_0px_#1a1a1a] divide-y divide-primary/20">
+            <div className="border-2 border-gs-border bg-gs-bg divide-y divide-gs-divider/20">
               {listingState.status === 'empty' ? (
-                <div data-request-status="empty" className="p-8 text-center font-headline text-xs uppercase text-on-surface-variant">
+                <div data-request-status="empty" className="p-8 text-center font-headline text-xs uppercase text-gs-text-2">
                   This shared folder is currently empty.
                 </div>
               ) : folderData.items && folderData.items.length > 0 ? (
@@ -523,17 +523,17 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
                   return (
                     <div
                       key={item.path}
-                      className="p-4 flex items-center justify-between gap-4 hover:bg-surface-bright transition-colors"
+                      className="p-4 flex items-center justify-between gap-4 hover:bg-gs-surface transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 bg-surface-container-high border-2 border-primary flex items-center justify-center font-headline font-bold text-xs uppercase shrink-0">
+                        <div className="w-9 h-9 bg-gs-surface-3 border-2 border-gs-border flex items-center justify-center font-headline font-bold text-xs uppercase shrink-0">
                           {ext.slice(0, 4)}
                         </div>
                         <div className="min-w-0">
-                          <span className="font-headline font-bold text-xs uppercase truncate block text-on-surface">
+                          <span className="font-headline font-bold text-xs uppercase truncate block text-gs-text">
                             {item.name}
                           </span>
-                          <span className="text-[11px] font-body text-on-surface-variant">
+                          <span className="text-[11px] font-body text-gs-text-2">
                             {item.isDirectory ? 'Folder' : formattedSize}
                           </span>
                         </div>
@@ -543,7 +543,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
                         aria-label={`${item.isDirectory ? 'Open' : 'Download'} ${item.name}`}
                         disabled={downloading}
                         onClick={() => item.isDirectory ? void fetchFiles(item.path, accessToken) : void handleDownloadFile(item)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-primary-container text-on-primary-container border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-primary hover:text-on-primary transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[2px_2px_0px_#1a1a1a] shrink-0"
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-gs-primary text-gs-on-primary border-2 border-gs-border font-headline text-xs font-bold uppercase tracking-wider hover:bg-gs-text hover:text-gs-bg transition-all shrink-0"
                       >
                         <span className="material-symbols-outlined text-[16px]">download</span>
                         <span>{item.isDirectory ? 'Open folder' : downloading ? 'Downloading...' : 'Download'}</span>
@@ -555,7 +555,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
             </div>
           </div>
         ) : (
-          <div role="status" aria-live="polite" className="p-12 text-center font-headline text-sm uppercase text-on-surface-variant">
+          <div role="status" aria-live="polite" className="p-12 text-center font-headline text-sm uppercase text-gs-text-2">
             {isLoading ? 'Loading shared files...' : errorMsg ? 'Shared files unavailable.' : 'No shared files loaded.'}
           </div>
         )}

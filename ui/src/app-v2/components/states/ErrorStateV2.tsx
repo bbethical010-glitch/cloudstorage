@@ -79,21 +79,21 @@ export const ErrorStateV2: React.FC<ErrorStateV2Props> = ({
 }) => {
   const copy = errorCopy[kind];
   return (
-    <div role="alert" aria-live="assertive" data-request-error-kind={kind} className={`w-full ${compact ? 'py-6 px-4' : 'py-16 px-6'} flex flex-col items-center justify-center text-center`}>
-      <div className={`${compact ? 'w-11 h-11 mb-3' : 'w-16 h-16 mb-6'} bg-error-container border-2 border-primary shadow-[4px_4px_0px_#1a1a1a] flex items-center justify-center text-error`}>
+    <div role="alert" aria-live="assertive" data-request-error-kind={kind} className={`w-full ${compact ? 'py-6 px-4': 'py-16 px-6'} flex flex-col items-center justify-center text-center`}>
+      <div className={`${compact ? 'w-11 h-11 mb-3': 'w-16 h-16 mb-6'} bg-gs-error-bg border-2 border-gs-border flex items-center justify-center text-gs-error`}>
         <span aria-hidden="true" className="material-symbols-outlined text-3xl">{copy.icon}</span>
       </div>
-      <h3 className={`${compact ? 'text-lg' : 'text-2xl'} font-headline font-extrabold uppercase tracking-tight text-on-surface mb-2`}>
+      <h3 className={`${compact ? 'text-lg': 'text-2xl'} font-headline font-extrabold uppercase tracking-tight text-gs-text mb-2`}>
         {title || copy.title}
       </h3>
-      <p className="font-body text-sm text-on-surface-variant max-w-md mb-6 leading-relaxed">
+      <p className="font-body text-sm text-gs-text-2 max-w-md mb-6 leading-relaxed">
         {message || copy.message}
       </p>
       {onRetry && (
         <button
           type="button"
           onClick={onRetry}
-          className="flex items-center gap-2 px-5 py-2.5 bg-primary text-on-primary border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider shadow-[4px_4px_0px_#1a1a1a] hover:bg-primary-container hover:text-on-primary-container transition-all active:translate-x-0.5 active:translate-y-0.5"
+          className="flex items-center gap-2 px-5 py-2.5 bg-gs-text text-gs-bg border-2 border-gs-border font-headline text-xs font-bold uppercase tracking-wider hover:bg-gs-primary hover:text-gs-on-primary transition-all"
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[18px]">refresh</span>
           <span>Try again</span>
@@ -103,7 +103,7 @@ export const ErrorStateV2: React.FC<ErrorStateV2Props> = ({
         <button
           type="button"
           onClick={onDismiss}
-          className="flex items-center gap-2 px-5 py-2.5 bg-surface text-on-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider shadow-[4px_4px_0px_#1a1a1a] transition-all active:translate-x-0.5 active:translate-y-0.5"
+          className="flex items-center gap-2 px-5 py-2.5 bg-gs-bg text-gs-text border-2 border-gs-border font-headline text-xs font-bold uppercase tracking-wider transition-all"
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[18px]">close</span>
           <span>Dismiss</span>

@@ -59,7 +59,7 @@ fun LaunchingAnimationScreenV2(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(CanvasV2)
+            .background(GraphiteTheme.colors.bg)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(24.dp),
@@ -79,12 +79,12 @@ fun LaunchingAnimationScreenV2(
                 Box(
                     modifier = Modifier
                         .size(8.dp)
-                        .background(FlameRedV2)
+                        .background(GraphiteTheme.colors.primary)
                 )
                 Text(
                     text = "INITIALIZING",
                     style = EnablitTypographyV2.labelSmall,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.5.sp
                 )
@@ -92,15 +92,15 @@ fun LaunchingAnimationScreenV2(
 
             Box(
                 modifier = Modifier
-                    .background(SurfaceContainerV2)
-                    .border(1.dp, CharcoalV2)
+                    .background(GraphiteTheme.colors.surface2)
+                    .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                     .padding(horizontal = 8.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = "SYS:OK",
                     style = EnablitTypographyV2.labelSmall,
-                    color = CharcoalV2,
-                    fontFamily = FontFamily.Monospace,
+                    color = GraphiteTheme.colors.text,
+                    fontFamily = PlexMonoV2,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -117,6 +117,7 @@ fun LaunchingAnimationScreenV2(
                     .size(180.dp),
                 contentAlignment = Alignment.Center
             ) {
+                val gc = GraphiteTheme.colors
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
@@ -127,8 +128,8 @@ fun LaunchingAnimationScreenV2(
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                EnablitYellowV2.copy(alpha = 0.5f),
-                                FlameRedV2.copy(alpha = 0.15f),
+                                gc.secondary.copy(alpha = 0.35f),
+                                gc.primary.copy(alpha = 0.12f),
                                 Color.Transparent
                             ),
                             center = Offset(cx, cy),
@@ -144,12 +145,12 @@ fun LaunchingAnimationScreenV2(
                         val logHeight = 16.dp.toPx()
                         val logTopLeft = Offset(cx - logWidth / 2f, cy + 20f)
                         drawRect(
-                            color = SurfaceContainerHighV2,
+                            color = gc.surface3,
                             topLeft = logTopLeft,
                             size = Size(logWidth, logHeight)
                         )
                         drawRect(
-                            color = CharcoalV2,
+                            color = gc.text,
                             topLeft = logTopLeft,
                             size = Size(logWidth, logHeight),
                             style = Stroke(3.5.dp.toPx())
@@ -161,12 +162,12 @@ fun LaunchingAnimationScreenV2(
                         val logHeight = 16.dp.toPx()
                         val logTopLeft = Offset(cx - logWidth / 2f, cy + 18f)
                         drawRect(
-                            color = SurfaceContainerV2,
+                            color = gc.surface2,
                             topLeft = logTopLeft,
                             size = Size(logWidth, logHeight)
                         )
                         drawRect(
-                            color = CharcoalV2,
+                            color = gc.text,
                             topLeft = logTopLeft,
                             size = Size(logWidth, logHeight),
                             style = Stroke(3.5.dp.toPx())
@@ -174,9 +175,9 @@ fun LaunchingAnimationScreenV2(
                     }
 
                     // Stones
-                    drawRect(color = CharcoalV2, topLeft = Offset(cx - 30.dp.toPx(), cy + 32.dp.toPx()), size = Size(18.dp.toPx(), 10.dp.toPx()))
-                    drawRect(color = CharcoalV2, topLeft = Offset(cx - 4.dp.toPx(), cy + 34.dp.toPx()), size = Size(20.dp.toPx(), 11.dp.toPx()))
-                    drawRect(color = CharcoalV2, topLeft = Offset(cx + 22.dp.toPx(), cy + 31.dp.toPx()), size = Size(16.dp.toPx(), 9.dp.toPx()))
+                    drawRect(color = gc.text, topLeft = Offset(cx - 30.dp.toPx(), cy + 32.dp.toPx()), size = Size(18.dp.toPx(), 10.dp.toPx()))
+                    drawRect(color = gc.text, topLeft = Offset(cx - 4.dp.toPx(), cy + 34.dp.toPx()), size = Size(20.dp.toPx(), 11.dp.toPx()))
+                    drawRect(color = gc.text, topLeft = Offset(cx + 22.dp.toPx(), cy + 31.dp.toPx()), size = Size(16.dp.toPx(), 9.dp.toPx()))
 
                     // Outer Flame (Red)
                     val outerFlame = Path().apply {
@@ -187,8 +188,8 @@ fun LaunchingAnimationScreenV2(
                         cubicTo(cx - 36.dp.toPx(), cy + 15.dp.toPx(), cx - 38.dp.toPx(), cy - 25.dp.toPx(), tipX, tipY)
                         close()
                     }
-                    drawPath(path = outerFlame, color = FlameRedV2)
-                    drawPath(path = outerFlame, color = CharcoalV2, style = Stroke(3.5.dp.toPx()))
+                    drawPath(path = outerFlame, color = gc.primary)
+                    drawPath(path = outerFlame, color = gc.text, style = Stroke(3.5.dp.toPx()))
 
                     // Core Mid Flame (Amber Gold)
                     val midFlame = Path().apply {
@@ -199,8 +200,8 @@ fun LaunchingAnimationScreenV2(
                         cubicTo(cx - 22.dp.toPx(), cy + 15.dp.toPx(), cx - 24.dp.toPx(), cy - 15.dp.toPx(), tipX, tipY)
                         close()
                     }
-                    drawPath(path = midFlame, color = EnablitYellowV2)
-                    drawPath(path = midFlame, color = CharcoalV2, style = Stroke(3.dp.toPx()))
+                    drawPath(path = midFlame, color = gc.secondary)
+                    drawPath(path = midFlame, color = gc.text, style = Stroke(3.dp.toPx()))
 
                     // Inner White-Hot Flame
                     val innerFlame = Path().apply {
@@ -211,8 +212,8 @@ fun LaunchingAnimationScreenV2(
                         cubicTo(cx - 12.dp.toPx(), cy + 12.dp.toPx(), cx - 12.dp.toPx(), cy - 5.dp.toPx(), tipX, tipY)
                         close()
                     }
-                    drawPath(path = innerFlame, color = SurfaceBrightV2)
-                    drawPath(path = innerFlame, color = CharcoalV2, style = Stroke(2.5.dp.toPx()))
+                    drawPath(path = innerFlame, color = gc.surface)
+                    drawPath(path = innerFlame, color = gc.text, style = Stroke(2.5.dp.toPx()))
                 }
             }
 
@@ -223,7 +224,7 @@ fun LaunchingAnimationScreenV2(
                 Text(
                     text = "enablit",
                     style = EnablitTypographyV2.displayLarge.copy(fontSize = 44.sp),
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-1).sp
                 )
@@ -231,7 +232,7 @@ fun LaunchingAnimationScreenV2(
                     modifier = Modifier
                         .width(42.dp)
                         .height(6.dp)
-                        .background(EnablitYellowV2)
+                        .background(GraphiteTheme.colors.secondary)
                 )
             }
 
@@ -240,8 +241,8 @@ fun LaunchingAnimationScreenV2(
             // Status Pill with Live Pulse Indicator
             Box(
                 modifier = Modifier
-                    .background(SurfaceContainerLowV2)
-                    .border(2.dp, CharcoalV2)
+                    .background(GraphiteTheme.colors.surface2)
+                    .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                     .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
                 Row(
@@ -251,13 +252,13 @@ fun LaunchingAnimationScreenV2(
                     Box(
                         modifier = Modifier
                             .size(10.dp)
-                            .background(EnablitYellowV2)
-                            .border(1.dp, CharcoalV2)
+                            .background(GraphiteTheme.colors.secondary)
+                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                     )
                     Text(
                         text = statusMessage.uppercase(),
                         style = EnablitTypographyV2.labelSmall,
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.5.sp
                     )
@@ -272,8 +273,8 @@ fun LaunchingAnimationScreenV2(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(14.dp)
-                        .background(SurfaceContainerHighestV2)
-                        .border(2.dp, CharcoalV2)
+                        .background(GraphiteTheme.colors.surface3)
+                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                 ) {
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         val barWidth = maxWidth * 0.4f
@@ -283,7 +284,7 @@ fun LaunchingAnimationScreenV2(
                                 .width(barWidth)
                                 .fillMaxHeight()
                                 .offset(x = leftOffset.coerceIn(0.dp, maxWidth - barWidth))
-                                .background(EnablitYellowV2)
+                                .background(GraphiteTheme.colors.secondary)
                         )
                     }
                 }
@@ -298,9 +299,9 @@ fun LaunchingAnimationScreenV2(
                     listOf("00", "25", "50", "75", "100").forEach { tick ->
                         Text(
                             text = tick,
-                            style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
-                            fontFamily = FontFamily.Monospace,
-                            color = CharcoalMutedV2
+                            style = EnablitTypographyV2.labelSmall,
+                            fontFamily = PlexMonoV2,
+                            color = GraphiteTheme.colors.text2
                         )
                     }
                 }
@@ -315,16 +316,16 @@ fun LaunchingAnimationScreenV2(
         ) {
             Text(
                 text = "PORT: 8080 // HTTP",
-                style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
-                fontFamily = FontFamily.Monospace,
-                color = CharcoalMutedV2
+                style = EnablitTypographyV2.labelSmall,
+                fontFamily = PlexMonoV2,
+                color = GraphiteTheme.colors.text2
             )
 
             Text(
                 text = if (nodeId.isNotBlank()) "NODE: ${nodeId.take(8).uppercase()}" else "ID: INITIALIZING",
-                style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
-                fontFamily = FontFamily.Monospace,
-                color = CharcoalV2,
+                style = EnablitTypographyV2.labelSmall,
+                fontFamily = PlexMonoV2,
+                color = GraphiteTheme.colors.text,
                 fontWeight = FontWeight.Bold
             )
         }

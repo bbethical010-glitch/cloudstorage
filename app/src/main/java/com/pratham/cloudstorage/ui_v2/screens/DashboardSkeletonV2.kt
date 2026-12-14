@@ -39,9 +39,9 @@ fun DashboardSkeletonV2(
 
     val shimmerBrush = Brush.linearGradient(
         colors = listOf(
-            SurfaceContainerV2,
-            SurfaceContainerLowestV2.copy(alpha = 0.6f),
-            SurfaceContainerV2
+            GraphiteTheme.colors.surface2,
+            GraphiteTheme.colors.surface.copy(alpha = 0.6f),
+            GraphiteTheme.colors.surface2
         ),
         start = Offset(translateAnim, translateAnim),
         end = Offset(translateAnim + 200f, translateAnim + 200f)
@@ -50,7 +50,7 @@ fun DashboardSkeletonV2(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(CanvasV2)
+            .background(GraphiteTheme.colors.bg)
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
@@ -69,27 +69,26 @@ fun DashboardSkeletonV2(
                 Text(
                     text = "ENABLIT",
                     style = EnablitTypographyV2.titleLarge,
-                    color = CharcoalV2
+                    color = GraphiteTheme.colors.text
                 )
                 Box(
                     modifier = Modifier
                         .size(60.dp, 20.dp)
                         .background(shimmerBrush)
-                        .border(1.dp, CharcoalV2)
+                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                 )
             }
 
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .background(CharcoalV2)
+                    .background(GraphiteTheme.colors.surface2)
             )
         }
 
         // ── System Status Banner ──────────────────────────────────────────
         BrutalistCard(
-            backgroundColor = SurfaceContainerV2,
-            shadowOffset = 3.dp
+            backgroundColor = GraphiteTheme.colors.surface2,
         ) {
             Row(
                 modifier = Modifier
@@ -102,7 +101,7 @@ fun DashboardSkeletonV2(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(modifier = Modifier.size(12.dp).background(EnablitYellowV2))
+                    Box(modifier = Modifier.size(12.dp).background(GraphiteTheme.colors.surface3))
                     Box(modifier = Modifier.size(120.dp, 12.dp).background(shimmerBrush))
                 }
                 Box(modifier = Modifier.size(50.dp, 14.dp).background(shimmerBrush))
@@ -111,8 +110,7 @@ fun DashboardSkeletonV2(
 
         // ── Hero Bonfire Skeleton Card ────────────────────────────────────
         BrutalistCard(
-            backgroundColor = SurfaceContainerLowV2,
-            shadowOffset = 4.dp
+            backgroundColor = GraphiteTheme.colors.surface2,
         ) {
             Column(
                 modifier = Modifier
@@ -126,9 +124,9 @@ fun DashboardSkeletonV2(
                 ) {
                     Box(modifier = Modifier.size(80.dp, 12.dp).background(shimmerBrush))
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(modifier = Modifier.size(8.dp).background(CharcoalV2))
-                        Box(modifier = Modifier.size(8.dp).background(EnablitYellowV2))
-                        Box(modifier = Modifier.size(8.dp).background(FlameRedV2))
+                        Box(modifier = Modifier.size(8.dp).background(GraphiteTheme.colors.surface2))
+                        Box(modifier = Modifier.size(8.dp).background(GraphiteTheme.colors.surface3))
+                        Box(modifier = Modifier.size(8.dp).background(GraphiteTheme.colors.surface3))
                     }
                 }
 
@@ -138,8 +136,8 @@ fun DashboardSkeletonV2(
                 Box(
                     modifier = Modifier
                         .size(140.dp)
-                        .background(SurfaceContainerV2)
-                        .border(2.dp, CharcoalV2),
+                        .background(GraphiteTheme.colors.surface2)
+                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border),
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
@@ -151,7 +149,7 @@ fun DashboardSkeletonV2(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                Box(modifier = Modifier.size(160.dp, 28.dp).background(shimmerBrush).border(1.dp, CharcoalV2))
+                Box(modifier = Modifier.size(160.dp, 28.dp).background(shimmerBrush).border(GraphiteStroke.Hairline, GraphiteTheme.colors.border))
                 Spacer(modifier = Modifier.height(6.dp))
                 Box(modifier = Modifier.size(100.dp, 10.dp).background(shimmerBrush))
             }
@@ -159,8 +157,7 @@ fun DashboardSkeletonV2(
 
         // ── 6-Digit Share Code Skeleton Card ──────────────────────────────
         BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowOffset = 4.dp
+            backgroundColor = GraphiteTheme.colors.surface,
         ) {
             Column(
                 modifier = Modifier
@@ -172,7 +169,7 @@ fun DashboardSkeletonV2(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Box(modifier = Modifier.size(90.dp, 12.dp).background(shimmerBrush))
-                    Box(modifier = Modifier.size(20.dp).background(CharcoalV2))
+                    Box(modifier = Modifier.size(20.dp).background(GraphiteTheme.colors.surface2))
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -182,18 +179,18 @@ fun DashboardSkeletonV2(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
-                        .background(SurfaceContainerLowV2)
-                        .border(2.dp, CharcoalV2)
+                        .background(GraphiteTheme.colors.surface2)
+                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                         .padding(horizontal = 8.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     repeat(3) {
-                        Box(modifier = Modifier.size(32.dp).background(shimmerBrush).border(1.dp, CharcoalV2))
+                        Box(modifier = Modifier.size(32.dp).background(shimmerBrush).border(GraphiteStroke.Hairline, GraphiteTheme.colors.border))
                     }
-                    Box(modifier = Modifier.size(6.dp).background(CharcoalV2))
+                    Box(modifier = Modifier.size(6.dp).background(GraphiteTheme.colors.surface2))
                     repeat(3) {
-                        Box(modifier = Modifier.size(32.dp).background(shimmerBrush).border(1.dp, CharcoalV2))
+                        Box(modifier = Modifier.size(32.dp).background(shimmerBrush).border(GraphiteStroke.Hairline, GraphiteTheme.colors.border))
                     }
                 }
 
@@ -216,8 +213,7 @@ fun DashboardSkeletonV2(
         ) {
             repeat(3) {
                 BrutalistCard(
-                    backgroundColor = SurfaceContainerV2,
-                    shadowOffset = 2.dp
+                    backgroundColor = GraphiteTheme.colors.surface2,
                 ) {
                     Row(
                         modifier = Modifier
@@ -230,13 +226,13 @@ fun DashboardSkeletonV2(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Box(modifier = Modifier.size(24.dp).background(shimmerBrush).border(1.dp, CharcoalV2))
+                            Box(modifier = Modifier.size(24.dp).background(shimmerBrush).border(GraphiteStroke.Hairline, GraphiteTheme.colors.border))
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Box(modifier = Modifier.size(100.dp, 12.dp).background(shimmerBrush))
                                 Box(modifier = Modifier.size(60.dp, 8.dp).background(shimmerBrush))
                             }
                         }
-                        Box(modifier = Modifier.size(50.dp, 20.dp).background(shimmerBrush).border(1.dp, CharcoalV2))
+                        Box(modifier = Modifier.size(50.dp, 20.dp).background(shimmerBrush).border(GraphiteStroke.Hairline, GraphiteTheme.colors.border))
                     }
                 }
             }
@@ -251,15 +247,15 @@ fun DashboardSkeletonV2(
                 modifier = Modifier
                     .weight(1f)
                     .height(48.dp)
-                    .background(EnablitYellowV2)
-                    .border(2.dp, CharcoalV2)
+                    .background(GraphiteTheme.colors.surface3)
+                    .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
             )
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .height(48.dp)
-                    .background(SurfaceContainerLowestV2)
-                    .border(2.dp, CharcoalV2)
+                    .background(GraphiteTheme.colors.surface)
+                    .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
             )
         }
     }

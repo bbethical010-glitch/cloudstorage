@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.components
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -103,9 +105,7 @@ fun BonfireNodeButton(
     ) {
         // Neo-Brutalist Frame around Bonfire
         BrutalistCard(
-            backgroundColor = if (isNodeRunning) SurfaceContainerLowestV2 else SurfaceContainerLowV2,
-            shadowColor = if (isNodeRunning) EnablitYellowV2 else CharcoalV2,
-            shadowOffset = 5.dp
+            backgroundColor = if (isNodeRunning) GraphiteTheme.colors.surface else GraphiteTheme.colors.surface2,
         ) {
             Column(
                 modifier = Modifier
@@ -121,20 +121,21 @@ fun BonfireNodeButton(
                 ) {
                     BrutalistBadge(
                         text = if (isNodeRunning) "CLOUD ACTIVE" else if (isNodeStarting) "STARTING..." else "CLOUD OFFLINE",
-                        backgroundColor = if (isNodeRunning) FreshMintV2 else if (isNodeStarting) EnablitYellowV2 else SurfaceContainerHighestV2,
-                        textColor = CharcoalV2
+                        backgroundColor = if (isNodeRunning) GraphiteTheme.colors.successBg else if (isNodeStarting) GraphiteTheme.colors.warningBg else GraphiteTheme.colors.surface2,
+                        textColor = if (isNodeRunning) GraphiteTheme.colors.success else if (isNodeStarting) GraphiteTheme.colors.warning else GraphiteTheme.colors.neutral
                     )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(modifier = Modifier.size(8.dp).background(FlameRedV2))
-                        Box(modifier = Modifier.size(8.dp).background(EnablitYellowV2))
-                        Box(modifier = Modifier.size(8.dp).background(ElectricBlueV2))
+                        Box(modifier = Modifier.size(8.dp).background(GraphiteTheme.colors.primary))
+                        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(GraphiteTheme.colors.secondary))
+                        Box(modifier = Modifier.size(8.dp).background(GraphiteTheme.colors.text))
                     }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Canvas Bonfire Graphic
+                val gc = GraphiteTheme.colors
                 Canvas(
                     modifier = Modifier
                         .size(170.dp)
@@ -149,8 +150,8 @@ fun BonfireNodeButton(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    EnablitYellowV2.copy(alpha = glowAlpha * 0.8f),
-                                    FlameRedV2.copy(alpha = glowAlpha * 0.3f),
+                                    gc.secondary.copy(alpha = glowAlpha * 0.8f),
+                                    gc.primary.copy(alpha = glowAlpha * 0.3f),
                                     Color.Transparent
                                 ),
                                 center = Offset(cx, cy),
@@ -171,14 +172,14 @@ fun BonfireNodeButton(
                         )
                         sparkOffsets.forEachIndexed { idx, offset ->
                             val sparkSize = if (idx % 2 == 0) 5.dp.toPx() else 4.dp.toPx()
-                            val sparkColor = if (idx % 2 == 0) EnablitYellowV2 else FlameRedV2
+                            val sparkColor = if (idx % 2 == 0) gc.secondary else gc.primary
                             drawRect(
                                 color = sparkColor,
                                 topLeft = Offset(offset.x, offset.y),
                                 size = Size(sparkSize, sparkSize)
                             )
                             drawRect(
-                                color = CharcoalV2,
+                                color = gc.text,
                                 topLeft = Offset(offset.x, offset.y),
                                 size = Size(sparkSize, sparkSize),
                                 style = Stroke(1.5.dp.toPx())
@@ -193,12 +194,12 @@ fun BonfireNodeButton(
                         val logHeight = 16.dp.toPx()
                         val logTopLeft = Offset(cx - logWidth / 2f, cy + 20f)
                         drawRect(
-                            color = SurfaceContainerHighV2,
+                            color = gc.surface3,
                             topLeft = logTopLeft,
                             size = Size(logWidth, logHeight)
                         )
                         drawRect(
-                            color = CharcoalV2,
+                            color = gc.text,
                             topLeft = logTopLeft,
                             size = Size(logWidth, logHeight),
                             style = Stroke(3.5.dp.toPx())
@@ -211,12 +212,12 @@ fun BonfireNodeButton(
                         val logHeight = 16.dp.toPx()
                         val logTopLeft = Offset(cx - logWidth / 2f, cy + 18f)
                         drawRect(
-                            color = SurfaceContainerV2,
+                            color = gc.surface2,
                             topLeft = logTopLeft,
                             size = Size(logWidth, logHeight)
                         )
                         drawRect(
-                            color = CharcoalV2,
+                            color = gc.text,
                             topLeft = logTopLeft,
                             size = Size(logWidth, logHeight),
                             style = Stroke(3.5.dp.toPx())
@@ -225,11 +226,11 @@ fun BonfireNodeButton(
 
                     // Hearth Stones / Charcoal Base Blocks
                     val stone1 = Offset(cx - 30.dp.toPx(), cy + 32.dp.toPx())
-                    drawRect(color = CharcoalV2, topLeft = stone1, size = Size(18.dp.toPx(), 10.dp.toPx()))
+                    drawRect(color = gc.text, topLeft = stone1, size = Size(18.dp.toPx(), 10.dp.toPx()))
                     val stone2 = Offset(cx - 4.dp.toPx(), cy + 34.dp.toPx())
-                    drawRect(color = CharcoalV2, topLeft = stone2, size = Size(20.dp.toPx(), 11.dp.toPx()))
+                    drawRect(color = gc.text, topLeft = stone2, size = Size(20.dp.toPx(), 11.dp.toPx()))
                     val stone3 = Offset(cx + 22.dp.toPx(), cy + 31.dp.toPx())
-                    drawRect(color = CharcoalV2, topLeft = stone3, size = Size(16.dp.toPx(), 9.dp.toPx()))
+                    drawRect(color = gc.text, topLeft = stone3, size = Size(16.dp.toPx(), 9.dp.toPx()))
 
                     // 4. Flames (If running or starting)
                     if (isNodeRunning || isNodeStarting) {
@@ -255,8 +256,8 @@ fun BonfireNodeButton(
                             )
                             close()
                         }
-                        drawPath(path = outerFlame, color = FlameRedV2)
-                        drawPath(path = outerFlame, color = CharcoalV2, style = Stroke(3.5.dp.toPx()))
+                        drawPath(path = outerFlame, color = gc.primary)
+                        drawPath(path = outerFlame, color = gc.text, style = Stroke(3.5.dp.toPx()))
 
                         // Core Mid Flame (Amber Gold)
                         val midFlame = Path().apply {
@@ -275,8 +276,8 @@ fun BonfireNodeButton(
                             )
                             close()
                         }
-                        drawPath(path = midFlame, color = EnablitYellowV2)
-                        drawPath(path = midFlame, color = CharcoalV2, style = Stroke(3.dp.toPx()))
+                        drawPath(path = midFlame, color = gc.secondary)
+                        drawPath(path = midFlame, color = gc.text, style = Stroke(3.dp.toPx()))
 
                         // Inner White-Hot Flame Tongue
                         val innerFlame = Path().apply {
@@ -295,17 +296,17 @@ fun BonfireNodeButton(
                             )
                             close()
                         }
-                        drawPath(path = innerFlame, color = SurfaceBrightV2)
-                        drawPath(path = innerFlame, color = CharcoalV2, style = Stroke(2.5.dp.toPx()))
+                        drawPath(path = innerFlame, color = gc.surface)
+                        drawPath(path = innerFlame, color = gc.text, style = Stroke(2.5.dp.toPx()))
                     } else {
                         // Dormant Embers: small dormant glow
                         drawCircle(
-                            color = FlameRedV2.copy(alpha = 0.4f),
+                            color = gc.primary.copy(alpha = 0.4f),
                             radius = 12.dp.toPx(),
                             center = Offset(cx, cy + 12.dp.toPx())
                         )
                         drawCircle(
-                            color = EnablitYellowV2.copy(alpha = 0.6f),
+                            color = gc.secondary.copy(alpha = 0.6f),
                             radius = 6.dp.toPx(),
                             center = Offset(cx, cy + 12.dp.toPx())
                         )
@@ -322,7 +323,7 @@ fun BonfireNodeButton(
                         else -> "START YOUR CLOUD"
                     },
                     style = EnablitTypographyV2.titleLarge,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
                 )
@@ -336,7 +337,7 @@ fun BonfireNodeButton(
                         else -> "Tap to share files securely with other devices"
                     },
                     style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
+                    color = GraphiteTheme.colors.text2
                 )
             }
         }

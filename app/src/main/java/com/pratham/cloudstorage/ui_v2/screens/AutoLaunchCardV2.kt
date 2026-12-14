@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.theme.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,9 +23,6 @@ import com.pratham.cloudstorage.AutoLaunchGuidance
 import com.pratham.cloudstorage.BackgroundAccess
 import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
 import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
-import com.pratham.cloudstorage.ui_v2.theme.CharcoalV2
-import com.pratham.cloudstorage.ui_v2.theme.EnablitYellowV2
-import com.pratham.cloudstorage.ui_v2.theme.SurfaceContainerLowestV2
 
 /**
  * Shown on phones whose OEM blocks start-after-reboot unless "Auto launch" is allowed, once the
@@ -39,28 +37,25 @@ fun AutoLaunchCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier) {
 
     BrutalistCard(
         modifier = modifier.fillMaxWidth(),
-        backgroundColor = SurfaceContainerLowestV2,
-        shadowColor = CharcoalV2,
-        shadowOffset = 4.dp
+        backgroundColor = GraphiteTheme.colors.surface,
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(imageVector = Icons.Filled.RestartAlt, contentDescription = null, tint = CharcoalV2)
+                Icon(imageVector = Icons.Filled.RestartAlt, contentDescription = null, tint = GraphiteTheme.colors.text)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(text = "RESTART AFTER REBOOT", color = CharcoalV2, fontWeight = FontWeight.Bold)
+                    Text(text = "RESTART AFTER REBOOT", color = GraphiteTheme.colors.text, fontWeight = FontWeight.Bold)
                     Text(
                         text = "This phone only restarts apps after a reboot if you allow it. Without that, " +
                             "your cloud stays offline until you open the app. ${AutoLaunchGuidance.steps(family)}",
-                        color = CharcoalV2
+                        color = GraphiteTheme.colors.text
                     )
                 }
             }
             BrutalistButton(
                 text = "OPEN SETTINGS",
                 onClick = { AutoLaunchGuidance.openSettings(context) },
-                backgroundColor = EnablitYellowV2,
-                textColor = CharcoalV2,
-                shadowColor = CharcoalV2,
+                backgroundColor = GraphiteTheme.colors.primary,
+                textColor = GraphiteTheme.colors.onPrimary,
                 icon = Icons.Filled.Settings,
                 modifier = Modifier.fillMaxWidth()
             )

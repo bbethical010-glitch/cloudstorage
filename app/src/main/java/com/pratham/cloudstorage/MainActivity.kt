@@ -42,6 +42,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.pratham.cloudstorage.ui_v2.theme.EnablitThemeV2
+import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
+import com.pratham.cloudstorage.ui_v2.theme.ThemePreferences
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -93,6 +95,7 @@ class MainActivity : ComponentActivity() {
 
     private var guestAccessEnabledState = mutableStateOf(false)
     private var memoryModeState = mutableStateOf("Balanced")
+    private val themeModeState = mutableStateOf(ThemeMode.SYSTEM)
     private var ownerSetupRequiredState = mutableStateOf(false)
     private var ownerResetConfirmationState = mutableStateOf(false)
 
@@ -274,9 +277,10 @@ class MainActivity : ComponentActivity() {
         isNodeRunningState.value = ServerService.isServiceRunning
         
         startMetricsMonitoring()
+        themeModeState.value = ThemePreferences.read(this)
 
         setContent {
-            EnablitThemeV2 {
+            EnablitThemeV2(themeMode = themeModeState.value) {
                 val filesState by filesViewModel.controller.state.collectAsState()
                 val transferSnapshot by TransferManager.snapshot.collectAsState()
                 val authPrefs = remember { getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE) }
@@ -356,6 +360,11 @@ class MainActivity : ComponentActivity() {
                     onRefreshRemoteFiles = { refreshRemoteFiles() },
                     onToggleGuestAccess = { toggleGuestAccess(it) },
                     onSetMemoryMode = { setMemoryMode(it) },
+                    themeMode = themeModeState.value,
+                    onSetThemeMode = { mode ->
+                        ThemePreferences.write(this@MainActivity, mode)
+                        themeModeState.value = mode
+                    },
                     onUpdateRelayBaseUrl = { updateRelayBaseUrl(it) },
                     onResetPassword = { resetNodePassword() },
                     onOpenBatterySettings = { openBatterySettings() },

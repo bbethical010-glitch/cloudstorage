@@ -70,11 +70,11 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary/40 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-busy={isSubmitting} className="relative w-full max-w-xl bg-surface-container-lowest border-2 border-primary shadow-[8px_8px_0px_#1a1a1a] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gs-text/40 backdrop-blur-sm">
+      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-busy={isSubmitting} className="relative w-full max-w-xl bg-gs-surface border-2 border-gs-border flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Modal Header */}
-        <div className="bg-primary-container px-4 py-2.5 border-b-2 border-primary flex items-center justify-between">
-          <div className="flex items-center gap-2 text-on-primary-container font-headline font-bold text-xs uppercase tracking-wider">
+        <div className="bg-gs-primary-subtle px-4 py-2.5 border-b-2 border-gs-border flex items-center justify-between">
+          <div className="flex items-center gap-2 text-gs-text font-headline font-bold text-xs uppercase tracking-wider">
             <span className="material-symbols-outlined text-[18px]">drive_file_move</span>
             <span id={`${id}-title`}>Move {items.length} {items.length === 1 ? 'Item' : 'Items'}</span>
           </div>
@@ -82,7 +82,7 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Close move dialog"
-            className="w-6 h-6 bg-surface-container-lowest border-2 border-primary text-primary flex items-center justify-center font-headline font-bold text-xs hover:bg-primary hover:text-on-primary transition-colors shadow-[1px_1px_0px_#1a1a1a]"
+            className="w-6 h-6 bg-gs-surface border-2 border-gs-border text-gs-text flex items-center justify-center font-headline font-bold text-xs hover:bg-gs-text hover:text-gs-bg transition-colors"
           >
             ✕
           </button>
@@ -90,29 +90,29 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
 
         {/* Modal Content */}
         <div className="p-5 flex flex-col gap-4">
-          {error && <div role="alert" className="p-3 border-2 border-error bg-error-container text-error text-xs font-bold">{error}</div>}
+          {error && <div role="alert" className="p-3 border-2 border-gs-error bg-gs-error-bg text-gs-error text-xs font-bold">{error}</div>}
           {/* Selected Summary */}
-          <div className="bg-surface-container-low border-2 border-primary p-2.5 flex items-center justify-between gap-3 text-xs shadow-[2px_2px_0px_#1a1a1a]">
+          <div className="bg-gs-surface-2 border-2 border-gs-border p-2.5 flex items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="px-1.5 py-0.5 bg-primary text-on-primary font-headline font-bold text-[10px] uppercase shrink-0">
+              <span className="px-1.5 py-0.5 bg-gs-text text-gs-bg font-headline font-bold text-[10px] uppercase shrink-0">
                 Selected
               </span>
-              <span className="font-headline font-bold truncate text-on-surface">
+              <span className="font-headline font-bold truncate text-gs-text">
                 {items.map((i) => i.name).join(', ')}
               </span>
             </div>
-            <span className="text-[11px] font-headline font-semibold text-on-surface-variant shrink-0">
+            <span className="text-[11px] font-headline font-semibold text-gs-text-2 shrink-0">
               ~{formattedTotal}
             </span>
           </div>
 
           {/* Current Location */}
           <div className="flex flex-col gap-1 text-xs">
-            <span className="font-headline font-bold uppercase text-[11px] text-on-surface-variant tracking-wider">
+            <span className="font-headline font-bold uppercase text-[11px] text-gs-text-2 tracking-wider">
               Current Location
             </span>
-            <div className="flex items-center gap-1.5 font-headline font-semibold text-on-surface bg-surface-container-high px-2.5 py-1.5 border border-primary truncate">
-              <span className="material-symbols-outlined text-[16px] text-primary">folder_open</span>
+            <div className="flex items-center gap-1.5 font-headline font-semibold text-gs-text bg-gs-surface-3 px-2.5 py-1.5 border border-gs-border truncate">
+              <span className="material-symbols-outlined text-[16px] text-gs-text">folder_open</span>
               <span>{currentPath || '/'}</span>
             </div>
           </div>
@@ -120,14 +120,14 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
           {/* Choose Destination Folder */}
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span className="font-headline font-bold uppercase text-[11px] text-on-surface-variant tracking-wider">
+              <span className="font-headline font-bold uppercase text-[11px] text-gs-text-2 tracking-wider">
                 Choose Destination Folder
               </span>
             </div>
 
             <div className="relative flex items-center">
               <label htmlFor={`${id}-search`} className="sr-only">Search destination folders</label>
-              <span className="material-symbols-outlined absolute left-2.5 text-on-surface-variant text-[18px]">
+              <span className="material-symbols-outlined absolute left-2.5 text-gs-text-2 text-[18px]">
                 search
               </span>
               <input
@@ -136,13 +136,13 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search destination folders..."
-                className="w-full bg-surface-bright border-2 border-primary py-1.5 pl-8 pr-3 font-body text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none shadow-[2px_2px_0px_#1a1a1a]"
+                className="w-full bg-gs-surface border-2 border-gs-border py-1.5 pl-8 pr-3 font-body text-xs text-gs-text placeholder:text-gs-text-2 focus:outline-none"
                 type="text"
               />
             </div>
 
-            <div className="border-2 border-primary bg-surface-bright flex flex-col max-h-56 overflow-y-auto shadow-[2px_2px_0px_#1a1a1a]">
-              {filtered.length === 0 && <p className="p-3 text-xs text-on-surface-variant">
+            <div className="border-2 border-gs-border bg-gs-surface flex flex-col max-h-56 overflow-y-auto">
+              {filtered.length === 0 && <p className="p-3 text-xs text-gs-text-2">
                 {availableFolders.length === 0
                   ? 'No destination folders are available. The console must load folders from the phone before moving items.'
                   : 'No destination folders match your search.'}
@@ -155,15 +155,15 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
                   return (
                     <div
                       key={folder.path}
-                      className="flex items-center justify-between px-3 py-2 border-b border-outline-variant bg-surface-dim/40 cursor-not-allowed opacity-60"
+                      className="flex items-center justify-between px-3 py-2 border-b border-gs-border bg-gs-surface-3/40 cursor-not-allowed opacity-60"
                     >
                       <div className="flex items-center gap-2.5">
-                        <span className="material-symbols-outlined text-[18px] text-on-surface-variant">folder</span>
-                        <span className="font-headline font-bold text-xs uppercase text-on-surface-variant">
+                        <span className="material-symbols-outlined text-[18px] text-gs-text-2">folder</span>
+                        <span className="font-headline font-bold text-xs uppercase text-gs-text-2">
                           {folder.name}
                         </span>
                       </div>
-                      <span className="px-1.5 py-0.2 bg-surface-container border border-outline text-[9px] font-headline font-bold uppercase text-on-surface-variant">
+                      <span className="px-1.5 py-0.2 bg-gs-surface-2 border border-gs-control-border text-[9px] font-headline font-bold uppercase text-gs-text-2">
                         Current Folder
                       </span>
                     </div>
@@ -177,33 +177,33 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
                     disabled={isSubmitting}
                     aria-pressed={isSelected}
                     onClick={() => { setSelectedTarget(folder.path); setError(null); }}
-                    className={`flex items-center justify-between px-3 py-2 border-b border-outline-variant cursor-pointer text-left transition-colors ${
+                    className={`flex items-center justify-between px-3 py-2 border-b border-gs-border cursor-pointer text-left transition-colors ${
                       isSelected
-                        ? 'bg-primary-container/30 border-2 border-primary shadow-[1px_1px_0px_#1a1a1a]'
-                        : 'hover:bg-surface-container'
+                        ? 'bg-gs-primary-subtle border-2 border-gs-border '
+                        : 'hover:bg-gs-surface-2'
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
-                      <span className={`material-symbols-outlined text-[18px] ${isSelected ? 'text-secondary font-bold' : 'text-primary'}`}>
+                      <span className={`material-symbols-outlined text-[18px] ${isSelected ? 'text-gs-primary-text font-bold': 'text-gs-text'}`}>
                         folder
                       </span>
-                      <span className="font-headline font-bold text-xs uppercase text-on-surface">
+                      <span className="font-headline font-bold text-xs uppercase text-gs-text">
                         {folder.name}
                       </span>
                       {isSelected && (
-                        <span className="px-1.5 py-0.2 bg-primary text-on-primary text-[9px] font-headline font-bold uppercase">
+                        <span className="px-1.5 py-0.2 bg-gs-text text-gs-bg text-[9px] font-headline font-bold uppercase">
                           Selected
                         </span>
                       )}
                     </span>
                     <span className="flex items-center gap-1.5">
                       {folder.count !== undefined && (
-                        <span className="text-[10px] font-headline font-semibold text-on-surface-variant">
+                        <span className="text-[10px] font-headline font-semibold text-gs-text-2">
                           {folder.count} items
                         </span>
                       )}
                       {isSelected && (
-                        <span className="material-symbols-outlined text-[18px] text-secondary font-bold">
+                        <span className="material-symbols-outlined text-[18px] text-gs-primary-text font-bold">
                           check_circle
                         </span>
                       )}
@@ -215,10 +215,10 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
           </div>
 
           {/* Action Footer */}
-          <div className="pt-2 border-t-2 border-primary flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="pt-2 border-t-2 border-gs-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-1.5 text-xs font-headline min-w-0">
-              <span className="text-on-surface-variant uppercase font-bold shrink-0">Move To:</span>
-              <span className="font-bold text-primary truncate bg-primary-container px-2 py-0.5 border border-primary">
+              <span className="text-gs-text-2 uppercase font-bold shrink-0">Move To:</span>
+              <span className="font-bold text-gs-text truncate bg-gs-primary-subtle px-2 py-0.5 border border-gs-border">
                 {validTarget ? selectedTarget : 'Choose a folder'}
               </span>
             </div>
@@ -227,7 +227,7 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
                 type="button"
                 onClick={onClose}
                 disabled={isSubmitting}
-                className="px-3.5 py-2 bg-surface-bright text-on-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-surface-container-high transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[2px_2px_0px_#1a1a1a]"
+                className="px-3.5 py-2 bg-gs-surface text-gs-text border-2 border-gs-border font-headline text-xs font-bold uppercase tracking-wider hover:bg-gs-surface-3 transition-all"
               >
                 Cancel
               </button>
@@ -235,7 +235,7 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
                 type="button"
                 onClick={handleMove}
                 disabled={!selectedTarget || !validTarget || isSubmitting}
-                className="flex items-center gap-1.5 px-4 py-2 bg-primary-container text-on-primary-container border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-primary hover:text-on-primary transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[4px_4px_0px_#1a1a1a] disabled:opacity-50"
+                className="flex items-center gap-1.5 px-4 py-2 bg-gs-primary text-gs-on-primary border-2 border-gs-border font-headline text-xs font-bold uppercase tracking-wider hover:bg-gs-text hover:text-gs-bg transition-all disabled:opacity-50"
               >
                 <span className="material-symbols-outlined text-[18px]">drive_file_move</span>
                 <span>{isSubmitting ? 'Moving...' : 'Move Here'}</span>

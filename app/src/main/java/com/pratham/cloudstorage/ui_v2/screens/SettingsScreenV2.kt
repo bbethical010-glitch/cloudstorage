@@ -1,5 +1,9 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.background
@@ -36,6 +40,8 @@ fun SettingsScreenV2(
     relayBaseUrl: String,
     onToggleGuestAccess: (Boolean) -> Unit,
     onSetMemoryMode: (String) -> Unit,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onSetThemeMode: (ThemeMode) -> Unit = {},
     onUpdateRelayBaseUrl: (String) -> Unit,
     onResetPassword: () -> Unit,
     onOpenBatterySettings: () -> Unit,
@@ -51,7 +57,7 @@ fun SettingsScreenV2(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(CanvasV2)
+            .background(GraphiteTheme.colors.bg)
             .statusBarsPadding()
             .verticalScroll(scrollState)
             .padding(16.dp),
@@ -67,20 +73,20 @@ fun SettingsScreenV2(
                 Text(
                     text = "SETTINGS & POLICY",
                     style = EnablitTypographyV2.titleLarge,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "App settings and storage security",
                     style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
+                    color = GraphiteTheme.colors.text2
                 )
             }
 
             BrutalistBadge(
                 text = "SETTINGS",
-                backgroundColor = SurfaceContainerHighestV2,
-                textColor = CharcoalV2
+                backgroundColor = GraphiteTheme.colors.surface3,
+                textColor = GraphiteTheme.colors.text
             )
         }
 
@@ -94,9 +100,7 @@ fun SettingsScreenV2(
 
         // ── Security & Credentials ────────────────────────────────────────
         BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 4.dp
+            backgroundColor = GraphiteTheme.colors.surface,
         ) {
             Column(
                 modifier = Modifier
@@ -110,13 +114,13 @@ fun SettingsScreenV2(
                     Icon(
                         imageVector = Icons.Filled.Lock,
                         contentDescription = null,
-                        tint = CharcoalV2,
+                        tint = GraphiteTheme.colors.text,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = "OWNER CREDENTIALS",
                         style = EnablitTypographyV2.titleMedium,
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -126,7 +130,7 @@ fun SettingsScreenV2(
                 Text(
                     text = "Change the owner password used to authenticate web and remote access.",
                     style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
+                    color = GraphiteTheme.colors.text2
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -134,9 +138,8 @@ fun SettingsScreenV2(
                 BrutalistButton(
                     text = "RESET OWNER PASSWORD",
                     onClick = onResetPassword,
-                    backgroundColor = FlameRedV2,
-                    textColor = Color.White,
-                    shadowColor = CharcoalV2,
+                    backgroundColor = GraphiteTheme.colors.errorFill,
+                    textColor = GraphiteTheme.colors.onError,
                     icon = Icons.Filled.LockReset
                 )
             }
@@ -144,9 +147,7 @@ fun SettingsScreenV2(
 
         // ── Network & Guest Access Policy ─────────────────────────────────
         BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 4.dp
+            backgroundColor = GraphiteTheme.colors.surface,
         ) {
             Column(
                 modifier = Modifier
@@ -156,14 +157,14 @@ fun SettingsScreenV2(
                 Text(
                     text = "LOCAL WI-FI GUEST ACCESS",
                     style = EnablitTypographyV2.titleMedium,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Allow devices on your local Wi-Fi network to browse files without requiring an invite token.",
                     style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
+                    color = GraphiteTheme.colors.text2
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -171,8 +172,8 @@ fun SettingsScreenV2(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SurfaceContainerLowV2)
-                        .border(1.5.dp, CharcoalV2)
+                        .background(GraphiteTheme.colors.surface2)
+                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -180,7 +181,7 @@ fun SettingsScreenV2(
                     Text(
                         text = if (guestAccessEnabled) "LOCAL GUEST ACCESS ENABLED" else "RESTRICTED (INVITES ONLY)",
                         style = EnablitTypographyV2.labelSmall,
-                        color = if (guestAccessEnabled) FreshMintV2 else CharcoalMutedV2,
+                        color = if (guestAccessEnabled) GraphiteTheme.colors.success else GraphiteTheme.colors.text2,
                         fontWeight = FontWeight.Bold
                     )
 
@@ -188,10 +189,10 @@ fun SettingsScreenV2(
                         checked = guestAccessEnabled,
                         onCheckedChange = onToggleGuestAccess,
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = CharcoalV2,
-                            checkedTrackColor = EnablitYellowV2,
-                            uncheckedThumbColor = CharcoalMutedV2,
-                            uncheckedTrackColor = SurfaceContainerHighestV2
+                            checkedThumbColor = GraphiteTheme.colors.onPrimary,
+                            checkedTrackColor = GraphiteTheme.colors.primary,
+                            uncheckedThumbColor = GraphiteTheme.colors.text2,
+                            uncheckedTrackColor = GraphiteTheme.colors.surface3
                         )
                     )
                 }
@@ -201,10 +202,68 @@ fun SettingsScreenV2(
         ControlPrivacyCardV2()
 
         // ── Hardware & Memory Tuning ──────────────────────────────────────
+        // ── Appearance (Graphite Signal light / dark) ─────────────────────
         BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 4.dp
+            backgroundColor = GraphiteTheme.colors.surface,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                Text(
+                    text = "Appearance",
+                    style = EnablitTypographyV2.titleMedium,
+                    color = GraphiteTheme.colors.text
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Use the phone's setting, or always light or dark.",
+                    style = EnablitTypographyV2.bodySmall,
+                    color = GraphiteTheme.colors.text2
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        ThemeMode.SYSTEM to "System",
+                        ThemeMode.LIGHT to "Light",
+                        ThemeMode.DARK to "Dark"
+                    ).forEach { (mode, label) ->
+                        val isSelected = themeMode == mode
+                        val shape = RoundedCornerShape(GraphiteRadius.Button)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clip(shape)
+                                .background(if (isSelected) GraphiteTheme.colors.primarySubtle else GraphiteTheme.colors.surface)
+                                .border(
+                                    if (isSelected) GraphiteStroke.Emphasis else GraphiteStroke.Hairline,
+                                    if (isSelected) GraphiteTheme.colors.primary else GraphiteTheme.colors.controlBorder,
+                                    shape
+                                )
+                                .selectable(selected = isSelected, role = Role.RadioButton) { onSetThemeMode(mode) }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = EnablitTypographyV2.labelLarge,
+                                color = if (isSelected) GraphiteTheme.colors.primaryText else GraphiteTheme.colors.text
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        BrutalistCard(
+            backgroundColor = GraphiteTheme.colors.surface,
         ) {
             Column(
                 modifier = Modifier
@@ -214,14 +273,14 @@ fun SettingsScreenV2(
                 Text(
                     text = "HARDWARE MEMORY MODE",
                     style = EnablitTypographyV2.titleMedium,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Optimize app performance and memory usage for file transfers.",
                     style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
+                    color = GraphiteTheme.colors.text2
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -235,8 +294,8 @@ fun SettingsScreenV2(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .background(if (isSelected) EnablitYellowV2 else SurfaceContainerLowV2)
-                                .border(2.dp, CharcoalV2)
+                                .background(if (isSelected) GraphiteTheme.colors.primarySubtle else GraphiteTheme.colors.surface2)
+                                .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                                 .selectable(selected = isSelected, role = Role.RadioButton) { onSetMemoryMode(mode) }
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
@@ -244,7 +303,7 @@ fun SettingsScreenV2(
                             Text(
                                 text = mode.uppercase(),
                                 style = EnablitTypographyV2.labelSmall,
-                                color = CharcoalV2,
+                                color = if (isSelected) GraphiteTheme.colors.primaryText else GraphiteTheme.colors.text,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -255,9 +314,7 @@ fun SettingsScreenV2(
 
         // ── Relay Server Routing ──────────────────────────────────────────
         BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 4.dp
+            backgroundColor = GraphiteTheme.colors.surface,
         ) {
             Column(
                 modifier = Modifier
@@ -267,14 +324,14 @@ fun SettingsScreenV2(
                 Text(
                     text = "RELAY GATEWAY ENDPOINT",
                     style = EnablitTypographyV2.titleMedium,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Public gateway used for fallback NAT traversal when direct WebRTC fails.",
                     style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
+                    color = GraphiteTheme.colors.text2
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -283,13 +340,13 @@ fun SettingsScreenV2(
                     value = relayUrlInput,
                     onValueChange = { relayUrlInput = it },
                     singleLine = true,
-                    textStyle = EnablitTypographyV2.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    textStyle = EnablitTypographyV2.bodySmall.copy(fontFamily = PlexMonoV2),
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = CharcoalV2,
-                        unfocusedBorderColor = OutlineVariantV2,
-                        focusedContainerColor = SurfaceContainerLowV2,
-                        unfocusedContainerColor = SurfaceContainerLowV2
+                        focusedBorderColor = GraphiteTheme.colors.primary,
+                        unfocusedBorderColor = GraphiteTheme.colors.controlBorder,
+                        focusedContainerColor = GraphiteTheme.colors.surface2,
+                        unfocusedContainerColor = GraphiteTheme.colors.surface2
                     )
                 )
 
@@ -298,9 +355,9 @@ fun SettingsScreenV2(
                 BrutalistButton(
                     text = "SAVE RELAY ENDPOINT",
                     onClick = { onUpdateRelayBaseUrl(relayUrlInput.trim()) },
-                    backgroundColor = CharcoalV2,
-                    textColor = Color.White,
-                    shadowColor = EnablitYellowV2,
+                    backgroundColor = GraphiteTheme.colors.surface,
+                borderColor = GraphiteTheme.colors.controlBorder,
+                    textColor = GraphiteTheme.colors.text,
                     enabled = relayUrlInput.isNotBlank() && relayUrlInput != relayBaseUrl
                 )
             }
@@ -309,9 +366,7 @@ fun SettingsScreenV2(
         // ── App Walkthrough Tour ──────────────────────────────────────────
         BrutalistCard(
             modifier = Modifier.fillMaxWidth(),
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 3.dp
+            backgroundColor = GraphiteTheme.colors.surface,
         ) {
             Column(
                 modifier = Modifier
@@ -322,20 +377,19 @@ fun SettingsScreenV2(
                 Text(
                     text = "APP FEATURE TOUR",
                     style = EnablitTypographyV2.labelMedium,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "Replay the interactive icon walkthrough.",
                     style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
+                    color = GraphiteTheme.colors.text2
                 )
                 BrutalistButton(
                     text = "REPLAY TOUR",
                     onClick = onReplayTutorial,
-                    backgroundColor = EnablitYellowV2,
-                    textColor = CharcoalV2,
-                    shadowColor = CharcoalV2,
+                    backgroundColor = GraphiteTheme.colors.primary,
+                    textColor = GraphiteTheme.colors.onPrimary,
                     icon = Icons.Filled.Tour
                 )
             }
@@ -345,9 +399,7 @@ fun SettingsScreenV2(
         // Error messages across the app point here ("Open Settings → View logs").
         BrutalistCard(
             modifier = Modifier.fillMaxWidth(),
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 3.dp
+            backgroundColor = GraphiteTheme.colors.surface,
         ) {
             Column(
                 modifier = Modifier
@@ -358,20 +410,19 @@ fun SettingsScreenV2(
                 Text(
                     text = "LOGS & DIAGNOSTICS",
                     style = EnablitTypographyV2.labelMedium,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "Copy or download a report of connection stages and recent crashes. Passwords, tokens and file names are never included.",
                     style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
+                    color = GraphiteTheme.colors.text2
                 )
                 BrutalistButton(
                     text = "VIEW LOGS",
                     onClick = onViewLogs,
-                    backgroundColor = SurfaceContainerLowestV2,
-                    textColor = CharcoalV2,
-                    shadowColor = CharcoalV2,
+                    backgroundColor = GraphiteTheme.colors.surface,
+                    textColor = GraphiteTheme.colors.text,
                     icon = Icons.Filled.BugReport
                 )
             }
@@ -385,9 +436,8 @@ fun SettingsScreenV2(
             BrutalistButton(
                 text = "BATTERY OPTS",
                 onClick = onOpenBatterySettings,
-                backgroundColor = SurfaceContainerLowestV2,
-                textColor = CharcoalV2,
-                shadowColor = CharcoalV2,
+                backgroundColor = GraphiteTheme.colors.surface,
+                textColor = GraphiteTheme.colors.text,
                 icon = Icons.Filled.BatteryChargingFull,
                 modifier = Modifier.weight(1f)
             )
@@ -395,9 +445,8 @@ fun SettingsScreenV2(
             BrutalistButton(
                 text = "NOTIFICATIONS",
                 onClick = onOpenNotificationSettings,
-                backgroundColor = SurfaceContainerLowestV2,
-                textColor = CharcoalV2,
-                shadowColor = CharcoalV2,
+                backgroundColor = GraphiteTheme.colors.surface,
+                textColor = GraphiteTheme.colors.text,
                 icon = Icons.Filled.Notifications,
                 modifier = Modifier.weight(1f)
             )

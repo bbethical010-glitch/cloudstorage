@@ -2787,6 +2787,7 @@ class ServerService : Service() {
                                 path.endsWith(".js") -> ContentType.Text.JavaScript
                                 path.endsWith(".svg") -> ContentType.Image.SVG
                                 path.endsWith(".png") -> ContentType.Image.PNG
+                                path.endsWith(".woff2") -> ContentType("font", "woff2")
                                 else -> ContentType.Application.OctetStream
                             }
                         }

@@ -49,18 +49,18 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
             : 'Waiting for a verified connection state.';
 
   return (
-    <aside className="relative md:fixed left-0 top-0 h-auto md:h-screen w-full md:w-72 bg-surface-container-low border-b-2 md:border-b-0 md:border-r-2 border-primary z-50 flex flex-col justify-between select-none">
+    <aside className="relative md:fixed left-0 top-0 h-auto md:h-screen w-full md:w-72 bg-gs-surface-2 border-b-2 md:border-b-0 md:border-r-2 border-gs-border z-50 flex flex-col justify-between select-none">
       <div className="p-4 flex flex-col gap-6">
         {/* Brand Header */}
         <button
           type="button"
           aria-label="Dashboard"
           onClick={() => onSelectTab('dashboard')}
-          className="flex items-center justify-between pb-3 border-b-2 border-primary text-left w-full hover:bg-surface-container-high transition-colors cursor-pointer"
+          className="flex items-center justify-between pb-3 border-b-2 border-gs-border text-left w-full hover:bg-gs-surface-3 transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-secondary border-2 border-primary flex items-center justify-center shadow-[2px_2px_0px_#1a1a1a]">
-              <span className="material-symbols-outlined text-surface text-[18px] animate-flame">
+            <div className="w-8 h-8 bg-gs-error-bg border-2 border-gs-border flex items-center justify-center">
+              <span className="material-symbols-outlined text-gs-bg text-[18px] animate-flame">
                 local_fire_department
               </span>
             </div>
@@ -68,12 +68,12 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
               <span className="font-headline font-extrabold text-lg tracking-tight uppercase leading-none block">
                 ENABLIT
               </span>
-              <span className="font-headline text-[9px] font-bold text-on-surface-variant tracking-wider uppercase">
+              <span className="font-headline text-[9px] font-bold text-gs-text-2 tracking-wider uppercase">
                  Host storage access
               </span>
             </div>
           </div>
-          <span className="text-[10px] font-headline font-bold uppercase px-1.5 py-0.5 border border-primary bg-primary-container text-on-primary-container">
+          <span className="text-[10px] font-headline font-bold uppercase px-1.5 py-0.5 border border-gs-border bg-gs-primary-subtle text-gs-primary-text">
              HOST
           </span>
         </button>
@@ -82,7 +82,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
         {canUpload && (
           <button
             onClick={onUploadClick}
-            className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-primary-container text-on-primary-container border-2 border-primary shadow-[4px_4px_0px_#1a1a1a] hover:bg-primary hover:text-on-primary transition-all duration-150 font-headline font-bold text-sm uppercase tracking-wider active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0px_#1a1a1a]"
+            className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-gs-primary text-gs-on-primary border-2 border-gs-border hover:bg-gs-text hover:text-gs-bg transition-all duration-150 font-headline font-bold text-sm uppercase tracking-wider"
           >
             <span className="material-symbols-outlined text-[20px]">add_circle</span>
             <span>+ New / Upload</span>
@@ -98,15 +98,15 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
             onClick={() => onSelectTab('my-files')}
             className={`w-full flex items-center justify-between px-3 py-2 uppercase tracking-tight transition-all font-headline text-sm font-semibold text-left ${
               currentTab === 'my-files'
-                ? 'bg-primary-container text-on-primary-container font-bold border-2 border-primary shadow-[3px_3px_0px_#1a1a1a]'
-                : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'
+                ? 'bg-gs-primary-subtle text-gs-primary-text font-bold border-2 border-gs-border '
+                : 'text-gs-text-2 hover:text-gs-text hover:bg-gs-surface-3'
             }`}
           >
             <span className="flex items-center gap-3">
               <span className="material-symbols-outlined text-[20px]">folder</span>
               My Files
             </span>
-            <span className="text-[11px] font-headline font-bold px-1.5 py-0.5 border border-outline bg-surface-bright">
+            <span className="text-[11px] font-headline font-bold px-1.5 py-0.5 border border-gs-control-border bg-gs-surface">
               {fileCount === undefined ? '—' : fileCount > 1000 ? `${(fileCount / 1000).toFixed(1)}K` : fileCount}
             </span>
           </button>
@@ -116,8 +116,8 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
             onClick={() => onSelectTab('shared-with-me')}
             className={`w-full flex items-center justify-between px-3 py-2 uppercase tracking-tight transition-all font-headline text-sm font-semibold text-left ${
               currentTab === 'shared-with-me'
-                ? 'bg-primary-container text-on-primary-container font-bold border-2 border-primary shadow-[3px_3px_0px_#1a1a1a]'
-                : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'
+                ? 'bg-gs-primary-subtle text-gs-primary-text font-bold border-2 border-gs-border '
+                : 'text-gs-text-2 hover:text-gs-text hover:bg-gs-surface-3'
             }`}
           >
             <span className="flex items-center gap-3">
@@ -131,8 +131,8 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
             onClick={() => onSelectTab('recent')}
             className={`w-full flex items-center justify-between px-3 py-2 uppercase tracking-tight transition-all font-headline text-sm font-semibold text-left ${
               currentTab === 'recent'
-                ? 'bg-primary-container text-on-primary-container font-bold border-2 border-primary shadow-[3px_3px_0px_#1a1a1a]'
-                : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'
+                ? 'bg-gs-primary-subtle text-gs-primary-text font-bold border-2 border-gs-border '
+                : 'text-gs-text-2 hover:text-gs-text hover:bg-gs-surface-3'
             }`}
           >
             <span className="flex items-center gap-3">
@@ -146,8 +146,8 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
             onClick={() => onSelectTab('favorites')}
             className={`w-full flex items-center justify-between px-3 py-2 uppercase tracking-tight transition-all font-headline text-sm font-semibold text-left ${
               currentTab === 'favorites'
-                ? 'bg-primary-container text-on-primary-container font-bold border-2 border-primary shadow-[3px_3px_0px_#1a1a1a]'
-                : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'
+                ? 'bg-gs-primary-subtle text-gs-primary-text font-bold border-2 border-gs-border '
+                : 'text-gs-text-2 hover:text-gs-text hover:bg-gs-surface-3'
             }`}
           >
             <span className="flex items-center gap-3">
@@ -161,15 +161,15 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
             onClick={() => onSelectTab('transfers-activity')}
             className={`w-full flex items-center justify-between px-3 py-2 uppercase tracking-tight transition-all font-headline text-sm font-semibold text-left ${
               currentTab === 'transfers-activity'
-                ? 'bg-primary-container text-on-primary-container font-bold border-2 border-primary shadow-[3px_3px_0px_#1a1a1a]'
-                : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'
+                ? 'bg-gs-primary-subtle text-gs-primary-text font-bold border-2 border-gs-border '
+                : 'text-gs-text-2 hover:text-gs-text hover:bg-gs-surface-3'
             }`}
           >
             <span className="flex items-center gap-3">
               <span className="material-symbols-outlined text-[20px]">sync_alt</span>
               Transfers
             </span>
-            <span className="text-[10px] font-headline font-bold px-1.5 py-0.5 bg-secondary text-surface border border-primary animate-pulse">
+            <span className="text-[10px] font-headline font-bold px-1.5 py-0.5 bg-gs-error-bg text-gs-error border border-gs-border animate-pulse">
               {transferSpeed || '—'}
             </span>
           </button>
@@ -179,8 +179,8 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
             onClick={() => onSelectTab('bin-trash')}
             className={`w-full flex items-center justify-between px-3 py-2 uppercase tracking-tight transition-all font-headline text-sm font-semibold text-left ${
               currentTab === 'bin-trash'
-                ? 'bg-primary-container text-on-primary-container font-bold border-2 border-primary shadow-[3px_3px_0px_#1a1a1a]'
-                : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'
+                ? 'bg-gs-primary-subtle text-gs-primary-text font-bold border-2 border-gs-border '
+                : 'text-gs-text-2 hover:text-gs-text hover:bg-gs-surface-3'
             }`}
           >
             <span className="flex items-center gap-3">
@@ -192,7 +192,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
       </div>
 
       {/* Bottom Telemetry & Disconnect */}
-      <div className="p-4 flex flex-col gap-4 border-t-2 border-primary bg-surface">
+      <div className="p-4 flex flex-col gap-4 border-t-2 border-gs-border bg-gs-bg">
         {/* Storage Bar */}
         <div className="flex flex-col gap-1.5">
           <div className="flex justify-between items-center text-xs font-headline font-bold uppercase">
@@ -200,30 +200,30 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
               <span className="material-symbols-outlined text-[16px]">smartphone</span>
               Phone Storage
             </span>
-            <span className="text-on-surface-variant">{usedPct === null ? '—' : `${usedPct}%`}</span>
+            <span className="text-gs-text-2">{usedPct === null ? '—' : `${usedPct}%`}</span>
           </div>
           {usedPct === null ? (
-            <div className="w-full h-3 border-2 border-primary bg-surface-bright flex items-center justify-center">
-              <span className="text-[8px] font-headline font-bold uppercase text-on-surface-variant">Not measured</span>
+            <div className="w-full h-3 border-2 border-gs-border bg-gs-surface flex items-center justify-center">
+              <span className="text-[8px] font-headline font-bold uppercase text-gs-text-2">Not measured</span>
             </div>
           ) : (
-            <div className="w-full h-3 border-2 border-primary bg-surface-bright overflow-hidden p-0.5">
-              <div className="h-full bg-secondary border-r border-primary transition-all duration-300" style={{ width: `${usedPct}%` }} />
+            <div className="w-full h-3 border-2 border-gs-border bg-gs-surface overflow-hidden p-0.5">
+              <div className="h-full bg-gs-error-bg border-r border-gs-border transition-all duration-300" style={{ width: `${usedPct}%` }} />
             </div>
           )}
-          <div className="text-[11px] font-headline font-semibold text-on-surface-variant uppercase">
+          <div className="text-[11px] font-headline font-semibold text-gs-text-2 uppercase">
             {usedGb === null || totalGb === null ? 'Storage capacity unavailable' : `${usedGb} GB of ${totalGb} GB Used`}
           </div>
         </div>
 
         {/* Bonfire Status Badge */}
-        <div className="p-3 bg-primary text-on-primary border-2 border-primary shadow-[3px_3px_0px_#e63b2e] animate-bonfire">
+        <div className="p-3 bg-gs-text text-gs-bg border-2 border-gs-border animate-bonfire">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-headline font-bold text-primary-fixed uppercase tracking-wider flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[14px] text-primary-fixed animate-flame">flare</span>
+            <span className="text-xs font-headline font-bold text-gs-bg uppercase tracking-wider flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-[14px] text-gs-bg animate-flame">flare</span>
               {connectionLabel}
             </span>
-            <span className="w-2 h-2 rounded-full bg-primary-fixed animate-ping" />
+            <span className="w-2 h-2 rounded-full bg-gs-primary-subtle animate-ping" />
           </div>
           <p className="text-[11px] text-inverse-on-surface font-body opacity-90 leading-tight">
             {connectionDescription}{phoneName ? ` Host: ${phoneName}.` : ''}
@@ -233,7 +233,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
         {/* Disconnect Action */}
         <button
           onClick={onDisconnect}
-          className="w-full flex items-center justify-between text-xs font-headline font-bold uppercase text-on-surface-variant hover:text-secondary py-1 tracking-wider transition-colors"
+          className="w-full flex items-center justify-between text-xs font-headline font-bold uppercase text-gs-text-2 hover:text-gs-primary-text py-1 tracking-wider transition-colors"
         >
           <span className="flex items-center gap-2">
             <span className="material-symbols-outlined text-[16px]">power_settings_new</span>

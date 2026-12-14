@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,7 +52,7 @@ fun QrScannerPairingScreenV2(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(CanvasV2)
+            .background(GraphiteTheme.colors.bg)
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
@@ -72,29 +73,27 @@ fun QrScannerPairingScreenV2(
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = "Close",
-                        tint = CharcoalV2
+                        tint = GraphiteTheme.colors.text
                     )
                 }
                 Text(
                     text = "PAIR DEVICE",
                     style = EnablitTypographyV2.titleLarge,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold
                 )
             }
 
             BrutalistBadge(
                 text = "FAST CONNECT",
-                backgroundColor = EnablitYellowV2,
-                textColor = CharcoalV2
-            )
+)
         }
 
         // ── Viewfinder Card ───────────────────────────────────────────────
+        // The viewfinder always uses the dark palette, like a camera view, in both app themes.
+        CompositionLocalProvider(LocalGraphiteColors provides GraphiteDarkColors) {
         BrutalistCard(
-            backgroundColor = CharcoalV2,
-            shadowColor = EnablitYellowV2,
-            shadowOffset = 5.dp
+            backgroundColor = GraphiteTheme.colors.bg,
         ) {
             Column(
                 modifier = Modifier
@@ -105,7 +104,7 @@ fun QrScannerPairingScreenV2(
                 Text(
                     text = "SCAN QR CODE",
                     style = EnablitTypographyV2.labelSmall,
-                    color = EnablitYellowV2,
+                    color = GraphiteTheme.colors.secondary,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
                 )
@@ -116,19 +115,19 @@ fun QrScannerPairingScreenV2(
                 Box(
                     modifier = Modifier
                         .size(240.dp)
-                        .background(Color.Black.copy(alpha = 0.5f))
-                        .border(2.dp, EnablitYellowV2),
+                        .background(GraphiteTheme.colors.surface)
+                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.secondary),
                     contentAlignment = Alignment.TopCenter
                 ) {
                     // Corner Brackets
-                    Box(modifier = Modifier.size(20.dp, 4.dp).align(Alignment.TopStart).background(Color.White))
-                    Box(modifier = Modifier.size(4.dp, 20.dp).align(Alignment.TopStart).background(Color.White))
-                    Box(modifier = Modifier.size(20.dp, 4.dp).align(Alignment.TopEnd).background(Color.White))
-                    Box(modifier = Modifier.size(4.dp, 20.dp).align(Alignment.TopEnd).background(Color.White))
-                    Box(modifier = Modifier.size(20.dp, 4.dp).align(Alignment.BottomStart).background(Color.White))
-                    Box(modifier = Modifier.size(4.dp, 20.dp).align(Alignment.BottomStart).background(Color.White))
-                    Box(modifier = Modifier.size(20.dp, 4.dp).align(Alignment.BottomEnd).background(Color.White))
-                    Box(modifier = Modifier.size(4.dp, 20.dp).align(Alignment.BottomEnd).background(Color.White))
+                    Box(modifier = Modifier.size(20.dp, 4.dp).align(Alignment.TopStart).background(GraphiteTheme.colors.text))
+                    Box(modifier = Modifier.size(4.dp, 20.dp).align(Alignment.TopStart).background(GraphiteTheme.colors.text))
+                    Box(modifier = Modifier.size(20.dp, 4.dp).align(Alignment.TopEnd).background(GraphiteTheme.colors.text))
+                    Box(modifier = Modifier.size(4.dp, 20.dp).align(Alignment.TopEnd).background(GraphiteTheme.colors.text))
+                    Box(modifier = Modifier.size(20.dp, 4.dp).align(Alignment.BottomStart).background(GraphiteTheme.colors.text))
+                    Box(modifier = Modifier.size(4.dp, 20.dp).align(Alignment.BottomStart).background(GraphiteTheme.colors.text))
+                    Box(modifier = Modifier.size(20.dp, 4.dp).align(Alignment.BottomEnd).background(GraphiteTheme.colors.text))
+                    Box(modifier = Modifier.size(4.dp, 20.dp).align(Alignment.BottomEnd).background(GraphiteTheme.colors.text))
 
                     // Animated Laser Scan Line
                     Box(
@@ -136,14 +135,14 @@ fun QrScannerPairingScreenV2(
                             .fillMaxWidth()
                             .height(2.dp)
                             .offset(y = laserOffset.dp)
-                            .background(FlameRedV2)
+                            .background(GraphiteTheme.colors.primary)
                     )
 
                     // Center Reticle
                     Icon(
                         imageVector = Icons.Filled.QrCodeScanner,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.3f),
+                        tint = GraphiteTheme.colors.text3,
                         modifier = Modifier
                             .size(64.dp)
                             .align(Alignment.Center)
@@ -155,19 +154,17 @@ fun QrScannerPairingScreenV2(
                 BrutalistButton(
                     text = "OPEN CAMERA SCANNER",
                     onClick = onScanQr,
-                    backgroundColor = EnablitYellowV2,
-                    textColor = CharcoalV2,
-                    shadowColor = Color.White,
+                    backgroundColor = GraphiteTheme.colors.primary,
+                    textColor = GraphiteTheme.colors.onPrimary,
                     icon = Icons.Filled.PhotoCamera
                 )
             }
         }
+        }
 
         // ── Manual Code Entry Fallback ────────────────────────────────────
         BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 4.dp
+            backgroundColor = GraphiteTheme.colors.surface,
         ) {
             Column(
                 modifier = Modifier
@@ -177,13 +174,13 @@ fun QrScannerPairingScreenV2(
                 Text(
                     text = "OR ENTER 6-DIGIT CODE",
                     style = EnablitTypographyV2.titleMedium,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "Ask the host for their node ID or console link (shown on their Home screen).",
                     style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
+                    color = GraphiteTheme.colors.text2
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -196,20 +193,20 @@ fun QrScannerPairingScreenV2(
                     placeholder = {
                         Text(
                             "Paste the node ID or console link",
-                            style = EnablitTypographyV2.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+                            style = EnablitTypographyV2.bodyMedium.copy(fontFamily = PlexMonoV2)
                         )
                     },
                     singleLine = true,
                     textStyle = EnablitTypographyV2.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = PlexMonoV2,
                         letterSpacing = 2.sp
                     ),
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = CharcoalV2,
-                        unfocusedBorderColor = OutlineVariantV2,
-                        focusedContainerColor = SurfaceContainerLowV2,
-                        unfocusedContainerColor = SurfaceContainerLowV2
+                        focusedBorderColor = GraphiteTheme.colors.primary,
+                        unfocusedBorderColor = GraphiteTheme.colors.controlBorder,
+                        focusedContainerColor = GraphiteTheme.colors.surface2,
+                        unfocusedContainerColor = GraphiteTheme.colors.surface2
                     )
                 )
 
@@ -220,9 +217,9 @@ fun QrScannerPairingScreenV2(
                     onClick = {
                         com.pratham.cloudstorage.nodeIdFromUserInput(manualCode)?.let(onManualConnect)
                     },
-                    backgroundColor = CharcoalV2,
-                    textColor = Color.White,
-                    shadowColor = EnablitYellowV2,
+                    backgroundColor = GraphiteTheme.colors.surface,
+                borderColor = GraphiteTheme.colors.controlBorder,
+                    textColor = GraphiteTheme.colors.text,
                     icon = Icons.Filled.ArrowForward,
                     enabled = com.pratham.cloudstorage.nodeIdFromUserInput(manualCode) != null
                 )

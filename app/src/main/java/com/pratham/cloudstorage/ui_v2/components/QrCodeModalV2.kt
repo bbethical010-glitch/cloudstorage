@@ -58,7 +58,7 @@ fun QrCodeModalV2(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = CanvasV2,
+        containerColor = GraphiteTheme.colors.bg,
         shape = RoundedCornerShape(0.dp),
         title = {
             Row(
@@ -69,11 +69,11 @@ fun QrCodeModalV2(
                 Text(
                     text = title,
                     style = EnablitTypographyV2.titleMedium,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold
                 )
                 IconButton(onClick = onDismiss) {
-                    Icon(imageVector = Icons.Filled.Close, contentDescription = "Close", tint = CharcoalV2)
+                    Icon(imageVector = Icons.Filled.Close, contentDescription = "Close", tint = GraphiteTheme.colors.text)
                 }
             }
         },
@@ -86,15 +86,15 @@ fun QrCodeModalV2(
                 Text(
                     text = subtitle,
                     style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2,
+                    color = GraphiteTheme.colors.text2,
                     textAlign = TextAlign.Center
                 )
 
                 if (qrBitmap != null) {
                     Box(
                         modifier = Modifier
-                            .background(Color.White)
-                            .border(2.dp, CharcoalV2)
+                            .background(Color.White) // graphite-allow: QR codes need a white quiet zone in both themes
+                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                             .padding(12.dp)
                     ) {
                         Image(
@@ -106,7 +106,7 @@ fun QrCodeModalV2(
                 } else if (qrContent == null) {
                     Text(
                         text = "No node ID yet. Start the node to get a QR code.",
-                        color = CharcoalV2
+                        color = GraphiteTheme.colors.text
                     )
                 }
 
@@ -114,8 +114,8 @@ fun QrCodeModalV2(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(SurfaceContainerLowV2)
-                            .border(1.5.dp, CharcoalV2)
+                            .background(GraphiteTheme.colors.surface2)
+                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                             .padding(vertical = 8.dp, horizontal = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -124,10 +124,10 @@ fun QrCodeModalV2(
                         Text(
                             text = formatted,
                             style = EnablitTypographyV2.titleLarge.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = PlexMonoV2,
                                 letterSpacing = 3.sp
                             ),
-                            color = CharcoalV2,
+                            color = GraphiteTheme.colors.text,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -138,9 +138,9 @@ fun QrCodeModalV2(
             BrutalistButton(
                 text = "DONE",
                 onClick = onDismiss,
-                backgroundColor = CharcoalV2,
-                textColor = Color.White,
-                shadowColor = EnablitYellowV2
+                backgroundColor = GraphiteTheme.colors.surface,
+                borderColor = GraphiteTheme.colors.controlBorder,
+                textColor = GraphiteTheme.colors.text,
             )
         }
     )

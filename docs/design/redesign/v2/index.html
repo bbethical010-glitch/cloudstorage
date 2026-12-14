@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enablit overhaul v2 · Principles and core element</title>
+<meta name="claude:search" content="Design mockups for the Enablit app overhaul: design principles, animated core element ideas, setup and tour screens, and error states. Browse phone and web screen mockups and switch between element candidates. Bold Bauhaus style with yellow, red and blue on warm paper.">
+<link rel="stylesheet" href="shared.css">
+<script src="kits.js"></script>
+<script src="element.js"></script>
+<script src="phone.js"></script>
+<style>
+  .intro { display: grid; grid-template-columns: 1.3fr 1fr; gap: 28px; align-items: center; }
+  .intro .big { font: 700 52px/1.04 var(--head); letter-spacing: -0.04em; margin: 0 0 16px; }
+  .intro .big em { font-style: normal; background: var(--yellow); padding: 0 8px; border: 2px solid var(--ink); border-radius: 12px; }
+  .keep { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .keep h4 { font-size: 15px; margin-bottom: 8px; display: flex; gap: 6px; align-items: center; }
+  .keep ul { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--ink-2); }
+  .swatches { display: flex; gap: 6px; margin-top: 10px; }
+  .swatches i { width: 34px; height: 34px; border: 2px solid var(--ink); border-radius: 10px; }
+  .pcard h3 { font-size: 19px; margin: 10px 0 6px; }
+  .pcard p { margin: 0 0 10px; font-size: 13.5px; color: var(--ink-2); }
+  .pcard ul { margin: 0; padding-left: 18px; font-size: 13px; }
+  .pcard .pn { font: 700 13px var(--head); width: 34px; height: 34px; border: 2px solid var(--ink); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+  .opt { display: flex; flex-direction: column; gap: 12px; }
+  .opt .top { display: flex; gap: 16px; align-items: center; }
+  .opt .top .el { width: 120px; height: 120px; flex: 0 0 auto; }
+  .opt h3 { font-size: 22px; }
+  .opt .idea { font-size: 14px; color: var(--ink-2); margin: 4px 0 0; }
+  .opt .map { font-size: 13px; display: grid; gap: 4px; }
+  .opt .map div { display: flex; gap: 8px; align-items: center; }
+  .opt .map i { width: 14px; height: 14px; border: 2px solid var(--ink); flex: 0 0 auto; }
+  .strip { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; border-top: 1.5px solid var(--paper-4); padding-top: 12px; }
+  .strip figure { margin: 0; text-align: center; }
+  .strip .el { width: 100%; aspect-ratio: 1; }
+  .strip figcaption { font-size: 10.5px; line-height: 1.2; color: var(--ink-2); margin-top: 2px; }
+  .proscons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; }
+  .proscons b { display: block; margin-bottom: 2px; }
+  .proscons ul { margin: 0; padding-left: 16px; color: var(--ink-2); }
+  .rec { border: 2px solid var(--ink); border-radius: var(--r-lg); background: var(--yellow); box-shadow: var(--hard); padding: 22px 24px; display: flex; gap: 22px; align-items: center; }
+  .rec .el { width: 120px; height: 120px; flex: 0 0 auto; background: var(--white); border: 2px solid var(--ink); border-radius: 50%; padding: 10px; }
+  @media (max-width: 1100px) { .intro { grid-template-columns: 1fr; } .strip { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="wordmark" href="index.html"><span class="dots"><i></i><i></i><i></i></span>enablit</a>
+  <nav class="pagenav" aria-label="Mockup pages">
+    <a class="on" href="index.html">Principles &amp; element</a>
+    <a href="element-fire.html">The elements</a>
+    <a href="flow.html">Setup &amp; tour</a>
+    <a href="errors.html">Errors</a>
+    <a href="colors.html">Colour kits</a>
+  </nav>
+  <div class="picker"></div>
+</header>
+
+<main class="wrap">
+
+  <section class="section">
+    <div class="intro">
+      <div>
+        <div class="eyebrow">Design overhaul · mockups v2 · 13 Dec 2026</div>
+        <p class="big">Same Enablit look. A <em>much kinder</em> app.</p>
+        <p class="lede" style="margin:0">The brand stays: warm paper, charcoal outlines, yellow, red and blue, and Bauhaus shapes. What changes is how the app talks, how it welcomes you, how it teaches, and how it helps when something breaks. Use the switch at the top right to try each core element on every screen on these three pages.</p>
+      </div>
+      <div class="panel">
+        <div class="keep">
+          <div><h4><span class="ms">check_circle</span>Stays the same</h4><ul><li>Colours and fonts</li><li>2 px charcoal outlines</li><li>Hard offset shadows</li><li>Bauhaus circle, square, triangle</li></ul></div>
+          <div><h4><span class="ms">autorenew</span>Changes</h4><ul><li>No ALL CAPS or code-speak</li><li>Rounder corners, more space</li><li>A new core element replaces the fire</li><li>Setup, tour and errors rebuilt</li></ul></div>
+        </div>
+        <div class="swatches" aria-label="Brand colours"><i style="background:#F5F0E8"></i><i style="background:#1A1A1A"></i><i style="background:#FFCC00"></i><i style="background:#E63B2E"></i><i style="background:#0055FF"></i><i style="background:#10B981"></i><i style="background:#F2A541"></i></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="principles">
+    <div class="eyebrow"><span class="num">1</span>Core philosophies</div>
+    <h2>Five rules every screen is checked against</h2>
+    <p class="lede">These are written as rules you can check, not moods, so we can say yes or no to a screen. The full version, with the banned-words list, is in <code>docs/production/REDESIGN_PLAN.md</code>.</p>
+    <div class="grid cols-5">
+      <div class="panel pcard"><span class="pn" style="background:var(--yellow)">P1</span><h3>Simple on the surface</h3><p>It should never feel like you’re running a server.</p><ul><li>One main button per screen</li><li>Sentence case only</li><li>No “node”, “relay”, “host”, “port”</li><li>Tech detail only under “Details for support”</li></ul></div>
+      <div class="panel pcard"><span class="pn" style="background:var(--blue);color:#fff">P2</span><h3>One element at the centre</h3><p>One shape that is your cloud: the on/off control and the status, everywhere.</p><ul><li>Shows all 9 real states</li><li>Drawable in Compose Canvas</li><li>Slow, calm idle motion</li><li>A still version for reduced motion</li></ul></div>
+      <div class="panel pcard"><span class="pn" style="background:var(--red);color:#fff">P3</span><h3>Learn by doing</h3><p>The tour is four real missions, ticked off when they really happen.</p><ul><li>Coach marks on the real UI</li><li>A celebration for each win</li><li>Skip, resume, replay</li></ul></div>
+      <div class="panel pcard"><span class="pn" style="background:var(--mint)">P4</span><h3>A welcoming path</h3><p>From install to “it’s on” in about two minutes, one question per screen.</p><ul><li>Every required step kept</li><li>Says why in one line</li><li>Done when your laptop is in</li></ul></div>
+      <div class="panel pcard"><span class="pn" style="background:var(--amber)">P5</span><h3>Errors that help</h3><p>What happened, why, and one button that fixes it.</p><ul><li>Quiet, Nudge or Stop</li><li>Same words on phone and web</li><li>The element shows the problem</li></ul></div>
+    </div>
+  </section>
+
+  <section class="section" id="element">
+    <div class="eyebrow"><span class="num">2</span>The core element</div>
+    <h2>Four ideas to replace the fire</h2>
+    <p class="lede">The bonfire looks great when it’s on, but fire also says “danger” and “battery drain”, and it can only show lit or not lit. Each idea below shows all nine states the app really has (from <code>HostReachability</code>, <code>StorageAccessUiState</code> and the error catalog). Tap an idea’s name in the switch at the top to see it across every screen.</p>
+
+    <div class="grid cols-2">
+      <div class="panel opt">
+        <div class="top"><div class="el" data-kind="trio" data-state="on"></div><div><h3>1 · The Trio</h3><p class="idea">The three Bauhaus shapes balance on top of each other. Each shape is one part of your cloud, so when something breaks you can see which part.</p></div></div>
+        <div class="map"><div><i style="background:var(--blue)"></i><b>Square</b>&nbsp;your files (the folder)</div><div><i style="background:var(--yellow);border-radius:50%"></i><b>Circle</b>&nbsp;your link to the world (internet)</div><div><i style="background:var(--red);clip-path:polygon(50% 0,100% 100%,0 100%);border:0"></i><b>Triangle</b>&nbsp;you; it climbs down when it needs you</div></div>
+        <div class="strip" data-kind="trio"></div>
+        <a class="btn sm" style="align-self:flex-start" href="element-trio.html">Open the full page →</a>
+        <div class="proscons"><div><b>Good</b><ul><li>Made from the brand’s own shapes</li><li>Errors explain themselves: the missing shape is the problem</li><li>Cheap to draw and animate</li></ul></div><div><b>Watch out</b><ul><li>The shape meanings need one line in the tour</li><li>Less obviously “home” than the house</li></ul></div></div>
+      </div>
+
+      <div class="panel opt">
+        <div class="top"><div class="el" data-kind="house" data-state="on"></div><div><h3>2 · The House</h3><p class="idea">Your files live at home. When the cloud is on, the lights are on. The path out of the front door is your link to the world.</p></div></div>
+        <div class="map"><div><i style="background:var(--yellow)"></i><b>Windows</b>&nbsp;lit when your cloud is on</div><div><i style="background:var(--blue)"></i><b>Door</b>&nbsp;your folder; open and empty when it’s missing</div><div><i style="background:var(--ink);height:3px;border:0"></i><b>Path</b>&nbsp;the internet; dashed when reconnecting, broken when offline</div></div>
+        <div class="strip" data-kind="house"></div>
+        <a class="btn sm" style="align-self:flex-start" href="element-house.html">Open the full page →</a>
+        <div class="proscons"><div><b>Good</b><ul><li>The warmest, most welcoming idea</li><li>Anyone gets “the lights are on”</li><li>Nice for setup: “building your home”</li></ul></div><div><b>Watch out</b><ul><li>A house icon is common in other apps</li><li>More parts to draw than the Trio</li></ul></div></div>
+      </div>
+
+      <div class="panel opt">
+        <div class="top"><div class="el" data-kind="sun" data-state="on"></div><div><h3>3 · The Sunrise</h3><p class="idea">Turning your cloud on is a sunrise. The sun rises, its rays turn slowly while it’s on, and it sets when you turn it off.</p></div></div>
+        <div class="map"><div><i style="background:var(--yellow);border-radius:50%"></i><b>Sun</b>&nbsp;up = on, half-risen = home Wi-Fi only, set = off</div><div><i style="background:var(--ink);height:6px;border:0"></i><b>Rays</b>&nbsp;turn when on, speed up when moving files, flicker when reconnecting</div><div><i style="background:var(--red);clip-path:polygon(50% 0,100% 100%,0 100%);border:0"></i><b>Red flag</b>&nbsp;appears when it needs you</div></div>
+        <div class="strip" data-kind="sun"></div>
+        <a class="btn sm" style="align-self:flex-start" href="element-sunrise.html">Open the full page →</a>
+        <div class="proscons"><div><b>Good</b><ul><li>Feels hopeful; the closest to the fire’s warmth</li><li>The rise and set animations are lovely</li></ul></div><div><b>Watch out</b><ul><li>Folder problems need the red flag; the sun itself can’t show them</li><li>“Sunset = off” might feel sad</li></ul></div></div>
+      </div>
+
+      <div class="panel opt">
+        <div class="top"><div class="el" data-kind="orbit" data-state="on"></div><div><h3>4 · The Orbit</h3><p class="idea">Your phone sits at the centre. A small yellow moon, your link, circles it while the cloud is on and speeds up when files move.</p></div></div>
+        <div class="map"><div><i style="background:var(--blue);border-radius:50%"></i><b>Planet</b>&nbsp;your phone and its folder</div><div><i style="background:var(--yellow);border-radius:50%"></i><b>Moon</b>&nbsp;your link; circles when on, rests at the bottom when off</div><div><i style="border-radius:50%;background:none"></i><b>Ring</b>&nbsp;smaller = home Wi-Fi only, broken = offline</div></div>
+        <div class="strip" data-kind="orbit"></div>
+        <a class="btn sm" style="align-self:flex-start" href="element-orbit.html">Open the full page →</a>
+        <div class="proscons"><div><b>Good</b><ul><li>Tells the “phone at the centre” story well</li><li>The calmest motion of the four</li></ul></div><div><b>Watch out</b><ul><li>The most “techy” of the four</li><li>Less warm than the house or the sun</li></ul></div></div>
+      </div>
+    </div>
+
+    <div class="rec" style="margin-top:24px">
+      <div class="el" data-kind="trio" data-state="on"></div>
+      <div><div class="eyebrow" style="color:var(--ink)">My recommendation</div><h3 style="font-size:24px;margin-bottom:6px">The Trio, with the House as a close second</h3><p style="margin:0;font-size:14.5px">The Trio is the only idea that comes straight from the brand you’re keeping, and the only one where errors explain themselves without an extra badge: if the square is missing, it’s your folder; if the circle is broken, it’s the internet; if the triangle climbs down, it needs you. If you’d rather feel “home” than “brand”, pick the House. Both are cheap to build in Compose. One catch, shown in the row below: at notification size the stacked Trio gets thin, so its status-bar icon would be the three shapes side by side (like the wordmark dots). The House needs no such change.</p></div>
+    </div>
+    <div class="panel" style="margin-top:24px">
+      <div class="row" style="align-items:baseline;gap:12px;flex-wrap:wrap"><h3 style="font-size:20px">At notification size</h3><p class="t-sub">Android draws the status-bar icon as a one-colour shape at 24 dp. This is how each idea survives that.</p></div>
+      <div class="grid cols-4" id="silhouettes" style="margin-top:14px"></div>
+    </div>
+  </section>
+
+  <section class="section" id="context">
+    <div class="eyebrow"><span class="num">3</span>In context</div>
+    <h2>Home, built around <span data-el-name>the element</span></h2>
+    <p class="lede">Home becomes one big element that is also the on/off control, the status in plain words, and your link. The six tabs (Host, Files, Transfers, Shared, Remote, Settings) become five: Home, Files, Activity, Sharing, More. Remote (other phones) and Users (people) move into Sharing and More; nothing is removed.</p>
+    <div class="flow" id="homes"></div>
+  </section>
+
+  <section class="section" id="voice">
+    <div class="eyebrow"><span class="num">4</span>Voice</div>
+    <h2>Same app, new words</h2>
+    <p class="lede">Real strings from today’s app on the left, the rewrite on the right. Every user-facing string goes through this check during the build.</p>
+    <table class="t">
+      <thead><tr><th style="width:34%">Today</th><th style="width:34%">After</th><th>Rule</th></tr></thead>
+      <tbody>
+        <tr><td class="old">WELCOME TO ENABLIT · SKIP TUTORIAL</td><td>Hi! Let’s make your own cloud.</td><td>P1 sentence case; P4 welcome first</td></tr>
+        <tr><td class="old">CONCEPT 01 // STORAGE · YOUR PHONE IS YOUR CLOUD.</td><td>Your files stay on this phone.</td><td>P1 no code-speak</td></tr>
+        <tr><td class="old">SET OWNER ACCOUNT · Choose a username and password for full management access.</td><td>Choose a name and password · You’ll type these on your laptop to open your files.</td><td>P1 plain words; says why</td></tr>
+        <tr><td class="old">LAUNCH CLOUD NODE</td><td>Turn on my cloud</td><td>P1 no “node”</td></tr>
+        <tr><td class="old">INITIALIZING · SYS:OK · PORT: 8080 // HTTP · NODE: 7KQ29FXA</td><td>Waking up… · Opening your folder ✓ · Connecting to the internet</td><td>P1 tech detail hidden</td></tr>
+        <tr><td class="old">RUNNING • RELAY UNREACHABLE</td><td>Getting back online… Your files are safe. Nothing to do.</td><td>P5 quiet, self-fixing</td></tr>
+        <tr><td class="old">RUNNING • REMOTE ACCESS OFF</td><td>Only on your Wi-Fi</td><td>P1</td></tr>
+        <tr><td class="old">TURN PHONE INTO CLOUD · Tap this center flame button…</td><td>Mission 1 · Turn on your cloud. Tap the shapes.</td><td>P3 learn by doing</td></tr>
+        <tr><td class="old">CAN’T FIND YOUR FILES · PROBLEM: FOLDER NOT FOUND</td><td>Can’t find your folder · The USB drive may be unplugged. [Choose folder again]</td><td>P5 one fix</td></tr>
+        <tr><td class="old">Session expired · Your host session is no longer valid.</td><td>You’ve been signed out · Sign in again to carry on.</td><td>P1, P5</td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+  document.querySelectorAll('.strip[data-kind]').forEach(strip => {
+    const k = strip.dataset.kind;
+    strip.innerHTML = EnablitElement.STATES.map(s => `<figure><div class="el" data-kind="${k}" data-state="${s.id}"></div><figcaption>${s.name}</figcaption></figure>`).join('');
+  });
+  document.getElementById('silhouettes').innerHTML = Object.entries(EnablitElement.KINDS).map(([k, v]) => `<div class="row" style="gap:14px">
+    <div style="display:flex;gap:10px;align-items:center;background:var(--ink);border-radius:12px;padding:8px 12px">${[24, 24, 24].map((z, i) => `<div class="el" data-kind="${k}" data-state="${['on', 'busy', 'needs'][i]}" style="width:${z}px;height:${z}px;filter:brightness(0) invert(1)"></div>`).join('')}</div>
+    <div class="el" data-kind="${k}" data-state="on" style="width:48px;height:48px;filter:brightness(0)"></div><b style="font-size:14px">${v.short}</b></div>`).join('');
+  const homes = [
+    ['on', 'On', 'The element is the on/off button. Your link sits right under it.'],
+    ['busy', 'Moving files', 'The element speeds up; the hint says what’s moving.'],
+    ['waiting', 'Reconnecting', 'A quiet state: it fixes itself, so there’s no button.'],
+    ['nofolder', 'Folder missing', 'The element shows the problem; the fix card takes over.']
+  ];
+  document.getElementById('homes').innerHTML = homes.map(([s, t, d], i) => {
+    const card = s === 'nofolder' ? `<div class="card red"><b style="display:block;margin-bottom:2px">Plug your USB drive back in</b><p class="t-sub" style="margin-bottom:10px">Or choose a different folder. Your files are safe on the drive.</p><a class="btn main block">Choose folder again</a></div>` : undefined;
+    return `<div class="shot">${Mock.home(s, { card })}<div class="cap"><h4><span class="n">${String.fromCharCode(65 + i)}</span>${t}</h4><p>${d}</p></div></div>`;
+  }).join('');
+</script>
+</body>
+</html>

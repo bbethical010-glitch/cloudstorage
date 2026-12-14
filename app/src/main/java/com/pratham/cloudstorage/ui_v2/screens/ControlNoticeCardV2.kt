@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.theme.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,8 +30,6 @@ import com.pratham.cloudstorage.ControlPlane
 import com.pratham.cloudstorage.ControlPolicy
 import com.pratham.cloudstorage.ControlState
 import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
-import com.pratham.cloudstorage.ui_v2.theme.CharcoalV2
-import com.pratham.cloudstorage.ui_v2.theme.SurfaceContainerLowestV2
 
 /** The single most important notice from the operator's remote config, if any. */
 internal data class ControlNotice(val icon: ImageVector, val title: String, val body: String)
@@ -64,15 +63,13 @@ fun ControlNoticeCardV2(modifier: Modifier = Modifier) {
 
     BrutalistCard(
         modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-        backgroundColor = SurfaceContainerLowestV2,
-        shadowColor = CharcoalV2,
-        shadowOffset = 4.dp
+        backgroundColor = GraphiteTheme.colors.surface,
     ) {
         Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(imageVector = notice.icon, contentDescription = null, tint = CharcoalV2)
+            Icon(imageVector = notice.icon, contentDescription = null, tint = GraphiteTheme.colors.text)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(text = notice.title, color = CharcoalV2, fontWeight = FontWeight.Bold)
-                Text(text = notice.body, color = CharcoalV2)
+                Text(text = notice.title, color = GraphiteTheme.colors.text, fontWeight = FontWeight.Bold)
+                Text(text = notice.body, color = GraphiteTheme.colors.text)
             }
         }
     }

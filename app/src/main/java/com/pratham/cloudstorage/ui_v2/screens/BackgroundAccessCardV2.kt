@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.theme.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,11 +25,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.pratham.cloudstorage.BackgroundAccess
 import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
 import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
-import com.pratham.cloudstorage.ui_v2.theme.AlertRedV2
-import com.pratham.cloudstorage.ui_v2.theme.CharcoalV2
-import com.pratham.cloudstorage.ui_v2.theme.EnablitYellowV2
-import com.pratham.cloudstorage.ui_v2.theme.FlameRedV2
-import com.pratham.cloudstorage.ui_v2.theme.SurfaceContainerLowestV2
 
 /**
  * Shown while the node runs but Android may still pause the app in the background.
@@ -51,30 +47,27 @@ fun BackgroundAccessCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier
 
     BrutalistCard(
         modifier = modifier.fillMaxWidth(),
-        backgroundColor = SurfaceContainerLowestV2,
-        shadowColor = FlameRedV2,
-        shadowOffset = 4.dp
+        backgroundColor = GraphiteTheme.colors.surface,
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(imageVector = Icons.Filled.BatteryAlert, contentDescription = null, tint = AlertRedV2)
+                Icon(imageVector = Icons.Filled.BatteryAlert, contentDescription = null, tint = GraphiteTheme.colors.error)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(text = "ALLOW BACKGROUND ACTIVITY", color = CharcoalV2, fontWeight = FontWeight.Bold)
+                    Text(text = "ALLOW BACKGROUND ACTIVITY", color = GraphiteTheme.colors.text, fontWeight = FontWeight.Bold)
                     Text(
                         text = "This phone can pause the app soon after you leave it or the screen turns off, " +
                             "which disconnects remote access and fails uploads. Open battery settings and set " +
                             "Enablit to “Unrestricted” (on some phones: “Don’t optimize”). " +
                             "Turning on “Allow background usage” alone is not enough.",
-                        color = CharcoalV2
+                        color = GraphiteTheme.colors.text
                     )
                 }
             }
             BrutalistButton(
                 text = "OPEN BATTERY SETTINGS",
                 onClick = { BackgroundAccess.openSettings(context) },
-                backgroundColor = EnablitYellowV2,
-                textColor = CharcoalV2,
-                shadowColor = CharcoalV2,
+                backgroundColor = GraphiteTheme.colors.primary,
+                textColor = GraphiteTheme.colors.onPrimary,
                 icon = Icons.Filled.Settings,
                 modifier = Modifier.fillMaxWidth()
             )

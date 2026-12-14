@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -71,7 +73,7 @@ fun FilesScreenV2(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(CanvasV2)
+            .background(GraphiteTheme.colors.bg)
             .statusBarsPadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -90,8 +92,8 @@ fun FilesScreenV2(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .background(SurfaceContainerLowestV2)
-                            .border(2.dp, CharcoalV2)
+                            .background(GraphiteTheme.colors.surface)
+                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                             .clickable(role = Role.Button, onClickLabel = "go to the parent folder") {
                                 val parentRelative = state.path.relative.substringBeforeLast('/', "").ifEmpty { "" }
                                 onNavigate(CanonicalStoragePath.parse(parentRelative))
@@ -101,7 +103,7 @@ fun FilesScreenV2(
                         Icon(
                             imageVector = Icons.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = CharcoalV2
+                            tint = GraphiteTheme.colors.text
                         )
                     }
                 }
@@ -110,14 +112,14 @@ fun FilesScreenV2(
                     Text(
                         text = "MY FILES",
                         style = EnablitTypographyV2.titleLarge,
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = if (state.path.relative.isBlank()) "Root / SecureVault" else state.path.relative,
                         style = EnablitTypographyV2.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = CharcoalMutedV2,
+                        fontFamily = PlexMonoV2,
+                        color = GraphiteTheme.colors.text2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -128,15 +130,16 @@ fun FilesScreenV2(
                 Box(
                     modifier = Modifier
                         .size(36.dp)
-                        .background(EnablitYellowV2)
-                        .border(2.dp, CharcoalV2)
+                        .clip(RoundedCornerShape(GraphiteRadius.Button))
+                        .background(GraphiteTheme.colors.surface)
+                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.controlBorder, RoundedCornerShape(GraphiteRadius.Button))
                         .clickable(role = Role.Button) { showCreateFolderDialog = true },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Filled.CreateNewFolder,
                         contentDescription = "New Folder",
-                        tint = CharcoalV2,
+                        tint = GraphiteTheme.colors.text,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -144,8 +147,8 @@ fun FilesScreenV2(
                 Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .background(SurfaceContainerLowestV2)
-                            .border(2.dp, CharcoalV2)
+                            .background(GraphiteTheme.colors.surface)
+                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                             .clickable(role = Role.Button, onClick = onUploadFile)
                             .semantics { contentDescription = "Upload a file" },
                     contentAlignment = Alignment.Center
@@ -153,7 +156,7 @@ fun FilesScreenV2(
                     Icon(
                         imageVector = Icons.Filled.UploadFile,
                         contentDescription = "Upload",
-                        tint = CharcoalV2,
+                        tint = GraphiteTheme.colors.text,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -161,8 +164,8 @@ fun FilesScreenV2(
                 Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .background(SurfaceContainerLowestV2)
-                            .border(2.dp, CharcoalV2)
+                            .background(GraphiteTheme.colors.surface)
+                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                             .clickable(role = Role.Button, onClick = onRefresh)
                             .semantics { contentDescription = "Refresh files" },
                     contentAlignment = Alignment.Center
@@ -170,7 +173,7 @@ fun FilesScreenV2(
                     Icon(
                         imageVector = Icons.Filled.Refresh,
                         contentDescription = "Refresh",
-                        tint = CharcoalV2,
+                        tint = GraphiteTheme.colors.text,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -186,24 +189,23 @@ fun FilesScreenV2(
                 Icon(
                     imageVector = Icons.Filled.Search,
                     contentDescription = null,
-                    tint = CharcoalV2
+                    tint = GraphiteTheme.colors.text
                 )
             },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = CharcoalV2,
-                unfocusedBorderColor = CharcoalV2,
-                focusedContainerColor = SurfaceContainerLowestV2,
-                unfocusedContainerColor = SurfaceContainerLowestV2
+                focusedBorderColor = GraphiteTheme.colors.primary,
+                unfocusedBorderColor = GraphiteTheme.colors.primary,
+                focusedContainerColor = GraphiteTheme.colors.surface,
+                unfocusedContainerColor = GraphiteTheme.colors.surface
             )
         )
 
         // ── Main Content Area ─────────────────────────────────────────────
         if (folderUri == null) {
             BrutalistCard(
-                backgroundColor = SurfaceContainerLowestV2,
-                shadowOffset = 4.dp
+                backgroundColor = GraphiteTheme.colors.surface,
             ) {
                 Column(
                     modifier = Modifier
@@ -214,38 +216,35 @@ fun FilesScreenV2(
                     Icon(
                         imageVector = Icons.Filled.FolderOff,
                         contentDescription = null,
-                        tint = FlameRedV2,
+                        tint = GraphiteTheme.colors.error,
                         modifier = Modifier.size(48.dp)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = "NO STORAGE SELECTED",
                         style = EnablitTypographyV2.titleMedium,
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Select a folder on your phone or plug in a USB drive to begin browsing and hosting files.",
                         style = EnablitTypographyV2.bodySmall,
-                        color = CharcoalMutedV2,
+                        color = GraphiteTheme.colors.text2,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     BrutalistButton(
                         text = "CHOOSE STORAGE FOLDER",
                         onClick = onSelectStorageFolder,
-                        backgroundColor = EnablitYellowV2,
-                        textColor = CharcoalV2,
-                        shadowColor = CharcoalV2
+                        backgroundColor = GraphiteTheme.colors.primary,
+                        textColor = GraphiteTheme.colors.onPrimary,
                     )
                 }
             }
         } else if (state.error != null) {
             BrutalistCard(
-                backgroundColor = SurfaceContainerLowestV2,
-                shadowColor = FlameRedV2,
-                shadowOffset = 4.dp
+                backgroundColor = GraphiteTheme.colors.surface,
             ) {
                 Column(
                     modifier = Modifier
@@ -257,27 +256,26 @@ fun FilesScreenV2(
                     Icon(
                         imageVector = Icons.Filled.ErrorOutline,
                         contentDescription = "File listing error",
-                        tint = FlameRedV2,
+                        tint = GraphiteTheme.colors.error,
                         modifier = Modifier.size(44.dp)
                     )
                     Text(
                         text = "FILES UNAVAILABLE",
                         style = EnablitTypographyV2.titleMedium,
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = state.error,
                         style = EnablitTypographyV2.bodySmall,
-                        color = CharcoalMutedV2,
+                        color = GraphiteTheme.colors.text2,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                     BrutalistButton(
                         text = "REFRESH FILES",
                         onClick = onRefresh,
-                        backgroundColor = EnablitYellowV2,
-                        textColor = CharcoalV2,
-                        shadowColor = CharcoalV2,
+                        backgroundColor = GraphiteTheme.colors.primary,
+                        textColor = GraphiteTheme.colors.onPrimary,
                         icon = Icons.Filled.Refresh
                     )
                 }
@@ -289,8 +287,8 @@ fun FilesScreenV2(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(64.dp)
-                            .background(SurfaceContainerV2)
-                            .border(2.dp, CharcoalV2)
+                            .background(GraphiteTheme.colors.surface2)
+                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                     )
                 }
             }
@@ -304,8 +302,7 @@ fun FilesScreenV2(
 
             if (filteredEntries.isEmpty()) {
                 BrutalistCard(
-                    backgroundColor = SurfaceContainerLowestV2,
-                    shadowOffset = 3.dp
+                    backgroundColor = GraphiteTheme.colors.surface,
                 ) {
                     Column(
                         modifier = Modifier
@@ -316,21 +313,21 @@ fun FilesScreenV2(
                         Icon(
                             imageVector = Icons.Filled.FolderOpen,
                             contentDescription = null,
-                            tint = CharcoalMutedV2,
+                            tint = GraphiteTheme.colors.text2,
                             modifier = Modifier.size(40.dp)
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = if (searchQuery.isNotBlank()) "NO MATCHING FILES" else "FOLDER IS EMPTY",
                             style = EnablitTypographyV2.labelMedium,
-                            color = CharcoalV2,
+                            color = GraphiteTheme.colors.text,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = if (searchQuery.isNotBlank()) "Try another search term" else "Tap Upload or New Folder above to add files.",
                             style = EnablitTypographyV2.bodySmall,
-                            color = CharcoalMutedV2
+                            color = GraphiteTheme.colors.text2
                         )
                     }
                 }
@@ -342,8 +339,7 @@ fun FilesScreenV2(
                     items(filteredEntries, key = { it.document.id }) { entry ->
                         val doc = entry.document
                         BrutalistCard(
-                            backgroundColor = SurfaceContainerLowestV2,
-                            shadowOffset = 2.dp,
+                            backgroundColor = GraphiteTheme.colors.surface,
                             onClick = {
                                 if (doc.directory) {
                                     onNavigate(entry.path)
@@ -368,18 +364,14 @@ fun FilesScreenV2(
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .background(
-                                                if (doc.directory) EnablitYellowV2
-                                                else if (doc.mimeType.startsWith("image")) ElectricBlueContainerV2
-                                                else SurfaceContainerV2
-                                            )
-                                            .border(1.5.dp, CharcoalV2),
+                                            .clip(RoundedCornerShape(GraphiteRadius.Button))
+                                            .background(GraphiteTheme.colors.surface2),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = getFileIcon(doc),
                                             contentDescription = null,
-                                            tint = CharcoalV2,
+                                            tint = fileTypeTint(doc.directory, doc.mimeType, doc.name),
                                             modifier = Modifier.size(22.dp)
                                         )
                                     }
@@ -388,15 +380,15 @@ fun FilesScreenV2(
                                         Text(
                                             text = doc.name,
                                             style = EnablitTypographyV2.labelMedium,
-                                            color = CharcoalV2,
+                                            color = GraphiteTheme.colors.text,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = if (doc.directory) "Directory" else transferBytes(doc.size ?: 0L),
-                                            style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
-                                            color = CharcoalMutedV2
+                                            style = EnablitTypographyV2.bodySmall,
+                                            color = GraphiteTheme.colors.text2
                                         )
                                     }
                                 }
@@ -406,7 +398,7 @@ fun FilesScreenV2(
                                         Icon(
                                             imageVector = Icons.Filled.Edit,
                                             contentDescription = "Rename",
-                                            tint = CharcoalMutedV2,
+                                            tint = GraphiteTheme.colors.text2,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -414,7 +406,7 @@ fun FilesScreenV2(
                                         Icon(
                                             imageVector = Icons.Filled.Delete,
                                             contentDescription = "Delete",
-                                            tint = FlameRedV2,
+                                            tint = GraphiteTheme.colors.error,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -432,11 +424,11 @@ fun FilesScreenV2(
         var folderNameInput by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showCreateFolderDialog = false },
-            containerColor = SurfaceContainerLowestV2,
+            containerColor = GraphiteTheme.colors.surface,
             shape = androidx.compose.ui.graphics.RectangleShape,
-            modifier = Modifier.border(2.dp, CharcoalV2),
+            modifier = Modifier.border(GraphiteStroke.Hairline, GraphiteTheme.colors.border),
             title = {
-                Text("NEW FOLDER", style = EnablitTypographyV2.titleLarge, fontWeight = FontWeight.Bold, color = CharcoalV2)
+                Text("NEW FOLDER", style = EnablitTypographyV2.titleLarge, fontWeight = FontWeight.Bold, color = GraphiteTheme.colors.text)
             },
             text = {
                 OutlinedTextField(
@@ -447,8 +439,8 @@ fun FilesScreenV2(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = CharcoalV2,
-                        unfocusedBorderColor = OutlineVariantV2
+                        focusedBorderColor = GraphiteTheme.colors.primary,
+                        unfocusedBorderColor = GraphiteTheme.colors.controlBorder
                     )
                 )
             },
@@ -461,15 +453,14 @@ fun FilesScreenV2(
                             showCreateFolderDialog = false
                         }
                     },
-                    backgroundColor = EnablitYellowV2,
-                    textColor = CharcoalV2,
-                    shadowColor = CharcoalV2,
+                    backgroundColor = GraphiteTheme.colors.primary,
+                    textColor = GraphiteTheme.colors.onPrimary,
                     enabled = folderNameInput.isNotBlank()
                 )
             },
             dismissButton = {
                 TextButton(onClick = { showCreateFolderDialog = false }) {
-                    Text("CANCEL", style = EnablitTypographyV2.labelSmall, color = CharcoalV2)
+                    Text("CANCEL", style = EnablitTypographyV2.labelSmall, color = GraphiteTheme.colors.text)
                 }
             }
         )
@@ -481,11 +472,11 @@ fun FilesScreenV2(
         var newNameInput by remember { mutableStateOf(target.name) }
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            containerColor = SurfaceContainerLowestV2,
+            containerColor = GraphiteTheme.colors.surface,
             shape = androidx.compose.ui.graphics.RectangleShape,
-            modifier = Modifier.border(2.dp, CharcoalV2),
+            modifier = Modifier.border(GraphiteStroke.Hairline, GraphiteTheme.colors.border),
             title = {
-                Text("RENAME ITEM", style = EnablitTypographyV2.titleLarge, fontWeight = FontWeight.Bold, color = CharcoalV2)
+                Text("RENAME ITEM", style = EnablitTypographyV2.titleLarge, fontWeight = FontWeight.Bold, color = GraphiteTheme.colors.text)
             },
             text = {
                 OutlinedTextField(
@@ -495,8 +486,8 @@ fun FilesScreenV2(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = CharcoalV2,
-                        unfocusedBorderColor = OutlineVariantV2
+                        focusedBorderColor = GraphiteTheme.colors.primary,
+                        unfocusedBorderColor = GraphiteTheme.colors.controlBorder
                     )
                 )
             },
@@ -509,15 +500,14 @@ fun FilesScreenV2(
                         }
                         renameTarget = null
                     },
-                    backgroundColor = EnablitYellowV2,
-                    textColor = CharcoalV2,
-                    shadowColor = CharcoalV2,
+                    backgroundColor = GraphiteTheme.colors.primary,
+                    textColor = GraphiteTheme.colors.onPrimary,
                     enabled = newNameInput.isNotBlank()
                 )
             },
             dismissButton = {
                 TextButton(onClick = { renameTarget = null }) {
-                    Text("CANCEL", style = EnablitTypographyV2.labelSmall, color = CharcoalV2)
+                    Text("CANCEL", style = EnablitTypographyV2.labelSmall, color = GraphiteTheme.colors.text)
                 }
             }
         )
@@ -528,17 +518,17 @@ fun FilesScreenV2(
         val target = deleteTarget!!
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            containerColor = SurfaceContainerLowestV2,
+            containerColor = GraphiteTheme.colors.surface,
             shape = androidx.compose.ui.graphics.RectangleShape,
-            modifier = Modifier.border(2.dp, CharcoalV2),
+            modifier = Modifier.border(GraphiteStroke.Hairline, GraphiteTheme.colors.border),
             title = {
-                Text("PERMANENTLY DELETE?", style = EnablitTypographyV2.titleLarge, fontWeight = FontWeight.Bold, color = FlameRedV2)
+                Text("PERMANENTLY DELETE?", style = EnablitTypographyV2.titleLarge, fontWeight = FontWeight.Bold, color = GraphiteTheme.colors.error)
             },
             text = {
                 Text(
                     text = "Are you sure you want to delete '${target.name}'? This cannot be undone.",
                     style = EnablitTypographyV2.bodyMedium,
-                    color = CharcoalV2
+                    color = GraphiteTheme.colors.text
                 )
             },
             confirmButton = {
@@ -548,14 +538,13 @@ fun FilesScreenV2(
                         onDelete(target)
                         deleteTarget = null
                     },
-                    backgroundColor = FlameRedV2,
-                    textColor = Color.White,
-                    shadowColor = CharcoalV2
+                    backgroundColor = GraphiteTheme.colors.errorFill,
+                    textColor = GraphiteTheme.colors.onError,
                 )
             },
             dismissButton = {
                 TextButton(onClick = { deleteTarget = null }) {
-                    Text("CANCEL", style = EnablitTypographyV2.labelSmall, color = CharcoalV2)
+                    Text("CANCEL", style = EnablitTypographyV2.labelSmall, color = GraphiteTheme.colors.text)
                 }
             }
         )

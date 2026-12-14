@@ -57,7 +57,7 @@ fun RemoteScreenV2(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(CanvasV2)
+            .background(GraphiteTheme.colors.bg)
             .statusBarsPadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -72,13 +72,13 @@ fun RemoteScreenV2(
                 Text(
                     text = "REMOTE ACCESS",
                     style = EnablitTypographyV2.titleLarge,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = if (isConnected) "Connected to remote device" else "Browse files on another device",
                     style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
+                    color = GraphiteTheme.colors.text2
                 )
             }
 
@@ -87,15 +87,15 @@ fun RemoteScreenV2(
                     Text(
                         text = "DISCONNECT",
                         style = EnablitTypographyV2.labelSmall,
-                        color = FlameRedV2,
+                        color = GraphiteTheme.colors.error,
                         fontWeight = FontWeight.Bold
                     )
                 }
             } else {
                 BrutalistBadge(
                     text = "REMOTE",
-                    backgroundColor = ElectricBlueContainerV2,
-                    textColor = CharcoalV2
+                    backgroundColor = GraphiteTheme.colors.infoBg,
+                    textColor = GraphiteTheme.colors.text
                 )
             }
         }
@@ -109,9 +109,9 @@ fun RemoteScreenV2(
                 BrutalistButton(
                     text = "SCAN QR",
                     onClick = onScanQr,
-                    backgroundColor = CharcoalV2,
-                    textColor = Color.White,
-                    shadowColor = EnablitYellowV2,
+                    backgroundColor = GraphiteTheme.colors.surface,
+                borderColor = GraphiteTheme.colors.controlBorder,
+                    textColor = GraphiteTheme.colors.text,
                     icon = Icons.Filled.QrCodeScanner,
                     modifier = Modifier.weight(1f)
                 )
@@ -119,9 +119,8 @@ fun RemoteScreenV2(
                 BrutalistButton(
                     text = "GENERATE QR",
                     onClick = { showMyQrModal = true },
-                    backgroundColor = SurfaceContainerLowestV2,
-                    textColor = CharcoalV2,
-                    shadowColor = CharcoalV2,
+                    backgroundColor = GraphiteTheme.colors.surface,
+                    textColor = GraphiteTheme.colors.text,
                     icon = Icons.Filled.QrCode,
                     modifier = Modifier.weight(1f)
                 )
@@ -136,9 +135,7 @@ fun RemoteScreenV2(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 BrutalistCard(
-                    backgroundColor = SurfaceContainerLowestV2,
-                    shadowColor = CharcoalV2,
-                    shadowOffset = 4.dp
+                    backgroundColor = GraphiteTheme.colors.surface,
                 ) {
                     Column(
                         modifier = Modifier
@@ -148,13 +145,13 @@ fun RemoteScreenV2(
                         Text(
                             text = "CONNECT TO ANOTHER DEVICE",
                             style = EnablitTypographyV2.titleMedium,
-                            color = CharcoalV2,
+                            color = GraphiteTheme.colors.text,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = "Paste their node ID or console link, or scan their QR code.",
                             style = EnablitTypographyV2.bodySmall,
-                            color = CharcoalMutedV2
+                            color = GraphiteTheme.colors.text2
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -169,15 +166,15 @@ fun RemoteScreenV2(
                                     Icon(
                                         imageVector = Icons.Filled.QrCodeScanner,
                                         contentDescription = "Scan QR",
-                                        tint = CharcoalV2
+                                        tint = GraphiteTheme.colors.text
                                     )
                                 }
                             },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = CharcoalV2,
-                                unfocusedBorderColor = OutlineVariantV2
+                                focusedBorderColor = GraphiteTheme.colors.primary,
+                                unfocusedBorderColor = GraphiteTheme.colors.controlBorder
                             )
                         )
 
@@ -191,8 +188,8 @@ fun RemoteScreenV2(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = CharcoalV2,
-                                unfocusedBorderColor = OutlineVariantV2
+                                focusedBorderColor = GraphiteTheme.colors.primary,
+                                unfocusedBorderColor = GraphiteTheme.colors.controlBorder
                             )
                         )
 
@@ -207,8 +204,8 @@ fun RemoteScreenV2(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = CharcoalV2,
-                                unfocusedBorderColor = OutlineVariantV2
+                                focusedBorderColor = GraphiteTheme.colors.primary,
+                                unfocusedBorderColor = GraphiteTheme.colors.controlBorder
                             )
                         )
 
@@ -216,7 +213,7 @@ fun RemoteScreenV2(
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
                                 text = remoteSnapshot.error,
-                                color = AlertRedV2,
+                                color = GraphiteTheme.colors.error,
                                 style = EnablitTypographyV2.bodySmall,
                                 fontWeight = FontWeight.Bold
                             )
@@ -229,9 +226,9 @@ fun RemoteScreenV2(
                             onClick = {
                                 onConnectRemote(com.pratham.cloudstorage.nodeIdFromUserInput(nodeIdInput) ?: nodeIdInput.trim(), relayUrlInput.trim(), usernameInput.trim(), passwordInput.trim())
                             },
-                            backgroundColor = CharcoalV2,
-                            textColor = Color.White,
-                            shadowColor = EnablitYellowV2,
+                            backgroundColor = GraphiteTheme.colors.surface,
+                borderColor = GraphiteTheme.colors.controlBorder,
+                            textColor = GraphiteTheme.colors.text,
                             enabled = nodeIdInput.isNotBlank() && remoteSnapshot.status != RemoteConnectionStatus.CONNECTING
                         )
                     }
@@ -258,22 +255,21 @@ fun RemoteScreenV2(
                 Text(
                     text = "REMOTE DIRECTORY // ${remoteSnapshot.currentPath}",
                     style = EnablitTypographyV2.labelSmall,
-                    color = CharcoalMutedV2,
-                    fontFamily = FontFamily.Monospace
+                    color = GraphiteTheme.colors.text2,
+                    fontFamily = PlexMonoV2
                 )
                 IconButton(onClick = onRefreshFiles) {
                     Icon(
                         imageVector = Icons.Filled.Refresh,
                         contentDescription = "Refresh",
-                        tint = CharcoalV2
+                        tint = GraphiteTheme.colors.text
                     )
                 }
             }
 
             if (remoteSnapshot.files.isEmpty()) {
                 BrutalistCard(
-                    backgroundColor = SurfaceContainerLowestV2,
-                    shadowOffset = 3.dp
+                    backgroundColor = GraphiteTheme.colors.surface,
                 ) {
                     Box(
                         modifier = Modifier
@@ -284,7 +280,7 @@ fun RemoteScreenV2(
                         Text(
                             text = "No files found in remote folder.",
                             style = EnablitTypographyV2.bodyMedium,
-                            color = CharcoalMutedV2
+                            color = GraphiteTheme.colors.text2
                         )
                     }
                 }
@@ -295,8 +291,7 @@ fun RemoteScreenV2(
                 ) {
                     items(remoteSnapshot.files) { file ->
                         BrutalistCard(
-                            backgroundColor = SurfaceContainerLowestV2,
-                            shadowOffset = 2.dp
+                            backgroundColor = GraphiteTheme.colors.surface,
                         ) {
                             Row(
                                 modifier = Modifier
@@ -313,21 +308,21 @@ fun RemoteScreenV2(
                                     Icon(
                                         imageVector = if (file.isDirectory) Icons.Filled.Folder else Icons.Filled.InsertDriveFile,
                                         contentDescription = null,
-                                        tint = if (file.isDirectory) EnablitYellowV2 else CharcoalV2
+                                        tint = if (file.isDirectory) GraphiteTheme.colors.ftFolder else GraphiteTheme.colors.text2
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = file.name,
                                             style = EnablitTypographyV2.labelMedium,
-                                            color = CharcoalV2,
+                                            color = GraphiteTheme.colors.text,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = transferBytes(file.size),
-                                            style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
-                                            color = CharcoalMutedV2
+                                            style = EnablitTypographyV2.bodySmall,
+                                            color = GraphiteTheme.colors.text2
                                         )
                                     }
                                 }

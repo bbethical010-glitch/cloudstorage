@@ -22,6 +22,9 @@ import androidx.compose.ui.unit.sp
 import com.pratham.cloudstorage.*
 import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
 import com.pratham.cloudstorage.ui_v2.theme.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 
 enum class AppTabV2(val label: String, val icon: ImageVector) {
     Host("Host", Icons.Filled.Dns),
@@ -77,6 +80,8 @@ fun MainAppContainerV2(
     onRefreshRemoteFiles: () -> Unit,
     onToggleGuestAccess: (Boolean) -> Unit,
     onSetMemoryMode: (String) -> Unit,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onSetThemeMode: (ThemeMode) -> Unit = {},
     onUpdateRelayBaseUrl: (String) -> Unit,
     onResetPassword: () -> Unit,
     onOpenBatterySettings: () -> Unit,
@@ -105,7 +110,7 @@ fun MainAppContainerV2(
             )
         } else {
             Scaffold(
-                containerColor = CanvasV2,
+                containerColor = GraphiteTheme.colors.bg,
                 bottomBar = {
                     BottomNavBarV2(
                         currentTab = currentTab,
@@ -200,6 +205,8 @@ fun MainAppContainerV2(
                             relayBaseUrl = relayBaseUrl,
                             onToggleGuestAccess = onToggleGuestAccess,
                             onSetMemoryMode = onSetMemoryMode,
+                            themeMode = themeMode,
+                            onSetThemeMode = onSetThemeMode,
                             onUpdateRelayBaseUrl = onUpdateRelayBaseUrl,
                             onResetPassword = onResetPassword,
                             onOpenBatterySettings = onOpenBatterySettings,
@@ -263,8 +270,8 @@ private fun BottomNavBarV2(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(SurfaceContainerLowestV2)
-            .border(2.dp, CharcoalV2)
+            .background(GraphiteTheme.colors.surface)
+            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
             .navigationBarsPadding()
     ) {
         Row(
@@ -284,8 +291,8 @@ private fun BottomNavBarV2(
                 ) {
                     Box(
                         modifier = Modifier
-                            .background(if (isSelected) EnablitYellowV2 else Color.Transparent)
-                            .then(if (isSelected) Modifier.border(1.5.dp, CharcoalV2) else Modifier)
+                            .clip(RoundedCornerShape(GraphiteRadius.Button))
+                            .background(if (isSelected) GraphiteTheme.colors.primarySubtle else Color.Transparent)
                             .padding(horizontal = 10.dp, vertical = 3.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -296,14 +303,15 @@ private fun BottomNavBarV2(
                             Icon(
                                 imageVector = tab.icon,
                                 contentDescription = tab.label,
-                                tint = CharcoalV2,
+                                tint = if (isSelected) GraphiteTheme.colors.primaryText else GraphiteTheme.colors.text2,
                                 modifier = Modifier.size(20.dp)
                             )
                             if (tab == AppTabV2.Transfers && activeTransferCount > 0) {
                                 Box(
                                     modifier = Modifier
                                         .size(8.dp)
-                                        .background(FlameRedV2)
+                                        .clip(CircleShape)
+                                        .background(GraphiteTheme.colors.primary)
                                 )
                             }
                         }
@@ -313,8 +321,8 @@ private fun BottomNavBarV2(
 
                     Text(
                         text = tab.label.uppercase(),
-                        style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
-                        color = if (isSelected) CharcoalV2 else CharcoalMutedV2,
+                        style = EnablitTypographyV2.labelSmall,
+                        color = if (isSelected) GraphiteTheme.colors.primaryText else GraphiteTheme.colors.text2,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                     )
                 }

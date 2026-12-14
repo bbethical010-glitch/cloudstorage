@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.theme.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,12 +23,6 @@ import com.pratham.cloudstorage.AndroidOperationErrorV2
 import com.pratham.cloudstorage.AndroidOperationV2
 import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
 import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
-import com.pratham.cloudstorage.ui_v2.theme.AlertRedV2
-import com.pratham.cloudstorage.ui_v2.theme.CharcoalMutedV2
-import com.pratham.cloudstorage.ui_v2.theme.CharcoalV2
-import com.pratham.cloudstorage.ui_v2.theme.FlameRedV2
-import com.pratham.cloudstorage.ui_v2.theme.SurfaceContainerLowestV2
-import com.pratham.cloudstorage.ui_v2.theme.EnablitYellowV2
 
 @Composable
 fun OperationErrorCardV2(
@@ -38,9 +33,7 @@ fun OperationErrorCardV2(
 ) {
     BrutalistCard(
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        backgroundColor = SurfaceContainerLowestV2,
-        shadowColor = FlameRedV2,
-        shadowOffset = 4.dp
+        backgroundColor = GraphiteTheme.colors.surface,
     ) {
         Column(
             modifier = Modifier
@@ -52,40 +45,37 @@ fun OperationErrorCardV2(
                 Icon(
                     imageVector = Icons.Filled.ErrorOutline,
                     contentDescription = "Operation failed",
-                    tint = AlertRedV2
+                    tint = GraphiteTheme.colors.error
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = error.operation.label(),
-                        color = CharcoalMutedV2,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
+                        style = EnablitTypographyV2.labelSmall,
+                        color = GraphiteTheme.colors.text2
                     )
                     Text(
                         text = error.kind.title,
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
-                    Text(text = error.kind.guidance, color = CharcoalV2)
-                    Text(text = error.message, color = CharcoalMutedV2, fontSize = 12.sp)
+                    Text(text = error.kind.guidance, color = GraphiteTheme.colors.text)
+                    Text(text = error.message, color = GraphiteTheme.colors.text2, fontSize = 12.sp)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BrutalistButton(
                     text = "RETRY",
                     onClick = onRetry,
-                    backgroundColor = EnablitYellowV2,
-                    textColor = CharcoalV2,
-                    shadowColor = CharcoalV2,
+                    backgroundColor = GraphiteTheme.colors.primary,
+                    textColor = GraphiteTheme.colors.onPrimary,
                     icon = Icons.Filled.Refresh,
                     modifier = Modifier.weight(1f)
                 )
                 BrutalistButton(
                     text = "DISMISS",
                     onClick = onDismiss,
-                    backgroundColor = SurfaceContainerLowestV2,
-                    textColor = CharcoalV2,
-                    shadowColor = CharcoalV2,
+                    backgroundColor = GraphiteTheme.colors.surface,
+                    textColor = GraphiteTheme.colors.text,
                     modifier = Modifier.weight(1f)
                 )
             }

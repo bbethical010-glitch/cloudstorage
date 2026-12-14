@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.background
@@ -76,7 +78,7 @@ fun SharedAccessControlScreenV2(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(CanvasV2)
+            .background(GraphiteTheme.colors.bg)
             .statusBarsPadding()
             .verticalScroll(scrollState)
             .padding(16.dp),
@@ -92,28 +94,27 @@ fun SharedAccessControlScreenV2(
                 Text(
                     text = "ENABLIT",
                     style = EnablitTypographyV2.labelSmall,
-                    color = CharcoalMutedV2,
+                    color = GraphiteTheme.colors.text2,
                     letterSpacing = 1.sp
                 )
                 Text(
                     text = "SHARED & ACCESS",
                     style = EnablitTypographyV2.titleLarge,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold
                 )
             }
 
             BrutalistBadge(
                 text = "ROLE-BASED ACCESS",
-                backgroundColor = FreshMintV2,
-                textColor = CharcoalV2
+                backgroundColor = GraphiteTheme.colors.successBg,
+                textColor = GraphiteTheme.colors.success
             )
         }
 
         // ── Security Protocol Status Banner ───────────────────────────────
         BrutalistCard(
-            backgroundColor = SurfaceContainerHighestV2,
-            shadowOffset = 2.dp
+            backgroundColor = GraphiteTheme.colors.surface3,
         ) {
             Row(
                 modifier = Modifier
@@ -125,13 +126,13 @@ fun SharedAccessControlScreenV2(
                 Box(
                     modifier = Modifier
                         .size(28.dp)
-                        .background(ElectricBlueV2),
+                        .background(GraphiteTheme.colors.infoBg),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Filled.VerifiedUser,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = GraphiteTheme.colors.info,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -140,13 +141,13 @@ fun SharedAccessControlScreenV2(
                     Text(
                         text = "WHO CAN OPEN YOUR FILES",
                         style = EnablitTypographyV2.labelSmall,
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "Files open only for signed-in people, limited to their role. Invite links expire and have a use limit, and redeeming one still needs a valid sign-in. Share links privately.",
                         style = EnablitTypographyV2.bodySmall,
-                        color = CharcoalMutedV2
+                        color = GraphiteTheme.colors.text2
                     )
                 }
             }
@@ -154,9 +155,7 @@ fun SharedAccessControlScreenV2(
 
         // ── Active Node Share Code Card ───────────────────────────────────
         BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 4.dp
+            backgroundColor = GraphiteTheme.colors.surface,
         ) {
             Column(
                 modifier = Modifier
@@ -172,13 +171,11 @@ fun SharedAccessControlScreenV2(
                     Text(
                         text = "OPEN FROM A BROWSER",
                         style = EnablitTypographyV2.labelSmall,
-                        color = CharcoalMutedV2
+                        color = GraphiteTheme.colors.text2
                     )
                     BrutalistBadge(
                         text = "CONSOLE LINK",
-                        backgroundColor = EnablitYellowV2,
-                        textColor = CharcoalV2
-                    )
+)
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -187,8 +184,8 @@ fun SharedAccessControlScreenV2(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SurfaceContainerLowV2)
-                        .border(2.dp, CharcoalV2)
+                        .background(GraphiteTheme.colors.surface2)
+                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                         .padding(vertical = 12.dp, horizontal = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -197,9 +194,9 @@ fun SharedAccessControlScreenV2(
                         text = consoleUrl ?: "Start the node and set a relay address to get a link.",
                         style = EnablitTypographyV2.bodySmall.copy(
                             fontSize = 13.sp,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = PlexMonoV2
                         ),
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -213,9 +210,8 @@ fun SharedAccessControlScreenV2(
                     BrutalistButton(
                         text = "COPY LINK",
                         onClick = onCopyCode,
-                        backgroundColor = SurfaceContainerLowestV2,
-                        textColor = CharcoalV2,
-                        shadowColor = CharcoalV2,
+                        backgroundColor = GraphiteTheme.colors.surface,
+                        textColor = GraphiteTheme.colors.text,
                         icon = Icons.Filled.ContentCopy,
                         modifier = Modifier.weight(1f)
                     )
@@ -229,9 +225,9 @@ fun SharedAccessControlScreenV2(
                                 showQrModal = true
                             }
                         },
-                        backgroundColor = CharcoalV2,
-                        textColor = Color.White,
-                        shadowColor = EnablitYellowV2,
+                        backgroundColor = GraphiteTheme.colors.surface,
+                borderColor = GraphiteTheme.colors.controlBorder,
+                        textColor = GraphiteTheme.colors.text,
                         icon = Icons.Filled.QrCode,
                         modifier = Modifier.weight(1f)
                     )
@@ -241,9 +237,7 @@ fun SharedAccessControlScreenV2(
 
         // ── Create New Shared Invite Card ─────────────────────────────────
         BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 4.dp
+            backgroundColor = GraphiteTheme.colors.surface,
         ) {
             Column(
                 modifier = Modifier
@@ -257,13 +251,13 @@ fun SharedAccessControlScreenV2(
                     Icon(
                         imageVector = Icons.Filled.Share,
                         contentDescription = null,
-                        tint = CharcoalV2,
+                        tint = GraphiteTheme.colors.text,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = "SHARE A FOLDER",
                         style = EnablitTypographyV2.titleMedium,
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -274,21 +268,21 @@ fun SharedAccessControlScreenV2(
                 Text(
                     text = "TARGET FOLDER",
                     style = EnablitTypographyV2.labelSmall,
-                    color = CharcoalMutedV2
+                    color = GraphiteTheme.colors.text2
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SurfaceContainerV2)
-                        .border(1.dp, CharcoalV2)
+                        .background(GraphiteTheme.colors.surface2)
+                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                         .padding(10.dp)
                 ) {
                     Text(
                         text = currentFolderPath,
                         style = EnablitTypographyV2.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = CharcoalV2,
+                        fontFamily = PlexMonoV2,
+                        color = GraphiteTheme.colors.text,
                         maxLines = 1
                     )
                 }
@@ -299,7 +293,7 @@ fun SharedAccessControlScreenV2(
                 Text(
                     text = "CHOOSE PERMISSIONS",
                     style = EnablitTypographyV2.labelSmall,
-                    color = CharcoalMutedV2
+                    color = GraphiteTheme.colors.text2
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -315,8 +309,8 @@ fun SharedAccessControlScreenV2(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
-                            .background(if (isSelected) EnablitYellowV2 else SurfaceContainerLowV2)
-                            .border(2.dp, CharcoalV2)
+                            .background(if (isSelected) GraphiteTheme.colors.primarySubtle else GraphiteTheme.colors.surface2)
+                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                             .selectable(selected = isSelected, role = Role.RadioButton) { selectedRole = role }
                             .padding(12.dp)
                     ) {
@@ -328,21 +322,21 @@ fun SharedAccessControlScreenV2(
                                 selected = isSelected,
                                 onClick = { selectedRole = role },
                                 colors = RadioButtonDefaults.colors(
-                                    selectedColor = CharcoalV2,
-                                    unselectedColor = CharcoalMutedV2
+                                    selectedColor = GraphiteTheme.colors.primary,
+                                    unselectedColor = GraphiteTheme.colors.text2
                                 )
                             )
                             Column {
                                 Text(
                                     text = title,
                                     style = EnablitTypographyV2.labelMedium,
-                                    color = CharcoalV2,
+                                    color = GraphiteTheme.colors.text,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = desc,
                                     style = EnablitTypographyV2.bodySmall,
-                                    color = CharcoalMutedV2
+                                    color = GraphiteTheme.colors.text2
                                 )
                             }
                         }
@@ -365,20 +359,20 @@ fun SharedAccessControlScreenV2(
                             Text(
                                 text = "LINK EXPIRES AFTER",
                                 style = EnablitTypographyV2.labelSmall,
-                                color = CharcoalV2,
+                                color = GraphiteTheme.colors.text,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = "Link revokes automatically after expiration",
-                                style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
-                                color = CharcoalMutedV2
+                                style = EnablitTypographyV2.bodySmall,
+                                color = GraphiteTheme.colors.text2
                             )
                         }
 
                         Box(
                             modifier = Modifier
-                                .background(EnablitYellowV2)
-                                .border(1.dp, CharcoalV2)
+                                .clip(RoundedCornerShape(GraphiteRadius.Button))
+                                .background(GraphiteTheme.colors.surface2)
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             val activeDisplay = if (selectedPresetIndex != 5) {
@@ -389,7 +383,7 @@ fun SharedAccessControlScreenV2(
                             Text(
                                 text = activeDisplay.uppercase(),
                                 style = EnablitTypographyV2.labelSmall,
-                                color = CharcoalV2,
+                                color = GraphiteTheme.colors.text,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -405,16 +399,16 @@ fun SharedAccessControlScreenV2(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .background(if (isSelected) CharcoalV2 else SurfaceContainerV2)
-                                    .border(1.5.dp, CharcoalV2)
+                                    .background(if (isSelected) GraphiteTheme.colors.primarySubtle else GraphiteTheme.colors.surface2)
+                                    .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                                     .selectable(selected = isSelected, role = Role.RadioButton) { selectedPresetIndex = index }
                                     .padding(vertical = 7.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = label,
-                                    style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
-                                    color = if (isSelected) Color.White else CharcoalV2,
+                                    style = EnablitTypographyV2.labelSmall,
+                                    color = if (isSelected) GraphiteTheme.colors.primaryText else GraphiteTheme.colors.text,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                 )
                             }
@@ -426,15 +420,15 @@ fun SharedAccessControlScreenV2(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(SurfaceContainerLowV2)
-                                .border(1.5.dp, CharcoalV2)
+                                .background(GraphiteTheme.colors.surface2)
+                                .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                                 .padding(12.dp)
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     text = "CUSTOM EXPIRATION TIMEFRAME",
                                     style = EnablitTypographyV2.labelSmall,
-                                    color = CharcoalV2,
+                                    color = GraphiteTheme.colors.text,
                                     fontWeight = FontWeight.Bold
                                 )
 
@@ -453,21 +447,21 @@ fun SharedAccessControlScreenV2(
                                         singleLine = true,
                                         modifier = Modifier.weight(1f),
                                         colors = OutlinedTextFieldDefaults.colors(
-                                            focusedBorderColor = CharcoalV2,
-                                            unfocusedBorderColor = OutlineVariantV2,
-                                            focusedContainerColor = SurfaceContainerLowestV2,
-                                            unfocusedContainerColor = SurfaceContainerLowestV2
+                                            focusedBorderColor = GraphiteTheme.colors.primary,
+                                            unfocusedBorderColor = GraphiteTheme.colors.controlBorder,
+                                            focusedContainerColor = GraphiteTheme.colors.surface,
+                                            unfocusedContainerColor = GraphiteTheme.colors.surface
                                         )
                                     )
 
                                     Row(
                                         modifier = Modifier
-                                            .background(SurfaceContainerLowestV2)
-                                            .border(1.5.dp, CharcoalV2)
+                                            .background(GraphiteTheme.colors.surface)
+                                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .background(if (!customUnitIsDays) EnablitYellowV2 else Color.Transparent)
+                                                .background(if (!customUnitIsDays) GraphiteTheme.colors.primarySubtle else Color.Transparent)
                                                 .selectable(selected = !customUnitIsDays, role = Role.RadioButton) { customUnitIsDays = false }
                                                 .padding(horizontal = 10.dp, vertical = 12.dp)
                                         ) {
@@ -475,12 +469,12 @@ fun SharedAccessControlScreenV2(
                                                 text = "HOURS",
                                                 style = EnablitTypographyV2.labelSmall,
                                                 fontWeight = FontWeight.Bold,
-                                                color = CharcoalV2
+                                                color = GraphiteTheme.colors.text
                                             )
                                         }
                                         Box(
                                             modifier = Modifier
-                                                .background(if (customUnitIsDays) EnablitYellowV2 else Color.Transparent)
+                                                .background(if (customUnitIsDays) GraphiteTheme.colors.primarySubtle else Color.Transparent)
                                                 .selectable(selected = customUnitIsDays, role = Role.RadioButton) { customUnitIsDays = true }
                                                 .padding(horizontal = 10.dp, vertical = 12.dp)
                                         ) {
@@ -488,7 +482,7 @@ fun SharedAccessControlScreenV2(
                                                 text = "DAYS",
                                                 style = EnablitTypographyV2.labelSmall,
                                                 fontWeight = FontWeight.Bold,
-                                                color = CharcoalV2
+                                                color = GraphiteTheme.colors.text
                                             )
                                         }
                                     }
@@ -496,8 +490,8 @@ fun SharedAccessControlScreenV2(
 
                                 Text(
                                     text = "Valid for $effectiveExpiryHours total hours (${if (effectiveExpiryHours >= 24) "${effectiveExpiryHours / 24} days" else "$effectiveExpiryHours hours"}).",
-                                    style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
-                                    color = CharcoalMutedV2
+                                    style = EnablitTypographyV2.bodySmall,
+                                    color = GraphiteTheme.colors.text2
                                 )
                             }
                         }
@@ -522,10 +516,10 @@ fun SharedAccessControlScreenV2(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = CharcoalV2,
-                        unfocusedBorderColor = OutlineVariantV2,
-                        focusedContainerColor = SurfaceContainerLowestV2,
-                        unfocusedContainerColor = SurfaceContainerLowestV2
+                        focusedBorderColor = GraphiteTheme.colors.primary,
+                        unfocusedBorderColor = GraphiteTheme.colors.controlBorder,
+                        focusedContainerColor = GraphiteTheme.colors.surface,
+                        unfocusedContainerColor = GraphiteTheme.colors.surface
                     )
                 )
 
@@ -534,9 +528,9 @@ fun SharedAccessControlScreenV2(
                 BrutalistButton(
                     text = "CREATE SHARE LINK",
                     onClick = { onShareInvite(selectedRole, effectiveExpiryHours) },
-                    backgroundColor = CharcoalV2,
-                    textColor = Color.White,
-                    shadowColor = EnablitYellowV2,
+                    backgroundColor = GraphiteTheme.colors.surface,
+                borderColor = GraphiteTheme.colors.controlBorder,
+                    textColor = GraphiteTheme.colors.text,
                     icon = Icons.Filled.Link
                 )
             }
@@ -544,9 +538,7 @@ fun SharedAccessControlScreenV2(
 
         // ── Who has access (S09: no fabricated session counts) ────────────
         BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 3.dp
+            backgroundColor = GraphiteTheme.colors.surface,
         ) {
             Column(
                 modifier = Modifier
@@ -557,21 +549,20 @@ fun SharedAccessControlScreenV2(
                 Text(
                     text = "PEOPLE AND SIGN-INS",
                     style = EnablitTypographyV2.labelSmall,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "Each accepted invite adds a person with the role you chose. See who has access, change roles, or remove people in Users.",
                     style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
+                    color = GraphiteTheme.colors.text2
                 )
                 if (onManageUsers != null) {
                     BrutalistButton(
                         text = "MANAGE PEOPLE",
                         onClick = onManageUsers,
-                        backgroundColor = EnablitYellowV2,
-                        textColor = CharcoalV2,
-                        shadowColor = CharcoalV2,
+                        backgroundColor = GraphiteTheme.colors.primary,
+                        textColor = GraphiteTheme.colors.onPrimary,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

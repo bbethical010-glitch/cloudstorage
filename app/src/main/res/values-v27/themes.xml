@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.AndroidCloudStorage" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/graphite_window_bg</item>
+        <item name="android:statusBarColor">@color/graphite_window_bg</item>
+        <item name="android:navigationBarColor">@color/graphite_bar_surface</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

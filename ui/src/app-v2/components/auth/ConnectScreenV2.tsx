@@ -285,45 +285,45 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
   };
 
   return (
-    <div className="bg-surface font-body text-on-surface min-h-screen flex flex-col justify-center bg-[radial-gradient(#1a1a1a_1px,transparent_1px)] [background-size:24px_24px] antialiased select-none">
+    <div className="bg-gs-bg font-body text-gs-text min-h-screen flex flex-col justify-center bg-[radial-gradient(#1a1a1a_1px,transparent_1px)] [background-size:24px_24px] antialiased select-none">
       <main className="w-full flex-1 flex items-center justify-center py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
         <div className="w-full max-w-[560px] flex flex-col mx-auto animate-in fade-in duration-300">
           
           {/* System Architecture Breadcrumb & Status */}
           <div className="w-full flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
             <div className="flex items-center space-x-2">
-              <div className="w-3.5 h-3.5 bg-primary border-2 border-primary"></div>
-              <span className="font-headline font-bold text-xs uppercase tracking-wider text-primary">
+              <div className="w-3.5 h-3.5 bg-gs-text border-2 border-gs-border"></div>
+              <span className="font-headline font-bold text-xs uppercase tracking-wider text-gs-text">
                 Enablit
               </span>
             </div>
-            <div className="flex items-center space-x-2 bg-surface-container-high px-2.5 py-1 border-2 border-primary shadow-[2px_2px_0px_#1a1a1a]">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse inline-block"></span>
-              <span className="font-headline text-[11px] font-bold uppercase tracking-tight text-primary">
+            <div className="flex items-center space-x-2 bg-gs-surface-3 px-2.5 py-1 border-2 border-gs-border">
+              <span className="w-2 h-2 rounded-full bg-gs-success animate-pulse inline-block"></span>
+              <span className="font-headline text-[11px] font-bold uppercase tracking-tight text-gs-text">
                 Ready to connect
               </span>
             </div>
           </div>
 
           {/* Primary Authentication & Pairing Card */}
-          <div className="w-full bg-surface-container-lowest border-2 border-primary shadow-[6px_6px_0px_#1a1a1a] sm:shadow-[8px_8px_0px_#1a1a1a] flex flex-col">
+          <div className="w-full bg-gs-surface border-2 border-gs-border flex flex-col">
             
             {/* Top Header Banner (Bauhaus Yellow Bar) */}
-            <div className="bg-primary-container border-b-2 border-primary p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="bg-gs-primary-subtle border-b-2 border-gs-border p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center space-x-3 min-w-0">
-                <div className="w-9 h-9 bg-surface-container-lowest border-2 border-primary shadow-[2px_2px_0px_#1a1a1a] flex items-center justify-center shrink-0">
-                  <AppIcon name="smartphone" className="w-5 h-5 text-primary" />
+                <div className="w-9 h-9 bg-gs-surface border-2 border-gs-border flex items-center justify-center shrink-0">
+                  <AppIcon name="smartphone" className="w-5 h-5 text-gs-text" />
                 </div>
                 <div className="min-w-0">
-                   <h1 className="font-headline font-bold text-sm sm:text-base leading-none tracking-tight text-primary uppercase truncate">
+                   <h1 className="font-headline font-bold text-sm sm:text-base leading-none tracking-tight text-gs-text uppercase truncate">
                      Connect to Phone
                    </h1>
-                   <p className="font-body text-[10px] sm:text-[11px] text-primary/80 uppercase font-semibold mt-1">
+                   <p className="font-body text-[10px] sm:text-[11px] text-gs-text/80 uppercase font-semibold mt-1">
                      Authenticate before accessing files
                    </p>
                  </div>
                </div>
-               <span className="bg-surface-container-lowest text-primary font-headline text-[11px] sm:text-xs font-bold px-2.5 py-1 border-2 border-primary shadow-[2px_2px_0px_#1a1a1a] uppercase tracking-wider shrink-0">
+               <span className="bg-gs-surface text-gs-text font-headline text-[11px] sm:text-xs font-bold px-2.5 py-1 border-2 border-gs-border uppercase tracking-wider shrink-0">
                  Connection pending
                </span>
             </div>
@@ -334,33 +334,33 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
               {error && (
                 <div
                   role="alert"
-                  className="p-3 bg-error-container text-error border-2 border-error font-headline text-xs font-bold uppercase shadow-[2px_2px_0px_#1a1a1a] flex items-center gap-2"
+                  className="p-3 bg-gs-error-bg text-gs-error border-2 border-gs-error font-headline text-xs font-bold uppercase flex items-center gap-2"
                 >
-                  <AppIcon name="error" className="w-4 h-4 text-error shrink-0" />
+                  <AppIcon name="error" className="w-4 h-4 text-gs-error shrink-0" />
                   <span>{error}</span>
                 </div>
               )}
 
               {/* Detected Target Node Identity Block */}
-              <div className="bg-surface-container-low border-2 border-primary p-3.5 sm:p-4 shadow-[3px_3px_0px_#1a1a1a]">
+              <div className="bg-gs-surface-2 border-2 border-gs-border p-3.5 sm:p-4">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="flex items-start space-x-3">
-                    <div className="mt-0.5 w-8 h-8 bg-surface-container-lowest border-2 border-primary flex items-center justify-center shrink-0">
-                      <AppIcon name="phonelink_ring" className="w-4 h-4 text-primary" />
+                    <div className="mt-0.5 w-8 h-8 bg-gs-surface border-2 border-gs-border flex items-center justify-center shrink-0">
+                      <AppIcon name="phonelink_ring" className="w-4 h-4 text-gs-text" />
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center space-x-2">
-                        <span className="font-headline font-bold text-xs sm:text-sm text-primary uppercase tracking-tight">
+                        <span className="font-headline font-bold text-xs sm:text-sm text-gs-text uppercase tracking-tight">
                            {phoneName || 'Host name unavailable'}
                         </span>
                       </div>
                       <div className="flex items-center space-x-1.5 mt-1">
-                         <span className="w-2 h-2 rounded-full bg-outline-variant shrink-0"></span>
-                         <span className="font-body text-[10px] sm:text-[11px] font-semibold text-primary truncate">
+                         <span className="w-2 h-2 rounded-full bg-gs-border shrink-0"></span>
+                         <span className="font-body text-[10px] sm:text-[11px] font-semibold text-gs-text truncate">
                            Connection status unavailable
                          </span>
                       </div>
-                      <div className="text-[10px] sm:text-[11px] text-on-surface-variant font-medium mt-1 font-body">
+                      <div className="text-[10px] sm:text-[11px] text-gs-text-2 font-medium mt-1 font-body">
                          {storageInfo || 'Storage capacity unavailable'}
                        </div>
                     </div>
@@ -369,7 +369,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                     id="switch-node-btn"
                     type="button"
                     onClick={() => setShowSwitchNode(!showSwitchNode)}
-                    className="self-start sm:self-auto bg-surface-container-lowest text-[11px] font-headline font-bold text-primary px-2.5 py-1.5 sm:py-1 border-2 border-primary shadow-[2px_2px_0px_#1a1a1a] hover:bg-primary-container active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all uppercase whitespace-nowrap cursor-pointer"
+                    className="self-start sm:self-auto bg-gs-surface text-[11px] font-headline font-bold text-gs-on-primary px-2.5 py-1.5 sm:py-1 border-2 border-gs-border hover:bg-gs-primary active: transition-all uppercase whitespace-nowrap cursor-pointer"
                   >
                     {showSwitchNode ? 'Close' : 'Switch phone'}
                   </button>
@@ -377,8 +377,8 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
 
                 {/* Inline switch target dialog */}
                 {showSwitchNode && (
-                  <form onSubmit={handleApplySwitchNode} className="mt-3 pt-3 border-t-2 border-primary/20 flex flex-col gap-2">
-                    <label className="font-headline text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
+                  <form onSubmit={handleApplySwitchNode} className="mt-3 pt-3 border-t-2 border-gs-border/20 flex flex-col gap-2">
+                    <label className="font-headline text-[10px] font-bold uppercase tracking-wider text-gs-text-2">
                       Custom Device Name or Node ID
                     </label>
                     <div className="flex gap-2">
@@ -387,11 +387,11 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                         value={customNodeInput}
                         onChange={(e) => setCustomNodeInput(e.target.value)}
                         placeholder="e.g. Galaxy S24 or Pixel 8"
-                        className="flex-1 bg-surface-container-lowest border-2 border-primary py-1.5 px-3 font-headline text-xs font-bold text-primary focus:outline-none shadow-[2px_2px_0px_#1a1a1a]"
+                        className="flex-1 bg-gs-surface border-2 border-gs-border py-1.5 px-3 font-headline text-xs font-bold text-gs-text focus:outline-none"
                       />
                       <button
                         type="submit"
-                        className="px-3 py-1.5 bg-primary text-on-primary font-headline text-xs font-bold uppercase border-2 border-primary shadow-[2px_2px_0px_#ffcc00] hover:bg-primary-container hover:text-on-primary-container transition-all cursor-pointer"
+                        className="px-3 py-1.5 bg-gs-text text-gs-bg font-headline text-xs font-bold uppercase border-2 border-gs-border hover:bg-gs-primary hover:text-gs-on-primary transition-all cursor-pointer"
                       >
                         Set
                       </button>
@@ -401,7 +401,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
               </div>
 
               {/* Segmented Mode Tabs (Brutalist style) */}
-              <div className="grid grid-cols-2 gap-1.5 sm:gap-2 bg-surface-container p-1 border-2 border-primary">
+              <div className="grid grid-cols-2 gap-1.5 sm:gap-2 bg-gs-surface-2 p-1 border-2 border-gs-border">
                 <button
                   id="tab-code"
                   type="button"
@@ -411,8 +411,8 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                   }}
                   className={`w-full py-2 px-2 sm:px-3 text-[11px] sm:text-xs font-headline font-bold tracking-wider border-2 transition-all flex items-center justify-center space-x-1 uppercase text-center cursor-pointer ${
                     activeTab === 'code'
-                      ? 'border-primary bg-primary-container text-primary shadow-[2px_2px_0px_#1a1a1a]'
-                      : 'border-transparent bg-transparent text-on-surface-variant hover:text-primary'
+                      ? 'border-gs-border bg-gs-primary-subtle text-gs-primary-text '
+                      : 'border-transparent bg-transparent text-gs-text-2 hover:text-gs-on-primary'
                   }`}
                 >
                   <AppIcon name="pin" className="w-3.5 h-3.5 shrink-0" />
@@ -427,8 +427,8 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                   }}
                   className={`w-full py-2 px-2 sm:px-3 text-[11px] sm:text-xs font-headline font-bold tracking-wider border-2 transition-all flex items-center justify-center space-x-1 uppercase text-center cursor-pointer ${
                     activeTab === 'password'
-                      ? 'border-primary bg-primary-container text-primary shadow-[2px_2px_0px_#1a1a1a]'
-                      : 'border-transparent bg-transparent text-on-surface-variant hover:text-primary'
+                      ? 'border-gs-border bg-gs-primary-subtle text-gs-primary-text '
+                      : 'border-transparent bg-transparent text-gs-text-2 hover:text-gs-on-primary'
                   }`}
                 >
                   <AppIcon name="key" className="w-3.5 h-3.5 shrink-0" />
@@ -440,10 +440,10 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
               {activeTab === 'code' && (
                 <form onSubmit={handleCodeSubmit} className="flex flex-col gap-4 sm:gap-5" id="content-code">
                   <div>
-                    <label htmlFor="console-target" className="block font-headline text-xs font-bold text-primary uppercase tracking-wide">
+                    <label htmlFor="console-target" className="block font-headline text-xs font-bold text-gs-text uppercase tracking-wide">
                       Open your phone's console
                     </label>
-                    <p className="font-body text-xs text-on-surface-variant mt-1 leading-relaxed">
+                    <p className="font-body text-xs text-gs-text-2 mt-1 leading-relaxed">
                       In the Enablit app, copy the console link from Home and paste it here (or paste the node ID). You will sign in on the next screen.
                     </p>
                   </div>
@@ -460,17 +460,17 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                     value={targetInput}
                     onChange={(e) => { setTargetInput(e.target.value); setError(null); }}
                     placeholder="https://…/node/… or the 64-character node ID"
-                    className="w-full h-12 px-4 bg-surface-container-lowest border-2 border-primary shadow-[3px_3px_0px_#1a1a1a] font-mono text-sm text-primary focus:bg-surface-bright focus:outline-none"
+                    className="w-full h-12 px-4 bg-gs-surface border-2 border-gs-border font-mono text-sm text-gs-text focus:bg-gs-surface focus:outline-none"
                   />
 
                   {/* Role & Connection Details */}
                   <div className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between text-[11px] font-headline font-bold px-3 py-2 bg-surface-container-low border-2 border-primary">
-                      <span className="text-primary flex items-center gap-1.5">
-                        <AppIcon name="verified_user" className="w-4 h-4 text-secondary shrink-0" />
+                    <div className="flex items-center justify-between text-[11px] font-headline font-bold px-3 py-2 bg-gs-surface-2 border-2 border-gs-border">
+                      <span className="text-gs-text flex items-center gap-1.5">
+                        <AppIcon name="verified_user" className="w-4 h-4 text-gs-primary-text shrink-0" />
                         Session status not verified
                       </span>
-                      <span className="font-body text-[10px] font-semibold text-on-surface-variant flex items-center gap-1">
+                      <span className="font-body text-[10px] font-semibold text-gs-text-2 flex items-center gap-1">
                         <AppIcon name="encrypted" className="w-3.5 h-3.5 shrink-0" />
                         Transport security not reported
                       </span>
@@ -481,7 +481,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                   <button
                     type="submit"
                     disabled={isConnecting}
-                    className="w-full py-3.5 sm:py-4 bg-primary-container hover:bg-primary-fixed-dim text-primary font-headline text-sm sm:text-base font-bold tracking-wider uppercase border-2 border-primary shadow-[4px_4px_0px_#1a1a1a] sm:shadow-[5px_5px_0px_#1a1a1a] active:translate-x-1 active:translate-y-1 active:shadow-[1px_1px_0px_#1a1a1a] transition-all flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50"
+                    className="w-full py-3.5 sm:py-4 bg-gs-primary hover:bg-gs-primary text-gs-on-primary font-headline text-sm sm:text-base font-bold tracking-wider uppercase border-2 border-gs-border transition-all flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50"
                   >
                     <span>{isConnecting ? 'Connecting to phone...' : 'Connect to phone'}</span>
                     <AppIcon name={isConnecting ? 'sync' : 'arrow_forward'} className="w-5 h-5 shrink-0" />
@@ -492,10 +492,10 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                     <button
                       type="button"
                       onClick={() => setShowQRModal(true)}
-                      className="flex items-center space-x-2 text-xs font-headline font-bold text-primary hover:text-tertiary transition-colors cursor-pointer"
+                      className="flex items-center space-x-2 text-xs font-headline font-bold text-gs-text hover:text-gs-info transition-colors cursor-pointer"
                     >
-                      <span className="w-6 h-6 border-2 border-primary bg-surface-container-lowest flex items-center justify-center shadow-[1px_1px_0px_#1a1a1a]">
-                        <AppIcon name="qr_code_scanner" className="w-3.5 h-3.5 text-primary" />
+                      <span className="w-6 h-6 border-2 border-gs-border bg-gs-surface flex items-center justify-center">
+                        <AppIcon name="qr_code_scanner" className="w-3.5 h-3.5 text-gs-text" />
                       </span>
                       <span className="underline underline-offset-4 decoration-2">Scan QR code</span>
                     </button>
@@ -506,7 +506,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                         setActiveTab('password');
                         setError(null);
                       }}
-                      className="text-xs font-headline font-semibold text-on-surface-variant hover:text-primary transition-colors underline underline-offset-2 cursor-pointer"
+                      className="text-xs font-headline font-semibold text-gs-text-2 hover:text-gs-text transition-colors underline underline-offset-2 cursor-pointer"
                     >
                       Log in with password
                     </button>
@@ -518,10 +518,10 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
               {activeTab === 'password' && (
                 <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4" id="content-pwd">
                   <div>
-                    <label className="block font-headline text-xs font-bold text-primary uppercase tracking-wide">
+                    <label className="block font-headline text-xs font-bold text-gs-text uppercase tracking-wide">
                       NODE OWNER PASSWORD
                     </label>
-                    <p className="font-body text-xs text-on-surface-variant mt-1 leading-relaxed">
+                    <p className="font-body text-xs text-gs-text-2 mt-1 leading-relaxed">
                       Enter the password established during setup on your Android phone.
                     </p>
                   </div>
@@ -536,21 +536,21 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Enter node password"
                       autoFocus
-                      className="w-full h-12 px-4 pr-12 bg-surface-container-lowest border-2 border-primary shadow-[3px_3px_0px_#1a1a1a] font-headline text-sm text-primary focus:bg-surface-bright focus:outline-none"
+                      className="w-full h-12 px-4 pr-12 bg-gs-surface border-2 border-gs-border font-headline text-sm text-gs-text focus:bg-gs-surface focus:outline-none"
                     />
                     <button
                       id="toggle-pwd-visibility"
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-primary hover:opacity-75 cursor-pointer"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gs-text hover:opacity-75 cursor-pointer"
                     >
                       <AppIcon name={showPassword ? 'visibility_off' : 'visibility'} className="w-5 h-5" />
                     </button>
                   </div>
 
-                  <div className="bg-surface-container-low border-2 border-primary p-3 text-[11px] font-body text-on-surface-variant leading-relaxed">
-                    <div className="flex items-center gap-1.5 font-headline font-bold text-primary mb-1">
-                      <AppIcon name="security" className="w-4 h-4 text-tertiary shrink-0" />
+                  <div className="bg-gs-surface-2 border-2 border-gs-border p-3 text-[11px] font-body text-gs-text-2 leading-relaxed">
+                    <div className="flex items-center gap-1.5 font-headline font-bold text-gs-text mb-1">
+                      <AppIcon name="security" className="w-4 h-4 text-gs-info shrink-0" />
                        HOST AUTHENTICATION FLOW
                     </div>
                      This screen submits the password to the configured authentication callback. Password storage and transport details are not reported here.
@@ -559,7 +559,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                   <button
                     type="submit"
                     disabled={isConnecting}
-                    className="w-full py-3.5 sm:py-4 bg-primary text-on-primary hover:bg-neutral-800 font-headline text-sm sm:text-base font-bold tracking-wider uppercase border-2 border-primary shadow-[4px_4px_0px_#1a1a1a] sm:shadow-[5px_5px_0px_#1a1a1a] active:translate-x-1 active:translate-y-1 active:shadow-[1px_1px_0px_#1a1a1a] transition-all flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50"
+                    className="w-full py-3.5 sm:py-4 bg-gs-text text-gs-bg hover:bg-gs-text font-headline text-sm sm:text-base font-bold tracking-wider uppercase border-2 border-gs-border transition-all flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50"
                   >
                     <span>{isConnecting ? 'Authenticating...' : 'Authenticate with Phone'}</span>
                     <AppIcon name={isConnecting ? 'sync' : 'lock_open'} className="w-5 h-5 shrink-0" />
@@ -572,7 +572,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
                         setActiveTab('code');
                         setError(null);
                       }}
-                      className="text-xs font-headline font-semibold text-on-surface-variant hover:text-primary transition-colors underline underline-offset-2 cursor-pointer"
+                      className="text-xs font-headline font-semibold text-gs-text-2 hover:text-gs-text transition-colors underline underline-offset-2 cursor-pointer"
                     >
                       Use 6-digit connect code instead
                     </button>
@@ -581,14 +581,14 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
               )}
 
               {/* Tunnel & Latency Diagnostic Strip */}
-              <div className="border-t-2 border-primary pt-3.5 mt-0.5 flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-[11px] font-mono font-medium text-primary bg-surface-container-lowest">
+              <div className="border-t-2 border-gs-border pt-3.5 mt-0.5 flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-[11px] font-mono font-medium text-gs-text bg-gs-surface">
                 <div className="flex items-center space-x-2">
-                   <span className="w-2 h-2 bg-outline-variant border border-primary shrink-0"></span>
+                   <span className="w-2 h-2 bg-gs-border border border-gs-border shrink-0"></span>
                    <span className="font-headline font-bold text-xs uppercase tracking-tight">
                      Connection status unavailable
                    </span>
                  </div>
-                 <div className="flex items-center space-x-1.5 text-on-surface-variant text-[11px] font-body font-medium">
+                 <div className="flex items-center space-x-1.5 text-gs-text-2 text-[11px] font-body font-medium">
                    <AppIcon name="lock" className="w-3.5 h-3.5 shrink-0" />
                    <span>Transport and encryption status unavailable</span>
                  </div>
@@ -602,22 +602,22 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
 
       {/* QR Code Guidance Modal */}
       {showQRModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-sm bg-surface-container-lowest border-2 border-primary shadow-[8px_8px_0px_#1a1a1a] p-6 flex flex-col gap-4 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between border-b-2 border-primary pb-3">
+        <div className="fixed inset-0 z-50 bg-gs-text/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm bg-gs-surface border-2 border-gs-border p-6 flex flex-col gap-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b-2 border-gs-border pb-3">
               <div className="flex items-center gap-2">
-                <AppIcon name="qr_code_scanner" className="w-5 h-5 text-primary" />
-                <h3 className="font-headline font-bold text-sm uppercase text-primary">Scan QR Code</h3>
+                <AppIcon name="qr_code_scanner" className="w-5 h-5 text-gs-text" />
+                <h3 className="font-headline font-bold text-sm uppercase text-gs-text">Scan QR Code</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowQRModal(false)}
-                className="text-primary hover:opacity-75 font-headline font-bold text-base cursor-pointer"
+                className="text-gs-text hover:opacity-75 font-headline font-bold text-base cursor-pointer"
               >
                 ✕
               </button>
             </div>
-            <p className="font-body text-xs text-on-surface-variant leading-relaxed">
+            <p className="font-body text-xs text-gs-text-2 leading-relaxed">
               1. Open the <strong>Enablit</strong> app on your Android device.<br />
               2. Tap <strong>Show Pairing QR</strong> or check the 6-digit code on screen.<br />
               3. Scan the QR code with your device or enter the digits here.
@@ -625,7 +625,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = ({
             <button
               type="button"
               onClick={() => setShowQRModal(false)}
-              className="w-full py-2.5 bg-primary text-on-primary font-headline font-bold text-xs uppercase border-2 border-primary shadow-[2px_2px_0px_#ffcc00] hover:bg-primary-container hover:text-on-primary-container transition-all cursor-pointer"
+              className="w-full py-2.5 bg-gs-text text-gs-bg font-headline font-bold text-xs uppercase border-2 border-gs-border hover:bg-gs-primary hover:text-gs-on-primary transition-all cursor-pointer"
             >
               Understood
             </button>

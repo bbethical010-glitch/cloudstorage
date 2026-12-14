@@ -1,5 +1,8 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import com.pratham.cloudstorage.HostReachability
@@ -90,7 +93,7 @@ fun HomeScreenV2(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(CanvasV2)
+            .background(GraphiteTheme.colors.bg)
             .statusBarsPadding()
             .verticalScroll(scrollState)
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -109,26 +112,31 @@ fun HomeScreenV2(
                 Text(
                     text = "ENABLIT",
                     style = EnablitTypographyV2.headlineMedium,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.5).sp
                 )
 
                 Box(
                     modifier = Modifier
+                        .clip(RoundedCornerShape(GraphiteRadius.Button))
                         .background(when (hostStatus.reachability) {
-                            HostReachability.REACHABLE -> FreshMintV2
-                            HostReachability.STARTING, HostReachability.CONNECTING -> EnablitYellowV2
-                            HostReachability.RELAY_ERROR -> FlameRedV2
-                            else -> SurfaceContainerHighestV2
+                            HostReachability.REACHABLE -> GraphiteTheme.colors.successBg
+                            HostReachability.STARTING, HostReachability.CONNECTING -> GraphiteTheme.colors.warningBg
+                            HostReachability.RELAY_ERROR -> GraphiteTheme.colors.errorBg
+                            else -> GraphiteTheme.colors.surface2
                         })
-                        .border(1.dp, CharcoalV2)
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = hostStatus.badge,
-                        style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
-                        color = CharcoalV2,
+                        style = EnablitTypographyV2.labelSmall,
+                        color = when (hostStatus.reachability) {
+                            HostReachability.REACHABLE -> GraphiteTheme.colors.success
+                            HostReachability.STARTING, HostReachability.CONNECTING -> GraphiteTheme.colors.warning
+                            HostReachability.RELAY_ERROR -> GraphiteTheme.colors.error
+                            else -> GraphiteTheme.colors.neutral
+                        },
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -137,13 +145,13 @@ fun HomeScreenV2(
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .background(CharcoalV2),
+                    .background(GraphiteTheme.colors.surface2),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Filled.Person,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = GraphiteTheme.colors.text,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -151,8 +159,7 @@ fun HomeScreenV2(
 
         // ── System Status Strip ───────────────────────────────────────────
         BrutalistCard(
-            backgroundColor = if (isNodeRunning) FreshMintV2 else SurfaceContainerV2,
-            shadowOffset = 2.dp
+            backgroundColor = if (isNodeRunning) GraphiteTheme.colors.successBg else GraphiteTheme.colors.surface2,
         ) {
             Row(
                 modifier = Modifier
@@ -168,21 +175,21 @@ fun HomeScreenV2(
                     Box(
                         modifier = Modifier
                             .size(8.dp)
-                            .background(if (hostStatus.reachability == HostReachability.REACHABLE) CharcoalV2 else FlameRedV2)
+                            .clip(CircleShape)
+                            .background(if (hostStatus.reachability == HostReachability.REACHABLE) GraphiteTheme.colors.success else GraphiteTheme.colors.error)
                     )
                     Text(
                         text = hostStatus.line,
                         style = EnablitTypographyV2.labelSmall,
-                        color = CharcoalV2,
+                        color = if (isNodeRunning) GraphiteTheme.colors.success else GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
                 }
 
                 Text(
                     text = tunnelStatus.uppercase(),
-                    style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
-                    fontFamily = FontFamily.Monospace,
-                    color = CharcoalV2
+                    style = GraphiteType.technical,
+                    color = if (isNodeRunning) GraphiteTheme.colors.success else GraphiteTheme.colors.text2
                 )
             }
         }
@@ -202,9 +209,7 @@ fun HomeScreenV2(
 
         // ── Console link card (S17: replaces the unusable 6-digit code) ──
         BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 4.dp
+            backgroundColor = GraphiteTheme.colors.surface,
         ) {
             Column(
                 modifier = Modifier
@@ -220,21 +225,19 @@ fun HomeScreenV2(
                         Text(
                             text = "OPEN FROM A BROWSER",
                             style = EnablitTypographyV2.titleMedium,
-                            color = CharcoalV2,
+                            color = GraphiteTheme.colors.text,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = "Open this link in a laptop browser, then sign in",
                             style = EnablitTypographyV2.bodySmall,
-                            color = CharcoalMutedV2
+                            color = GraphiteTheme.colors.text2
                         )
                     }
 
                     BrutalistBadge(
                         text = "CONSOLE LINK",
-                        backgroundColor = EnablitYellowV2,
-                        textColor = CharcoalV2
-                    )
+)
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -243,8 +246,8 @@ fun HomeScreenV2(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SurfaceContainerLowV2)
-                        .border(2.dp, CharcoalV2)
+                        .background(GraphiteTheme.colors.surface2)
+                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -253,9 +256,9 @@ fun HomeScreenV2(
                         text = consoleUrl ?: "Start the node and set a relay address to get a link.",
                         style = EnablitTypographyV2.bodySmall.copy(
                             fontSize = 13.sp,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = PlexMonoV2
                         ),
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -268,15 +271,15 @@ fun HomeScreenV2(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(modifier = Modifier.weight(1f).height(1.dp).background(OutlineVariantV2))
+                    Box(modifier = Modifier.weight(1f).height(1.dp).background(GraphiteTheme.colors.border))
                     Text(
                         text = "SHARING OPTIONS",
-                        style = EnablitTypographyV2.labelSmall.copy(fontSize = 10.sp),
-                        color = CharcoalMutedV2,
+                        style = EnablitTypographyV2.labelSmall,
+                        color = GraphiteTheme.colors.text2,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp
                     )
-                    Box(modifier = Modifier.weight(1f).height(1.dp).background(OutlineVariantV2))
+                    Box(modifier = Modifier.weight(1f).height(1.dp).background(GraphiteTheme.colors.border))
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -290,7 +293,7 @@ fun HomeScreenV2(
                     Text(
                         text = "USER PERMISSIONS",
                         style = EnablitTypographyV2.labelSmall,
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
@@ -300,8 +303,8 @@ fun HomeScreenV2(
                             VaultRole.Manager -> "FULL CONTROL"
                             VaultRole.Owner -> "OWNER"
                         },
-                        style = EnablitTypographyV2.labelSmall.copy(fontSize = 10.sp),
-                        color = CharcoalMutedV2,
+                        style = EnablitTypographyV2.labelSmall,
+                        color = GraphiteTheme.colors.text2,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -323,16 +326,17 @@ fun HomeScreenV2(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .background(if (isSelected) EnablitYellowV2 else SurfaceContainerLowV2)
-                                .border(if (isSelected) 2.dp else 1.dp, CharcoalV2)
+                                .clip(RoundedCornerShape(GraphiteRadius.Button))
+                                .background(if (isSelected) GraphiteTheme.colors.primarySubtle else GraphiteTheme.colors.surface2)
+                                .border(if (isSelected) GraphiteStroke.Emphasis else GraphiteStroke.Hairline, if (isSelected) GraphiteTheme.colors.primary else GraphiteTheme.colors.border, RoundedCornerShape(GraphiteRadius.Button))
                                 .selectable(selected = isSelected, role = Role.RadioButton) { selectedRole = role }
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = label,
-                                style = EnablitTypographyV2.labelSmall.copy(fontSize = 10.sp),
-                                color = CharcoalV2,
+                                style = EnablitTypographyV2.labelSmall,
+                                color = if (isSelected) GraphiteTheme.colors.primaryText else GraphiteTheme.colors.text,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )
                         }
@@ -348,8 +352,8 @@ fun HomeScreenV2(
                         VaultRole.Manager -> "Connected users have full access: view, upload, rename, and delete."
                         VaultRole.Owner -> "Full administrative access."
                     },
-                    style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
-                    color = CharcoalMutedV2
+                    style = EnablitTypographyV2.bodySmall,
+                    color = GraphiteTheme.colors.text2
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -363,13 +367,13 @@ fun HomeScreenV2(
                     Text(
                         text = "LINK EXPIRATION",
                         style = EnablitTypographyV2.labelSmall,
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
                     Box(
                         modifier = Modifier
-                            .background(EnablitYellowV2)
-                            .border(1.dp, CharcoalV2)
+                            .clip(RoundedCornerShape(GraphiteRadius.Button))
+                            .background(GraphiteTheme.colors.surface2)
                             .padding(horizontal = 8.dp, vertical = 2.dp)
                     ) {
                         val activeDisplay = if (selectedPresetIndex != 5) {
@@ -379,8 +383,8 @@ fun HomeScreenV2(
                         }
                         Text(
                             text = activeDisplay.uppercase(),
-                            style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
-                            color = CharcoalV2,
+                            style = EnablitTypographyV2.labelSmall,
+                            color = GraphiteTheme.colors.text,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -398,16 +402,16 @@ fun HomeScreenV2(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .background(if (isSelected) CharcoalV2 else SurfaceContainerLowV2)
-                                .border(1.5.dp, CharcoalV2)
+                                .background(if (isSelected) GraphiteTheme.colors.primarySubtle else GraphiteTheme.colors.surface2)
+                                .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                                 .selectable(selected = isSelected, role = Role.RadioButton) { selectedPresetIndex = index }
                                 .padding(vertical = 7.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = label,
-                                style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
-                                color = if (isSelected) Color.White else CharcoalV2,
+                                style = EnablitTypographyV2.labelSmall,
+                                color = if (isSelected) GraphiteTheme.colors.primaryText else GraphiteTheme.colors.text,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )
                         }
@@ -420,15 +424,15 @@ fun HomeScreenV2(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(SurfaceContainerLowV2)
-                            .border(1.5.dp, CharcoalV2)
+                            .background(GraphiteTheme.colors.surface2)
+                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                             .padding(10.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = "CUSTOM EXPIRATION DURATION",
-                                style = EnablitTypographyV2.labelSmall.copy(fontSize = 10.sp),
-                                color = CharcoalV2,
+                                style = EnablitTypographyV2.labelSmall,
+                                color = GraphiteTheme.colors.text,
                                 fontWeight = FontWeight.Bold
                             )
 
@@ -447,21 +451,21 @@ fun HomeScreenV2(
                                     singleLine = true,
                                     modifier = Modifier.weight(1f),
                                     colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = CharcoalV2,
-                                        unfocusedBorderColor = OutlineVariantV2,
-                                        focusedContainerColor = SurfaceContainerLowestV2,
-                                        unfocusedContainerColor = SurfaceContainerLowestV2
+                                        focusedBorderColor = GraphiteTheme.colors.primary,
+                                        unfocusedBorderColor = GraphiteTheme.colors.controlBorder,
+                                        focusedContainerColor = GraphiteTheme.colors.surface,
+                                        unfocusedContainerColor = GraphiteTheme.colors.surface
                                     )
                                 )
 
                                 Row(
                                     modifier = Modifier
-                                        .background(SurfaceContainerLowestV2)
-                                        .border(1.5.dp, CharcoalV2)
+                                        .background(GraphiteTheme.colors.surface)
+                                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .background(if (!customUnitIsDays) EnablitYellowV2 else Color.Transparent)
+                                            .background(if (!customUnitIsDays) GraphiteTheme.colors.primarySubtle else Color.Transparent)
                                             .selectable(selected = !customUnitIsDays, role = Role.RadioButton) { customUnitIsDays = false }
                                             .padding(horizontal = 10.dp, vertical = 12.dp)
                                     ) {
@@ -469,12 +473,12 @@ fun HomeScreenV2(
                                             text = "HOURS",
                                             style = EnablitTypographyV2.labelSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = CharcoalV2
+                                            color = GraphiteTheme.colors.text
                                         )
                                     }
                                     Box(
                                         modifier = Modifier
-                                            .background(if (customUnitIsDays) EnablitYellowV2 else Color.Transparent)
+                                            .background(if (customUnitIsDays) GraphiteTheme.colors.primarySubtle else Color.Transparent)
                                             .selectable(selected = customUnitIsDays, role = Role.RadioButton) { customUnitIsDays = true }
                                             .padding(horizontal = 10.dp, vertical = 12.dp)
                                     ) {
@@ -482,7 +486,7 @@ fun HomeScreenV2(
                                             text = "DAYS",
                                             style = EnablitTypographyV2.labelSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = CharcoalV2
+                                            color = GraphiteTheme.colors.text
                                         )
                                     }
                                 }
@@ -490,8 +494,8 @@ fun HomeScreenV2(
 
                             Text(
                                 text = "Link valid for $effectiveExpiryHours total hours (${if (effectiveExpiryHours >= 24) "${effectiveExpiryHours / 24} days" else "$effectiveExpiryHours hours"}).",
-                                style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
-                                color = CharcoalMutedV2
+                                style = EnablitTypographyV2.bodySmall,
+                                color = GraphiteTheme.colors.text2
                             )
                         }
                     }
@@ -507,9 +511,8 @@ fun HomeScreenV2(
                     BrutalistButton(
                         text = "COPY LINK",
                         onClick = onCopyCode,
-                        backgroundColor = SurfaceContainerLowestV2,
-                        textColor = CharcoalV2,
-                        shadowColor = CharcoalV2,
+                        backgroundColor = GraphiteTheme.colors.surface,
+                        textColor = GraphiteTheme.colors.text,
                         icon = Icons.Filled.ContentCopy,
                         modifier = Modifier.weight(1f)
                     )
@@ -517,9 +520,8 @@ fun HomeScreenV2(
                     BrutalistButton(
                         text = "GENERATE QR",
                         onClick = { showQrModal = true },
-                        backgroundColor = SurfaceContainerLowestV2,
-                        textColor = CharcoalV2,
-                        shadowColor = CharcoalV2,
+                        backgroundColor = GraphiteTheme.colors.surface,
+                        textColor = GraphiteTheme.colors.text,
                         icon = Icons.Filled.QrCode,
                         modifier = Modifier.weight(1f)
                     )
@@ -530,9 +532,9 @@ fun HomeScreenV2(
                 BrutalistButton(
                     text = "INVITE LINK",
                     onClick = { onShareInvite(selectedRole, effectiveExpiryHours) },
-                    backgroundColor = CharcoalV2,
-                    textColor = Color.White,
-                    shadowColor = EnablitYellowV2,
+                    backgroundColor = GraphiteTheme.colors.surface,
+                borderColor = GraphiteTheme.colors.controlBorder,
+                    textColor = GraphiteTheme.colors.text,
                     icon = Icons.Filled.Share,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -558,8 +560,7 @@ fun HomeScreenV2(
             // My Files Card
             BrutalistCard(
                 modifier = Modifier.weight(1f),
-                backgroundColor = SurfaceContainerLowestV2,
-                shadowOffset = 3.dp,
+                backgroundColor = GraphiteTheme.colors.surface,
                 onClick = onNavigateToFiles
             ) {
                 Column(
@@ -570,14 +571,14 @@ fun HomeScreenV2(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .background(EnablitYellowV2)
-                            .border(1.5.dp, CharcoalV2),
+                            .clip(RoundedCornerShape(GraphiteRadius.Button))
+                            .background(GraphiteTheme.colors.surface2),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Folder,
                             contentDescription = null,
-                            tint = CharcoalV2,
+                            tint = GraphiteTheme.colors.ftFolder,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -587,13 +588,13 @@ fun HomeScreenV2(
                     Text(
                         text = "MY FILES",
                         style = EnablitTypographyV2.labelMedium,
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = if (folderUri != null) "Ready to browse" else "Select folder",
-                        style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
-                        color = CharcoalMutedV2
+                        style = EnablitTypographyV2.bodySmall,
+                        color = GraphiteTheme.colors.text2
                     )
                 }
             }
@@ -601,8 +602,7 @@ fun HomeScreenV2(
             // Transfers Card
             BrutalistCard(
                 modifier = Modifier.weight(1f),
-                backgroundColor = SurfaceContainerLowestV2,
-                shadowOffset = 3.dp,
+                backgroundColor = GraphiteTheme.colors.surface,
                 onClick = onNavigateToTransfers
             ) {
                 Column(
@@ -613,14 +613,14 @@ fun HomeScreenV2(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .background(ElectricBlueContainerV2)
-                            .border(1.5.dp, CharcoalV2),
+                            .background(GraphiteTheme.colors.infoBg)
+                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Filled.SyncAlt,
                             contentDescription = null,
-                            tint = CharcoalV2,
+                            tint = GraphiteTheme.colors.text,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -630,13 +630,13 @@ fun HomeScreenV2(
                     Text(
                         text = "TRANSFERS",
                         style = EnablitTypographyV2.labelMedium,
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "Live queue & speed",
-                        style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
-                        color = CharcoalMutedV2
+                        style = EnablitTypographyV2.bodySmall,
+                        color = GraphiteTheme.colors.text2
                     )
                 }
             }
@@ -644,8 +644,7 @@ fun HomeScreenV2(
 
         // ── System Health Section ─────────────────────────────────────────
         BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowOffset = 3.dp
+            backgroundColor = GraphiteTheme.colors.surface,
         ) {
             Column(
                 modifier = Modifier
@@ -655,7 +654,7 @@ fun HomeScreenV2(
                 Text(
                     text = "NODE APP USAGE",
                     style = EnablitTypographyV2.labelSmall,
-                    color = CharcoalMutedV2,
+                    color = GraphiteTheme.colors.text2,
                     letterSpacing = 1.sp
                 )
 
@@ -675,8 +674,7 @@ fun HomeScreenV2(
 
         // ── Recent Activity Section ───────────────────────────────────────
         BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowOffset = 3.dp
+            backgroundColor = GraphiteTheme.colors.surface,
         ) {
             Column(
                 modifier = Modifier
@@ -691,14 +689,14 @@ fun HomeScreenV2(
                     Text(
                         text = "RECENT ACTIVITY",
                         style = EnablitTypographyV2.labelSmall,
-                        color = CharcoalMutedV2,
+                        color = GraphiteTheme.colors.text2,
                         letterSpacing = 1.sp
                     )
                     Text(
                         text = "${recentEvents.size} EVENTS",
-                        style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
-                        fontFamily = FontFamily.Monospace,
-                        color = CharcoalMutedV2
+                        style = EnablitTypographyV2.labelSmall,
+                        fontFamily = PlexMonoV2,
+                        color = GraphiteTheme.colors.text2
                     )
                 }
 
@@ -708,7 +706,7 @@ fun HomeScreenV2(
                     Text(
                         text = "No recent transfer or authentication events.",
                         style = EnablitTypographyV2.bodySmall,
-                        color = CharcoalSubtleV2
+                        color = GraphiteTheme.colors.text3
                     )
                 } else {
                     recentEvents.take(5).forEach { event ->
@@ -722,7 +720,7 @@ fun HomeScreenV2(
                             Box(
                                 modifier = Modifier
                                     .size(6.dp)
-                                    .background(FreshMintV2)
+                                    .background(GraphiteTheme.colors.success)
                             )
                             val label = when (event.action) {
                                 com.pratham.cloudstorage.AuditAction.FILE_UPLOAD -> "Uploaded ${event.path.substringAfterLast('/')}"
@@ -739,7 +737,7 @@ fun HomeScreenV2(
                             Text(
                                 text = label,
                                 style = EnablitTypographyV2.bodySmall,
-                                color = CharcoalV2,
+                                color = GraphiteTheme.colors.text,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -761,22 +759,22 @@ private fun HealthMetricBox(
 ) {
     Box(
         modifier = modifier
-            .background(SurfaceContainerLowV2)
-            .border(1.dp, CharcoalV2)
+            .background(GraphiteTheme.colors.surface2)
+            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
             .padding(8.dp)
     ) {
         Column {
             Text(
                 text = label,
-                style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
-                color = CharcoalMutedV2
+                style = EnablitTypographyV2.labelSmall,
+                color = GraphiteTheme.colors.text2
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = value,
                 style = EnablitTypographyV2.labelMedium,
-                fontFamily = FontFamily.Monospace,
-                color = CharcoalV2,
+                fontFamily = PlexMonoV2,
+                color = GraphiteTheme.colors.text,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
             )

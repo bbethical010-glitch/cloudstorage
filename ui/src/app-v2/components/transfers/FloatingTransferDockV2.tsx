@@ -24,14 +24,14 @@ export const FloatingTransferDockV2: React.FC<FloatingTransferDockV2Props> = ({
       {activeTransfers.length > 0 && currentTransfer && (
         <div
           onClick={onExpandTransfers}
-          className="pointer-events-auto w-96 bg-primary text-on-primary border-2 border-primary shadow-[6px_6px_0px_#ffcc00] p-3 flex flex-col gap-2 cursor-pointer animate-in slide-in-from-bottom-2 duration-200"
+          className="pointer-events-auto w-96 bg-gs-text text-gs-bg border-2 border-gs-border p-3 flex flex-col gap-2 cursor-pointer animate-in slide-in-from-bottom-2 duration-200"
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-[18px] text-primary-fixed animate-spin">
+              <span className="material-symbols-outlined text-[18px] text-gs-bg animate-spin">
                 sync
               </span>
-              <span className="font-headline font-bold text-xs uppercase tracking-wider text-primary-fixed">
+              <span className="font-headline font-bold text-xs uppercase tracking-wider text-gs-bg">
                 Transferring {activeTransfers.length} {activeTransfers.length === 1 ? 'file' : 'files'}
               </span>
             </div>
@@ -42,9 +42,9 @@ export const FloatingTransferDockV2: React.FC<FloatingTransferDockV2Props> = ({
           </div>
 
           {/* Segmented Progress Bar */}
-          <div className="w-full h-3 border-2 border-primary-fixed bg-surface-container overflow-hidden p-0.5">
+          <div className="w-full h-3 border-2 border-gs-secondary bg-gs-surface-2 overflow-hidden p-0.5">
             <div
-              className="h-full bg-primary-fixed border-r border-primary transition-all duration-300"
+              className="h-full bg-gs-primary-subtle border-r border-gs-border transition-all duration-300"
               style={{ width: `${avgProgress}%` }}
             />
           </div>

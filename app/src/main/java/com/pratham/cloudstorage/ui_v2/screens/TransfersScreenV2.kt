@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -49,7 +51,7 @@ fun TransfersScreenV2(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(CanvasV2)
+            .background(GraphiteTheme.colors.bg)
             .statusBarsPadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -64,13 +66,13 @@ fun TransfersScreenV2(
                 Text(
                     text = "TRANSFERS & ACTIVITY",
                     style = EnablitTypographyV2.titleLarge,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = if (snapshot.active.isNotEmpty()) "${snapshot.active.size} active transfers" else "No active transfers",
                     style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
+                    color = GraphiteTheme.colors.text2
                 )
             }
 
@@ -79,7 +81,7 @@ fun TransfersScreenV2(
                     Text(
                         text = "CLEAR HISTORY",
                         style = EnablitTypographyV2.labelSmall,
-                        color = CharcoalMutedV2,
+                        color = GraphiteTheme.colors.text2,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -89,8 +91,7 @@ fun TransfersScreenV2(
         // ── Active Transfers Section ──────────────────────────────────────
         if (snapshot.items.isEmpty()) {
             BrutalistCard(
-                backgroundColor = SurfaceContainerLowestV2,
-                shadowOffset = 3.dp
+                backgroundColor = GraphiteTheme.colors.surface,
             ) {
                 Column(
                     modifier = Modifier
@@ -101,21 +102,21 @@ fun TransfersScreenV2(
                     Icon(
                         imageVector = Icons.Filled.SyncAlt,
                         contentDescription = null,
-                        tint = CharcoalMutedV2,
+                        tint = GraphiteTheme.colors.text2,
                         modifier = Modifier.size(40.dp)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = "NO TRANSFERS YET",
                         style = EnablitTypographyV2.labelMedium,
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Live download and upload progress will appear here in real time.",
                         style = EnablitTypographyV2.bodySmall,
-                        color = CharcoalMutedV2,
+                        color = GraphiteTheme.colors.text2,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
@@ -131,7 +132,7 @@ fun TransfersScreenV2(
                         Text(
                             text = "IN PROGRESS // LIVE",
                             style = EnablitTypographyV2.labelSmall,
-                            color = CharcoalMutedV2,
+                            color = GraphiteTheme.colors.text2,
                             letterSpacing = 1.sp
                         )
                     }
@@ -142,9 +143,7 @@ fun TransfersScreenV2(
                         } else 0f
 
                         BrutalistCard(
-                            backgroundColor = SurfaceContainerLowestV2,
-                            shadowColor = CharcoalV2,
-                            shadowOffset = 3.dp
+                            backgroundColor = GraphiteTheme.colors.surface,
                         ) {
                             Column(
                                 modifier = Modifier
@@ -164,14 +163,14 @@ fun TransfersScreenV2(
                                         Box(
                                             modifier = Modifier
                                                 .size(32.dp)
-                                                .background(if (!item.isDownload) EnablitYellowV2 else ElectricBlueContainerV2)
-                                                .border(1.5.dp, CharcoalV2),
+                                                .clip(RoundedCornerShape(GraphiteRadius.Button))
+                                                .background(if (!item.isDownload) GraphiteTheme.colors.primarySubtle else GraphiteTheme.colors.infoBg),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 imageVector = if (!item.isDownload) Icons.Filled.ArrowUpward else Icons.Filled.ArrowDownward,
                                                 contentDescription = null,
-                                                tint = CharcoalV2,
+                                                tint = GraphiteTheme.colors.text,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -180,16 +179,16 @@ fun TransfersScreenV2(
                                             Text(
                                                 text = item.filename,
                                                 style = EnablitTypographyV2.labelMedium,
-                                                color = CharcoalV2,
+                                                color = GraphiteTheme.colors.text,
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
                                                 text = "${transferBytes(item.bytesTransferred)} / ${transferBytes(item.totalBytes)}",
-                                                style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
-                                                fontFamily = FontFamily.Monospace,
-                                                color = CharcoalMutedV2
+                                                style = EnablitTypographyV2.bodySmall,
+                                                fontFamily = PlexMonoV2,
+                                                color = GraphiteTheme.colors.text2
                                             )
                                         }
                                     }
@@ -198,7 +197,7 @@ fun TransfersScreenV2(
                                         Icon(
                                             imageVector = Icons.Filled.Close,
                                             contentDescription = "Cancel",
-                                            tint = FlameRedV2,
+                                            tint = GraphiteTheme.colors.error,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
@@ -211,14 +210,14 @@ fun TransfersScreenV2(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(10.dp)
-                                        .background(SurfaceContainerHighestV2)
-                                        .border(1.5.dp, CharcoalV2)
+                                        .background(GraphiteTheme.colors.surface3)
+                                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                                 ) {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxHeight()
                                             .fillMaxWidth(progress)
-                                            .background(EnablitYellowV2)
+                                            .background(if (item.isDownload) GraphiteTheme.colors.info else GraphiteTheme.colors.primary)
                                     )
                                 }
 
@@ -230,15 +229,15 @@ fun TransfersScreenV2(
                                 ) {
                                     Text(
                                         text = com.pratham.cloudstorage.transferProgressCaption(item.bytesTransferred, item.totalBytes),
-                                        style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
-                                        fontFamily = FontFamily.Monospace,
-                                        color = CharcoalMutedV2
+                                        style = EnablitTypographyV2.labelSmall,
+                                        fontFamily = PlexMonoV2,
+                                        color = GraphiteTheme.colors.text2
                                     )
                                     Text(
                                         text = item.status.label.uppercase(),
-                                        style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
-                                        fontFamily = FontFamily.Monospace,
-                                        color = CharcoalMutedV2,
+                                        style = EnablitTypographyV2.labelSmall,
+                                        fontFamily = PlexMonoV2,
+                                        color = GraphiteTheme.colors.text2,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -255,15 +254,14 @@ fun TransfersScreenV2(
                             // Holds completed, failed, cancelled and needs-review items (S12: no blanket "completed").
                             text = "FINISHED TRANSFERS",
                             style = EnablitTypographyV2.labelSmall,
-                            color = CharcoalMutedV2,
+                            color = GraphiteTheme.colors.text2,
                             letterSpacing = 1.sp
                         )
                     }
 
                     items(snapshot.history, key = { it.id }) { item ->
                         BrutalistCard(
-                            backgroundColor = SurfaceContainerLowV2,
-                            shadowOffset = 2.dp
+                            backgroundColor = GraphiteTheme.colors.surface2,
                         ) {
                             Row(
                                 modifier = Modifier
@@ -280,14 +278,14 @@ fun TransfersScreenV2(
                                     Box(
                                         modifier = Modifier
                                             .size(28.dp)
-                                            .background(if (item.status == TransferStatus.COMPLETED) FreshMintV2 else FlameRedV2)
-                                            .border(1.dp, CharcoalV2),
+                                            .clip(RoundedCornerShape(GraphiteRadius.Button))
+                                            .background(if (item.status == TransferStatus.COMPLETED) GraphiteTheme.colors.successBg else GraphiteTheme.colors.errorBg),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = if (item.status == TransferStatus.COMPLETED) Icons.Filled.Check else Icons.Filled.ErrorOutline,
                                             contentDescription = null,
-                                            tint = Color.White,
+                                            tint = if (item.status == TransferStatus.COMPLETED) GraphiteTheme.colors.success else GraphiteTheme.colors.error,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
@@ -296,23 +294,23 @@ fun TransfersScreenV2(
                                         Text(
                                             text = item.filename,
                                             style = EnablitTypographyV2.bodySmall,
-                                            color = CharcoalV2,
+                                            color = GraphiteTheme.colors.text,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = transferBytes(item.totalBytes),
-                                            style = EnablitTypographyV2.bodySmall.copy(fontSize = 11.sp),
-                                            color = CharcoalMutedV2
+                                            style = EnablitTypographyV2.bodySmall,
+                                            color = GraphiteTheme.colors.text2
                                         )
                                     }
                                 }
 
                                 BrutalistBadge(
                                     text = item.status.name,
-                                    backgroundColor = if (item.status == TransferStatus.COMPLETED) SurfaceContainerHighestV2 else FlameRedContainerV2,
-                                    textColor = if (item.status == TransferStatus.COMPLETED) CharcoalV2 else FlameRedV2
+                                    backgroundColor = if (item.status == TransferStatus.COMPLETED) GraphiteTheme.colors.surface3 else GraphiteTheme.colors.errorBg,
+                                    textColor = if (item.status == TransferStatus.COMPLETED) GraphiteTheme.colors.text else GraphiteTheme.colors.error
                                 )
                             }
                         }
@@ -328,17 +326,17 @@ fun TransfersScreenV2(
         val targetItem = snapshot.active.firstOrNull { it.id == targetId }
         AlertDialog(
             onDismissRequest = { cancelTargetId = null },
-            containerColor = SurfaceContainerLowestV2,
+            containerColor = GraphiteTheme.colors.surface,
             shape = androidx.compose.ui.graphics.RectangleShape,
-            modifier = Modifier.border(2.dp, CharcoalV2),
+            modifier = Modifier.border(GraphiteStroke.Hairline, GraphiteTheme.colors.border),
             title = {
-                Text("CANCEL TRANSFER?", style = EnablitTypographyV2.titleLarge, fontWeight = FontWeight.Bold, color = FlameRedV2)
+                Text("CANCEL TRANSFER?", style = EnablitTypographyV2.titleLarge, fontWeight = FontWeight.Bold, color = GraphiteTheme.colors.error)
             },
             text = {
                 Text(
                     text = "Are you sure you want to stop transferring '${targetItem?.filename ?: "this file"}'?",
                     style = EnablitTypographyV2.bodyMedium,
-                    color = CharcoalV2
+                    color = GraphiteTheme.colors.text
                 )
             },
             confirmButton = {
@@ -348,14 +346,13 @@ fun TransfersScreenV2(
                         onCancelTransfer(targetId)
                         cancelTargetId = null
                     },
-                    backgroundColor = FlameRedV2,
-                    textColor = Color.White,
-                    shadowColor = CharcoalV2
+                    backgroundColor = GraphiteTheme.colors.errorFill,
+                    textColor = GraphiteTheme.colors.onError,
                 )
             },
             dismissButton = {
                 TextButton(onClick = { cancelTargetId = null }) {
-                    Text("RESUME", style = EnablitTypographyV2.labelSmall, color = CharcoalV2)
+                    Text("RESUME", style = EnablitTypographyV2.labelSmall, color = GraphiteTheme.colors.text)
                 }
             }
         )

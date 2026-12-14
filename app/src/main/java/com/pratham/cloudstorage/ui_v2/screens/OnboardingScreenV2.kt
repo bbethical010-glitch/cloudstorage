@@ -64,7 +64,7 @@ fun OnboardingScreenV2(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(CanvasV2)
+            .background(GraphiteTheme.colors.bg)
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(scrollState)
@@ -80,14 +80,12 @@ fun OnboardingScreenV2(
             ) {
                 BrutalistBadge(
                     text = "WELCOME TO ENABLIT",
-                    backgroundColor = EnablitYellowV2,
-                    textColor = CharcoalV2
-                )
+)
 
                 Text(
                     text = "SKIP TUTORIAL",
                     style = EnablitTypographyV2.labelSmall,
-                    color = CharcoalMutedV2,
+                    color = GraphiteTheme.colors.text2,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .clickable(role = Role.Button) {
@@ -103,8 +101,8 @@ fun OnboardingScreenV2(
             SegmentedStepMeter(
                 stepCount = 3,
                 currentStep = currentStep,
-                activeColor = CharcoalV2,
-                inactiveColor = SurfaceContainerHighestV2
+                activeColor = GraphiteTheme.colors.text,
+                inactiveColor = GraphiteTheme.colors.surface3
             )
         }
 
@@ -112,15 +110,13 @@ fun OnboardingScreenV2(
 
         // ── Hero Visual Container: Phone transforming to Cloud Beacon ─────────
         BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 4.dp
+            backgroundColor = GraphiteTheme.colors.surface,
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(200.dp)
-                    .background(SurfaceBrightV2),
+                    .background(GraphiteTheme.colors.surface),
                 contentAlignment = Alignment.Center
             ) {
                 // Geometric corner accents
@@ -129,14 +125,14 @@ fun OnboardingScreenV2(
                         .size(12.dp)
                         .align(Alignment.TopStart)
                         .offset(x = 12.dp, y = 12.dp)
-                        .background(FlameRedV2)
+                        .background(GraphiteTheme.colors.primary)
                 )
                 Box(
                     modifier = Modifier
                         .size(12.dp)
                         .align(Alignment.TopEnd)
                         .offset(x = (-12).dp, y = 12.dp)
-                        .background(ElectricBlueV2)
+                        .background(GraphiteTheme.colors.info)
                 )
 
                 // Phone + Beacon Composition
@@ -149,8 +145,8 @@ fun OnboardingScreenV2(
                         modifier = Modifier
                             .width(110.dp)
                             .height(140.dp)
-                            .background(SurfaceContainerV2)
-                            .border(2.dp, CharcoalV2)
+                            .background(GraphiteTheme.colors.surface2)
+                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                             .padding(8.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -164,15 +160,15 @@ fun OnboardingScreenV2(
                                 modifier = Modifier
                                     .width(32.dp)
                                     .height(4.dp)
-                                    .background(CharcoalV2)
+                                    .background(GraphiteTheme.colors.surface2)
                             )
 
                             // Beacon Center Icon
                             Box(
                                 modifier = Modifier
                                     .size(46.dp)
-                                    .background(EnablitYellowV2)
-                                    .border(2.dp, CharcoalV2),
+                                    .clip(RoundedCornerShape(GraphiteRadius.Card))
+                                    .background(GraphiteTheme.colors.primarySubtle),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -182,7 +178,7 @@ fun OnboardingScreenV2(
                                         else -> Icons.Filled.VpnKey
                                     },
                                     contentDescription = null,
-                                    tint = CharcoalV2,
+                                    tint = GraphiteTheme.colors.primaryText,
                                     modifier = Modifier.size(26.dp)
                                 )
                             }
@@ -192,9 +188,9 @@ fun OnboardingScreenV2(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(modifier = Modifier.size(6.dp).background(FlameRedV2))
-                                Box(modifier = Modifier.size(10.dp, 6.dp).background(EnablitYellowV2))
-                                Box(modifier = Modifier.size(6.dp).background(ElectricBlueV2))
+                                Box(modifier = Modifier.size(6.dp).background(GraphiteTheme.colors.primary))
+                                Box(modifier = Modifier.size(10.dp, 6.dp).background(GraphiteTheme.colors.secondary))
+                                Box(modifier = Modifier.size(6.dp).background(GraphiteTheme.colors.info))
                             }
 
                             // Phone Home Bar
@@ -202,7 +198,7 @@ fun OnboardingScreenV2(
                                 modifier = Modifier
                                     .width(40.dp)
                                     .height(4.dp)
-                                    .background(CharcoalV2)
+                                    .background(GraphiteTheme.colors.surface2)
                             )
                         }
                     }
@@ -212,9 +208,9 @@ fun OnboardingScreenV2(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.offset(y = (-4).dp)
                     ) {
-                        Box(modifier = Modifier.size(24.dp, 8.dp).background(FlameRedV2).border(1.dp, CharcoalV2))
-                        Box(modifier = Modifier.size(48.dp, 10.dp).background(CharcoalV2))
-                        Box(modifier = Modifier.size(24.dp, 8.dp).background(EnablitYellowV2).border(1.dp, CharcoalV2))
+                        Box(modifier = Modifier.size(24.dp, 8.dp).background(GraphiteTheme.colors.primary))
+                        Box(modifier = Modifier.size(48.dp, 10.dp).background(GraphiteTheme.colors.surface2))
+                        Box(modifier = Modifier.size(24.dp, 8.dp).background(GraphiteTheme.colors.secondary))
                     }
                 }
             }
@@ -227,7 +223,7 @@ fun OnboardingScreenV2(
             Text(
                 text = "CONCEPT 0${currentStep + 1} // ${when (currentStep) { 0 -> "STORAGE"; 1 -> "SECURITY"; else -> "CONNECT" }}",
                 style = EnablitTypographyV2.labelSmall,
-                color = CharcoalMutedV2,
+                color = GraphiteTheme.colors.text2,
                 letterSpacing = 1.sp
             )
 
@@ -240,7 +236,7 @@ fun OnboardingScreenV2(
                     else -> "ACCESS FILES\nFROM ANYWHERE."
                 },
                 style = EnablitTypographyV2.displayLarge,
-                color = CharcoalV2,
+                color = GraphiteTheme.colors.text,
                 lineHeight = 36.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -251,8 +247,7 @@ fun OnboardingScreenV2(
             when (currentStep) {
                 0 -> {
                     BrutalistCard(
-                        backgroundColor = SurfaceContainerLowV2,
-                        shadowOffset = 3.dp,
+                        backgroundColor = GraphiteTheme.colors.surface2,
                         onClick = onSelectFolder
                     ) {
                         Row(
@@ -264,12 +259,12 @@ fun OnboardingScreenV2(
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
-                                    .background(CharcoalV2),
+                                    .background(GraphiteTheme.colors.surface2),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = "1",
-                                    color = Color.White,
+                                    color = GraphiteTheme.colors.text,
                                     style = EnablitTypographyV2.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -281,20 +276,20 @@ fun OnboardingScreenV2(
                                 Text(
                                     text = if (folderUri != null) "STORAGE SELECTED" else "SELECT STORAGE FOLDER",
                                     style = EnablitTypographyV2.titleMedium,
-                                    color = CharcoalV2,
+                                    color = GraphiteTheme.colors.text,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = if (folderUri != null) "Folder authorized and ready" else "Pick any phone folder or connected USB drive.",
                                     style = EnablitTypographyV2.bodySmall,
-                                    color = CharcoalMutedV2
+                                    color = GraphiteTheme.colors.text2
                                 )
                             }
 
                             Icon(
                                 imageVector = if (folderUri != null) Icons.Filled.CheckCircle else Icons.Filled.ArrowForward,
                                 contentDescription = null,
-                                tint = if (folderUri != null) FreshMintV2 else CharcoalV2
+                                tint = if (folderUri != null) GraphiteTheme.colors.success else GraphiteTheme.colors.text
                             )
                         }
                     }
@@ -302,8 +297,7 @@ fun OnboardingScreenV2(
 
                 1 -> {
                     BrutalistCard(
-                        backgroundColor = SurfaceContainerLowV2,
-                        shadowOffset = 3.dp
+                        backgroundColor = GraphiteTheme.colors.surface2,
                     ) {
                         Column(
                             modifier = Modifier
@@ -313,13 +307,13 @@ fun OnboardingScreenV2(
                             Text(
                                 text = "SET OWNER ACCOUNT",
                                 style = EnablitTypographyV2.titleMedium,
-                                color = CharcoalV2,
+                                color = GraphiteTheme.colors.text,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = "Choose a username and password for full management access.",
                                 style = EnablitTypographyV2.bodySmall,
-                                color = CharcoalMutedV2
+                                color = GraphiteTheme.colors.text2
                             )
 
                             Spacer(modifier = Modifier.height(12.dp))
@@ -334,10 +328,10 @@ fun OnboardingScreenV2(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = CharcoalV2,
-                                    unfocusedBorderColor = OutlineVariantV2,
-                                    focusedContainerColor = SurfaceContainerLowestV2,
-                                    unfocusedContainerColor = SurfaceContainerLowestV2
+                                    focusedBorderColor = GraphiteTheme.colors.primary,
+                                    unfocusedBorderColor = GraphiteTheme.colors.controlBorder,
+                                    focusedContainerColor = GraphiteTheme.colors.surface,
+                                    unfocusedContainerColor = GraphiteTheme.colors.surface
                                 )
                             )
 
@@ -362,10 +356,10 @@ fun OnboardingScreenV2(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = CharcoalV2,
-                                    unfocusedBorderColor = OutlineVariantV2,
-                                    focusedContainerColor = SurfaceContainerLowestV2,
-                                    unfocusedContainerColor = SurfaceContainerLowestV2
+                                    focusedBorderColor = GraphiteTheme.colors.primary,
+                                    unfocusedBorderColor = GraphiteTheme.colors.controlBorder,
+                                    focusedContainerColor = GraphiteTheme.colors.surface,
+                                    unfocusedContainerColor = GraphiteTheme.colors.surface
                                 )
                             )
 
@@ -382,10 +376,10 @@ fun OnboardingScreenV2(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = CharcoalV2,
-                                    unfocusedBorderColor = OutlineVariantV2,
-                                    focusedContainerColor = SurfaceContainerLowestV2,
-                                    unfocusedContainerColor = SurfaceContainerLowestV2
+                                    focusedBorderColor = GraphiteTheme.colors.primary,
+                                    unfocusedBorderColor = GraphiteTheme.colors.controlBorder,
+                                    focusedContainerColor = GraphiteTheme.colors.surface,
+                                    unfocusedContainerColor = GraphiteTheme.colors.surface
                                 )
                             )
 
@@ -393,7 +387,7 @@ fun OnboardingScreenV2(
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     text = errorMessage!!,
-                                    color = AlertRedV2,
+                                    color = GraphiteTheme.colors.error,
                                     style = EnablitTypographyV2.bodySmall,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -404,8 +398,7 @@ fun OnboardingScreenV2(
 
                 else -> {
                     BrutalistCard(
-                        backgroundColor = SurfaceContainerLowV2,
-                        shadowOffset = 3.dp
+                        backgroundColor = GraphiteTheme.colors.surface2,
                     ) {
                         Row(
                             modifier = Modifier
@@ -416,12 +409,12 @@ fun OnboardingScreenV2(
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
-                                    .background(CharcoalV2),
+                                    .background(GraphiteTheme.colors.surface2),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = "3",
-                                    color = Color.White,
+                                    color = GraphiteTheme.colors.text,
                                     style = EnablitTypographyV2.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -433,13 +426,13 @@ fun OnboardingScreenV2(
                                 Text(
                                     text = "READY TO LAUNCH",
                                     style = EnablitTypographyV2.titleMedium,
-                                    color = CharcoalV2,
+                                    color = GraphiteTheme.colors.text,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = "Connect from any browser using your 6-digit code or QR pairing.",
                                     style = EnablitTypographyV2.bodySmall,
-                                    color = CharcoalMutedV2
+                                    color = GraphiteTheme.colors.text2
                                 )
                             }
                         }
@@ -458,8 +451,8 @@ fun OnboardingScreenV2(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .background(if (idx == currentStep) CharcoalV2 else SurfaceContainerV2)
-                            .border(1.dp, CharcoalV2)
+                            .background(if (idx == currentStep) GraphiteTheme.colors.primarySubtle else GraphiteTheme.colors.surface2)
+                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                             .selectable(selected = idx == currentStep, role = Role.Tab) { currentStep = idx }
                             .padding(vertical = 6.dp),
                         contentAlignment = Alignment.Center
@@ -467,7 +460,7 @@ fun OnboardingScreenV2(
                         Text(
                             text = label,
                             style = EnablitTypographyV2.labelSmall,
-                            color = if (idx == currentStep) Color.White else CharcoalV2,
+                            color = if (idx == currentStep) GraphiteTheme.colors.primaryText else GraphiteTheme.colors.text2,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -480,6 +473,8 @@ fun OnboardingScreenV2(
         // ── Bottom CTA Actions ──────────────────────────────────────────────
         Column(modifier = Modifier.fillMaxWidth()) {
             BrutalistButton(
+                backgroundColor = GraphiteTheme.colors.primary,
+                textColor = GraphiteTheme.colors.onPrimary,
                 text = when (currentStep) {
                     0 -> if (folderUri != null) "NEXT: SECURITY" else "SELECT FOLDER"
                     1 -> "SAVE & PROCEED"
@@ -513,7 +508,6 @@ fun OnboardingScreenV2(
                         }
                     }
                 },
-                shadowColor = if (currentStep == 2) FlameRedV2 else EnablitYellowV2,
                 icon = Icons.Filled.ArrowForward
             )
 
@@ -526,12 +520,12 @@ fun OnboardingScreenV2(
                 Text(
                     text = "ZERO SETUP • PEER-TO-PEER",
                     style = EnablitTypographyV2.labelSmall,
-                    color = CharcoalMutedV2
+                    color = GraphiteTheme.colors.text2
                 )
                 Text(
                     text = "STEP ${currentStep + 1} OF 3",
                     style = EnablitTypographyV2.labelSmall,
-                    color = CharcoalV2,
+                    color = GraphiteTheme.colors.text,
                     fontWeight = FontWeight.Bold
                 )
             }

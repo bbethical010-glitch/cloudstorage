@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enablit — redesign mockups v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Outfit:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+  :root {
+    /* Enablit "Evergreen" palette: one family of greens and teals, low contrast between hues */
+    --night: #0B1F1C;      /* app background, dark */
+    --forest: #10302B;     /* raised surface, dark */
+    --pine: #174039;       /* card, dark */
+    --moss: #21564C;       /* borders and pressed, dark */
+    --teal: #2F8573;       /* primary accent */
+    --sea: #4FA894;        /* accent on dark */
+    --mint: #9ED9C6;       /* highlight, "on" glow */
+    --mist: #D7EDE6;       /* soft tint, light mode */
+    --canvas: #F3F8F6;     /* page, light mode */
+    --paper: #FFFFFF;
+    --ink: #0E2521;        /* text, light mode */
+    --ink-2: #4C6862;      /* secondary text, light mode */
+    --snow: #EAF4F1;       /* text, dark mode */
+    --snow-2: #9FBDB5;     /* secondary text, dark mode */
+    --warm: #E9C98B;       /* the only non-green: used sparingly for "needs attention" */
+    --font: "Plus Jakarta Sans", system-ui, sans-serif;
+    --brand: "Outfit", "Plus Jakarta Sans", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font); background: #E7EFEC; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1320px; margin: 0 auto; padding: 48px 32px 80px; }
+  h1 { font-family: var(--brand); font-weight: 600; font-size: 34px; letter-spacing: -0.02em; margin: 0 0 6px; }
+  .lede { color: var(--ink-2); margin: 0 0 40px; max-width: 760px; line-height: 1.6; }
+  h2.section { font-family: var(--brand); font-weight: 600; font-size: 22px; margin: 56px 0 6px; letter-spacing: -0.01em; }
+  p.section-note { color: var(--ink-2); margin: 0 0 22px; line-height: 1.55; max-width: 760px; }
+
+  /* Palette */
+  .palette { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 12px; }
+  .chip { border-radius: 18px; overflow: hidden; background: var(--paper); box-shadow: 0 1px 0 rgba(14,37,33,.06); }
+  .chip .c { height: 74px; }
+  .chip .l { padding: 10px 12px 12px; font-size: 12.5px; line-height: 1.4; }
+  .chip .l b { display: block; font-weight: 600; font-size: 13px; }
+  .chip .l span { color: var(--ink-2); }
+
+  /* Logos */
+  .logos { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+  .logo-card { background: var(--paper); border-radius: 24px; overflow: hidden; }
+  .logo-stage { display: flex; align-items: center; justify-content: center; gap: 14px; height: 170px; }
+  .logo-stage.dark { background: var(--night); }
+  .logo-stage.light { background: var(--canvas); }
+  .wordmark { font-family: var(--brand); font-weight: 600; font-size: 38px; letter-spacing: -0.03em; }
+  .logo-meta { padding: 16px 20px 20px; display: flex; gap: 16px; align-items: center; }
+  .logo-meta .t { font-weight: 600; margin-bottom: 4px; }
+  .logo-meta .d { color: var(--ink-2); font-size: 13.5px; line-height: 1.5; }
+  .icons { display: flex; gap: 10px; flex-shrink: 0; }
+
+  /* Phones */
+  .phones { display: flex; gap: 28px; flex-wrap: wrap; }
+  .phone-wrap { display: flex; flex-direction: column; gap: 12px; }
+  .phone-label { font-size: 13px; color: var(--ink-2); padding-left: 6px; }
+  .phone-label b { color: var(--ink); font-weight: 600; }
+  .phone { width: 340px; height: 720px; border-radius: 46px; background: var(--night); color: var(--snow); position: relative; overflow: hidden;
+           box-shadow: 0 0 0 10px #0A1715, 0 30px 60px -20px rgba(8,30,26,.45); display: flex; flex-direction: column; }
+  .status-bar { height: 40px; padding: 14px 26px 0; display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; color: var(--snow); flex-shrink: 0; }
+  .status-bar i { font-size: 15px; margin-left: 4px; }
+  .screen { flex: 1; padding: 10px 20px 0; display: flex; flex-direction: column; overflow: hidden; }
+  .nav { height: 76px; flex-shrink: 0; display: flex; justify-content: space-around; align-items: flex-start; padding-top: 10px; background: var(--forest); border-top: 1px solid rgba(159,189,181,.08); }
+  .nav a { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--snow-2); text-decoration: none; font-weight: 500; }
+  .nav a i { font-size: 22px; }
+  .nav a.on { color: var(--snow); }
+  .nav a.on i { background: var(--moss); padding: 4px 18px; border-radius: 16px; color: var(--mint); }
+
+  .eyebrow { font-size: 13px; color: var(--snow-2); margin: 6px 0 2px; }
+  .title { font-family: var(--brand); font-size: 27px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 16px; line-height: 1.15; }
+  .card { background: var(--forest); border-radius: 24px; padding: 18px; }
+  .muted { color: var(--snow-2); }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 52px; border-radius: 26px; font-weight: 600; font-size: 15.5px; border: 0; font-family: var(--font); width: 100%; }
+  .btn.primary { background: var(--mint); color: #0B2622; }
+  .btn.soft { background: var(--pine); color: var(--snow); }
+  .btn.ghost { background: transparent; color: var(--snow-2); }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; padding: 6px 11px; border-radius: 999px; }
+  .pill.on { background: rgba(158,217,198,.14); color: var(--mint); }
+  .pill.wait { background: rgba(233,201,139,.14); color: var(--warm); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+  /* Home hero */
+  .hero { position: relative; border-radius: 30px; padding: 22px 20px 20px; background: var(--forest); overflow: hidden; }
+  .hero::before { content: ""; position: absolute; width: 300px; height: 300px; right: -120px; top: -150px; border-radius: 50%; background: radial-gradient(circle, rgba(79,168,148,.35), rgba(79,168,148,0) 68%); }
+  .power { flex-shrink: 0; width: 88px; height: 88px; border-radius: 50%; background: var(--mint); color: #0B2622; display: flex; align-items: center; justify-content: center; font-size: 38px;
+           box-shadow: 0 0 0 10px rgba(158,217,198,.12), 0 0 0 22px rgba(158,217,198,.06); }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .between { justify-content: space-between; }
+  .list-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; }
+  .list-row + .list-row { border-top: 1px solid rgba(159,189,181,.08); }
+  .ic { width: 42px; height: 42px; border-radius: 14px; background: var(--pine); display: flex; align-items: center; justify-content: center; font-size: 20px; color: var(--mint); flex-shrink: 0; }
+  .row-t { font-size: 14.5px; font-weight: 600; }
+  .row-s { font-size: 12.5px; color: var(--snow-2); margin-top: 2px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--pine); overflow: hidden; }
+  .bar > span { display: block; height: 100%; border-radius: 4px; background: var(--sea); }
+  .search { height: 46px; border-radius: 23px; background: var(--forest); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--snow-2); font-size: 14.5px; margin-bottom: 14px; }
+  .chips { display: flex; gap: 8px; margin-bottom: 14px; }
+  .chips span { font-size: 13px; padding: 8px 14px; border-radius: 999px; background: var(--forest); color: var(--snow-2); font-weight: 500; }
+  .chips span.on { background: var(--moss); color: var(--snow); }
+  .fab { position: absolute; right: 22px; bottom: 96px; height: 56px; padding: 0 20px; border-radius: 20px; background: var(--mint); color: #0B2622; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; box-shadow: 0 12px 24px -10px rgba(0,0,0,.5); }
+
+  /* Sheet */
+  .scrim { position: absolute; inset: 0; background: rgba(4,14,12,.62); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--forest); border-radius: 30px 30px 0 0; padding: 12px 22px 26px; }
+  .grabber { width: 40px; height: 5px; border-radius: 3px; background: var(--moss); margin: 0 auto 16px; }
+  .option { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 18px; background: var(--pine); margin-bottom: 10px; }
+  .option.sel { box-shadow: inset 0 0 0 2px var(--sea); }
+  .radio { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--snow-2); margin-left: auto; flex-shrink: 0; }
+  .radio.on { border: 6px solid var(--mint); }
+  .seg { display: flex; background: var(--pine); border-radius: 16px; padding: 4px; gap: 4px; }
+  .seg span { flex: 1; text-align: center; padding: 9px 0; border-radius: 12px; font-size: 13px; color: var(--snow-2); font-weight: 500; }
+  .seg span.on { background: var(--moss); color: var(--snow); }
+
+  /* Welcome */
+  .welcome { flex: 1; display: flex; flex-direction: column; padding: 0 26px 30px; position: relative; overflow: hidden; }
+  .welcome .glow { position: absolute; width: 420px; height: 420px; left: 50%; top: 40px; transform: translateX(-50%); border-radius: 50%;
+                   background: radial-gradient(circle, rgba(79,168,148,.32), rgba(79,168,148,0) 65%); }
+  .steps { display: flex; gap: 6px; justify-content: center; margin: 18px 0 20px; }
+  .steps span { width: 7px; height: 7px; border-radius: 4px; background: var(--moss); }
+  .steps span.on { width: 22px; background: var(--mint); }
+
+  /* Desktop */
+  .desktop { border-radius: 22px; overflow: hidden; background: var(--canvas); box-shadow: 0 30px 60px -24px rgba(8,30,26,.35); display: grid; grid-template-columns: 240px 1fr; min-height: 620px; border: 1px solid #D5E3DE; }
+  .side { background: var(--paper); border-right: 1px solid #E1ECE8; padding: 22px 16px; display: flex; flex-direction: column; gap: 4px; }
+  .side a { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 14px; color: var(--ink-2); text-decoration: none; font-size: 14.5px; font-weight: 500; }
+  .side a i { font-size: 20px; }
+  .side a.on { background: var(--mist); color: var(--ink); }
+  .main { padding: 26px 32px; }
+  .topbar { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+  .dsearch { flex: 1; height: 46px; border-radius: 23px; background: var(--paper); border: 1px solid #DCE8E4; display: flex; align-items: center; gap: 10px; padding: 0 18px; color: var(--ink-2); font-size: 14.5px; }
+  .dbtn { height: 46px; padding: 0 20px; border-radius: 23px; background: var(--teal); color: #fff; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14.5px; }
+  .dbtn.soft { background: var(--mist); color: var(--ink); }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 26px; }
+  .tile { background: var(--paper); border-radius: 20px; padding: 16px; border: 1px solid #E1ECE8; }
+  .tile .ic { background: var(--mist); color: var(--teal); }
+  .table { background: var(--paper); border-radius: 20px; border: 1px solid #E1ECE8; overflow: hidden; }
+  .tr { display: grid; grid-template-columns: 1fr 140px 120px 40px; align-items: center; padding: 12px 18px; font-size: 14px; }
+  .tr + .tr { border-top: 1px solid #EDF4F1; }
+  .tr.h { font-size: 12.5px; color: var(--ink-2); font-weight: 500; background: #FAFCFB; }
+  .tr .name { display: flex; align-items: center; gap: 12px; font-weight: 500; }
+  .tr .ic { width: 36px; height: 36px; border-radius: 12px; font-size: 18px; background: var(--mist); color: var(--teal); }
+  .lpill { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: var(--mist); color: #1F6B5C; }
+  .copy-note { margin-top: 56px; padding: 22px 24px; background: var(--paper); border-radius: 22px; line-height: 1.6; font-size: 14.5px; }
+  .copy-note table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+  .copy-note td { padding: 8px 10px; border-top: 1px solid #EDF4F1; vertical-align: top; }
+  .copy-note td:first-child { color: var(--ink-2); text-decoration: line-through; width: 45%; }
+  @media (max-width: 900px) { .desktop { grid-template-columns: 1fr; } .side { display: none; } .grid { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <h1>Enablit redesign: mockups v1</h1>
+  <p class="lede">The look: one family of deep greens and teals, soft rounded shapes and plain words. The phone app is dark green; the web console uses the same colours in a light version. These screens are mockups only and contain no real data.</p>
+
+  <!-- ───────────────── Palette ───────────────── -->
+  <h2 class="section">Palette: "Evergreen"</h2>
+  <p class="section-note">Hues stay close together, so nothing shouts. Mint marks what is on or tappable. One soft sand tone is kept for the rare "needs attention" moment.</p>
+  <div class="palette">
+    <div class="chip"><div class="c" style="background:#0B1F1C"></div><div class="l"><b>Night</b><span>#0B1F1C · background</span></div></div>
+    <div class="chip"><div class="c" style="background:#10302B"></div><div class="l"><b>Forest</b><span>#10302B · surfaces</span></div></div>
+    <div class="chip"><div class="c" style="background:#174039"></div><div class="l"><b>Pine</b><span>#174039 · cards</span></div></div>
+    <div class="chip"><div class="c" style="background:#21564C"></div><div class="l"><b>Moss</b><span>#21564C · selected</span></div></div>
+    <div class="chip"><div class="c" style="background:#2F8573"></div><div class="l"><b>Teal</b><span>#2F8573 · buttons (light)</span></div></div>
+    <div class="chip"><div class="c" style="background:#4FA894"></div><div class="l"><b>Sea</b><span>#4FA894 · progress</span></div></div>
+    <div class="chip"><div class="c" style="background:#9ED9C6"></div><div class="l"><b>Mint</b><span>#9ED9C6 · on, buttons (dark)</span></div></div>
+    <div class="chip"><div class="c" style="background:#D7EDE6"></div><div class="l"><b>Mist</b><span>#D7EDE6 · tints</span></div></div>
+    <div class="chip"><div class="c" style="background:#F3F8F6"></div><div class="l"><b>Canvas</b><span>#F3F8F6 · light page</span></div></div>
+    <div class="chip"><div class="c" style="background:#E9C98B"></div><div class="l"><b>Sand</b><span>#E9C98B · attention only</span></div></div>
+  </div>
+
+  <!-- ───────────────── Logos ───────────────── -->
+  <h2 class="section">Logo concepts</h2>
+  <p class="section-note">Each idea is about being welcomed in. Each is shown on dark and light, with its app icon.</p>
+  <div class="logos">
+
+    <!-- A: Doorway -->
+    <div class="logo-card">
+      <div class="logo-stage dark">
+        <svg width="58" height="58" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M14 56 V30 a18 18 0 0 1 36 0 V56 Z" fill="#21564C"/>
+          <path d="M22 56 V31 a10 10 0 0 1 20 0 V56 Z" fill="#9ED9C6"/>
+          <circle cx="37" cy="42" r="2.6" fill="#10302B"/>
+        </svg>
+        <span class="wordmark" style="color:#EAF4F1">enablit</span>
+      </div>
+      <div class="logo-stage light">
+        <svg width="46" height="46" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M14 56 V30 a18 18 0 0 1 36 0 V56 Z" fill="#2F8573"/>
+          <path d="M22 56 V31 a10 10 0 0 1 20 0 V56 Z" fill="#D7EDE6"/>
+          <circle cx="37" cy="42" r="2.6" fill="#2F8573"/>
+        </svg>
+        <span class="wordmark" style="color:#0E2521;font-size:32px">enablit</span>
+      </div>
+      <div class="logo-meta">
+        <div class="icons">
+          <svg width="52" height="52" viewBox="0 0 64 64" aria-label="App icon A"><rect width="64" height="64" rx="16" fill="#10302B"/><path d="M18 52 V30 a14 14 0 0 1 28 0 V52 Z" fill="#21564C"/><path d="M24 52 V31 a8 8 0 0 1 16 0 V52 Z" fill="#9ED9C6"/></svg>
+        </div>
+        <div><div class="t">A · Open door</div><div class="d">A doorway with the light on: "come in, this is yours." Still reads at small sizes.</div></div>
+      </div>
+    </div>
+
+    <!-- B: Leaf cloud -->
+    <div class="logo-card">
+      <div class="logo-stage dark">
+        <svg width="62" height="54" viewBox="0 0 70 60" aria-hidden="true">
+          <path d="M18 50 a13 13 0 0 1 -1 -26 a18 18 0 0 1 34 -4 a14 14 0 0 1 2 30 Z" fill="#2F8573"/>
+          <path d="M26 44 C26 34 33 27 44 26 C44 37 37 44 26 44 Z" fill="#9ED9C6"/>
+          <path d="M26 44 L37 33" stroke="#2F8573" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+        <span class="wordmark" style="color:#EAF4F1">enablit</span>
+      </div>
+      <div class="logo-stage light">
+        <svg width="50" height="44" viewBox="0 0 70 60" aria-hidden="true">
+          <path d="M18 50 a13 13 0 0 1 -1 -26 a18 18 0 0 1 34 -4 a14 14 0 0 1 2 30 Z" fill="#2F8573"/>
+          <path d="M26 44 C26 34 33 27 44 26 C44 37 37 44 26 44 Z" fill="#D7EDE6"/>
+          <path d="M26 44 L37 33" stroke="#2F8573" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+        <span class="wordmark" style="color:#0E2521;font-size:32px">enablit</span>
+      </div>
+      <div class="logo-meta">
+        <div class="icons">
+          <svg width="52" height="52" viewBox="0 0 64 64" aria-label="App icon B"><rect width="64" height="64" rx="16" fill="#2F8573"/><path d="M19 46 a10 10 0 0 1 -1 -20 a14 14 0 0 1 27 -3 a11 11 0 0 1 2 23 Z" fill="#EAF4F1"/><path d="M26 41 C26 33 31 28 40 27 C40 35 35 41 26 41 Z" fill="#2F8573"/></svg>
+        </div>
+        <div><div class="t">B · Leaf cloud</div><div class="d">A cloud holding a leaf: something private that you grow yourself. Gentle and organic.</div></div>
+      </div>
+    </div>
+
+    <!-- C: Soft e with light -->
+    <div class="logo-card">
+      <div class="logo-stage dark">
+        <svg width="58" height="58" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r="26" fill="#174039"/>
+          <path d="M19 33 H45 A13 13 0 1 0 40.5 42.5" fill="none" stroke="#9ED9C6" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="46" cy="17" r="4" fill="#4FA894"/>
+        </svg>
+        <span class="wordmark" style="color:#EAF4F1">enablit</span>
+      </div>
+      <div class="logo-stage light">
+        <svg width="46" height="46" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r="26" fill="#D7EDE6"/>
+          <path d="M19 33 H45 A13 13 0 1 0 40.5 42.5" fill="none" stroke="#2F8573" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="46" cy="17" r="4" fill="#4FA894"/>
+        </svg>
+        <span class="wordmark" style="color:#0E2521;font-size:32px">enablit</span>
+      </div>
+      <div class="logo-meta">
+        <div class="icons">
+          <svg width="52" height="52" viewBox="0 0 64 64" aria-label="App icon C"><rect width="64" height="64" rx="16" fill="#174039"/><path d="M18 33 H46 A14 14 0 1 0 41.2 43.2" fill="none" stroke="#9ED9C6" stroke-width="6.5" stroke-linecap="round"/><circle cx="47" cy="16" r="4.5" fill="#4FA894"/></svg>
+        </div>
+        <div><div class="t">C · The lit "e"</div><div class="d">A soft lowercase "e" with a small light beside it, for <em>enable</em> + <em>lit</em>. The simplest and calmest of the four.</div></div>
+      </div>
+    </div>
+
+    <!-- D: Nest -->
+    <div class="logo-card">
+      <div class="logo-stage dark">
+        <svg width="60" height="56" viewBox="0 0 66 60" aria-hidden="true">
+          <path d="M8 30 a25 25 0 0 0 50 0 Z" fill="#2F8573"/>
+          <path d="M16 30 a17 17 0 0 0 34 0 Z" fill="#21564C"/>
+          <circle cx="33" cy="22" r="9" fill="#9ED9C6"/>
+        </svg>
+        <span class="wordmark" style="color:#EAF4F1">enablit</span>
+      </div>
+      <div class="logo-stage light">
+        <svg width="48" height="44" viewBox="0 0 66 60" aria-hidden="true">
+          <path d="M8 30 a25 25 0 0 0 50 0 Z" fill="#2F8573"/>
+          <path d="M16 30 a17 17 0 0 0 34 0 Z" fill="#4FA894"/>
+          <circle cx="33" cy="22" r="9" fill="#9ED9C6"/>
+        </svg>
+        <span class="wordmark" style="color:#0E2521;font-size:32px">enablit</span>
+      </div>
+      <div class="logo-meta">
+        <div class="icons">
+          <svg width="52" height="52" viewBox="0 0 64 64" aria-label="App icon D"><rect width="64" height="64" rx="16" fill="#10302B"/><path d="M12 33 a20 20 0 0 0 40 0 Z" fill="#2F8573"/><path d="M19 33 a13 13 0 0 0 26 0 Z" fill="#21564C"/><circle cx="32" cy="26" r="7.5" fill="#9ED9C6"/></svg>
+        </div>
+        <div><div class="t">D · Rising light</div><div class="d">A light rising out of a bowl, like a sunrise held in your hands. Your files kept safe at home.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───────────────── Phone screens ───────────────── -->
+  <h2 class="section">Android app</h2>
+  <p class="section-note">Five key screens. Status words say what is happening, not how it works ("Your cloud is on", not "Node ONLINE · relay tunnel connected").</p>
+
+  <div class="phones">
+
+    <!-- 1. Welcome -->
+    <div class="phone-wrap">
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span><i class="ti ti-wifi"></i><i class="ti ti-battery-3"></i></span></div>
+        <div class="welcome">
+          <div class="glow"></div>
+          <div style="flex:1;display:flex;align-items:center;justify-content:center;position:relative">
+            <svg width="132" height="132" viewBox="0 0 64 64" aria-hidden="true">
+              <path d="M14 56 V30 a18 18 0 0 1 36 0 V56 Z" fill="#21564C"/>
+              <path d="M22 56 V31 a10 10 0 0 1 20 0 V56 Z" fill="#9ED9C6"/>
+              <circle cx="37" cy="42" r="2.6" fill="#10302B"/>
+            </svg>
+          </div>
+          <div style="position:relative">
+            <div class="title" style="font-size:30px;text-align:center;margin-bottom:10px">Your files, at home<br>on your phone</div>
+            <p class="muted" style="text-align:center;margin:0;line-height:1.55;font-size:15px">Enablit turns this phone into your own private cloud. Open your files from any browser, and share them with people you choose.</p>
+            <div class="steps"><span class="on"></span><span></span><span></span></div>
+            <button class="btn primary">Get started</button>
+            <button class="btn ghost" style="margin-top:4px">How it works</button>
+          </div>
+        </div>
+      </div>
+      <div class="phone-label"><b>Welcome.</b> One idea per screen; takes about a minute.</div>
+    </div>
+
+    <!-- 2. Home -->
+    <div class="phone-wrap">
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span><i class="ti ti-wifi"></i><i class="ti ti-battery-3"></i></span></div>
+        <div class="screen">
+          <div class="row between" style="margin-bottom:12px">
+            <div><div class="eyebrow">Good evening, Pratham</div></div>
+            <div class="ic" style="width:38px;height:38px;border-radius:50%;font-size:18px"><i class="ti ti-settings"></i></div>
+          </div>
+          <div class="hero">
+            <div class="row between" style="position:relative">
+              <div>
+                <span class="pill on"><span class="dot"></span>On</span>
+                <div class="title" style="margin:12px 0 4px;font-size:25px">Your cloud is on</div>
+                <div class="muted" style="font-size:13.5px">Running for 3 days · 2 people connected</div>
+              </div>
+              <div class="power"><i class="ti ti-power"></i></div>
+            </div>
+            <div class="card" style="background:var(--pine);margin-top:18px;padding:14px;position:relative">
+              <div class="row between">
+                <div>
+                  <div class="row-s" style="margin:0 0 2px">Open from any browser</div>
+                  <div class="row-t" style="font-size:14px">your-link.enablit/7KQ-29F</div>
+                </div>
+                <div class="ic" style="width:38px;height:38px;background:var(--moss)"><i class="ti ti-copy"></i></div>
+              </div>
+            </div>
+          </div>
+          <div class="card" style="margin-top:12px">
+            <div class="row between" style="margin-bottom:10px">
+              <div class="row-t">Storage</div>
+              <div class="row-s" style="margin:0">128 GB free of 256 GB</div>
+            </div>
+            <div class="bar"><span style="width:50%"></span></div>
+          </div>
+          <div class="row between" style="margin:18px 2px 4px">
+            <div class="row-t">Recent</div><div class="row-s" style="margin:0;color:var(--mint)">See all</div>
+          </div>
+          <div>
+            <div class="list-row"><div class="ic"><i class="ti ti-photo"></i></div><div style="flex:1"><div class="row-t">Trip photos</div><div class="row-s">Added from laptop · 2 min ago</div></div></div>
+            <div class="list-row"><div class="ic"><i class="ti ti-file-text"></i></div><div style="flex:1"><div class="row-t">Rent agreement.pdf</div><div class="row-s">Shared with Asha · 1 h ago</div></div></div>
+          </div>
+        </div>
+        <nav class="nav"><a class="on"><i class="ti ti-home"></i>Home</a><a><i class="ti ti-folder"></i>Files</a><a><i class="ti ti-arrows-up-down"></i>Activity</a><a><i class="ti ti-users"></i>People</a></nav>
+      </div>
+      <div class="phone-label"><b>Home.</b> One big, friendly status, and the link people use.</div>
+    </div>
+
+    <!-- 3. Files -->
+    <div class="phone-wrap">
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span><i class="ti ti-wifi"></i><i class="ti ti-battery-3"></i></span></div>
+        <div class="screen" style="position:relative">
+          <div class="title" style="margin-top:8px">Files</div>
+          <div class="search"><i class="ti ti-search"></i>Search your files</div>
+          <div class="chips"><span class="on">All</span><span>Photos</span><span>Documents</span><span>Shared</span></div>
+          <div>
+            <div class="list-row"><div class="ic"><i class="ti ti-folder"></i></div><div style="flex:1"><div class="row-t">Photos</div><div class="row-s">1,284 items</div></div><i class="ti ti-dots-vertical muted"></i></div>
+            <div class="list-row"><div class="ic"><i class="ti ti-folder"></i></div><div style="flex:1"><div class="row-t">Documents</div><div class="row-s">86 items</div></div><i class="ti ti-dots-vertical muted"></i></div>
+            <div class="list-row"><div class="ic"><i class="ti ti-folder-share"></i></div><div style="flex:1"><div class="row-t">Shared with family</div><div class="row-s">3 people can see this</div></div><i class="ti ti-dots-vertical muted"></i></div>
+            <div class="list-row"><div class="ic"><i class="ti ti-music"></i></div><div style="flex:1"><div class="row-t">Evening mix.mp3</div><div class="row-s">8.4 MB · yesterday</div></div><i class="ti ti-dots-vertical muted"></i></div>
+            <div class="list-row"><div class="ic"><i class="ti ti-file-text"></i></div><div style="flex:1"><div class="row-t">Rent agreement.pdf</div><div class="row-s">1.2 MB · Mon</div></div><i class="ti ti-dots-vertical muted"></i></div>
+            <div class="list-row"><div class="ic"><i class="ti ti-video"></i></div><div style="flex:1"><div class="row-t">Birthday.mp4</div><div class="row-s">412 MB · 2 Dec</div></div><i class="ti ti-dots-vertical muted"></i></div>
+          </div>
+        </div>
+        <div class="fab" style="bottom:96px"><i class="ti ti-plus"></i>Add</div>
+        <nav class="nav"><a><i class="ti ti-home"></i>Home</a><a class="on"><i class="ti ti-folder"></i>Files</a><a><i class="ti ti-arrows-up-down"></i>Activity</a><a><i class="ti ti-users"></i>People</a></nav>
+      </div>
+      <div class="phone-label"><b>Files.</b> Calm rows, quick filters, one "Add" button.</div>
+    </div>
+
+    <!-- 4. Activity -->
+    <div class="phone-wrap">
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span><i class="ti ti-wifi"></i><i class="ti ti-battery-3"></i></span></div>
+        <div class="screen">
+          <div class="title" style="margin-top:8px">Activity</div>
+          <div class="card" style="margin-bottom:12px">
+            <div class="row" style="margin-bottom:12px">
+              <div class="ic"><i class="ti ti-arrow-down"></i></div>
+              <div style="flex:1"><div class="row-t">Birthday.mp4</div><div class="row-s">Arriving from laptop · 2 min left</div></div>
+              <div class="row-t" style="color:var(--mint)">62%</div>
+            </div>
+            <div class="bar"><span style="width:62%"></span></div>
+            <div class="row" style="gap:8px;margin-top:12px">
+              <button class="btn soft" style="height:40px;font-size:13.5px">Pause</button>
+              <button class="btn ghost" style="height:40px;font-size:13.5px">Cancel</button>
+            </div>
+          </div>
+          <div class="card" style="margin-bottom:16px;background:rgba(233,201,139,.08)">
+            <div class="row">
+              <div class="ic" style="background:rgba(233,201,139,.14);color:var(--warm)"><i class="ti ti-wifi-off"></i></div>
+              <div style="flex:1"><div class="row-t">Waiting for Wi-Fi</div><div class="row-s">2 files will continue when you're back online</div></div>
+            </div>
+          </div>
+          <div class="row-t" style="margin:0 2px 4px">Earlier today</div>
+          <div class="list-row"><div class="ic"><i class="ti ti-check"></i></div><div style="flex:1"><div class="row-t">Trip photos</div><div class="row-s">48 photos saved to Photos</div></div></div>
+          <div class="list-row"><div class="ic"><i class="ti ti-link"></i></div><div style="flex:1"><div class="row-t">Rent agreement.pdf</div><div class="row-s">Asha opened your link</div></div></div>
+          <div class="list-row"><div class="ic"><i class="ti ti-arrow-up"></i></div><div style="flex:1"><div class="row-t">Evening mix.mp3</div><div class="row-s">Sent to laptop</div></div></div>
+        </div>
+        <nav class="nav"><a><i class="ti ti-home"></i>Home</a><a><i class="ti ti-folder"></i>Files</a><a class="on"><i class="ti ti-arrows-up-down"></i>Activity</a><a><i class="ti ti-users"></i>People</a></nav>
+      </div>
+      <div class="phone-label"><b>Activity.</b> What's moving, what's waiting, and what happened.</div>
+    </div>
+
+    <!-- 5. Share sheet -->
+    <div class="phone-wrap">
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span><i class="ti ti-wifi"></i><i class="ti ti-battery-3"></i></span></div>
+        <div class="screen">
+          <div class="title" style="margin-top:8px">Files</div>
+          <div class="list-row"><div class="ic"><i class="ti ti-folder"></i></div><div style="flex:1"><div class="row-t">Photos</div><div class="row-s">1,284 items</div></div></div>
+          <div class="list-row"><div class="ic"><i class="ti ti-folder"></i></div><div style="flex:1"><div class="row-t">Trip photos</div><div class="row-s">48 items</div></div></div>
+        </div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <div class="grabber"></div>
+          <div class="row" style="margin-bottom:16px">
+            <div class="ic"><i class="ti ti-folder"></i></div>
+            <div><div class="row-t" style="font-size:16px">Share "Trip photos"</div><div class="row-s">48 photos · 210 MB</div></div>
+          </div>
+          <div class="option sel"><i class="ti ti-eye" style="font-size:20px;color:var(--mint)"></i><div><div class="row-t">Anyone with the link can look</div><div class="row-s">They can view and download</div></div><span class="radio on"></span></div>
+          <div class="option"><i class="ti ti-lock" style="font-size:20px;color:var(--snow-2)"></i><div><div class="row-t">Ask for a password</div><div class="row-s">Only people you tell can open it</div></div><span class="radio"></span></div>
+          <div class="row-s" style="margin:14px 2px 8px">Link stops working after</div>
+          <div class="seg"><span>1 day</span><span class="on">1 week</span><span>1 month</span><span>Never</span></div>
+          <button class="btn primary" style="margin-top:18px"><i class="ti ti-link"></i>Copy link</button>
+        </div>
+      </div>
+      <div class="phone-label"><b>Share.</b> Two clear choices and how long the link lasts.</div>
+    </div>
+
+    <!-- 6. Offline -->
+    <div class="phone-wrap">
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span><i class="ti ti-wifi"></i><i class="ti ti-battery-3"></i></span></div>
+        <div class="screen">
+          <div class="row between" style="margin-bottom:12px">
+            <div class="eyebrow">Good evening, Pratham</div>
+            <div class="ic" style="width:38px;height:38px;border-radius:50%;font-size:18px"><i class="ti ti-settings"></i></div>
+          </div>
+          <div class="hero" style="text-align:center;padding:30px 22px 24px">
+            <div style="display:flex;justify-content:center;margin-bottom:18px;position:relative">
+              <div class="power" style="background:var(--pine);color:var(--snow-2);box-shadow:0 0 0 10px rgba(33,86,76,.35)"><i class="ti ti-power"></i></div>
+            </div>
+            <div class="title" style="font-size:25px;margin-bottom:8px;position:relative">Your cloud is resting</div>
+            <p class="muted" style="margin:0 0 20px;font-size:14px;line-height:1.55;position:relative">Turn it on to open your files from other devices. Nothing leaves this phone while it's off.</p>
+            <button class="btn primary" style="position:relative">Turn on</button>
+          </div>
+          <div class="card" style="margin-top:12px;background:rgba(233,201,139,.08)">
+            <div class="row">
+              <div class="ic" style="background:rgba(233,201,139,.14);color:var(--warm)"><i class="ti ti-battery-charging"></i></div>
+              <div style="flex:1"><div class="row-t">Keep it running</div><div class="row-s">Let Enablit run in the background so your cloud doesn't fall asleep.</div></div>
+            </div>
+            <button class="btn soft" style="height:42px;font-size:14px;margin-top:12px">Allow</button>
+          </div>
+        </div>
+        <nav class="nav"><a class="on"><i class="ti ti-home"></i>Home</a><a><i class="ti ti-folder"></i>Files</a><a><i class="ti ti-arrows-up-down"></i>Activity</a><a><i class="ti ti-users"></i>People</a></nav>
+      </div>
+      <div class="phone-label"><b>Off, plus a gentle nudge.</b> A calm way to explain "battery optimisation".</div>
+    </div>
+
+  </div>
+
+  <!-- ───────────────── Web console ───────────────── -->
+  <h2 class="section">Web console (light)</h2>
+  <p class="section-note">The same colours in a light version, for long sessions on a computer. It opens from the link on Home.</p>
+
+  <div class="desktop">
+    <aside class="side">
+      <div class="row" style="padding:2px 8px 22px">
+        <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><path d="M14 56 V30 a18 18 0 0 1 36 0 V56 Z" fill="#2F8573"/><path d="M22 56 V31 a10 10 0 0 1 20 0 V56 Z" fill="#D7EDE6"/><circle cx="37" cy="42" r="2.6" fill="#2F8573"/></svg>
+        <span class="wordmark" style="font-size:24px;color:var(--ink)">enablit</span>
+      </div>
+      <a class="on"><i class="ti ti-folder"></i>Your files</a>
+      <a><i class="ti ti-arrows-up-down"></i>Activity</a>
+      <a><i class="ti ti-link"></i>Shared links</a>
+      <a><i class="ti ti-users"></i>People</a>
+      <a><i class="ti ti-settings"></i>Settings</a>
+      <div style="margin-top:auto;background:var(--mist);border-radius:18px;padding:14px">
+        <div class="lpill" style="background:#fff"><span class="dot" style="background:#2F8573"></span>Connected</div>
+        <div style="font-weight:600;margin:10px 0 2px;font-size:14px">Pratham's phone</div>
+        <div style="font-size:12.5px;color:var(--ink-2)">128 GB free</div>
+      </div>
+    </aside>
+    <main class="main">
+      <div class="topbar">
+        <div class="dsearch"><i class="ti ti-search"></i>Search your files</div>
+        <div class="dbtn soft"><i class="ti ti-folder-plus"></i>New folder</div>
+        <div class="dbtn"><i class="ti ti-upload"></i>Upload</div>
+      </div>
+      <div style="font-family:var(--brand);font-weight:600;font-size:26px;letter-spacing:-.02em;margin:0 0 4px">Your files</div>
+      <div style="color:var(--ink-2);font-size:14px;margin-bottom:18px">Everything here is stored on your phone, not in someone else's cloud.</div>
+      <div class="grid">
+        <div class="tile"><div class="ic" style="margin-bottom:12px"><i class="ti ti-photo"></i></div><div style="font-weight:600">Photos</div><div style="font-size:13px;color:var(--ink-2)">1,284 items</div></div>
+        <div class="tile"><div class="ic" style="margin-bottom:12px"><i class="ti ti-file-text"></i></div><div style="font-weight:600">Documents</div><div style="font-size:13px;color:var(--ink-2)">86 items</div></div>
+        <div class="tile"><div class="ic" style="margin-bottom:12px"><i class="ti ti-folder-share"></i></div><div style="font-weight:600">Shared with family</div><div style="font-size:13px;color:var(--ink-2)">3 people</div></div>
+        <div class="tile"><div class="ic" style="margin-bottom:12px"><i class="ti ti-music"></i></div><div style="font-weight:600">Music</div><div style="font-size:13px;color:var(--ink-2)">212 items</div></div>
+      </div>
+      <div class="table">
+        <div class="tr h"><span>Name</span><span>Changed</span><span>Size</span><span></span></div>
+        <div class="tr"><span class="name"><span class="ic"><i class="ti ti-video"></i></span>Birthday.mp4</span><span style="color:var(--ink-2)">2 Dec</span><span style="color:var(--ink-2)">412 MB</span><i class="ti ti-dots" style="color:var(--ink-2)"></i></div>
+        <div class="tr"><span class="name"><span class="ic"><i class="ti ti-file-text"></i></span>Rent agreement.pdf <span class="lpill" style="margin-left:6px;padding:3px 9px;font-size:11.5px">Shared</span></span><span style="color:var(--ink-2)">Mon</span><span style="color:var(--ink-2)">1.2 MB</span><i class="ti ti-dots" style="color:var(--ink-2)"></i></div>
+        <div class="tr"><span class="name"><span class="ic"><i class="ti ti-music"></i></span>Evening mix.mp3</span><span style="color:var(--ink-2)">Yesterday</span><span style="color:var(--ink-2)">8.4 MB</span><i class="ti ti-dots" style="color:var(--ink-2)"></i></div>
+        <div class="tr"><span class="name"><span class="ic"><i class="ti ti-file-spreadsheet"></i></span>Budget 2027.xlsx</span><span style="color:var(--ink-2)">28 Nov</span><span style="color:var(--ink-2)">64 KB</span><i class="ti ti-dots" style="color:var(--ink-2)"></i></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ───────────────── Plain language ───────────────── -->
+  <div class="copy-note">
+    <b>Plain words: today → redesign</b>
+    <table>
+      <tr><td>NODE: ONLINE · relay tunnel connected</td><td>Your cloud is on</td></tr>
+      <tr><td>Storage root not authorized (SAF)</td><td>Pick a folder for your files</td></tr>
+      <tr><td>RELAY_TRANSPORT_RESET</td><td>The connection dropped. Trying again…</td></tr>
+      <tr><td>Battery optimization exemption required</td><td>Let Enablit keep running in the background</td></tr>
+      <tr><td>Share code / node ID</td><td>Your link</td></tr>
+      <tr><td>VIEWER / CONTRIBUTOR / MANAGER</td><td>Can look · Can add files · Can manage</td></tr>
+    </table>
+  </div>
+
+</div>
+</body>
+</html>

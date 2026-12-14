@@ -13,7 +13,7 @@ Updated: 2026-10-19. Original baseline audited: `18ecc76d`. **There is no calend
 
 The [codebase report](../CODEBASE_REPORT.md) holds the original evidence and architecture. It is a dated baseline, not a live task board. The [old launch plan](PLAY_STORE_LAUNCH_PLAN.md) is superseded. This plan governs production remediation across future sessions and agents.
 
-**Current status (2026-12-09):** S00/S01 DONE; S18 ACTIVE; S08–S17 DEFERRED_TESTS (**S16 folder sync is an owner-approved v1 scope cut, 2026-12-09**) (S14 also needs the external cryptographic review before release) (implementation complete, device checks pending); S02–S07 and S19–S25 DEFERRED_TESTS with historical implementation/evidence records. Current local V2 checks are recorded in PROGRESS and do not validate all previous claims. Target/provider/network/cryptographic-review, infrastructure/CI and distribution acceptance remains open. Deferred status is not production approval.
+**Current status (2026-12-14):** S00/S01 DONE; S18 PENDING (parked by the owner on 2026-12-14 for the Graphite Signal redesign, which is the single ACTIVE work item; see [REDESIGN_PLAN](production/REDESIGN_PLAN.md) G0–G6); S08–S17 DEFERRED_TESTS (**S16 folder sync is an owner-approved v1 scope cut, 2026-12-09**) (S14 also needs the external cryptographic review before release) (implementation complete, device checks pending); S02–S07 and S19–S25 DEFERRED_TESTS with historical implementation/evidence records. Current local V2 checks are recorded in PROGRESS and do not validate all previous claims. Target/provider/network/cryptographic-review, infrastructure/CI and distribution acceptance remains open. Deferred status is not production approval.
 
 ## Non-negotiable execution rules
 
@@ -138,7 +138,7 @@ Work here starts only after Categories 1 and 2 have met their acceptance gates. 
 | [ ] | S15 | 2 | Complete real profiles and stable workspace identity | DEFERRED_TESTS |
 | [ ] | S16 | 2 | Complete real synchronization and conflict/recovery semantics | DEFERRED_TESTS |
 | [ ] | S17 | 2 | Resolve supported surfaces, native remote access and endpoint/asset contracts | DEFERRED_TESTS |
-| [ ] | S18 | 2 | Make relay/TURN deployment observable, durable and capacity-bounded | ACTIVE |
+| [ ] | S18 | 2 | Make relay/TURN deployment observable, durable and capacity-bounded | PENDING |
 | [ ] | S19 | 2 | Establish reproducible CI, useful tests, type checks and dependency hygiene | DEFERRED_TESTS |
 | [ ] | S20 | 2 | Complete permissions/privacy/SDK behavior and signed artifact readiness | DEFERRED_TESTS |
 | [ ] | S21 | 2 | Complete store/reviewer/domain/account prerequisites | DEFERRED_TESTS |

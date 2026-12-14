@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
@@ -48,12 +49,13 @@ fun AppWalkthroughOverlayV2(
 ) {
     var stepIndex by remember { mutableIntStateOf(0) }
 
-    val steps = remember {
+    val gc = GraphiteTheme.colors
+    val steps = remember(gc) {
         listOf(
             TutorialStepInfo(
                 tab = AppTabV2.Host,
                 icon = Icons.Filled.LocalFireDepartment,
-                iconBgColor = EnablitYellowV2,
+                iconBgColor = gc.primarySubtle,
                 stepLabel = "1 OF 6 // HOST CLOUD",
                 title = "TURN PHONE INTO CLOUD",
                 description = "Tap this center flame button to turn your phone into a secure private cloud server. When lit, you can view and download your files from any laptop browser or phone.",
@@ -62,7 +64,7 @@ fun AppWalkthroughOverlayV2(
             TutorialStepInfo(
                 tab = AppTabV2.Files,
                 icon = Icons.Filled.FolderOpen,
-                iconBgColor = EnablitYellowV2,
+                iconBgColor = gc.primarySubtle,
                 stepLabel = "2 OF 6 // BROWSE FILES",
                 title = "MANAGE YOUR FILES",
                 description = "Browse your storage folder, create subdirectories, upload new documents, and rename or delete files securely.",
@@ -71,7 +73,7 @@ fun AppWalkthroughOverlayV2(
             TutorialStepInfo(
                 tab = AppTabV2.Transfers,
                 icon = Icons.Filled.SyncAlt,
-                iconBgColor = ElectricBlueContainerV2,
+                iconBgColor = gc.infoBg,
                 stepLabel = "3 OF 6 // LIVE QUEUE",
                 title = "TRANSFER SPEEDS & QUEUE",
                 description = "Monitor live uploads and downloads in realtime, track transfer speeds, and view your completed transfer log.",
@@ -80,7 +82,7 @@ fun AppWalkthroughOverlayV2(
             TutorialStepInfo(
                 tab = AppTabV2.Shared,
                 icon = Icons.Filled.Share,
-                iconBgColor = FreshMintV2,
+                iconBgColor = gc.successBg,
                 stepLabel = "4 OF 6 // SHARE LINKS",
                 title = "CREATE SHARE LINKS",
                 description = "Create secure share links with custom expiration (1 hour, 24 hours, 7 days, 30 days, or custom duration) and optional passwords.",
@@ -89,7 +91,7 @@ fun AppWalkthroughOverlayV2(
             TutorialStepInfo(
                 tab = AppTabV2.Remote,
                 icon = Icons.Filled.Cloud,
-                iconBgColor = ElectricBlueV2,
+                iconBgColor = gc.infoBg,
                 stepLabel = "5 OF 6 // REMOTE ACCESS",
                 title = "CONNECT TO OTHER PHONES",
                 description = "Connect to friends or your other devices by scanning their QR code or pasting their node ID or console link.",
@@ -98,7 +100,7 @@ fun AppWalkthroughOverlayV2(
             TutorialStepInfo(
                 tab = AppTabV2.Settings,
                 icon = Icons.Filled.Tune,
-                iconBgColor = SurfaceContainerHighestV2,
+                iconBgColor = gc.surface3,
                 stepLabel = "6 OF 6 // SETTINGS",
                 title = "CUSTOMIZE YOUR CLOUD",
                 description = "Manage local guest access, memory optimization, battery optimization, and server connection settings.",
@@ -116,7 +118,7 @@ fun AppWalkthroughOverlayV2(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xCC1A1A1A))
+            .background(GraphiteTheme.colors.overlay)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(16.dp),
@@ -135,21 +137,19 @@ fun AppWalkthroughOverlayV2(
             ) {
                 BrutalistBadge(
                     text = "FEATURE TOUR",
-                    backgroundColor = EnablitYellowV2,
-                    textColor = CharcoalV2
-                )
+)
 
                 Box(
                     modifier = Modifier
-                        .background(SurfaceContainerLowestV2)
-                        .border(1.5.dp, CharcoalV2)
+                        .background(GraphiteTheme.colors.surface)
+                        .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                         .clickable(role = Role.Button) { onSkip() }
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
                         text = "SKIP TUTORIAL ✕",
                         style = EnablitTypographyV2.labelSmall,
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -157,9 +157,7 @@ fun AppWalkthroughOverlayV2(
 
             // ── Central Spotlight Card ────────────────────────────────────────
             BrutalistCard(
-                backgroundColor = CanvasV2,
-                shadowColor = CharcoalV2,
-                shadowOffset = 6.dp,
+                backgroundColor = GraphiteTheme.colors.bg,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -178,20 +176,20 @@ fun AppWalkthroughOverlayV2(
                         Text(
                             text = currentStep.stepLabel,
                             style = EnablitTypographyV2.labelSmall,
-                            color = CharcoalMutedV2,
+                            color = GraphiteTheme.colors.text2,
                             letterSpacing = 1.sp
                         )
 
                         Box(
                             modifier = Modifier
-                                .background(SurfaceContainerLowV2)
-                                .border(1.dp, CharcoalV2)
+                                .background(GraphiteTheme.colors.surface2)
+                                .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {
                             Text(
                                 text = "TARGET: ${currentStep.tab.label.uppercase()}",
-                                style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
-                                color = CharcoalV2,
+                                style = EnablitTypographyV2.labelSmall,
+                                color = GraphiteTheme.colors.text,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -202,13 +200,13 @@ fun AppWalkthroughOverlayV2(
                         modifier = Modifier
                             .size(80.dp)
                             .background(currentStep.iconBgColor)
-                            .border(3.dp, CharcoalV2),
+                            .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = currentStep.icon,
                             contentDescription = currentStep.title,
-                            tint = CharcoalV2,
+                            tint = GraphiteTheme.colors.text,
                             modifier = Modifier.size(46.dp)
                         )
                     }
@@ -217,7 +215,7 @@ fun AppWalkthroughOverlayV2(
                     Text(
                         text = currentStep.title,
                         style = EnablitTypographyV2.titleLarge,
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.text,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
@@ -225,7 +223,7 @@ fun AppWalkthroughOverlayV2(
                     Text(
                         text = currentStep.description,
                         style = EnablitTypographyV2.bodyMedium,
-                        color = CharcoalMutedV2,
+                        color = GraphiteTheme.colors.text2,
                         textAlign = TextAlign.Center,
                         lineHeight = 22.sp
                     )
@@ -239,8 +237,8 @@ fun AppWalkthroughOverlayV2(
                             Box(
                                 modifier = Modifier
                                     .size(if (idx == stepIndex) 18.dp else 10.dp, 8.dp)
-                                    .background(if (idx == stepIndex) CharcoalV2 else SurfaceContainerHighestV2)
-                                    .border(1.dp, CharcoalV2)
+                                    .background(if (idx == stepIndex) GraphiteTheme.colors.primary else GraphiteTheme.colors.surface3)
+                                    .border(GraphiteStroke.Hairline, GraphiteTheme.colors.border)
                             )
                         }
                     }
@@ -256,9 +254,8 @@ fun AppWalkthroughOverlayV2(
                             BrutalistButton(
                                 text = "BACK",
                                 onClick = { stepIndex-- },
-                                backgroundColor = SurfaceContainerLowestV2,
-                                textColor = CharcoalV2,
-                                shadowColor = CharcoalV2,
+                                backgroundColor = GraphiteTheme.colors.surface,
+                                textColor = GraphiteTheme.colors.text,
                                 icon = Icons.Filled.ArrowBack,
                                 modifier = Modifier.weight(1f)
                             )
@@ -273,9 +270,9 @@ fun AppWalkthroughOverlayV2(
                                     onComplete()
                                 }
                             },
-                            backgroundColor = CharcoalV2,
-                            textColor = Color.White,
-                            shadowColor = EnablitYellowV2,
+                            backgroundColor = GraphiteTheme.colors.surface,
+                borderColor = GraphiteTheme.colors.controlBorder,
+                            textColor = GraphiteTheme.colors.text,
                             icon = Icons.Filled.ArrowForward,
                             modifier = Modifier.weight(1f)
                         )
@@ -286,8 +283,8 @@ fun AppWalkthroughOverlayV2(
             // Bottom Pointer Note
             Box(
                 modifier = Modifier
-                    .background(EnablitYellowV2)
-                    .border(1.5.dp, CharcoalV2)
+                    .clip(RoundedCornerShape(GraphiteRadius.Button))
+                    .background(GraphiteTheme.colors.secondary)
                     .padding(horizontal = 14.dp, vertical = 6.dp)
             ) {
                 Row(
@@ -297,13 +294,13 @@ fun AppWalkthroughOverlayV2(
                     Icon(
                         imageVector = Icons.Filled.ArrowDownward,
                         contentDescription = null,
-                        tint = CharcoalV2,
+                        tint = GraphiteTheme.colors.onSecondary,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = "HIGHLIGHTING: ${currentStep.pointerTarget.uppercase()}",
                         style = EnablitTypographyV2.labelSmall,
-                        color = CharcoalV2,
+                        color = GraphiteTheme.colors.onSecondary,
                         fontWeight = FontWeight.Bold
                     )
                 }

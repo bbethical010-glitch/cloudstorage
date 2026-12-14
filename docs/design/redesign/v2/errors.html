@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enablit overhaul v2 · Errors that help</title>
+<link rel="stylesheet" href="shared.css">
+<script src="kits.js"></script>
+<script src="element.js"></script>
+<script src="phone.js"></script>
+<style>
+  .anat { display: grid; grid-template-columns: 360px 1fr; gap: 28px; align-items: center; }
+  .anat-card { position: relative; background: var(--white); border: 2px solid var(--ink); border-radius: 26px; box-shadow: var(--hard-lg); padding: 26px 22px 18px; text-align: center; }
+  .anat-card .el { width: 130px; height: 130px; margin: 0 auto; }
+  .tagline { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1.5px solid var(--paper-4); }
+  .tagline:last-child { border-bottom: 0; }
+  .tagline .k { width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: #fff; font: 700 13px var(--head); display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+  .tagline b { display: block; font: 600 16px var(--head); }
+  .tagline p { margin: 2px 0 0; font-size: 13.5px; color: var(--ink-2); }
+  .levels .panel h3 { font-size: 20px; margin: 10px 0 4px; }
+  .levels .panel p { font-size: 13.5px; color: var(--ink-2); margin: 0 0 10px; }
+  .countdown { font-size: 12.5px; color: var(--ink-2); display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  .toast { position: absolute; left: 14px; right: 14px; bottom: 90px; background: var(--ink); color: #fff; border-radius: 16px; padding: 12px 14px; display: flex; gap: 10px; align-items: center; font-size: 13.5px; box-shadow: 3px 3px 0 var(--red); z-index: 4; }
+  .toast b { display: block; font-size: 14px; }
+  .toast .act { color: var(--yellow); font-weight: 700; white-space: nowrap; }
+  .tolist { counter-reset: n; list-style: none; padding: 0; margin: 14px 0 0; text-align: left; }
+  .tolist li { counter-increment: n; display: flex; gap: 10px; align-items: center; padding: 8px 0; font-size: 14px; }
+  .tolist li::before { content: counter(n); width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--ink); background: var(--yellow); font: 700 12px var(--head); display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+  .modal-scrim { position: absolute; inset: 0; background: rgba(26, 26, 26, .55); display: flex; align-items: center; justify-content: center; z-index: 5; }
+  .modal { width: 380px; background: var(--white); border: 2px solid var(--ink); border-radius: 24px; box-shadow: var(--hard-lg); padding: 24px; text-align: center; }
+  .upl { border: 2px solid var(--ink); border-radius: 18px; background: var(--white); overflow: hidden; box-shadow: var(--hard); }
+  .upl .hd { background: var(--ink); color: #fff; padding: 10px 14px; font-weight: 600; font-size: 14px; display: flex; }
+  .upl .r { padding: 12px 14px; border-top: 1.5px solid var(--paper-4); display: flex; gap: 12px; align-items: flex-start; font-size: 13.5px; }
+  .upl .r .ms { margin-top: 1px; }
+  .upl .r b { display: block; font-size: 14px; }
+  .upl .r p { margin: 2px 0 0; color: var(--ink-2); }
+  .share-page { min-height: 520px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px; }
+  .ttable-wrap { max-height: none; }
+  table.t td:nth-child(2) { white-space: nowrap; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="wordmark" href="index.html"><span class="dots"><i></i><i></i><i></i></span>enablit</a>
+  <nav class="pagenav" aria-label="Mockup pages">
+    <a href="index.html">Principles &amp; element</a>
+    <a href="element-fire.html">The elements</a>
+    <a href="flow.html">Setup &amp; tour</a>
+    <a class="on" href="errors.html">Errors</a>
+    <a href="colors.html">Colour kits</a>
+  </nav>
+  <div class="picker"></div>
+</header>
+
+<main class="wrap">
+
+<section class="section">
+  <div class="eyebrow"><span class="num">P5</span>Errors that help</div>
+  <h2>Every problem: what happened, why, and one fix</h2>
+  <p class="lede">Today the app has good guidance hidden under titles like “RELAY ENDPOINT FAILED”, and the console says “host session” and “host contract”. The new pattern leads with plain words and a button that really fixes it. The element shows the same problem, so you can often tell what’s wrong at a glance.</p>
+
+  <div class="anat">
+    <div class="anat-card">
+      <div class="el" data-state="nofolder"></div>
+      <div class="title-l" style="margin-top:6px">Can’t find your folder</div>
+      <p class="t-sub" style="margin:6px 0 16px">The USB drive may be unplugged, or Android took back access.</p>
+      <a class="btn main block">Choose folder again</a>
+      <a class="btn ghost block">Try again</a>
+      <div class="details"><span class="ms" style="font-size:16px">expand_more</span>Details for support</div>
+    </div>
+    <div class="panel" style="padding:10px 22px">
+      <div class="tagline"><span class="k">1</span><div><b>The element shows it</b><p>The same shapes as Home, in the matching state. Here the folder square is gone and the triangle has climbed down to ask for help.</p></div></div>
+      <div class="tagline"><span class="k">2</span><div><b>What happened, in one line</b><p>A plain title that fits one line on a phone. No codes, no “failed”, no ALL CAPS.</p></div></div>
+      <div class="tagline"><span class="k">3</span><div><b>Why, in one line</b><p>The most likely cause, said kindly. If we don’t know, we say “we’re not sure” instead of guessing.</p></div></div>
+      <div class="tagline"><span class="k">4</span><div><b>One fix, as a button</b><p>Only actions the app can really do: open the right Android setting, pick the folder again, sign in again, try again. If it fixes itself, show progress instead of a button.</p></div></div>
+      <div class="tagline"><span class="k">5</span><div><b>Details for support, folded away</b><p>The original message and code (for example <code>STORAGE_ACCESS_LOST</code>), plus “Send a report”, for when someone needs to help.</p></div></div>
+    </div>
+  </div>
+
+  <div class="grid cols-3 levels" style="margin-top:24px">
+    <div class="panel"><span class="level quiet"><span class="ms" style="font-size:15px">autorenew</span>Quiet</span><h3>It fixes itself</h3><p>A short note and the element’s own state. No button, no alarm. Example: Enablit online is waking up.</p></div>
+    <div class="panel"><span class="level nudge"><span class="ms" style="font-size:15px">touch_app</span>Nudge</span><h3>One tap from you</h3><p>A card where the problem is, with one fix. You can keep using the app. Example: no internet, battery pausing the app.</p></div>
+    <div class="panel"><span class="level stop"><span class="ms" style="font-size:15px">front_hand</span>Stop</span><h3>Can’t go on without you</h3><p>A full screen, kept calm. Example: the folder is missing, an update is required, the phone can’t be reached from the laptop.</p></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="eyebrow"><span class="num">A</span>On the phone</div>
+  <h2>Android error states</h2>
+  <p class="lede">Each screen uses the real guidance from <code>AndroidErrorCatalog</code>, <code>BackgroundAccessCardV2</code> and the control notices, rewritten to the new voice.</p>
+  <div class="flow" id="phone-errors"></div>
+</section>
+
+<section class="section">
+  <div class="eyebrow"><span class="num">B</span>On the laptop</div>
+  <h2>Web console and share page</h2>
+  <p class="lede">The same words as the phone. When the fix has to happen on the phone, the console says exactly what to do there.</p>
+  <div class="grid cols-2">
+    <div><div class="desk"><div class="bar"><i></i><i></i><i></i><span class="url"><span class="ms" style="font-size:14px">lock</span>enablit.link/7KQ-29F</span></div>
+      <div class="screen">
+        <div class="side">
+          <span class="wordmark" style="font-size:20px;margin:0 4px 16px"><span class="dots"><i></i><i></i><i></i></span>enablit</span>
+          <div class="it on"><span class="ms">folder</span>Your files</div><div class="it"><span class="ms">swap_vert</span>Activity</div><div class="it"><span class="ms">link</span>Sharing</div><div class="it"><span class="ms">settings</span>Settings</div>
+          <div class="phonecard" style="background:var(--red-c)"><div class="el" data-state="offline"></div><div><b style="font-size:13px">Pratham’s phone</b><div class="t-small">Can’t reach it</div></div></div>
+        </div>
+        <div class="main-area" style="display:flex;align-items:center;justify-content:center">
+          <div style="max-width:420px;text-align:center">
+            <div class="el" data-state="offline" style="width:130px;height:130px;margin:0 auto"></div>
+            <div class="title-l" style="margin-top:8px">Can’t reach your phone</div>
+            <p class="t-sub" style="margin:6px 0 0">It may be switched off, asleep, or offline. Your files are safe on it.</p>
+            <ol class="tolist"><li>Open Enablit on your phone</li><li>Check it says “Your cloud is on”</li><li>Make sure the phone has Wi-Fi or data</li></ol>
+            <a class="btn main" style="margin-top:14px">Try again</a>
+            <div class="countdown" style="justify-content:center"><span class="ms" style="font-size:16px">autorenew</span>Trying again by itself in 12 s</div>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><h4><span class="n">W1</span>Can’t reach your phone <span class="level stop">Stop</span></h4><p>The most common console problem. The fix is on the phone, so it lists the steps there. Today’s screen already retries every 12 s. Replaces “Phone unavailable · The Android host did not respond”.</p></div></div>
+
+    <div><div class="desk"><div class="bar"><i></i><i></i><i></i><span class="url"><span class="ms" style="font-size:14px">lock</span>enablit.link/7KQ-29F</span></div>
+      <div class="screen" style="position:relative">
+        <div class="side">
+          <span class="wordmark" style="font-size:20px;margin:0 4px 16px"><span class="dots"><i></i><i></i><i></i></span>enablit</span>
+          <div class="it on"><span class="ms">folder</span>Your files</div><div class="it"><span class="ms">swap_vert</span>Activity</div><div class="it"><span class="ms">link</span>Sharing</div>
+          <div class="phonecard"><div class="el" data-state="on"></div><div><b style="font-size:13px">Pratham’s phone</b><div class="t-small">Your cloud is on</div></div></div>
+        </div>
+        <div class="main-area"><div class="title-l">Your files</div><p class="t-sub">Enablit · 3 items</p></div>
+        <div class="modal-scrim"><div class="modal">
+          <span class="ms" style="font-size:40px">lock_clock</span>
+          <div class="title-l" style="margin-top:6px">You’ve been signed out</div>
+          <p class="t-sub" style="margin:6px 0 16px">For safety, sign-ins end after a while. Sign in again to pick up where you left off.</p>
+          <a class="btn main block">Sign in again</a>
+        </div></div>
+      </div></div>
+      <div class="cap"><h4><span class="n">W2</span>Signed out <span class="level nudge">Nudge</span></h4><p>Replaces “Session expired · Your host session is no longer valid”. <span class="newcode">Return to the same folder after signing in</span></p></div></div>
+
+    <div><div class="desk"><div class="bar"><i></i><i></i><i></i><span class="url"><span class="ms" style="font-size:14px">lock</span>enablit.link/7KQ-29F</span></div>
+      <div class="screen">
+        <div class="main-area" style="background:var(--paper)">
+          <div class="title-l" style="margin-bottom:14px">Your files</div>
+          <div class="upl" style="max-width:520px">
+            <div class="hd">Sending to your phone<span class="spacer"></span>3 of 5 done</div>
+            <div class="r"><span class="ms" style="color:var(--mint-ink)">check_circle</span><div><b>Holiday.jpg and 2 more</b><p>On your phone</p></div></div>
+            <div class="r" style="background:var(--yellow-c)"><span class="ms">content_copy</span><div style="flex:1"><b>Notes.txt is already there</b><p>A file with this name is in this folder. Rename yours, then send it again.</p></div><a class="btn sm">Rename</a></div>
+            <div class="r" style="background:var(--blue-c)"><span class="ms">hourglass_top</span><div style="flex:1"><b>Video.mp4 is waiting</b><p>Your phone is busy with other files. Try again in a minute.</p></div><a class="btn sm">Try again</a></div>
+            <div class="r" style="background:var(--red-c)"><span class="ms">help</span><div style="flex:1"><b>Not sure Backup.zip made it</b><p>Your phone didn’t confirm. Check the folder first so you don’t end up with two copies.</p></div><a class="btn sm">Open folder</a></div>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><h4><span class="n">W3</span>Problems inside a list <span class="level nudge">Nudge</span></h4><p>Errors that belong to one file stay on that file’s row, each with its own fix: “already there” (409), “busy” (429), and “needs review”, where the phone never confirmed the result.</p></div></div>
+
+    <div><div class="desk"><div class="bar"><i></i><i></i><i></i><span class="url"><span class="ms" style="font-size:14px">lock</span>enablit.link/s/9fK2…</span></div>
+      <div class="share-page">
+        <span class="wordmark" style="font-size:20px"><span class="dots"><i></i><i></i><i></i></span>enablit</span>
+        <div class="el" data-state="off" style="width:140px;height:140px;margin-top:20px"></div>
+        <div class="title-l" style="margin-top:6px">This link has expired</div>
+        <p class="t-sub" style="margin:6px 0 18px;max-width:380px">Shared links switch off after a while, or the sender turned this one off. Ask them for a new link.</p>
+        <div class="inline-note" style="max-width:420px;background:var(--paper-2)"><span class="ms">info</span><div><b>Sent you a big file?</b>Downloads over about 50 MB need Chrome or Edge on a computer.</div></div>
+      </div></div>
+      <div class="cap"><h4><span class="n">W4</span>Share page: link expired <span class="level stop">Stop</span></h4><p>For people who don’t use Enablit. No blame and no jargon; the only fix belongs to the sender, so it says so. The tip covers the 50 MiB limit in browsers without Save File support.</p></div></div>
+  </div>
+</section>
+
+<section class="section" id="catalog">
+  <div class="eyebrow"><span class="num">C</span>The full list</div>
+  <h2>Every error the app and console know about</h2>
+  <p class="lede">One row for every kind in <code>AndroidErrorKind</code>, the control and background notices, <code>RequestErrorKind</code> plus the offline, signed-out and disconnected states, and the share page messages. Grey text is today’s wording.</p>
+  <table class="t">
+    <thead><tr><th style="width:18%">Source</th><th>Level</th><th style="width:18%">Title</th><th style="width:28%">Why (one line)</th><th style="width:16%">Fix</th><th>Element</th></tr></thead>
+    <tbody id="cat"></tbody>
+  </table>
+
+  <h3 class="title-m" style="margin:36px 0 6px">When the cause isn’t known: titles by action</h3>
+  <p class="t-sub" style="margin-bottom:14px">For <code>UNKNOWN</code> and <code>generic</code> errors, the title names what you were doing, from <code>AndroidOperationV2</code>. The body is always “Try again. If it keeps happening, send us a report.”</p>
+  <table class="t">
+    <thead><tr><th style="width:30%">Action</th><th style="width:35%">Today</th><th>New title</th></tr></thead>
+    <tbody id="ops"></tbody>
+  </table>
+</section>
+</main>
+
+<script>
+  const ms = Mock.ms;
+  // ---------- phone error screens ----------
+  const quietCard = `<div class="inline-note"><div class="el" data-state="waiting"></div><div><b>Enablit online is waking up</b>It naps when nobody’s using it. This can take up to a minute. Your files are safe.<div class="countdown">${ms('autorenew')}Trying again by itself</div></div></div>`;
+  const offlineCard = `<div class="card yellow"><b style="display:block;font:700 16px var(--head)">You’re offline</b><p class="t-sub" style="margin:2px 0 12px">Your laptop can’t reach this phone until it’s back online. We’ll reconnect by ourselves.</p><a class="btn main block">${ms('wifi')}Open Wi-Fi settings</a></div>`;
+  const batteryCard = `<div class="card yellow"><b style="display:block;font:700 16px var(--head)">Your phone may pause Enablit</b><p class="t-sub" style="margin:2px 0 8px">Some phones stop apps when the screen is off. Your link stops working when that happens.</p><div class="t-small" style="margin-bottom:10px;color:var(--ink)">Battery → <b>Unrestricted</b></div><a class="btn main block">Open battery settings</a></div>`;
+  const stopScreen = (state, title, why, main, second, detail) => `<div class="phone">${Mock.statusBar()}<div class="body center">
+      <div class="el" data-state="${state}" style="width:200px;height:200px;margin-top:30px"></div>
+      <div class="title-l" style="margin-top:8px">${title}</div><p class="t-sub" style="margin:8px 0 0">${why}</p>
+      <div class="stack" style="width:100%;margin-top:auto"><a class="btn main block">${main}</a>${second ? `<a class="btn ghost block">${second}</a>` : ''}</div>
+      <div class="details" style="width:100%">${ms('expand_more')}${detail}</div></div></div>`;
+  const filesToast = `<div class="phone">${Mock.statusBar()}<div class="body files">
+      <div class="apphead"><h3>Files</h3><span class="iconbtn">${ms('search')}</span></div>
+      <div class="list">
+        <div class="li"><span class="ico y">${ms('folder', true)}</span><div class="txt"><b>Photos</b><span>12 items</span></div></div>
+        <div class="li"><span class="ico">${ms('description')}</span><div class="txt"><b>Notes.txt</b><span>2 KB · Today</span></div></div>
+        <div class="li" style="opacity:.55"><span class="ico">${ms('movie')}</span><div class="txt"><b>Trip.mp4</b><span>Not saved</span></div></div>
+      </div>
+      <div class="field" style="margin-top:14px"><label>Rename “Notes.txt”</label><div class="in err">Photos</div><div class="help err">${ms('error')}There’s already something called “Photos” here.</div></div>
+      <div class="toast">${ms('sd_card_alert')}<div style="flex:1"><b>Your phone is full</b>Trip.mp4 wasn’t saved. Free up some space, then try again.</div><span class="act">See space</span></div>
+    </div>${Mock.nav('Files')}</div>`;
+
+  const phoneShots = [
+    [Mock.home('waiting', { card: quietCard }), 'E1', 'Waking up', 'quiet', 'The relay’s cold start (10–30 s on Render’s free plan). Today: “Relay not reachable”. Now it says what’s really going on, and that you don’t need to do anything.'],
+    [Mock.home('offline', { card: offlineCard }), 'E2', 'No internet', 'nudge', 'The element’s circle is broken. One button opens Android’s Wi-Fi settings.'],
+    [Mock.home('on', { card: batteryCard }), 'E3', 'Battery may pause it', 'nudge', 'Shown when battery use isn’t Unrestricted, or after the connection drops with the screen off. The steps come from today’s battery card.'],
+    [stopScreen('nofolder', 'Can’t find your folder', 'The USB drive may be unplugged, or Android took back access. Your files are still on it.', 'Choose folder again', 'Try again', 'Last place: USB drive › Enablit'), 'E4', 'Folder missing', 'stop', 'Replaces “CAN’T FIND YOUR FILES · PROBLEM: FOLDER NOT FOUND · STATUS: UNPLUGGED”.'],
+    [stopScreen('needs', 'Time for a quick update', 'This version is too old to connect to Enablit online. Your files are fine, and updating takes a minute.', 'Update now', 'Remind me later', 'Version 1.4.0 · needs 1.6.0 or newer'), 'E5', 'Update required', 'stop', 'From the operator’s minimum version. “Update now” opens the Play Store listing; a sideloaded test APK shows “Download the new version” instead.'],
+    [filesToast, 'E6', 'Small, in-place errors', 'nudge', 'Errors about one thing stay next to that thing: the name field says why, and the toast says what didn’t save and gives the fix.']
+  ];
+  document.getElementById('phone-errors').innerHTML = phoneShots.map(([html, n, t, lvl, d]) =>
+    `<div class="shot">${html}<div class="cap"><h4><span class="n">${n}</span>${t} <span class="level ${lvl}">${lvl[0].toUpperCase() + lvl.slice(1)}</span></h4><p>${d}</p></div></div>`).join('');
+
+  // ---------- catalog ----------
+  const Q = 'quiet', N = 'nudge', S = 'stop', I = 'inline';
+  const fix = t => `<span class="fix">${t}</span>`, auto = t => `<span class="auto">${t}</span>`;
+  const groups = [
+    ['On the phone · AndroidErrorKind', [
+      ['NO_INTERNET', 'No internet connection', N, 'You’re offline', 'Your laptop can’t reach this phone until it’s back online. We’ll reconnect by ourselves.', fix('Open Wi-Fi settings'), 'offline'],
+      ['RELAY_NOT_FOUND', 'Relay address not found', N, 'Can’t find Enablit online', 'The address in advanced settings may be wrong, or the internet is patchy.', fix('Check the address'), 'waiting'],
+      ['RELAY_SECURE_CONNECTION', 'Secure connection failed', N, 'Couldn’t make a safe connection', 'This usually means the phone’s date or time is wrong.', fix('Open date & time'), 'needs'],
+      ['RELAY_UNREACHABLE', 'Relay not reachable', Q, 'Enablit online is waking up', 'It naps when nobody’s using it. This can take up to a minute.', auto('Retries by itself'), 'waiting'],
+      ['RELAY_CONNECTION_DROPPED', 'Connection to the relay dropped', Q, 'Lost the connection for a moment', 'Reconnecting now. If this keeps happening with the screen off, your phone may be pausing Enablit.', auto('Retries') + ' ' + fix('Keep it awake'), 'waiting'],
+      ['RELAY_TIMEOUT', 'Relay did not respond in time', Q, 'The internet is slow right now', 'We’ll keep trying. Nothing for you to do.', auto('Retries by itself'), 'waiting'],
+      ['RELAY_REJECTED', 'Relay refused this phone', N, 'Enablit online didn’t let this phone in', 'Turning your cloud off and on again usually fixes it.', fix('Restart my cloud'), 'needs'],
+      ['STORAGE_ACCESS_LOST', 'Storage folder unavailable', S, 'Can’t find your folder', 'The USB drive may be unplugged, or Android took back access.', fix('Choose folder again'), 'nofolder'],
+      ['PERMISSION_DENIED', 'Permission needed', N, 'Enablit needs your OK', 'Android asks before Enablit can do this.', fix('Give permission'), 'needs'],
+      ['STORAGE_FULL', 'Phone storage is full', N, 'Your phone is full', 'There’s no room left for new files.', fix('See what’s using space'), 'needs'],
+      ['ALREADY_EXISTS', 'Already exists', I, 'That name is taken', 'There’s already something called “…” here.', fix('Pick another name'), '—'],
+      ['INVALID_INPUT', 'Check what you entered', I, '(on the field itself)', 'Says exactly what’s wrong, for example “At least 8 characters”.', 'Fix the field', '—'],
+      ['UNKNOWN', 'Something went wrong', N, 'See “titles by action” below', 'Try again. If it keeps happening, send us a report.', fix('Try again') + ' ' + fix('Send a report'), 'needs']
+    ]],
+    ['On the phone · notices and setup gaps', [
+      ['Control: blocked', 'BLOCKED BY THE OPERATOR', S, 'This phone can’t use Enablit online', 'Your files stay on this phone. If you think this is a mistake, tell us.', fix('Contact support'), 'needs'],
+      ['Control: remote paused', 'REMOTE ACCESS PAUSED', Q, 'Enablit online is taking a short break', 'We’re fixing something. Your files still work on your home Wi-Fi. It comes back by itself.', auto('Resumes by itself'), 'local'],
+      ['Control: update required', 'UPDATE REQUIRED', S, 'Time for a quick update', 'This version is too old to connect. Updating takes a minute.', fix('Update now'), 'needs'],
+      ['Control: maintenance banner', 'NOTICE', Q, '(the operator’s message, sentence case)', 'Shown as a dismissible note on Home.', 'Dismiss', '—'],
+      ['Not connected to the relay (LOCAL_ONLY)', 'RUNNING • REMOTE ACCESS OFF', Q, 'Only on your Wi-Fi', 'Your cloud is on but can’t be reached from outside right now. It reconnects by itself.', auto('Reconnects by itself'), 'local'],
+      ['Battery not Unrestricted', 'Background access card', N, 'Your phone may pause Enablit', 'Some phones stop apps when the screen is off.', fix('Open battery settings'), 'on'],
+      ['Auto-launch (vivo, OnePlus…)', 'Auto-launch card', N, 'Let Enablit start on its own', 'On this phone: search Settings for “Auto launch” and turn it on.', fix('Show me how'), 'on'],
+      ['Notifications denied', '—', N, 'You won’t see when it’s on', 'Android needs your OK to show the “cloud is on” notification.', fix('Allow notifications'), 'on'],
+      ['Host start failed', 'HOST START FAILED', N, 'Your cloud couldn’t turn on', 'Try again. If it keeps happening, send us a report.', fix('Try again'), 'needs']
+    ]],
+    ['Web console · RequestErrorKind', [
+      ['authentication-expired', 'Session expired', N, 'You’ve been signed out', 'For safety, sign-ins end after a while.', fix('Sign in again'), '—'],
+      ['phone-unavailable / disconnected', 'Phone unavailable', S, 'Can’t reach your phone', 'It may be off, asleep, or offline. Your files are safe on it.', auto('Retries') + ' ' + fix('Try again'), 'offline'],
+      ['offline (browser)', 'Your browser is offline', Q, 'This computer is offline', 'We’ll carry on when it’s back.', auto('Resumes by itself'), '—'],
+      ['storage-disconnected', 'Storage unavailable', S, 'Your phone can’t find its folder', 'Someone needs to pick the folder again on the phone.', 'Steps for the phone', 'nofolder'],
+      ['permission-denied', 'Access denied', N, 'You can’t do that here', 'Your access lets you look but not change things. Ask the owner if you need more.', '—', '—'],
+      ['timed-out', 'Request timed out', N, 'Your phone took too long', 'Nothing was changed. Try again.', fix('Try again'), 'waiting'],
+      ['needs-review', 'Operation needs review', N, 'Not sure that worked', 'Your phone didn’t confirm. Check the folder first so you don’t get two copies.', fix('Open folder'), '—'],
+      ['unsupported', 'Operation unavailable', N, 'Not available on this phone yet', 'The Enablit app on the phone needs an update for this.', '—', '—'],
+      ['conflict', 'Already on the phone', I, '“…” is already there', 'A file with this name is in this folder.', fix('Rename'), '—'],
+      ['too-large', 'File too large', I, 'That file is too big', 'Your phone or the connection can’t take files this size.', '—', '—'],
+      ['busy', 'Phone is busy', I, 'Your phone is busy', 'It’s moving other files. Try again in a minute.', fix('Try again'), 'busy'],
+      ['generic', 'Something went wrong', N, 'That didn’t work', 'Try again. If it keeps happening, the details below help us fix it.', fix('Try again'), '—']
+    ]],
+    ['Share page (people you shared with)', [
+      ['Expired or revoked', 'This shared link has expired or been revoked by the owner.', S, 'This link has expired', 'Links switch off after a while, or the sender turned this one off. Ask them for a new one.', '—', 'off'],
+      ['Missing node ID / invalid link', 'This share link is invalid.', S, 'This link looks broken', 'Part of it may be missing. Ask the sender to copy it again.', '—', '—'],
+      ['Wrong password', 'Incorrect password. Please try again.', I, 'That password didn’t match', 'Check with the sender if you’re not sure.', 'Fix the field', '—'],
+      ['Share session expired', 'Your share session expired. Please unlock again.', N, 'Please unlock again', 'For safety, access ends after a while.', fix('Unlock'), '—'],
+      ['Rate limited (429)', 'Too many requests.', N, 'Slow down a little', 'Too many tries in a row. Wait a minute, then try again.', auto('Waits, then retries'), '—'],
+      ['Outside the share', 'The requested file or folder is outside this share.', I, 'That’s not part of this share', 'You can only open what the sender shared.', fix('Back to shared files'), '—'],
+      ['Can’t reach the node', 'Could not connect to the node…', S, 'The sender’s phone isn’t reachable', 'It may be off or offline. Try again later, or let the sender know.', fix('Try again'), 'offline'],
+      ['Over 50 MiB without Save File', 'This browser is limited to 50 MiB shared downloads.', N, 'Too big for this browser', 'Big downloads need Chrome or Edge on a computer.', fix('Copy link'), '—'],
+      ['Incomplete download', 'The shared download was incomplete.', N, 'The download stopped early', 'The connection dropped part-way. Try again.', fix('Try again'), '—'],
+      ['Download cancelled', 'Download cancelled.', I, 'Download stopped', 'You cancelled it. Nothing was saved.', fix('Download again'), '—'],
+      ['Bad reply from the phone (invalid listing, grant, size, empty or oversized response)', 'The node returned an invalid…', N, 'That didn’t load properly', 'The sender’s phone sent back something unexpected. Try again; the details help us fix it.', fix('Try again'), '—']
+    ]]
+  ];
+  const lvlTag = l => l === I ? '<span class="level" style="background:var(--white)">Inline</span>' : `<span class="level ${l}">${l[0].toUpperCase() + l.slice(1)}</span>`;
+  document.getElementById('cat').innerHTML = groups.map(([g, rows]) => `<tr class="group"><td colspan="6">${g}</td></tr>` + rows.map(([src, old, lvl, title, why, fx, el]) =>
+    `<tr><td><code>${src}</code><div class="old" style="font-size:12px;margin-top:3px">${old}</div></td><td>${lvlTag(lvl)}</td><td><b>${title}</b></td><td>${why}</td><td>${fx}</td><td>${el === '—' ? '<span class="t-small">—</span>' : `<div class="el" data-state="${el}"></div>`}</td></tr>`).join('')).join('');
+
+  const ops = [
+    ['HOST_START', 'HOST START FAILED', 'Your cloud couldn’t turn on'], ['HOST_STOP', 'HOST STOP FAILED', 'Your cloud couldn’t turn off'],
+    ['OWNER_SETUP', 'OWNER SETUP FAILED', 'Couldn’t save your name and password'], ['FILE_LISTING', 'FILE LISTING FAILED', 'Couldn’t open this folder'],
+    ['UPLOAD', 'UPLOAD FAILED', 'Couldn’t add that file'], ['DOWNLOAD', 'DOWNLOAD FAILED', 'Couldn’t save that file'],
+    ['QR_SCAN', 'QR SCAN FAILED', 'That’s not an Enablit code'], ['REMOTE_CONNECTION', 'REMOTE CONNECTION FAILED', 'Couldn’t reach that phone'],
+    ['RELAY_ENDPOINT', 'RELAY ENDPOINT FAILED', 'Couldn’t save that address'], ['PASSWORD_RESET', 'PASSWORD RESET FAILED', 'Couldn’t change your password'],
+    ['INVITE', 'INVITATION FAILED', 'Couldn’t make the invite']
+  ];
+  document.getElementById('ops').innerHTML = ops.map(([a, o, n]) => `<tr><td><code>${a}</code></td><td class="old">${o}</td><td><b>${n}</b></td></tr>`).join('');
+</script>
+</body>
+</html>

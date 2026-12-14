@@ -4,6 +4,20 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-14T14:40+0530 — Redesign G0 (Graphite Signal tokens and themes) implemented and gated; committed on `redesign/graphite-signal` and pushed with owner authorization.**
+  - Single token source `design/tokens/graphite-signal.json`. `scripts/design-tokens.mjs` generates the Kotlin tokens, contrast-test pairs, CSS variables and Android window colours. `scripts/check-theme-usage.mjs` guards the web console. Both run in `check:ui`.
+  - Android: light and dark Graphite themes with a saved System/Light/Dark choice (Settings → Appearance). Every `ui_v2` screen moved to theme roles: no hard shadows, 1 dp borders, nothing under 12 sp. `ColorV2.kt` removed.
+  - Web: `gs-*` theme utilities, pre-paint theme script, self-hosted woff2 Inter and IBM Plex Mono, Appearance setting.
+  - **Evidence:**
+    - `check:ui` pass (28 contrast pairs AA in both themes).
+    - `check:gradle` pass: app JVM 382/382 (includes the new `GraphiteThemeTest` 5 and `FileTypeColorsTest` 2), relay 82/82, APK/AAB/lint/relay jar.
+    - Artifact checks pass apart from browser JUnit: 11 byte-identical embedded assets in the APK, AAB and relay jar, 16 KB alignment, lint, S20/S21, docs links.
+    - Browser full run: 260 passed, 26 failed. Every failing test also fails or flakes on untouched HEAD 19de0c61 on this machine, checked in a worktree: `ui-repair-console.spec.ts` gave 17 failed / 13 passed on both HEAD and the branch, and the other 11 gave 2–3 failed on each. All are 4 s `uiTimeout` waits. Recorded as pre-existing browser timing flakiness to fix separately; the full browser gate is therefore not green.
+  - Android review screenshots use Robolectric + Roborazzi, opt-in with `-PgraphiteShots`, because the layoutlib screenshot plugin can't load bold/semibold font resources on this machine (confirmed blank on HEAD too).
+  - **Next:** a separate fix for the browser test timing; then G1 (components + Lucide icons).
+
+- **2026-12-14T12:38:16+0530 — Graphite Signal redesign claimed (ACTIVE); S18 parked to PENDING by the owner.** Session [`session/20261214_123816/`](../../session/20261214_123816/), branch `redesign/graphite-signal` (cut from `s08-relay-upload-reset` with the existing uncommitted tree preserved). Owner's final decision: the Graphite Signal kit for the Android app, web console and share page, and the Weather core element. The scope is the foundation plus the full P1–P5 overhaul, built in code; Lucide icons on both clients; one commit per verified phase, with no push or deploy. Plan and phases G0–G6: [REDESIGN_PLAN](REDESIGN_PLAN.md#build-plan-2026-12-14-phases-g0g6). **Next:** owner approval of the plan and the new dependencies, then G0 (tokens and themes). No source code has been changed yet.
+
 - **2026-12-10 — code items CW1–CW5 done** (crash capture in Diagnostics, accessibility roles/labels, exact download names, Playwright assertion timeout, two upload chunks in flight). Gate: browser 286, app 360, relay 65, check:artifacts PASS. Device checks A8, E6, F10, N1 are in the test plan.
 - **2026-12-10 — final test plan:** every open device/browser/network test and the remaining code items are in [FINAL_TEST_PLAN](FINAL_TEST_PLAN.md). Owner direction: finish all code fixes, then run long testing sessions on the final APK; documentation and store formalities are deferred.
 

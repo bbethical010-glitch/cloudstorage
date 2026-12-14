@@ -1,0 +1,39 @@
+#!/usr/bin/env node
+// Graphite Signal guard for the web console and share page: components use gs-* theme utilities only.
+// Fails on old Neo-Bauhaus utilities, raw hex colours, and hard offset shadows in ui/src/app-v2.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
+const dir = join(root, 'ui/src/app-v2');
+const OLD = ['primary', 'on-primary', 'primary-container', 'on-primary-container', 'primary-fixed', 'primary-fixed-dim',
+  'secondary', 'on-secondary', 'secondary-container', 'on-secondary-container', 'secondary-fixed', 'on-secondary-fixed',
+  'tertiary', 'on-tertiary', 'tertiary-container', 'on-tertiary-container', 'background', 'on-background', 'surface',
+  'on-surface', 'on-surface-variant', 'surface-bright', 'surface-dim', 'surface-container', 'surface-container-lowest',
+  'surface-container-low', 'surface-container-high', 'surface-container-highest', 'outline', 'outline-variant', 'error',
+  'on-error', 'error-container', 'on-error-container', 'success', 'warning', 'info'];
+const PREFIX = '(?:bg|text|border|ring|divide|accent|fill|stroke|from|via|to|outline|decoration|placeholder|caret)';
+const rules = [
+  { name: 'old kit utility', re: new RegExp(`(?<![\\w-])${PREFIX}-(?:${OLD.join('|')})(?:/\\d+)?(?![\\w-])`, 'g') },
+  { name: 'raw hex colour', re: /#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3}(?:[0-9a-fA-F]{2})?)?\b(?![\w-])/g },
+  { name: 'hard offset shadow', re: /shadow-\[\d+px_\d+px_0/g },
+  { name: 'Space Grotesk', re: /Space Grotesk/g },
+];
+const files = [];
+(function walk(d) {
+  for (const n of readdirSync(d)) {
+    const p = join(d, n);
+    if (statSync(p).isDirectory()) walk(p);
+    else if (/\.(tsx?|css)$/.test(n) && !n.startsWith('graphite-tokens')) files.push(p);
+  }
+})(dir);
+const hits = [];
+for (const f of files) {
+  readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+    if (line.includes('graphite-allow')) return;
+    for (const r of rules) for (const m of line.matchAll(r.re)) hits.push(`${relative(root, f)}:${i + 1} ${r.name}: ${m[0]}`);
+  });
+}
+if (hits.length) { console.error(`Graphite theme usage: ${hits.length} problem(s)\n- ` + hits.join('\n- ')); process.exit(1); }
+console.log(`Graphite theme usage check passed: ${files.length} files in ui/src/app-v2.`);
