@@ -199,6 +199,10 @@ fun GErrorCard(
     onFix: (() -> Unit)? = null,
     selfFixing: Boolean = false,
     supportDetails: String? = null,
+    /** "Copy details for support": copies the details (the app has no other support channel yet). */
+    onCopyDetails: (() -> Unit)? = null,
+    secondaryLabel: String? = null,
+    onSecondary: (() -> Unit)? = null,
 ) {
     val c = GraphiteTheme.colors
     val accent = when (level) {
@@ -249,6 +253,9 @@ fun GErrorCard(
                 fullWidth = true
             )
         }
+        if (secondaryLabel != null && onSecondary != null) {
+            GButton(secondaryLabel, onSecondary, style = GButtonStyle.Tertiary, fullWidth = true)
+        }
         if (supportDetails != null) {
             Row(
                 modifier = Modifier
@@ -272,6 +279,9 @@ fun GErrorCard(
                         .background(c.surface2)
                         .padding(12.dp)
                 )
+                if (onCopyDetails != null) {
+                    GButton("Copy details for support", onCopyDetails, style = GButtonStyle.Tertiary, size = GButtonSize.Small, icon = Lucide.Copy)
+                }
             }
         }
     }

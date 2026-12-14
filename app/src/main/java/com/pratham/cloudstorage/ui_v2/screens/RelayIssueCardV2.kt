@@ -1,5 +1,9 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.copy.problem
+import com.pratham.cloudstorage.ui_v2.copy.NoticeKind
+import com.pratham.cloudstorage.ui_v2.components.FixCallbacks
+import com.pratham.cloudstorage.ui_v2.components.ProblemCard
 import com.pratham.cloudstorage.ui_v2.components.weather.rememberDeviceOnline
 
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
@@ -33,9 +37,9 @@ import com.pratham.cloudstorage.RelayDiagnostics
 import com.pratham.cloudstorage.ServerService
 import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
 
-/** Explains why remote access is not working right now; hidden while connected or stopped. */
+/** Explains, in plain words, why your link is not working right now; hidden while connected or stopped. */
 @Composable
-fun RelayIssueCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier) {
+fun RelayIssueCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier, onOpenSettings: (() -> Unit)? = null) {
     val status by ServerService.tunnelStatusFlow.collectAsState()
     val diagnostics by RelayDiagnostics.state.collectAsState()
     val online = rememberDeviceOnline()
@@ -47,20 +51,10 @@ fun RelayIssueCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier) {
         deviceOnline = online,
     ) ?: return
 
-    BrutalistCard(
-        modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-        backgroundColor = GraphiteTheme.colors.surface,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Icon(imageVector = Lucide.CloudOff, contentDescription = "Remote access problem", tint = GraphiteTheme.colors.error)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(text = issue.title.uppercase(), color = GraphiteTheme.colors.text, fontWeight = FontWeight.Bold)
-                Text(text = issue.guidance, color = GraphiteTheme.colors.text)
-            }
-        }
-    }
+    ProblemCard(
+        copy = issue.problem(),
+        modifier = modifier.fillMaxWidth(),
+        details = listOf(status.name, diagnostics.lastExceptionMessage, diagnostics.dnsError).filter { it.isNotBlank() }.joinToString(" · "),
+        callbacks = FixCallbacks(onOpenAdvancedSettings = onOpenSettings),
+    )
 }
-

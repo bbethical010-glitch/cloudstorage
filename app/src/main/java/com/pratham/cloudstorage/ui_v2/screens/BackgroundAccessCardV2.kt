@@ -1,5 +1,9 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.copy.problem
+import com.pratham.cloudstorage.ui_v2.copy.NoticeKind
+import com.pratham.cloudstorage.ui_v2.components.FixCallbacks
+import com.pratham.cloudstorage.ui_v2.components.ProblemCard
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.*
 import androidx.compose.foundation.layout.Arrangement
@@ -43,32 +47,5 @@ fun BackgroundAccessCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier
     }
     if (!isNodeRunning || exempt.value) return
 
-    BrutalistCard(
-        modifier = modifier.fillMaxWidth(),
-        backgroundColor = GraphiteTheme.colors.surface,
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(imageVector = Lucide.BatteryWarning, contentDescription = null, tint = GraphiteTheme.colors.error)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(text = "ALLOW BACKGROUND ACTIVITY", color = GraphiteTheme.colors.text, fontWeight = FontWeight.Bold)
-                    Text(
-                        text = "This phone can pause the app soon after you leave it or the screen turns off, " +
-                            "which disconnects remote access and fails uploads. Open battery settings and set " +
-                            "Enablit to “Unrestricted” (on some phones: “Don’t optimize”). " +
-                            "Turning on “Allow background usage” alone is not enough.",
-                        color = GraphiteTheme.colors.text
-                    )
-                }
-            }
-            BrutalistButton(
-                text = "OPEN BATTERY SETTINGS",
-                onClick = { BackgroundAccess.openSettings(context) },
-                backgroundColor = GraphiteTheme.colors.primary,
-                textColor = GraphiteTheme.colors.onPrimary,
-                icon = Lucide.Settings,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
+    ProblemCard(copy = NoticeKind.BATTERY.problem(), modifier = modifier.fillMaxWidth())
 }

@@ -137,7 +137,7 @@ fun MainAppContainerV2(
                             StorageDisconnectedScreenV2(
                                 onSelectFolder = onSelectFolder,
                                 onRetry = onRefreshFiles,
-                                lastKnownLocation = selectedUri?.lastPathSegment ?: "No folder selected"
+                                lastKnownLocation = storageFolderLabel(selectedUri?.lastPathSegment)
                             )
 
                         currentTab == AppTabV2.Host -> HomeScreenV2(

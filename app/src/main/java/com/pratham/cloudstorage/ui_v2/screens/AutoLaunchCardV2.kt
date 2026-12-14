@@ -1,5 +1,9 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.copy.problem
+import com.pratham.cloudstorage.ui_v2.copy.NoticeKind
+import com.pratham.cloudstorage.ui_v2.components.FixCallbacks
+import com.pratham.cloudstorage.ui_v2.components.ProblemCard
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.*
 import androidx.compose.foundation.layout.Arrangement
@@ -32,39 +36,15 @@ fun AutoLaunchCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier) {
     val acknowledged = remember { mutableStateOf(AutoLaunchGuidance.isAcknowledged(context)) }
     if (!isNodeRunning || acknowledged.value || !BackgroundAccess.isExempt(context)) return
 
-    BrutalistCard(
+    val copy = NoticeKind.AUTO_LAUNCH.problem()
+    ProblemCard(
+        copy = copy,
         modifier = modifier.fillMaxWidth(),
-        backgroundColor = GraphiteTheme.colors.surface,
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(imageVector = Lucide.RotateCcw, contentDescription = null, tint = GraphiteTheme.colors.text)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(text = "RESTART AFTER REBOOT", color = GraphiteTheme.colors.text, fontWeight = FontWeight.Bold)
-                    Text(
-                        text = "This phone only restarts apps after a reboot if you allow it. Without that, " +
-                            "your cloud stays offline until you open the app. ${AutoLaunchGuidance.steps(family)}",
-                        color = GraphiteTheme.colors.text
-                    )
-                }
-            }
-            BrutalistButton(
-                text = "OPEN SETTINGS",
-                onClick = { AutoLaunchGuidance.openSettings(context) },
-                backgroundColor = GraphiteTheme.colors.primary,
-                textColor = GraphiteTheme.colors.onPrimary,
-                icon = Lucide.Settings,
-                modifier = Modifier.fillMaxWidth()
-            )
-            BrutalistButton(
-                text = "IT'S ON",
-                onClick = {
-                    AutoLaunchGuidance.acknowledge(context)
-                    acknowledged.value = true
-                },
-                icon = Lucide.Check,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
+        why = "${copy.why} ${AutoLaunchGuidance.steps(family)}",
+        secondaryLabel = "It's on",
+        onSecondary = {
+            AutoLaunchGuidance.acknowledge(context)
+            acknowledged.value = true
+        },
+    )
 }
