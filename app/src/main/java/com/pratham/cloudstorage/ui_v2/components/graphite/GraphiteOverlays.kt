@@ -245,6 +245,8 @@ fun GCoachMark(
     onSkip: () -> Unit,
     modifier: Modifier = Modifier,
     nextLabel: String = if (step >= total) "Done" else "Next",
+    stepLabel: String = "Step $step of $total",
+    skipLabel: String = "Skip tour",
 ) {
     val c = GraphiteTheme.colors
     val shape = RoundedCornerShape(GraphiteRadius.Dialog)
@@ -258,7 +260,7 @@ fun GCoachMark(
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("Step $step of $total", style = EnablitTypographyV2.labelSmall, color = c.bg.copy(alpha = 0.8f))
+        Text(stepLabel, style = EnablitTypographyV2.labelSmall, color = c.bg.copy(alpha = 0.8f))
         Text(title, style = EnablitTypographyV2.titleMedium, color = c.bg, modifier = Modifier.semantics { heading() })
         Text(message, style = EnablitTypographyV2.bodyMedium, color = c.bg)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -266,7 +268,7 @@ fun GCoachMark(
                 Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(GraphiteRadius.Button))
                     .clickable(role = Role.Button, onClick = onSkip).padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center
-            ) { Text("Skip tour", style = EnablitTypographyV2.labelLarge, color = c.bg) }
+            ) { Text(skipLabel, style = EnablitTypographyV2.labelLarge, color = c.bg) }
             Box(
                 Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(GraphiteRadius.Button)).background(c.bg)
                     .clickable(role = Role.Button, onClick = onNext).padding(horizontal = 16.dp),

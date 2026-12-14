@@ -370,7 +370,7 @@ fun SettingsScreenV2(
                     color = GraphiteTheme.colors.text2
                 )
                 BrutalistButton(
-                    text = "REPLAY TOUR",
+                    text = "Show me around",
                     onClick = onReplayTutorial,
                     backgroundColor = GraphiteTheme.colors.primary,
                     textColor = GraphiteTheme.colors.onPrimary,

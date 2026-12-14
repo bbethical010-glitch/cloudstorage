@@ -1,5 +1,8 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.runtime.LaunchedEffect
+import com.pratham.cloudstorage.ui_v2.tour.TourStatus
+import com.pratham.cloudstorage.ui_v2.tour.rememberMissionTour
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.pratham.cloudstorage.ui_v2.components.graphite.GNavItem
 import com.pratham.cloudstorage.ui_v2.components.graphite.GNavBar
@@ -100,7 +103,12 @@ fun MainAppContainerV2(
     onRetryOperation: () -> Unit = {},
     onDismissOperation: () -> Unit = {}
 ) {
-    var showTutorial by remember { mutableStateOf(!hasSeenTutorial) }
+    // G3e: the mission tour replaces the old walkthrough. Missions tick on real events (cloud on, a browser
+    // sign-in, an upload, a share link); people who finished the old tour get a one-time offer instead.
+    val tour = rememberMissionTour(finishedOldTour = hasSeenTutorial, cloudRunning = isNodeRunning, events = recentEvents)
+    LaunchedEffect(tour.state.status) {
+        if (tour.state.status == TourStatus.Finished || tour.state.status == TourStatus.Closed) onFinishTutorial()
+    }
     // Decided on the first frame from state the activity reads synchronously (folder and owner account).
     var setupActive by rememberSaveable { mutableStateOf(selectedUri == null || !hasOwnerAccount) }
     var currentTab by remember { mutableStateOf(AppTabV2.Host) }
@@ -180,7 +188,10 @@ fun MainAppContainerV2(
                             onNavigateToTransfers = { currentTab = AppTabV2.Transfers },
                             onNavigateToShared = { currentTab = AppTabV2.Shared },
                             onNavigateToVault = { currentTab = AppTabV2.Files },
-                            onOpenSettings = { currentTab = AppTabV2.Settings }
+                            onOpenSettings = { currentTab = AppTabV2.Settings },
+                            tour = tour.takeIf { !setupActive && selectedUri != null && hasOwnerAccount },
+                            onConnectPhone = { currentTab = AppTabV2.Remote },
+                            onResetPassword = onResetPassword
                         )
 
                         currentTab == AppTabV2.Files -> FilesScreenV2(
@@ -236,7 +247,7 @@ fun MainAppContainerV2(
                             onOpenBatterySettings = onOpenBatterySettings,
                             onOpenNotificationSettings = onOpenNotificationSettings,
                             onManageUsers = { showUsers = true },
-                            onReplayTutorial = { showTutorial = true },
+                            onReplayTutorial = { tour.start(); currentTab = AppTabV2.Host },
                             onViewLogs = { showLogs = true },
                             onOpenRemote = { currentTab = AppTabV2.Remote }
                         )
@@ -265,23 +276,6 @@ fun MainAppContainerV2(
                 onToggleNode = onToggleNode,
                 onCopyLink = onCopyCode,
                 onOpenNotificationSettings = onOpenNotificationSettings,
-            )
-        }
-
-        // Interactive in-app spotlight walkthrough overlay
-        if (showTutorial && !setupActive && !needsBasics) {
-            AppWalkthroughOverlayV2(
-                onComplete = {
-                    showTutorial = false
-                    onFinishTutorial()
-                },
-                onSkip = {
-                    showTutorial = false
-                    onFinishTutorial()
-                },
-                onStepChange = { tab ->
-                    currentTab = tab
-                }
             )
         }
 

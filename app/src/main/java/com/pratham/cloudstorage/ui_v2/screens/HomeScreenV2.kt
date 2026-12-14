@@ -68,6 +68,9 @@ import com.pratham.cloudstorage.ui_v2.components.weather.WeatherNodeControl
 import com.pratham.cloudstorage.ui_v2.components.weather.WeatherState
 import com.pratham.cloudstorage.ui_v2.components.weather.weatherStateOf
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.tour.MissionTourController
+import com.pratham.cloudstorage.ui_v2.tour.MissionTourSection
+import com.pratham.cloudstorage.ui_v2.tour.TourHomeActions
 import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
@@ -104,6 +107,10 @@ fun HomeScreenV2(
     weather: WeatherState? = null,
     /** Opens More, where the online address can be checked (the "Check the address" fix). */
     onOpenSettings: (() -> Unit)? = null,
+    /** G3e: the mission tour (null hides it, e.g. while setup is showing). */
+    tour: MissionTourController? = null,
+    onConnectPhone: (() -> Unit)? = null,
+    onResetPassword: (() -> Unit)? = null,
 ) {
     val c = GraphiteTheme.colors
     // S09: "works in any browser" only when the cloud is really reachable online.
@@ -151,6 +158,19 @@ fun HomeScreenV2(
         RelayIssueCardV2(isNodeRunning = isNodeRunning, onOpenSettings = onOpenSettings)
         BackgroundAccessCardV2(isNodeRunning = isNodeRunning)
         AutoLaunchCardV2(isNodeRunning = isNodeRunning)
+
+        if (tour != null) {
+            MissionTourSection(
+                tour,
+                TourHomeActions(
+                    onTurnOn = onToggleNode,
+                    onCopyLink = onCopyCode,
+                    onInvite = { showInvite = true },
+                    onConnectPhone = onConnectPhone,
+                    onResetPassword = onResetPassword,
+                )
+            )
+        }
 
         LinkCard(
             cloudOn = isNodeRunning || isNodeStarting,
