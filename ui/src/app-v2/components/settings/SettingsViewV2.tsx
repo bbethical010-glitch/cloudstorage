@@ -7,6 +7,7 @@ import { AppearanceSettingV2 } from './AppearanceSettingV2';
 import type { RequestState } from '../../lib/requestState';
 import { createVaultMetadata, lockVault, unlockVault, type VaultMetadata } from '../../../app/lib/crypto';
 import type { ShareRecord } from '../../lib/shareApi';
+import { ShareLinksListV2 } from '../shared/ShareLinksListV2';
 
 interface SettingsViewV2Props {
   phoneName?: string;
@@ -179,12 +180,7 @@ export const SettingsViewV2: React.FC<SettingsViewV2Props> = ({
             </div>
             {onRefreshShares && <Button size="sm" variant="tertiary" icon="refresh-cw" onClick={onRefreshShares}>Refresh</Button>}
           </div>
-          {sharesState?.status === 'loading' && <div role="status" className="rounded-gs-input bg-gs-surface-2 p-3 text-sm text-gs-text-2">Loading share links…</div>}
-          {sharesState && failed(sharesState.status) && <ErrorStateV2 compact kind={sharesState.errorKind} message={sharesState.message || 'Couldn’t load your share links. None were changed.'} onRetry={onRefreshShares} />}
-          {sharesState?.status !== 'loading' && !failed(sharesState?.status) && shares.length === 0 && (
-            <p className="rounded-gs-input bg-gs-surface-2 p-3 text-sm text-gs-text-2">No share links right now.</p>
-          )}
-          {shares.map(share => <ShareRow key={share.token} share={share} onRevoke={onRevokeShare} />)}
+          <ShareLinksListV2 shares={shares} sharesState={sharesState} onRefresh={onRefreshShares} onRevoke={onRevokeShare} />
         </section>
       )}
 
@@ -202,30 +198,6 @@ export const SettingsViewV2: React.FC<SettingsViewV2Props> = ({
         {vaultStatus === 'CONFIGURED' && <VaultPassphraseForm busy={vaultBusy} passphrase={vaultPassphrase} setPassphrase={setVaultPassphrase} onSubmit={() => { void unlockConfiguredVault(); }} submitLabel="Unlock vault" />}
         {vaultMessage && vaultStatus !== 'error' && <p role="status" className="text-sm text-gs-text-2">{vaultMessage}</p>}
       </section>
-    </div>
-  );
-};
-
-const ShareRow: React.FC<{ share: ShareRecord; onRevoke?: (token: string) => Promise<void> }> = ({ share, onRevoke }) => {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const handleRevoke = async () => {
-    if (!onRevoke || busy || !window.confirm(`Stop the share link for ${share.path}? Anyone using it loses access.`)) return;
-    setBusy(true); setMessage(null);
-    try { await onRevoke(share.token); }
-    catch (error) { setMessage(error instanceof Error ? error.message : "Couldn't stop that link."); }
-    finally { setBusy(false); }
-  };
-  return (
-    <div className="flex flex-col gap-2 rounded-gs-card border border-gs-border bg-gs-surface p-3">
-      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-        <div className="min-w-0">
-          <div className="truncate text-sm font-medium text-gs-text">{share.path}</div>
-          <div className="text-xs text-gs-text-2">{share.permission === 'READ_WRITE' ? 'Look and add' : 'Look only'} · works until {new Date(share.expiresAt).toLocaleString()}</div>
-        </div>
-        <Button size="sm" variant="quiet-destructive" disabled={busy} onClick={() => { void handleRevoke(); }}>{busy ? 'Stopping…' : 'Stop sharing'}</Button>
-      </div>
-      {message && <div role="alert" className="text-xs text-gs-error">{message}</div>}
     </div>
   );
 };

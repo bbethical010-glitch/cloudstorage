@@ -11,6 +11,10 @@ interface FileDetailsInspectorV2Props {
   onRename?: (file: FileNode) => void;
   onDelete?: (file: FileNode) => void;
   onShare?: (file: FileNode) => void;
+  /** Favorites (kept on the phone, per person). Hidden when not given. */
+  isFavorite?: boolean;
+  favoriteBusy?: boolean;
+  onToggleFavorite?: (file: FileNode) => void;
 }
 
 export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
@@ -21,6 +25,9 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
   onRename,
   onDelete,
   onShare,
+  isFavorite = false,
+  favoriteBusy = false,
+  onToggleFavorite,
 }) => {
   const { canRename, canDelete, canCreateShareLink } = usePermissions();
 
@@ -145,7 +152,18 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
 
         {/* Action Bar Footer */}
         <footer className="p-4 bg-gs-surface-2 border-t border-gs-border flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {onToggleFavorite && (
+              <button
+                onClick={() => onToggleFavorite(file)}
+                disabled={favoriteBusy}
+                aria-pressed={isFavorite}
+                className="flex items-center gap-1.5 px-4 py-2 bg-gs-surface text-gs-text border border-gs-border text-xs font-bold hover:bg-gs-surface-2 transition-all disabled:cursor-not-allowed disabled:text-gs-text-disabled"
+              >
+                <AppIcon name="star" size={16} className={isFavorite ? 'text-gs-warning fill-gs-secondary' : undefined} />
+                <span>{isFavorite ? 'Remove from favorites' : 'Add to favorites'}</span>
+              </button>
+            )}
             {canDelete && onDelete && (
               <button
                 onClick={() => onDelete(file)}

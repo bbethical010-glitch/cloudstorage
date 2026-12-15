@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.util.Log
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.withLock
 
 data class IndexEntry(
     val name: String,
@@ -37,12 +38,38 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
     private val mutex = java.util.concurrent.locks.ReentrantReadWriteLock()
     private var rebuildJob: Job? = null
     private var indexReady = false
+    /** One tree walk at a time: the periodic rebuild and on-demand refreshes share it. */
+    private val buildMutex = kotlinx.coroutines.sync.Mutex()
+    @Volatile private var builtAt = 0L
     private fun invalidateIndex() {
         val lock = mutex.writeLock(); lock.lock()
         try { index.clear(); indexReady = false } finally { lock.unlock() }
     }
 
-    suspend fun buildIndex() {
+    suspend fun buildIndex() = buildMutex.withLock { buildIndexLocked() }
+
+    /**
+     * Rebuilds first when the index is older than [maxAgeMs], waiting at most [timeoutMs]. A rebuild that runs out of
+     * time is cancelled and the previous index stays in use, so callers get slightly old results rather than none.
+     */
+    suspend fun refreshIfOlderThan(maxAgeMs: Long, timeoutMs: Long) {
+        if (indexReady && System.currentTimeMillis() - builtAt <= maxAgeMs) return
+        withTimeoutOrNull(timeoutMs) { buildIndex() }
+    }
+
+    /** Newest files first; see [ScopedSearchIndex.recent]. Throws when the index is not ready. */
+    fun recent(limit: Int, pathAllowed: (String) -> Boolean): List<IndexEntry> {
+        val lock = mutex.readLock()
+        lock.lock()
+        try {
+            if (!indexReady) throw SearchIndexUnavailableException()
+            return ScopedSearchIndex.recent(index, limit, pathAllowed)
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    private suspend fun buildIndexLocked() {
         withContext(Dispatchers.IO) {
             try {
                 val root = DocumentFile.fromTreeUri(context, rootUri)
@@ -72,6 +99,7 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
             index.clear()
             index.addAll(entries)
             indexReady = true
+            builtAt = System.currentTimeMillis()
             Log.d("SearchIndex", "Index updated: ${index.size} entries")
         } finally {
             lock.unlock()

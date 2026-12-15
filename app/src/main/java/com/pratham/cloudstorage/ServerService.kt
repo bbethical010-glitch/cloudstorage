@@ -975,6 +975,27 @@ class ServerService : Service() {
                             "$origin/#/share/$token?nodeId=${NodeIdentity.getOrCreate(this@ServerService).nodeId}&v=${NodeUrlBuilder.CONTRACT_VERSION}"
                         }
 
+                        // Favorites (per person, kept on the phone) and Recent (newest files from the search index).
+                        nodeLibraryRoutes(
+                            FavoritesStore(authorizationPrefs),
+                            stat = { path ->
+                                withContext(Dispatchers.IO) {
+                                    resolveSafePath(DocumentFile.fromTreeUri(this@ServerService, rootUri), path)?.takeIf { it.exists() }?.let { doc ->
+                                        LibraryItem(path, doc.name ?: path.substringAfterLast('/'), doc.isDirectory,
+                                            if (doc.isDirectory) 0L else doc.length(), doc.lastModified())
+                                    }
+                                }
+                            },
+                            recent = { limit, allowed ->
+                                // A file sent a moment ago should show up: refresh an index older than 30 s, waiting
+                                // at most 8 s; past that, answer from the previous index.
+                                searchIndexManager.refreshIfOlderThan(maxAgeMs = 30_000, timeoutMs = 8_000)
+                                try {
+                                    searchIndexManager.recent(limit, allowed).map { LibraryItem(it.path, it.name, false, it.size, it.modifiedAt) }
+                                } catch (_: SearchIndexUnavailableException) { null }
+                            },
+                        )
+
                         nodeAuthRoutes(
                             getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE),
                             attemptAllowed = ::isAuthAttemptAllowed,

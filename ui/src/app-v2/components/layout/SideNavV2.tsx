@@ -59,7 +59,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
   const tabs: Array<{ id: NavTabV2; label: string; icon: IconName; aria?: string }> = [
     { id: 'my-files', label: 'All files', icon: 'folder' },
     { id: 'recent', label: 'Recent', icon: 'clock' },
-    { id: 'shared-with-me', label: 'Shared with me', icon: 'users' },
+    { id: 'shared-with-me', label: 'Shared links', icon: 'link' },
     { id: 'favorites', label: 'Favorites', icon: 'star' },
     { id: 'transfers-activity', label: 'Transfers', icon: 'arrow-up-down' },
     { id: 'bin-trash', label: 'Bin', icon: 'trash-2' },

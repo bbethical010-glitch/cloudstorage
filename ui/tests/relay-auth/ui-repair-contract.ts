@@ -44,6 +44,8 @@ export interface UiRepairHost {
   calls: ApiCall[];
   unexpected: string[];
   files: HostFile[];
+  /** Starred paths, newest first, as the phone keeps them (storage-relative, no leading slash). */
+  favorites: string[];
   state: {
     filesStatus: number;
     mutationStatus: number;
@@ -88,6 +90,7 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
   const host: UiRepairHost = {
     calls: [],
     unexpected: [],
+    favorites: [],
     files: [
       { id: 'host-note', name: UI_REPAIR_FILE, path: `/${UI_REPAIR_FILE}`, isDirectory: false, size: 4, lastModified: 1_700_000_000_000 },
       { id: 'host-folder', name: UI_REPAIR_FOLDER, path: `/${UI_REPAIR_FOLDER}`, isDirectory: true, size: 0, lastModified: 1_700_000_000_000 },
@@ -163,6 +166,33 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
     }
     if (url.pathname === '/api/storage') {
       return json(route, 200, { usedBytes: 4, freeBytes: 1020, totalBytes: 1024 });
+    }
+    // Favorites and Recent, shaped like NodeLibraryRoutes on the phone.
+    const relative = (path: string) => path.replace(/^\/+/, '');
+    const libraryItem = (file: HostFile) => ({ path: relative(file.path), name: file.name, isDirectory: file.isDirectory, size: file.size, modifiedAt: file.lastModified });
+    if (url.pathname === '/api/favorites') {
+      if (method === 'GET') {
+        return json(route, 200, { items: host.favorites.map((path, index) => {
+          const file = host.files.find(item => relative(item.path) === path);
+          return { ...(file ? libraryItem(file) : { path, name: path.split('/').pop(), isDirectory: false, size: 0, modifiedAt: 0 }), exists: Boolean(file), addedAt: 1_700_000_100_000 - index };
+        }) });
+      }
+      const path = relative(url.searchParams.get('path') || '');
+      const file = host.files.find(item => relative(item.path) === path);
+      if (!path) return json(route, 400, { error: 'PATH_REQUIRED' });
+      if (method === 'POST') {
+        if (!file) return json(route, 404, { error: 'NOT_FOUND' });
+        if (!host.favorites.includes(path)) host.favorites.unshift(path);
+        return json(route, 200, { favorite: true, ...libraryItem(file) });
+      }
+      if (method === 'DELETE') {
+        host.favorites = host.favorites.filter(item => item !== path);
+        return json(route, 200, { favorite: false, path });
+      }
+    }
+    if (url.pathname === '/api/recent' && method === 'GET') {
+      const items = host.files.filter(file => !file.isDirectory).sort((a, b) => b.lastModified - a.lastModified).map(libraryItem);
+      return json(route, 200, { items });
     }
     if (url.pathname === '/api/status' || url.pathname === `/api/node/${UI_REPAIR_NODE_ID}/status`) {
       return json(route, 200, { online: true, state: 'ONLINE', deviceName: 'Contract Android host' });
