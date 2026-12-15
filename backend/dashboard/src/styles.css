@@ -1,94 +1,51 @@
-/* Enablit control console.
-   Calm graphite surfaces, one blue accent, status colours always paired with an icon and a label. */
+/* Enablit control console, in the Graphite Signal kit (G7).
+   Status colours are always paired with an icon and a label. */
 
+@import './graphite-fonts.css';
+@import './graphite-tokens.css';
+
+/* The dashboard's names, mapped onto the Graphite Signal tokens (G7). graphite-tokens.css switches light and dark
+   (data-theme="light" | "dark", or the system setting when no data-theme is set), so there is one block here.
+   Signal red marks actions, selection and focus; charts use info blue and mustard so red keeps meaning "problem". */
 :root {
-  color-scheme: light;
-  --page: #f5f5f3;
-  --surface: #ffffff;
-  --surface-2: #f0f0ed;
-  --surface-hover: #f6f6f4;
-  --border: rgba(15, 17, 20, 0.09);
-  --border-strong: rgba(15, 17, 20, 0.16);
-  --text: #16171a;
-  --text-2: #5d6066;
-  --text-3: #8b8e94;
-  --accent: #257de0;
-  --accent-ink: #1b64be;
-  --accent-wash: rgba(37, 125, 224, 0.1);
-  --grid: #e9e9e6;
-  --axis: #c2c2c2;
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --good: #0aac23;
-  --good-ink: #006c10;
-  --good-wash: rgba(10, 172, 35, 0.1);
-  --warn: #fbb315;
-  --warn-ink: #8a5700;
-  --warn-wash: rgba(251, 179, 21, 0.14);
-  --crit: #dc3c3d;
-  --crit-ink: #b42324;
-  --crit-wash: rgba(220, 60, 61, 0.1);
-  --neutral: #9a9da3;
-  --shadow: 0 1px 2px rgba(15, 17, 20, 0.05), 0 8px 24px -12px rgba(15, 17, 20, 0.12);
-  --radius: 8px;
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:where(:not([data-theme='light'])) {
-    color-scheme: dark;
-    --page: #0e0f11;
-    --surface: #17181b;
-    --surface-2: #1e2024;
-    --surface-hover: #1c1e21;
-    --border: rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(255, 255, 255, 0.15);
-    --text: #ececec;
-    --text-2: #a1a4aa;
-    --text-3: #71747a;
-    --accent: #338ced;
-    --accent-ink: #6aabf1;
-    --accent-wash: rgba(51, 140, 237, 0.14);
-    --grid: #26282c;
-    --axis: #474747;
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --good-ink: #53c556;
-    --good-wash: rgba(10, 172, 35, 0.14);
-    --warn-ink: #f4c25a;
-    --warn-wash: rgba(251, 179, 21, 0.12);
-    --crit-ink: #f07172;
-    --crit-wash: rgba(220, 60, 61, 0.16);
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -16px rgba(0, 0, 0, 0.6);
-  }
-}
-
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --page: #0e0f11;
-  --surface: #17181b;
-  --surface-2: #1e2024;
-  --surface-hover: #1c1e21;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.15);
-  --text: #ececec;
-  --text-2: #a1a4aa;
-  --text-3: #71747a;
-  --accent: #338ced;
-  --accent-ink: #6aabf1;
-  --accent-wash: rgba(51, 140, 237, 0.14);
-  --grid: #26282c;
-  --axis: #474747;
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --good-ink: #53c556;
-  --good-wash: rgba(10, 172, 35, 0.14);
-  --warn-ink: #f4c25a;
-  --warn-wash: rgba(251, 179, 21, 0.12);
-  --crit-ink: #f07172;
-  --crit-wash: rgba(220, 60, 61, 0.16);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -16px rgba(0, 0, 0, 0.6);
+  --page: var(--gs-bg);
+  --surface: var(--gs-surface);
+  --surface-2: var(--gs-surface-2);
+  --surface-hover: var(--gs-surface-2);
+  --border: var(--gs-border);
+  --border-strong: var(--gs-control-border);
+  --text: var(--gs-text);
+  --text-2: var(--gs-text-2);
+  --text-3: var(--gs-text-3);
+  --accent: var(--gs-primary);
+  --accent-hover: var(--gs-primary-hover);
+  --accent-ink: var(--gs-primary-text);
+  --accent-wash: var(--gs-primary-subtle);
+  /* Links and the info tone use the information blue, so red only ever means a problem or the main action. */
+  --link: var(--gs-info);
+  --info: var(--gs-info);
+  --info-wash: var(--gs-info-bg);
+  --on-accent: var(--gs-on-primary);
+  --focus: var(--gs-focus);
+  --grid: var(--gs-divider);
+  --axis: var(--gs-border-strong);
+  --series-1: var(--gs-info);
+  --series-2: var(--gs-secondary);
+  --good: var(--gs-success);
+  --good-ink: var(--gs-success);
+  --good-wash: var(--gs-success-bg);
+  --warn: var(--gs-secondary);
+  --warn-ink: var(--gs-warning);
+  --warn-wash: var(--gs-warning-bg);
+  --crit: var(--gs-error-fill);
+  --crit-ink: var(--gs-error);
+  --crit-wash: var(--gs-error-bg);
+  --neutral: var(--gs-neutral);
+  /* Shadows only on floating layers (tooltip, dialog). */
+  --shadow: 0 8px 24px var(--gs-scrim-shadow), 0 1px 3px var(--gs-scrim-shadow);
+  --radius: var(--gs-radius-card);
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 
 *,
@@ -109,7 +66,7 @@ body {
 }
 
 a {
-  color: var(--accent-ink);
+  color: var(--link);
   text-decoration: none;
 }
 a:hover {
@@ -117,9 +74,9 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--gs-radius-button);
 }
 
 h1,
@@ -198,7 +155,7 @@ p {
   line-height: 1.2;
 }
 .brand-sub {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-3);
 }
 .nav {
@@ -208,7 +165,7 @@ p {
 }
 .nav-group {
   margin: 14px 8px 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--text-3);
 }
@@ -217,7 +174,7 @@ p {
   align-items: center;
   gap: 10px;
   padding: 7px 8px;
-  border-radius: 6px;
+  border-radius: var(--gs-radius-card);
   color: var(--text-2);
   font-weight: 500;
 }
@@ -226,25 +183,26 @@ p {
   color: var(--text);
   text-decoration: none;
 }
+/* Same as the web console's selected tab: the enforced "Active nav text" pair (primary-text on primary-subtle). */
 .nav a[aria-current='page'] {
-  background: var(--surface-2);
-  color: var(--text);
+  background: var(--accent-wash);
+  color: var(--accent-ink);
 }
 .nav a svg {
   flex: none;
   color: var(--text-3);
 }
 .nav a[aria-current='page'] svg {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .nav-count {
   margin-left: auto;
   min-width: 20px;
   padding: 0 6px;
-  border-radius: 10px;
+  border-radius: var(--gs-radius-dialog);
   background: var(--crit-wash);
   color: var(--crit-ink);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   text-align: center;
 }
@@ -301,7 +259,7 @@ p {
   padding: 2px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-2);
 }
 
@@ -453,16 +411,16 @@ p {
   color: var(--text-2);
 }
 .status.info {
-  color: var(--accent-ink);
+  color: var(--info);
 }
 .tag {
   display: inline-flex;
   align-items: center;
   padding: 1px 7px;
-  border-radius: 4px;
+  border-radius: var(--gs-radius-button);
   background: var(--surface-2);
   color: var(--text-2);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -498,7 +456,7 @@ p {
   color: var(--warn);
 }
 .attention .sev-info {
-  color: var(--accent);
+  color: var(--info);
 }
 
 /* ── Tables ─────────────────────────────────────────────────────────────── */
@@ -547,7 +505,7 @@ td .sub {
   height: 32px;
   padding: 0 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: var(--gs-radius-card);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -565,10 +523,11 @@ td .sub {
 .btn.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .btn.primary:hover:not(:disabled) {
-  background: var(--accent-ink);
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 .btn.danger {
   color: var(--crit-ink);
@@ -595,14 +554,14 @@ td .sub {
   display: inline-flex;
   padding: 2px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--gs-radius-card);
   background: var(--surface-2);
 }
 .segmented button {
   height: 26px;
   padding: 0 10px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--gs-radius-button);
   background: transparent;
   color: var(--text-2);
   font: inherit;
@@ -613,7 +572,7 @@ td .sub {
 .segmented button[aria-pressed='true'] {
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
 .field {
@@ -641,7 +600,7 @@ textarea {
   height: 34px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: var(--gs-radius-input);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -652,10 +611,14 @@ textarea {
   padding: 8px 10px;
   resize: vertical;
 }
+::placeholder {
+  color: var(--text-3);
+  opacity: 1;
+}
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 0;
   border-color: transparent;
 }
@@ -679,8 +642,8 @@ textarea:focus-visible {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  background: var(--gs-surface);
+  box-shadow: 0 0 0 1px var(--gs-border-strong);
   transition: transform 140ms ease;
 }
 .switch[aria-checked='true'] {
@@ -695,7 +658,7 @@ textarea:focus-visible {
   gap: 10px;
   align-items: flex-start;
   padding: 10px 12px;
-  border-radius: 6px;
+  border-radius: var(--gs-radius-card);
   background: var(--surface-2);
   color: var(--text-2);
   font-size: 13px;
@@ -731,7 +694,7 @@ textarea:focus-visible {
 }
 
 .skeleton {
-  border-radius: 4px;
+  border-radius: var(--gs-radius-button);
   background: linear-gradient(90deg, var(--surface-2), var(--surface-hover), var(--surface-2));
   background-size: 200% 100%;
   animation: shimmer 1.4s ease infinite;
@@ -799,7 +762,7 @@ textarea:focus-visible {
 }
 .chart .tick {
   fill: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .chart .crosshair {
@@ -837,7 +800,7 @@ textarea:focus-visible {
   min-width: 140px;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--gs-radius-card);
   background: var(--surface);
   box-shadow: var(--shadow);
   font-size: 12px;
@@ -954,13 +917,13 @@ dialog {
   width: min(420px, calc(100vw - 32px));
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--gs-radius-dialog);
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow);
 }
 dialog::backdrop {
-  background: rgba(10, 11, 13, 0.45);
+  background: var(--gs-overlay);
 }
 .dialog-body {
   display: flex;
@@ -989,8 +952,7 @@ dialog::backdrop {
   padding: 28px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: var(--shadow);
+  border-radius: var(--gs-radius-dialog);
 }
 .auth-foot {
   display: flex;
@@ -1145,7 +1107,7 @@ dialog::backdrop {
   margin-top: 6px;
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--gs-radius-card);
   background: var(--surface-2);
 }
 .checklist {
@@ -1158,7 +1120,7 @@ dialog::backdrop {
   max-height: 220px;
   overflow-y: auto;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--gs-radius-card);
 }
 .check-row {
   display: grid;
@@ -1198,7 +1160,7 @@ dialog::backdrop {
   padding: 0 2px;
   border: 0;
   background: none;
-  color: var(--text-3);
+  color: var(--text-2);
   font: inherit;
   cursor: pointer;
 }
@@ -1222,8 +1184,8 @@ dialog::backdrop {
 .phone-preview {
   padding: 14px;
   border-radius: 18px;
-  background: linear-gradient(160deg, #1d2430, #121418);
-  color: #eef0f3;
+  background: #222629; /* dark-theme surface: a mock of the phone notification shade */
+  color: #f0f0ed;
 }
 .phone-status {
   display: flex;
@@ -1233,7 +1195,7 @@ dialog::backdrop {
   font-weight: 600;
 }
 .phone-status .faint {
-  color: #8f96a3;
+  color: #b7bdba;
   font-weight: 500;
 }
 .phone-notification {
@@ -1241,7 +1203,7 @@ dialog::backdrop {
   width: 100%;
   padding: 12px 14px;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--gs-radius-dialog);
   background: rgba(255, 255, 255, 0.1);
   color: inherit;
   font: inherit;
@@ -1252,11 +1214,11 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
-  color: #c5cad3;
+  font-size: 12px;
+  color: #b7bdba;
 }
 .phone-notification-head .faint {
-  color: #8f96a3;
+  color: #b7bdba;
 }
 .phone-notification-title {
   margin-top: 8px;
@@ -1268,7 +1230,7 @@ dialog::backdrop {
   margin-top: 2px;
   font-size: 13px;
   line-height: 1.4;
-  color: #d9dde3;
+  color: #f0f0ed;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
@@ -1279,7 +1241,7 @@ dialog::backdrop {
   overflow: hidden;
 }
 .phone-preview .faint {
-  color: #8f96a3;
+  color: #b7bdba;
 }
 @media (max-width: 1080px) {
   .compose-grid {

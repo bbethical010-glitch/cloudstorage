@@ -238,6 +238,15 @@ fixed separately, under its own name.
   for `surface-2`, `surface-3` or raised surfaces. `surface-3` carries no text except disabled controls.
 - No opacity on text colours; no text below 12 px (both enforced by `check-theme-usage.mjs`).
 
+**G7: admin dashboard (owner, 2026-12-15):** apply Graphite Signal to `backend/dashboard` (the operator console
+behind Cloudflare Access and passkeys).
+- Look only: operator terms (relay, TURN, node, FCM) stay, since the owner needs the exact system names.
+- Signal red marks buttons, selected navigation and focus; chart series use info blue and mustard, so red keeps
+  meaning "problem" in graphs.
+- Inter and IBM Plex Mono via `@fontsource/*` in `backend/` (same OFL packages as the console; self-hosted).
+- Deploy: after the merge, `npm run deploy:admin` from `backend/` with the owner's Wrangler login (admin Worker only;
+  no migrations, secrets or API Worker changes).
+
 **New dependencies (need owner approval before install):**
 - `ui/` (npm): `lucide-react`, `@fontsource/inter`, `@fontsource/ibm-plex-mono`.
 - Dev only: `lucide-static`, the SVG source for Android vector drawables.
