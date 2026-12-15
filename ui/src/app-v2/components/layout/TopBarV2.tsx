@@ -95,7 +95,7 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
           </span>
           <span className="flex flex-col text-left">
             <span aria-label="Your role" className="text-xs font-semibold leading-none text-gs-text">{roleLabel(role)}</span>
-            {phoneName && <span className="text-[11px] leading-tight text-gs-text-2">{phoneName}</span>}
+            {phoneName && <span className="text-xs leading-tight text-gs-text-2">{phoneName}</span>}
           </span>
         </div>
       </div>

@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
 
 // Scope to the real file section: quick-access pins intentionally duplicate names.
 const fileSection = (page: Page) => page.locator('main section').filter({ hasText: /Files\s*\(\d+\)/ });
-const inspector = (page: Page) => page.getByRole('complementary').filter({ hasText: 'File Inspector & Metadata' });
+const inspector = (page: Page) => page.getByRole('complementary').filter({ hasText: 'File details' });
 const authenticationHeading = (page: Page) => page.getByRole('heading', { name: /^(Open your cloud|Sign in to your cloud)$/i });
 const errorAlert = (page: Page) => page.getByRole('alert').filter({ hasText: /failed|error|unavailable|denied|permission|cannot|could not|unable|not allowed|incomplete|invalid|HTTP\s*[45]\d\d/i }).first();
 

@@ -17,12 +17,13 @@ fun buildLocalAccessUrl(port: Int = DEFAULT_PORT): String {
     return "http://$LOCAL_BIND_HOST:$port"
 }
 
+/** Sizes in the units people see elsewhere on Android and in the web console: decimal KB, MB and GB (G6). */
 fun transferBytes(bytes: Long): String = when {
     bytes < 0 -> "unknown total"
-    bytes >= 1024L * 1024 * 1024 -> String.format(Locale.US, "%.1f GiB", bytes / (1024.0 * 1024 * 1024))
-    bytes >= 1024 * 1024 -> String.format(Locale.US, "%.1f MiB", bytes / (1024.0 * 1024))
-    bytes >= 1024 -> String.format(Locale.US, "%.1f KiB", bytes / 1024.0)
-    else -> "$bytes B"
+    bytes >= 1_000_000_000L -> String.format(Locale.US, "%.1f GB", bytes / 1e9)
+    bytes >= 1_000_000L -> String.format(Locale.US, "%.1f MB", bytes / 1e6)
+    bytes >= 1_000L -> String.format(Locale.US, "%.1f KB", bytes / 1e3)
+    else -> "$bytes bytes"
 }
 
 

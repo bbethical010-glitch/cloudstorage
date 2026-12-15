@@ -38,6 +38,7 @@
   --color-gs-warning-bg: var(--gs-warning-bg);
   --color-gs-error: var(--gs-error);
   --color-gs-error-fill: var(--gs-error-fill);
+  --color-gs-error-fill-hover: var(--gs-error-fill-hover);
   --color-gs-error-bg: var(--gs-error-bg);
   --color-gs-on-error: var(--gs-on-error);
   --color-gs-info: var(--gs-info);

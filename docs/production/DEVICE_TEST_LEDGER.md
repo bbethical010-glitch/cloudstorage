@@ -873,3 +873,13 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
   splash in light and dark mode on Android 12+; the rain glyph while a file moves and the warning glyph after a failed
   transfer; a push in the status bar.
 - **Status:** DEFERRED_TESTS.
+
+### 2026-12-15 — DEFERRED_TESTS: redesign G6 TalkBack and 200% text on a phone
+- **Done off device (G6):** Robolectric audit `GraphiteA11yAudit` (run with `-PgraphiteShots`): 9 screens x 2 themes
+  x 1x/2x text, 260 tappable elements, 0 without a spoken label, 0 under 48 x 48 dp. At 2x only the two online
+  links are cut short (single-line, with Copy beside them; TalkBack reads the full text). Activity's finished rows
+  were restacked after the audit found their status cut at 2x.
+- **On a phone (no phone attached during G6), check:** TalkBack reading order and labels on Home, setup, Files,
+  Activity, Sharing, People, More and the dialogs; Android font size at maximum plus display size at maximum on the
+  same screens; the weather element's spoken state; nothing clipped or overlapping.
+- **Status:** DEFERRED_TESTS.

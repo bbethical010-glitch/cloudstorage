@@ -19,7 +19,7 @@ for (const [role, label] of [['VIEWER', 'Viewer'], ['EDITOR', 'Contributor'], ['
     await expect(page.getByLabel('Your role', { exact: true })).toHaveText(label);
     await expect(page.getByRole('banner').getByRole('button', { name: /Upload$/ })).toHaveCount(role === 'VIEWER' ? 0 : 1);
     await file(page).click();
-    const inspector = page.getByRole('complementary').filter({ hasText: 'File Inspector & Metadata' });
+    const inspector = page.getByRole('complementary').filter({ hasText: 'File details' });
     for (const action of ['Rename', 'Delete', 'Share']) {
       await expect(inspector.getByRole('button', { name: action, exact: true })).toHaveCount(role === 'MANAGER' ? 1 : 0);
     }

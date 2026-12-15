@@ -68,7 +68,7 @@ export const FolderGridV2: React.FC<FolderGridV2Props> = ({
                   <span className=" font-bold text-sm truncate block group-hover:text-gs-info transition-colors">
                     {folder.name}
                   </span>
-                  <span className="text-[11px] font-body text-gs-text-2">
+                  <span className="text-xs font-body text-gs-text-2">
                     Folder
                   </span>
                 </div>

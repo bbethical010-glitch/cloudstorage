@@ -497,7 +497,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 withContext(Dispatchers.Main) {
-                    healthMemState.value = usedMemMb?.let { "$it MiB" } ?: "Unavailable"
+                    healthMemState.value = usedMemMb?.let { "$it MB" } ?: "Unavailable"
                     healthCpuState.value = cpuString
                     healthIoState.value = ioString
                     healthPingState.value = pingString

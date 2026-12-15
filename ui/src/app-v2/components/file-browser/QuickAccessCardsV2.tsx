@@ -82,18 +82,18 @@ export const QuickAccessCardsV2: React.FC<QuickAccessCardsV2Props> = ({
                       <div className="w-10 h-10 bg-gs-primary-subtle border border-gs-border flex items-center justify-center">
                         <AppIcon name="folder-archive" size={24} className="text-gs-text" />
                       </div>
-                      <span className="px-2 py-0.5 bg-gs-bg text-gs-text text-[10px] font-semibold border border-gs-border">
+                      <span className="px-2 py-0.5 bg-gs-bg text-gs-text text-xs font-semibold border border-gs-border">
                         Archive
                       </span>
                     </div>
-                    <span className="text-[10px] font-bold text-gs-text-2 ">
+                    <span className="text-xs font-bold text-gs-text-2 ">
                       {ext} format
                     </span>
                   </div>
                 ) : isMedia ? (
                   <div className="w-full h-full flex items-center justify-center bg-gs-surface-3 relative">
                     <AppIcon name={['MP4', 'MOV', 'WEBM'].includes(ext) ? 'film' : 'camera'} size={36} className="text-gs-primary-text" />
-                    <span className="absolute top-2 right-2 px-1.5 py-0.5 bg-gs-text text-gs-bg text-[10px] font-bold ">
+                    <span className="absolute top-2 right-2 px-1.5 py-0.5 bg-gs-text text-gs-bg text-xs font-bold ">
                       {ext}
                     </span>
                   </div>
@@ -115,7 +115,7 @@ export const QuickAccessCardsV2: React.FC<QuickAccessCardsV2Props> = ({
                     >
                       {file.name}
                     </span>
-                    <span className="text-[11px] text-gs-text-2 font-body block truncate">
+                    <span className="text-xs text-gs-text-2 font-body block truncate">
                       {formattedSize}
                     </span>
                   </div>

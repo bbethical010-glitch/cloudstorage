@@ -189,7 +189,7 @@ export const Menu: React.FC<{ label: string; items: MenuItem[]; trigger?: IconNa
               >
                 {item.icon && <AppIcon name={item.icon} size={16} />}
                 <span className="flex-1">{item.label}</span>
-                {item.shortcut && <kbd className="font-mono text-[11px] text-gs-text-2">{item.shortcut}</kbd>}
+                {item.shortcut && <kbd className="font-mono text-xs text-gs-text-2">{item.shortcut}</kbd>}
               </div>
             </React.Fragment>
           ))}

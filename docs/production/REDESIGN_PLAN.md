@@ -233,6 +233,11 @@ fixed separately, under its own name.
   cloud) on graphite `#222629`. It is also the Android 12+ splash mark and the web tab icon. Today's teal cloud
   with a download arrow is retired.
 
+**G6 rules (from the contrast audit):**
+- Hint text (`text-3`) and red text (`primary-text`, `primary`) are for `bg`, `surface` and `primary-subtle` only; not
+  for `surface-2`, `surface-3` or raised surfaces. `surface-3` carries no text except disabled controls.
+- No opacity on text colours; no text below 12 px (both enforced by `check-theme-usage.mjs`).
+
 **New dependencies (need owner approval before install):**
 - `ui/` (npm): `lucide-react`, `@fontsource/inter`, `@fontsource/ibm-plex-mono`.
 - Dev only: `lucide-static`, the SVG source for Android vector drawables.

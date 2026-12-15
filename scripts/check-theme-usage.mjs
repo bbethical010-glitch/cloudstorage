@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Graphite Signal guard for the web console and share page: components use gs-* theme utilities only.
-// Fails on old Neo-Bauhaus utilities, raw hex colours, and hard offset shadows in ui/src/app-v2.
+// Fails on old Neo-Bauhaus utilities, raw hex colours, hard offset shadows, off-scale small text and faded
+// placeholder colours in ui/src/app-v2.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +24,10 @@ const rules = [
   { name: 'Space Grotesk', re: /Space Grotesk/g },
   { name: 'Material Symbols icon (use AppIcon)', re: /material-symbols/g },
   { name: 'third-party font host', re: /fonts\.(?:googleapis|gstatic)\.com/g },
+  // G6: the type scale starts at 12 px (caption); smaller text is off-scale and hard to read.
+  { name: 'text below the 12 px caption size', re: /(?<![\w-])text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/g },
+  // G6 contrast audit: text colour must not be faded with opacity, which breaks the token contrast pairs.
+  { name: 'translucent placeholder text', re: /placeholder:text-gs-[\w-]+\/\d+/g },
 ];
 const files = [];
 (function walk(d) {

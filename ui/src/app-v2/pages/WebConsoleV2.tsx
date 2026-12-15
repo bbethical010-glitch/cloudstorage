@@ -736,7 +736,7 @@ export const WebConsoleV2: React.FC = () => {
     );
   }
 
-  const freeSpaceText = storage.totalBytes > 0 ? `${(storage.freeBytes / 1e9).toFixed(1)} GB Free` : undefined;
+  const freeSpaceText = storage.totalBytes > 0 ? `${(storage.freeBytes / 1e9).toFixed(1)} GB free` : undefined;
 
   if (auth.checking) return <CheckingSignInV2 />;
 
@@ -879,7 +879,7 @@ export const WebConsoleV2: React.FC = () => {
                     <label htmlFor="select-all" className="cursor-pointer select-none flex items-center gap-1.5">
                       <span>Select all</span>
                       {selectedIds.size > 0 && (
-                        <span className="px-1.5 py-0.2 bg-gs-primary-subtle text-gs-primary-text border border-gs-border text-[10px]">
+                        <span className="px-1.5 py-0.2 bg-gs-primary-subtle text-gs-primary-text border border-gs-border text-xs">
                           {selectedIds.size} Selected
                         </span>
                       )}
@@ -901,7 +901,7 @@ export const WebConsoleV2: React.FC = () => {
                       </div>
                     </>
                   )}
-                  <span className="ml-2 text-[11px] font-body text-gs-text-2 lowercase font-medium">
+                  <span className="ml-2 text-xs font-body text-gs-text-2 lowercase font-medium">
                     / {files.length} items
                   </span>
                 </div>
@@ -938,7 +938,7 @@ export const WebConsoleV2: React.FC = () => {
                         <span className=" font-bold text-xs block">
                           Drop files anywhere to send them to your phone
                         </span>
-                        <span className="text-[11px] text-gs-text-2 font-body">
+                        <span className="text-xs text-gs-text-2 font-body">
                           A file counts as sent only once your phone confirms it’s saved.
                         </span>
                       </div>
@@ -987,7 +987,7 @@ export const WebConsoleV2: React.FC = () => {
                             <span className=" font-bold text-xs text-gs-text">
                               {(action.payload as any)?.displayName || (action.payload as any)?.name || action.id}
                             </span>
-                            <span className="text-[11px] text-gs-text-2">
+                            <span className="text-xs text-gs-text-2">
                               {queueStatusLabel[action.status] ?? action.status}
                             </span>
                           </div>

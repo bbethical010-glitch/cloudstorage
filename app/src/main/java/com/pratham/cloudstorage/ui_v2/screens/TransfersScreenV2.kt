@@ -219,10 +219,11 @@ private fun FinishedRow(item: TransferItem) {
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Icon(if (item.isDownload) Lucide.ArrowDown else Lucide.ArrowUp, contentDescription = if (item.isDownload) "Download" else "Upload", tint = c.text2)
-        Column(Modifier.weight(1f)) {
+        // The status sits under the file details so it keeps the full width at large text sizes.
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(item.filename, style = EnablitTypographyV2.bodyMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(transferBytes(item.totalBytes), style = GraphiteType.technical, color = c.text2)
+            GStatusBadge(item.status.toGStatus(item.isDownload), label = item.status.plainLabel(item.isDownload))
         }
-        GStatusBadge(item.status.toGStatus(item.isDownload), label = item.status.plainLabel(item.isDownload))
     }
 }

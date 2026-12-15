@@ -95,21 +95,21 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
           {/* Selected Summary */}
           <div className="bg-gs-surface-2 border border-gs-border p-2.5 flex items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="px-1.5 py-0.5 bg-gs-text text-gs-bg font-bold text-[10px] shrink-0">
+              <span className="px-1.5 py-0.5 bg-gs-text text-gs-bg font-bold text-xs shrink-0">
                 Selected
               </span>
               <span className=" font-bold truncate text-gs-text">
                 {items.map((i) => i.name).join(', ')}
               </span>
             </div>
-            <span className="text-[11px] font-semibold text-gs-text-2 shrink-0">
+            <span className="text-xs font-semibold text-gs-text-2 shrink-0">
               ~{formattedTotal}
             </span>
           </div>
 
           {/* Current Location */}
           <div className="flex flex-col gap-1 text-xs">
-            <span className=" font-bold text-[11px] text-gs-text-2 ">
+            <span className=" font-bold text-xs text-gs-text-2 ">
               Now in
             </span>
             <div className="flex items-center gap-1.5 font-semibold text-gs-text bg-gs-surface-3 px-2.5 py-1.5 border border-gs-border truncate">
@@ -121,7 +121,7 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
           {/* Choose Destination Folder */}
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span className=" font-bold text-[11px] text-gs-text-2 ">
+              <span className=" font-bold text-xs text-gs-text-2 ">
                 Move to which folder?
               </span>
             </div>
@@ -154,7 +154,7 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
                   return (
                     <div
                       key={folder.path}
-                      className="flex items-center justify-between px-3 py-2 border-b border-gs-border bg-gs-surface-3/40 cursor-not-allowed opacity-60"
+                      className="flex items-center justify-between px-3 py-2 border-b border-gs-border bg-gs-surface-2 cursor-not-allowed"
                     >
                       <div className="flex items-center gap-2.5">
                         <AppIcon name="folder" size={18} className="text-gs-text-2" />
@@ -162,7 +162,7 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
                           {folder.name}
                         </span>
                       </div>
-                      <span className="px-1.5 py-0.2 bg-gs-surface-2 border border-gs-control-border text-[9px] font-bold text-gs-text-2">
+                      <span className="px-1.5 py-0.2 bg-gs-surface-2 border border-gs-control-border text-xs font-bold text-gs-text-2">
                         Here now
                       </span>
                     </div>
@@ -188,14 +188,14 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
                         {folder.name}
                       </span>
                       {isSelected && (
-                        <span className="px-1.5 py-0.2 bg-gs-text text-gs-bg text-[9px] font-bold ">
+                        <span className="px-1.5 py-0.2 bg-gs-text text-gs-bg text-xs font-bold ">
                           Selected
                         </span>
                       )}
                     </span>
                     <span className="flex items-center gap-1.5">
                       {folder.count !== undefined && (
-                        <span className="text-[10px] font-semibold text-gs-text-2">
+                        <span className="text-xs font-semibold text-gs-text-2">
                           {folder.count} items
                         </span>
                       )}

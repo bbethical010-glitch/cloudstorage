@@ -89,9 +89,9 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
 
           {/* List of Files to Delete */}
           <div className="border border-gs-border bg-gs-surface flex flex-col max-h-48 overflow-y-auto">
-            <div className="px-3 py-1.5 bg-gs-surface-2 border-b border-gs-border flex items-center justify-between text-[11px] font-bold sticky top-0">
+            <div className="px-3 py-1.5 bg-gs-surface-2 border-b border-gs-border flex items-center justify-between text-xs font-bold sticky top-0">
               <span className="text-gs-text-2">Files Selected ({items.length})</span>
-              <span className="px-1.5 py-0.5 bg-gs-primary-subtle text-gs-primary-text border border-gs-border text-[10px]">
+              <span className="px-1.5 py-0.5 bg-gs-primary-subtle text-gs-primary-text border border-gs-border text-xs">
                 Total: ~{formattedTotal}
               </span>
             </div>
@@ -107,7 +107,7 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
                       {item.name}
                     </span>
                   </div>
-                  <span className="text-[11px] font-semibold text-gs-text-2 shrink-0">
+                  <span className="text-xs font-semibold text-gs-text-2 shrink-0">
                     {item.size ? `${(item.size / (1024 * 1024)).toFixed(1)} MB` : 'Folder'}
                   </span>
                 </div>
