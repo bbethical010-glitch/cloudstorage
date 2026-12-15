@@ -123,3 +123,44 @@ html {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; scroll-behavior: auto !important; }
 }
+
+/* From Uiverse.io by ZacharyCrespin - https://uiverse.io/ZacharyCrespin/grumpy-stingray-26
+   MIT License, Copyright (c) ZacharyCrespin (Zachary Crespin)
+   The console's loading screen (SquareLoaderV2): seven squares chase each other round a 3×3 grid turned 45°.
+   Scoped as .gs-square-loader; the squares use the brand's red, yellow and blue instead of white so they show
+   in both themes. With reduced motion they hold still where their delays place them. */
+@keyframes gs-square-loader-move {
+  0% { left: 0; top: 0; }
+  10.5% { left: 0; top: 0; }
+  12.5% { left: 32px; top: 0; }
+  23% { left: 32px; top: 0; }
+  25% { left: 64px; top: 0; }
+  35.5% { left: 64px; top: 0; }
+  37.5% { left: 64px; top: 32px; }
+  48% { left: 64px; top: 32px; }
+  50% { left: 32px; top: 32px; }
+  60.5% { left: 32px; top: 32px; }
+  62.5% { left: 32px; top: 64px; }
+  73% { left: 32px; top: 64px; }
+  75% { left: 0; top: 64px; }
+  85.5% { left: 0; top: 64px; }
+  87.5% { left: 0; top: 32px; }
+  98% { left: 0; top: 32px; }
+  100% { left: 0; top: 0; }
+}
+.gs-square-loader { position: relative; width: 96px; height: 96px; transform: rotate(45deg); }
+.gs-square-loader__square {
+  position: absolute; top: 0; left: 0; width: 28px; height: 28px; margin: 2px; border-radius: 0;
+  background: var(--gs-primary);
+  animation: gs-square-loader-move 10s ease-in-out infinite both;
+}
+.gs-square-loader__square:nth-of-type(3n + 2) { background: var(--gs-secondary); }
+.gs-square-loader__square:nth-of-type(3n) { background: var(--gs-info); }
+.gs-square-loader__square:nth-of-type(1) { animation-delay: -1.4285714286s; }
+.gs-square-loader__square:nth-of-type(2) { animation-delay: -2.8571428571s; }
+.gs-square-loader__square:nth-of-type(3) { animation-delay: -4.2857142857s; }
+.gs-square-loader__square:nth-of-type(4) { animation-delay: -5.7142857143s; }
+.gs-square-loader__square:nth-of-type(5) { animation-delay: -7.1428571429s; }
+.gs-square-loader__square:nth-of-type(6) { animation-delay: -8.5714285714s; }
+.gs-square-loader__square:nth-of-type(7) { animation-delay: -10s; }
+@media (prefers-reduced-motion: reduce) { .gs-square-loader__square { animation-play-state: paused; } }

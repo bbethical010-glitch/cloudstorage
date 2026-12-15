@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.components.weather.SteadyStatus
+import com.pratham.cloudstorage.ui_v2.components.weather.rememberSteady
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -115,7 +117,7 @@ fun HomeScreenV2(
     val c = GraphiteTheme.colors
     // S09: "works in any browser" only when the cloud is really reachable online.
     val hostStatus = hostStatusText(isNodeRunning, isNodeStarting, tunnelStatus)
-    val shownWeather = weather ?: weatherStateOf(
+    val rawWeather = weather ?: weatherStateOf(
         lifecycle = when {
             isNodeStarting -> HostLifecycleUiState.STARTING
             isNodeRunning -> HostLifecycleUiState.RUNNING
@@ -127,6 +129,9 @@ fun HomeScreenV2(
         transfers = TransferSnapshot(),
         hostStartFailed = false,
     )
+    // Steady: a tunnel blip or the gap between two files does not flip the card (SteadyStatus).
+    val shownWeather = rememberSteady(rawWeather, SteadyStatus::weatherHoldMs)
+    val shownReachability = rememberSteady(hostStatus.reachability, SteadyStatus::reachabilityHoldMs)
     var showQrModal by remember { mutableStateOf(false) }
     var showInvite by remember { mutableStateOf(false) }
     var showDetails by rememberSaveable { mutableStateOf(false) }
@@ -174,7 +179,7 @@ fun HomeScreenV2(
 
         LinkCard(
             cloudOn = isNodeRunning || isNodeStarting,
-            reachability = hostStatus.reachability,
+            reachability = shownReachability,
             consoleUrl = consoleUrl,
             onCopy = onCopyCode,
             onShowCode = { showQrModal = true },

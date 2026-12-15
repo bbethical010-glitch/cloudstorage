@@ -3004,7 +3004,7 @@ class ServerService : Service() {
                 DebugEventLogger.log("TUNNEL_STATUS ${status.name}")
                 tunnelStatusFlow.value = status
                 if (status != TunnelStatus.Connected) relayPingMsFlow.value = null
-                updateNodeNotification()
+                updateNodeNotificationSteadily()
             }
         ).also { client ->
             client.start()
@@ -3088,6 +3088,26 @@ class ServerService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private var notificationDropJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Tunnel changes reach the ongoing notification only once a drop has lasted (SteadyStatus.DROP_MS), so a
+     * reconnect blip during a transfer does not flip it to "Reconnecting" and back. Getting better shows at once.
+     */
+    private fun updateNodeNotificationSteadily() {
+        val reachability = hostStatusText(isNodeRunning = true, isNodeStarting = false, tunnelStatusFlow.value.name).reachability
+        if (reachability == HostReachability.REACHABLE) {
+            notificationDropJob?.cancel()
+            notificationDropJob = null
+            updateNodeNotification()
+        } else if (notificationDropJob?.isActive != true) {
+            notificationDropJob = scope.launch {
+                kotlinx.coroutines.delay(com.pratham.cloudstorage.ui_v2.components.weather.SteadyStatus.DROP_MS)
+                updateNodeNotification()
+            }
+        }
+    }
 
     private fun updateNodeNotification() {
         if (!isServiceRunning) return
