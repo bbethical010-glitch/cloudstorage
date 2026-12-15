@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enablit · Colour kits</title>
+<link rel="stylesheet" href="shared.css">
+<script src="kits.js"></script>
+<script src="element.js"></script>
+<style>
+  .kits { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 28px; }
+  .kit { background: var(--paper); border: 2px solid var(--ink); border-radius: var(--r-lg); box-shadow: var(--hard-lg); overflow: hidden; color: var(--ink); }
+  .kit.picked { outline: 4px solid var(--ink); outline-offset: 4px; }
+  .kit header { padding: 18px 20px 10px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .kit h3 { font-size: 22px; }
+  .kit .why { padding: 0 20px; margin: 0 0 14px; font-size: 13.5px; color: var(--ink-2); min-height: 42px; }
+  .sw { display: grid; grid-template-columns: 1.6fr 1.6fr 1fr 1fr 1fr 1fr 1fr; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); }
+  .sw div { height: 64px; border-right: 2px solid var(--ink); display: flex; flex-direction: column; justify-content: flex-end; padding: 5px 6px; font: 600 10px var(--body); }
+  .sw div:last-child { border-right: 0; }
+  .sw b { font: 600 10.5px var(--head); }
+  .demo { padding: 18px 20px 20px; display: grid; gap: 14px; }
+  .hero { background: var(--white); border: 2px solid var(--ink); border-radius: var(--r); box-shadow: var(--hard); padding: 14px; display: grid; grid-template-columns: 92px 1fr; gap: 14px; align-items: center; }
+  .hero .el { width: 92px; height: 92px; background: var(--yellow-c); border: 2px solid var(--ink); border-radius: 50%; padding: 6px; }
+  .hero h4 { font-size: 19px; margin-bottom: 2px; }
+  .hero p { margin: 0 0 10px; font-size: 13px; color: var(--ink-2); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .chip .dot.a { background: var(--amber); } .chip .dot.r { background: var(--red); } .chip .dot.b { background: var(--blue); }
+  .file { display: flex; align-items: center; gap: 10px; background: var(--white); border: 2px solid var(--ink); border-radius: var(--r-sm); padding: 8px 12px; font-size: 13.5px; }
+  .file .ic { width: 30px; height: 30px; border-radius: 8px; border: 2px solid var(--ink); display: grid; place-items: center; background: var(--blue-c); color: var(--blue-ink); }
+  .file .bar { flex: 1; height: 8px; border: 1.5px solid var(--ink); border-radius: 99px; background: var(--paper-2); overflow: hidden; }
+  .file .bar i { display: block; height: 100%; width: 64%; background: var(--blue); }
+  .alert { border: 2px solid var(--ink); border-radius: var(--r-sm); background: var(--red-c); color: var(--red-ink); padding: 9px 12px; font-size: 13px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .ok { border: 2px solid var(--ink); border-radius: var(--r-sm); background: var(--mint-c); color: var(--mint-ink); padding: 9px 12px; font-size: 13px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .link { color: var(--blue-ink); font-weight: 600; font-size: 13.5px; }
+  .contrast { font-size: 12px; color: var(--ink-2); display: flex; gap: 10px; flex-wrap: wrap; }
+  .contrast span.bad { color: var(--red-ink); font-weight: 700; }
+  .kit footer { padding: 0 20px 20px; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="wordmark" href="index.html"><span class="dots"><i></i><i></i><i></i></span>enablit</a>
+  <nav class="pagenav" aria-label="Mockup pages">
+    <a href="index.html">Principles &amp; element</a>
+    <a href="element-fire.html">The elements</a>
+    <a href="flow.html">Setup &amp; tour</a>
+    <a href="errors.html">Errors</a>
+    <a class="on" href="colors.html">Colour kits</a>
+  </nav>
+</header>
+<main class="wrap">
+  <section class="section">
+    <div class="eyebrow"><span class="num">C</span> Colour kits</div>
+    <h2>Same design, different colours</h2>
+    <p class="lede">Every kit keeps the same rules: warm paper, one ink colour for text, outlines and shadows, and colours with fixed jobs. A highlight for the main button and the element, an alert colour for errors, an action colour for links and progress, plus success and warning. Pick "Use on every page" to see the setup flow, error screens and elements in that kit. The switcher in the bottom corner works on every page.</p>
+    <div class="kits" id="kits"></div>
+    <a class="panel" href="graphite.html" style="display:flex;gap:16px;align-items:center;margin-top:28px;text-decoration:none"><span style="display:flex;gap:3px"><i style="width:14px;height:14px;background:#C9362B"></i><i style="width:14px;height:14px;background:#D7A928;border-radius:50%"></i><i style="width:14px;height:14px;background:#222629"></i></span><span><b style="font-family:var(--head);font-size:18px">Graphite Signal</b><br><span class="note">A separate kit with its own rules (light and dark, flat borders, small radii). Open the full preview →</span></span></a>
+  </section>
+</main>
+<script>
+  const K = window.EnablitKits;
+  const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const cr = (label, a, b, min) => { const r = ratio(a, b); return `<span class="${r < min ? 'bad' : ''}">${label} ${r.toFixed(1)}:1</span>`; };
+
+  const box = document.getElementById('kits');
+  K.ORDER.forEach((id) => {
+    const k = K.KITS[id], v = K.vars(k);
+    const card = document.createElement('article');
+    card.className = 'kit'; card.dataset.id = id;
+    const seeds = [['Paper', k.paper], ['Ink', k.ink], ['Highlight', k.yellow], ['Alert', k.red], ['Action', k.blue], ['Success', k.mint], ['Warning', k.amber]];
+    card.innerHTML = `
+      <header><h3>${k.name}</h3><span class="note">${id === 'original' ? 'today' : 'new'}</span></header>
+      <p class="why">${k.note}</p>
+      <div class="sw">${seeds.map(([n, c]) => `<div style="background:${c};color:${ratio(c, '#FFFFFF') > ratio(c, k.ink) ? '#fff' : k.ink}"><b>${n}</b>${c}</div>`).join('')}</div>
+      <div class="demo">
+        <div class="hero"><div class="el">${window.EnablitElement.svg('fire', 'on')}</div>
+          <div><h4>Your phone cloud is on</h4><p>3 browsers connected · 41 GB free</p>
+          <div class="row"><button class="btn main sm">Share a file</button><button class="btn dark sm">Pause</button></div></div></div>
+        <div class="row"><span class="chip"><span class="dot"></span>On</span><span class="chip"><span class="dot a"></span>Waiting</span><span class="chip"><span class="dot r"></span>Offline</span><span class="chip"><span class="dot b"></span>Sending</span><span class="chip on">Phone</span></div>
+        <div class="file"><span class="ic ms">description</span><span>trip-photos.zip</span><span class="bar"><i></i></span><span>64%</span></div>
+        <div class="alert"><span class="ms">error</span>Your phone stopped answering. We'll keep trying.</div>
+        <div class="ok"><span class="ms">check_circle</span>All 12 files are safe on your phone.</div>
+        <div class="row"><a class="link" href="#">Open the web console</a></div>
+        <div class="contrast">${cr('Text', v['--ink'], v['--paper'], 7)}${cr('On highlight', v['--ink'], v['--yellow'], 4.5)}${cr('Alert text', v['--red-ink'], v['--red-c'], 4.5)}${cr('Link', v['--blue-ink'], v['--white'], 4.5)}${cr('Success', v['--mint-ink'], v['--mint-c'], 4.5)}</div>
+      </div>
+      <footer><button class="btn sm block" data-use="${id}">Use on every page</button></footer>`;
+    K.applyTo(card, id);
+    box.appendChild(card);
+  });
+  function mark() { const c = K.current(); document.querySelectorAll('.kit').forEach((n) => n.classList.toggle('picked', n.dataset.id === c));
+    document.querySelectorAll('[data-use]').forEach((b) => { const on = b.dataset.use === c; b.textContent = on ? 'In use on every page' : 'Use on every page'; b.classList.toggle('dark', on); }); }
+  box.addEventListener('click', (e) => { const b = e.target.closest('[data-use]'); if (b) K.set(b.dataset.use); });
+  document.addEventListener('kitchange', mark);
+  mark();
+</script>
+</body>
+</html>

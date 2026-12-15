@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 import { usePermissions } from '../../../../src/app/hooks/usePermissions';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
 
@@ -25,16 +26,16 @@ export const FolderGridV2: React.FC<FolderGridV2Props> = ({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <span className="font-headline font-extrabold text-sm uppercase tracking-tight">
+        <span className=" font-semibold text-sm ">
           Folders ({folders.length})
         </span>
         {canCreateFolder && (
           <button
             onClick={onCreateFolderClick}
-            className="text-xs font-headline font-bold uppercase text-on-surface hover:text-secondary flex items-center gap-1 transition-colors"
+            className="text-xs font-bold text-gs-text hover:text-gs-primary-text flex items-center gap-1 transition-colors"
           >
-            <span className="material-symbols-outlined text-[16px]">create_new_folder</span>
-            <span>New Folder</span>
+            <AppIcon name="folder-plus" size={16} />
+            <span>New folder</span>
           </button>
         )}
       </div>
@@ -43,11 +44,11 @@ export const FolderGridV2: React.FC<FolderGridV2Props> = ({
         {folders.map((folder, idx) => {
           // Color accents based on index
           const bgContainers = [
-            'bg-primary-container',
-            'bg-tertiary-container',
-            'bg-secondary-container',
+            'bg-gs-primary-subtle',
+            'bg-gs-info-bg',
+            'bg-gs-error-bg',
           ];
-          const iconColors = ['text-on-primary-container', 'text-tertiary', 'text-secondary'];
+          const iconColors = ['text-gs-text', 'text-gs-info', 'text-gs-primary-text'];
           const bgClass = bgContainers[idx % bgContainers.length];
           const iconClass = iconColors[idx % iconColors.length];
 
@@ -55,20 +56,20 @@ export const FolderGridV2: React.FC<FolderGridV2Props> = ({
             <div
               key={folder.id}
               onClick={() => onOpenFolder(folder.path)}
-              className="p-4 bg-surface border-2 border-primary shadow-[4px_4px_0px_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0px_#1a1a1a] transition-all flex items-center justify-between cursor-pointer group"
+              className="p-4 bg-gs-bg border border-gs-border transition-all flex items-center justify-between cursor-pointer group"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className={`w-10 h-10 ${bgClass} border-2 border-primary flex items-center justify-center shrink-0 shadow-[2px_2px_0px_#1a1a1a] group-hover:scale-105 transition-transform`}
+                  className={`w-10 h-10 ${bgClass} border border-gs-border flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform`}
                 >
-                  <span className={`material-symbols-outlined text-[24px] ${iconClass}`}>folder</span>
+                  <AppIcon name="folder" size={24} className={`${iconClass}`} />
                 </div>
                 <div className="min-w-0">
-                  <span className="font-headline font-bold text-sm uppercase truncate block group-hover:text-tertiary transition-colors">
+                  <span className=" font-bold text-sm truncate block group-hover:text-gs-info transition-colors">
                     {folder.name}
                   </span>
-                  <span className="text-[11px] font-body text-on-surface-variant">
-                    Folder on Phone
+                  <span className="text-[11px] font-body text-gs-text-2">
+                    Folder
                   </span>
                 </div>
               </div>
@@ -82,9 +83,9 @@ export const FolderGridV2: React.FC<FolderGridV2Props> = ({
                     e.stopPropagation();
                     onOpenOptions(folder, e);
                   }}
-                  className="p-1.5 hover:bg-surface-container border border-transparent hover:border-primary text-on-surface transition-all"
+                  className="p-1.5 hover:bg-gs-surface-2 border border-transparent hover:border-gs-border text-gs-text transition-all"
                 >
-                  <span className="material-symbols-outlined text-[18px]">more_vert</span>
+                  <AppIcon name="ellipsis-vertical" size={18} />
                 </button>
               )}
             </div>

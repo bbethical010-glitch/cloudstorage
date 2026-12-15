@@ -17,6 +17,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
@@ -156,74 +162,80 @@ fun DiagnosticsScreen(onBack: () -> Unit, model: DiagnosticsViewModel = viewMode
     }, model::clear)
 }
 
+/**
+ * "Report a problem" (G3g, Graphite). Same view model and the same redacted report: copy it, save it as a file, or
+ * clear and reproduce. The live event lines are technical by nature, so they sit below the plain explanation.
+ */
 @Composable
 internal fun DiagnosticsContent(
     events: List<String>, status: String, message: String, busy: Boolean,
     onBack: () -> Unit, onCopy: () -> Unit, onDownload: () -> Unit, onClear: () -> Unit
 ) {
-    Surface(modifier = Modifier.fillMaxSize(), color = com.pratham.cloudstorage.ui.theme.Canvas) {
-        LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            item {
-                TextButton(onClick = onBack) {
-                    Text("← Back", color = com.pratham.cloudstorage.ui.theme.Midnight, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Logs & Diagnostics",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    color = com.pratham.cloudstorage.ui.theme.Ink
+    val c = com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme.colors
+    val type = com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(c.bg).statusBarsPadding(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton(
+                    com.pratham.cloudstorage.ui_v2.icons.Lucide.ArrowLeft, "Back to More", onBack, tint = c.text
                 )
-                Spacer(Modifier.height(4.dp))
-                Text("Live capture • Connection: $status", style = MaterialTheme.typography.titleSmall, color = com.pratham.cloudstorage.ui.theme.InkSecondary)
-                Spacer(Modifier.height(4.dp))
-                Text("Reproduce the problem, then copy or download this report. It includes device and connection stages. Credentials and file details are never included.", style = MaterialTheme.typography.bodyMedium, color = com.pratham.cloudstorage.ui.theme.InkSecondary)
+                Text("Report a problem", style = type.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
             }
-            item {
-                com.pratham.cloudstorage.ui.components.ESCCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        com.pratham.cloudstorage.ui.components.ESCButton(
-                            text = "Copy logs",
-                            onClick = onCopy,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        com.pratham.cloudstorage.ui.components.ESCSecondaryButton(
-                            text = if (busy) "Export in progress…" else "Download logs (.txt)",
-                            onClick = onDownload,
-                            enabled = !busy,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        com.pratham.cloudstorage.ui.components.ESCGhostButton(
-                            text = "Clear logs",
-                            onClick = onClear,
-                            enabled = !busy,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        if (message.isNotBlank()) {
-                            Text(message, style = MaterialTheme.typography.bodyMedium, color = com.pratham.cloudstorage.ui.theme.Midnight)
-                        }
+            Text(
+                "Make the problem happen again, then copy this report and send it with your message. Passwords, " +
+                    "sign-in details and file names are never included.",
+                style = type.bodyMedium,
+                color = c.text2
+            )
+        }
+        item {
+            com.pratham.cloudstorage.ui_v2.components.graphite.GCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.pratham.cloudstorage.ui_v2.components.graphite.GButton(
+                        "Copy logs", onCopy,
+                        style = com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle.Primary,
+                        icon = com.pratham.cloudstorage.ui_v2.icons.Lucide.Copy, fullWidth = true
+                    )
+                    com.pratham.cloudstorage.ui_v2.components.graphite.GButton(
+                        if (busy) "Saving…" else "Download logs", onDownload,
+                        icon = com.pratham.cloudstorage.ui_v2.icons.Lucide.Download, enabled = !busy, loading = busy, fullWidth = true
+                    )
+                    com.pratham.cloudstorage.ui_v2.components.graphite.GButton(
+                        "Clear logs", onClear,
+                        style = com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle.Tertiary,
+                        enabled = !busy, fullWidth = true
+                    )
+                    if (message.isNotBlank()) {
+                        Text(message, style = type.bodySmall, color = c.text2, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     }
                 }
             }
-            item {
-                Text("Recent Events (${events.size}/200)", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = com.pratham.cloudstorage.ui.theme.Ink)
-                Text("Newest first. Logs stay through navigation, but reset when the app process exits. Export before closing the app.", style = MaterialTheme.typography.bodySmall, color = com.pratham.cloudstorage.ui.theme.InkSecondary)
-            }
-            if (events.isEmpty()) item {
-                com.pratham.cloudstorage.ui.components.ESCCard {
-                    Text("No events yet. Return Home and start Your Cloud.", style = MaterialTheme.typography.bodyMedium, color = com.pratham.cloudstorage.ui.theme.InkSecondary)
-                }
-            }
-            items(events.asReversed(), key = { it }) { line ->
-                Card(
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui.theme.ESCRadius.Small),
-                    colors = CardDefaults.cardColors(containerColor = com.pratham.cloudstorage.ui.theme.Surface),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, com.pratham.cloudstorage.ui.theme.BorderLight),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(line, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = com.pratham.cloudstorage.ui.theme.Ink, modifier = Modifier.padding(12.dp))
-                }
-            }
+        }
+        item {
+            Text("What happened recently", style = type.titleSmall, color = c.text, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+            Text(
+                "Newest first, ${events.size} of 200. This list resets when the app closes, so copy it first. Connection: $status",
+                style = type.bodySmall,
+                color = c.text2
+            )
+        }
+        if (events.isEmpty()) item {
+            Text("Nothing yet. Go back to Home and turn your cloud on.", style = type.bodyMedium, color = c.text2)
+        }
+        items(events.asReversed(), key = { it }) { line ->
+            Text(
+                line,
+                style = com.pratham.cloudstorage.ui_v2.theme.GraphiteType.technical,
+                color = c.text,
+                modifier = Modifier.fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius.Input))
+                    .background(c.surface)
+                    .padding(10.dp)
+            )
         }
     }
 }

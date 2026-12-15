@@ -1,5 +1,12 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.runtime.LaunchedEffect
+import com.pratham.cloudstorage.ui_v2.tour.TourStatus
+import com.pratham.cloudstorage.ui_v2.tour.rememberMissionTour
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.pratham.cloudstorage.ui_v2.components.graphite.GNavItem
+import com.pratham.cloudstorage.ui_v2.components.graphite.GNavBar
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import android.net.Uri
@@ -8,8 +15,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,21 +25,31 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pratham.cloudstorage.*
-import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
+import com.pratham.cloudstorage.ui_v2.components.weather.rememberDeviceOnline
+import com.pratham.cloudstorage.ui_v2.components.weather.weatherState
 import com.pratham.cloudstorage.ui_v2.theme.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 
-enum class AppTabV2(val label: String, val icon: ImageVector) {
-    Host("Host", Icons.Filled.Dns),
-    Files("Files", Icons.Filled.FolderOpen),
-    Transfers("Transfers", Icons.Filled.SyncAlt),
-    Shared("Shared", Icons.Filled.Share),
-    Remote("Remote", Icons.Filled.Cloud),
-    Settings("Settings", Icons.Filled.Tune)
+/**
+ * App destinations. Names are kept (the tour, QR pairing and Sharing switch to them directly); labels follow the
+ * approved mockup. Remote has no tab of its own: it opens from More → Connect another phone.
+ */
+enum class AppTabV2(val label: String, val icon: ImageVector, val inNavBar: Boolean = true) {
+    Host("Home", Lucide.House),
+    Files("Files", Lucide.FolderOpen),
+    Transfers("Activity", Lucide.ArrowDownUp),
+    Shared("Sharing", Lucide.Link),
+    Remote("Connect another phone", Lucide.Smartphone, inNavBar = false),
+    Settings("More", Lucide.Ellipsis);
+
+    /** The nav item lit while this destination is open. */
+    val navOwner: AppTabV2 get() = if (inNavBar) this else Settings
 }
 
 /**
- * Main application shell orchestrating Neo-Bauhaus screens,
- * bottom navigation, onboarding flow, and storage disconnected states.
+ * Main app shell: Graphite bottom navigation, setup, the tour and the folder-missing screen.
  */
 @Composable
 fun MainAppContainerV2(
@@ -77,6 +92,8 @@ fun MainAppContainerV2(
     onRefreshRemoteFiles: () -> Unit,
     onToggleGuestAccess: (Boolean) -> Unit,
     onSetMemoryMode: (String) -> Unit,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onSetThemeMode: (ThemeMode) -> Unit = {},
     onUpdateRelayBaseUrl: (String) -> Unit,
     onResetPassword: () -> Unit,
     onOpenBatterySettings: () -> Unit,
@@ -85,8 +102,16 @@ fun MainAppContainerV2(
     onRetryOperation: () -> Unit = {},
     onDismissOperation: () -> Unit = {}
 ) {
-    var showTutorial by remember { mutableStateOf(!hasSeenTutorial) }
+    // G3e: the mission tour replaces the old walkthrough. Missions tick on real events (cloud on, a browser
+    // sign-in, an upload, a share link); people who finished the old tour get a one-time offer instead.
+    val tour = rememberMissionTour(finishedOldTour = hasSeenTutorial, cloudRunning = isNodeRunning, events = recentEvents)
+    LaunchedEffect(tour.state.status) {
+        if (tour.state.status == TourStatus.Finished || tour.state.status == TourStatus.Closed) onFinishTutorial()
+    }
+    // Decided on the first frame from state the activity reads synchronously (folder and owner account).
+    var setupActive by rememberSaveable { mutableStateOf(selectedUri == null || !hasOwnerAccount) }
     var currentTab by remember { mutableStateOf(AppTabV2.Host) }
+    val deviceOnline = rememberDeviceOnline()
     var showQrScannerModal by remember { mutableStateOf(false) }
     var showUsers by remember { mutableStateOf(false) }
     var showLogs by remember { mutableStateOf(false) }
@@ -105,12 +130,18 @@ fun MainAppContainerV2(
             )
         } else {
             Scaffold(
-                containerColor = CanvasV2,
+                containerColor = GraphiteTheme.colors.bg,
                 bottomBar = {
-                    BottomNavBarV2(
-                        currentTab = currentTab,
-                        onSelectTab = { currentTab = it },
-                        activeTransferCount = transferSnapshot.active.size
+                    GNavBar(
+                        items = AppTabV2.entries.filter { it.inNavBar }.map { tab ->
+                            GNavItem(tab, tab.label, tab.icon, badgeCount = if (tab == AppTabV2.Transfers) transferSnapshot.active.size else 0)
+                        },
+                        selected = currentTab.navOwner,
+                        onSelect = { tab ->
+                            // Re-tapping More while inside Users or Diagnostics returns to More itself.
+                            if (tab == AppTabV2.Settings && currentTab == AppTabV2.Settings) { showUsers = false; showLogs = false }
+                            currentTab = tab
+                        }
                     )
                 }
             ) { paddingValues ->
@@ -130,10 +161,14 @@ fun MainAppContainerV2(
                             StorageDisconnectedScreenV2(
                                 onSelectFolder = onSelectFolder,
                                 onRetry = onRefreshFiles,
-                                lastKnownLocation = selectedUri?.lastPathSegment ?: "No folder selected"
+                                lastKnownLocation = storageFolderLabel(selectedUri?.lastPathSegment)
                             )
 
                         currentTab == AppTabV2.Host -> HomeScreenV2(
+                            weather = uiState.weatherState(
+                                reachability = hostStatusText(isNodeRunning, isNodeStarting, tunnelStatus).reachability,
+                                deviceOnline = deviceOnline
+                            ),
                             isNodeRunning = isNodeRunning,
                             isNodeStarting = isNodeStarting,
                             tunnelStatus = tunnelStatus,
@@ -151,7 +186,11 @@ fun MainAppContainerV2(
                             onNavigateToFiles = { currentTab = AppTabV2.Files },
                             onNavigateToTransfers = { currentTab = AppTabV2.Transfers },
                             onNavigateToShared = { currentTab = AppTabV2.Shared },
-                            onNavigateToVault = { currentTab = AppTabV2.Files }
+                            onNavigateToVault = { currentTab = AppTabV2.Files },
+                            onOpenSettings = { currentTab = AppTabV2.Settings },
+                            tour = tour.takeIf { !setupActive && selectedUri != null && hasOwnerAccount },
+                            onConnectPhone = { currentTab = AppTabV2.Remote },
+                            onResetPassword = onResetPassword
                         )
 
                         currentTab == AppTabV2.Files -> FilesScreenV2(
@@ -191,7 +230,8 @@ fun MainAppContainerV2(
                             onScanQr = onScanQr,
                             onConnectRemote = onConnectRemote,
                             onDisconnectRemote = onDisconnectRemote,
-                            onRefreshFiles = onRefreshRemoteFiles
+                            onRefreshFiles = onRefreshRemoteFiles,
+                            onBack = { currentTab = AppTabV2.Settings }
                         )
 
                         currentTab == AppTabV2.Settings -> SettingsScreenV2(
@@ -200,44 +240,42 @@ fun MainAppContainerV2(
                             relayBaseUrl = relayBaseUrl,
                             onToggleGuestAccess = onToggleGuestAccess,
                             onSetMemoryMode = onSetMemoryMode,
+                            themeMode = themeMode,
+                            onSetThemeMode = onSetThemeMode,
                             onUpdateRelayBaseUrl = onUpdateRelayBaseUrl,
                             onResetPassword = onResetPassword,
                             onOpenBatterySettings = onOpenBatterySettings,
                             onOpenNotificationSettings = onOpenNotificationSettings,
                             onManageUsers = { showUsers = true },
-                            onReplayTutorial = { showTutorial = true },
-                            onViewLogs = { showLogs = true }
+                            onReplayTutorial = { tour.start(); currentTab = AppTabV2.Host },
+                            onViewLogs = { showLogs = true },
+                            onOpenRemote = { currentTab = AppTabV2.Remote }
                         )
                     }
                 }
             }
         }
 
-        // Post-tutorial setup modal: only appears after tutorial is completed or skipped
-        if (!showTutorial && (selectedUri == null || !hasOwnerAccount)) {
-            InitialStorageSetupSheetV2(
+        // Setup (G3d). New installs get the whole flow once; if the folder or the account goes missing later,
+        // only those steps come back. Installs that already have both never see it.
+        val needsBasics = selectedUri == null || !hasOwnerAccount
+        if (setupActive || needsBasics) {
+            val status = hostStatusText(isNodeRunning, isNodeStarting, tunnelStatus)
+            SetupFlowV2(
                 folderUri = selectedUri,
                 hasPasswordSet = hasOwnerAccount,
                 onSelectFolder = onSelectFolder,
                 onSetPassword = onSetOwnerPassword,
-                onComplete = {}
-            )
-        }
-
-        // Interactive in-app spotlight walkthrough overlay
-        if (showTutorial) {
-            AppWalkthroughOverlayV2(
-                onComplete = {
-                    showTutorial = false
-                    onFinishTutorial()
-                },
-                onSkip = {
-                    showTutorial = false
-                    onFinishTutorial()
-                },
-                onStepChange = { tab ->
-                    currentTab = tab
-                }
+                onComplete = { setupActive = false },
+                basicsOnly = !setupActive,
+                isNodeRunning = isNodeRunning,
+                isNodeStarting = isNodeStarting,
+                reachability = status.reachability,
+                consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode),
+                recentEvents = recentEvents,
+                onToggleNode = onToggleNode,
+                onCopyLink = onCopyCode,
+                onOpenNotificationSettings = onOpenNotificationSettings,
             )
         }
 
@@ -251,75 +289,5 @@ fun MainAppContainerV2(
                     .padding(12.dp)
             )
         }
-    }
-}
-
-@Composable
-private fun BottomNavBarV2(
-    currentTab: AppTabV2,
-    onSelectTab: (AppTabV2) -> Unit,
-    activeTransferCount: Int
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(SurfaceContainerLowestV2)
-            .border(2.dp, CharcoalV2)
-            .navigationBarsPadding()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 6.dp, horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AppTabV2.values().forEach { tab ->
-                val isSelected = currentTab == tab
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .selectable(selected = isSelected, role = Role.Tab) { onSelectTab(tab) }
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .background(if (isSelected) EnablitYellowV2 else Color.Transparent)
-                            .then(if (isSelected) Modifier.border(1.5.dp, CharcoalV2) else Modifier)
-                            .padding(horizontal = 10.dp, vertical = 3.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = tab.icon,
-                                contentDescription = tab.label,
-                                tint = CharcoalV2,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            if (tab == AppTabV2.Transfers && activeTransferCount > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .background(FlameRedV2)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(2.dp))
-
-                    Text(
-                        text = tab.label.uppercase(),
-                        style = EnablitTypographyV2.labelSmall.copy(fontSize = 9.sp),
-                        color = if (isSelected) CharcoalV2 else CharcoalMutedV2,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                    )
-                }
-            }
-        }
-
     }
 }

@@ -5,7 +5,7 @@ const invitation = `${UI_REPAIR_CONSOLE}?invite=${'ab'.repeat(16)}&v=1`;
 async function login(page: Page) {
   await page.getByRole('textbox', { name: 'Username', exact: true }).fill('Contract owner');
   await page.getByLabel('Password', { exact: true }).fill('fixture-only-password');
-  await page.getByRole('button', { name: 'Unlock Node Bridge' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
 test('logout leaves credentials reusable and removes the consumed invite from this tab', async ({ page }) => {
@@ -15,8 +15,8 @@ test('logout leaves credentials reusable and removes the consumed invite from th
   await page.goto(invitation);
   await login(page);
   await expect(page.locator('main').getByText(UI_REPAIR_FILE, { exact: true }).first()).toBeVisible();
-  await page.getByRole('button', { name: /Disconnect Node/i }).click();
-  await expect(page.getByRole('heading', { name: 'Node Locked' })).toBeVisible();
+  await page.getByRole('button', { name: /Sign out/i }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in to your cloud' })).toBeVisible();
   expect(page.url()).not.toContain('invite=');
   await login(page);
   await expect(page.locator('main').getByText(UI_REPAIR_FILE, { exact: true }).first()).toBeVisible();
@@ -33,9 +33,9 @@ test('another person with a consumed invitation can explicitly choose ordinary c
   await expect(page.getByRole('alert')).toContainText('Your password has not changed');
   expect(host.requests('/api/auth/verify')).toHaveLength(0);
   expect(host.requests('/api/files')).toHaveLength(0);
-  await page.getByRole('button', { name: 'Sign in with host credentials' }).click();
+  await page.getByRole('button', { name: 'Sign in without the invite' }).click();
   await expect(page).not.toHaveURL(/invite=/);
-  await expect(page.getByRole('heading', { name: 'Node Locked' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to your cloud' })).toBeVisible();
   await login(page);
   await expect(page.locator('main').getByText(UI_REPAIR_FILE, { exact: true }).first()).toBeVisible();
   expect(host.requests('/api/auth/verify', 'POST')).toHaveLength(1);
@@ -64,12 +64,12 @@ test('validation 504 retains only the candidate and retries validation without s
   await page.route('**/api/auth/me', route => route.fulfill({ status: 504, json: { error: 'NODE_UNREACHABLE' } }));
   await page.goto(invitation);
   await login(page);
-  await expect(page.getByRole('button', { name: 'Retry session check' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
   expect(host.requests('/api/files')).toHaveLength(0);
   expect(await page.evaluate(() => sessionStorage.getItem('node_session_token'))).not.toBeNull();
   expect(await page.evaluate(() => sessionStorage.getItem('node_role'))).toBe('VIEWER');
   await page.unroute('**/api/auth/me');
-  await page.getByRole('button', { name: 'Retry session check' }).click();
+  await page.getByRole('button', { name: 'Check again' }).click();
   await expect(page.locator('main').getByText(UI_REPAIR_FILE, { exact: true }).first()).toBeVisible();
   expect(host.requests('/api/auth/redeem-invite', 'POST')).toHaveLength(1);
 });
@@ -80,14 +80,14 @@ test('retrying a candidate after a temporary outage clears it on authoritative r
   await page.route('**/api/auth/me', route => route.fulfill({ status: 503, json: { error: 'NODE_OFFLINE' } }));
   await page.goto(invitation);
   await login(page);
-  await expect(page.getByRole('button', { name: 'Retry session check' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Retry session check' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
   await page.unroute('**/api/auth/me');
   await page.route('**/api/auth/me', route => route.fulfill({ status: 401, json: { error: 'AUTH_FAILED' } }));
-  await page.getByRole('button', { name: 'Retry session check' }).click();
+  await page.getByRole('button', { name: 'Check again' }).click();
   await expect(page.getByRole('alert')).toContainText('HTTP 401');
-  await expect(page.getByRole('button', { name: 'Retry session check' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Check again' })).toHaveCount(0);
   expect(await page.evaluate(() => sessionStorage.getItem('node_session_token'))).toBeNull();
   expect(host.requests('/api/files')).toHaveLength(0);
   expect(host.requests('/api/auth/redeem-invite', 'POST')).toHaveLength(1);

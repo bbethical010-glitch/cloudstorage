@@ -87,31 +87,32 @@ enum class HostReachability { OFFLINE, STARTING, CONNECTING, REACHABLE, RELAY_ER
 data class HostStatusText(val badge: String, val line: String, val reachability: HostReachability) {
     /** Same state as [line], worded for the ongoing node notification (S12: UI and notification agree). */
     val notification: String get() = when (reachability) {
-        HostReachability.REACHABLE -> "Online — reachable from your browser"
-        HostReachability.CONNECTING -> "Running — connecting to the relay…"
-        HostReachability.RELAY_ERROR -> "Running — relay unreachable, retrying"
-        HostReachability.LOCAL_ONLY -> "Running — remote access off"
-        HostReachability.STARTING -> "Starting…"
-        HostReachability.OFFLINE -> "Stopped"
+        HostReachability.REACHABLE -> "Your cloud is on. Open it from any browser."
+        HostReachability.CONNECTING -> "Reconnecting. Your link may not work for a moment."
+        HostReachability.RELAY_ERROR -> "Can't reach Enablit online. Trying again."
+        HostReachability.LOCAL_ONLY -> "Only on your Wi-Fi right now."
+        HostReachability.STARTING -> "Waking up…"
+        HostReachability.OFFLINE -> "Your cloud is off."
     }
 }
 
 fun hostStatusText(isNodeRunning: Boolean, isNodeStarting: Boolean, tunnelStatus: String): HostStatusText = when {
-    isNodeStarting -> HostStatusText("STARTING…", "STARTING THE NODE…", HostReachability.STARTING)
-    !isNodeRunning -> HostStatusText("OFFLINE", "DEVICE OFFLINE • TAP TO START", HostReachability.OFFLINE)
+    // P1 plain words; S09: "on"/"open it from any browser" only when the relay tunnel is really connected.
+    isNodeStarting -> HostStatusText("Starting", "Waking up…", HostReachability.STARTING)
+    !isNodeRunning -> HostStatusText("Off", "Your cloud is off. Tap the weather to start it.", HostReachability.OFFLINE)
     tunnelStatus == TunnelStatus.Connected.name ->
-        HostStatusText("ONLINE", "ONLINE • REACHABLE FROM YOUR BROWSER", HostReachability.REACHABLE)
+        HostStatusText("On", "Your cloud is on. Open it from any browser.", HostReachability.REACHABLE)
     tunnelStatus == TunnelStatus.Connecting.name || tunnelStatus == TunnelStatus.Reconnecting.name ->
-        HostStatusText("CONNECTING…", "RUNNING • CONNECTING TO RELAY…", HostReachability.CONNECTING)
+        HostStatusText("Reconnecting", "Getting back online…", HostReachability.CONNECTING)
     tunnelStatus == TunnelStatus.Error.name ->
-        HostStatusText("RELAY ERROR", "RUNNING • RELAY UNREACHABLE", HostReachability.RELAY_ERROR)
-    else -> HostStatusText("LOCAL ONLY", "RUNNING • REMOTE ACCESS OFF", HostReachability.LOCAL_ONLY)
+        HostStatusText("Reconnecting", "Can't reach Enablit online. Trying again.", HostReachability.RELAY_ERROR)
+    else -> HostStatusText("Wi-Fi only", "Only on your Wi-Fi right now.", HostReachability.LOCAL_ONLY)
 }
 
 /** Human-readable name of the owner's SAF storage folder, e.g. "primary:Docs/Share" -> "Docs/Share". */
 fun storageFolderLabel(lastPathSegment: String?): String {
     val segment = lastPathSegment?.trim().orEmpty()
-    if (segment.isEmpty()) return "No storage folder selected"
+    if (segment.isEmpty()) return "No folder chosen yet"
     return segment.substringAfter(':').ifBlank { segment }
 }
 
@@ -120,8 +121,8 @@ fun storageFolderLabel(lastPathSegment: String?): String {
  * known; all bytes received is "awaiting completion confirmation" (not success) until the host proves it.
  */
 fun transferProgressCaption(bytesTransferred: Long, totalBytes: Long): String = when {
-    totalBytes < 0 -> "IN PROGRESS • SIZE UNKNOWN"
-    bytesTransferred >= totalBytes -> "AWAITING COMPLETION CONFIRMATION"
-    totalBytes == 0L -> "IN PROGRESS"
-    else -> "${((bytesTransferred.coerceAtLeast(0) * 100) / totalBytes).coerceIn(0, 99)}% IN PROGRESS"
+    totalBytes < 0 -> "In progress · size unknown"
+    bytesTransferred >= totalBytes -> "Waiting for your phone to confirm"
+    totalBytes == 0L -> "In progress"
+    else -> "${((bytesTransferred.coerceAtLeast(0) * 100) / totalBytes).coerceIn(0, 99)}% done"
 }

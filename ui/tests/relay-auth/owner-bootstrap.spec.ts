@@ -13,12 +13,12 @@ test('unconfigured owner is established on Android, never through browser signup
     return route.fulfill({ status: 403, json: { error: 'LOCAL_OWNER_SETUP_REQUIRED' } });
   });
   await page.goto(`/#/console/${nodeId}`);
-  await expect(page.getByRole('heading', { name: 'Local owner setup required' })).toBeVisible();
-  await expect(page.getByText(/Open the Android app on the host device/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Finish setting up on your phone' })).toBeVisible();
+  await expect(page.getByText(/Open Enablit on your phone/)).toBeVisible();
   await expect(page.getByPlaceholder('Password', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Set Password' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Check again' }).click();
-  await expect(page.getByRole('heading', { name: 'Local owner setup required' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Finish setting up on your phone' })).toBeVisible();
   expect(signupRequests).toEqual([]);
 });
 
@@ -37,7 +37,7 @@ for (const status of [401, 410, 502, 503]) {
     // Historical wrong-method validator call also fails; it must not count as a pass.
     await page.route('**/api/auth/verify*', route => route.fulfill({ status, json: { error: 'fixture_denial' } }));
     await page.goto(`/#/console/${nodeId}`);
-    await expect(page.getByRole('heading', { name: 'Node Locked' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign in to your cloud' })).toBeVisible();
     expect(validatorRequests.length).toBeGreaterThan(0);
     expect(validatorRequests.every(method => method === 'GET')).toBe(true);
   });
@@ -59,7 +59,7 @@ test('valid stored viewer session is checked on its node without elevating its r
   });
   await page.goto(`/#/console/${nodeId}`);
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('node_role'))).toBe('VIEWER');
-  await expect(page.getByRole('heading', { name: 'Node Locked' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Sign in to your cloud' })).toHaveCount(0);
   expect(headers.some(header => header['authorization'] === 'Bearer synthetic-viewer-token' && header['x-node-id'] === nodeId.toUpperCase())).toBe(true);
 });
 
@@ -68,17 +68,17 @@ test('malformed successful validator identity still requires login', async ({ pa
   await page.route('**/api/auth/status*', route => route.fulfill({ json: { hasAccount: true, ownerSetupRequired: false } }));
   await page.route('**/api/auth/me*', route => route.fulfill({ json: { role: 'OWNER' } }));
   await page.goto(`/#/console/${nodeId}`);
-  await expect(page.getByRole('heading', { name: 'Node Locked' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to your cloud' })).toBeVisible();
 });
 
 test('a reset detected during credential login returns to local setup without retaining password', async ({ page }) => {
   await page.route('**/api/auth/status*', route => route.fulfill({ json: { hasAccount: true, ownerSetupRequired: false } }));
   await page.route('**/api/auth/verify*', route => route.fulfill({ status: 423, json: { error: 'LOCAL_OWNER_SETUP_REQUIRED' } }));
   await page.goto(`/#/console/${nodeId}`);
-  await expect(page.getByRole('heading', { name: 'Node Locked' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to your cloud' })).toBeVisible();
   await page.getByPlaceholder('Username', { exact: true }).fill('owner');
   await page.getByPlaceholder('Password', { exact: true }).fill('synthetic owner password');
-  await page.getByRole('button', { name: 'Unlock Node Bridge' }).click();
-  await expect(page.getByRole('heading', { name: 'Local owner setup required' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Finish setting up on your phone' })).toBeVisible();
   await expect(page.getByPlaceholder('Password', { exact: true })).toHaveCount(0);
 });

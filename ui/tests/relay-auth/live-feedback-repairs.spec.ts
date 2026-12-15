@@ -4,20 +4,20 @@ test.describe('Live tester feedback repairs', () => {
   test('active V2 settings exposes a host-backed revoke action', async ({ page }) => {
     await page.goto('/tests/relay-auth/fixture.html');
     await page.evaluate(() => (window as any).mountV2SettingsWithShares());
-    await expect(page.getByRole('heading', { name: 'Active Public Shares', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Share links', exact: true })).toBeVisible();
     await expect(page.getByText('Shared/report.txt', { exact: true })).toBeVisible();
     page.once('dialog', dialog => void dialog.accept());
-    await page.getByRole('button', { name: 'Revoke link', exact: true }).click();
+    await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
     await expect.poll(() => page.evaluate(() => Boolean((window as any).revokedShare))).toBe(true);
   });
 
   test('active V2 settings preserves the host-confirmed corrupt-vault state', async ({ page }) => {
     await page.goto('/tests/relay-auth/fixture.html');
     await page.evaluate(() => (window as any).mountV2SettingsWithCorruptVault());
-    await expect(page.getByRole('heading', { name: 'Encrypted Vault', exact: true })).toBeVisible();
-    await expect(page.getByText(/Vault metadata is corrupt/i)).toBeVisible();
-    await expect(page.getByRole('alert')).toContainText('Vault metadata is corrupt');
-    await expect(page.getByRole('button', { name: 'Configure vault', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'SecureVault', exact: true })).toBeVisible();
+    await expect(page.getByText(/settings are damaged/i).first()).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('settings are damaged');
+    await expect(page.getByRole('button', { name: 'Set up vault', exact: true })).toHaveCount(0);
   });
 
   test('share management API rejects invalid records and uses DELETE for revocation', async ({ page }) => {

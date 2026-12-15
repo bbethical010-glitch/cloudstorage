@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { AppIcon } from '../components/ui/AppIcon';
 import { useParams, useSearchParams } from 'react-router';
 import '../styles/v2-theme.css';
 
@@ -22,6 +23,7 @@ import { ErrorStateV2 } from '../components/states/ErrorStateV2';
 import { LoadingSkeletonV2 } from '../components/states/LoadingSkeletonV2';
 import { UnavailableSurfaceV2 } from '../components/states/UnavailableSurfaceV2';
 import { ConnectScreenV2 } from '../components/auth/ConnectScreenV2';
+import { CheckingSignInV2, OwnerSetupRequiredV2, SignInV2 } from '../components/auth/SignInScreensV2';
 
 import { StorageAdapter } from '../../app/lib/StorageAdapter';
 import { useWebRTC } from '../../app/hooks/useWebRTC';
@@ -41,17 +43,29 @@ import { getAllActions, enqueue, reviewAction, approveReviewedAction, replayAll,
 import { storageMessage } from '../../app/lib/offline/BrowserStore';
 import type { FileNode } from '../../app/components/web/console/types';
 import { transferStore, useTransferRecords, type TransferScope, type TransferRecord } from '../lib/transferStore';
-import { classifyRequestFailure, type RequestState } from '../lib/requestState';
+import { weatherForConsole } from '../lib/weather';
+import { classifyRequestFailure, plainTransportError, type RequestState } from '../lib/requestState';
 import { isTestLogsEnabled, recordTestLog, testLogReport } from '../lib/testDiagnostics';
 
 type V2ConnectionStatus = 'direct' | 'relay' | 'connecting' | 'offline' | 'failed' | 'unknown';
 type StorageInfo = { usedBytes: number; freeBytes: number; totalBytes: number };
 
+/** Plain words for each queued action's state (the stored values stay as they are). */
+const queueStatusLabel: Record<string, string> = {
+  PENDING: 'Waiting to send',
+  REPLAYING: 'Sending…',
+  COMPLETED: 'Sent',
+  NEEDS_RESELECTION: 'Choose the files again',
+  NEEDS_REVIEW: 'Check before sending',
+  CONFLICT: 'The folder changed. Add it again.',
+  CANCELLED: 'Cancelled',
+};
+
 const unavailableSurfaceLabels: Partial<Record<NavTabV2, string>> = {
-  'shared-with-me': 'Shared with Me',
+  'shared-with-me': 'Shared with me',
   recent: 'Recent',
   favorites: 'Favorites',
-  'bin-trash': 'Bin / Trash',
+  'bin-trash': 'Bin',
 };
 
 export const WebConsoleV2: React.FC = () => {
@@ -121,6 +135,21 @@ export const WebConsoleV2: React.FC = () => {
   const transferReasons = useRef(new Map<string, 'cancelled' | 'paused'>());
   const transferSessionId = useMemo(() => crypto.randomUUID(), [session?.token, session?.nodeId]);
   const transfers = useTransferRecords();
+  const [browserOnline, setBrowserOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
+  useEffect(() => {
+    const update = () => setBrowserOnline(navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update); };
+  }, []);
+  // G2: the console's weather comes only from what the browser verified (connection, its own network,
+  // bytes actually moving, and the typed error of the latest file or storage request).
+  const consoleWeather = weatherForConsole({
+    connection: connectionStatus,
+    browserOnline,
+    movingFiles: transfers.some((record) => record.status === 'active' || record.status === 'verifying'),
+    errorKind: fileRequest.errorKind ?? storageRequest.errorKind ?? null,
+  });
   const transferSessionScope = useMemo(() => session ? {
     origin: window.location.origin,
     nodeId: session.nodeId,
@@ -245,7 +274,7 @@ export const WebConsoleV2: React.FC = () => {
   const canUpload = !!session?.permissions.includes('UPLOAD');
 
   const getHeaders = useCallback((): Record<string, string> => {
-    if (!session || sessionStorage.getItem('node_session_token') !== session.token) throw new Error('Sign in to this host again.');
+    if (!session || sessionStorage.getItem('node_session_token') !== session.token) throw new Error('Please sign in again.');
     return { Authorization: `Bearer ${session.token}`, 'X-Node-Id': session.nodeId };
   }, [session]);
 
@@ -448,7 +477,7 @@ export const WebConsoleV2: React.FC = () => {
 
   // Connect Handler
   const handleConnect = async (code: string, password?: string) => {
-    if (!nodeId || !password) throw new Error('A six-digit code cannot authenticate this session. Open the full node link from your Android phone and sign in with your host credentials.');
+    if (!nodeId || !password) throw new Error('Open the full link from the Enablit app on your phone, then sign in.');
     await auth.login(usernameInput, password);
   };
 
@@ -688,122 +717,35 @@ export const WebConsoleV2: React.FC = () => {
   const isLoadingFiles = fileRequest.status === 'loading';
   const fileRequestFailed = ['error', 'offline', 'expired', 'disconnected'].includes(fileRequest.status);
 
-  if (ownerSetupRequired) {
-    return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 select-none font-body">
-        <div className="max-w-md w-full bg-surface-bright border-2 border-primary shadow-[8px_8px_0px_#1a1a1a] p-8 text-center flex flex-col items-center gap-4">
-          <div className="w-14 h-14 bg-secondary border-2 border-primary flex items-center justify-center shadow-[3px_3px_0px_#1a1a1a]">
-            <span className="material-symbols-outlined text-surface text-3xl">key</span>
-          </div>
-          <h2 className="font-headline font-black text-xl uppercase tracking-tight text-on-surface">
-            Local owner setup required
-          </h2>
-          <p className="font-body text-sm text-on-surface-variant leading-relaxed">
-            Open the Android app on the host device to complete initial setup and set your cloud password.
-          </p>
-          <button
-            onClick={checkAuthStatus}
-            className="w-full mt-2 py-3 bg-primary text-on-primary border-2 border-primary font-headline font-black text-sm uppercase tracking-wider shadow-[4px_4px_0px_#ffcc00] hover:bg-primary-container hover:text-on-primary-container transition-all active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
-          >
-            Check again
-          </button>
-        </div>
-      </div>
-    );
-  }
+  if (ownerSetupRequired) return <OwnerSetupRequiredV2 onCheckAgain={checkAuthStatus} />;
 
   if (!isAuthenticated && nodeLocked) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 select-none font-body">
-        <div className="max-w-md w-full bg-surface-bright border-2 border-primary shadow-[8px_8px_0px_#1a1a1a] p-8 flex flex-col gap-6">
-          <div className="text-center flex flex-col items-center gap-2">
-            <div className="w-14 h-14 bg-primary-container border-2 border-primary flex items-center justify-center shadow-[3px_3px_0px_#1a1a1a] mb-1">
-              <span className="material-symbols-outlined text-3xl text-on-primary-container">lock</span>
-            </div>
-            <h2 className="font-headline font-black text-2xl uppercase tracking-tight text-on-surface">
-              Node Locked
-            </h2>
-            <p className="font-body text-xs text-on-surface-variant">
-              {inviteCode ? 'This invitation requires the host owner’s credentials. For your own user account, open the user sign-in link instead.' : 'Enter the username and password created for you in Android Settings → Manage users, or the owner credentials.'}
-            </p>
-          </div>
-
-          {inviteError && (
-            <div role="alert" className="p-3 bg-error-container text-error border-2 border-error font-headline text-xs font-bold uppercase shadow-[2px_2px_0px_#1a1a1a]">
-              {inviteError}
-            </div>
-          )}
-
-          {loginError && (
-            <div role="alert" className="p-3 bg-error-container text-error border-2 border-error font-headline text-xs font-bold uppercase shadow-[2px_2px_0px_#1a1a1a]">
-              {loginError}
-            </div>
-          )}
-
-          <form onSubmit={handleUnlockNodeBridge} className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="host-username" className="font-headline font-bold text-xs uppercase text-on-surface">Username</label>
-              <input
-                id="host-username"
-                name="username"
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                type="text"
-                placeholder="Username"
-                value={usernameInput}
-                onChange={(e) => setUsernameInput(e.target.value)}
-                className="w-full bg-surface border-2 border-primary py-2.5 px-3.5 font-headline font-bold text-sm text-on-surface focus:outline-none shadow-[2px_2px_0px_#1a1a1a]"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="host-password" className="font-headline font-bold text-xs uppercase text-on-surface">Password</label>
-              <input
-                id="host-password"
-                name="password"
-                autoComplete="current-password"
-                type="password"
-                placeholder="Password"
-                value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                className="w-full bg-surface border-2 border-primary py-2.5 px-3.5 font-body text-sm text-on-surface focus:outline-none shadow-[2px_2px_0px_#1a1a1a]"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={auth.canRetryValidation}
-              className="w-full mt-2 py-3 bg-primary text-on-primary border-2 border-primary font-headline font-black text-sm uppercase tracking-wider shadow-[4px_4px_0px_#ffcc00] hover:bg-primary-container hover:text-on-primary-container transition-all active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
-            >
-              Unlock Node Bridge
-            </button>
-          </form>
-          {auth.canRetryValidation && (
-            <button type="button" onClick={() => { setLoginError(null); void checkAuthStatus(); }} className="border-2 border-primary p-3 font-bold">
-              Retry session check
-            </button>
-          )}
-          {inviteCode && (
-            <button type="button" onClick={useHostLogin} className="border-2 border-primary p-3 font-bold">
-              Sign in with host credentials
-            </button>
-          )}
-        </div>
-      </div>
+      <SignInV2
+        inviteCode={inviteCode}
+        username={usernameInput}
+        password={passwordInput}
+        onUsernameChange={setUsernameInput}
+        onPasswordChange={setPasswordInput}
+        onSubmit={handleUnlockNodeBridge}
+        canRetryValidation={auth.canRetryValidation}
+        onRetryValidation={() => { setLoginError(null); void checkAuthStatus(); }}
+        onDropInvite={useHostLogin}
+        errors={[inviteError, loginError]}
+      />
     );
   }
 
   const freeSpaceText = storage.totalBytes > 0 ? `${(storage.freeBytes / 1e9).toFixed(1)} GB Free` : undefined;
 
-  if (auth.checking) return <div role="status" className="p-8">Verifying host session…</div>;
+  if (auth.checking) return <CheckingSignInV2 />;
 
   if (!isAuthenticated) {
     return (
       <div className="relative">
         {(inviteError || auth.error) && (
-          <div role="alert" className="fixed top-4 left-1/2 -translate-x-1/2 z-50 p-3 bg-error-container text-error border-2 border-error font-headline text-xs font-bold uppercase shadow-[4px_4px_0px_#1a1a1a]">
-            {auth.error || inviteError}
+          <div role="alert" className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-md rounded-gs-input border border-gs-error bg-gs-error-bg p-3 text-sm text-gs-error">
+            {plainTransportError(auth.error || inviteError || '')}
           </div>
         )}
         <ConnectScreenV2
@@ -816,7 +758,7 @@ export const WebConsoleV2: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen bg-background font-body text-on-surface antialiased">
+    <div className="flex flex-col md:flex-row min-h-screen bg-gs-bg font-body text-gs-text antialiased">
       {canUpload && (
         <input
           type="file"
@@ -839,6 +781,7 @@ export const WebConsoleV2: React.FC = () => {
         onUploadClick={() => fileInputRef.current?.click()}
         phoneName={undefined}
         connectionStatus={connectionStatus}
+        weather={consoleWeather}
         storage={storage}
         fileCount={isLoadingFiles || fileRequestFailed || fileRequest.status === 'idle' ? undefined : files.length}
         onDisconnect={() => { void auth.disconnect(); if (inviteCode) useHostLogin(); }}
@@ -860,21 +803,21 @@ export const WebConsoleV2: React.FC = () => {
           onUploadClick={() => fileInputRef.current?.click()}
         />
 
-        <main className="w-full pt-0 md:pt-16 bg-background flex-1 flex flex-col">
+        <main className="w-full pt-0 md:pt-16 bg-gs-bg flex-1 flex flex-col">
           {['error', 'offline', 'expired', 'disconnected'].includes(storageRequest.status) && (
             <ErrorStateV2
               compact
               kind={storageRequest.errorKind}
-              message={storageRequest.message || 'Storage capacity is unavailable. File operations remain scoped to verified host responses.'}
+              message={storageRequest.message || "Couldn't read how much space your phone has. Your files still work."}
               onRetry={loadStorage}
             />
           )}
           {operationFailure && currentTab !== 'transfers-activity' && (
-            <div className="border-2 border-error">
+            <div className="border border-gs-error">
               <ErrorStateV2 compact kind={operationFailure.kind} message={operationFailure.message} onDismiss={() => setOperationError(null)} />
             </div>
           )}
-          {queueError && <div role="alert" className="p-4 border-2 border-error text-error">{queueError}</div>}
+          {queueError && <div role="alert" className="p-4 border border-gs-error text-gs-error">{queueError}</div>}
           {isFileSurface && fileRequestFailed ? (
             <ErrorStateV2 kind={fileRequest.errorKind} message={fileRequest.message} onRetry={retryConnection} />
           ) : isFileSurface && isLoadingFiles ? (
@@ -896,9 +839,9 @@ export const WebConsoleV2: React.FC = () => {
               canUpload={canUpload}
               onCancelTransfer={(id) => {
                 transferReasons.current.set(id, 'cancelled');
-                transferStore.update(id, { status: 'cancelling', error: 'Transfer cancellation requested; waiting for host acknowledgement.' });
+                transferStore.update(id, { status: 'cancelling', error: 'Stopping… waiting for your phone to confirm.' });
                 transferControllers.current.get(id)?.abort(new DOMException('Transfer cancelled by the user.', 'AbortError'));
-                setOperationError('Transfer cancellation requested. The host will confirm staged-data cleanup when supported.');
+                setOperationError('Stopping that transfer. Your phone will tidy up the part that already arrived.');
               }}
               onClearHistory={() => transferStore.clearHistory()}
               freeSpace={freeSpaceText}
@@ -923,42 +866,42 @@ export const WebConsoleV2: React.FC = () => {
           ) : (
             <div className="flex flex-col w-full">
               {/* Path & Selection Bar */}
-              <div className="px-8 py-5 border-b-2 border-primary bg-surface-bright flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex items-center flex-wrap gap-2 text-xs font-headline font-bold uppercase tracking-wide">
-                  <div className="flex items-center gap-1.5 px-2.5 py-1 bg-surface-container border-2 border-primary text-on-surface shadow-[2px_2px_0px_#1a1a1a]">
+              <div className="px-8 py-5 border-b border-gs-border bg-gs-surface flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-center flex-wrap gap-2 text-xs font-bold ">
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 bg-gs-surface-2 border border-gs-border text-gs-text">
                     <input
                       id="select-all"
                       type="checkbox"
                       checked={files.length > 0 && selectedIds.size === files.length}
                       onChange={(e) => handleSelectAll(e.target.checked)}
-                      className="w-4 h-4 rounded-none accent-primary cursor-pointer border-2 border-primary"
+                      className="w-4 h-4 rounded-none accent-gs-primary cursor-pointer border border-gs-border"
                     />
                     <label htmlFor="select-all" className="cursor-pointer select-none flex items-center gap-1.5">
-                      <span>Select All</span>
+                      <span>Select all</span>
                       {selectedIds.size > 0 && (
-                        <span className="px-1.5 py-0.2 bg-primary-container text-on-primary-container border border-primary text-[10px]">
+                        <span className="px-1.5 py-0.2 bg-gs-primary-subtle text-gs-primary-text border border-gs-border text-[10px]">
                           {selectedIds.size} Selected
                         </span>
                       )}
                     </label>
                   </div>
-                  <span className="material-symbols-outlined text-outline text-[16px]">chevron_right</span>
+                  <AppIcon name="chevron-right" size={16} className="text-gs-text-3" />
                   <div
                     onClick={() => loadFiles('/')}
-                    className="flex items-center gap-1 px-2.5 py-1 bg-surface-container border-2 border-primary text-on-surface hover:bg-primary-container cursor-pointer transition-colors"
+                    className="flex items-center gap-1 px-2.5 py-1 bg-gs-surface-2 border border-gs-border text-gs-text hover:bg-gs-primary-subtle cursor-pointer transition-colors"
                   >
-                    <span>Storage Root</span>
+                    <span>Your files</span>
                   </div>
                   {currentPath !== '/' && (
                     <>
-                      <span className="material-symbols-outlined text-outline text-[16px]">chevron_right</span>
-                      <div className="flex items-center gap-1 px-3 py-1 bg-primary text-on-primary border-2 border-primary shadow-[2px_2px_0px_#ffcc00]">
-                        <span className="material-symbols-outlined text-[16px] text-primary-fixed">folder</span>
+                      <AppIcon name="chevron-right" size={16} className="text-gs-text-3" />
+                      <div className="flex items-center gap-1 px-3 py-1 bg-gs-text text-gs-bg border border-gs-border">
+                        <AppIcon name="folder" size={16} className="text-gs-bg" />
                         <span>{currentPath.split('/').filter(Boolean).pop()}</span>
                       </div>
                     </>
                   )}
-                  <span className="ml-2 text-[11px] font-body text-on-surface-variant lowercase font-medium">
+                  <span className="ml-2 text-[11px] font-body text-gs-text-2 lowercase font-medium">
                     / {files.length} items
                   </span>
                 </div>
@@ -966,11 +909,11 @@ export const WebConsoleV2: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => loadFiles(currentPath)}
-                    aria-label="Refresh Directory"
-                    className="p-1.5 bg-surface border-2 border-primary text-on-surface hover:bg-primary-container active:translate-x-0.5 active:translate-y-0.5 transition-all shadow-[2px_2px_0px_#1a1a1a]"
-                    title="Refresh Directory"
+                    aria-label="Refresh this folder"
+                    className="p-1.5 bg-gs-bg border border-gs-border text-gs-text hover:bg-gs-primary transition-all"
+                    title="Refresh this folder"
                   >
-                    <span className="material-symbols-outlined text-[18px]">refresh</span>
+                    <AppIcon name="refresh-cw" size={18} />
                   </button>
                 </div>
               </div>
@@ -985,27 +928,24 @@ export const WebConsoleV2: React.FC = () => {
                       if (e.dataTransfer.files) handleUploadFiles(e.dataTransfer.files);
                     }}
                     onClick={() => fileInputRef.current?.click()}
-                    className="w-full border-2 border-dashed border-primary bg-surface-bright/70 hover:bg-primary-container/20 hover:border-solid transition-all duration-200 py-3.5 px-6 flex items-center justify-between cursor-pointer group shadow-[3px_3px_0px_#1a1a1a]"
+                    className="w-full border border-dashed border-gs-border bg-gs-surface/70 hover:bg-gs-primary-subtle/20 hover:border-solid transition-all duration-200 py-3.5 px-6 flex items-center justify-between cursor-pointer group"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 bg-primary-container border-2 border-primary flex items-center justify-center text-primary group-hover:rotate-12 transition-transform">
-                        <span className="material-symbols-outlined text-[20px]">cloud_upload</span>
+                      <div className="w-8 h-8 bg-gs-primary-subtle border border-gs-border flex items-center justify-center text-gs-text group-hover:rotate-12 transition-transform">
+                        <AppIcon name="cloud-upload" size={20} />
                       </div>
                       <div>
-                        <span className="font-headline font-bold text-xs uppercase tracking-wider block">
-                          Drag &amp; drop files anywhere to upload instantly
+                        <span className=" font-bold text-xs block">
+                          Drop files anywhere to send them to your phone
                         </span>
-                        <span className="text-[11px] text-on-surface-variant font-body">
-                          Uploads complete only after the host verifies the saved file
+                        <span className="text-[11px] text-gs-text-2 font-body">
+                          A file counts as sent only once your phone confirms it’s saved.
                         </span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 border border-primary text-[10px] font-headline font-bold uppercase bg-surface">
-                        Host-verified uploads
-                      </span>
-                      <span className="font-headline text-xs font-extrabold uppercase underline decoration-2 group-hover:text-secondary">
-                        Browse PC Files →
+                      <span className=" text-xs font-semibold underline decoration-2 group-hover:text-gs-primary-text">
+                        Choose files
                       </span>
                     </div>
                   </div>
@@ -1015,10 +955,10 @@ export const WebConsoleV2: React.FC = () => {
               {/* Action Queue */}
               {queuedActions.length > 0 && (
                 <div className="px-8 pt-4">
-                  <div className="bg-surface-bright border-2 border-primary p-5 shadow-[4px_4px_0px_#1a1a1a] flex flex-col gap-4">
+                  <div className="bg-gs-surface border border-gs-border p-5 flex flex-col gap-4">
                     <div className="flex items-center justify-between">
-                      <h3 className="font-headline font-black text-sm uppercase tracking-tight text-on-surface">
-                        Action Queue ({queuedActions.filter(a => a.status !== 'COMPLETED').length} open)
+                      <h3 className=" font-semibold text-sm text-gs-text">
+                        Waiting to send ({queuedActions.filter(a => a.status !== 'COMPLETED').length})
                       </h3>
                       <button
                         disabled={isReplaying}
@@ -1031,9 +971,9 @@ export const WebConsoleV2: React.FC = () => {
                             setIsReplaying(false);
                           }
                         }}
-                        className="py-1.5 px-3 bg-secondary border-2 border-primary text-surface font-headline font-bold text-xs uppercase tracking-wider shadow-[2px_2px_0px_#1a1a1a] hover:bg-secondary-container hover:text-on-secondary-container transition-all active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
+                        className="rounded-gs-button border border-gs-control-border bg-gs-surface px-3 py-1.5 text-xs font-semibold text-gs-text hover:bg-gs-surface-2 transition-colors cursor-pointer"
                       >
-                        Replay / recover
+                        Send now
                       </button>
                     </div>
 
@@ -1041,14 +981,14 @@ export const WebConsoleV2: React.FC = () => {
                       {queuedActions.map((action) => (
                         <div
                           key={action.id}
-                          className="p-3 bg-surface border border-primary flex items-center justify-between gap-4"
+                          className="p-3 bg-gs-bg border border-gs-border flex items-center justify-between gap-4"
                         >
                           <div className="flex flex-col">
-                            <span className="font-headline font-bold text-xs text-on-surface">
+                            <span className=" font-bold text-xs text-gs-text">
                               {(action.payload as any)?.displayName || (action.payload as any)?.name || action.id}
                             </span>
-                            <span className="font-headline font-extrabold text-[10px] tracking-wider uppercase text-primary">
-                              {action.status}
+                            <span className="text-[11px] text-gs-text-2">
+                              {queueStatusLabel[action.status] ?? action.status}
                             </span>
                           </div>
 
@@ -1057,14 +997,14 @@ export const WebConsoleV2: React.FC = () => {
                               <button
                                 onClick={async () => {
                                   const reviewed = await reviewAction(action.id, window.location.origin, getHeaders, action.scope);
-                                  if (window.confirm(`Approve ${action.type}?`)) {
+                                  if (window.confirm(`Go ahead and ${action.type === 'delete' ? 'delete' : 'rename'} it?`)) {
                                     await approveReviewedAction(action.id, action.scope, reviewed.revision);
                                     await loadQueuedActions();
                                   }
                                 }}
-                                className="py-1 px-2.5 bg-surface-container-high border border-primary font-headline font-bold text-xs uppercase hover:bg-primary hover:text-on-primary transition-all cursor-pointer"
+                                className="py-1 px-2.5 bg-gs-surface-3 border border-gs-border font-bold text-xs hover:bg-gs-text hover:text-gs-bg transition-all cursor-pointer"
                               >
-                                Review source
+                                Check it
                               </button>
                             )}
                           </div>
@@ -1163,7 +1103,7 @@ export const WebConsoleV2: React.FC = () => {
           isOpen={moveTargets.length > 0}
           onClose={() => setMoveTargets([])}
           onMoveItems={handleMoveItems}
-          availableFolders={[{ name: 'Storage Root', path: '/' }, ...folders.map(folder => ({ name: folder.name, path: folder.path }))]}
+          availableFolders={[{ name: 'Your files', path: '/' }, ...folders.map(folder => ({ name: folder.name, path: folder.path }))]}
         />
 
         <DeleteConfirmModalV2

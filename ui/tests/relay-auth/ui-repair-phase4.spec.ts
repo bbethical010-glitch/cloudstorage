@@ -35,7 +35,7 @@ test.describe('Phase 4 — truthful V2 request states', () => {
     await seedConsoleSession(page);
     await page.goto(UI_REPAIR_CONSOLE);
 
-    await expect(page.getByRole('heading', { name: 'Request timed out', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'That took too long', exact: true })).toBeVisible();
     await expect(page.getByRole('alert')).toHaveAttribute('data-request-error-kind', 'timed-out');
     await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
     await expect(page.getByText(UI_REPAIR_FILE, { exact: true })).toHaveCount(0);
@@ -66,14 +66,14 @@ test.describe('Phase 4 — truthful V2 request states', () => {
     await page.goto(UI_REPAIR_CONSOLE);
     await expect(page.getByText(UI_REPAIR_FILE, { exact: true }).first()).toBeVisible();
     await expect(page.locator('[data-request-error-kind="storage-disconnected"]')).toBeVisible();
-    await expect(page.getByText(/Storage capacity unavailable|GB Used/i).first()).toBeVisible();
+    await expect(page.getByText(/Not measured yet|GB used/i).first()).toBeVisible();
     expect(host.unexpected).toEqual([]);
   });
 
   test('settings renders explicit loading and failure states instead of implying a successful host read', async ({ page }) => {
     await page.goto('/tests/relay-auth/fixture.html');
     await page.evaluate(() => (window as any).mountV2Settings('loading'));
-    await expect(page.getByRole('status')).toContainText('Loading host settings');
+    await expect(page.getByRole('status')).toContainText('Loading settings');
     await page.evaluate(() => (window as any).mountV2Settings('error'));
     await expect(page.locator('[data-request-error-kind="storage-disconnected"]')).toBeVisible();
     await expect(page.getByText('Storage information is unavailable.', { exact: true })).toBeVisible();
@@ -88,9 +88,9 @@ test.describe('Phase 4 — truthful V2 request states', () => {
     await (await chooser).setFiles({ name: 'phase4-rejected.bin', mimeType: 'application/octet-stream', buffer: Buffer.from('rejected') });
     await expect(page.getByRole('alert').filter({ hasText: /upload|failed|denied/i }).first()).toBeVisible();
     await page.getByRole('navigation').getByRole('button', { name: /Transfers/i }).click();
-    await expect(page.getByRole('heading', { name: 'Transfers & Activity', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Transfers', exact: true })).toBeVisible();
     await expect(page.locator('[data-request-error-kind="permission-denied"]')).toBeVisible();
-    await expect(page.getByText('No transfers currently in flight.', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Nothing moving right now.', { exact: true })).toHaveCount(0);
     expect(host.uploadedBytes()).toHaveLength(0);
   });
 });

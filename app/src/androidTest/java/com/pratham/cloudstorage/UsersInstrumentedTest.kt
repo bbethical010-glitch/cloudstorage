@@ -21,23 +21,23 @@ class UsersInstrumentedTest {
             NodeSecurity.establishLocalOwner(prefs, "owner", "synthetic owner password")
             val manager = ProfileManager(prefs)
             compose.setContent { EnablitThemeV2 { UsersScreenV2(manager, null, onBack = {}) } }
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("Username: owner").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("ADD USER").performScrollTo().assertIsEnabled().performClick()
-            compose.onNodeWithText("Username", substring = false).performTextInput("alice")
-            compose.onNodeWithText("Password", substring = false).performTextInput("alice test password")
-            compose.onNodeWithText("Manager", substring = false).performScrollTo().performClick()
-            compose.onNodeWithText("Save user").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Signs in as owner").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Add someone").performScrollTo().assertIsEnabled().performClick()
+            compose.onNode(hasSetTextAction() and hasContentDescription("Username")).performTextInput("alice")
+            compose.onNode(hasSetTextAction() and hasContentDescription("Password")).performTextInput("alice test password")
+            compose.onNodeWithText("Manager", substring = false).performClick() // inside the dialog, which does not scroll
+            compose.onNodeWithText("Save").performClick()
             compose.waitUntil(10_000) { manager.listProfiles().any { it.displayName == "alice" } }
             val token = NodeSecurity.login(prefs, "alice", "alice test password")!!
             assertEquals("MANAGER", (NodeSecurity.sessionStatus(prefs, token) as NodeSecurity.SessionStatus.Valid).record.role)
-            compose.onNodeWithText("Edit alice").performScrollTo().performClick()
-            compose.onNodeWithText("Viewer", substring = false).performScrollTo().performClick()
-            compose.onNodeWithText("Save user").performClick()
+            compose.onNodeWithContentDescription("Edit alice").performScrollTo().performClick()
+            compose.onNodeWithText("Viewer", substring = false).performClick()
+            compose.onNodeWithText("Save").performClick()
             compose.waitUntil(10_000) { manager.listProfiles().any { it.displayName == "alice" && it.role == "VIEWER" } }
             assertTrue(NodeSecurity.sessionStatus(prefs, token) is NodeSecurity.SessionStatus.Invalid)
             assertNotNull(NodeSecurity.login(prefs, "alice", "alice test password"))
-            compose.onNodeWithText("Remove alice").performScrollTo().performClick()
-            compose.onNodeWithText("Remove user", substring = false).performClick()
+            compose.onNodeWithContentDescription("Remove alice").performScrollTo().performClick()
+            compose.onNodeWithText("Remove", substring = false).performClick()
             compose.waitUntil(10_000) { manager.listProfiles().none { it.displayName == "alice" } }
             assertNull(NodeSecurity.login(prefs, "alice", "alice test password"))
         } finally { context.deleteSharedPreferences(prefsName) }

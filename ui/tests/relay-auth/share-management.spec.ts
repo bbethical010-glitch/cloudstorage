@@ -7,7 +7,7 @@ test('actual app routes anonymous protected shares without requesting owner logi
   await page.route(`**/api/share/${token}/files?*`, route => route.fulfill({ status: 401, json: { error: 'SHARE_PASSWORD_REQUIRED' } }));
   await page.goto(`/#/share/${token}?nodeId=${'A'.repeat(64)}&v=1`);
   await expect(page.getByRole('heading', { name: 'Password required', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Node Locked' })).not.toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to your cloud' })).not.toBeVisible();
   expect(authRequests).toEqual([]);
 });
 

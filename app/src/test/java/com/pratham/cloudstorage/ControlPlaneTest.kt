@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage
 
+import com.pratham.cloudstorage.ui_v2.copy.NoticeKind
 import com.pratham.cloudstorage.ui_v2.screens.controlNoticeFor
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
@@ -154,15 +155,16 @@ class ControlPolicyTest {
 
     @Test fun homeShowsTheMostImportantNoticeFirst() {
         assertNull(controlNoticeFor(ControlState(), 18, "1.18", now))
-        assertEquals("NOTICE", controlNoticeFor(ControlState(maintenanceBanner = "Hi"), 18, "1.18", now)?.title)
-        assertEquals("UPDATE REQUIRED", controlNoticeFor(ControlState(minAppVersionCode = 19, maintenanceBanner = "Hi"), 18, "1.18", now)?.title)
+        assertEquals(NoticeKind.MAINTENANCE, controlNoticeFor(ControlState(maintenanceBanner = "Hi"), 18, "1.18", now)?.kind)
+        assertEquals("Hi", controlNoticeFor(ControlState(maintenanceBanner = "Hi"), 18, "1.18", now)?.body)
+        assertEquals(NoticeKind.UPDATE_REQUIRED, controlNoticeFor(ControlState(minAppVersionCode = 19, maintenanceBanner = "Hi"), 18, "1.18", now)?.kind)
         assertEquals(
-            "REMOTE ACCESS PAUSED",
-            controlNoticeFor(ControlState(remoteAccessEnabled = false, lastCheckinAt = now, minAppVersionCode = 19), 18, "1.18", now)?.title
+            NoticeKind.REMOTE_PAUSED,
+            controlNoticeFor(ControlState(remoteAccessEnabled = false, lastCheckinAt = now, minAppVersionCode = 19), 18, "1.18", now)?.kind
         )
         assertEquals(
-            "BLOCKED BY THE OPERATOR",
-            controlNoticeFor(ControlState(blocked = true, remoteAccessEnabled = false, lastCheckinAt = now), 18, "1.18", now)?.title
+            NoticeKind.BLOCKED,
+            controlNoticeFor(ControlState(blocked = true, remoteAccessEnabled = false, lastCheckinAt = now), 18, "1.18", now)?.kind
         )
     }
 }

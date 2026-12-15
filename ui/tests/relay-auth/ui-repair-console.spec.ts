@@ -6,7 +6,10 @@ import {
 } from './ui-repair-contract';
 
 const demoNames = /^(Documents|Camera Photos|Audio Recordings|Vacation_Video_4K\.mp4|Project_Proposal_2026\.pdf|Camera_Roll_Sunset\.raw|Family_Archive_Backup\.zip|Enablit_Device_Audit\.pdf|PXL_20250218_142011\.jpg|Voice_Memo_034_Brief\.mp3|Node_Config_Backup\.tar\.gz)$/;
-const uiTimeout = 4_000;
+// Positive waits only (something must appear). Matches the config's 10 s expect timeout: headless Chrome 158
+// on macOS freezes a new page for 4-6 s on its first text layout (measured 2026-12-14, also on untouched HEAD),
+// so a 4 s wait failed whenever the freeze overlapped it. Negative windows below keep their own short timeouts.
+const uiTimeout = 10_000;
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
@@ -16,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 // Scope to the real file section: quick-access pins intentionally duplicate names.
 const fileSection = (page: Page) => page.locator('main section').filter({ hasText: /Files\s*\(\d+\)/ });
 const inspector = (page: Page) => page.getByRole('complementary').filter({ hasText: 'File Inspector & Metadata' });
-const authenticationHeading = (page: Page) => page.getByRole('heading', { name: /^(Connect to Phone|Node Locked|Sign in)$/i });
+const authenticationHeading = (page: Page) => page.getByRole('heading', { name: /^(Open your cloud|Sign in to your cloud)$/i });
 const errorAlert = (page: Page) => page.getByRole('alert').filter({ hasText: /failed|error|unavailable|denied|permission|cannot|could not|unable|not allowed|incomplete|invalid|HTTP\s*[45]\d\d/i }).first();
 
 async function openConsole(page: Page, host: UiRepairHost) {
@@ -52,7 +55,7 @@ async function chooseUpload(page: Page, button: Locator, name: string, bytes: Bu
 
 async function openTransfers(page: Page) {
   await page.getByRole('navigation').getByRole('button', { name: /Transfers/i }).click();
-  await expect(page.getByRole('heading', { name: 'Transfers & Activity', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Transfers', exact: true })).toBeVisible();
 }
 
 async function expectNoCompletedTransfer(page: Page) {
@@ -84,13 +87,13 @@ test.describe('UI repair — production console entry and authoritative API outc
     await page.goto('/');
     await expect(authenticationHeading(page)).toBeVisible();
     // S17: a short code cannot select a node; the entry takes a console link or node ID.
-    await page.getByLabel('Console link or node ID').fill('123456');
-    await page.getByRole('button', { name: /^Connect to phone$/i }).click();
+    await page.getByLabel('Your link or phone code').fill('123456');
+    await page.getByRole('button', { name: /^Continue$/i }).click();
 
     // A code may select a node or be rejected as unsupported; neither outcome
     // permits a session without an authoritative credential exchange.
     await expect.soft(authenticationHeading(page)).toBeVisible({ timeout: uiTimeout });
-    await expect.soft(page.getByRole('alert')).toContainText(/code|password|auth|supported|pair|console link|node ID/i, { timeout: uiTimeout });
+    await expect.soft(page.getByRole('alert')).toContainText(/code|password|auth|supported|pair|link from the Enablit app|console link|node ID/i, { timeout: uiTimeout });
     expect(await page.evaluate(() => sessionStorage.getItem('node_session_token'))).toBeNull();
     expect(host.requests('/api/files')).toHaveLength(0);
     await expect(page.getByText(demoNames)).toHaveCount(0);
@@ -138,9 +141,9 @@ test.describe('UI repair — production console entry and authoritative API outc
   test('rejected create-folder leaves the authoritative files intact and reports failure', async ({ page }) => {
     const host = await installUiRepairHost(page);
     await openConsole(page, host);
-    await page.getByRole('button', { name: /New Folder$/i }).click();
+    await page.getByRole('button', { name: /New folder$/i }).click();
     await page.getByRole('textbox', { name: /Folder Name/i }).fill('rejected-new-folder');
-    await page.getByRole('button', { name: /Create Folder$/i }).click();
+    await page.getByRole('button', { name: /Create folder$/i }).click();
     await expect.poll(() => host.requests('/api/folder', 'POST').length, { timeout: uiTimeout }).toBe(1);
     const call = host.requests('/api/folder', 'POST')[0];
     expectAuthorized(call);
@@ -157,7 +160,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     await openInspector(page);
     await inspector(page).getByRole('button', { name: 'Rename', exact: true }).click();
     await page.getByRole('textbox', { name: /New Name/i }).fill('rejected-renamed-note');
-    await page.getByRole('button', { name: /Save New Name$/i }).click();
+    await page.getByRole('button', { name: /Save new name$/i }).click();
     await expect.poll(() => host.requests('/api/rename', 'POST').length, { timeout: uiTimeout }).toBe(1);
     const call = host.requests('/api/rename', 'POST')[0];
     expectAuthorized(call);
@@ -174,7 +177,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     await openConsole(page, host);
     await openInspector(page);
     await inspector(page).getByRole('button', { name: 'Delete', exact: true }).click();
-    await page.getByRole('button', { name: /Delete Permanently$/i }).click();
+    await page.getByRole('button', { name: /Delete permanently$/i }).click();
     await expect.poll(() => host.requests('/api/delete', 'DELETE').length, { timeout: uiTimeout }).toBe(1);
     const call = host.requests('/api/delete', 'DELETE')[0];
     expectAuthorized(call);
@@ -213,7 +216,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     await openConsole(page, host);
     await openTransfers(page);
     const bytes = Buffer.from('real upload bytes\0\u00ff', 'utf8');
-    await chooseUpload(page, page.getByRole('button', { name: /Send Files Now$/i }), 'unconfirmed-upload.bin', bytes);
+    await chooseUpload(page, page.getByRole('button', { name: /Send files$/i }), 'unconfirmed-upload.bin', bytes);
     await expect.soft.poll(() => host.calls.filter(call => /\/api\/uploads\/v1\/[a-f0-9]{64}\/complete$/.test(call.url.pathname)).length,
       { timeout: uiTimeout }).toBe(1);
     expect.soft(host.uploadedBytes()).toEqual(bytes);
@@ -236,7 +239,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     await expect.poll(() => host.requests('/api/files').length, { timeout: uiTimeout }).toBeGreaterThan(listingsBefore);
     await expect(fileSection(page).getByText('verified-upload.bin', { exact: true })).toBeVisible();
     await openTransfers(page);
-    await expect(page.getByRole('heading', { name: /Completed History\s*\(1\)/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Finished\s*\(1\)/i })).toBeVisible();
     await expect(page.getByText('verified-upload.bin', { exact: true })).toBeVisible();
     expect(host.unexpected).toEqual([]);
   });
@@ -266,9 +269,9 @@ test.describe('UI repair — production console entry and authoritative API outc
     await openConsole(page, host);
     await openInspector(page);
     await inspector(page).getByRole('button', { name: 'Share', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Share & Access Permissions', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Share', exact: true })).toBeVisible();
     await expect.soft.poll(() => emittedShareLinks(page), { timeout: uiTimeout }).toEqual([]);
-    await page.getByRole('button', { name: /Update Permissions|Create Share Link|Generate Link/i }).click();
+    await page.getByRole('button', { name: /Update Permissions|Create link|Generate Link/i }).click();
     await expect.soft.poll(() => host.requests('/api/shares', 'POST').length, { timeout: uiTimeout }).toBe(1);
     const call = host.requests('/api/shares', 'POST')[0];
     if (call) {
@@ -315,7 +318,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     await page.goto(UI_REPAIR_CONSOLE);
     try {
       await expect.poll(() => host.requests('/api/auth/me').length).toBeGreaterThan(0);
-      await expect(page.getByRole('status')).toContainText(/verifying/i);
+      await expect(page.getByRole('status')).toContainText(/checking your sign-in/i);
       expect(host.requests('/api/files')).toHaveLength(0);
     } finally { release(); }
     await expectRealFilesPreserved(page);
@@ -327,7 +330,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     await page.goto(UI_REPAIR_CONSOLE);
     await page.getByRole('textbox', { name: 'Username', exact: true }).fill('Contract owner');
     await page.getByLabel('Password', { exact: true }).fill('fixture-only-password');
-    await page.getByRole('button', { name: 'Unlock Node Bridge' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expectRealFilesPreserved(page);
     expect(host.requests('/api/auth/verify', 'POST')).toHaveLength(1);
     expectAuthorized(host.requests('/api/auth/me')[0]);
@@ -338,10 +341,10 @@ test.describe('UI repair — production console entry and authoritative API outc
     const host = await installUiRepairHost(page);
     host.state.inviteAllowed = true;
     await page.goto(`${UI_REPAIR_CONSOLE}?invite=${'ab'.repeat(16)}&v=1`);
-    await expect(page.getByRole('heading', { name: 'Node Locked', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign in to your cloud', exact: true })).toBeVisible();
     await page.getByRole('textbox', { name: 'Username', exact: true }).fill('Contract owner');
     await page.getByLabel('Password', { exact: true }).fill('fixture-only-password');
-    await page.getByRole('button', { name: 'Unlock Node Bridge' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expectRealFilesPreserved(page);
     expect(host.requests('/api/auth/redeem-invite', 'POST')).toHaveLength(1);
     expectAuthorized(host.requests('/api/auth/me')[0]);
@@ -380,18 +383,18 @@ test.describe('UI repair — production console entry and authoritative API outc
     const host = await installUiRepairHost(page);
     host.state.mutationStatus = 200;
     await openConsole(page, host);
-    await page.getByRole('button', { name: /New Folder$/i }).click();
+    await page.getByRole('button', { name: /New folder$/i }).click();
     await page.getByRole('textbox', { name: /Folder Name/i }).fill('server-created-folder');
-    await page.getByRole('button', { name: /Create Folder$/i }).click();
+    await page.getByRole('button', { name: /Create folder$/i }).click();
     await expect(page.locator('main').getByText('server-created-folder', { exact: true })).toBeVisible();
     await openInspector(page);
     await inspector(page).getByRole('button', { name: 'Rename', exact: true }).click();
     await page.getByRole('textbox', { name: /New Name/i }).fill('server-renamed-note');
-    await page.getByRole('button', { name: /Save New Name$/i }).click();
+    await page.getByRole('button', { name: /Save new name$/i }).click();
     await expect(fileSection(page).getByText('server-renamed-note.txt', { exact: true })).toBeVisible();
     await fileSection(page).getByText('server-renamed-note.txt', { exact: true }).click();
     await inspector(page).getByRole('button', { name: 'Delete', exact: true }).click();
-    await page.getByRole('button', { name: /Delete Permanently$/i }).click();
+    await page.getByRole('button', { name: /Delete permanently$/i }).click();
     await expect(fileSection(page).getByText('server-renamed-note.txt', { exact: true })).toHaveCount(0);
     expect(host.files.map(file => file.name)).toEqual([UI_REPAIR_FOLDER, 'server-created-folder']);
     expect(host.requests('/api/files').length).toBeGreaterThanOrEqual(4);
@@ -408,7 +411,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     await expect(inspector(page).getByText('Folder on phone')).toBeVisible();
     await inspector(page).getByRole('button', { name: 'Rename', exact: true }).click();
     await page.getByRole('textbox', { name: /New Name/i }).fill('renamed-folder');
-    await page.getByRole('button', { name: /Save New Name$/i }).click();
+    await page.getByRole('button', { name: /Save new name$/i }).click();
     await expect(page.locator('main').getByText('renamed-folder', { exact: true })).toBeVisible();
     const rename = new URLSearchParams(host.requests('/api/rename', 'POST')[0].body || '');
     expect(rename.get('path')).toBe('/');
@@ -417,7 +420,7 @@ test.describe('UI repair — production console entry and authoritative API outc
 
     await page.getByRole('button', { name: 'Folder actions for renamed-folder' }).click();
     await inspector(page).getByRole('button', { name: 'Delete', exact: true }).click();
-    await page.getByRole('button', { name: /Delete Permanently$/i }).click();
+    await page.getByRole('button', { name: /Delete permanently$/i }).click();
     await expect(page.locator('main').getByText('renamed-folder', { exact: true })).toHaveCount(0);
     expect(host.requests('/api/delete')[0].url.searchParams.get('path')).toBe('/renamed-folder');
     expect(host.files.map(file => file.name)).toEqual([UI_REPAIR_FILE, 'SecureVault']);
@@ -447,7 +450,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
     expect(Buffer.concat(chunks)).toEqual(Buffer.from('safe'));
     await openTransfers(page);
-    await expect(page.getByRole('heading', { name: /Completed History\s*\(1\)/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Finished\s*\(1\)/i })).toBeVisible();
   });
 
   test('truncated successful HTTP response is not offered as a completed download', async ({ page }) => {
@@ -479,7 +482,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     const host = await installUiRepairHost(page);
     await openConsole(page, host);
     host.state.filesStatus = 401;
-    await page.getByRole('button', { name: /Refresh Directory/i }).click();
+    await page.getByRole('button', { name: /Refresh this folder/i }).click();
     await expect(authenticationHeading(page)).toBeVisible();
     await expect(page.getByText(UI_REPAIR_FILE, { exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => sessionStorage.getItem('node_session_token'))).toBeNull();
@@ -488,7 +491,7 @@ test.describe('UI repair — production console entry and authoritative API outc
   test('disconnect locks locally and sends only the original session to host logout', async ({ page }) => {
     const host = await installUiRepairHost(page);
     await openConsole(page, host);
-    await page.getByRole('button', { name: /Disconnect Node/i }).click();
+    await page.getByRole('button', { name: /Sign out/i }).click();
     await expect(authenticationHeading(page)).toBeVisible();
     expect(await page.evaluate(() => sessionStorage.getItem('node_session_token'))).toBeNull();
     await expect.poll(() => host.requests('/api/auth/logout', 'POST').length).toBe(1);

@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 import { usePermissions } from '../../../../src/app/hooks/usePermissions';
 
 interface FloatingActionBarV2Props {
@@ -24,10 +25,10 @@ export const FloatingActionBarV2: React.FC<FloatingActionBarV2Props> = ({
 
   return (
     <div className="fixed bottom-6 left-72 right-0 flex justify-center z-50 pointer-events-none px-6">
-      <div className="pointer-events-auto bg-primary text-on-primary border-2 border-primary shadow-[6px_6px_0px_#1a1a1a] flex flex-wrap items-center gap-1 p-2 max-w-4xl animate-in slide-in-from-bottom-4 duration-150">
+      <div className="pointer-events-auto bg-gs-text text-gs-bg border border-gs-border flex flex-wrap items-center gap-1 p-2 max-w-4xl animate-in slide-in-from-bottom-4 duration-150">
         {/* Count Badge */}
-        <div className="flex items-center gap-2 pl-2 pr-3 py-1 bg-primary-container text-on-primary-container border-2 border-primary font-headline font-bold text-xs uppercase tracking-wide mr-2 shadow-[2px_2px_0px_#1a1a1a]">
-          <span className="material-symbols-outlined text-[18px]">check_box</span>
+        <div className="flex items-center gap-2 pl-2 pr-3 py-1 bg-gs-primary-subtle text-gs-primary-text border border-gs-border font-bold text-xs mr-2">
+          <AppIcon name="square-check" size={18} />
           <span>{selectedCount} {selectedCount === 1 ? 'Item' : 'Items'} Selected</span>
         </div>
 
@@ -36,9 +37,9 @@ export const FloatingActionBarV2: React.FC<FloatingActionBarV2Props> = ({
           {/* Download — always present */}
           <button
             onClick={onDownload}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-surface-container-lowest text-on-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-primary-container hover:text-on-primary-container transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[2px_2px_0px_#1a1a1a]"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-gs-surface text-gs-text border border-gs-border text-xs font-bold hover:bg-gs-primary hover:text-gs-on-primary transition-all"
           >
-            <span className="material-symbols-outlined text-[16px]">download</span>
+            <AppIcon name="download" size={16} />
             <span>Download</span>
           </button>
 
@@ -46,10 +47,10 @@ export const FloatingActionBarV2: React.FC<FloatingActionBarV2Props> = ({
           {canCreateShareLink && (
             <button
               onClick={onShare}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-surface-container-lowest text-on-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-primary-container hover:text-on-primary-container transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[2px_2px_0px_#1a1a1a]"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-gs-surface text-gs-text border border-gs-border text-xs font-bold hover:bg-gs-primary hover:text-gs-on-primary transition-all"
             >
-              <span className="material-symbols-outlined text-[16px]">share</span>
-              <span>Share Link</span>
+              <AppIcon name="share-2" size={16} />
+              <span>Share</span>
             </button>
           )}
 
@@ -57,10 +58,10 @@ export const FloatingActionBarV2: React.FC<FloatingActionBarV2Props> = ({
           {canRename && (
             <button
               onClick={onMove}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-surface-container-lowest text-on-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-primary-container hover:text-on-primary-container transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[2px_2px_0px_#1a1a1a]"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-gs-surface text-gs-text border border-gs-border text-xs font-bold hover:bg-gs-primary hover:text-gs-on-primary transition-all"
             >
-              <span className="material-symbols-outlined text-[16px]">drive_file_move</span>
-              <span>Move To...</span>
+              <AppIcon name="folder-input" size={16} />
+              <span>Move to…</span>
             </button>
           )}
 
@@ -68,24 +69,24 @@ export const FloatingActionBarV2: React.FC<FloatingActionBarV2Props> = ({
           {canDelete && (
             <button
               onClick={onDelete}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-secondary text-surface border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-error transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[2px_2px_0px_#1a1a1a]"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-gs-error-fill text-gs-on-error border border-gs-border text-xs font-bold hover:bg-gs-error-fill transition-all"
             >
-              <span className="material-symbols-outlined text-[16px]">delete</span>
+              <AppIcon name="trash-2" size={16} />
               <span>Delete</span>
             </button>
           )}
         </div>
 
-        <div className="h-6 w-px bg-outline-variant mx-1 hidden sm:block" />
+        <div className="h-6 w-px bg-gs-border mx-1 hidden sm:block" />
 
         {/* Deselect All */}
         <button
           onClick={onClearSelection}
-          className="flex items-center gap-1 px-2.5 py-1.5 text-on-primary hover:text-secondary font-headline text-xs font-bold uppercase tracking-wider hover:bg-surface/10 transition-colors ml-auto"
-          title="Clear Selection"
+          className="flex items-center gap-1 px-2.5 py-1.5 text-gs-bg hover:underline text-xs font-bold hover:bg-gs-bg/10 transition-colors ml-auto"
+          title="Clear selection"
         >
-          <span className="material-symbols-outlined text-[18px]">close</span>
-          <span className="hidden md:inline">Deselect All</span>
+          <AppIcon name="x" size={18} />
+          <span className="hidden md:inline">Clear selection</span>
         </button>
       </div>
     </div>

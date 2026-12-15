@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.pratham.cloudstorage.ui_v2.screens.FilesScreenV2
@@ -12,7 +13,7 @@ import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 
-/** S11 (V2): a file tap opens the file; rename stays on its own control; a folder tap navigates. */
+/** S11 (V2): a file tap opens the file; rename stays in the row's menu; a folder tap navigates. */
 class FilesScreenV2InstrumentedTest {
     @get:Rule val compose = createComposeRule()
 
@@ -36,10 +37,12 @@ class FilesScreenV2InstrumentedTest {
 
         compose.onNodeWithText("report.pdf").performClick()
         compose.runOnIdle { assertEquals(file, opened) }
-        compose.onNodeWithText("RENAME ITEM").assertDoesNotExist()
+        compose.onNodeWithText("Pick a new name for \u201Creport.pdf\u201D.").assertDoesNotExist()
 
-        compose.onAllNodesWithContentDescription("Rename")[1].performClick()
-        compose.onNodeWithText("RENAME ITEM").assertIsDisplayed()
+        // Rename lives in the row's own "More" menu (G3f), never on a plain tap.
+        compose.onNodeWithContentDescription("More for report.pdf").performClick()
+        compose.onNodeWithText("Rename").performClick()
+        compose.onNodeWithText("Pick a new name for \u201Creport.pdf\u201D.").assertIsDisplayed()
     }
 
     @Test fun folderTapNavigatesInsteadOfOpening() {

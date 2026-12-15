@@ -76,9 +76,21 @@ function SystemStrip({ o }: { o: OverviewData }) {
           <IconCloud size={14} /> TURN · Azure
         </div>
         <div className="hop-value">
-          <Status tone="neutral">Not set up</Status>
+          {o.turn.configured === true ? (
+            <Status tone="good">Configured</Status>
+          ) : o.turn.configured === false ? (
+            <Status tone="warn">Not configured</Status>
+          ) : (
+            <Status tone="neutral">Unknown</Status>
+          )}
         </div>
-        <div className="hop-detail">Needs a domain first</div>
+        <div className="hop-detail">
+          {o.turn.configured === true
+            ? `Relay issues short-lived logins · reported ${fmtAgo(o.turn.sampledAt ?? 0)}`
+            : o.turn.configured === false
+              ? 'Relay has no TURN secret. Set TURN_SHARED_SECRET on Render'
+              : 'Waiting for a relay probe'}
+        </div>
       </div>
     </section>
   );

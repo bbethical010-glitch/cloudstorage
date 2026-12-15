@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enablit overhaul v2 · Setup and tour</title>
+<link rel="stylesheet" href="shared.css">
+<script src="kits.js"></script>
+<script src="element.js"></script>
+<script src="phone.js"></script>
+<style>
+  .stepkey { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 24px; }
+  .stepkey div { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; background: var(--white); border: 2px solid var(--ink); border-radius: var(--pill); padding: 6px 14px 6px 6px; }
+  .stepkey b { width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; display: inline-flex; align-items: center; justify-content: center; font: 700 12px var(--head); }
+  .shape { display: inline-block; border: 2.5px solid var(--ink); flex: 0 0 auto; }
+  .shape.sq { width: 30px; height: 30px; background: var(--blue); border-radius: 5px; }
+  .shape.ci { width: 32px; height: 32px; background: var(--yellow); border-radius: 50%; }
+  .shape.tr { width: 0; height: 0; border: 0; border-left: 17px solid transparent; border-right: 17px solid transparent; border-bottom: 30px solid var(--red); filter: drop-shadow(0 0 0 var(--ink)); }
+  .howrow { display: flex; gap: 14px; align-items: flex-start; text-align: left; padding: 14px 0; border-bottom: 1.5px solid var(--paper-4); }
+  .howrow:last-child { border-bottom: 0; }
+  .howrow b { display: block; font: 600 16px var(--head); margin-bottom: 2px; }
+  .howrow p { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+  .picktile { border: 2.5px dashed var(--ink); border-radius: 20px; background: var(--white); padding: 22px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+  .picktile .bigsq { width: 64px; height: 64px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--blue); display: flex; align-items: center; justify-content: center; color: #fff; box-shadow: var(--hard); }
+  .picktile .bigsq .ms { font-size: 32px; }
+  .awake { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1.5px solid var(--paper-4); text-align: left; }
+  .awake:last-child { border-bottom: 0; }
+  .awake .txt { flex: 1; } .awake .txt b { font-size: 14.5px; display: block; } .awake .txt span { font-size: 12.5px; color: var(--ink-2); display: block; }
+  .startlist { display: flex; flex-direction: column; gap: 10px; text-align: left; width: 100%; margin-top: 18px; }
+  .startlist div { display: flex; align-items: center; gap: 10px; font-size: 14.5px; }
+  .startlist .muted { color: var(--ink-3); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--paper-4); border-top-color: var(--ink); animation: spin 1s linear infinite; flex: 0 0 auto; }
+  @keyframes ping { 0% { transform: scale(.9); opacity: .9; } 100% { transform: scale(1.35); opacity: 0; } }
+  .tapring { position: relative; }
+  .tapring::after { content: ''; position: absolute; inset: 8px; border: 3px solid var(--ink); border-radius: 50%; animation: ping 2s ease-out infinite; pointer-events: none; }
+  .waiting { display: flex; align-items: center; gap: 10px; justify-content: center; font-size: 13.5px; font-weight: 600; margin-top: 12px; }
+  .waiting i { width: 10px; height: 10px; border-radius: 50%; background: var(--mint); border: 2px solid var(--ink); animation: e-blink 1.6s ease-in-out infinite; }
+  .qr { width: 76px; height: 76px; border: 2px solid var(--ink); border-radius: 10px; background:
+      conic-gradient(from 90deg at 30% 30%, var(--ink) 25%, transparent 0) 0 0/19px 19px,
+      linear-gradient(var(--white), var(--white)); flex: 0 0 auto; }
+  .mission { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1.5px solid var(--paper-4); font-size: 14px; }
+  .mission:last-child { border-bottom: 0; }
+  .mission .muted { color: var(--ink-3); }
+  .mission.now { font-weight: 600; }
+  .files .li .ico .ms { font-size: 20px; }
+  .fab { position: absolute; right: 18px; bottom: 18px; z-index: 6; }
+  .desk-center { display: flex; align-items: center; justify-content: center; min-height: 520px; padding: 30px; gap: 40px; }
+  .conn { width: 400px; }
+  .hintphone { width: 170px; border: 2px solid var(--ink); border-radius: 26px; background: var(--white); padding: 14px 12px; box-shadow: var(--hard); text-align: center; }
+  .hintphone .el { width: 74px; height: 74px; margin: 0 auto; }
+  .hintphone .lk { margin-top: 8px; border: 2px dashed var(--ink); border-radius: 10px; font: 600 11px var(--head); padding: 6px; background: var(--yellow-c); position: relative; }
+  .ftable { width: 100%; font-size: 13.5px; border-collapse: collapse; }
+  .ftable td { padding: 9px 8px; border-top: 1.5px solid var(--paper-4); }
+  .ftable tr:first-child td { border-top: 0; }
+  .drop { border: 2.5px dashed var(--ink); border-radius: 18px; padding: 22px; text-align: center; background: var(--yellow-c); }
+  .shiptable td:nth-child(4) { white-space: nowrap; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="wordmark" href="index.html"><span class="dots"><i></i><i></i><i></i></span>enablit</a>
+  <nav class="pagenav" aria-label="Mockup pages">
+    <a href="index.html">Principles &amp; element</a>
+    <a href="element-fire.html">The elements</a>
+    <a class="on" href="flow.html">Setup &amp; tour</a>
+    <a href="errors.html">Errors</a>
+    <a href="colors.html">Colour kits</a>
+  </nav>
+  <div class="picker"></div>
+</header>
+
+<main class="wrap">
+
+<section class="section" id="setup">
+  <div class="eyebrow"><span class="num">P4</span>From install to “it’s on”</div>
+  <h2>A setup that feels like moving in</h2>
+  <p class="lede">One question per screen, each with a one-line reason. Every step today’s app needs is still here: the folder, your sign-in (name 1–64 characters, password at least 8, typed twice), notifications, battery set to Unrestricted, phone-specific auto-launch help, and starting. Only the order and the words change. Setup isn’t finished until your laptop is in.</p>
+  <div class="stepkey"><div><b>1</b>Welcome</div><div><b>2</b>Choose a folder</div><div><b>3</b>Name and password</div><div><b>4</b>Keep it awake</div><div><b>5</b>Turn it on</div><div><b>6</b>Open it on your laptop</div></div>
+
+  <div class="flow">
+    <!-- 1 Hello -->
+    <div class="shot"><div class="phone"><script>document.write(Mock.statusBar())</script>
+      <div class="body center">
+        <div class="el" data-state="starting" style="width:220px;height:220px"></div>
+        <div class="title-xl" style="margin-top:10px">Hi! Let’s make your own cloud.</div>
+        <p class="t-sub" style="margin:10px 0 0">Your phone keeps your files. You open them from any browser, anywhere.</p>
+        <div class="stack" style="width:100%;margin-top:auto"><a class="btn main block">Let’s go</a><a class="btn ghost block">How does it work?</a></div>
+        <p class="t-small" style="margin-top:4px">Takes about 2 minutes</p>
+      </div></div>
+      <div class="cap"><h4><span class="n">1</span>Welcome</h4><p>The element builds itself in, the first moment of life. No skip button, no jargon, one clear way forward.</p></div></div>
+
+    <!-- 1b How it works -->
+    <div class="shot"><div class="phone"><script>document.write(Mock.statusBar())</script>
+      <div class="body">
+        <div class="row" style="margin:6px 0 14px"><span class="iconbtn"><span class="ms">arrow_back</span></span></div>
+        <div class="title-l">How Enablit works</div>
+        <p class="t-sub" style="margin:6px 0 8px">Three things, and that’s really all.</p>
+        <div class="howrow"><span class="shape sq"></span><div><b>Your files stay on this phone</b><p>In one folder you choose. Enablit doesn’t keep a copy anywhere else.</p></div></div>
+        <div class="howrow"><span class="shape ci"></span><div><b>You get a private link</b><p>Only someone with your password can open it.</p></div></div>
+        <div class="howrow"><span class="shape tr"></span><div><b>Open it anywhere</b><p>On your laptop, at work, or on a friend’s computer, as long as this phone is on and online.</p></div></div>
+        <a class="btn main block" style="margin-top:auto">Got it, let’s set up</a>
+      </div></div>
+      <div class="cap"><h4><span class="n">1b</span>How it works (optional)</h4><p>Uses the brand shapes as the story. With the Trio, they become the element’s meaning: square = files, circle = link, triangle = you.</p></div></div>
+
+    <!-- 2 Folder -->
+    <div class="shot"><div class="phone"><script>document.write(Mock.statusBar())</script>
+      <div class="body">
+        <div class="row" style="margin:6px 0 14px"><span class="iconbtn"><span class="ms">arrow_back</span></span><span class="spacer"></span><div class="steps"><i class="on"></i><i></i><i></i></div><span class="spacer"></span><span style="width:40px"></span></div>
+        <div class="title-l">Where should your files live?</div>
+        <p class="t-sub" style="margin:6px 0 18px">Pick a folder on this phone or a USB drive. This is what you’ll see from your laptop.</p>
+        <div class="picktile"><span class="bigsq"><span class="ms">create_new_folder</span></span><b style="font-size:16px;margin-top:6px">Choose a folder</b><span class="t-small">Tip: make a new one called “Enablit”</span></div>
+        <div class="card flat blue" style="margin-top:16px;display:flex;gap:10px;align-items:flex-start"><span class="ms">lock</span><p class="t-sub" style="color:var(--ink)">Enablit can only see the folder you pick. Nothing else on your phone.</p></div>
+        <a class="btn main block" style="margin-top:auto">Choose a folder</a>
+      </div></div>
+      <div class="cap"><h4><span class="n">2</span>Choose a folder</h4><p>Opens Android’s own folder picker, as today. The reassurance answers the first worry people have.</p></div></div>
+
+    <!-- 2b Folder chosen -->
+    <div class="shot"><div class="phone"><script>document.write(Mock.statusBar())</script>
+      <div class="body">
+        <div class="row" style="margin:6px 0 14px"><span class="iconbtn"><span class="ms">arrow_back</span></span><span class="spacer"></span><div class="steps"><i class="on"></i><i></i><i></i></div><span class="spacer"></span><span style="width:40px"></span></div>
+        <div class="title-l">Nice. That’s your home folder.</div>
+        <p class="t-sub" style="margin:6px 0 18px">You can change it later in More → Your folder.</p>
+        <div class="card" style="display:flex;gap:12px;align-items:center"><span class="li" style="padding:0;border:0"><span class="ico b"><span class="ms fill">folder</span></span></span><div style="flex:1"><b>Enablit</b><div class="t-small">On this phone · 38 GB free</div></div><span class="check done"><span class="ms">check</span></span></div>
+        <a class="btn ghost" style="align-self:flex-start;margin-top:6px">Pick a different folder</a>
+        <a class="btn main block" style="margin-top:auto">Next</a>
+      </div></div>
+      <div class="cap"><h4><span class="n">2b</span>Folder chosen</h4><p>Confirms in words and shows the free space, so people know it worked.</p></div></div>
+
+    <!-- 3 Sign-in -->
+    <div class="shot"><div class="phone"><script>document.write(Mock.statusBar())</script>
+      <div class="body">
+        <div class="row" style="margin:6px 0 14px"><span class="iconbtn"><span class="ms">arrow_back</span></span><span class="spacer"></span><div class="steps"><i class="done"></i><i class="on"></i><i></i></div><span class="spacer"></span><span style="width:40px"></span></div>
+        <div class="title-l">Choose a name and password</div>
+        <p class="t-sub" style="margin:6px 0 14px">You’ll type these on your laptop to open your files.</p>
+        <div class="stack" style="gap:12px">
+          <div class="field"><label>Your name</label><div class="in">pratham</div></div>
+          <div class="field"><label>Password</label><div class="in">●●●●●●●●●●<span class="spacer"></span><span class="ms">visibility</span></div><div class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><div class="help">Good. At least 8 characters.</div></div>
+          <div class="field"><label>Type it again</label><div class="in">●●●●●●●●●●<span class="spacer"></span><span class="ms" style="color:var(--mint-ink)">check_circle</span></div><div class="help">They match.</div></div>
+        </div>
+        <p class="t-small" style="margin-top:10px">Forget it later? You can set a new one on this phone.</p>
+        <a class="btn main block" style="margin-top:auto">Next</a>
+      </div></div>
+      <div class="cap"><h4><span class="n">3</span>Name and password</h4><p>Same rules as today (1–64 characters, at least 8, typed twice), checked as you type instead of after you tap. No PIN, no default password.</p></div></div>
+
+    <!-- 4 Keep awake -->
+    <div class="shot"><div class="phone"><script>document.write(Mock.statusBar())</script>
+      <div class="body">
+        <div class="row" style="margin:6px 0 14px"><span class="iconbtn"><span class="ms">arrow_back</span></span><span class="spacer"></span><div class="steps"><i class="done"></i><i class="done"></i><i class="on"></i></div><span class="spacer"></span><span style="width:40px"></span></div>
+        <div class="title-l">Help your phone keep Enablit awake</div>
+        <p class="t-sub" style="margin:6px 0 6px">Phones pause apps to save battery. These switches keep your cloud on when the screen is off.</p>
+        <div class="awake"><span class="check done"><span class="ms">check</span></span><div class="txt"><b>Show when it’s on</b><span>Notifications · allowed</span></div></div>
+        <div class="awake"><span class="check now"></span><div class="txt"><b>Don’t pause Enablit</b><span>Battery → set to “Unrestricted”</span></div><a class="btn sm main">Open</a></div>
+        <div class="awake"><span class="check"></span><div class="txt"><b>Let it auto-launch</b><span>On vivo: search Settings for “Auto launch”</span></div><a class="btn sm">Show me</a></div>
+        <a class="btn main block" style="margin-top:auto">Next</a>
+        <a class="btn ghost block">I’ll do this later</a>
+      </div></div>
+      <div class="cap"><h4><span class="n">4</span>Keep it awake</h4><p>Brings forward what today’s battery and auto-launch cards say, so it’s done once at the start. The auto-launch row only shows on phones that need it (vivo, OnePlus and others in <code>AutoLaunchGuidance</code>).</p></div></div>
+
+    <!-- 5 Turn on -->
+    <div class="shot"><div class="phone"><script>document.write(Mock.statusBar())</script>
+      <div class="body center">
+        <div class="title-l">All set. Ready when you are.</div>
+        <p class="t-sub" style="margin:8px 0 0">Tap the shapes to turn on your cloud.</p>
+        <div class="tapring" style="margin:26px 0"><div class="el" data-state="off" style="width:230px;height:230px"></div></div>
+        <a class="btn main block" style="margin-top:auto">Turn on my cloud</a>
+      </div></div>
+      <div class="cap"><h4><span class="n">5</span>Turn it on</h4><p>The first real use of the element as a control. A ring invites the tap; the button does the same thing for screen readers.</p></div></div>
+
+    <!-- 5b Starting -->
+    <div class="shot"><div class="phone"><script>document.write(Mock.statusBar())</script>
+      <div class="body center" style="justify-content:flex-start;padding-top:24px">
+        <div class="el" data-state="starting" style="width:190px;height:190px"></div>
+        <div class="title-l" style="margin-top:6px">Waking up…</div>
+        <div class="startlist">
+          <div><span class="check done"><span class="ms">check</span></span>Opening your folder</div>
+          <div><span class="spinner"></span>Connecting to the internet</div>
+          <div class="muted"><span class="check"></span>Getting your link</div>
+        </div>
+        <div class="card flat soft" style="margin-top:auto;text-align:left;font-size:13px">The first time can take up to a minute while Enablit online wakes up.</div>
+      </div></div>
+      <div class="cap"><h4><span class="n">5b</span>Starting</h4><p>Replaces “INITIALIZING · SYS:OK · PORT 8080”. Three steps that match what really happens: folder check, connecting, registering. Explains the slow first start honestly.</p></div></div>
+
+    <!-- 6 It's on, open on laptop -->
+    <div class="shot"><div class="phone"><script>document.write(Mock.statusBar())</script>
+      <div class="confetti"><i class="c" style="left:8%;animation-delay:.2s"></i><i class="s" style="left:22%;animation-delay:1.1s"></i><i class="t" style="left:38%;animation-delay:.6s"></i><i class="c" style="left:55%;animation-delay:1.6s"></i><i class="s" style="left:70%;animation-delay:.3s"></i><i class="t" style="left:86%;animation-delay:1.3s"></i></div>
+      <div class="body center" style="z-index:2;justify-content:flex-start;padding-top:24px">
+        <div class="el" data-state="on" style="width:150px;height:150px"></div>
+        <div class="title-l">Your cloud is on!</div>
+        <p class="t-sub" style="margin:6px 0 14px">Last step: open it on your laptop.</p>
+        <div class="card" style="width:100%;text-align:left"><div class="row" style="gap:12px"><div class="qr" aria-label="QR code"></div><div style="flex:1"><div class="t-small">On your laptop, go to</div><b style="font:700 16px var(--head)">enablit.link/7KQ-29F</b><div class="t-small" style="margin-top:4px">and sign in as <b>pratham</b></div></div></div>
+          <div class="row" style="margin-top:12px"><a class="btn sm block">Copy link</a><a class="btn sm block">Send to myself</a></div></div>
+        <div class="waiting"><i></i>Waiting for your laptop…</div>
+        <a class="btn ghost block" style="margin-top:auto">I’ll do it later</a>
+      </div></div>
+      <div class="cap"><h4><span class="n">6</span>Open it on your laptop</h4><p>Setup ends here, not at “it’s on”. When a browser signs in, the phone cheers (tour mission 2). <span class="newcode">Phone notices the first sign-in</span></p></div></div>
+  </div>
+
+  <h3 class="title-m" style="margin:44px 0 6px">The laptop half</h3>
+  <p class="t-sub" style="margin-bottom:18px">The web console gets the same voice: it says where to find things on the phone and shows the phone’s state with the same element.</p>
+  <div class="grid cols-2">
+    <div><div class="desk"><div class="bar"><i></i><i></i><i></i><span class="url"><span class="ms" style="font-size:14px">lock</span>enablit.link/7KQ-29F</span></div>
+      <div class="desk-center">
+        <div class="conn">
+          <span class="wordmark" style="font-size:24px"><span class="dots"><i></i><i></i><i></i></span>enablit</span>
+          <div class="title-l" style="margin:18px 0 6px">Open your files</div>
+          <p class="t-sub" style="margin-bottom:18px">Sign in with the name and password you chose on your phone.</p>
+          <div class="stack" style="gap:12px">
+            <div class="field"><label>Your name</label><div class="in">pratham</div></div>
+            <div class="field"><label>Password</label><div class="in">●●●●●●●●●●<span class="spacer"></span><span class="ms">visibility</span></div></div>
+            <a class="btn main block">Open my files</a>
+            <p class="t-small">Opened a different link? <u>Type your link instead</u></p>
+          </div>
+        </div>
+        <div class="hintphone"><div class="t-small" style="margin-bottom:6px;font-weight:600;color:var(--ink)">Your phone</div><div class="el" data-state="on"></div><div style="font:700 13px var(--head);margin-top:4px">Your cloud is on</div><div class="lk">Your link is here</div><p class="t-small" style="margin-top:8px">Can’t find it? It’s on the Home screen of the Enablit app.</p></div>
+      </div></div>
+      <div class="cap"><h4><span class="n">W1</span>Sign in on the laptop</h4><p>When the link already carries the phone’s ID, only the name and password are asked. A small phone sketch shows where things are, instead of saying “node ID”.</p></div></div>
+
+    <div><div class="desk"><div class="bar"><i></i><i></i><i></i><span class="url"><span class="ms" style="font-size:14px">lock</span>enablit.link/7KQ-29F</span></div>
+      <div class="screen">
+        <div class="side">
+          <span class="wordmark" style="font-size:20px;margin:0 4px 16px"><span class="dots"><i></i><i></i><i></i></span>enablit</span>
+          <div class="it on"><span class="ms">folder</span>Your files</div><div class="it"><span class="ms">swap_vert</span>Activity</div><div class="it"><span class="ms">link</span>Sharing</div><div class="it"><span class="ms">settings</span>Settings</div>
+          <div class="phonecard"><div class="el" data-state="on"></div><div><b style="font-size:13px">Pratham’s phone</b><div class="t-small">Your cloud is on</div></div></div>
+        </div>
+        <div class="main-area">
+          <div class="card yellow" style="display:flex;gap:14px;align-items:center;margin-bottom:18px"><span class="ms" style="font-size:28px">waving_hand</span><div style="flex:1"><b style="font:700 17px var(--head)">You’re in! These are the files on your phone.</b><div class="t-sub">Anything you add here goes straight to the phone.</div></div><span class="ms">close</span></div>
+          <div class="drop"><span class="ms" style="font-size:34px">upload</span><div style="font:700 17px var(--head);margin-top:4px">Drop a file anywhere to send it to your phone</div><div class="t-small">or <u>choose files</u></div></div>
+          <div class="t-small" style="margin:16px 0 6px;font-weight:600;color:var(--ink)">Enablit · 3 items</div>
+          <table class="ftable"><tr><td><span class="ms">folder</span> Photos</td><td class="t-small">12 items</td></tr><tr><td><span class="ms">description</span> Notes.txt</td><td class="t-small">2 KB</td></tr><tr><td><span class="ms">picture_as_pdf</span> Resume.pdf</td><td class="t-small">184 KB</td></tr></table>
+        </div>
+      </div></div>
+      <div class="cap"><h4><span class="n">W2</span>First visit on the laptop</h4><p>A one-time welcome and a big drop zone, which is tour mission 3. The phone card in the sidebar uses the same element and words as the phone.</p></div></div>
+  </div>
+</section>
+
+<section class="section" id="tour">
+  <div class="eyebrow"><span class="num">P3</span>The tour</div>
+  <h2>Learn by doing: four real missions</h2>
+  <p class="lede">Today’s tour is six cards about tabs (“TARGET: FILES”, “NEXT ICON”). The new one is a short list of real things to do. Each is ticked when the app sees it happen, the element celebrates, and the next one is offered. It lives on Home until it’s done, and you can skip it, come back to it, or replay it from More → Show me around.</p>
+
+  <table class="t shiptable" style="margin-bottom:28px">
+    <thead><tr><th>Mission</th><th>Done when</th><th>How the app knows</th><th>Build</th></tr></thead>
+    <tbody>
+      <tr><td><b>1 · Turn on your cloud</b></td><td>The cloud is running</td><td><code>HostLifecycleUiState.RUNNING</code></td><td>Exists</td></tr>
+      <tr><td><b>2 · Open it on another screen</b></td><td>A browser signs in for the first time</td><td>The node already logs a <code>login</code> activity in <code>NodeAuthRoutes</code>; the UI needs to hear it</td><td><span class="newcode">Small</span></td></tr>
+      <tr><td><b>3 · Send yourself a file</b></td><td>The first upload lands on the phone</td><td>Verified upload completes (<code>UploadNotificationManager</code> already sees it)</td><td><span class="newcode">Small</span></td></tr>
+      <tr><td><b>4 · Share something</b></td><td>The first share link is made</td><td>Share created in <code>NodeShareRoutes</code> or the app’s share sheet</td><td><span class="newcode">Small</span></td></tr>
+      <tr><td>More to try (optional)</td><td>Invite someone, connect another phone, keep it on overnight</td><td>Listed at the end; not tracked</td><td>Exists</td></tr>
+    </tbody>
+  </table>
+
+  <div class="flow">
+    <!-- T1 missions on home -->
+    <div class="shot"><div class="phone"><script>document.write(Mock.statusBar())</script>
+      <div class="body">
+        <div class="apphead"><script>document.write(Mock.wordmark())</script><span class="avatar">P</span></div>
+        <div class="hero"><div class="el" data-state="on" style="width:150px;height:150px"></div><div class="state" style="font-size:22px">Your cloud is on</div></div>
+        <div class="card" style="margin-top:12px">
+          <div class="row"><b style="font:700 16px var(--head)">Getting started</b><span class="spacer"></span><span class="t-small">1 of 4</span></div>
+          <div class="progress" style="margin:8px 0 4px"><i style="width:25%"></i></div>
+          <div class="mission"><span class="check done"><span class="ms">check</span></span><span class="muted" style="text-decoration:line-through">Turn on your cloud</span></div>
+          <div class="mission now"><span class="check now"></span><span style="flex:1">Open it on your laptop</span><a class="btn sm main">Show me</a></div>
+          <div class="mission"><span class="check"></span><span class="muted">Send yourself a file</span></div>
+          <div class="mission"><span class="check"></span><span class="muted">Share something</span></div>
+        </div>
+      </div><script>document.write(Mock.nav('Home'))</script></div>
+      <div class="cap"><h4><span class="n">T1</span>Missions on Home</h4><p>The tour is a checklist on Home, not an overlay that blocks the app. It can be hidden from its menu.</p></div></div>
+
+    <!-- T2 coach mark -->
+    <div class="shot"><div class="phone"><script>document.write(Mock.statusBar())</script>
+      <div class="body">
+        <div class="apphead"><script>document.write(Mock.wordmark())</script><span class="avatar">P</span></div>
+        <div class="hero"><div class="el" data-state="on" style="width:150px;height:150px"></div><div class="state" style="font-size:22px">Your cloud is on</div></div>
+        <div class="card" style="margin-top:12px;position:relative;z-index:6"><div class="row" style="margin-bottom:8px"><b style="font-size:14px">Your link</b></div><div class="linkbox"><span class="ms">link</span><span>enablit.link/7KQ-29F</span><span class="spacer"></span><span class="ms">content_copy</span></div></div>
+        <div class="scrim"></div>
+        <div class="bubble" style="top:450px"><span class="arrow" style="top:-9px;left:40px"></span><div class="k"><span class="shape ci" style="width:14px;height:14px;border-width:2px"></span>Mission 2 of 4</div><h5>This is your link</h5><p>Open it in a browser on your laptop. We’ll wait right here and cheer when you’re in.</p><div class="row"><a class="btn sm main block">Copy link</a><a class="btn sm block">Send to myself</a></div></div>
+      </div><script>document.write(Mock.nav('Home'))</script></div>
+      <div class="cap"><h4><span class="n">T2</span>Coach mark on the real UI</h4><p>The screen dims except the real link card. The bubble has the action inside it, so learning and doing are one tap.</p></div></div>
+
+    <!-- T3 celebration -->
+    <div class="shot"><div class="phone" style="background:var(--yellow)"><script>document.write(Mock.statusBar())</script>
+      <div class="confetti"><i class="c" style="left:6%;animation-delay:.1s"></i><i class="s" style="left:18%;animation-delay:.9s"></i><i class="t" style="left:30%;animation-delay:.4s"></i><i class="c" style="left:44%;animation-delay:1.4s"></i><i class="s" style="left:58%;animation-delay:.2s"></i><i class="t" style="left:72%;animation-delay:1.1s"></i><i class="c" style="left:86%;animation-delay:.7s"></i><i class="s" style="left:94%;animation-delay:1.8s"></i></div>
+      <div class="body center" style="z-index:2;justify-content:flex-start;padding-top:30px">
+        <div class="el" data-state="busy" style="width:180px;height:180px;background:var(--white);border:2.5px solid var(--ink);border-radius:50%;padding:18px;box-shadow:var(--hard)"></div>
+        <div class="title-xl" style="margin-top:22px">Your laptop is in!</div>
+        <p class="t-sub" style="margin:8px 0 0;color:var(--ink)">Someone just signed in as <b>pratham</b> from a browser.</p>
+        <div class="card flat" style="margin-top:22px;width:100%"><div class="row"><b>Getting started</b><span class="spacer"></span><span class="t-small">2 of 4</span></div><div class="progress" style="margin-top:8px"><i style="width:50%"></i></div></div>
+        <a class="btn dark block" style="margin-top:auto">Next: send yourself a file</a>
+        <p class="t-small" style="color:var(--ink);margin-top:8px">Wasn’t you? <u>Sign everyone out</u></p>
+      </div></div>
+      <div class="cap"><h4><span class="n">T3</span>The moment it clicks</h4><p>A real event, celebrated with brand-shape confetti. Naming the device (“Chrome on a Mac”) would need the browser type saved at sign-in, which the app doesn’t do today. Also a light safety check: if it wasn’t you, there’s a way out right there. <span class="newcode">Sign everyone out (doesn’t exist yet)</span></p></div></div>
+
+    <!-- T4 files mission -->
+    <div class="shot"><div class="phone"><script>document.write(Mock.statusBar())</script>
+      <div class="body files">
+        <div class="apphead"><h3>Files</h3><span class="iconbtn"><span class="ms">search</span></span></div>
+        <div class="row" style="gap:6px;margin-bottom:8px"><span class="chip on">All</span><span class="chip">Photos</span><span class="chip">Documents</span></div>
+        <div class="list">
+          <div class="li"><span class="ico y"><span class="ms fill">folder</span></span><div class="txt"><b>Photos</b><span>12 items</span></div></div>
+          <div class="li"><span class="ico"><span class="ms">description</span></span><div class="txt"><b>Notes.txt</b><span>2 KB · Today</span></div></div>
+          <div class="li"><span class="ico r"><span class="ms">picture_as_pdf</span></span><div class="txt"><b>Resume.pdf</b><span>184 KB · Yesterday</span></div></div>
+        </div>
+        <div class="scrim"></div>
+        <div class="bubble" style="top:350px"><div class="k"><span class="shape sq" style="width:13px;height:13px;border-width:2px"></span>Mission 3 of 4</div><h5>Send yourself a file</h5><p>On your laptop, drag any file into the Enablit tab. It lands here, in your folder. You can also add one from this phone.</p><div class="waiting" style="justify-content:flex-start;margin:0"><i></i>Waiting for a file…</div><span class="arrow" style="bottom:-9px;right:34px;transform:rotate(225deg)"></span></div>
+        <a class="btn main fab" style="position:absolute;z-index:6"><span class="ms">add</span>Add</a>
+      </div><script>document.write(Mock.nav('Files'))</script></div>
+      <div class="cap"><h4><span class="n">T4</span>Mission 3: send a file</h4><p>It ticks itself off when the upload finishes, with a small celebration and the file highlighted in the list.</p></div></div>
+
+    <!-- T5 share mission -->
+    <div class="shot"><div class="phone"><script>document.write(Mock.statusBar())</script>
+      <div class="body" style="background:rgba(26,26,26,.5);padding:0;justify-content:flex-end">
+        <div style="background:var(--paper);border-top:2.5px solid var(--ink);border-radius:26px 26px 0 0;padding:16px 20px 20px;position:relative">
+          <div style="width:44px;height:5px;border-radius:3px;background:var(--dim);margin:0 auto 12px"></div>
+          <div class="title-m">Share “Resume.pdf”</div>
+          <p class="t-small" style="margin:2px 0 12px">Anyone with the link can download it.</p>
+          <div class="field"><label>Link works for</label><div class="row" style="gap:6px;flex-wrap:wrap"><span class="chip">1 hour</span><span class="chip on">1 day</span><span class="chip">1 week</span><span class="chip">30 days</span></div></div>
+          <div class="awake" style="padding:12px 0 4px;border:0"><span class="ms">lock</span><div class="txt"><b>Ask for a password</b><span>Optional</span></div><span style="width:44px;height:26px;border:2px solid var(--ink);border-radius:999px;background:var(--white);display:inline-block;position:relative"><i style="position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:var(--ink)"></i></span></div>
+          <a class="btn main block" style="margin-top:12px">Create link</a>
+          <div class="bubble" style="bottom:300px;left:0;right:0"><div class="k"><span class="shape tr" style="border-left-width:7px;border-right-width:7px;border-bottom-width:12px"></span>Mission 4 of 4</div><h5>Links switch themselves off</h5><p>Pick how long it works. After that, nobody can open it, even if they still have it.</p><span class="arrow" style="bottom:-9px;left:110px;transform:rotate(225deg)"></span></div>
+        </div>
+      </div></div>
+      <div class="cap"><h4><span class="n">T5</span>Mission 4: share something</h4><p>Teaches the one idea people need about share links, right where they choose it. Options match today’s (1 h, 24 h, 7 d, 30 d, password).</p></div></div>
+
+    <!-- T6 done -->
+    <div class="shot"><div class="phone"><script>document.write(Mock.statusBar())</script>
+      <div class="confetti"><i class="c" style="left:12%;animation-delay:.3s"></i><i class="t" style="left:34%;animation-delay:1.2s"></i><i class="s" style="left:62%;animation-delay:.6s"></i><i class="c" style="left:82%;animation-delay:1.7s"></i></div>
+      <div class="body" style="z-index:2">
+        <div class="hero" style="margin-top:10px"><div class="el" data-state="on" style="width:150px;height:150px"></div><div class="state">You know the basics!</div><div class="hint">That’s everything you need day to day.</div></div>
+        <div class="t-small" style="margin:18px 0 6px;font-weight:600;color:var(--ink)">When you’re ready, try these</div>
+        <div class="list card" style="padding:4px 14px">
+          <div class="li"><span class="ico b"><span class="ms">group_add</span></span><div class="txt"><b>Invite someone</b><span>Let family look at or add files</span></div><span class="ms">chevron_right</span></div>
+          <div class="li"><span class="ico y"><span class="ms">devices</span></span><div class="txt"><b>Connect another phone</b><span>Open a friend’s Enablit from here</span></div><span class="ms">chevron_right</span></div>
+          <div class="li"><span class="ico m"><span class="ms">bedtime</span></span><div class="txt"><b>Keep it on overnight</b><span>Plug in and leave it running</span></div><span class="ms">chevron_right</span></div>
+        </div>
+        <p class="t-small" style="margin-top:auto;text-align:center">Replay the tour any time: More → Show me around</p>
+      </div><script>document.write(Mock.nav('Home'))</script></div>
+      <div class="cap"><h4><span class="n">T6</span>All done</h4><p>Points to the features today’s tour covered as tabs (Remote, Users, Settings) without forcing them on day one.</p></div></div>
+  </div>
+</section>
+</main>
+</body>
+</html>

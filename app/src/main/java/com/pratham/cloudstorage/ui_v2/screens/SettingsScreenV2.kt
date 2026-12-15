@@ -1,33 +1,57 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.pratham.cloudstorage.ui_v2.components.BrutalistBadge
-import com.pratham.cloudstorage.ui_v2.components.BrutalistButton
-import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
-import com.pratham.cloudstorage.ui_v2.theme.*
+import com.pratham.cloudstorage.BuildConfig
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
+import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
+import com.pratham.cloudstorage.ui_v2.components.graphite.GDivider
+import com.pratham.cloudstorage.ui_v2.components.graphite.GSegmented
+import com.pratham.cloudstorage.ui_v2.components.graphite.GSwitchRow
+import com.pratham.cloudstorage.ui_v2.components.graphite.GTextField
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
+import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
+
+/** The memory modes the app stores ("Low", "Balanced", "Performance") with friendlier names. */
+internal val memoryModeOptions = listOf("Low" to "Save memory", "Balanced" to "Balanced", "Performance" to "Fastest")
 
 /**
- * Screen 16-inspired: Enablit Node Configuration & Settings Screen.
- * Hardware profiles, memory optimization modes, local Wi-Fi guest policy,
- * relay routing, and credentials reset.
+ * More (G3g): everything that isn't Home, Files, Activity or Sharing, in plain words. Same parameters and
+ * callbacks as before; nothing was removed. The online address sits under "Advanced" because almost nobody
+ * needs it.
  */
 @Composable
 fun SettingsScreenV2(
@@ -36,6 +60,8 @@ fun SettingsScreenV2(
     relayBaseUrl: String,
     onToggleGuestAccess: (Boolean) -> Unit,
     onSetMemoryMode: (String) -> Unit,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onSetThemeMode: (ThemeMode) -> Unit = {},
     onUpdateRelayBaseUrl: (String) -> Unit,
     onResetPassword: () -> Unit,
     onOpenBatterySettings: () -> Unit,
@@ -43,366 +69,149 @@ fun SettingsScreenV2(
     onManageUsers: () -> Unit,
     onReplayTutorial: () -> Unit = {},
     onViewLogs: () -> Unit = {},
+    /** G3c: "Connect another phone" lives under More now that it has no tab of its own. */
+    onOpenRemote: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val scrollState = rememberScrollState()
-    var relayUrlInput by remember { mutableStateOf(relayBaseUrl) }
+    val c = GraphiteTheme.colors
+    var addressInput by remember(relayBaseUrl) { mutableStateOf(relayBaseUrl) }
+    var advancedOpen by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(CanvasV2)
+            .background(c.bg)
             .statusBarsPadding()
-            .verticalScroll(scrollState)
-            .padding(16.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // ── Top Header ────────────────────────────────────────────────────
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "SETTINGS & POLICY",
-                    style = EnablitTypographyV2.titleLarge,
-                    color = CharcoalV2,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "App settings and storage security",
-                    style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
-                )
-            }
+        Text("More", style = EnablitTypographyV2.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
 
-            BrutalistBadge(
-                text = "SETTINGS",
-                backgroundColor = SurfaceContainerHighestV2,
-                textColor = CharcoalV2
+        Section("People and phones") {
+            NavRow(Lucide.Users, "People", "Who can sign in, and what they can do", onManageUsers)
+            if (onOpenRemote != null) {
+                GDivider()
+                NavRow(Lucide.Smartphone, "Connect another phone", "Open a friend's Enablit from here", onOpenRemote)
+            }
+        }
+
+        Section("Keep it running") {
+            NavRow(Lucide.BatteryCharging, "Battery", "Set Enablit to “Unrestricted” so the phone doesn't pause it", onOpenBatterySettings)
+            GDivider()
+            NavRow(Lucide.Bell, "Notifications", "See when your cloud is on, and when files arrive", onOpenNotificationSettings)
+            GDivider()
+            Text("Phone performance", style = EnablitTypographyV2.titleSmall, color = c.text, modifier = Modifier.padding(top = 12.dp))
+            Text("How much memory Enablit may use while moving files.", style = EnablitTypographyV2.bodySmall, color = c.text2)
+            GSegmented(
+                memoryModeOptions,
+                memoryModeOptions.firstOrNull { it.first.equals(memoryMode, ignoreCase = true) }?.first ?: "Balanced",
+                onSetMemoryMode,
+                Modifier.padding(top = 8.dp, bottom = 4.dp)
             )
         }
 
-        BrutalistCard {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("USERS & ACCESS", style = EnablitTypographyV2.titleMedium)
-                Text("Give each person their own username, password and Viewer, Contributor or Manager role.")
-                BrutalistButton(text = "MANAGE USERS", onClick = onManageUsers, icon = Icons.Filled.People)
-            }
-        }
-
-        // ── Security & Credentials ────────────────────────────────────────
-        BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 4.dp
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Lock,
-                        contentDescription = null,
-                        tint = CharcoalV2,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = "OWNER CREDENTIALS",
-                        style = EnablitTypographyV2.titleMedium,
-                        color = CharcoalV2,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Text(
-                    text = "Change the owner password used to authenticate web and remote access.",
-                    style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                BrutalistButton(
-                    text = "RESET OWNER PASSWORD",
-                    onClick = onResetPassword,
-                    backgroundColor = FlameRedV2,
-                    textColor = Color.White,
-                    shadowColor = CharcoalV2,
-                    icon = Icons.Filled.LockReset
-                )
-            }
-        }
-
-        // ── Network & Guest Access Policy ─────────────────────────────────
-        BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 4.dp
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-            ) {
-                Text(
-                    text = "LOCAL WI-FI GUEST ACCESS",
-                    style = EnablitTypographyV2.titleMedium,
-                    color = CharcoalV2,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Allow devices on your local Wi-Fi network to browse files without requiring an invite token.",
-                    style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(SurfaceContainerLowV2)
-                        .border(1.5.dp, CharcoalV2)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (guestAccessEnabled) "LOCAL GUEST ACCESS ENABLED" else "RESTRICTED (INVITES ONLY)",
-                        style = EnablitTypographyV2.labelSmall,
-                        color = if (guestAccessEnabled) FreshMintV2 else CharcoalMutedV2,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Switch(
-                        checked = guestAccessEnabled,
-                        onCheckedChange = onToggleGuestAccess,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = CharcoalV2,
-                            checkedTrackColor = EnablitYellowV2,
-                            uncheckedThumbColor = CharcoalMutedV2,
-                            uncheckedTrackColor = SurfaceContainerHighestV2
-                        )
-                    )
-                }
-            }
-        }
-
-        ControlPrivacyCardV2()
-
-        // ── Hardware & Memory Tuning ──────────────────────────────────────
-        BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 4.dp
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-            ) {
-                Text(
-                    text = "HARDWARE MEMORY MODE",
-                    style = EnablitTypographyV2.titleMedium,
-                    color = CharcoalV2,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Optimize app performance and memory usage for file transfers.",
-                    style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf("Low", "Balanced", "Performance").forEach { mode ->
-                        val isSelected = memoryMode.equals(mode, ignoreCase = true)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .background(if (isSelected) EnablitYellowV2 else SurfaceContainerLowV2)
-                                .border(2.dp, CharcoalV2)
-                                .selectable(selected = isSelected, role = Role.RadioButton) { onSetMemoryMode(mode) }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = mode.uppercase(),
-                                style = EnablitTypographyV2.labelSmall,
-                                color = CharcoalV2,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // ── Relay Server Routing ──────────────────────────────────────────
-        BrutalistCard(
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 4.dp
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-            ) {
-                Text(
-                    text = "RELAY GATEWAY ENDPOINT",
-                    style = EnablitTypographyV2.titleMedium,
-                    color = CharcoalV2,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Public gateway used for fallback NAT traversal when direct WebRTC fails.",
-                    style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                OutlinedTextField(
-                    value = relayUrlInput,
-                    onValueChange = { relayUrlInput = it },
-                    singleLine = true,
-                    textStyle = EnablitTypographyV2.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = CharcoalV2,
-                        unfocusedBorderColor = OutlineVariantV2,
-                        focusedContainerColor = SurfaceContainerLowV2,
-                        unfocusedContainerColor = SurfaceContainerLowV2
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                BrutalistButton(
-                    text = "SAVE RELAY ENDPOINT",
-                    onClick = { onUpdateRelayBaseUrl(relayUrlInput.trim()) },
-                    backgroundColor = CharcoalV2,
-                    textColor = Color.White,
-                    shadowColor = EnablitYellowV2,
-                    enabled = relayUrlInput.isNotBlank() && relayUrlInput != relayBaseUrl
-                )
-            }
-        }
-
-        // ── App Walkthrough Tour ──────────────────────────────────────────
-        BrutalistCard(
-            modifier = Modifier.fillMaxWidth(),
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 3.dp
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "APP FEATURE TOUR",
-                    style = EnablitTypographyV2.labelMedium,
-                    color = CharcoalV2,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Replay the interactive icon walkthrough.",
-                    style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
-                )
-                BrutalistButton(
-                    text = "REPLAY TOUR",
-                    onClick = onReplayTutorial,
-                    backgroundColor = EnablitYellowV2,
-                    textColor = CharcoalV2,
-                    shadowColor = CharcoalV2,
-                    icon = Icons.Filled.Tour
-                )
-            }
-        }
-
-        // ── Logs & Diagnostics ────────────────────────────────────────────
-        // Error messages across the app point here ("Open Settings → View logs").
-        BrutalistCard(
-            modifier = Modifier.fillMaxWidth(),
-            backgroundColor = SurfaceContainerLowestV2,
-            shadowColor = CharcoalV2,
-            shadowOffset = 3.dp
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "LOGS & DIAGNOSTICS",
-                    style = EnablitTypographyV2.labelMedium,
-                    color = CharcoalV2,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Copy or download a report of connection stages and recent crashes. Passwords, tokens and file names are never included.",
-                    style = EnablitTypographyV2.bodySmall,
-                    color = CharcoalMutedV2
-                )
-                BrutalistButton(
-                    text = "VIEW LOGS",
-                    onClick = onViewLogs,
-                    backgroundColor = SurfaceContainerLowestV2,
-                    textColor = CharcoalV2,
-                    shadowColor = CharcoalV2,
-                    icon = Icons.Filled.BugReport
-                )
-            }
-        }
-
-        // ── System Optimization Shortcuts ─────────────────────────────────
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            BrutalistButton(
-                text = "BATTERY OPTS",
-                onClick = onOpenBatterySettings,
-                backgroundColor = SurfaceContainerLowestV2,
-                textColor = CharcoalV2,
-                shadowColor = CharcoalV2,
-                icon = Icons.Filled.BatteryChargingFull,
-                modifier = Modifier.weight(1f)
-            )
-
-            BrutalistButton(
-                text = "NOTIFICATIONS",
-                onClick = onOpenNotificationSettings,
-                backgroundColor = SurfaceContainerLowestV2,
-                textColor = CharcoalV2,
-                shadowColor = CharcoalV2,
-                icon = Icons.Filled.Notifications,
-                modifier = Modifier.weight(1f)
+        Section("Sharing") {
+            GSwitchRow(
+                label = "Let guests see your Public folder",
+                checked = guestAccessEnabled,
+                onCheckedChange = onToggleGuestAccess,
+                description = if (guestAccessEnabled)
+                    "On. Without signing in, people can look at (not change) files in a folder named “Public”. Everything else still needs a sign-in."
+                else "Off. Everyone has to sign in."
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Section("Look and feel") {
+            Text("Appearance", style = EnablitTypographyV2.titleSmall, color = c.text)
+            Text("Use the phone's setting, or always light or dark.", style = EnablitTypographyV2.bodySmall, color = c.text2)
+            GSegmented(
+                listOf(ThemeMode.SYSTEM to "Phone setting", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark"),
+                themeMode,
+                onSetThemeMode,
+                Modifier.padding(top = 8.dp, bottom = 4.dp)
+            )
+            GDivider()
+            NavRow(Lucide.Sparkles, "Show me around", "Play the getting-started tour again", onReplayTutorial)
+        }
+
+        Section("Your password") {
+            Text(
+                "Forgot it, or think someone else knows it? Resetting signs everyone out and asks you for a new name and password on this phone.",
+                style = EnablitTypographyV2.bodySmall,
+                color = c.text2
+            )
+            GButton("Reset your password", onResetPassword, style = GButtonStyle.QuietDestructive, icon = Lucide.RotateCcwKey,
+                modifier = Modifier.padding(top = 8.dp))
+        }
+
+        Section("Privacy") { ControlPrivacyCardV2() }
+
+        Section("Help") {
+            NavRow(Lucide.Bug, "Report a problem", "Copy a report of what happened. Passwords and file names are never included.", onViewLogs)
+            GDivider()
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = if (advancedOpen) "hide advanced" else "show advanced") { advancedOpen = !advancedOpen },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Advanced", style = EnablitTypographyV2.titleSmall, color = c.text, modifier = Modifier.weight(1f))
+                Icon(if (advancedOpen) Lucide.ChevronUp else Lucide.ChevronDown, contentDescription = null, tint = c.text2)
+            }
+            if (advancedOpen) {
+                Text(
+                    "Online address: where browsers reach your phone. Change it only if you run your own Enablit online.",
+                    style = EnablitTypographyV2.bodySmall,
+                    color = c.text2
+                )
+                GTextField(
+                    value = addressInput,
+                    onValueChange = { addressInput = it },
+                    label = "Online address",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+                GButton(
+                    "Save address",
+                    { onUpdateRelayBaseUrl(addressInput.trim()) },
+                    size = GButtonSize.Small,
+                    enabled = addressInput.isNotBlank() && addressInput != relayBaseUrl,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+        }
+
+        val version = BuildConfig.VERSION_NAME
+        Text(
+            "Enablit $version",
+            style = EnablitTypographyV2.labelMedium,
+            color = c.text2,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, style = EnablitTypographyV2.labelLarge, color = GraphiteTheme.colors.text2, modifier = Modifier.semantics { heading() })
+        GCard { content() }
+    }
+}
+
+@Composable
+private fun NavRow(icon: ImageVector, title: String, line: String, onClick: () -> Unit) {
+    val c = GraphiteTheme.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClickLabel = title.lowercase(), onClick = onClick).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = c.text2)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = EnablitTypographyV2.titleSmall, color = c.text)
+            Text(line, style = EnablitTypographyV2.bodySmall, color = c.text2)
+        }
+        Icon(Lucide.ChevronRight, contentDescription = null, tint = c.text2)
     }
 }

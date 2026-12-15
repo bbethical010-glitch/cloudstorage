@@ -1,5 +1,13 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.copy.problem
+import com.pratham.cloudstorage.ui_v2.copy.NoticeKind
+import com.pratham.cloudstorage.ui_v2.components.FixCallbacks
+import com.pratham.cloudstorage.ui_v2.components.ProblemCard
+import com.pratham.cloudstorage.ui_v2.components.weather.rememberDeviceOnline
+
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.theme.*
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -9,8 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,15 +35,10 @@ import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.AndroidErrorCatalog
 import com.pratham.cloudstorage.RelayDiagnostics
 import com.pratham.cloudstorage.ServerService
-import com.pratham.cloudstorage.ui_v2.components.BrutalistCard
-import com.pratham.cloudstorage.ui_v2.theme.AlertRedV2
-import com.pratham.cloudstorage.ui_v2.theme.CharcoalV2
-import com.pratham.cloudstorage.ui_v2.theme.FlameRedV2
-import com.pratham.cloudstorage.ui_v2.theme.SurfaceContainerLowestV2
 
-/** Explains why remote access is not working right now; hidden while connected or stopped. */
+/** Explains, in plain words, why your link is not working right now; hidden while connected or stopped. */
 @Composable
-fun RelayIssueCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier) {
+fun RelayIssueCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier, onOpenSettings: (() -> Unit)? = null) {
     val status by ServerService.tunnelStatusFlow.collectAsState()
     val diagnostics by RelayDiagnostics.state.collectAsState()
     val online = rememberDeviceOnline()
@@ -49,43 +50,10 @@ fun RelayIssueCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier) {
         deviceOnline = online,
     ) ?: return
 
-    BrutalistCard(
-        modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-        backgroundColor = SurfaceContainerLowestV2,
-        shadowColor = FlameRedV2,
-        shadowOffset = 4.dp
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Icon(imageVector = Icons.Filled.CloudOff, contentDescription = "Remote access problem", tint = AlertRedV2)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(text = issue.title.uppercase(), color = CharcoalV2, fontWeight = FontWeight.Bold)
-                Text(text = issue.guidance, color = CharcoalV2)
-            }
-        }
-    }
+    ProblemCard(
+        copy = issue.problem(),
+        modifier = modifier.fillMaxWidth(),
+        details = listOf(status.name, diagnostics.lastExceptionMessage, diagnostics.dnsError).filter { it.isNotBlank() }.joinToString(" · "),
+        callbacks = FixCallbacks(onOpenAdvancedSettings = onOpenSettings),
+    )
 }
-
-@Composable
-private fun rememberDeviceOnline(): Boolean {
-    val context = LocalContext.current
-    val connectivity = remember { context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
-    val online = remember { mutableStateOf(isOnline(connectivity)) }
-    DisposableEffect(connectivity) {
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) { online.value = isOnline(connectivity) }
-            override fun onLost(network: Network) { online.value = isOnline(connectivity) }
-            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { online.value = isOnline(connectivity) }
-        }
-        runCatching { connectivity.registerDefaultNetworkCallback(callback) }
-        onDispose { runCatching { connectivity.unregisterNetworkCallback(callback) } }
-    }
-    return online.value
-}
-
-private fun isOnline(connectivity: ConnectivityManager): Boolean = runCatching {
-    connectivity.getNetworkCapabilities(connectivity.activeNetwork)
-        ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-}.getOrDefault(true)

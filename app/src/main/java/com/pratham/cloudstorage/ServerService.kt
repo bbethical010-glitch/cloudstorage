@@ -1,6 +1,7 @@
 package com.pratham.cloudstorage
 
 import android.app.Notification
+import com.pratham.cloudstorage.ui_v2.components.weather.notificationGlyph
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
@@ -391,9 +392,9 @@ class ServerService : Service() {
                     Log.e("ServerService", "Cannot start node: no valid storage folder selected")
                     createNotificationChannel()
                     val fallbackNotification = NotificationCompat.Builder(this, CHANNEL_ID)
-                        .setSmallIcon(android.R.drawable.stat_sys_upload)
+                        .setSmallIcon(R.drawable.ic_stat_weather_nofolder)
                         .setContentTitle("Enablit")
-                        .setContentText("Cannot start: no storage folder selected")
+                        .setContentText("Can't turn on yet. Choose a folder in the app first.")
                         .build()
                     startNodeForeground(fallbackNotification)
                     stopSelf()
@@ -408,9 +409,9 @@ class ServerService : Service() {
                          Log.e("ServerService", "URI permission revoked")
                         createNotificationChannel()
                         val fallbackNotification = NotificationCompat.Builder(this, CHANNEL_ID)
-                            .setSmallIcon(android.R.drawable.stat_sys_upload)
+                            .setSmallIcon(R.drawable.ic_stat_weather_nofolder)
                             .setContentTitle("Enablit")
-                            .setContentText("Cannot start: storage permission revoked")
+                            .setContentText("Can't turn on. Enablit lost access to your folder. Choose it again in the app.")
                             .build()
                         startNodeForeground(fallbackNotification)
                         stopSelf()
@@ -421,9 +422,9 @@ class ServerService : Service() {
                     Log.e("ServerService", "Invalid storage URI (${e.javaClass.simpleName})")
                     createNotificationChannel()
                     val fallbackNotification = NotificationCompat.Builder(this, CHANNEL_ID)
-                        .setSmallIcon(android.R.drawable.stat_sys_upload)
+                        .setSmallIcon(R.drawable.ic_stat_weather_needs)
                         .setContentTitle("Enablit")
-                        .setContentText("Cannot start: invalid storage configuration")
+                        .setContentText("Can't turn on. Choose your folder again in the app.")
                         .build()
                     startNodeForeground(fallbackNotification)
                     stopSelf()
@@ -468,9 +469,9 @@ class ServerService : Service() {
         createNotificationChannel()
 
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("Storage node starting")
-            .setContentText("Validating and starting the local service")
+            .setSmallIcon(R.drawable.ic_stat_weather_starting)
+            .setContentTitle("Enablit")
+            .setContentText("Waking up…")
             .setOngoing(true)
             .build()
 
@@ -515,7 +516,7 @@ class ServerService : Service() {
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Node Status",
+            "Your cloud",
             NotificationManager.IMPORTANCE_LOW
         )
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -966,7 +967,9 @@ class ServerService : Service() {
                         nodeOfflineRoutes(authorizationPrefs, SafOfflineStorage(this@ServerService, rootUri),
                             nodeId = { NodeIdentity.getOrCreate(this@ServerService).nodeId },
                             rootAvailable = ::selectedRootAvailable, fileMutex = fileOpMutex)
-                        nodeShareRoutes(authorizationPrefs, shareAuthority, SafShareStorage(this@ServerService, rootUri)) { request, token ->
+                        nodeShareRoutes(authorizationPrefs, shareAuthority, SafShareStorage(this@ServerService, rootUri),
+                            onShareCreated = { path -> AuditLogger.emit(AuditEvent(actor = "browser", action = AuditAction.SHARE_CREATED, path = path, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS)) }
+                        ) { request, token ->
                             val configured = getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE).getString("relay_base_url", BuildConfig.RELAY_BASE_URL).orEmpty()
                             val origin = trustedShareOrigin(request.request.headers["Origin"], configured)
                             "$origin/#/share/$token?nodeId=${NodeIdentity.getOrCreate(this@ServerService).nodeId}&v=${NodeUrlBuilder.CONTRACT_VERSION}"
@@ -975,7 +978,14 @@ class ServerService : Service() {
                         nodeAuthRoutes(
                             getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE),
                             attemptAllowed = ::isAuthAttemptAllowed,
-                            activity = { action, role, actor -> emitActivity(action, role, actor, authorizationPaths = emptyList()) }
+                            activity = { action, role, actor ->
+                                emitActivity(action, role, actor, authorizationPaths = emptyList())
+                                // G3: real signals for the setup's last step and the tour (owner-approved, emit only).
+                                when (action) {
+                                    "login", "invite_redeemed" -> AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.LOGIN_SUCCESS, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
+                                    "invite_created" -> AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.SHARE_CREATED, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
+                                }
+                            }
                         )
 
                         get("/media/token") {
@@ -2787,6 +2797,7 @@ class ServerService : Service() {
                                 path.endsWith(".js") -> ContentType.Text.JavaScript
                                 path.endsWith(".svg") -> ContentType.Image.SVG
                                 path.endsWith(".png") -> ContentType.Image.PNG
+                                path.endsWith(".woff2") -> ContentType("font", "woff2")
                                 else -> ContentType.Application.OctetStream
                             }
                         }
@@ -3038,9 +3049,10 @@ class ServerService : Service() {
         val stop = android.app.PendingIntent.getService(this, 0, Intent(this, ServerService::class.java).setAction(ACTION_STOP_SERVER),
             android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_upload).setContentTitle("Local storage service running")
+            .setSmallIcon(notificationGlyph(hostStatusText(isNodeRunning = true, isNodeStarting = false, tunnelStatusFlow.value.name).reachability))
+            .setContentTitle("Enablit")
             .setContentText(hostStatusText(isNodeRunning = true, isNodeStarting = false, tunnelStatusFlow.value.name).notification).setContentIntent(open)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop node", stop)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Turn off", stop)
             .setOngoing(true).setOnlyAlertOnce(true).build()
         try { (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(1, notification) }
         catch (_: SecurityException) { /* Permission changed after start; UI state remains authoritative. */ }

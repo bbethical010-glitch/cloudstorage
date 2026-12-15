@@ -805,3 +805,57 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
 - **P10, PASS with "Auto launch" on (owner enabled it):** node running and `node_was_running=true`; `adb reboot` at 14:30:39, boot completed 14:35:06, owner unlocked. OnePlus delivered boot broadcasts one app at a time: our `BootReceiver` process started 14:36:42 ("Boot detected — restarting node service"), `ServerService` foreground `types=0x40000000` at 14:37:03, `TUNNEL_STATUS Connected` / `AGENT_CONNECTED` 1.4 s later. No `ForegroundServiceStartNotAllowedException`, no crash; Home shows "ONLINE • REACHABLE FROM YOUR BROWSER". The morning failure is therefore the OnePlus Auto launch restriction, not the app: users on OnePlus/OPPO need in-app guidance to enable it (follow-up).
 - **Auto launch guidance (S10), PASS on the OnePlus:** new Home card "RESTART AFTER REBOOT" for OnePlus/OPPO/realme, vivo/iQOO, Xiaomi/Redmi/POCO and Huawei/Honor, shown only while the node runs and after the battery exemption is set. It shows OEM-specific search steps ("search for “Auto launch”" on OnePlus). "OPEN SETTINGS" opens the Settings home (the OnePlus Auto launch list is not exported and its action is permission-protected, so it cannot be opened directly). "IT'S ON" hides the card; it stays hidden after a force-stop and relaunch (`auto_launch_acknowledged=true`). `AutoLaunchGuidanceTest` (3). Other OEM families are not device-verified.
 - **Endless ICE restarts after fallback (S22), fixed in the working tree, live check pending a deploy:** the browser left the failed peer connection open after falling back to the relay, so its state handlers kept calling `restartIce()` every ~20 s indefinitely (hundreds of attempts in one console session, each one renegotiating with the phone). `useWebRTC` now restarts ICE once per peer connection, closes the peer on fallback (the signalling socket stays open because it also carries relay traffic), and retries the direct path at 1, 2 and 4 minutes (`directRetryPolicy`), then stays on the relay until a manual reconnect, a new phone session or a successful direct connection. Playwright `webrtc-fallback.spec.ts` drives a fake peer with a controlled clock and fails on the old hook.
+
+### 2026-12-15 — DEFERRED_TESTS: redesign G3 setup flow (instrumented)
+- **What changed:** the "complete setup" dialog (`InitialStorageSetupSheetV2`) is replaced by the six-step `SetupFlowV2`
+  (welcome, folder, name and password, keep it awake, turn it on, open it on your laptop). Same callbacks and rules
+  (name 1–64 characters, password at least 8, typed twice).
+- **Test updated in the same change:** `InitialStorageSetupInstrumentedTest` now walks the real flow ("Let's go" →
+  "Next" → "Your name" / "Password" / "Type it again" → "Next" → "I'll do this later" → "Go on without waiting" →
+  "I'll do it later") and still checks that the typed username is sent and setup completes. It compiles
+  (`compileDebugAndroidTestKotlin`); it needs an emulator or a spare device to run.
+- **On a device, also check:** the account step moves on only after the account exists; the notification and
+  battery rows turn to "done" after returning from Android settings; "Waiting for your laptop…" changes to "Your
+  laptop is in!" when a browser signs in (`LOGIN_SUCCESS`).
+- **Status:** DEFERRED_TESTS (no emulator; `connectedAndroidTest` is never run on the owner's phone).
+
+### 2026-12-15 — DEFERRED_TESTS: redesign G3f screens (instrumented)
+- **What changed:** Files, Activity, Sharing, People, Another phone, pairing and the QR popup were rebuilt on
+  Graphite with plain words. Same callbacks and view models.
+- **Tests updated in the same change (compile with `compileDebugAndroidTestKotlin`; need an emulator to run):**
+  - `FilesScreenV2InstrumentedTest`: a file tap still opens the file; rename now lives in the row's
+    "More for report.pdf" menu and opens the "Rename" dialog.
+  - `UsersInstrumentedTest`: "Add someone", "Username" / "Password", role "Manager" then "Viewer", "Save",
+    "Edit alice" / "Remove alice" (icon buttons) and "Remove". The real login, downgrade and removal checks
+    are unchanged.
+- **On a device, also check:** Sharing no longer shows the old password field (it was never sent); the QR popup
+  shows the full code and "Copy full code" copies it; Another phone connects through the address set in More.
+- **Status:** DEFERRED_TESTS.
+
+### 2026-12-15 — DEFERRED_TESTS: password reset confirmation restored (G3g)
+- **Found:** since the Neo-Bauhaus rebuild (`87d35a81`) "Reset owner password" only set
+  `ownerResetConfirmationState`, and nothing drew the dialog, so the button did nothing on the phone.
+- **Fix (UI only):** MainActivity draws a Graphite confirmation with the original warning (cloud off, everyone
+  signed out, every invite cancelled; files, folder and link kept; no reset from a browser) and calls the
+  unchanged `confirmOwnerReset()`. The account state is now kept in the activity, so after a reset the setup
+  asks for a new name and password.
+- **On a device, check:** More → Reset your password → confirm → the cloud stops, browser sessions end, setup
+  opens at "Choose a name and password", and the new password signs in from a browser.
+- **Status:** DEFERRED_TESTS.
+
+
+### 2026-12-15 — CI emulator run of the redesigned screens (PR #22)
+- **First run (CI `instrumentation`, API 34 emulator, commit `dbfcb5e7`):** 3 failures, all in the tests, none in the app.
+  - `InitialStorageSetupInstrumentedTest` and `UsersInstrumentedTest`: "Failed to perform text input". The Graphite
+    `GTextField` draws its label as a separate text above the field and gives the field the label as its content
+    description, so `onNodeWithText("Password")` found the label, not the field. The tests now target
+    `hasSetTextAction() and hasContentDescription(<label>)`.
+  - `NativeTransfersInstrumentedTest`: the notification title for a cancelled transfer is now "Stopped" (G3g plain
+    words, same as the Activity screen). The test expected "Cancelled"; it now expects "Stopped".
+- Second run (`9c26fbb2`): setup and transfers passed; `UsersInstrumentedTest` failed on `performScrollTo` for the
+  role choices inside the editor dialog, which has no scroll container. The test now taps them directly.
+- `FilesScreenV2InstrumentedTest` passed on both runs. The two SAF provider tests skip without a tree argument, as before.
+- A local run was tried on the `s08_matrix` AVD (Android 37 preview image); it never left "offline" after 30 minutes
+  of cold boot, so the CI emulator rerun is the evidence. Rerun result: see the PR #22 `instrumentation` check.
+- Device-only items in the three entries above (settings round-trips, `LOGIN_SUCCESS` on a real laptop, the
+  password reset on a phone) remain DEFERRED_TESTS.

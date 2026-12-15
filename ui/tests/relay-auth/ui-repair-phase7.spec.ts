@@ -12,10 +12,10 @@ test.describe('Phase 7 — active-component regression and evidence matrix', () 
     const host = await installUiRepairHost(page);
     await page.goto('/');
     // S17: a short code cannot select a node; the entry takes a console link or node ID.
-    await page.getByLabel('Console link or node ID').fill('123456');
-    await page.getByRole('button', { name: /^Connect to phone$/i }).click();
-    await expect(page.getByRole('heading', { name: /Connect to Phone|Node Locked|Sign in/i })).toBeVisible();
-    await expect(page.getByRole('alert')).toContainText(/code|password|auth|supported|pair|console link|node ID/i);
+    await page.getByLabel('Your link or phone code').fill('123456');
+    await page.getByRole('button', { name: /^Continue$/i }).click();
+    await expect(page.getByRole('heading', { name: /Open your cloud|Sign in to your cloud/i })).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText(/code|password|auth|supported|pair|link from the Enablit app|console link|node ID/i);
     expect(await page.evaluate(() => sessionStorage.getItem('node_session_token'))).toBeNull();
     expect(host.requests('/api/files')).toHaveLength(0);
   });
@@ -33,9 +33,9 @@ test.describe('Phase 7 — active-component regression and evidence matrix', () 
     }));
     expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.viewport);
 
-    await page.getByRole('button', { name: 'My Files', exact: true }).focus();
+    await page.getByRole('button', { name: 'All files', exact: true }).focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByText('Storage Root', { exact: true })).toBeVisible();
+    await expect(page.getByText('Your files', { exact: true })).toBeVisible();
     expect(host.unexpected).toEqual([]);
   });
 

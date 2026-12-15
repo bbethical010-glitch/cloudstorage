@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage
 
+import com.pratham.cloudstorage.ui_v2.screens.plainLabel
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -46,7 +47,7 @@ class UploadNotificationManager(context: Context) {
 
     init {
         manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "File transfers", NotificationManager.IMPORTANCE_LOW).apply {
-            description = "Observed file transfer progress and confirmed terminal outcomes"
+            description = "Progress of files moving to and from your phone"
             setSound(null, null); enableVibration(false)
         })
         synchronized(UploadNotificationManager::class.java) {
@@ -76,8 +77,8 @@ class UploadNotificationManager(context: Context) {
                         TransferNotificationPolicy.toPost(previous, visible.values, System.currentTimeMillis()).forEach { item ->
                             val builder = NotificationCompat.Builder(app, CHANNEL_ID)
                                 .setSmallIcon(if (item.status == TransferStatus.FAILED || item.status == TransferStatus.NEEDS_REVIEW) android.R.drawable.stat_notify_error else android.R.drawable.stat_sys_upload)
-                                .setContentTitle("${if (item.isDownload) "Download" else "Upload"}: ${item.status.label}")
-                                .setContentText("${transferBytes(item.bytesTransferred)} / ${transferBytes(item.totalBytes)}")
+                                .setContentTitle(item.status.plainLabel(item.isDownload))
+                                .setContentText("${transferBytes(item.bytesTransferred)} of ${if (item.totalBytes > 0) transferBytes(item.totalBytes) else "unknown size"}")
                                 .setSubText(item.filename).setContentIntent(open).setOnlyAlertOnce(true)
                                 .setOngoing(!item.status.terminal).setAutoCancel(item.status.terminal)
                                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setGroup("native-transfers")
@@ -92,8 +93,8 @@ class UploadNotificationManager(context: Context) {
                             manager.notify(TAG_PREFIX + item.id, 0, builder.build())
                         }
                         if (snapshot.active.isNotEmpty()) manager.notify("native-transfers", SUMMARY_ID, NotificationCompat.Builder(app, CHANNEL_ID)
-                            .setSmallIcon(android.R.drawable.stat_sys_upload).setContentTitle("Enablit transfers")
-                            .setContentText("${snapshot.active.size} pending or active • Open Transfers for details")
+                            .setSmallIcon(android.R.drawable.stat_sys_upload).setContentTitle("Enablit")
+                            .setContentText("${snapshot.active.size} ${if (snapshot.active.size == 1) "file" else "files"} moving · Open Activity for details")
                             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).setGroup("native-transfers").setGroupSummary(true).build())
                         previous = visible
                     } catch (_: SecurityException) {

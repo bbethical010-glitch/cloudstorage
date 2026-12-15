@@ -47,15 +47,18 @@ test('new invitation in an authenticated tab cannot inherit Contributor and Mana
   }, { token: UI_REPAIR_SESSION, node: UI_REPAIR_NODE_ID });
   await page.goto(`${UI_REPAIR_CONSOLE}?invite=${'ab'.repeat(16)}`);
   await expect(page.getByLabel('Your role', { exact: true })).toHaveText('Contributor');
+  // Count only after the first tab's own listing has landed; the role label can render before that read,
+  // which made the "no new reads" check below race the first tab instead of testing the new one.
+  await expect(file(page)).toBeVisible();
   const readsBefore = host.requests('/api/files').length;
   await page.goto(`${UI_REPAIR_CONSOLE}?invite=${'cd'.repeat(16)}`);
-  await expect(page.getByRole('heading', { name: 'Node Locked' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to your cloud' })).toBeVisible();
   await expect(page.getByLabel('Your role', { exact: true })).toHaveCount(0);
   expect(host.requests('/api/files')).toHaveLength(readsBefore);
   expect(redemptions).toBe(0);
   await page.getByRole('textbox', { name: 'Username', exact: true }).fill('owner');
   await page.getByLabel('Password', { exact: true }).fill('synthetic owner password');
-  await page.getByRole('button', { name: 'Unlock Node Bridge' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByLabel('Your role', { exact: true })).toHaveText('Manager');
   await page.reload();
   await expect(page.getByLabel('Your role', { exact: true })).toHaveText('Manager');

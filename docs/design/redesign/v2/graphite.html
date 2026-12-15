@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enablit · Graphite Signal preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>try { const t = localStorage.getItem('graphite-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<style>
+/* ===== Graphite Signal tokens =====
+   Spec values first; where a spec pair fails WCAG AA the "used" token is adjusted and listed in the audit. */
+[data-theme="light"] {
+  color-scheme: light;
+  --primary: #C9362B; --primary-hover: #AA2D24; --primary-pressed: #91261F; --primary-subtle: #F8E8E6;
+  --primary-text: #AA2D24;            /* spec text on subtle is #C9362B (4.37:1) */
+  --on-primary: #FFFFFF;
+  --secondary: #D7A928; --secondary-hover: #BD921E; --on-secondary: #222629;
+  --folder-ink: #9A7712;              /* outline so a mustard folder reaches 3:1 on white */
+  --bg: #F0F0ED; --surface: #FFFFFF; --surface-2: #E8E9E6; --surface-3: #DEDFDC; --surface-raised: #FFFFFF;
+  --text: #222629; --text-2: #626A6C; --text-3: #656D6E; --text-dis: #AEB2B0;   /* spec Text Tertiary #858C8D (3.0–3.4:1) */
+  --border: #D4D6D3; --border-strong: #B8BCB8; --divider: #E3E4E1;
+  --control-border: #8A9190;          /* input & secondary-button edge, 3:1 for component boundaries */
+  --overlay: rgba(23, 25, 25, .45);
+  --success: #12703F; --success-bg: #E6F5EC; --warning: #8A5A08; --warning-bg: #FFF4D8;   /* spec #16834A / #A66C0B */
+  --error: #B92B2B; --error-fill: #D93636; --error-bg: #FCE8E8; --on-error: #FFFFFF;      /* spec text #D93636 */
+  --info: #315F9E; --info-bg: #E8F0FA; --neutral: #687071;                                /* spec neutral #737B7C */
+  --ft-pdf: #C9362B; --ft-img: #315F9E; --ft-vid: #7552A3; --ft-aud: #16834A; --ft-zip: #A66C0B; --ft-doc: #526B8A; --ft-code: #52636D; --ft-folder: #D7A928;
+  --shadow-float: 0 8px 24px rgba(23, 25, 25, .14), 0 1px 3px rgba(23, 25, 25, .08);
+  --focus: #315F9E;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #F06457; --primary-hover: #F47A6F; --primary-pressed: #DE5348; --primary-subtle: #3A2424;
+  --primary-text: #F06457;
+  --on-primary: #151719;              /* white on #F06457 is only 3.15:1 */
+  --secondary: #E9BE4C; --secondary-hover: #F2CF72; --on-secondary: #151719;
+  --folder-ink: #E9BE4C;
+  --bg: #151719; --surface: #222629; --surface-2: #2B3033; --surface-3: #343A3D; --surface-raised: #2B3033;
+  --text: #F0F0ED; --text-2: #B7BDBA; --text-3: #89918E; --text-dis: #626967;
+  --border: #41474A; --border-strong: #5A6265; --divider: #343A3D;
+  --control-border: #808A8D;
+  --overlay: rgba(0, 0, 0, .65);
+  --success: #4ADE80; --success-bg: #193729; --warning: #FBBF24; --warning-bg: #3C321B;
+  --error: #FF6B6B; --error-fill: #FF6B6B; --error-bg: #402426; --on-error: #151719;
+  --info: #83ABDF; --info-bg: #1E3045; --neutral: #A0A8A6;
+  --ft-pdf: #F06457; --ft-img: #83ABDF; --ft-vid: #B39AE8; --ft-aud: #4ADE80; --ft-zip: #E9BE4C; --ft-doc: #9AB3D1; --ft-code: #A5B7C1; --ft-folder: #E9BE4C;
+  --shadow-float: 0 10px 28px rgba(0, 0, 0, .5), 0 0 0 1px #41474A;
+  --focus: #83ABDF;
+}
+:root { --sans: 'Inter', system-ui, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s10: 40px; --s12: 48px; --s16: 64px;
+  --r-btn: 4px; --r-in: 5px; --r-card: 6px; --r-dlg: 8px; }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 14px/1.55 var(--sans); -webkit-font-smoothing: antialiased; transition: background .2s, color .2s; }
+h1, h2, h3, h4 { margin: 0; letter-spacing: -0.01em; }
+a { color: inherit; }
+.mono { font-family: var(--mono); font-size: 12px; font-weight: 500; }
+.ic { width: 18px; height: 18px; stroke-width: 1.75; flex: 0 0 auto; }
+.ic.sm { width: 16px; height: 16px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* page chrome */
+.top { position: sticky; top: 0; z-index: 40; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: var(--s6); padding: var(--s3) var(--s8); }
+.mark { display: inline-flex; align-items: flex-end; gap: 3px; }
+.mark i { display: block; width: 10px; height: 10px; }
+.mark i:nth-child(1) { background: var(--primary); }
+.mark i:nth-child(2) { background: var(--secondary); border-radius: 50%; }
+.mark i:nth-child(3) { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 10px solid var(--text); }
+.brand { display: flex; align-items: center; gap: var(--s2); font-weight: 700; font-size: 15px; text-decoration: none; white-space: nowrap; }
+@media (max-width: 1100px) { .brand small { display: none; } .top nav a { padding: 6px 6px; } }
+.brand small { font-weight: 500; color: var(--text-2); font-size: 13px; }
+.top nav { display: flex; gap: var(--s1); flex-wrap: wrap; }
+.top nav a { white-space: nowrap; }
+.top nav a { text-decoration: none; color: var(--text-2); font-weight: 500; font-size: 13px; padding: 6px 10px; border-radius: var(--r-btn); }
+.top nav a:hover { background: var(--surface-2); color: var(--text); }
+.theme { margin-left: auto; display: inline-flex; border: 1px solid var(--control-border); border-radius: var(--r-in); padding: 2px; background: var(--surface-2); }
+.theme button { font: 500 13px var(--sans); border: 0; background: none; color: var(--text-2); padding: 5px 12px; border-radius: 3px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.theme button.on { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border-strong); }
+
+.wrap { max-width: 1400px; margin: 0 auto; padding: var(--s10) var(--s8) var(--s16); }
+.sec { margin-top: var(--s16); }
+.sec:first-child { margin-top: 0; }
+.micro { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
+.micro::before { content: ''; width: 8px; height: 8px; background: var(--primary); }
+.sec > h2 { font-size: 26px; font-weight: 700; }
+.lede { color: var(--text-2); font-size: 16px; max-width: 760px; margin: var(--s2) 0 var(--s6); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); }
+.pad { padding: var(--s6); }
+.grid { display: grid; gap: var(--s5); }
+.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.lbl { font: 500 13px var(--sans); color: var(--text-2); margin: 0 0 var(--s3); }
+h3.ch { font-size: 16px; font-weight: 600; margin-bottom: var(--s3); }
+.hint { font-size: 12px; color: var(--text-2); }
+
+/* hero */
+.hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: var(--s8); align-items: end; }
+.hero h1 { font-size: 32px; font-weight: 700; line-height: 1.15; }
+.hero h1 b { color: var(--primary-text); font-weight: 700; }
+.blocks { display: grid; grid-template-columns: 3fr 1fr 1fr; grid-template-rows: 56px 56px; gap: 4px; }
+.blocks div { border-radius: 2px; }
+.rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s4); margin-top: var(--s6); }
+.rules .card { padding: var(--s4); }
+.rules b { display: block; font-size: 14px; margin-bottom: 4px; }
+.rules p { margin: 0; color: var(--text-2); font-size: 13px; }
+
+/* swatches */
+.swg { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s3); }
+.sw { border: 1px solid var(--border); border-radius: var(--r-card); overflow: hidden; background: var(--surface); }
+.sw .c { height: 56px; border-bottom: 1px solid var(--border); }
+.sw .m { padding: var(--s2) var(--s3); }
+.sw .m b { display: block; font-size: 13px; font-weight: 600; }
+.sw .m span { font: 500 12px var(--mono); color: var(--text-2); }
+.sw .m s { font: 400 11px var(--mono); color: var(--text-2); }
+.dist { display: flex; height: 28px; border-radius: 4px; overflow: hidden; border: 1px solid var(--border); margin-top: var(--s4); }
+.dist div { display: grid; place-items: center; font: 500 11px var(--mono); }
+
+/* buttons */
+.btn { font: 600 14px var(--sans); height: 40px; padding: 0 var(--s4); border-radius: var(--r-btn); display: inline-flex; align-items: center; gap: var(--s2); cursor: pointer; border: 1px solid transparent; white-space: nowrap; transition: background .12s, border-color .12s; text-decoration: none; }
+.btn.lg { height: 44px; }
+.btn.sm { height: 32px; font-size: 13px; padding: 0 var(--s3); }
+.btn.icon { width: 32px; padding: 0; justify-content: center; height: 32px; }
+.btn-p { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.btn-p:hover, .btn-p.is-hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+.btn-p:active, .btn-p.is-press { background: var(--primary-pressed); border-color: var(--primary-pressed); }
+.btn-s { background: var(--surface); color: var(--text); border-color: var(--control-border); }
+.btn-s:hover, .btn-s.is-hover { background: var(--surface-2); }
+.btn-t { background: transparent; color: var(--text-2); }
+.btn-t:hover, .btn-t.is-hover { background: var(--surface-2); color: var(--text); }
+.btn-y { background: var(--secondary); color: var(--on-secondary); border-color: var(--secondary); }
+.btn-y:hover { background: var(--secondary-hover); }
+.btn-d { background: var(--error-fill); color: var(--on-error); border-color: var(--error-fill); }
+.btn-dg { background: transparent; color: var(--error); border-color: var(--error); }
+.btn[disabled], .btn.is-dis { background: var(--surface-3); color: var(--text-dis); border-color: var(--border); cursor: not-allowed; }
+.btn.is-dis.btn-p { border-style: dashed; }
+.btn.is-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+.spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: sp .8s linear infinite; }
+@keyframes sp { to { transform: rotate(360deg); } }
+.btable { display: grid; grid-template-columns: 110px repeat(6, auto); gap: var(--s3) var(--s4); align-items: center; justify-content: start; }
+.btable .h { font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
+
+/* inputs */
+.field { display: grid; gap: 6px; }
+.field label { font: 500 13px var(--sans); }
+.in { height: 40px; border: 1px solid var(--control-border); border-radius: var(--r-in); background: var(--surface); color: var(--text); padding: 0 var(--s3); font: 400 14px var(--sans); display: flex; align-items: center; gap: var(--s2); }
+.in input { border: 0; background: none; outline: none; font: inherit; color: inherit; flex: 1; min-width: 0; }
+.in input::placeholder { color: var(--text-3); }
+.in.focus { border: 2px solid var(--primary); padding: 0 11px; }
+.in.err { border: 2px solid var(--error); padding: 0 11px; }
+.in.dis { background: var(--surface-3); color: var(--text-dis); border-color: var(--border); border-style: dashed; }
+.in.filled { background: var(--surface-3); border-color: transparent; }
+.msg { font-size: 12px; display: flex; gap: 4px; align-items: center; color: var(--text-2); }
+.msg.e { color: var(--error); }
+
+/* badges */
+.badge { display: inline-flex; align-items: center; gap: 5px; font: 500 12px var(--sans); padding: 2px 8px 2px 6px; border-radius: 4px; white-space: nowrap; }
+.badge .ic { width: 14px; height: 14px; stroke-width: 2; }
+.b-ok { background: var(--success-bg); color: var(--success); }
+.b-warn { background: var(--warning-bg); color: var(--warning); }
+.b-err { background: var(--error-bg); color: var(--error); }
+.b-info { background: var(--info-bg); color: var(--info); }
+.b-neu { background: var(--surface-2); color: var(--neutral); }
+.b-up { background: var(--primary-subtle); color: var(--primary-text); }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+/* ===== app preview ===== */
+.app { display: grid; grid-template-columns: 228px minmax(0, 1fr) 320px; background: var(--bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--r-dlg); overflow: hidden; min-height: 640px; font-size: 14px; }
+.side { background: var(--surface); border-right: 1px solid var(--border); padding: var(--s4) var(--s3); display: flex; flex-direction: column; gap: var(--s5); }
+.side .brand { padding: 0 var(--s2); }
+.navg { display: grid; gap: 2px; }
+.navg .gh { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); padding: 0 var(--s2) var(--s1); }
+.ni { display: flex; align-items: center; gap: var(--s3); height: 36px; padding: 0 var(--s2); border-radius: var(--r-btn); color: var(--text-2); font-weight: 500; text-decoration: none; cursor: pointer; position: relative; }
+.ni:hover { background: var(--surface-2); color: var(--text); }
+.ni.on { background: var(--primary-subtle); color: var(--primary-text); font-weight: 600; }
+.ni.on::before { content: ''; position: absolute; left: -12px; top: 6px; bottom: 6px; width: 3px; background: var(--primary); }
+.ni .n { margin-left: auto; font: 500 11px var(--mono); background: var(--surface-3); color: var(--text); padding: 0 6px; border-radius: 3px; }
+.node { margin-top: auto; border: 1px solid var(--border); border-radius: var(--r-card); padding: var(--s3); background: var(--bg); }
+.node .row1 { display: flex; align-items: center; gap: var(--s2); font-weight: 600; font-size: 13px; }
+.node .meter { height: 6px; border-radius: 3px; background: var(--surface-3); margin: var(--s2) 0 4px; overflow: hidden; }
+.node .meter i { display: block; height: 100%; width: 58%; background: var(--text-2); }
+.main { padding: var(--s5) var(--s6); min-width: 0; display: flex; flex-direction: column; gap: var(--s5); }
+.bar { display: flex; align-items: center; gap: var(--s3); }
+.crumb { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
+.crumb b { color: var(--text); font-size: 20px; font-weight: 600; }
+.bar .in { width: 260px; height: 36px; margin-left: auto; background: var(--surface); }
+.bar kbd { font: 500 11px var(--mono); border: 1px solid var(--border); border-radius: 3px; padding: 0 5px; color: var(--text-2); }
+.folders { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); }
+.fold { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); padding: var(--s3); display: grid; grid-template-columns: 32px 1fr; gap: 2px var(--s3); align-items: center; cursor: pointer; }
+.fold:hover { border-color: var(--border-strong); }
+.fold.sel { background: var(--primary-subtle); border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.fold .fi { grid-row: span 2; width: 32px; height: 32px; }
+.fold b { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold .mono { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fold > * { min-width: 0; }
+.folder-glyph { width: 32px; height: 32px; grid-row: span 2; }
+.table { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); overflow: hidden; }
+.tr { display: grid; grid-template-columns: 28px minmax(0, 2.4fr) 70px 82px 118px 104px 32px; gap: var(--s3); align-items: center; padding: 0 var(--s3); height: 44px; border-bottom: 1px solid var(--divider); }
+.tr:last-child { border-bottom: 0; }
+.tr.th { height: 36px; background: var(--surface-2); border-bottom: 1px solid var(--border); font: 500 12px var(--sans); color: var(--text-2); }
+.tr.th span { display: flex; align-items: center; gap: 4px; }
+.tr:not(.th):hover, .tr.hov { background: var(--surface-2); }
+.tr.sel { background: var(--primary-subtle); box-shadow: inset 3px 0 0 var(--primary); }
+.tr .nm { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr .ty { font-size: 12px; color: var(--text-2); }
+.tr .mono { color: var(--text-2); }
+.tr .size { text-align: right; }
+.cb { width: 16px; height: 16px; border: 1px solid var(--control-border); border-radius: 3px; display: grid; place-items: center; background: var(--surface); }
+.cb.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.cb.on .ic { width: 12px; height: 12px; stroke-width: 3; }
+.ft { width: 28px; height: 28px; border-radius: 4px; display: grid; place-items: center; position: relative; }
+.ft::before { content: ''; position: absolute; inset: 0; background: currentColor; opacity: .12; border-radius: 4px; }
+.ft .ic { width: 16px; height: 16px; }
+.namecell { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+.selbar { display: flex; align-items: center; gap: var(--s3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); padding: 6px var(--s3); font-size: 13px; }
+.selbar b { font-weight: 600; }
+.xfer { background: var(--surface); border-left: 1px solid var(--border); display: flex; flex-direction: column; }
+.xh { display: flex; align-items: center; gap: var(--s2); padding: var(--s4); border-bottom: 1px solid var(--border); }
+.xh h3 { font-size: 16px; font-weight: 600; }
+.xh .mono { margin-left: auto; color: var(--text-2); }
+.xi { padding: var(--s3) var(--s4); border-bottom: 1px solid var(--divider); display: grid; gap: 6px; }
+.xi .l1 { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.xi .l1 .nm { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.xi .dir { width: 22px; height: 22px; border-radius: 4px; display: grid; place-items: center; background: var(--surface-2); color: var(--text-2); flex: 0 0 auto; }
+.xi .dir .ic { width: 14px; height: 14px; stroke-width: 2; }
+.prog { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.prog i { display: block; height: 100%; border-radius: 3px; }
+.prog.up i { background: var(--primary); }
+.prog.dn i { background: var(--info); }
+.prog.ok i { background: var(--success); }
+.prog.err i { background: var(--error); }
+.prog.pause i { background: var(--neutral); }
+.prog.pend i { background: var(--warning); }
+.xi .l4 { font: 500 12px var(--mono); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xi .l3 { white-space: nowrap; display: flex; align-items: center; gap: var(--s2); font: 500 12px var(--mono); color: var(--text-2); }
+.xi .l3 .r { margin-left: auto; display: flex; gap: 2px; }
+.xi .ctl { width: 26px; height: 26px; border-radius: var(--r-btn); border: 0; background: none; color: var(--text-2); display: grid; place-items: center; cursor: pointer; }
+.xi .ctl:hover { background: var(--surface-2); color: var(--text); }
+.xi .ctl .ic { width: 15px; height: 15px; }
+.xfoot { margin-top: auto; padding: var(--s3) var(--s4); border-top: 1px solid var(--border); display: flex; gap: var(--s2); align-items: center; font: 500 12px var(--mono); color: var(--text-2); }
+
+/* overlays */
+.stage { position: relative; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-dlg); min-height: 300px; display: grid; place-items: center; overflow: hidden; padding: var(--s6); }
+.stage .scrim { position: absolute; inset: 0; background: var(--overlay); }
+.dlg { position: relative; width: 100%; max-width: 420px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--r-dlg); box-shadow: var(--shadow-float); }
+.dlg .b { padding: var(--s5) var(--s5) var(--s4); display: grid; grid-template-columns: 36px 1fr; gap: var(--s3); }
+.dlg .ib { width: 36px; height: 36px; border-radius: 50%; background: var(--error-bg); color: var(--error); display: grid; place-items: center; }
+.dlg h4 { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+.dlg p { margin: 0; color: var(--text-2); font-size: 14px; }
+.dlg .a { display: flex; justify-content: flex-end; gap: var(--s2); padding: var(--s3) var(--s5); border-top: 1px solid var(--divider); background: var(--surface-2); border-radius: 0 0 var(--r-dlg) var(--r-dlg); }
+.menu { background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--r-card); box-shadow: var(--shadow-float); padding: 4px; width: 220px; }
+.menu div { display: flex; align-items: center; gap: var(--s3); height: 34px; padding: 0 var(--s2); border-radius: 4px; font-size: 14px; }
+.menu div:hover, .menu div.hov { background: var(--surface-2); }
+.menu div.d { color: var(--error); }
+.menu hr { border: 0; border-top: 1px solid var(--divider); margin: 4px 0; }
+.menu kbd { margin-left: auto; font: 500 11px var(--mono); color: var(--text-2); }
+.toast { display: flex; align-items: flex-start; gap: var(--s3); background: var(--surface-raised); border: 1px solid var(--border); border-left: 3px solid var(--success); border-radius: var(--r-card); box-shadow: var(--shadow-float); padding: var(--s3) var(--s4); max-width: 380px; }
+.toast.e { border-left-color: var(--error); }
+.toast b { font-weight: 600; display: block; }
+.toast span { color: var(--text-2); font-size: 13px; }
+.tip { display: inline-block; background: var(--text); color: var(--bg); font-size: 12px; padding: 4px 8px; border-radius: 4px; position: relative; }
+.tip::after { content: ''; position: absolute; left: 14px; bottom: -4px; width: 8px; height: 8px; background: var(--text); transform: rotate(45deg); }
+.empty { border: 1px dashed var(--border-strong); border-radius: var(--r-card); padding: var(--s8); text-align: center; display: grid; justify-items: center; gap: var(--s2); background: var(--surface); }
+.geo { display: flex; gap: 6px; align-items: flex-end; margin-bottom: var(--s2); }
+.geo i { display: block; width: 22px; height: 22px; border: 1.75px solid var(--text-2); }
+.geo i:nth-child(2) { border-radius: 50%; border-color: var(--secondary); border-width: 2px; }
+.geo i:nth-child(3) { background: var(--primary); border-color: var(--primary); }
+
+/* type */
+.ts { display: grid; grid-template-columns: 170px 1fr; gap: var(--s3) var(--s6); align-items: baseline; }
+.ts .k { font: 500 12px var(--mono); color: var(--text-2); }
+
+/* phones */
+.phones { display: flex; gap: var(--s8); flex-wrap: wrap; justify-content: center; }
+.phone { width: 340px; border: 1px solid var(--border-strong); border-radius: 28px; background: var(--bg); color: var(--text); overflow: hidden; padding-bottom: var(--s3); }
+.phone .sb { display: flex; justify-content: space-between; padding: 10px 22px 6px; font: 500 12px var(--mono); }
+.phone .ph { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s4) var(--s3); }
+.phone .ph b { font-size: 20px; font-weight: 700; flex: 1; }
+.phone .status { margin: 0 var(--s4) var(--s3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); padding: var(--s3); display: flex; align-items: center; gap: var(--s3); }
+.phone .status .sq { width: 40px; height: 40px; border-radius: 4px; background: var(--primary-subtle); color: var(--primary-text); display: grid; place-items: center; }
+.phone .status b { display: block; font-weight: 600; }
+.phone .list { margin: 0 var(--s4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); }
+.phone .li { display: flex; align-items: center; gap: var(--s3); padding: 10px var(--s3); border-bottom: 1px solid var(--divider); }
+.phone .li:last-child { border-bottom: 0; }
+.phone .li .t { flex: 1; min-width: 0; }
+.phone .li .t b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone .li .t .mono { color: var(--text-2); }
+.phone .tabs { display: grid; grid-template-columns: repeat(4, 1fr); margin: var(--s3) var(--s4) 0; border-top: 1px solid var(--border); padding-top: var(--s2); }
+.phone .tabs div { display: grid; justify-items: center; gap: 2px; font-size: 11px; font-weight: 500; color: var(--text-2); padding: 4px 0; border-radius: 4px; }
+.phone .tabs div.on { color: var(--primary-text); background: var(--primary-subtle); }
+.phone .fab { margin: var(--s3) var(--s4) 0; }
+.phone .sheet { margin: var(--s3) var(--s4) 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); padding: var(--s3); display: grid; gap: 6px; }
+
+/* audit */
+.audit { width: 100%; border-collapse: collapse; font-size: 13px; }
+.audit th, .audit td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--divider); vertical-align: middle; }
+.audit th { font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); background: var(--surface-2); }
+.audit .pair { display: inline-flex; align-items: center; justify-content: center; min-width: 52px; height: 26px; border-radius: 4px; font-weight: 600; border: 1px solid var(--border); }
+.audit td.mono { white-space: nowrap; }
+.pass { color: var(--success); font-weight: 600; }
+.fail { color: var(--error); font-weight: 600; }
+.fixed { color: var(--warning); font-weight: 600; }
+
+.dual { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); }
+.dual .app { grid-template-columns: 180px minmax(0, 1fr); min-height: 0; font-size: 13px; }
+.dual .app .xfer { display: none; }
+.dual .tr { grid-template-columns: 28px minmax(0, 1fr) 70px 104px 32px; }
+.dual .tr > :nth-child(3), .dual .tr > :nth-child(6) { display: none; }
+.dual .folders { grid-template-columns: repeat(2, 1fr); }
+.dual .bar .in { display: none; }
+@media (max-width: 1250px) { .app { grid-template-columns: 200px minmax(0, 1fr); } .app .xfer { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--border); } .dual { grid-template-columns: 1fr; } .g4 { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 860px) { .hero, .g2, .g3, .rules { grid-template-columns: 1fr; } .app { grid-template-columns: 1fr; } .side { display: none; } .tr { grid-template-columns: 28px minmax(0,1fr) 70px 32px; } .tr > :nth-child(3), .tr > :nth-child(5), .tr > :nth-child(6) { display: none; } .folders { grid-template-columns: 1fr 1fr; } .wrap { padding: var(--s6) var(--s4); } .top { padding: var(--s3) var(--s4); flex-wrap: wrap; } .top nav { display: none; } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } body { transition: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="colors.html"><span class="mark"><i></i><i></i><i></i></span>Graphite Signal <small>· design kit preview</small></a>
+  <nav aria-label="Sections"><a href="#palette">Colour</a><a href="#app">Desktop</a><a href="#components">Components</a><a href="#type">Type</a><a href="#mobile">Mobile</a><a href="#both">Both themes</a><a href="#audit">Contrast</a><a href="index.html">Other mockups</a></nav>
+  <div class="theme" role="group" aria-label="Theme">
+    <button data-t="light"><i data-lucide="sun" class="ic sm"></i>Light</button>
+    <button data-t="dark"><i data-lucide="moon" class="ic sm"></i>Dark</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="sec">
+    <div class="hero">
+      <div>
+        <div class="micro">Kit 07 · Bauhaus industrial</div>
+        <h1>Graphite and concrete as the base. <b>Signal red</b> for direction, mustard for emphasis.</h1>
+        <p class="lede">A preview of the Graphite Signal kit on Enablit's real jobs: browsing files on your phone, sharing, and moving files between phone and browser. Switch Light and Dark at the top right. Your choice is remembered.</p>
+      </div>
+      <div class="blocks" aria-hidden="true">
+        <div style="background:var(--surface-3);grid-row:span 2"></div>
+        <div style="background:var(--primary)"></div>
+        <div style="background:var(--text)"></div>
+        <div style="background:var(--secondary);border-radius:50%"></div>
+        <div style="background:var(--surface);border:1px solid var(--border-strong)"></div>
+      </div>
+    </div>
+    <div class="rules">
+      <div class="card"><b>Red is rare</b><p>Only the main action, the active nav item, uploads and selection. Everything else is graphite.</p></div>
+      <div class="card"><b>Files stay neutral</b><p>Names, sizes and dates use text colours and mono numbers. File type shows only as a small tinted icon.</p></div>
+      <div class="card"><b>Dark is its own room</b><p>Four graphite steps, background to raised. Borders separate panels, and nothing is pure black.</p></div>
+    </div>
+  </section>
+
+  <section class="sec" id="palette">
+    <div class="micro">01 · Colour</div>
+    <h2>Tokens for the current theme</h2>
+    <p class="lede">These show the values for the theme you have selected. Where a spec value failed contrast, the card shows the value the preview uses, with the spec value struck through.</p>
+    <p class="lbl">Brand</p><div class="swg" id="sw-brand"></div>
+    <p class="lbl" style="margin-top:var(--s5)">Surfaces, text and borders</p><div class="swg" id="sw-neutral"></div>
+    <p class="lbl" style="margin-top:var(--s5)">Status</p><div class="swg" id="sw-sem"></div>
+    <p class="lbl" style="margin-top:var(--s5)">File types (icons only, never row backgrounds)</p><div class="swg" id="sw-ft"></div>
+    <p class="lbl" style="margin-top:var(--s5)">Target share of the screen</p>
+    <div class="dist"><div style="flex:80;background:var(--surface-2);color:var(--text)">Neutral 80%</div><div style="flex:8;background:var(--primary);color:var(--on-primary)">Red</div><div style="flex:5;background:var(--secondary);color:var(--on-secondary)">Y</div><div style="flex:7;background:var(--info-bg);color:var(--info)">Status</div></div>
+  </section>
+
+  <section class="sec" id="app">
+    <div class="micro">02 · Desktop console</div>
+    <h2>File browser and transfer manager</h2>
+    <p class="lede">The web console as a browser sees it. One folder is selected, one row is selected and one is hovered. Six transfers show every transfer state.</p>
+    <div id="app-main"></div>
+  </section>
+
+  <section class="sec" id="components">
+    <div class="micro">03 · Components</div>
+    <h2>Buttons, inputs, status and overlays</h2>
+    <div class="card pad" style="margin-top:var(--s5)">
+      <h3 class="ch">Buttons · every state</h3>
+      <div class="btable" id="btable"></div>
+      <p class="hint" style="margin-top:var(--s4)">Disabled buttons use a dashed edge and grey text, so they read as disabled without relying on faded colour alone. The loading state keeps its label.</p>
+    </div>
+    <div class="grid g3" style="margin-top:var(--s5)">
+      <div class="card pad">
+        <h3 class="ch">Inputs</h3>
+        <div style="display:grid;gap:var(--s4)">
+          <div class="field"><label>Folder name</label><div class="in"><input placeholder="e.g. Invoices 2026"></div></div>
+          <div class="field"><label>Share link expires</label><div class="in focus"><i data-lucide="calendar" class="ic sm"></i><input value="7 days"></div><span class="msg">Focused: 2px primary border</span></div>
+          <div class="field"><label>Password</label><div class="in err"><i data-lucide="lock" class="ic sm"></i><input type="password" value="short"></div><span class="msg e"><i data-lucide="circle-alert" class="ic sm"></i>Use at least 8 characters</span></div>
+          <div class="field"><label>Node ID</label><div class="in dis"><span class="mono">node-••••-7f3a</span></div></div>
+          <div class="field"><label>Search (filled style)</label><div class="in filled"><i data-lucide="search" class="ic sm"></i><input placeholder="Search files"></div></div>
+        </div>
+      </div>
+      <div class="card pad">
+        <h3 class="ch">Status, with icon and words</h3>
+        <div style="display:flex;flex-wrap:wrap;gap:var(--s2)">
+          <span class="badge b-up"><i data-lucide="arrow-up" class="ic"></i>Uploading</span>
+          <span class="badge b-info"><i data-lucide="arrow-down" class="ic"></i>Downloading</span>
+          <span class="badge b-ok"><i data-lucide="check" class="ic"></i>Completed</span>
+          <span class="badge b-err"><i data-lucide="x" class="ic"></i>Failed</span>
+          <span class="badge b-neu"><i data-lucide="pause" class="ic"></i>Paused</span>
+          <span class="badge b-warn"><i data-lucide="clock" class="ic"></i>Pending</span>
+          <span class="badge b-info"><i data-lucide="link" class="ic"></i>Shared</span>
+          <span class="badge b-info"><i data-lucide="refresh-cw" class="ic"></i>Syncing</span>
+          <span class="badge b-neu"><i data-lucide="wifi-off" class="ic"></i>Offline</span>
+        </div>
+        <h3 class="ch" style="margin-top:var(--s6)">Phone node</h3>
+        <div style="display:grid;gap:var(--s2)">
+          <div style="display:flex;gap:var(--s2);align-items:center"><span class="dot" style="background:var(--success)"></span><b style="font-weight:600">Online</b><span class="mono" style="color:var(--text-2);margin-left:auto">42 ms</span></div>
+          <div style="display:flex;gap:var(--s2);align-items:center"><span class="dot" style="background:var(--warning)"></span><b style="font-weight:600">Reconnecting</b><span class="mono" style="color:var(--text-2);margin-left:auto">try 3</span></div>
+          <div style="display:flex;gap:var(--s2);align-items:center"><span class="dot" style="border:2px solid var(--neutral)"></span><b style="font-weight:600">Offline</b><span class="mono" style="color:var(--text-2);margin-left:auto">since 09:14</span></div>
+        </div>
+        <h3 class="ch" style="margin-top:var(--s6)">Tooltip</h3>
+        <span class="tip">IMG_2048_long_holiday_name_from_camera.jpg</span>
+      </div>
+      <div class="card pad">
+        <h3 class="ch">Menu and notifications</h3>
+        <div class="menu">
+          <div><i data-lucide="download" class="ic sm"></i>Download<kbd>D</kbd></div>
+          <div class="hov"><i data-lucide="link" class="ic sm"></i>Copy share link<kbd>⌘L</kbd></div>
+          <div><i data-lucide="pencil" class="ic sm"></i>Rename<kbd>F2</kbd></div>
+          <div><i data-lucide="folder-input" class="ic sm"></i>Move to…</div>
+          <hr>
+          <div class="d"><i data-lucide="trash-2" class="ic sm"></i>Delete</div>
+        </div>
+        <div style="display:grid;gap:var(--s3);margin-top:var(--s5)">
+          <div class="toast"><i data-lucide="circle-check" class="ic" style="color:var(--success)"></i><div><b>Upload complete</b><span>trip-photos.zip is on your phone.</span></div></div>
+          <div class="toast e"><i data-lucide="circle-x" class="ic" style="color:var(--error)"></i><div><b>Upload failed</b><span>Your phone went offline. <a href="#" style="color:var(--text);font-weight:600">Retry</a></span></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="grid g2" style="margin-top:var(--s5)">
+      <div class="stage"><div class="scrim"></div>
+        <div class="dlg" role="dialog" aria-label="Delete file">
+          <div class="b"><span class="ib"><i data-lucide="trash-2" class="ic"></i></span>
+            <div><h4>Delete "Q4-report.pdf"?</h4><p>It will be removed from your phone. People with the share link will lose access. This can't be undone.</p></div></div>
+          <div class="a"><button class="btn btn-s">Cancel</button><button class="btn btn-d"><i data-lucide="trash-2" class="ic sm"></i>Delete file</button></div>
+        </div>
+      </div>
+      <div class="empty">
+        <div class="geo"><i></i><i></i><i></i></div>
+        <h3 class="ch" style="margin:0">This folder is empty</h3>
+        <p class="hint" style="max-width:300px;margin:0 0 var(--s2)">Drop files here, or upload from this computer. They'll be stored on your phone.</p>
+        <div style="display:flex;gap:var(--s2)"><button class="btn btn-p"><i data-lucide="upload" class="ic sm"></i>Upload files</button><button class="btn btn-s"><i data-lucide="folder-plus" class="ic sm"></i>New folder</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="type">
+    <div class="micro">04 · Type</div>
+    <h2>Inter for the interface, Plex Mono for numbers</h2>
+    <div class="card pad" style="margin-top:var(--s5)">
+      <div class="ts">
+        <span class="k">Display · 32 / 700</span><span style="font-size:32px;font-weight:700;line-height:1.2">Your phone is your cloud</span>
+        <span class="k">Page heading · 26 / 700</span><span style="font-size:26px;font-weight:700">All files</span>
+        <span class="k">Section · 20 / 600</span><span style="font-size:20px;font-weight:600">Recent transfers</span>
+        <span class="k">Card heading · 16 / 600</span><span style="font-size:16px;font-weight:600">Projects</span>
+        <span class="k">Body large · 16 / 400</span><span style="font-size:16px">Files stay on your phone. Browsers reach it through the relay.</span>
+        <span class="k">Body · 14 / 400</span><span>Share a link that expires, with or without a password.</span>
+        <span class="k">Label · 13 / 500</span><span style="font-size:13px;font-weight:500">Share link expires</span>
+        <span class="k">Caption · 12 / 400</span><span style="font-size:12px;color:var(--text-2)">Last synced 2 minutes ago</span>
+        <span class="k">Technical · 12 / 500 mono</span><span class="mono">4.2 MB/s · 182.4 / 640.0 MB · 00:01:48 · node-7f3a</span>
+        <span class="k">Micro label · 11 mono caps</span><span class="micro" style="margin:0">Storage · use sparingly</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="mobile">
+    <div class="micro">05 · Android app</div>
+    <h2>The phone app in both themes</h2>
+    <p class="lede">The same parts at phone size: node status, a file list and an active transfer.</p>
+    <div class="phones" id="phones"></div>
+  </section>
+
+  <section class="sec" id="both">
+    <div class="micro">06 · Light and dark</div>
+    <h2>Same layout, separate themes</h2>
+    <p class="lede">Sizes, spacing and meanings stay the same. Dark mode is not an inversion: it gets its own graphite steps, a lighter red, and dark text on red buttons.</p>
+    <div class="dual"><div data-theme="light" id="dual-l"></div><div data-theme="dark" id="dual-d"></div></div>
+  </section>
+
+  <section class="sec" id="audit">
+    <div class="micro">07 · Contrast audit</div>
+    <h2>Measured pairs, both themes</h2>
+    <p class="lede">Calculated live in the page (WCAG 2.2). Text needs 4.5:1. Large text, icons and component edges need 3:1. Rows marked "adjusted" failed with the spec value, so the preview uses the value shown instead.</p>
+    <div class="card" style="overflow:auto"><table class="audit" id="audit-t"></table></div>
+  </section>
+</main>
+
+<script>
+const FILES = [
+  { n: 'Q4-report.pdf', t: 'PDF', k: 'pdf', i: 'file-text', s: '2.4 MB', m: '2026-12-13 18:02', sh: true },
+  { n: 'IMG_2048.jpg', t: 'Image', k: 'img', i: 'image', s: '5.1 MB', m: '2026-12-13 09:41', sel: true },
+  { n: 'site-walkthrough-final-cut-v3-really-final.mp4', t: 'Video', k: 'vid', i: 'film', s: '412.0 MB', m: '2026-12-12 21:15', hov: true },
+  { n: 'voice-memo-0412.m4a', t: 'Audio', k: 'aud', i: 'audio-lines', s: '8.7 MB', m: '2026-12-11 07:30' },
+  { n: 'backup-2026-12.zip', t: 'Archive', k: 'zip', i: 'file-archive', s: '1.2 GB', m: '2026-12-10 23:59', sh: true },
+  { n: 'invoice-template.docx', t: 'Document', k: 'doc', i: 'file-type', s: '64 KB', m: '2026-12-08 14:22' },
+  { n: 'RelayServer.kt', t: 'Code', k: 'code', i: 'file-code', s: '18 KB', m: '2026-12-06 11:05' },
+];
+const FOLDERS = [['Projects', '48 items · 2.1 GB', 1], ['Camera', '1,204 items · 8.4 GB'], ['Invoices', '36 items · 22 MB'], ['Backups', '9 items · 6.0 GB']];
+const XFERS = [
+  { n: 'trip-photos.zip', d: 'up', st: 'Uploading', b: 'b-up', p: 42, c: 'up', l: '4.2 MB/s', sz: '268.8 / 640.0 MB', eta: '01:28', ctl: ['pause', 'x'] },
+  { n: 'Q4-report.pdf', d: 'down', st: 'Downloading', b: 'b-info', p: 71, c: 'dn', l: '1.8 MB/s', sz: '1.7 / 2.4 MB', eta: '00:01', ctl: ['pause', 'x'] },
+  { n: 'IMG_2048.jpg', d: 'up', st: 'Completed', b: 'b-ok', p: 100, c: 'ok', l: '', sz: '5.1 MB', eta: '', ctl: ['folder-open'] },
+  { n: 'site-walkthrough.mp4', d: 'up', st: 'Failed', b: 'b-err', p: 63, c: 'err', l: 'Phone went offline', sz: '259.6 / 412.0 MB', eta: '', ctl: ['rotate-cw', 'x'] },
+  { n: 'backup-2026-12.zip', d: 'down', st: 'Paused', b: 'b-neu', p: 18, c: 'pause', l: '', sz: '221.2 MB / 1.2 GB', eta: '', ctl: ['play', 'x'] },
+  { n: 'voice-memo-0412.m4a', d: 'up', st: 'Pending', b: 'b-warn', p: 0, c: 'pend', l: 'Waiting for phone', sz: '8.7 MB', eta: '', ctl: ['x'] },
+];
+const BIcon = { Uploading: 'arrow-up', Downloading: 'arrow-down', Completed: 'check', Failed: 'x', Paused: 'pause', Pending: 'clock' };
+const ico = (n, c = 'ic') => `<i data-lucide="${n}" class="${c}"></i>`;
+const folderGlyph = `<svg class="folder-glyph" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 9.5A2.5 2.5 0 0 1 6.5 7h6l3 3h10A2.5 2.5 0 0 1 28 12.5v11A2.5 2.5 0 0 1 25.5 26h-19A2.5 2.5 0 0 1 4 23.5z" fill="var(--secondary)" stroke="var(--folder-ink)" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+const ftIcon = (f) => `<span class="ft" style="color:var(--ft-${f.k})">${ico(f.i)}</span>`;
+
+function app() {
+  return `<div class="app">
+  <aside class="side">
+    <a class="brand" href="#"><span class="mark"><i></i><i></i><i></i></span>Enablit</a>
+    <div class="navg"><div class="gh">Storage</div>
+      <a class="ni on">${ico('folder')}All files</a><a class="ni">${ico('clock')}Recent</a><a class="ni">${ico('link')}Shared<span class="n">6</span></a><a class="ni">${ico('arrow-up-down')}Transfers<span class="n">4</span></a></div>
+    <div class="navg"><div class="gh">Phone</div>
+      <a class="ni">${ico('smartphone')}Pixel 8<span class="dot" style="background:var(--success);margin-left:auto"></span></a><a class="ni">${ico('users')}People</a><a class="ni">${ico('settings')}Settings</a></div>
+    <div class="node"><div class="row1">${ico('hard-drive', 'ic sm')}Phone storage</div><div class="meter"><i></i></div><div class="mono" style="color:var(--text-2)">74.2 / 128 GB</div></div>
+  </aside>
+  <section class="main">
+    <div class="bar"><div><div class="crumb">All files ${ico('chevron-right', 'ic sm')}</div><div class="crumb"><b>Projects</b></div></div>
+      <div class="in">${ico('search', 'ic sm')}<input placeholder="Search files" aria-label="Search files"><kbd>/</kbd></div>
+      <button class="btn btn-s">${ico('folder-plus', 'ic sm')}New folder</button><button class="btn btn-p">${ico('upload', 'ic sm')}Upload</button></div>
+    <div class="folders">${FOLDERS.map(([n, m, s]) => `<div class="fold${s ? ' sel' : ''}">${folderGlyph}<b>${n}</b><span class="mono">${m}</span></div>`).join('')}</div>
+    <div class="selbar"><span class="cb on">${ico('check')}</span><b>1 selected</b><span style="color:var(--text-2)">IMG_2048.jpg</span><span style="margin-left:auto;display:flex;gap:4px"><button class="btn btn-t sm">${ico('link', 'ic sm')}Share</button><button class="btn btn-t sm">${ico('download', 'ic sm')}Download</button><button class="btn btn-t sm" style="color:var(--error)">${ico('trash-2', 'ic sm')}Delete</button></span></div>
+    <div class="table" role="table">
+      <div class="tr th"><span class="cb"></span><span>Name ${ico('arrow-down', 'ic sm')}</span><span>Type</span><span style="justify-content:flex-end">Size</span><span>Modified</span><span>Sharing</span><span></span></div>
+      ${FILES.map((f) => `<div class="tr${f.sel ? ' sel' : ''}${f.hov ? ' hov' : ''}"><span class="cb${f.sel ? ' on' : ''}">${f.sel ? ico('check') : ''}</span>
+        <span class="namecell">${ftIcon(f)}<span class="nm" title="${f.n}">${f.n}</span></span><span class="ty">${f.t}</span><span class="mono size">${f.s}</span><span class="mono">${f.m}</span>
+        <span>${f.sh ? `<span class="badge b-info">${ico('link', 'ic')}Shared</span>` : '<span class="hint">Private</span>'}</span><button class="btn btn-t icon" aria-label="More">${ico('ellipsis', 'ic sm')}</button></div>`).join('')}
+    </div>
+  </section>
+  <aside class="xfer">
+    <div class="xh">${ico('arrow-up-down')}<h3>Transfers</h3><span class="mono">2 active</span></div>
+    ${XFERS.map((x) => `<div class="xi"><div class="l1"><span class="dir">${ico(x.d === 'up' ? 'arrow-up' : 'arrow-down')}</span><span class="nm" title="${x.n}">${x.n}</span><span class="badge ${x.b}">${ico(BIcon[x.st])}${x.st}</span></div>
+      <div class="prog ${x.c}" role="progressbar" aria-valuenow="${x.p}" aria-valuemin="0" aria-valuemax="100"><i style="width:${x.p}%"></i></div>
+      <div class="l3"><span>${x.p}%</span><span>· ${x.sz}</span><span class="r">${x.ctl.map((c) => `<button class="ctl" aria-label="${c}">${ico(c)}</button>`).join('')}</span></div>${x.l || x.eta ? `<div class="l4">${[x.l, x.eta && x.eta + ' left'].filter(Boolean).join(' · ')}</div>` : ''}</div>`).join('')}
+    <div class="xfoot">${ico('gauge', 'ic sm')}6.0 MB/s total<span style="margin-left:auto">via relay</span></div>
+  </aside>
+</div>`;
+}
+function phone(theme) {
+  return `<div class="phone" data-theme="${theme}">
+    <div class="sb"><span>9:41</span><span>5G · 82%</span></div>
+    <div class="ph"><b>Enablit</b><button class="btn btn-t icon" aria-label="Search">${ico('search')}</button><button class="btn btn-t icon" aria-label="Settings">${ico('settings')}</button></div>
+    <div class="status"><span class="sq">${ico('radio-tower')}</span><div style="flex:1"><b>Your cloud is on</b><span class="badge b-ok" style="margin-top:4px">${ico('check')}Reachable · 2 browsers</span></div><button class="btn btn-s sm">Pause</button></div>
+    <div class="list">${FILES.slice(0, 4).map((f) => `<div class="li">${ftIcon(f)}<div class="t"><b>${f.n}</b><span class="mono">${f.s} · ${f.m.slice(5)}</span></div>${f.sh ? `<span class="badge b-info">${ico('link')}</span>` : ''}</div>`).join('')}</div>
+    <div class="sheet"><div style="display:flex;gap:8px;align-items:center"><span class="badge b-up">${ico('arrow-up')}Uploading</span><b style="font-weight:500;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">trip-photos.zip</b><span class="mono" style="color:var(--text-2)">42%</span></div><div class="prog up"><i style="width:42%"></i></div><span class="mono" style="color:var(--text-2)">4.2 MB/s · 268.8 / 640.0 MB · 01:28 left</span></div>
+    <div class="fab"><button class="btn btn-p lg" style="width:100%;justify-content:center">${ico('share-2', 'ic sm')}Share a file</button></div>
+    <div class="tabs"><div class="on">${ico('house')}Home</div><div>${ico('folder')}Files</div><div>${ico('arrow-up-down')}Transfers</div><div>${ico('users')}People</div></div>
+  </div>`;
+}
+function buttons() {
+  const states = ['Default', 'Hover', 'Pressed', 'Focus', 'Loading', 'Disabled'];
+  const rows = [['Primary', 'btn-p', 'Upload', 'upload'], ['Secondary', 'btn-s', 'New folder', 'folder-plus'], ['Tertiary', 'btn-t', 'Cancel', ''], ['Signal (rare)', 'btn-y', 'Pin to top', 'pin'], ['Destructive', 'btn-d', 'Delete', 'trash-2'], ['Destructive, quiet', 'btn-dg', 'Revoke link', 'link-2-off']];
+  let h = '<span></span>' + states.map((s) => `<span class="h">${s}</span>`).join('');
+  rows.forEach(([n, c, l, i]) => {
+    h += `<span class="hint" style="font-weight:500">${n}</span>`;
+    states.forEach((s) => {
+      const cls = { Hover: ' is-hover', Pressed: ' is-press', Focus: ' is-focus', Disabled: ' is-dis' }[s] || '';
+      const inner = s === 'Loading' ? `<span class="spin"></span>${l === 'Upload' ? 'Uploading' : l}…` : `${i ? ico(i, 'ic sm') : ''}${l}`;
+      h += `<span><button class="btn ${c}${cls}"${s === 'Disabled' ? ' aria-disabled="true"' : ''}>${inner}</button></span>`;
+    });
+  });
+  return h;
+}
+
+/* swatches + audit read the real computed tokens */
+const SPEC = { light: { '--primary-text': '#C9362B', '--text-3': '#858C8D', '--success': '#16834A', '--warning': '#A66C0B', '--error': '#D93636', '--neutral': '#737B7C', '--control-border': '#D4D6D3' },
+               dark: { '--on-primary': '#FFFFFF', '--primary-pressed': '#D94D42', '--control-border': '#41474A' } };
+function tok(el, n) { return getComputedStyle(el).getPropertyValue(n).trim().toUpperCase(); }
+function sw(el, list) {
+  const th = document.documentElement.dataset.theme;
+  return list.map(([n, v, desc]) => { const val = tok(el, v); const sp = SPEC[th][v]; return `<div class="sw"><div class="c" style="background:var(${v})"></div><div class="m"><b>${n}</b><span>${val}</span>${sp && sp !== val ? ` <s>${sp}</s>` : ''}<div class="hint">${desc || ''}</div></div></div>`; }).join('');
+}
+function swatches() {
+  const r = document.documentElement;
+  document.getElementById('sw-brand').innerHTML = sw(r, [['Primary', '--primary', 'Main action, active nav'], ['Primary hover', '--primary-hover'], ['Primary pressed', '--primary-pressed'], ['Primary subtle', '--primary-subtle', 'Selected background'], ['Primary text', '--primary-text', 'Red text on subtle'], ['On primary', '--on-primary', 'Text on red'], ['Secondary', '--secondary', 'Mustard signal'], ['Secondary hover', '--secondary-hover']]);
+  document.getElementById('sw-neutral').innerHTML = sw(r, [['Background', '--bg'], ['Surface', '--surface'], ['Surface 2', '--surface-2'], ['Surface 3', '--surface-3', 'Inputs, tracks'], ['Text', '--text'], ['Text 2', '--text-2'], ['Text 3', '--text-3', 'Hints, placeholders'], ['Text disabled', '--text-dis'], ['Border', '--border'], ['Border strong', '--border-strong'], ['Control border', '--control-border', 'Input edges (new)'], ['Divider', '--divider']]);
+  document.getElementById('sw-sem').innerHTML = sw(r, [['Success', '--success'], ['Success bg', '--success-bg'], ['Warning', '--warning'], ['Warning bg', '--warning-bg'], ['Error', '--error'], ['Error bg', '--error-bg'], ['Info', '--info'], ['Info bg', '--info-bg'], ['Neutral', '--neutral']]);
+  document.getElementById('sw-ft').innerHTML = sw(r, [['PDF', '--ft-pdf'], ['Images', '--ft-img'], ['Videos', '--ft-vid'], ['Audio', '--ft-aud'], ['Archives', '--ft-zip'], ['Documents', '--ft-doc'], ['Code', '--ft-code'], ['Folders', '--ft-folder']]);
+}
+const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+function audit() {
+  const L = document.getElementById('dual-l'), D = document.getElementById('dual-d');
+  const P = [['Body text on background', '--text', '--bg', 4.5], ['Secondary text on surface', '--text-2', '--surface', 4.5], ['Hint text on surface', '--text-3', '--surface', 4.5], ['Hint text on background', '--text-3', '--bg', 4.5],
+    ['Primary button label', '--on-primary', '--primary', 4.5], ['Primary button, hover', '--on-primary', '--primary-hover', 4.5], ['Primary button, pressed', '--on-primary', '--primary-pressed', 4.5], ['Active nav text', '--primary-text', '--primary-subtle', 4.5], ['Mustard button label', '--on-secondary', '--secondary', 4.5],
+    ['Success text on its bg', '--success', '--success-bg', 4.5], ['Warning text on its bg', '--warning', '--warning-bg', 4.5], ['Error text on its bg', '--error', '--error-bg', 4.5], ['Info text on its bg', '--info', '--info-bg', 4.5], ['Neutral status on surface', '--neutral', '--surface', 4.5], ['Destructive button label', '--on-error', '--error-fill', 4.5],
+    ['Input / control edge', '--control-border', '--surface', 3], ['Upload bar on track', '--primary', '--surface-3', 3], ['Download bar on track', '--info', '--surface-3', 3], ['Folder outline on surface', '--folder-ink', '--surface', 3]];
+  const cell = (el, th, fg, bg, min) => { const a = tok(el, fg), b = tok(el, bg); const r = ratio(a, b); const sp = SPEC[th][fg] || SPEC[th][bg];
+    let tag = r >= min ? '<span class="pass">Pass</span>' : '<span class="fail">Fail</span>';
+    if (sp) { const sa = SPEC[th][fg] || a, sb = SPEC[th][bg] || b; const sr = ratio(sa, sb); if (sr < min) tag = `<span class="fixed">Adjusted</span> <span class="hint">spec ${sr.toFixed(2)}</span>`; }
+    return `<td><span class="pair" style="color:${a};background:${b}">Aa</span></td><td class="mono">${r.toFixed(2)}:1</td><td>${tag}</td>`; };
+  document.getElementById('audit-t').innerHTML = `<tr><th>Pair</th><th>Needs</th><th>Light</th><th></th><th></th><th>Dark</th><th></th><th></th></tr>` +
+    P.map(([n, fg, bg, min]) => `<tr><td>${n}</td><td class="mono">${min}:1</td>${cell(L, 'light', fg, bg, min)}${cell(D, 'dark', fg, bg, min)}</tr>`).join('');
+}
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('graphite-theme', t); } catch (e) {}
+  document.querySelectorAll('.theme button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+  swatches();
+}
+document.getElementById('app-main').innerHTML = app();
+document.getElementById('dual-l').innerHTML = app();
+document.getElementById('dual-d').innerHTML = app();
+document.getElementById('phones').innerHTML = phone('light') + phone('dark');
+document.getElementById('btable').innerHTML = buttons();
+document.querySelectorAll('.theme button').forEach((b) => b.addEventListener('click', () => setTheme(b.dataset.t)));
+setTheme(document.documentElement.dataset.theme || 'light');
+audit();
+if (window.lucide) lucide.createIcons();
+</script>
+</body>
+</html>

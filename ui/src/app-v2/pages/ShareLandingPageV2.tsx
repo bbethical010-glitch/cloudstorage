@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { AppIcon } from '../components/ui/AppIcon';
 import { useParams, useSearchParams, useLocation } from 'react-router';
 import { canonicalSharePath, isShareCapability, isShareNodeId } from '../lib/shareApi';
 import { ErrorStateV2 } from '../components/states/ErrorStateV2';
+import { WeatherElement } from '../components/ui/Weather';
 import { LoadingSkeletonV2 } from '../components/states/LoadingSkeletonV2';
 import { classifyRequestFailure, type RequestState } from '../lib/requestState';
 import '../styles/v2-theme.css';
@@ -33,7 +35,7 @@ export function zipArchiveComplete(tail: Uint8Array): boolean {
 }
 
 function parseListing(data: any, requestedPath: string, root: string | null): ShareFolderPayload {
-  const invalid = () => new Error('The node returned an invalid or out-of-scope file listing.');
+  const invalid = () => new Error("The sender's phone sent back a list we couldn't read.");
   if (!data || typeof data.path !== 'string' || data.path !== canonicalSharePath(data.path) ||
       !['READ_ONLY', 'READ_WRITE'].includes(data.permission) || typeof data.isDirectory !== 'boolean' || !Array.isArray(data.items)) throw invalid();
   if ((requestedPath && data.path !== requestedPath) || (root !== null && root !== '' && data.path !== root && !data.path.startsWith(`${root}/`))) throw invalid();
@@ -120,7 +122,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       setIsLoading(false);
       setIsVerifyingPassword(false);
       setDownloading(false);
-      setErrorMsg('Your share session expired. Please unlock again.');
+      setErrorMsg('Your access ended. Unlock again to keep going.');
     }, Math.max(0, grantExpiresAt - Date.now()));
     return () => clearTimeout(timer);
   }, [grantExpiresAt]);
@@ -130,13 +132,13 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
     setFolderData(null);
     setListingState({ status: 'idle', path: pathQuery });
     if (!nodeId) {
-      const message = 'This share link is missing its node ID. Please ask the sender for a new link.';
+      const message = "This share link isn't complete. Ask the person who sent it for a new one.";
       setListingState({ status: 'error', path: pathQuery, message, errorKind: 'generic' });
       setErrorMsg(message);
       return;
     }
     if (!isShareNodeId(nodeId) || !isShareCapability(token)) {
-      const message = 'This share link is invalid. Please ask the sender for a new link.';
+      const message = "This share link doesn't work. Ask the person who sent it for a new one.";
       setListingState({ status: 'error', path: pathQuery, message, errorKind: 'generic' });
       setErrorMsg(message);
       return;
@@ -174,7 +176,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       let data: ShareFolderPayload;
       try { data = parseListing(raw, pathQuery, rootPath.current); }
       catch {
-        const message = 'The node returned an invalid or out-of-scope file listing.';
+        const message = "The sender's phone sent back a list we couldn't read.";
         setListingState({ status: 'error', path: pathQuery, message, errorKind: 'generic' });
         setErrorMsg(message);
         return;
@@ -186,7 +188,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       setPasswordRequired(false);
     } catch (failure) {
       if (!controller.signal.aborted) {
-        const message = 'Could not connect to the node to load shared files. Please try again.';
+        const message = "Couldn't reach the sender's phone to load these files. Try again.";
         const classified = classifyRequestFailure(failure, { online: navigator.onLine });
         setListingState({ status: classified.status, path: pathQuery, message, errorKind: classified.kind });
         setErrorMsg(message);
@@ -223,7 +225,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
         if (controller.signal.aborted) return;
         if (!isShareCapability(json.accessToken) || !Number.isSafeInteger(json.expiresAt) ||
             json.expiresAt <= Date.now() || json.expiresAt > Date.now() + 15 * 60_000 + 60_000) {
-          setErrorMsg('The node returned an invalid share access grant. Please unlock again.');
+          setErrorMsg("The sender's phone didn't confirm the password. Unlock again.");
           return;
         }
         const grant = json.accessToken;
@@ -236,7 +238,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
         setErrorMsg(res.status === 401 ? 'Incorrect password. Please try again.' : failureMessage(res.status, 'unlock share'));
       }
     } catch {
-      if (!controller.signal.aborted) setErrorMsg('Could not connect to the node to unlock the share.');
+      if (!controller.signal.aborted) setErrorMsg("Couldn't reach the sender's phone to unlock this. Try again.");
     } finally {
       actions.current.delete(controller);
       if (!controller.signal.aborted) setIsVerifyingPassword(false);
@@ -271,7 +273,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
         await response.body?.cancel().catch(() => {});
         throw new Error(failureMessage(response.status, 'download the shared folder'));
       }
-      if (!response.body) throw new Error('The node returned an empty archive response.');
+      if (!response.body) throw new Error("The sender's phone sent back an empty download.");
       const reader = response.body.getReader();
       const chunks: Uint8Array<ArrayBuffer>[] = [];
       let tail = new Uint8Array(0);
@@ -302,7 +304,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
     } catch (failure) {
       if (!controller.signal.aborted) setErrorMsg(failure instanceof Error && failure.name !== 'TypeError'
         ? failure.name === 'AbortError' ? 'Download cancelled.' : failure.message
-        : 'Could not connect to the node to download the shared folder.');
+        : "Couldn't reach the sender's phone to download this folder.");
     } finally {
       const active = !controller.signal.aborted;
       controller.abort();
@@ -340,10 +342,10 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
         await response.body?.cancel().catch(() => {});
         throw new Error(failureMessage(response.status, 'download the shared file'));
       }
-      if (!response.body) throw new Error('The node returned an empty download response.');
+      if (!response.body) throw new Error("The sender's phone sent back an empty download.");
       const lengthHeader = response.headers.get('Content-Length');
       const expectedLength = lengthHeader === null ? item.size : Number(lengthHeader);
-      if (!Number.isSafeInteger(expectedLength) || expectedLength < 0) throw new Error('The node returned an invalid download size.');
+      if (!Number.isSafeInteger(expectedLength) || expectedLength < 0) throw new Error("The sender's phone sent back a size we couldn't read.");
       if (!writable && expectedLength > memoryLimit) throw new Error('This browser is limited to 50 MiB shared downloads.');
       const reader = response.body.getReader();
       const chunks: Uint8Array<ArrayBuffer>[] = [];
@@ -371,7 +373,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
     } catch (failure) {
       if (!controller.signal.aborted) setErrorMsg(failure instanceof Error && failure.name !== 'TypeError'
         ? failure.name === 'AbortError' ? 'Download cancelled.' : failure.message
-        : 'Could not connect to the node to download the shared file.');
+        : "Couldn't reach the sender's phone to download this file.");
     } finally {
       const active = !controller.signal.aborted;
       controller.abort();
@@ -382,25 +384,19 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
   };
 
   return (
-    <div className="min-h-screen bg-background font-body text-on-surface antialiased flex flex-col">
+    <div className="min-h-screen bg-gs-bg font-body text-gs-text antialiased flex flex-col">
       {/* Header Bar */}
-      <header className="h-16 bg-surface border-b-2 border-primary px-6 flex items-center justify-between select-none">
+      <header className="h-16 bg-gs-bg border-b border-gs-border px-6 flex items-center justify-between select-none">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 bg-secondary border-2 border-primary flex items-center justify-center shadow-[2px_2px_0px_#1a1a1a]">
-            <span className="material-symbols-outlined text-surface text-[18px] animate-flame">
-              local_fire_department
-            </span>
-          </div>
-          <span className="font-headline font-black text-lg tracking-tight uppercase">
-            ENABLIT SHARE
-          </span>
-          <span className="text-[10px] font-headline font-bold uppercase px-1.5 py-0.5 border border-primary bg-primary-container text-on-primary-container">
-            PUBLIC SHARE
+          <WeatherElement state="on" size={28} decorative still />
+          <span className="text-lg font-semibold text-gs-text">Enablit</span>
+          <span className="rounded-gs-button bg-gs-surface-2 px-2 py-0.5 text-xs font-medium text-gs-text-2">
+            Shared with you
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs font-headline font-bold uppercase text-on-surface-variant">
-            Host Node: {nodeId ? `#${nodeId.slice(0, 8)}` : 'Not specified'}
+          <span className="text-xs font-bold text-gs-text-2">
+            {nodeId ? `Phone #${nodeId.slice(0, 8)}` : ''}
           </span>
         </div>
       </header>
@@ -408,8 +404,8 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       {/* Main Container */}
       <main className="flex-1 max-w-4xl w-full mx-auto p-6 md:p-8 flex flex-col gap-6">
         {errorMsg && !['error', 'offline', 'expired', 'disconnected', 'loading'].includes(listingState.status) && (
-          <div role="alert" className="p-4 bg-error-container text-error border-2 border-error font-headline text-xs font-bold uppercase shadow-[4px_4px_0px_#1a1a1a] flex items-center gap-2.5">
-            <span className="material-symbols-outlined text-[20px]">error</span>
+          <div role="alert" className="p-4 bg-gs-error-bg text-gs-error border border-gs-error text-xs font-bold flex items-center gap-2.5">
+            <AppIcon name="circle-alert" size={20} />
             <span>{errorMsg}</span>
             <button type="button" disabled={isLoading || isVerifyingPassword} onClick={() => void fetchFiles(currentPath, accessToken)} className="ml-auto underline">Try again</button>
           </div>
@@ -427,30 +423,29 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
         {listingState.status === 'loading' && !passwordRequired && (
           <LoadingSkeletonV2
             title="Loading shared files..."
-            description="Waiting for the node to confirm the shared listing."
-            identityLabel={nodeId ? `Node #${nodeId.slice(0, 8)}` : 'Node identity unavailable'}
+            description="Waiting for the sender’s phone."
             ariaLabel="Loading shared files"
           />
         )}
 
         {passwordRequired ? (
           /* Password Card */
-          <div className="max-w-md w-full mx-auto my-auto bg-surface-bright border-2 border-primary shadow-[8px_8px_0px_#1a1a1a] p-6 flex flex-col gap-5">
+          <div className="max-w-md w-full mx-auto my-auto bg-gs-surface border border-gs-border p-6 flex flex-col gap-5">
             <div className="text-center">
-              <div className="w-12 h-12 bg-primary-container border-2 border-primary flex items-center justify-center shadow-[3px_3px_0px_#1a1a1a] mx-auto mb-3">
-                <span className="material-symbols-outlined text-2xl text-on-primary-container">lock</span>
+              <div className="w-12 h-12 bg-gs-primary-subtle border border-gs-border flex items-center justify-center mx-auto mb-3">
+                <AppIcon name="lock" size={24} className="text-gs-text" />
               </div>
-              <h2 className="font-headline font-black text-xl uppercase tracking-tight text-on-surface">
+              <h2 className=" font-semibold text-xl text-gs-text">
                 Password required
               </h2>
-              <p className="font-body text-xs text-on-surface-variant mt-1">
-                This peer folder is protected with a passphrase set by the sender.
+              <p className="font-body text-xs text-gs-text-2 mt-1">
+                The person who shared this set a password.
               </p>
             </div>
 
             <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="share-password" className="font-headline font-bold text-xs uppercase text-on-surface">
+                <label htmlFor="share-password" className=" font-bold text-xs text-gs-text">
                   Share password
                 </label>
                 <input
@@ -463,16 +458,16 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
                   placeholder="Enter share password"
-                  className="w-full bg-surface border-2 border-primary py-2 px-3 font-body text-sm text-on-surface focus:outline-none shadow-[2px_2px_0px_#1a1a1a]"
+                  className="w-full bg-gs-bg border border-gs-border py-2 px-3 font-body text-sm text-gs-text focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
                 aria-label="Unlock share"
                 disabled={isVerifyingPassword || !passwordInput}
-                className="w-full py-2.5 bg-primary text-on-primary border-2 border-primary font-headline text-xs font-extrabold uppercase tracking-wider hover:bg-primary-container hover:text-on-primary-container transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[4px_4px_0px_#ffcc00] disabled:opacity-50"
+                className="w-full py-2.5 bg-gs-text text-gs-bg border border-gs-border text-xs font-semibold hover:bg-gs-primary hover:text-gs-on-primary transition-all disabled:opacity-50"
               >
-                {isVerifyingPassword ? 'Verifying...' : 'Unlock share'}
+                {isVerifyingPassword ? 'Checking…' : 'Unlock share'}
               </button>
             </form>
           </div>
@@ -480,37 +475,35 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
           /* Files View */
           <div className="flex flex-col gap-5">
             {/* Folder Header */}
-            <div className="bg-surface-bright border-2 border-primary p-5 shadow-[4px_4px_0px_#1a1a1a] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="bg-gs-surface border border-gs-border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 bg-primary-container border-2 border-primary flex items-center justify-center shadow-[2px_2px_0px_#1a1a1a]">
-                  <span className="material-symbols-outlined text-3xl text-on-primary-container">
-                    folder_shared
-                  </span>
+                <div className="w-12 h-12 bg-gs-primary-subtle border border-gs-border flex items-center justify-center">
+                  <AppIcon name="folder-symlink" size={30} className="text-gs-text" />
                 </div>
                 <div>
-                  <h1 className="font-headline font-extrabold text-xl uppercase tracking-tight text-on-surface">
-                    {folderData.path.split('/').filter(Boolean).pop() || 'Shared Files'}
+                  <h1 className=" font-semibold text-xl text-gs-text">
+                    {folderData.path.split('/').filter(Boolean).pop() || 'Shared files'}
                   </h1>
-                  <span className="font-body text-xs text-on-surface-variant">
+                  <span className="font-body text-xs text-gs-text-2">
                     {folderData.items.length} shared items
                   </span>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
-                {rootPath.current !== null && currentPath !== rootPath.current && <button type="button" onClick={() => void fetchFiles(rootPath.current!, accessToken)} className="px-2 py-1 border border-primary text-xs font-bold">Back to shared root</button>}
-                <button type="button" aria-label="Refresh shared files" onClick={() => void fetchFiles(currentPath, accessToken)} className="px-2 py-1 border border-primary text-xs font-bold">Refresh</button>
-                {folderData.items.length > 0 && <button type="button" disabled={downloading} onClick={() => void handleDownloadArchive()} className="px-2 py-1 border border-primary text-xs font-bold disabled:opacity-50">{downloading ? 'Downloading...' : 'Download all (.zip)'}</button>}
-                <span className="px-2 py-1 bg-surface border border-primary font-headline text-xs font-bold uppercase">
-                  {folderData.permission === 'READ_WRITE' ? 'Read / Upload permission' : 'Read Only'}
+                {rootPath.current !== null && currentPath !== rootPath.current && <button type="button" onClick={() => void fetchFiles(rootPath.current!, accessToken)} className="px-2 py-1 border border-gs-border text-xs font-bold">Back to shared root</button>}
+                <button type="button" aria-label="Refresh shared files" onClick={() => void fetchFiles(currentPath, accessToken)} className="px-2 py-1 border border-gs-border text-xs font-bold">Refresh</button>
+                {folderData.items.length > 0 && <button type="button" disabled={downloading} onClick={() => void handleDownloadArchive()} className="px-2 py-1 border border-gs-border text-xs font-bold disabled:opacity-50">{downloading ? 'Downloading...' : 'Download all (.zip)'}</button>}
+                <span className="px-2 py-1 bg-gs-bg border border-gs-border text-xs font-bold ">
+                  {folderData.permission === 'READ_WRITE' ? 'You can look and add files' : 'Look only'}
                 </span>
               </div>
             </div>
 
             {/* Shared Files List */}
-            <div className="border-2 border-primary bg-surface shadow-[4px_4px_0px_#1a1a1a] divide-y divide-primary/20">
+            <div className="border border-gs-border bg-gs-bg divide-y divide-gs-divider/20">
               {listingState.status === 'empty' ? (
-                <div data-request-status="empty" className="p-8 text-center font-headline text-xs uppercase text-on-surface-variant">
+                <div data-request-status="empty" className="p-8 text-center text-xs text-gs-text-2">
                   This shared folder is currently empty.
                 </div>
               ) : folderData.items && folderData.items.length > 0 ? (
@@ -523,17 +516,17 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
                   return (
                     <div
                       key={item.path}
-                      className="p-4 flex items-center justify-between gap-4 hover:bg-surface-bright transition-colors"
+                      className="p-4 flex items-center justify-between gap-4 hover:bg-gs-surface transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 bg-surface-container-high border-2 border-primary flex items-center justify-center font-headline font-bold text-xs uppercase shrink-0">
+                        <div className="w-9 h-9 bg-gs-surface-3 border border-gs-border flex items-center justify-center font-bold text-xs shrink-0">
                           {ext.slice(0, 4)}
                         </div>
                         <div className="min-w-0">
-                          <span className="font-headline font-bold text-xs uppercase truncate block text-on-surface">
+                          <span className=" font-bold text-xs truncate block text-gs-text">
                             {item.name}
                           </span>
-                          <span className="text-[11px] font-body text-on-surface-variant">
+                          <span className="text-[11px] font-body text-gs-text-2">
                             {item.isDirectory ? 'Folder' : formattedSize}
                           </span>
                         </div>
@@ -543,9 +536,9 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
                         aria-label={`${item.isDirectory ? 'Open' : 'Download'} ${item.name}`}
                         disabled={downloading}
                         onClick={() => item.isDirectory ? void fetchFiles(item.path, accessToken) : void handleDownloadFile(item)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-primary-container text-on-primary-container border-2 border-primary font-headline text-xs font-bold uppercase tracking-wider hover:bg-primary hover:text-on-primary transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[2px_2px_0px_#1a1a1a] shrink-0"
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-gs-primary text-gs-on-primary border border-gs-border text-xs font-bold hover:bg-gs-text hover:text-gs-bg transition-all shrink-0"
                       >
-                        <span className="material-symbols-outlined text-[16px]">download</span>
+                        <AppIcon name="download" size={16} />
                         <span>{item.isDirectory ? 'Open folder' : downloading ? 'Downloading...' : 'Download'}</span>
                       </button>
                     </div>
@@ -555,7 +548,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
             </div>
           </div>
         ) : (
-          <div role="status" aria-live="polite" className="p-12 text-center font-headline text-sm uppercase text-on-surface-variant">
+          <div role="status" aria-live="polite" className="p-12 text-center text-sm text-gs-text-2">
             {isLoading ? 'Loading shared files...' : errorMsg ? 'Shared files unavailable.' : 'No shared files loaded.'}
           </div>
         )}

@@ -8,13 +8,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.pratham.cloudstorage.R
 
-val SpaceGroteskV2 = FontFamily(
-    Font(R.font.space_grotesk_regular, FontWeight.Normal),
-    Font(R.font.space_grotesk_medium, FontWeight.Medium),
-    Font(R.font.space_grotesk_semibold, FontWeight.SemiBold),
-    Font(R.font.space_grotesk_bold, FontWeight.Bold)
-)
-
+/** Graphite Signal type: Inter for the interface, IBM Plex Mono for sizes, speeds, times and IDs. */
 val InterV2 = FontFamily(
     Font(R.font.inter_regular, FontWeight.Normal),
     Font(R.font.inter_medium, FontWeight.Medium),
@@ -22,89 +16,57 @@ val InterV2 = FontFamily(
     Font(R.font.inter_bold, FontWeight.Bold)
 )
 
+val PlexMonoV2 = FontFamily(
+    Font(R.font.ibm_plex_mono_regular, FontWeight.Normal),
+    Font(R.font.ibm_plex_mono_medium, FontWeight.Medium)
+)
+
+private fun inter(size: Int, line: Int, weight: FontWeight, tracking: Double = 0.0) = TextStyle(
+    fontFamily = InterV2,
+    fontWeight = weight,
+    fontSize = size.sp,
+    lineHeight = line.sp,
+    letterSpacing = tracking.sp
+)
+
+/**
+ * Material roles mapped onto the Graphite scale (design/tokens/graphite-signal.json "type"):
+ * display 32/700 · page heading 26/700 · section 20/600 · card heading 16/600 · body large 16 ·
+ * body 14 · label 13/500 · caption 12. Nothing renders below 12 sp.
+ */
 val EnablitTypographyV2 = Typography(
-    displayLarge = TextStyle(
-        fontFamily = SpaceGroteskV2,
-        fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 40.sp,
-        letterSpacing = (-0.5).sp
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = SpaceGroteskV2,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
-        letterSpacing = (-0.3).sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = SpaceGroteskV2,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.2).sp
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = SpaceGroteskV2,
+    displayLarge = inter(32, 40, FontWeight.Bold, -0.3),
+    displayMedium = inter(32, 40, FontWeight.Bold, -0.3),
+    displaySmall = inter(26, 32, FontWeight.Bold, -0.2),
+    headlineLarge = inter(26, 32, FontWeight.Bold, -0.2),
+    headlineMedium = inter(20, 28, FontWeight.SemiBold, -0.1),
+    headlineSmall = inter(18, 24, FontWeight.SemiBold),
+    titleLarge = inter(20, 28, FontWeight.SemiBold, -0.1),
+    titleMedium = inter(16, 22, FontWeight.SemiBold),
+    titleSmall = inter(14, 20, FontWeight.SemiBold),
+    bodyLarge = inter(16, 24, FontWeight.Normal),
+    bodyMedium = inter(14, 20, FontWeight.Normal),
+    bodySmall = inter(12, 16, FontWeight.Normal),
+    labelLarge = inter(14, 20, FontWeight.SemiBold),
+    labelMedium = inter(13, 18, FontWeight.Medium),
+    labelSmall = inter(12, 16, FontWeight.Medium)
+)
+
+object GraphiteType {
+    /** Sizes, speeds, timestamps and identifiers. */
+    val technical = TextStyle(
+        fontFamily = PlexMonoV2,
         fontWeight = FontWeight.Medium,
-        fontSize = 18.sp,
-        lineHeight = 24.sp
-    ),
-    titleLarge = TextStyle(
-        fontFamily = SpaceGroteskV2,
-        fontWeight = FontWeight.Bold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp
-    ),
-    titleMedium = TextStyle(
-        fontFamily = SpaceGroteskV2,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
-        lineHeight = 22.sp
-    ),
-    titleSmall = TextStyle(
-        fontFamily = InterV2,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 20.sp
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = InterV2,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = InterV2,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp
-    ),
-    bodySmall = TextStyle(
-        fontFamily = InterV2,
-        fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp
-    ),
-    labelLarge = TextStyle(
-        fontFamily = SpaceGroteskV2,
-        fontWeight = FontWeight.Bold,
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.5.sp
-    ),
-    labelMedium = TextStyle(
-        fontFamily = SpaceGroteskV2,
-        fontWeight = FontWeight.Bold,
+    )
+
+    /** Rare uppercase section identifiers (spec: use sparingly). */
+    val microLabel = TextStyle(
+        fontFamily = PlexMonoV2,
+        fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = SpaceGroteskV2,
-        fontWeight = FontWeight.Bold,
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.5.sp
+        letterSpacing = 0.8.sp
     )
-)
+}

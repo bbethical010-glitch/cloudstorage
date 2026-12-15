@@ -4,6 +4,69 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-15 — Redesign G4 (web console and share page) implemented and gated in five commits (G4a–G4e) plus a visual-check fix, on `redesign/graphite-signal`.**
+  - **G4a** web wording from `design/copy/errors.json` (generated `copy.generated.ts`) and a web P1 guard (`scripts/check-web-wording.mjs`, in `tokens:check`) with a shrink-only exemption list: 24 files at the start, **0 at the end**. **G4b** sign-in ("Sign in to your cloud", was "Node Locked"), connect screen, side nav and top bar, state screens. **G4c** file browser, details, dialogs, console page. **G4d** transfers and settings. **G4e** share dialog and public share page.
+  - **Removed things that claimed more than the app knows or did nothing:** a connect-screen password tab that could never sign in, a "switch phone" box that only renamed a label, QR help describing a six-digit code, a ⌘K badge with no shortcut, "HD Stream" / "Transport not reported" / "Hot Node" badges, the "Security & Policy" tab (three "Unknown" rows), and the drop-zone claim "No uploads to big-tech servers" (uploads pass through Enablit online).
+  - **Visual check (Vite dev server, built-in browser):** the sign-in screen showed a raw "Unexpected token '<' … not valid JSON" when the phone or Enablit online returned an HTML page (as during a Render cold start); now `plainTransportError` turns it into plain words. The share page still had the old flame logo in a red box; now the weather mark.
+  - **Evidence:** `check:ui` (all guards, 41/41 web files clean) and `check:gradle` pass (app 415 JVM tests, relay 82). Full browser run 288/300; 11 of the 12 failures passed on an immediate re-run (first-page freeze); `public-share.spec.ts:193` is the same freeze timeout seen before G2 and at the G3 gate. `check:artifacts` is red only because the browser report is not clean (owner decision 2026-12-14). Tests that mount the legacy console or share page (unchanged components) keep their old wording.
+  - **Next:** push, PR to `main`, and deploy (Render deploys `main`) with the owner's go-ahead.
+- **2026-12-15T03:10+0530 — Redesign G3 (Android screens) implemented and gated in seven commits (G3a–G3g) on `redesign/graphite-signal`.**
+  - **G3a** plain wording source (`design/copy/errors.json` → `ProblemCopy.kt`, checked in `tokens:check`), status text, P1 wording guard; owner-approved `LOGIN_SUCCESS` and `SHARE_CREATED` audit emits (additive). **G3b** error cards on `GErrorCard`, folder-missing Stop screen. **G3c** five-tab frame (owner decision: Remote under More) and the new Home. **G3d** six-step setup flow. **G3e** mission tour on Home (real events only; one-time offer for old-tour users). **G3f** Files, Activity, Sharing, People, another phone, pairing, QR. **G3g** More, report a problem, notification text; old kit removed; P1 exemption list empty.
+  - **Defects found and fixed on the way:** the password-reset confirmation had been lost in an earlier rebuild, so "Reset your password" did nothing (restored, DEFERRED_TESTS row); Sharing showed a password field that was never sent; the QR popup showed an unusable six-character snippet; Remote used a hard-coded address instead of the configured one; guest access was described as Wi-Fi only.
+  - **Evidence:** `check:gradle` pass for every part (app 415 JVM tests, relay 82); `check:ui` pass; Robolectric review shots for every rebuilt screen in both themes (Home and setup also at 2× text). Browser suite 290/300 on the full run; G3 changed no web code. 8 of the 10 failures passed on re-run (first-page freeze). `user-roles.spec.ts:29` was a test race (counted file reads before the first tab's own listing landed), fixed by waiting for that listing; 12/12 role tests pass three times in a row. `public-share.spec.ts:193` stays a freeze timeout (fails and passes on both HEAD and the pre-G2 commit). `check:artifacts` is red only because the browser report is not clean, as expected under the owner's 2026-12-14 decision.
+  - **Device-only checks** (setup flow, Files/People instrumented tests, password reset) are in the ledger as DEFERRED_TESTS.
+  - **Next:** G4 (web console and share page), then deploy with the owner's go-ahead.
+- **2026-12-14T22:05+0530 — Redesign G2 (Weather core element) implemented and gated; committed on `redesign/graphite-signal`.**
+  - The nine weather states come from real signals only:
+    - Android: `weatherStateOf` uses host lifecycle, failed start, storage access, device online, reachability and transfers that are actually moving.
+    - Web: `weatherForConsole` uses the verified connection, browser online, moving transfers and the request error kind.
+  - Compose Canvas and React SVG ports of the approved drawing, with the same keyframes. Still/reduced-motion shows the rest pose.
+  - Home's `WeatherNodeControl` replaces the bonfire (same toggle and TalkBack action). The console side nav shows the weather. Ongoing and cannot-start notifications use weather glyphs; wording is unchanged until G3/G4.
+  - **Evidence:**
+    - `check:ui` pass.
+    - `check:gradle` pass: app 391/391 (adds `WeatherStateTest` 4), relay 82/82.
+    - Playwright `graphite-components.spec.ts` 14/14 and `ui-repair-phase2` 19/19 with the component spec.
+    - Artifact checks pass apart from browser JUnit.
+    - Full browser run 292/300. All 8 failures carry the known first-page-freeze signature; the 2 not seen before pass in isolation.
+  - **Next:** G3 (Android screens: voice, setup flow, mission tour, errors).
+
+- **2026-12-14T19:10+0530 — Browser-suite flakiness: root cause found (environment) and test waits fixed.**
+  - **Root cause:** on this Mac, headless and headed Chrome 158 freeze the page main thread for 4–12 s the first time a new page lays out text.
+    - Measured in-page: a timer chain stops; a no-text page never freezes; a one-line text page always does.
+    - It also happens on untouched HEAD 19de0c61, so it is not app code.
+    - `--disable-gpu`, the throttling flags, renderer reuse and headed mode do not help.
+  - **Fix:** `ui-repair-console.spec.ts` and `ui-repair-phase2.spec.ts` hard-coded a 4 s `uiTimeout` that bypassed the config's 10 s expect timeout. Both are now 10 s; all 54 uses are positive waits. Negative windows are unchanged.
+  - **Evidence:** full browser run on an idle machine, 289/296 passed (was 256/296). The 7 left are first-page freezes longer than the waits, reproduced at 11.8 s after `transport-controller.spec.ts`.
+  - **Owner decision (2026-12-14):** leave the 7 environment failures for now. The bundled-Chromium and font-cache options stay open. Until then, a full browser run on this Mac is expected to show about 7 first-page freeze failures; judge regressions by comparison with HEAD, not by a green suite.
+
+- **2026-12-14T17:20+0530 — Redesign G1 (Graphite components + Lucide icons) implemented and gated; committed on `redesign/graphite-signal` (not pushed).**
+  - Icons: one map (`design/icons/icon-map.json`) and `scripts/lucide-icons.mjs` generate the Android ImageVectors and the typed web `AppIcon`. Material icons, Material Symbols and Google Fonts are removed; guards block their return.
+  - Components:
+    - Android: `ui_v2/components/graphite/`.
+    - Web: `ui/src/app-v2/components/ui/` (buttons, inputs, status, progress, P5 error cards, dialogs, menus, toasts, sheets, coach marks, nav).
+  - Token `neutral` (light) changed to #5C6465 after component tests measured 4.34:1.
+  - **Evidence:**
+    - `check:ui` pass.
+    - `check:gradle` pass: app 387/387 (adds `GraphiteComponentsTest` 5), relay 82/82.
+    - New `graphite-components.spec.ts` 10/10.
+    - Artifact checks pass apart from browser JUnit.
+    - Browser full run (machine slowed, 1.8 h): 256 passed, 40 failed. The 9 tests newly failing since G0 all pass in isolation. `ui-repair-console.spec.ts` alone: 13/30 failing on G1, against 17/30 on G0 and on untouched HEAD 19de0c61. This is the same pre-existing 4 s `uiTimeout` flakiness and remains a separate fix.
+  - **Next:** G2 (Weather element), or the browser-timing fix first, as the owner chooses.
+
+- **2026-12-14T14:40+0530 — Redesign G0 (Graphite Signal tokens and themes) implemented and gated; committed on `redesign/graphite-signal` and pushed with owner authorization.**
+  - Single token source `design/tokens/graphite-signal.json`. `scripts/design-tokens.mjs` generates the Kotlin tokens, contrast-test pairs, CSS variables and Android window colours. `scripts/check-theme-usage.mjs` guards the web console. Both run in `check:ui`.
+  - Android: light and dark Graphite themes with a saved System/Light/Dark choice (Settings → Appearance). Every `ui_v2` screen moved to theme roles: no hard shadows, 1 dp borders, nothing under 12 sp. `ColorV2.kt` removed.
+  - Web: `gs-*` theme utilities, pre-paint theme script, self-hosted woff2 Inter and IBM Plex Mono, Appearance setting.
+  - **Evidence:**
+    - `check:ui` pass (28 contrast pairs AA in both themes).
+    - `check:gradle` pass: app JVM 382/382 (includes the new `GraphiteThemeTest` 5 and `FileTypeColorsTest` 2), relay 82/82, APK/AAB/lint/relay jar.
+    - Artifact checks pass apart from browser JUnit: 11 byte-identical embedded assets in the APK, AAB and relay jar, 16 KB alignment, lint, S20/S21, docs links.
+    - Browser full run: 260 passed, 26 failed. Every failing test also fails or flakes on untouched HEAD 19de0c61 on this machine, checked in a worktree: `ui-repair-console.spec.ts` gave 17 failed / 13 passed on both HEAD and the branch, and the other 11 gave 2–3 failed on each. All are 4 s `uiTimeout` waits. Recorded as pre-existing browser timing flakiness to fix separately; the full browser gate is therefore not green.
+  - Android review screenshots use Robolectric + Roborazzi, opt-in with `-PgraphiteShots`, because the layoutlib screenshot plugin can't load bold/semibold font resources on this machine (confirmed blank on HEAD too).
+  - **Next:** a separate fix for the browser test timing; then G1 (components + Lucide icons).
+
+- **2026-12-14T12:38:16+0530 — Graphite Signal redesign claimed (ACTIVE); S18 parked to PENDING by the owner.** Session [`session/20261214_123816/`](../../session/20261214_123816/), branch `redesign/graphite-signal` (cut from `s08-relay-upload-reset` with the existing uncommitted tree preserved). Owner's final decision: the Graphite Signal kit for the Android app, web console and share page, and the Weather core element. The scope is the foundation plus the full P1–P5 overhaul, built in code; Lucide icons on both clients; one commit per verified phase, with no push or deploy. Plan and phases G0–G6: [REDESIGN_PLAN](REDESIGN_PLAN.md#build-plan-2026-12-14-phases-g0g6). **Next:** owner approval of the plan and the new dependencies, then G0 (tokens and themes). No source code has been changed yet.
+
 - **2026-12-10 — code items CW1–CW5 done** (crash capture in Diagnostics, accessibility roles/labels, exact download names, Playwright assertion timeout, two upload chunks in flight). Gate: browser 286, app 360, relay 65, check:artifacts PASS. Device checks A8, E6, F10, N1 are in the test plan.
 - **2026-12-10 — final test plan:** every open device/browser/network test and the remaining code items are in [FINAL_TEST_PLAN](FINAL_TEST_PLAN.md). Owner direction: finish all code fixes, then run long testing sessions on the final APK; documentation and store formalities are deferred.
 

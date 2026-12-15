@@ -13,11 +13,11 @@ test('actual app does not redeem a fresh invite until owner credentials are subm
     await route.fulfill({ json: { token: sessionToken, role: 'MANAGER', permissions: ['BROWSE'] } });
   });
   await page.goto(`/#/console/${nodeId}?invite=${inviteCode}&v=1`);
-  await expect(page.getByRole('heading', { name: 'Node Locked', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to your cloud', exact: true })).toBeVisible();
   await expect.poll(() => request).toBeUndefined();
   await page.getByRole('textbox', { name: 'Username', exact: true }).fill('owner');
   await page.getByLabel('Password', { exact: true }).fill('owner password');
-  await page.getByRole('button', { name: 'Unlock Node Bridge' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect.poll(() => request).toBeTruthy();
   expect(request!.headers.authorization).toBeUndefined();
   expect(request!.headers['x-session-token']).toBeUndefined();

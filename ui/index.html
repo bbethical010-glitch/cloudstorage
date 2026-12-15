@@ -5,9 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Enablit</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#F0F0ED" media="(prefers-color-scheme: light)" /><!-- graphite-allow: browser chrome colour, equals the bg token -->
+  <meta name="theme-color" content="#151719" media="(prefers-color-scheme: dark)" /><!-- graphite-allow: browser chrome colour, equals the bg token -->
+  <!-- Pick the saved theme before first paint so there is no flash of the wrong theme. -->
+  <script>(function(){try{var m=localStorage.getItem('enablit-theme');var d=m==='dark'||(m!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
+  <!-- Fonts (Inter, IBM Plex Mono) and icons (Lucide) are bundled; no third-party requests. -->
 </head>
 
 <body>

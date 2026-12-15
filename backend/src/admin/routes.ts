@@ -227,12 +227,13 @@ dataRoutes.use('*', requireSession);
 dataRoutes.get('/overview', async (c) => {
   const db = c.env.CONTROL_DB;
   const now = Date.now();
-  const [samples7d, latestRow, config, probe, health] = await Promise.all([
+  const [samples7d, latestRow, config, probe, health, turn] = await Promise.all([
     samplesSince(db, now - 7 * DAY),
     db.prepare('SELECT * FROM relay_samples ORDER BY at DESC LIMIT 1').first<SampleRow>(),
     readConfig(db),
     probeIsDue(db, now),
     apiHealth(c.env),
+    relayTurnStatus(db),
   ]);
   const samples24h = samples7d.filter((s) => s.at >= now - DAY);
   const minVersion = config.min_app_version_code.value as number;
@@ -297,6 +298,7 @@ dataRoutes.get('/overview', async (c) => {
     security: { activeSessions: sessions, failedLogins24h: failedLogins, openAbuseReports: openReports, activeBlocks, accessEnforced },
     config: { remoteAccessEnabled: config.remote_access_enabled.value, maintenanceBanner: config.maintenance_banner.value },
     controlApi: { reachable: Boolean(health.data?.ok), error: health.error, configured: health.configured },
+    turn,
     attention,
   });
 });

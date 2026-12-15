@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppIcon } from '../../components/ui/AppIcon';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
 
 interface FileListV2Props {
@@ -23,16 +24,16 @@ export const FileListV2: React.FC<FileListV2Props> = ({
   return (
     <section className="flex flex-col gap-3">
       {/* Header Info */}
-      <div className="flex items-center justify-between border-b-2 border-primary pb-2">
+      <div className="flex items-center justify-between border-b border-gs-border pb-2">
         <div className="flex items-center gap-2">
-          <span className="font-headline font-extrabold text-sm uppercase tracking-tight">
+          <span className=" font-semibold text-sm ">
             Files ({files.length})
           </span>
-          <span className="text-xs font-body text-on-surface-variant">Phone Direct Storage</span>
+          <span className="text-xs font-body text-gs-text-2">On your phone</span>
         </div>
-        <div className="flex items-center gap-4 text-xs font-headline font-bold uppercase text-on-surface-variant">
+        <div className="flex items-center gap-4 text-xs font-bold text-gs-text-2">
           <span className="hidden sm:inline">Name</span>
-          <span className="hidden md:inline">Last Modified</span>
+          <span className="hidden md:inline">Changed</span>
           <span className="hidden lg:inline">Size</span>
         </div>
       </div>
@@ -43,12 +44,12 @@ export const FileListV2: React.FC<FileListV2Props> = ({
             const isSelected = selectedIds.has(file.id);
             const ext = file.name.split('.').pop()?.toUpperCase() || 'FILE';
 
-            let typeBg = 'bg-primary-container text-on-primary-container';
-            if (['PDF', 'DOC', 'DOCX'].includes(ext)) typeBg = 'bg-error-container text-error';
-            else if (['JPG', 'JPEG', 'PNG', 'WEBP', 'RAW', 'DNG'].includes(ext)) typeBg = 'bg-tertiary-container text-tertiary';
-            else if (['MP4', 'MOV', 'MKV'].includes(ext)) typeBg = 'bg-secondary text-surface';
-            else if (['ZIP', 'TAR', 'GZ', 'TGZ'].includes(ext)) typeBg = 'bg-surface-container-high text-on-surface';
-            else if (['SVG', 'AI', 'PSD'].includes(ext)) typeBg = 'bg-primary-fixed text-primary';
+            let typeBg = 'bg-gs-primary-subtle text-gs-primary-text';
+            if (['PDF', 'DOC', 'DOCX'].includes(ext)) typeBg = 'bg-gs-error-bg text-gs-error';
+            else if (['JPG', 'JPEG', 'PNG', 'WEBP', 'RAW', 'DNG'].includes(ext)) typeBg = 'bg-gs-info-bg text-gs-info';
+            else if (['MP4', 'MOV', 'MKV'].includes(ext)) typeBg = 'bg-gs-error-bg text-gs-error';
+            else if (['ZIP', 'TAR', 'GZ', 'TGZ'].includes(ext)) typeBg = 'bg-gs-surface-3 text-gs-text';
+            else if (['SVG', 'AI', 'PSD'].includes(ext)) typeBg = 'bg-gs-primary-subtle text-gs-text';
 
             const formattedSize = file.size
               ? file.size > 1e9
@@ -67,10 +68,10 @@ export const FileListV2: React.FC<FileListV2Props> = ({
               <div
                 key={file.id}
                 onClick={() => onOpenInspector(file)}
-                className={`border-2 border-primary p-3 transition-all flex flex-col justify-between group cursor-pointer relative ${
+                className={`border-2 border-gs-border p-3 transition-all flex flex-col justify-between group cursor-pointer relative ${
                   isSelected
-                    ? 'bg-surface-bright ring-2 ring-primary shadow-[5px_5px_0px_#ffcc00]'
-                    : 'bg-surface shadow-[3px_3px_0px_#1a1a1a] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_#1a1a1a]'
+                    ? 'bg-gs-surface ring-2 ring-gs-focus '
+                    : 'bg-gs-bg '
                 }`}
               >
                 {/* Top Row: Select Checkbox / Type Badge & Hover Actions */}
@@ -81,17 +82,15 @@ export const FileListV2: React.FC<FileListV2Props> = ({
                         e.stopPropagation();
                         onToggleSelect(file.id);
                       }}
-                      className={`w-6 h-6 border-2 border-primary flex items-center justify-center shadow-[1px_1px_0px_#1a1a1a] transition-colors ${
-                        isSelected ? 'bg-primary-container' : 'bg-surface-bright hover:bg-surface-container'
+                      className={`w-6 h-6 border-2 border-gs-border flex items-center justify-center transition-colors ${
+                        isSelected ? 'bg-gs-primary-subtle' : 'bg-gs-surface hover:bg-gs-surface-2'
                       }`}
                     >
                       {isSelected && (
-                        <span className="material-symbols-outlined text-[18px] text-on-primary-container font-bold">
-                          check
-                        </span>
+                        <AppIcon name="check" size={18} className="text-gs-text font-bold" />
                       )}
                     </div>
-                    <div className={`w-10 h-10 border-2 border-primary flex items-center justify-center font-headline font-bold text-xs shadow-[2px_2px_0px_#1a1a1a] ${typeBg}`}>
+                    <div className={`w-10 h-10 border border-gs-border flex items-center justify-center font-bold text-xs ${typeBg}`}>
                       {ext.slice(0, 4)}
                     </div>
                   </div>
@@ -104,10 +103,10 @@ export const FileListV2: React.FC<FileListV2Props> = ({
                         e.stopPropagation();
                         onDownloadItem(file);
                       }}
-                      className="p-1 bg-surface-bright border border-primary hover:bg-primary-container transition-colors"
-                      title="Download File"
+                      className="p-1 bg-gs-surface border border-gs-border hover:bg-gs-primary transition-colors"
+                      title="Download"
                     >
-                      <span className="material-symbols-outlined text-[16px]">download</span>
+                      <AppIcon name="download" size={16} />
                     </button>
                     <button
                       type="button"
@@ -115,10 +114,10 @@ export const FileListV2: React.FC<FileListV2Props> = ({
                         e.stopPropagation();
                         onOpenInspector(file);
                       }}
-                      className="p-1 bg-surface-bright border border-primary hover:bg-primary-container transition-colors"
-                      title="Inspector & Details"
+                      className="p-1 bg-gs-surface border border-gs-border hover:bg-gs-primary transition-colors"
+                      title="Details"
                     >
-                      <span className="material-symbols-outlined text-[16px]">more_horiz</span>
+                      <AppIcon name="ellipsis" size={16} />
                     </button>
                   </div>
                 </div>
@@ -126,14 +125,14 @@ export const FileListV2: React.FC<FileListV2Props> = ({
                 {/* Bottom Row: Filename & Specs */}
                 <div className="mt-4">
                   <span
-                    className="font-headline font-bold text-xs uppercase truncate block group-hover:text-tertiary transition-colors"
+                    className=" font-bold text-xs truncate block group-hover:text-gs-info transition-colors"
                     title={file.name}
                   >
                     {file.name}
                   </span>
-                  <div className="flex items-center justify-between text-[11px] font-body text-on-surface-variant mt-1">
+                  <div className="flex items-center justify-between text-[11px] font-body text-gs-text-2 mt-1">
                     <span>{modifiedDate}</span>
-                    <span className="font-headline font-semibold text-on-surface">{formattedSize}</span>
+                    <span className=" font-semibold text-gs-text">{formattedSize}</span>
                   </div>
                 </div>
               </div>
@@ -142,7 +141,7 @@ export const FileListV2: React.FC<FileListV2Props> = ({
         </div>
       ) : (
         /* List Mode Table */
-        <div className="border-2 border-primary bg-surface shadow-[4px_4px_0px_#1a1a1a] overflow-hidden">
+        <div className="border border-gs-border bg-gs-bg overflow-hidden">
           {files.map((file) => {
             const isSelected = selectedIds.has(file.id);
             const ext = file.name.split('.').pop()?.toUpperCase() || 'FILE';
@@ -165,8 +164,8 @@ export const FileListV2: React.FC<FileListV2Props> = ({
               <div
                 key={file.id}
                 onClick={() => onOpenInspector(file)}
-                className={`flex items-center justify-between p-3 border-b border-primary/20 hover:bg-surface-bright cursor-pointer transition-colors ${
-                  isSelected ? 'bg-primary-container/20 font-bold' : ''
+                className={`flex items-center justify-between p-3 border-b border-gs-border/20 hover:bg-gs-surface cursor-pointer transition-colors ${
+                  isSelected ? 'bg-gs-primary-subtle/20 font-bold' : ''
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -175,36 +174,35 @@ export const FileListV2: React.FC<FileListV2Props> = ({
                       e.stopPropagation();
                       onToggleSelect(file.id);
                     }}
-                    className={`w-5 h-5 border-2 border-primary flex items-center justify-center shrink-0 ${
-                      isSelected ? 'bg-primary-container' : 'bg-surface-bright'
+                    className={`w-5 h-5 border-2 border-gs-border flex items-center justify-center shrink-0 ${
+                      isSelected ? 'bg-gs-primary-subtle' : 'bg-gs-surface'
                     }`}
                   >
                     {isSelected && (
-                      <span className="material-symbols-outlined text-[16px] text-on-primary-container font-bold">
-                        check
-                      </span>
+                      <AppIcon name="check" size={16} className="text-gs-text font-bold" />
                     )}
                   </div>
-                  <span className="px-1.5 py-0.5 text-[10px] font-headline font-bold uppercase border border-primary bg-surface-container-high shrink-0">
+                  <span className="px-1.5 py-0.5 text-[10px] font-bold border border-gs-border bg-gs-surface-3 shrink-0">
                     {ext.slice(0, 4)}
                   </span>
-                  <span className="font-headline text-xs uppercase truncate max-w-md group-hover:text-tertiary">
+                  <span className=" text-xs truncate max-w-md group-hover:text-gs-info">
                     {file.name}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-6 text-xs text-on-surface-variant font-headline">
+                <div className="flex items-center gap-6 text-xs text-gs-text-2 ">
                   <span className="hidden sm:inline">{modifiedDate}</span>
-                  <span className="w-20 text-right font-semibold text-on-surface">{formattedSize}</span>
+                  <span className="w-20 text-right font-semibold text-gs-text">{formattedSize}</span>
                   <button
                     type="button"
+                    aria-label={`Download ${file.name}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       onDownloadItem(file);
                     }}
-                    className="p-1 border border-primary hover:bg-primary-container transition-colors"
+                    className="p-1 border border-gs-border hover:bg-gs-primary transition-colors"
                   >
-                    <span className="material-symbols-outlined text-[16px]">download</span>
+                    <AppIcon name="download" size={16} />
                   </button>
                 </div>
               </div>

@@ -96,13 +96,13 @@ test('V2 denied download shows failure before offering a downloaded error body',
 
 test('V2 share modal password starts empty', async ({ page }) => {
   await page.goto(`${fixture}?mode=link`);
-  await page.getByLabel('Require Password', { exact: true }).check();
-  await expect(page.getByPlaceholder('Enter access passkey')).toHaveValue('');
+  await page.getByLabel('Require a password', { exact: true }).check();
+  await expect(page.getByPlaceholder('At least 8 characters')).toHaveValue('');
 });
 
 test('V2 share modal cannot copy or display a capability before server creation', async ({ page }) => {
   await page.goto(`${fixture}?mode=link`);
-  await expect(page.getByRole('button', { name: /Copy Link/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Copy link/ })).toBeDisabled();
   await expect(page.locator('input[readonly]')).toHaveValue('');
 });
 
@@ -111,31 +111,31 @@ test('V2 clipboard denial cannot claim copied success and reports an actionable 
     async writeText() { throw new DOMException('Permission denied', 'NotAllowedError'); },
   } }));
   await page.goto(`${fixture}?mode=link`);
-  await page.getByRole('button', { name: /Update Permissions|Create Share Link/ }).click();
+  await page.getByRole('button', { name: /Update Permissions|Create link/ }).click();
   await expect(page.locator('input[readonly]')).not.toHaveValue('');
-  await page.getByRole('button', { name: /Copy Link/ }).click();
+  await page.getByRole('button', { name: /Copy link/ }).click();
   await expect(page.getByRole('alert')).toContainText(/copy|clipboard/i);
-  await expect(page.getByRole('button', { name: /Copied!/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Copied/ })).toHaveCount(0);
 });
 
 test('V2 share modal shows creation errors and keeps copy disabled', async ({ page }) => {
   await page.goto(`${fixture}?mode=reject`);
-  await page.getByRole('button', { name: /Update Permissions|Create Share Link/ }).click();
+  await page.getByRole('button', { name: /Update Permissions|Create link/ }).click();
   await expect(page.getByRole('alert')).toContainText(/denied|create/i);
-  await expect(page.getByRole('button', { name: /Copy Link/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Copy link/ })).toBeDisabled();
 });
 
 test('V2 closing and reopening clears typed passwords and prior links', async ({ page }) => {
   await page.goto(`${fixture}?mode=link`);
-  await page.getByLabel('Require Password', { exact: true }).check();
-  await page.getByPlaceholder('Enter access passkey').fill('synthetic password');
-  await page.getByRole('button', { name: /Update Permissions|Create Share Link/ }).click();
+  await page.getByLabel('Require a password', { exact: true }).check();
+  await page.getByPlaceholder('At least 8 characters').fill('synthetic password');
+  await page.getByRole('button', { name: /Update Permissions|Create link/ }).click();
   await expect(page.locator('input[readonly]')).not.toHaveValue('');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Open share dialog', exact: true }).click();
   await expect(page.locator('input[readonly]')).toHaveValue('');
-  await page.getByLabel('Require Password', { exact: true }).check();
-  await expect(page.getByPlaceholder('Enter access passkey')).toHaveValue('');
+  await page.getByLabel('Require a password', { exact: true }).check();
+  await expect(page.getByPlaceholder('At least 8 characters')).toHaveValue('');
 });
 
 function createdShare(origin: string) {
@@ -161,20 +161,20 @@ test('V2 modal and production create API send exact node contracts and copy only
   } }));
   await page.goto(fixture);
   await page.getByRole('button', { name: /Contributor/ }).click();
-  await page.getByLabel('Link Expiration', { exact: true }).selectOption('1h');
-  await page.getByLabel('Require Password', { exact: true }).check();
-  await page.getByPlaceholder('Enter access passkey').fill(' synthetic password ');
-  await page.getByRole('button', { name: 'Create Share Link', exact: true }).click();
+  await page.getByLabel('Link works for', { exact: true }).selectOption('1h');
+  await page.getByLabel('Require a password', { exact: true }).check();
+  await page.getByPlaceholder('At least 8 characters').fill(' synthetic password ');
+  await page.getByRole('button', { name: 'Create link', exact: true }).click();
   await expect(page.getByLabel('Confirmed share link')).toHaveValue(serverShare.shareUrl);
   expect(requestValid).toBe(true);
   expect(calls).toBe(1);
-  await expect(page.getByPlaceholder('Enter access passkey')).toHaveValue('');
-  await page.getByRole('button', { name: /Copy Link/ }).click();
-  await expect(page.getByRole('button', { name: /Copied!/ })).toBeVisible();
+  await expect(page.getByPlaceholder('At least 8 characters')).toHaveValue('');
+  await page.getByRole('button', { name: /Copy link/ }).click();
+  await expect(page.getByRole('button', { name: /Copied/ })).toBeVisible();
   expect(await page.evaluate(link => (window as any).copiedShare === link, serverShare.shareUrl)).toBe(true);
-  await page.getByLabel('Link Expiration', { exact: true }).selectOption('7d');
+  await page.getByLabel('Link works for', { exact: true }).selectOption('7d');
   await expect(page.getByLabel('Confirmed share link')).toHaveValue('');
-  await expect(page.getByRole('button', { name: /Copy Link/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Copy link/ })).toBeDisabled();
 });
 
 for (const [label, mutate] of [
@@ -193,12 +193,12 @@ for (const [label, mutate] of [
   test(`V2 production create API rejects ${label} without exposing a link`, async ({ page, baseURL }) => {
     await page.route('**/api/shares', route => route.fulfill({ json: mutate({ ...createdShare(baseURL!), passwordProtected: true }) }));
     await page.goto(fixture);
-    await page.getByLabel('Require Password', { exact: true }).check();
-    await page.getByPlaceholder('Enter access passkey').fill('synthetic password');
-    await page.getByRole('button', { name: 'Create Share Link', exact: true }).click();
+    await page.getByLabel('Require a password', { exact: true }).check();
+    await page.getByPlaceholder('At least 8 characters').fill('synthetic password');
+    await page.getByRole('button', { name: 'Create link', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText(/node|invalid|confirm/i);
     await expect(page.getByLabel('Confirmed share link')).toHaveValue('');
-    await expect(page.getByRole('button', { name: /Copy Link/ })).toBeDisabled();
+    await expect(page.getByRole('button', { name: /Copy link/ })).toBeDisabled();
   });
 }
 
@@ -207,14 +207,14 @@ test('V2 create failures remain visible and recover without a fabricated capabil
   await page.route('**/api/shares', route => route.fulfill(status === 200 ? { json: createdShare(baseURL!) }
     : { status, json: { error: 'PERMISSION_DENIED' } }));
   await page.goto(fixture);
-  await page.getByRole('button', { name: 'Create Share Link', exact: true }).click();
+  await page.getByRole('button', { name: 'Create link', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('cannot create');
   await expect(page.getByLabel('Confirmed share link')).toHaveValue('');
   status = 401;
-  await page.getByRole('button', { name: 'Create Share Link', exact: true }).click();
+  await page.getByRole('button', { name: 'Create link', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('session expired');
   status = 200;
-  await page.getByRole('button', { name: 'Create Share Link', exact: true }).click();
+  await page.getByRole('button', { name: 'Create link', exact: true }).click();
   await expect(page.getByLabel('Confirmed share link')).not.toHaveValue('');
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
@@ -225,8 +225,8 @@ test('V2 password validation blocks empty protected requests and never offers un
   await page.goto(fixture);
   await expect(page.getByRole('button', { name: /Manager/ })).toHaveCount(0);
   await expect(page.getByRole('option', { name: /Single Use/ })).toHaveCount(0);
-  await page.getByLabel('Require Password', { exact: true }).check();
-  await page.getByRole('button', { name: 'Create Share Link', exact: true }).click();
+  await page.getByLabel('Require a password', { exact: true }).check();
+  await page.getByRole('button', { name: 'Create link', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('8–1024');
   expect(calls).toBe(0);
 });
@@ -240,10 +240,10 @@ test('V2 closing a pending creation cannot populate a reopened dialog or enable 
   });
   await page.goto(fixture);
   const request = page.waitForRequest('**/api/shares');
-  await page.getByRole('button', { name: 'Create Share Link', exact: true }).click();
+  await page.getByRole('button', { name: 'Create link', exact: true }).click();
   await request;
-  await expect(page.getByRole('button', { name: 'Create Share Link', exact: true })).toBeDisabled();
-  await expect(page.getByRole('button', { name: /Copy Link/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Create link', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Copy link/ })).toBeDisabled();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Open share dialog', exact: true }).click();
   const response = page.waitForResponse('**/api/shares');
@@ -251,7 +251,7 @@ test('V2 closing a pending creation cannot populate a reopened dialog or enable 
   await (await response).finished();
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())));
   await expect(page.getByLabel('Confirmed share link')).toHaveValue('');
-  await expect(page.getByRole('button', { name: /Copy Link/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Copy link/ })).toBeDisabled();
 });
 
 test('V2 changed share identity never reuses the prior grant', async ({ page }) => {
@@ -281,7 +281,7 @@ test('V2 expired grants clear files and memory without persisting bearer access'
   await expect(page.getByText('notes.txt', { exact: true })).toBeVisible();
   expect(await page.evaluate(value => JSON.stringify([localStorage, sessionStorage]).includes(value), grant)).toBe(false);
   await page.clock.fastForward(3001);
-  await expect(page.getByRole('alert')).toContainText('expired');
+  await expect(page.getByRole('alert')).toContainText('access ended');
   await expect(page.getByText('notes.txt', { exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Share password', { exact: true })).toHaveValue('');
 });
@@ -292,7 +292,7 @@ test('V2 rejects malformed unlock grants without granting file access', async ({
   await page.goto(publicRoute);
   await page.getByLabel('Share password', { exact: true }).fill('synthetic password');
   await page.getByRole('button', { name: 'Unlock share', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('invalid share access grant');
+  await expect(page.getByRole('alert')).toContainText("didn't confirm the password");
   await expect(page.getByRole('button', { name: /Download/ })).toHaveCount(0);
 });
 
@@ -302,11 +302,11 @@ test('V2 out-of-scope and malformed listing responses never render downloadable 
     ? { ...folder, items: [{ ...folder.items[0], path: 'Shared/docs-sibling/notes.txt' }] }
     : { ...folder, items: null } }));
   await page.goto(publicRoute);
-  await expect(page.getByRole('alert')).toContainText('out-of-scope');
+  await expect(page.getByRole('alert')).toContainText("couldn't read");
   await expect(page.getByRole('button', { name: /Download/ })).toHaveCount(0);
   invalidScope = false;
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('invalid');
+  await expect(page.getByRole('alert')).toContainText("couldn't read");
   await expect(page.getByRole('button', { name: /Download/ })).toHaveCount(0);
 });
 

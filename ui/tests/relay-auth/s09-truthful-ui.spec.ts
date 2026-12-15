@@ -7,7 +7,7 @@ test.describe('S09 truthful critical UI', () => {
     await page.goto(fixture);
     await page.evaluate(() => (window as any).mountVault());
 
-    await expect(page.getByText(/Checking vault|Create encrypted vault|Unlock vault|Vault metadata unavailable/)).toBeVisible();
+    await expect(page.getByText(/Checking the vault|Set up vault|Unlock vault|read the vault/)).toBeVisible();
     await expect(page.getByText(/recovery export is not implemented/i)).toBeVisible();
     await expect(page.getByText(/Upload to Vault/i)).toHaveCount(0);
   });
