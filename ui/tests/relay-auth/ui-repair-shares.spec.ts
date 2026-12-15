@@ -196,7 +196,7 @@ for (const [label, mutate] of [
     await page.getByLabel('Require a password', { exact: true }).check();
     await page.getByPlaceholder('At least 8 characters').fill('synthetic password');
     await page.getByRole('button', { name: 'Create link', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText(/node|invalid|confirm/i);
+    await expect(page.getByRole('alert')).toContainText(/working link|didn’t confirm|can’t read/i);
     await expect(page.getByLabel('Confirmed share link')).toHaveValue('');
     await expect(page.getByRole('button', { name: /Copy link/ })).toBeDisabled();
   });
@@ -208,11 +208,11 @@ test('V2 create failures remain visible and recover without a fabricated capabil
     : { status, json: { error: 'PERMISSION_DENIED' } }));
   await page.goto(fixture);
   await page.getByRole('button', { name: 'Create link', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('cannot create');
+  await expect(page.getByRole('alert')).toContainText('not allowed to share that');
   await expect(page.getByLabel('Confirmed share link')).toHaveValue('');
   status = 401;
   await page.getByRole('button', { name: 'Create link', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('session expired');
+  await expect(page.getByRole('alert')).toContainText('Your sign-in ended');
   status = 200;
   await page.getByRole('button', { name: 'Create link', exact: true }).click();
   await expect(page.getByLabel('Confirmed share link')).not.toHaveValue('');

@@ -194,7 +194,12 @@ class UploadManager {
     const headers: Record<string, string> = { ...batch.headers };
     if (batch.sessionToken) headers.Authorization = headers.Authorization || `Bearer ${batch.sessionToken}`;
     const contextResponse = await (batch.request ?? consoleFetch)(`${base}/api/uploads/v1/context`, { headers });
-    if (!contextResponse.ok) throw new Error(`Upload context unavailable (HTTP ${contextResponse.status}).`);
+    if (!contextResponse.ok) {
+      // 404/406/410 come from a phone app older than this page (seen with an 11 Dec build: HTTP 406).
+      throw new Error([404, 406, 410].includes(contextResponse.status)
+        ? `The Enablit app on your phone is older than this page, so it can’t take uploads from it. Update the app on your phone, then try again. (Error ${contextResponse.status})`
+        : `Your phone couldn’t get ready for this upload (error ${contextResponse.status}). Try again.`);
+    }
     const context = await contextResponse.json() as UploadContext;
     const nodeId = headers['X-Node-Id'] || headers['x-node-id'];
     if (context.version !== 1 || typeof nodeId !== 'string' || context.nodeId !== nodeId ||

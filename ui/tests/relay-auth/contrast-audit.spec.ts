@@ -131,7 +131,7 @@ for (const theme of themes) {
     await page.getByRole('button', { name: /^Cancel$/i }).click();
     await page.getByRole('button', { name: 'Transfers', exact: true }).click();
     findings.push(...await audit(page, 'transfers'));
-    for (const name of ['Recent', 'Shared with me', 'Bin']) {
+    for (const name of ['Recent', 'Favorites', 'Shared links', 'Bin']) {
       await page.getByRole('button', { name, exact: true }).click();
       findings.push(...await audit(page, name));
     }

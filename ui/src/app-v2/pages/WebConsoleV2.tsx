@@ -22,6 +22,9 @@ import { EmptyStateV2 } from '../components/states/EmptyStateV2';
 import { ErrorStateV2 } from '../components/states/ErrorStateV2';
 import { LoadingSkeletonV2 } from '../components/states/LoadingSkeletonV2';
 import { UnavailableSurfaceV2 } from '../components/states/UnavailableSurfaceV2';
+import { LibraryViewV2, type LibraryState } from '../components/library/LibraryViewV2';
+import { SharedLinksViewV2 } from '../components/shared/SharedLinksViewV2';
+import { addFavorite, fetchFavorites, fetchRecent, parentOf, removeFavorite, type LibraryItem } from '../lib/libraryApi';
 import { ConnectScreenV2 } from '../components/auth/ConnectScreenV2';
 import { CheckingSignInV2, OwnerSetupRequiredV2, SignInV2 } from '../components/auth/SignInScreensV2';
 
@@ -62,9 +65,6 @@ const queueStatusLabel: Record<string, string> = {
 };
 
 const unavailableSurfaceLabels: Partial<Record<NavTabV2, string>> = {
-  'shared-with-me': 'Shared with me',
-  recent: 'Recent',
-  favorites: 'Favorites',
   'bin-trash': 'Bin',
 };
 
@@ -75,6 +75,11 @@ export const WebConsoleV2: React.FC = () => {
   const inviteCode = searchParams.get('invite') || new URLSearchParams(window.location.hash.split('?')[1] || '').get('invite') || '';
 
   const [currentTab, setCurrentTab] = useState<NavTabV2>('my-files');
+  // Favorites (kept on the phone, per person) and Recent (newest files from the phone's index).
+  const [favoritesState, setFavoritesState] = useState<LibraryState>({ status: 'loading' });
+  const [recentState, setRecentState] = useState<LibraryState>({ status: 'loading' });
+  const [favoritePaths, setFavoritePaths] = useState<ReadonlySet<string>>(new Set());
+  const [pendingFavorites, setPendingFavorites] = useState<ReadonlySet<string>>(new Set());
   const auth = useConsoleSession(shareCode, inviteCode);
   const { session, nodeId, ownerSetupRequired, checkAuthStatus, request } = auth;
   const isAuthenticated = !!session;
@@ -368,8 +373,66 @@ export const WebConsoleV2: React.FC = () => {
 
   useEffect(() => { void loadStorage(); }, [loadStorage]);
   useEffect(() => {
-    if (currentTab === 'device-settings') void loadShares();
+    if (currentTab === 'device-settings' || currentTab === 'shared-with-me') void loadShares();
   }, [currentTab, loadShares]);
+
+  const loadFavorites = useCallback(async () => {
+    if (!session) return;
+    setFavoritesState(current => current.status === 'ready' ? current : { status: 'loading' });
+    try {
+      const items = await fetchFavorites(request);
+      setFavoritesState({ status: 'ready', items });
+      setFavoritePaths(new Set(items.map(item => item.path)));
+    } catch (failure) {
+      setFavoritesState({ status: 'error', message: failure instanceof Error ? failure.message : 'Couldn’t load your favorites. Try again.' });
+    }
+  }, [request, session]);
+
+  const loadRecent = useCallback(async () => {
+    if (!session) return;
+    setRecentState({ status: 'loading' });
+    try {
+      setRecentState({ status: 'ready', items: await fetchRecent(request, 50) });
+    } catch (failure) {
+      setRecentState({ status: 'error', message: failure instanceof Error ? failure.message : 'Couldn’t load recent files. Try again.' });
+    }
+  }, [request, session]);
+
+  // Favorites load once after the first folder listing arrives (so they never race the connection check), so stars
+  // show everywhere; each list refreshes when its page opens.
+  const favoritesPrimed = useRef<string | null>(null);
+  useEffect(() => {
+    const key = session ? `${session.nodeId}:${session.role}` : null;
+    if (!key || favoritesPrimed.current === key || !['success', 'empty'].includes(fileRequest.status)) return;
+    favoritesPrimed.current = key;
+    void loadFavorites();
+  }, [session, fileRequest.status, loadFavorites]);
+  useEffect(() => {
+    if (currentTab === 'favorites') void loadFavorites();
+    if (currentTab === 'recent') void loadRecent();
+  }, [currentTab, loadFavorites, loadRecent]);
+
+  const toggleFavorite = useCallback(async (path: string) => {
+    let canonical: string;
+    try { canonical = canonicalPath(path); } catch { return; }
+    if (!canonical || pendingFavorites.has(canonical)) return;
+    const starred = favoritePaths.has(canonical);
+    setPendingFavorites(current => new Set(current).add(canonical));
+    try {
+      await (starred ? removeFavorite(request, canonical) : addFavorite(request, canonical));
+      setFavoritePaths(current => {
+        const next = new Set(current);
+        if (starred) next.delete(canonical); else next.add(canonical);
+        return next;
+      });
+      if (starred) setFavoritesState(current => current.status === 'ready' ? { status: 'ready', items: current.items.filter(item => item.path !== canonical) } : current);
+      else if (currentTab === 'favorites') void loadFavorites();
+    } catch (failure) {
+      setOperationError(failure instanceof Error ? failure.message : 'Couldn’t change that favorite. Try again.');
+    } finally {
+      setPendingFavorites(current => { const next = new Set(current); next.delete(canonical); return next; });
+    }
+  }, [currentTab, favoritePaths, loadFavorites, pendingFavorites, request]);
 
   useEffect(() => {
     if (isAuthenticated && currentTab === 'my-files') {
@@ -424,6 +487,17 @@ export const WebConsoleV2: React.FC = () => {
       // The request state is the source of truth for loading and terminal UI.
     }
   }, [request]);
+
+  // Recent and Favorites open an item where it lives: a folder opens in All files; a file opens its folder with
+  // its details panel showing.
+  const openLibraryItem = useCallback(async (item: LibraryItem) => {
+    setCurrentTab('my-files');
+    if (item.isDirectory) { await loadFiles(item.path); return; }
+    await loadFiles(parentOf(item.path));
+    const match = filesSnapshot.current.find(file => { try { return canonicalPath(file.path) === item.path; } catch { return false; } });
+    if (match) setActiveInspectorFile(match);
+    else setOperationError('That file isn’t in its folder any more. It may have been moved or deleted on the phone.');
+  }, [loadFiles]);
 
   const copyTestLogs = useCallback(async () => {
     if (!testLogsEnabled) return;
@@ -858,6 +932,24 @@ export const WebConsoleV2: React.FC = () => {
                onVaultChanged={() => { void loadFiles(requestedPath.current); }}
                onLogout={() => { void auth.disconnect(); }}
              />
+          ) : currentTab === 'recent' || currentTab === 'favorites' ? (
+            <LibraryViewV2
+              kind={currentTab}
+              state={currentTab === 'recent' ? recentState : favoritesState}
+              favoritePaths={favoritePaths}
+              pendingPaths={pendingFavorites}
+              onRefresh={() => { void (currentTab === 'recent' ? loadRecent() : loadFavorites()); }}
+              onOpen={(item) => { void openLibraryItem(item); }}
+              onToggleFavorite={(item) => { void toggleFavorite(item.path); }}
+            />
+          ) : currentTab === 'shared-with-me' ? (
+            <SharedLinksViewV2
+              canManage={Boolean(session && ['OWNER', 'MANAGER'].includes(session.role))}
+              shares={shares}
+              sharesState={sharesRequest}
+              onRefresh={() => { void loadShares(); }}
+              onRevoke={handleRevokeShare}
+            />
           ) : unavailableSurfaceLabels[currentTab] ? (
             <UnavailableSurfaceV2
               surface={unavailableSurfaceLabels[currentTab]!}
@@ -1080,6 +1172,9 @@ export const WebConsoleV2: React.FC = () => {
           onRename={(f) => setRenameTarget(f)}
           onDelete={(f) => setDeleteTargets([f])}
           onShare={(f) => setShareTarget(f)}
+          isFavorite={(() => { try { return activeInspectorFile ? favoritePaths.has(canonicalPath(activeInspectorFile.path)) : false; } catch { return false; } })()}
+          favoriteBusy={(() => { try { return activeInspectorFile ? pendingFavorites.has(canonicalPath(activeInspectorFile.path)) : false; } catch { return false; } })()}
+          onToggleFavorite={(f) => { void toggleFavorite(f.path); }}
         />
 
         {/* Modals */}

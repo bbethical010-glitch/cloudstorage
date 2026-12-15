@@ -26,4 +26,15 @@ object ScopedSearchIndex {
         val end = (start.toLong() + limit).coerceAtMost(matched.size.toLong()).toInt()
         return (if (start >= matched.size) emptyList() else matched.subList(start, end)) to matched.size
     }
+
+    /** The vault keeps encrypted blobs; they are opened from the vault page, never listed as recent files. */
+    const val VAULT_FOLDER = "SecureVault"
+
+    /** Newest files first (ties by path), only paths the caller may see, never the vault. */
+    fun recent(entries: List<IndexEntry>, limit: Int, pathAllowed: (String) -> Boolean): List<IndexEntry> =
+        entries.asSequence()
+            .filter { it.path != VAULT_FOLDER && !it.path.startsWith("$VAULT_FOLDER/") && pathAllowed(it.path) }
+            .sortedWith(compareByDescending<IndexEntry> { it.modifiedAt }.thenBy { it.path })
+            .take(limit.coerceIn(0, 200))
+            .toList()
 }

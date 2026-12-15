@@ -26,6 +26,7 @@ object NodeRoutePolicy {
         "GET" to mapOf(
             "/api/status" to Rule(public = true), "/api/health" to Rule(public = true), "/api/guest/files" to Rule(public = true),
             "/api/files" to any, "/api/search" to any, "/api/storage" to any,
+            "/api/favorites" to any, "/api/recent" to any,
             "/api/vault/metadata" to any,
             "/api/profiles" to manager,
             "/api/offline/context" to any, "/api/offline/inspect" to any,
@@ -45,9 +46,10 @@ object NodeRoutePolicy {
             "/api/upload/archive" to upload, "/api/upload/archive/chunk" to upload,
             "/api/upload_chunk" to upload, "/api/upload_complete" to upload, "/api/uploads/init" to upload,
             "/api/shares" to manager, "/api/sync/folders" to owner, "/api/sync/trigger" to owner,
-            "/api/node/public" to owner, "/api/peers/role" to owner, "/api/profiles" to owner
+            "/api/node/public" to owner, "/api/peers/role" to owner, "/api/profiles" to owner,
+            "/api/favorites" to any
         ),
-        "DELETE" to mapOf("/api/delete" to Rule(VaultPermission.DELETE), "/api/sync/folders" to owner),
+        "DELETE" to mapOf("/api/delete" to Rule(VaultPermission.DELETE), "/api/sync/folders" to owner, "/api/favorites" to any),
         "PUT" to mapOf("/api/vault/metadata" to owner)
     )
     fun rule(method: String, path: String): Rule? {
@@ -119,6 +121,8 @@ object NodeRequestPaths {
             "/api/folder", "/api/mkdir", "/api/folder_delete" -> child(path.orEmpty(), f("name"))
             "/api/rename" -> { child(path, f("oldName") ?: f("id")); child(path, f("newName")) }
             "/api/delete" -> child(path.orEmpty(), q("name") ?: f("name"))
+            // Starring and unstarring name one item; listing names none (each stored item is re-checked when listed).
+            "/api/favorites" -> add(path)
             "/api/file-content" -> {
                 val relative = q("relativePath")
                 if (path != null && relative != null) require(CanonicalStoragePath.parse(path) == CanonicalStoragePath.parse(relative))
