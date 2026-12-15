@@ -205,4 +205,27 @@ class NativeFileRepositoryTest {
             assertTrue(provider.rows.containsKey("new"))
         }
     }
+
+    @Test fun withABinDeletingMovesOnlyTheTopSelectedItemsAndNeverErases() {
+        val documents = TestNativeDocuments()
+        documents.add("Photos", directory = true); documents.add("Photos/a.jpg"); documents.add("notes.txt")
+        val moved = mutableListOf<String>()
+        val repository = NativeFileRepository(documents, moveToBin = { path ->
+            moved += path.relative
+            documents.rows.keys.filter { it == path.relative || it.startsWith(path.relative + "/") }.forEach { documents.rows.remove(it) }
+        }) {}
+        val listing = repository.list(root).entries
+        val photo = repository.list(CanonicalStoragePath.parse("Photos")).entries.single()
+        repository.delete(listing + photo)
+        assertEquals(listOf("Photos", "notes.txt"), moved)
+        assertFalse(documents.writes.any { it.startsWith("delete:") })
+    }
+
+    @Test fun withABinAnItemThatDoesNotLeaveItsFolderStopsWithAPlainMessage() {
+        val documents = TestNativeDocuments()
+        documents.add("notes.txt")
+        val repository = NativeFileRepository(documents, moveToBin = { /* the provider ignores the move */ }) {}
+        val error = failure { repository.delete(repository.list(root).entries) }
+        assertEquals("Moving to the Bin stopped: 0 item(s) moved. Refresh the folder before trying again.", error.message)
+    }
 }

@@ -95,22 +95,20 @@ internal fun Application.relayModule(
         exception<Throwable> { call, cause ->
             if (cause is CancellationException) throw cause
             println("EXCEPTION: ${cause::class.simpleName ?: "UnknownError"}")
-            val status = HttpStatusCode.InternalServerError
-            call.respond(
-                status,
+            // respondJson, not respond(map): the relay installs no content negotiation, so a map can't be sent
+            // and Ktor would answer an empty 406 instead.
+            call.respondJson(
                 mapOf(
                     "error" to (cause::class.simpleName ?: "UnknownError"),
                     "message" to "An unexpected error occurred",
                     "path" to call.request.path()
-                )
+                ),
+                HttpStatusCode.InternalServerError
             )
         }
-        status(HttpStatusCode.NotFound) { call, status ->
-            call.respond(status, mapOf("error" to "not_found"))
-        }
-        status(HttpStatusCode.MethodNotAllowed) { call, status ->
-            call.respond(status, mapOf("error" to "method_not_allowed"))
-        }
+        // No status(404/405) pages here: they also caught the phone's own 404/405 answers passing through and, being
+        // unsendable maps, turned them into empty 406s (an older app's missing route, "not found", "not in the
+        // Bin" all arrived as 406). The relay's own not-found answers already use respondJson.
     }
     install(CORS) {
         allowMethod(HttpMethod.Options)

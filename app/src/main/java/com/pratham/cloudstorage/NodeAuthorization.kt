@@ -26,7 +26,7 @@ object NodeRoutePolicy {
         "GET" to mapOf(
             "/api/status" to Rule(public = true), "/api/health" to Rule(public = true), "/api/guest/files" to Rule(public = true),
             "/api/files" to any, "/api/search" to any, "/api/storage" to any,
-            "/api/favorites" to any, "/api/recent" to any,
+            "/api/favorites" to any, "/api/recent" to any, "/api/bin" to Rule(VaultPermission.DELETE),
             "/api/vault/metadata" to any,
             "/api/profiles" to manager,
             "/api/offline/context" to any, "/api/offline/inspect" to any,
@@ -47,7 +47,7 @@ object NodeRoutePolicy {
             "/api/upload_chunk" to upload, "/api/upload_complete" to upload, "/api/uploads/init" to upload,
             "/api/shares" to manager, "/api/sync/folders" to owner, "/api/sync/trigger" to owner,
             "/api/node/public" to owner, "/api/peers/role" to owner, "/api/profiles" to owner,
-            "/api/favorites" to any
+            "/api/favorites" to any, "/api/bin/empty" to Rule(VaultPermission.DELETE)
         ),
         "DELETE" to mapOf("/api/delete" to Rule(VaultPermission.DELETE), "/api/sync/folders" to owner, "/api/favorites" to any),
         "PUT" to mapOf("/api/vault/metadata" to owner)
@@ -64,6 +64,9 @@ object NodeRoutePolicy {
         if (Regex("^/api/shares/[^/]+$").matches(path) && m == "DELETE") return manager
         if (Regex("^/api/offline/actions/[A-Za-z0-9_-]{1,128}$").matches(path) && m in setOf("GET", "POST", "DELETE")) return any // POST enforces its operation-specific permission in the handler.
         if (Regex("^/api/offline/actions/[A-Za-z0-9_-]{1,128}/file$").matches(path) && m == "PUT") return upload
+        // The Bin: ids, not paths; each handler limits the caller to the items they may manage (BinStore.canManage).
+        if (Regex("^/api/bin/[a-f0-9]{32}/restore$").matches(path) && m == "POST") return Rule(VaultPermission.DELETE)
+        if (Regex("^/api/bin/[a-f0-9]{32}$").matches(path) && m == "DELETE") return Rule(VaultPermission.DELETE)
         if (path == "/api/uploads/v1/init" && m == "POST") return upload
         if (Regex("^/api/uploads/v1/[a-f0-9]{64}/status$").matches(path) && m == "GET") return upload
         if (Regex("^/api/uploads/v1/[a-f0-9]{64}/chunk$").matches(path) && m == "PUT") return upload

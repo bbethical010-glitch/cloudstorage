@@ -911,3 +911,19 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
   and folders. Re-run on the phone: 20 real files, 0 hidden, about 1 s.
 - **Status:** PASS for Favorites, Recent and the Shared links list on this phone; stopping a link with the new dialog
   is checked by the browser suite and still needs one tap on a phone after this ships.
+
+### 2026-12-15 — The Bin on the vivo V2544 (owner signed in; through Enablit online)
+- Build with the Bin installed with `adb install -r` (data kept). A 41-byte test file was pushed into the storage folder.
+- **Delete → Bin: PASS.** `DELETE /api/delete` answered `inBin: true`; on disk the file moved to
+  `.trash/<32-hex id>/enablit-bin-test.txt`; `GET /api/bin` listed it with its original path, size, "deleted by" and
+  30 days.
+- **Put back: PASS.** It returned to the main folder; the Bin was empty again.
+- **Found: every 404 from the phone arrived as an empty 406 through the relay** (a second put-back, a missing file,
+  an unknown favorite). The relay's status pages rewrote proxied 404/405 answers into maps it cannot send. This is
+  also what turned the 11 Dec app's missing upload route into "Upload context unavailable (HTTP 406)". Fixed in the
+  relay with a regression test (`RelaySessionAuthorizationTest`); live after the merge deploys.
+- **Not run on the phone:** erase and empty (the session refused a destructive action on the owner's phone); covered by
+  `BinStoreTest`, `NodeBinRoutesTest` and `bin-page.spec.ts`. The phone app's own delete-to-Bin is covered by
+  `NativeFileRepositoryTest`; trying it by hand on the phone is still to do.
+- The test file `enablit-bin-test.txt` is left in the main folder for the owner to delete (it will go to the Bin).
+- **Status:** PASS for delete and put back on the phone; erase, empty and the phone-app delete are DEFERRED_TESTS.

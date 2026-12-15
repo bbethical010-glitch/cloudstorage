@@ -13,6 +13,8 @@ interface OfflineStorage : ShareStorage {
     fun mkdir(path: CanonicalStoragePath, beforeMutation: () -> Unit): Boolean { beforeMutation(); return mkdir(path) }
     fun rename(source: CanonicalStoragePath, destination: CanonicalStoragePath, beforeMutation: () -> Unit): Boolean { beforeMutation(); return rename(source, destination) }
     fun delete(path: CanonicalStoragePath, beforeMutation: () -> Unit): Boolean { beforeMutation(); return delete(path) }
+    /** A delete on behalf of [principal]; storage with a Bin moves the item there under that person. */
+    fun delete(path: CanonicalStoragePath, beforeMutation: () -> Unit, principal: StoragePrincipal?): Boolean = delete(path, beforeMutation)
 }
 
 class OfflineConflict : Exception()

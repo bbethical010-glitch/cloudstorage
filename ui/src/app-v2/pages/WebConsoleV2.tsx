@@ -21,7 +21,8 @@ import { SettingsViewV2 } from '../components/settings/SettingsViewV2';
 import { EmptyStateV2 } from '../components/states/EmptyStateV2';
 import { ErrorStateV2 } from '../components/states/ErrorStateV2';
 import { LoadingSkeletonV2 } from '../components/states/LoadingSkeletonV2';
-import { UnavailableSurfaceV2 } from '../components/states/UnavailableSurfaceV2';
+import { BinViewV2, type BinState } from '../components/bin/BinViewV2';
+import { BinError, emptyBin, eraseBinItem, fetchBin, restoreBinItem, type BinItem } from '../lib/binApi';
 import { LibraryViewV2, type LibraryState } from '../components/library/LibraryViewV2';
 import { SharedLinksViewV2 } from '../components/shared/SharedLinksViewV2';
 import { addFavorite, fetchFavorites, fetchRecent, parentOf, removeFavorite, type LibraryItem } from '../lib/libraryApi';
@@ -64,9 +65,6 @@ const queueStatusLabel: Record<string, string> = {
   CANCELLED: 'Cancelled',
 };
 
-const unavailableSurfaceLabels: Partial<Record<NavTabV2, string>> = {
-  'bin-trash': 'Bin',
-};
 
 export const WebConsoleV2: React.FC = () => {
   const params = useParams<{ shareCode?: string }>();
@@ -80,6 +78,13 @@ export const WebConsoleV2: React.FC = () => {
   const [recentState, setRecentState] = useState<LibraryState>({ status: 'loading' });
   const [favoritePaths, setFavoritePaths] = useState<ReadonlySet<string>>(new Set());
   const [pendingFavorites, setPendingFavorites] = useState<ReadonlySet<string>>(new Set());
+  // The Bin: deleted items wait on the phone for 30 days. binSupported is true once the phone answered /api/bin,
+  // false for older phone apps (they erase on delete), null before we know.
+  const [binState, setBinState] = useState<BinState>({ status: 'loading' });
+  const [binSupported, setBinSupported] = useState<boolean | null>(null);
+  const [binBusy, setBinBusy] = useState<ReadonlySet<string>>(new Set());
+  const [binEmptying, setBinEmptying] = useState(false);
+  const [binNotice, setBinNotice] = useState<string | null>(null);
   const auth = useConsoleSession(shareCode, inviteCode);
   const { session, nodeId, ownerSetupRequired, checkAuthStatus, request } = auth;
   const isAuthenticated = !!session;
@@ -277,6 +282,7 @@ export const WebConsoleV2: React.FC = () => {
   const [isNewFolderOpen, setIsNewFolderOpen] = useState<boolean>(false);
 
   const canUpload = !!session?.permissions.includes('UPLOAD');
+  const canDelete = !!session?.permissions.includes('DELETE');
 
   const getHeaders = useCallback((): Record<string, string> => {
     if (!session || sessionStorage.getItem('node_session_token') !== session.token) throw new Error('Please sign in again.');
@@ -433,6 +439,80 @@ export const WebConsoleV2: React.FC = () => {
       setPendingFavorites(current => { const next = new Set(current); next.delete(canonical); return next; });
     }
   }, [currentTab, favoritePaths, loadFavorites, pendingFavorites, request]);
+
+  const loadBin = useCallback(async () => {
+    if (!session) return;
+    // Viewers can't delete, so they have no Bin; don't ask the phone.
+    if (!canDelete) { setBinState({ status: 'error', kind: 'not-allowed', message: 'Only people who can delete files have a Bin.' }); return; }
+    setBinState(current => current.status === 'ready' ? current : { status: 'loading' });
+    try {
+      const list = await fetchBin(request);
+      setBinSupported(true);
+      setBinState({ status: 'ready', items: list.items, retentionDays: list.retentionDays });
+    } catch (failure) {
+      const kind = failure instanceof BinError ? failure.kind : 'failed';
+      if (kind === 'unsupported') setBinSupported(false);
+      setBinState({ status: 'error', kind, message: failure instanceof Error ? failure.message : 'Couldn’t load the Bin. Try again.' });
+    }
+  }, [canDelete, request, session]);
+
+  // Learn once (after the first listing, like favorites) whether the phone has a Bin, so the delete dialog can say
+  // "Move to Bin" only when it is true. People who can't delete never need it.
+  const binPrimed = useRef<string | null>(null);
+  useEffect(() => {
+    const key = session && canDelete ? `${session.nodeId}:${session.role}` : null;
+    if (!key || binPrimed.current === key || !['success', 'empty'].includes(fileRequest.status)) return;
+    binPrimed.current = key;
+    void loadBin();
+  }, [session, canDelete, fileRequest.status, loadBin]);
+  useEffect(() => {
+    if (currentTab === 'bin-trash') { setBinNotice(null); void loadBin(); }
+  }, [currentTab, loadBin]);
+
+  const markBinBusy = (id: string, busy: boolean) => setBinBusy(current => {
+    const next = new Set(current);
+    if (busy) next.add(id); else next.delete(id);
+    return next;
+  });
+
+  const restoreFromBin = useCallback(async (item: BinItem) => {
+    markBinBusy(item.id, true);
+    setBinNotice(null);
+    try {
+      const path = await restoreBinItem(request, item.id);
+      const name = path.split('/').pop() || item.name;
+      const parent = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+      setBinNotice(`Put back ${name} ${parent ? `in ${parent}` : 'in your main folder'}.`);
+      setBinState(current => current.status === 'ready' ? { ...current, items: current.items.filter(entry => entry.id !== item.id) } : current);
+    } catch (failure) {
+      setBinNotice(failure instanceof Error ? failure.message : 'Couldn’t put that back. Try again.');
+      if (failure instanceof BinError && failure.kind === 'gone') void loadBin();
+    } finally { markBinBusy(item.id, false); }
+  }, [loadBin, request]);
+
+  const eraseFromBin = useCallback(async (item: BinItem) => {
+    markBinBusy(item.id, true);
+    setBinNotice(null);
+    try {
+      await eraseBinItem(request, item.id);
+      setBinNotice(`Erased ${item.name}.`);
+      setBinState(current => current.status === 'ready' ? { ...current, items: current.items.filter(entry => entry.id !== item.id) } : current);
+    } catch (failure) {
+      setBinNotice(failure instanceof Error ? failure.message : 'Couldn’t erase that. Try again.');
+    } finally { markBinBusy(item.id, false); }
+  }, [request]);
+
+  const emptyTheBin = useCallback(async () => {
+    setBinEmptying(true);
+    setBinNotice(null);
+    try {
+      const erased = await emptyBin(request);
+      setBinNotice(erased === 1 ? 'Erased 1 item.' : `Erased ${erased} items.`);
+      await loadBin();
+    } catch (failure) {
+      setBinNotice(failure instanceof Error ? failure.message : 'Couldn’t empty the Bin. Try again.');
+    } finally { setBinEmptying(false); }
+  }, [loadBin, request]);
 
   useEffect(() => {
     if (isAuthenticated && currentTab === 'my-files') {
@@ -950,10 +1030,16 @@ export const WebConsoleV2: React.FC = () => {
               onRefresh={() => { void loadShares(); }}
               onRevoke={handleRevokeShare}
             />
-          ) : unavailableSurfaceLabels[currentTab] ? (
-            <UnavailableSurfaceV2
-              surface={unavailableSurfaceLabels[currentTab]!}
-              onBackToFiles={() => setCurrentTab('my-files')}
+          ) : currentTab === 'bin-trash' ? (
+            <BinViewV2
+              state={binState}
+              busyIds={binBusy}
+              emptying={binEmptying}
+              notice={binNotice}
+              onRefresh={() => { setBinNotice(null); void loadBin(); }}
+              onRestore={(item) => { void restoreFromBin(item); }}
+              onErase={eraseFromBin}
+              onEmpty={emptyTheBin}
             />
           ) : (
             <div className="flex flex-col w-full">
@@ -1206,6 +1292,7 @@ export const WebConsoleV2: React.FC = () => {
           isOpen={deleteTargets.length > 0}
           onClose={() => setDeleteTargets([])}
           onConfirmDelete={handleDeleteItems}
+          toBin={binSupported === true}
         />
 
         <ShareModalV2

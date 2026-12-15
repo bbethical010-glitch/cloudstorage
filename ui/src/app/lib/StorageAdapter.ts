@@ -136,7 +136,12 @@ export const StorageAdapter = {
 
     if (apiFetch) {
       const res = await apiFetch(fullEndpoint, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete item");
+      if (res.status === 503) {
+        const body = await res.json().catch(() => null);
+        if (body?.error === "BIN_UNAVAILABLE") throw new Error("Your phone couldn’t move that to the Bin, so nothing was deleted. Try again.");
+      }
+      if (res.status === 403) throw new Error("You’re not allowed to delete that. Nothing was changed.");
+      if (!res.ok) throw new Error(`Couldn’t delete that (error ${res.status}). Nothing was changed. Try again.`);
       return await readMutationResponse(res);
     } else {
       const token = getAuthToken();
