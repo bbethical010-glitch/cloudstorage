@@ -98,7 +98,14 @@ const css = [`/* ${HEADER} */`, '',
 // ---- Android window colours (shown before Compose draws: splash, window background, bars) ----
 const xml = (t) => ['<?xml version="1.0" encoding="utf-8"?>', `<!-- ${HEADER} -->`, '<resources>',
   `    <color name="graphite_window_bg">${tokens.color[t].bg}</color>`,
-  `    <color name="graphite_bar_surface">${tokens.color[t].surface}</color>`, '</resources>', ''].join('\n');
+  `    <color name="graphite_bar_surface">${tokens.color[t].surface}</color>`,
+  // Launcher icon (owner choice B, G5): the weather mark in dark-theme colours on every theme. Written to the
+  // light file only, so values-night never overrides it and the icon looks the same in light and dark mode.
+  ...(t === 'light' ? [
+    `    <color name="graphite_icon_bg">${tokens.color.dark.surface}</color>`,
+    `    <color name="graphite_icon_sun">${tokens.color.dark.secondary}</color>`,
+    `    <color name="graphite_icon_line">${tokens.color.dark.text}</color>`] : []),
+  '</resources>', ''].join('\n');
 
 const files = { [OUT.kotlin]: kotlin, [OUT.kotlinTest]: kotlinTest, [OUT.css]: css, [OUT.xmlLight]: xml('light'), [OUT.xmlDark]: xml('dark') };
 const check = process.argv.includes('--check');

@@ -2,6 +2,9 @@ package com.pratham.cloudstorage.ui_v2.shots
 
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.pratham.cloudstorage.CanonicalStoragePath
 import com.pratham.cloudstorage.NativeDocument
@@ -60,6 +63,15 @@ class GraphiteG3fShots {
                 TransferItem("b", "Resume.pdf", 188_000, 188_000, false, now, status = TransferStatus.COMPLETED),
                 TransferItem("c", "big.zip", 10_000_000, 90_000_000, true, now, status = TransferStatus.INTERRUPTED),
                 TransferItem("d", "notes.txt", 2_048, 2_048, false, now, status = TransferStatus.NEEDS_REVIEW))), onCancelTransfer = {}, onClearHistory = {})
+        }
+        shot("activity_2x") {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, 2f)) {
+                TransfersScreenV2(TransferSnapshot(listOf(
+                    TransferItem("a", "holiday.mov", 62_000_000, 140_000_000, false, now, status = TransferStatus.ACTIVE, speedBps = 1_800_000),
+                    TransferItem("c", "big.zip", 10_000_000, 90_000_000, true, now, status = TransferStatus.INTERRUPTED),
+                    TransferItem("d", "notes.txt", 2_048, 2_048, false, now, status = TransferStatus.NEEDS_REVIEW))), onCancelTransfer = {}, onClearHistory = {})
+            }
         }
         shot("sharing") {
             SharedAccessControlScreenV2(shareCode = "7KQ29F4M", onCopyCode = {}, consoleUrl = "https://enablit.onrender.com/#/c/7KQ29F4M",

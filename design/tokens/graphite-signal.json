@@ -33,6 +33,7 @@
       "warning-bg": "#FFF4D8",
       "error": "#B92B2B",
       "error-fill": "#D93636",
+      "error-fill-hover": "#B92B2B",
       "error-bg": "#FCE8E8",
       "on-error": "#FFFFFF",
       "info": "#315F9E",
@@ -80,6 +81,7 @@
       "warning-bg": "#3C321B",
       "error": "#FF6B6B",
       "error-fill": "#FF6B6B",
+      "error-fill-hover": "#FF8A8A",
       "error-bg": "#402426",
       "on-error": "#151719",
       "info": "#83ABDF",
@@ -224,9 +226,33 @@
       "min": 4.5
     },
     {
+      "name": "Body text in dialogs, menus and sheets",
+      "fg": "text",
+      "bg": "surface-raised",
+      "min": 4.5
+    },
+    {
+      "name": "Secondary text in dialogs, menus and sheets",
+      "fg": "text-2",
+      "bg": "surface-raised",
+      "min": 4.5
+    },
+    {
+      "name": "Error text in dialogs, menus and sheets",
+      "fg": "error",
+      "bg": "surface-raised",
+      "min": 4.5
+    },
+    {
       "name": "Destructive button label",
       "fg": "on-error",
       "bg": "error-fill",
+      "min": 4.5
+    },
+    {
+      "name": "Destructive button label, hover",
+      "fg": "on-error",
+      "bg": "error-fill-hover",
       "min": 4.5
     },
     {

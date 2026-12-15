@@ -55,7 +55,7 @@ const RenameSession: React.FC<RenameModalV2Props & { item: FileNode }> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-gs-text/45 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-busy={isSubmitting} className="relative w-full max-w-xl bg-gs-surface border border-gs-border flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-busy={isSubmitting} className="relative w-full max-w-xl bg-gs-surface border border-gs-border flex flex-col overflow-hidden">
         {/* Header Bar */}
         <div className="bg-gs-text text-gs-bg px-5 py-3 border-b border-gs-border flex items-center justify-between select-none">
           <div className="flex items-center gap-2.5">
@@ -84,10 +84,10 @@ const RenameSession: React.FC<RenameModalV2Props & { item: FileNode }> = ({
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] font-semibold px-1.5 py-0.2 bg-gs-error-bg text-gs-error border border-gs-border">
+                <span className="text-xs font-semibold px-1.5 py-0.2 bg-gs-error-bg text-gs-error border border-gs-border">
                   Now called
                 </span>
-                <span className="text-[11px] font-bold text-gs-text-2 truncate">
+                <span className="text-xs font-bold text-gs-text-2 truncate">
                   {item.path}
                 </span>
               </div>
@@ -110,7 +110,7 @@ const RenameSession: React.FC<RenameModalV2Props & { item: FileNode }> = ({
                 <span>New name</span>
                 <span className="text-gs-primary-text">*</span>
               </label>
-              <span className="text-[11px] font-semibold text-gs-text-2">
+              <span className="text-xs font-semibold text-gs-text-2">
                 {baseName.length} chars
               </span>
             </div>

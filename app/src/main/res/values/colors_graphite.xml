@@ -3,4 +3,7 @@
 <resources>
     <color name="graphite_window_bg">#F0F0ED</color>
     <color name="graphite_bar_surface">#FFFFFF</color>
+    <color name="graphite_icon_bg">#222629</color>
+    <color name="graphite_icon_sun">#E9BE4C</color>
+    <color name="graphite_icon_line">#F0F0ED</color>
 </resources>

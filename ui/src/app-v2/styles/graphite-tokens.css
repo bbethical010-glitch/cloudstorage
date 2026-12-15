@@ -82,6 +82,7 @@
   --gs-warning-bg: #FFF4D8;
   --gs-error: #B92B2B;
   --gs-error-fill: #D93636;
+  --gs-error-fill-hover: #B92B2B;
   --gs-error-bg: #FCE8E8;
   --gs-on-error: #FFFFFF;
   --gs-info: #315F9E;
@@ -131,6 +132,7 @@
   --gs-warning-bg: #3C321B;
   --gs-error: #FF6B6B;
   --gs-error-fill: #FF6B6B;
+  --gs-error-fill-hover: #FF8A8A;
   --gs-error-bg: #402426;
   --gs-on-error: #151719;
   --gs-info: #83ABDF;
@@ -182,6 +184,7 @@
     --gs-warning-bg: #3C321B;
     --gs-error: #FF6B6B;
     --gs-error-fill: #FF6B6B;
+    --gs-error-fill-hover: #FF8A8A;
     --gs-error-bg: #402426;
     --gs-on-error: #151719;
     --gs-info: #83ABDF;

@@ -117,7 +117,7 @@ fun GStatusBadge(status: GStatus, modifier: Modifier = Modifier, label: String =
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Icon(s.icon, contentDescription = null, tint = s.content, modifier = Modifier.size(14.dp))
-        Text(label, style = EnablitTypographyV2.labelSmall, color = s.content, maxLines = 1)
+        Text(label, style = EnablitTypographyV2.labelSmall, color = s.content) // wraps rather than cutting words at large text
     }
 }
 

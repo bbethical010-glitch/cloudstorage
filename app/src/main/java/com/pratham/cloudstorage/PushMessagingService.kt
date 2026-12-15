@@ -74,7 +74,7 @@ object PushNotifications {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val built = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(if (channelId == CHANNEL_ID) android.R.drawable.stat_sys_warning else android.R.drawable.ic_dialog_info)
+            .setSmallIcon(if (channelId == CHANNEL_ID) R.drawable.ic_stat_weather_needs else R.drawable.ic_stat_weather_on)
             .setContentTitle(title.take(100))
             .setContentText(body.take(300))
             .setStyle(NotificationCompat.BigTextStyle().bigText(body.take(300)))

@@ -74,4 +74,23 @@ class WeatherStateTest {
         assertEquals(com.pratham.cloudstorage.R.drawable.ic_stat_weather_waiting, glyphs[HostReachability.RELAY_ERROR])
         assertEquals(com.pratham.cloudstorage.R.drawable.ic_stat_weather_starting, glyphs[HostReachability.STARTING])
     }
+
+    @Test fun transferGlyphShowsRainUnlessATransferNeedsAttention() {
+        val glyphs = TransferStatus.entries.associateWith { transferGlyph(it) }
+        assertEquals(com.pratham.cloudstorage.R.drawable.ic_stat_weather_needs, glyphs[TransferStatus.FAILED])
+        assertEquals(com.pratham.cloudstorage.R.drawable.ic_stat_weather_needs, glyphs[TransferStatus.NEEDS_REVIEW])
+        TransferStatus.entries.filterNot { it == TransferStatus.FAILED || it == TransferStatus.NEEDS_REVIEW }.forEach {
+            assertEquals("$it", com.pratham.cloudstorage.R.drawable.ic_stat_weather_busy, glyphs[it])
+        }
+    }
+
+    @Test fun noNotificationUsesAStockAndroidIcon() {
+        val src = java.io.File("src/main/java/com/pratham/cloudstorage")
+        val offenders = src.walkTopDown().filter { it.extension == "kt" }.flatMap { f ->
+            f.readLines().mapIndexedNotNull { i, l -> if (l.contains("setSmallIcon(android.R.")) "${f.name}:${i + 1}" else null }
+        }.toList()
+        assertEquals(emptyList<String>(), offenders)
+        val manifest = java.io.File("src/main/AndroidManifest.xml").readText()
+        assertTrue(Regex("default_notification_icon\"\\s+android:resource=\"@drawable/ic_stat_weather_").containsMatchIn(manifest))
+    }
 }

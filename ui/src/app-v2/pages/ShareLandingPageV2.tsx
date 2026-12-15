@@ -526,7 +526,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
                           <span className=" font-bold text-xs truncate block text-gs-text">
                             {item.name}
                           </span>
-                          <span className="text-[11px] font-body text-gs-text-2">
+                          <span className="text-xs font-body text-gs-text-2">
                             {item.isDirectory ? 'Folder' : formattedSize}
                           </span>
                         </div>

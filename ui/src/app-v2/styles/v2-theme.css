@@ -38,6 +38,7 @@
   --color-gs-warning-bg: var(--gs-warning-bg);
   --color-gs-error: var(--gs-error);
   --color-gs-error-fill: var(--gs-error-fill);
+  --color-gs-error-fill-hover: var(--gs-error-fill-hover);
   --color-gs-error-bg: var(--gs-error-bg);
   --color-gs-on-error: var(--gs-on-error);
   --color-gs-info: var(--gs-info);
@@ -79,34 +80,9 @@ html {
   outline-offset: 2px;
 }
 
-@keyframes gs-shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-
-@keyframes gs-spin {
-  to { transform: rotate(360deg); }
-}
-
 @keyframes gs-sweep {
   from { left: -33%; }
   to { left: 100%; }
-}
-
-@keyframes gs-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.55; }
-}
-
-/* Kept for existing markup until G2/G4 replace it; calm, opacity-only. */
-.animate-flame { animation: gs-pulse 2.4s ease-in-out infinite; }
-.animate-bonfire { animation: gs-pulse 3s ease-in-out infinite; }
-.radar-beam { animation: gs-spin 3s linear infinite; transform-origin: center; }
-
-.skeleton-box {
-  background: linear-gradient(90deg, var(--gs-surface-2) 0%, var(--gs-surface-3) 50%, var(--gs-surface-2) 100%);
-  background-size: 200% 100%;
-  animation: gs-shimmer 1.8s ease-in-out infinite;
 }
 
 /* ---- Weather core element (G2): timings match docs/design/redesign/v2/element.js; 0% is the rest pose ---- */
@@ -141,6 +117,9 @@ html {
 .gs-weather-still *, .gs-weather-still { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .gs-weather * { animation: none !important; } }
 
+/* Motion (G5), as in the approved mockup: short colour transitions on controls, a spinner, the transfer sweep and
+   the weather element; dialogs and panels appear in place. Reduced motion also turns the colour transitions off;
+   the spinner and sweep are motion-safe only, and the weather element has its own still pose above. */
 @media (prefers-reduced-motion: reduce) {
-  .animate-flame, .animate-bonfire, .radar-beam, .skeleton-box { animation: none; }
+  *, *::before, *::after { transition-duration: 0s !important; scroll-behavior: auto !important; }
 }

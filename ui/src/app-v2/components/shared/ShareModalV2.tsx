@@ -90,7 +90,7 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
 
   return (
     <div className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-gs-text/45 backdrop-blur-sm overflow-y-auto">
-      <div role="dialog" aria-modal="true" aria-label="Share" className="relative w-full max-w-2xl bg-gs-surface border border-gs-border flex flex-col my-8 animate-in fade-in zoom-in-95 duration-150">
+      <div role="dialog" aria-modal="true" aria-label="Share" className="relative w-full max-w-2xl bg-gs-surface border border-gs-border flex flex-col my-8">
         {/* Modal Header */}
         <div className="bg-gs-text text-gs-bg px-5 py-3 border-b border-gs-border flex items-center justify-between select-none">
           <div className="flex items-center gap-2.5">
@@ -101,7 +101,7 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
               <h2 className=" font-semibold text-sm text-gs-bg leading-tight">
                 Share
               </h2>
-              <span className="text-[9px] font-mono text-gs-bg ">
+              <span className="text-xs font-mono text-gs-bg ">
                 Share link
               </span>
             </div>
@@ -122,9 +122,9 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
           <div className="bg-gs-surface border border-gs-border p-3 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-12 h-12 bg-gs-error-bg border border-gs-border flex flex-col items-center justify-center text-gs-error shrink-0">
-                <AppIcon name={item.isDirectory ? 'folder' : 'film'} size={20} className="leading-none" />
-                <span className="text-[8px] font-semibold mt-0.5 ">
-                  {item.isDirectory ? 'DIR' : 'FILE'}
+                <AppIcon name={item.isDirectory ? 'folder' : 'file-text'} size={20} className="leading-none" />
+                <span className="text-xs font-semibold mt-0.5 ">
+                  {item.isDirectory ? 'Folder' : 'File'}
                 </span>
               </div>
               <div className="min-w-0">
@@ -132,21 +132,20 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
                   <h3 className=" font-bold text-sm text-gs-text truncate">
                     {item.name}
                   </h3>
-                  <span className="px-1.5 py-0.2 bg-gs-text text-gs-bg text-[10px] font-bold shrink-0">
+                  <span className="px-1.5 py-0.2 bg-gs-text text-gs-bg text-xs font-bold shrink-0">
                     {item.size ? `${(item.size / (1024 * 1024)).toFixed(1)} MB` : 'Folder'}
                   </span>
                 </div>
-                <p className="text-[11px] font-mono text-gs-text-2 truncate mt-0.5 flex items-center gap-1">
+                <p className="text-xs font-mono text-gs-text-2 truncate mt-0.5 flex items-center gap-1">
                   <AppIcon name="smartphone" size={13} className="text-gs-primary-text" />
                   {item.path}
                 </p>
               </div>
             </div>
             <div className="hidden sm:flex flex-col items-end shrink-0">
-              <span className="text-[9px] font-semibold px-1.5 py-0.5 border border-gs-border bg-gs-primary-subtle text-gs-primary-text">
-                From phone
+              <span className="text-xs font-semibold px-1.5 py-0.5 border border-gs-border bg-gs-primary-subtle text-gs-primary-text">
+                From your phone
               </span>
-              <span className="text-[10px] text-gs-text-2 font-mono mt-1">{connectCode ? `#${connectCode.slice(0, 8)}` : 'Not selected'}</span>
             </div>
           </div>
 
@@ -157,7 +156,7 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
                 <span className="w-2 h-2 bg-gs-error-bg" />
                 Link
               </label>
-              <span className="text-[10px] font-bold text-gs-text-2">
+              <span className="text-xs font-bold text-gs-text-2">
                 {generatedLink ? 'Ready' : 'Not made yet'}
               </span>
             </div>
@@ -203,17 +202,17 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <span className=" font-semibold text-xs flex items-center gap-1 ">
-                      👀 Viewer
+                      Viewer
                     </span>
                     <div className="w-4 h-4 rounded-full border border-gs-border bg-gs-surface flex items-center justify-center">
                       {role === 'VIEWER' && <span className="w-2 h-2 rounded-full bg-gs-text block" />}
                     </div>
                   </div>
-                  <p className="text-[11px] font-body text-gs-text-2 leading-snug">
+                  <p className="text-xs font-body text-gs-text-2 leading-snug">
                     Look at and download files. Nothing can be added, changed or deleted.
                   </p>
                 </div>
-                <span className="mt-3 text-[9px] font-mono font-bold text-gs-text-2">
+                <span className="mt-3 text-xs font-mono font-bold text-gs-text-2">
                   Look only
                 </span>
               </button>
@@ -230,38 +229,38 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <span className=" font-bold text-xs flex items-center gap-1 ">
-                      ✍️ Contributor
+                      Contributor
                     </span>
                     <div className="w-4 h-4 rounded-full border border-gs-border bg-gs-surface flex items-center justify-center">
                       {role === 'EDITOR' && <span className="w-2 h-2 rounded-full bg-gs-text block" />}
                     </div>
                   </div>
-                  <p className="text-[11px] font-body text-gs-text-2 leading-snug">
+                  <p className="text-xs font-body text-gs-text-2 leading-snug">
                     Also add new files to this folder. Nothing already there can be changed or deleted.
                   </p>
                 </div>
-                <span className="mt-3 text-[9px] font-mono font-bold text-gs-text-2">
+                <span className="mt-3 text-xs font-mono font-bold text-gs-text-2">
                   Look and add
                 </span>
               </button>
             </div>
           </div>
 
-          {/* Security & Expiry Settings */}
+          {/* Link settings */}
           <div className="border border-gs-border bg-gs-bg p-4 flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-gs-border pb-2">
               <span className=" font-semibold text-xs text-gs-text flex items-center gap-1.5">
                 <AppIcon name="lock" size={16} className="text-gs-primary-text" />
-                Security &amp; Expiry Constraints
+                Link settings
               </span>
-              <span className="text-[10px] font-bold text-gs-primary-text">
+              <span className="text-xs font-bold text-gs-primary-text">
                 {generatedLink ? 'Confirmed' : 'Your choices'}
               </span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Expiry */}
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="share-expiry" className="text-[11px] font-bold text-gs-text">
+                <label htmlFor="share-expiry" className="text-xs font-bold text-gs-text">
                   Link works for
                 </label>
                 <div className="relative">
@@ -282,7 +281,7 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
               {/* Password */}
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
-                  <label htmlFor="pass-check" className="text-[11px] font-bold text-gs-text flex items-center gap-1.5 cursor-pointer">
+                  <label htmlFor="pass-check" className="text-xs font-bold text-gs-text flex items-center gap-1.5 cursor-pointer">
                     Require a password
                   </label>
                   <input
@@ -315,7 +314,7 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
 
         {/* Modal Footer */}
         <div className="bg-gs-surface-3 px-6 py-4 border-t border-gs-border flex items-center justify-between gap-3">
-          <div className="hidden sm:flex items-center gap-1 text-[11px] font-mono text-gs-text-2 ">
+          <div className="hidden sm:flex items-center gap-1 text-xs font-mono text-gs-text-2 ">
             <AppIcon name="shield-check" size={15} className="text-gs-text" />
             {generatedLink ? 'Link ready' : 'Your phone confirms the link when you create it'}
           </div>

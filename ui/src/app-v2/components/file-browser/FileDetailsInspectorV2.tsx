@@ -48,7 +48,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
 
   return (
     <div className="fixed inset-0 top-16 left-0 lg:left-72 bg-gs-text/40 backdrop-blur-[2px] z-50 flex justify-end transition-all duration-200">
-      <aside className="relative w-full max-w-xl md:max-w-2xl h-full bg-gs-surface border-l border-gs-border flex flex-col justify-between overflow-hidden animate-in slide-in-from-right duration-200">
+      <aside className="relative w-full max-w-xl md:max-w-2xl h-full bg-gs-surface border-l border-gs-border flex flex-col justify-between overflow-hidden">
         {/* Top Title Banner */}
         <header className="bg-gs-primary-subtle px-5 py-3.5 border-b border-gs-border flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
@@ -57,21 +57,19 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
             </div>
             <div className="flex flex-col">
               <span className=" font-semibold text-sm md:text-base text-gs-text leading-none">
-                File Inspector &amp; Metadata
-              </span>
-              <span className=" text-[10px] font-bold text-gs-text/80 ">
-                 Details
+                File details
               </span>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 bg-gs-text text-gs-bg text-[10px] font-bold border border-gs-border">
+            <span className="px-2 py-0.5 bg-gs-text text-gs-bg text-xs font-bold border border-gs-border">
                From your phone
             </span>
             <button
               onClick={onClose}
               className="w-8 h-8 bg-gs-surface text-gs-text border border-gs-border flex items-center justify-center font-semibold text-sm hover:bg-gs-error-fill hover:text-gs-on-error transition-all"
               title="Close"
+              aria-label="Close file details"
             >
               ✕
             </button>
@@ -88,7 +86,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
                   <AppIcon name={isVideo ? 'film' : 'images'} size={60} className="text-gs-primary-text" />
                   {isVideo && (
                     <div className="absolute top-2 left-2 flex items-center gap-1.5">
-                      <span className="px-2 py-0.5 bg-gs-primary-subtle text-gs-primary-text border border-gs-border text-[10px] font-semibold ">
+                      <span className="px-2 py-0.5 bg-gs-primary-subtle text-gs-primary-text border border-gs-border text-xs font-semibold ">
                         {ext}
                       </span>
                     </div>
@@ -102,7 +100,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
               )}
             </div>
 
-            <div className="px-2 py-1.5 bg-gs-surface-2 flex flex-wrap items-center justify-between text-[11px] font-bold text-gs-text">
+            <div className="px-2 py-1.5 bg-gs-surface-2 flex flex-wrap items-center justify-between text-xs font-bold text-gs-text">
               <span className="flex items-center gap-1">
                 <AppIcon name="database" size={16} className="text-gs-info" />
                 {formattedSize}
@@ -113,7 +111,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
           {/* Primary Identifier Banner */}
           <div className="bg-gs-surface-2 border border-gs-border p-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <span className=" font-bold text-[10px] text-gs-text-2 block">Name</span>
+              <span className=" font-bold text-xs text-gs-text-2 block">Name</span>
               <h3 className=" font-semibold text-sm truncate text-gs-text" title={file.name}>
                 {file.name}
               </h3>

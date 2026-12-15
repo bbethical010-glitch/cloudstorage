@@ -57,7 +57,7 @@ const NewFolderSession: React.FC<NewFolderModalV2Props> = ({
 
   return (
     <div className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 flex items-center justify-center p-4 bg-gs-text/40 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-busy={isSubmitting} className="w-full max-w-xl bg-gs-surface border border-gs-border flex flex-col relative select-none animate-in fade-in zoom-in-95 duration-150">
+      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-busy={isSubmitting} className="w-full max-w-xl bg-gs-surface border border-gs-border flex flex-col relative select-none">
         {/* Modal Header */}
         <div className="bg-gs-primary-subtle px-5 py-3 border-b border-gs-border flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -86,7 +86,7 @@ const NewFolderSession: React.FC<NewFolderModalV2Props> = ({
           <div className="flex items-center gap-2.5 p-2.5 bg-gs-surface-2 border border-gs-border">
             <AppIcon name="corner-down-right" size={20} className="text-gs-text-2" />
             <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0">
-              <span className=" text-[11px] font-bold text-gs-text-2">
+              <span className=" text-xs font-bold text-gs-text-2">
                 In:
               </span>
               <span className="font-mono text-xs font-bold text-gs-text truncate bg-gs-surface px-1.5 py-0.5 border border-gs-border">
@@ -102,7 +102,7 @@ const NewFolderSession: React.FC<NewFolderModalV2Props> = ({
               className=" text-xs font-semibold text-gs-text flex items-center justify-between"
             >
               <span>Folder name <span className="text-gs-primary-text">*</span></span>
-              <span className="text-[10px] font-mono text-gs-text-2 font-semibold">
+              <span className="text-xs font-mono text-gs-text-2 font-semibold">
                 {folderName.length} / 64
               </span>
             </label>
@@ -117,11 +117,11 @@ const NewFolderSession: React.FC<NewFolderModalV2Props> = ({
                 value={folderName}
                 onChange={(e) => { setFolderName(e.target.value); setError(null); }}
                 placeholder="For example, Summer trip"
-                className="w-full bg-gs-surface border border-gs-border px-3.5 py-2.5 font-body text-sm text-gs-text placeholder:text-gs-text-2/60 focus:outline-none focus:bg-gs-surface transition-all"
+                className="w-full bg-gs-surface border border-gs-border px-3.5 py-2.5 font-body text-sm text-gs-text placeholder:text-gs-text-3 focus:outline-none focus:bg-gs-surface transition-all"
                 type="text"
               />
             </div>
-            <p className="font-body text-[11px] text-gs-text-2 flex items-center gap-1 mt-0.5">
+            <p className="font-body text-xs text-gs-text-2 flex items-center gap-1 mt-0.5">
               <AppIcon name="info" size={13} className="text-gs-text-2" />
               Letters, numbers, spaces and hyphens.
             </p>
@@ -129,7 +129,7 @@ const NewFolderSession: React.FC<NewFolderModalV2Props> = ({
 
           {/* Quick Preset Chips */}
           <div className="flex flex-col gap-2">
-            <span className=" text-[10px] font-bold text-gs-text-2">
+            <span className=" text-xs font-bold text-gs-text-2">
               Ideas:
             </span>
             <div className="flex flex-wrap gap-2">
@@ -153,7 +153,7 @@ const NewFolderSession: React.FC<NewFolderModalV2Props> = ({
               <span className=" text-xs font-bold text-gs-text">
                 Who can see it
               </span>
-              <span className="font-body text-[11px] text-gs-text-2 leading-snug mt-0.5">
+              <span className="font-body text-xs text-gs-text-2 leading-snug mt-0.5">
                 It follows the same sharing rules as the folder it’s in.
               </span>
             </div>

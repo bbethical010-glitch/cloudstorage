@@ -53,7 +53,7 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gs-text/40 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-warning`} aria-busy={isDeleting} className="relative w-full max-w-lg bg-gs-surface border border-gs-border flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-warning`} aria-busy={isDeleting} className="relative w-full max-w-lg bg-gs-surface border border-gs-border flex flex-col overflow-hidden">
         {/* Modal Header */}
         <div className="bg-gs-error-bg px-4 py-2 border-b border-gs-border flex items-center justify-between">
           <div className="flex items-center gap-2 text-gs-bg font-bold text-xs ">
@@ -89,9 +89,9 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
 
           {/* List of Files to Delete */}
           <div className="border border-gs-border bg-gs-surface flex flex-col max-h-48 overflow-y-auto">
-            <div className="px-3 py-1.5 bg-gs-surface-2 border-b border-gs-border flex items-center justify-between text-[11px] font-bold sticky top-0">
+            <div className="px-3 py-1.5 bg-gs-surface-2 border-b border-gs-border flex items-center justify-between text-xs font-bold sticky top-0">
               <span className="text-gs-text-2">Files Selected ({items.length})</span>
-              <span className="px-1.5 py-0.5 bg-gs-primary-subtle text-gs-primary-text border border-gs-border text-[10px]">
+              <span className="px-1.5 py-0.5 bg-gs-primary-subtle text-gs-primary-text border border-gs-border text-xs">
                 Total: ~{formattedTotal}
               </span>
             </div>
@@ -107,7 +107,7 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
                       {item.name}
                     </span>
                   </div>
-                  <span className="text-[11px] font-semibold text-gs-text-2 shrink-0">
+                  <span className="text-xs font-semibold text-gs-text-2 shrink-0">
                     {item.size ? `${(item.size / (1024 * 1024)).toFixed(1)} MB` : 'Folder'}
                   </span>
                 </div>

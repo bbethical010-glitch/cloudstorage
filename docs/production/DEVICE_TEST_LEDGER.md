@@ -859,3 +859,27 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
   of cold boot, so the CI emulator rerun is the evidence. Rerun result: see the PR #22 `instrumentation` check.
 - Device-only items in the three entries above (settings round-trips, `LOGIN_SUCCESS` on a real laptop, the
   password reset on a phone) remain DEFERRED_TESTS.
+
+### 2026-12-15 — DEFERRED_TESTS: redesign G5 launcher icon, splash and notification glyphs
+- **What changed:** the launcher icon is the weather mark on graphite (owner choice B) as an adaptive icon with a
+  themed-icon (monochrome) layer; the legacy density PNGs and a 512 px Play Store icon are rendered from the same SVG.
+  On Android 12+ the system splash shows this icon on the theme's window colour. Transfer, "Another phone" and push
+  notifications now use weather glyphs (new `ic_stat_weather_busy` for files moving; the warning glyph for failures
+  and status pushes); the FCM default icon is the warning glyph.
+- **Checked off device:** the mark sits inside the 66 dp safe circle (measured in Chrome: 31.9 dp reach);
+  `launcher-icons.mjs --check` keeps the SVG, favicon and both vector layers on the same placement;
+  `WeatherStateTest` covers the transfer glyph mapping and fails on any `setSmallIcon(android.R.…)`.
+- **On a device, check:** the icon under a circle and a squircle mask and with themed icons on (Android 13+); the
+  splash in light and dark mode on Android 12+; the rain glyph while a file moves and the warning glyph after a failed
+  transfer; a push in the status bar.
+- **Status:** DEFERRED_TESTS.
+
+### 2026-12-15 — DEFERRED_TESTS: redesign G6 TalkBack and 200% text on a phone
+- **Done off device (G6):** Robolectric audit `GraphiteA11yAudit` (run with `-PgraphiteShots`): 9 screens x 2 themes
+  x 1x/2x text, 260 tappable elements, 0 without a spoken label, 0 under 48 x 48 dp. At 2x only the two online
+  links are cut short (single-line, with Copy beside them; TalkBack reads the full text). Activity's finished rows
+  were restacked after the audit found their status cut at 2x.
+- **On a phone (no phone attached during G6), check:** TalkBack reading order and labels on Home, setup, Files,
+  Activity, Sharing, People, More and the dialogs; Android font size at maximum plus display size at maximum on the
+  same screens; the weather element's spoken state; nothing clipped or overlapping.
+- **Status:** DEFERRED_TESTS.

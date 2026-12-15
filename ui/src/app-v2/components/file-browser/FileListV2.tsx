@@ -130,7 +130,7 @@ export const FileListV2: React.FC<FileListV2Props> = ({
                   >
                     {file.name}
                   </span>
-                  <div className="flex items-center justify-between text-[11px] font-body text-gs-text-2 mt-1">
+                  <div className="flex items-center justify-between text-xs font-body text-gs-text-2 mt-1">
                     <span>{modifiedDate}</span>
                     <span className=" font-semibold text-gs-text">{formattedSize}</span>
                   </div>
@@ -182,7 +182,7 @@ export const FileListV2: React.FC<FileListV2Props> = ({
                       <AppIcon name="check" size={16} className="text-gs-text font-bold" />
                     )}
                   </div>
-                  <span className="px-1.5 py-0.5 text-[10px] font-bold border border-gs-border bg-gs-surface-3 shrink-0">
+                  <span className="px-1.5 py-0.5 text-xs font-bold border border-gs-border bg-gs-surface-3 shrink-0">
                     {ext.slice(0, 4)}
                   </span>
                   <span className=" text-xs truncate max-w-md group-hover:text-gs-info">

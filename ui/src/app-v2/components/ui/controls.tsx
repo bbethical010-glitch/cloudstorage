@@ -14,7 +14,7 @@ export const buttonClasses: Record<ButtonVariant, string> = {
   secondary: 'bg-gs-surface text-gs-text border border-gs-control-border hover:bg-gs-surface-2',
   tertiary: 'bg-transparent text-gs-text-2 border border-transparent hover:bg-gs-surface-2 hover:text-gs-text',
   signal: 'bg-gs-secondary text-gs-on-secondary border border-gs-secondary hover:bg-gs-secondary-hover',
-  destructive: 'bg-gs-error-fill text-gs-on-error border border-gs-error-fill hover:opacity-90',
+  destructive: 'bg-gs-error-fill text-gs-on-error border border-gs-error-fill hover:bg-gs-error-fill-hover hover:border-gs-error-fill-hover',
   'quiet-destructive': 'bg-transparent text-gs-error border border-gs-error hover:bg-gs-error-bg',
 };
 
