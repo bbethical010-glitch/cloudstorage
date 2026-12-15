@@ -24,7 +24,7 @@ test.describe('Phase 6 — navigation and surface contracts', () => {
     }
 
     await navigation.getByRole('button', { name: /Transfers/i }).click();
-    await expect(page.getByRole('heading', { name: 'Transfers & Activity', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Transfers', exact: true })).toBeVisible();
     expect(host.unexpected).toEqual([]);
   });
 });

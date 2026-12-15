@@ -55,7 +55,7 @@ async function chooseUpload(page: Page, button: Locator, name: string, bytes: Bu
 
 async function openTransfers(page: Page) {
   await page.getByRole('navigation').getByRole('button', { name: /Transfers/i }).click();
-  await expect(page.getByRole('heading', { name: 'Transfers & Activity', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Transfers', exact: true })).toBeVisible();
 }
 
 async function expectNoCompletedTransfer(page: Page) {
@@ -216,7 +216,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     await openConsole(page, host);
     await openTransfers(page);
     const bytes = Buffer.from('real upload bytes\0\u00ff', 'utf8');
-    await chooseUpload(page, page.getByRole('button', { name: /Send Files Now$/i }), 'unconfirmed-upload.bin', bytes);
+    await chooseUpload(page, page.getByRole('button', { name: /Send files$/i }), 'unconfirmed-upload.bin', bytes);
     await expect.soft.poll(() => host.calls.filter(call => /\/api\/uploads\/v1\/[a-f0-9]{64}\/complete$/.test(call.url.pathname)).length,
       { timeout: uiTimeout }).toBe(1);
     expect.soft(host.uploadedBytes()).toEqual(bytes);
@@ -239,7 +239,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     await expect.poll(() => host.requests('/api/files').length, { timeout: uiTimeout }).toBeGreaterThan(listingsBefore);
     await expect(fileSection(page).getByText('verified-upload.bin', { exact: true })).toBeVisible();
     await openTransfers(page);
-    await expect(page.getByRole('heading', { name: /Completed History\s*\(1\)/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Finished\s*\(1\)/i })).toBeVisible();
     await expect(page.getByText('verified-upload.bin', { exact: true })).toBeVisible();
     expect(host.unexpected).toEqual([]);
   });
@@ -450,7 +450,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
     expect(Buffer.concat(chunks)).toEqual(Buffer.from('safe'));
     await openTransfers(page);
-    await expect(page.getByRole('heading', { name: /Completed History\s*\(1\)/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Finished\s*\(1\)/i })).toBeVisible();
   });
 
   test('truncated successful HTTP response is not offered as a completed download', async ({ page }) => {

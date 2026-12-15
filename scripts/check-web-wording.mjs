@@ -13,10 +13,7 @@ const SKIP = new Set(['lib/copy.generated.ts']); // checked by copy-gen.mjs
 
 // Files not yet rebuilt in G4. Shrink only.
 const EXEMPT = new Set(process.env.WEB_WORDING_SHOW_ALL ? [] : [
-  'components/settings/SettingsViewV2.tsx',
   'components/shared/ShareModalV2.tsx',
-  'components/transfers/FloatingTransferDockV2.tsx',
-  'components/transfers/TransfersActivityPageV2.tsx',
   'pages/ShareLandingPageV2.tsx',
 ]);
 

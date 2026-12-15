@@ -33,10 +33,11 @@ test.describe('Phase 1 — truthful V2 state and telemetry', () => {
     await seedConsoleSession(page);
     await page.goto(UI_REPAIR_CONSOLE);
     await page.getByRole('navigation').getByRole('button', { name: /Transfers/i }).click();
-    await expect(page.getByRole('heading', { name: 'Transfers & Activity', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Transfers', exact: true })).toBeVisible();
     await expect(page.locator('body')).not.toContainText(fakeStateText);
     await expect(page.getByText(/Speed not measured|Not measured/i).first()).toBeVisible();
-    await expect(page.getByText(/Transport security not reported/i)).toBeVisible();
-    await expect(page.getByText(/No transfers currently in flight/i)).toBeVisible();
+    // G4: the transfers page makes no speed, transport or security claim it can't back.
+    await expect(page.locator('main')).not.toContainText(/encrypted|secure|protocol/i);
+    await expect(page.getByText(/Nothing moving right now/i)).toBeVisible();
   });
 });
