@@ -883,3 +883,15 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
   Activity, Sharing, People, More and the dialogs; Android font size at maximum plus display size at maximum on the
   same screens; the weather element's spoken state; nothing clipped or overlapping.
 - **Status:** DEFERRED_TESTS.
+
+### 2026-12-15 — DEFERRED_TESTS: Recent, Favorites and Shared links on a phone
+- **Done on the vivo V2544 (USB):** the HTTP 406 upload failure reproduced only with the 11 Dec app; after
+  `adb install -r` of the current build (data kept) the owner's upload through Enablit online worked (5 MB chunks,
+  each verified on the phone).
+- **Not done:** the phone disconnected before the build with `/api/favorites` and `/api/recent` could be installed;
+  the owner chose to skip the on-phone check for now.
+- **On a phone, check:** after installing the new build, sign in from a browser; Recent lists the newest files and a
+  file uploaded a moment ago appears within about 30 s; starring from File details shows the item in Favorites in
+  another browser too; a file deleted on the phone shows as "Not on your phone any more"; Shared links lists the
+  links made with Share and "Stop sharing" ends one; a Viewer sees the "Only the owner" message.
+- **Status:** DEFERRED_TESTS.
