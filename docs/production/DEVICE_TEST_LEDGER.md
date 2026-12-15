@@ -859,3 +859,17 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
   of cold boot, so the CI emulator rerun is the evidence. Rerun result: see the PR #22 `instrumentation` check.
 - Device-only items in the three entries above (settings round-trips, `LOGIN_SUCCESS` on a real laptop, the
   password reset on a phone) remain DEFERRED_TESTS.
+
+### 2026-12-15 — DEFERRED_TESTS: redesign G5 launcher icon, splash and notification glyphs
+- **What changed:** the launcher icon is the weather mark on graphite (owner choice B) as an adaptive icon with a
+  themed-icon (monochrome) layer; the legacy density PNGs and a 512 px Play Store icon are rendered from the same SVG.
+  On Android 12+ the system splash shows this icon on the theme's window colour. Transfer, "Another phone" and push
+  notifications now use weather glyphs (new `ic_stat_weather_busy` for files moving; the warning glyph for failures
+  and status pushes); the FCM default icon is the warning glyph.
+- **Checked off device:** the mark sits inside the 66 dp safe circle (measured in Chrome: 31.9 dp reach);
+  `launcher-icons.mjs --check` keeps the SVG, favicon and both vector layers on the same placement;
+  `WeatherStateTest` covers the transfer glyph mapping and fails on any `setSmallIcon(android.R.…)`.
+- **On a device, check:** the icon under a circle and a squircle mask and with themed icons on (Android 13+); the
+  splash in light and dark mode on Android 12+; the rain glyph while a file moves and the warning glyph after a failed
+  transfer; a push in the status bar.
+- **Status:** DEFERRED_TESTS.

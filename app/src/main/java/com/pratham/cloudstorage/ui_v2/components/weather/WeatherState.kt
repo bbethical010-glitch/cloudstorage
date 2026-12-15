@@ -72,3 +72,9 @@ fun notificationGlyph(reachability: HostReachability): Int = when (reachability)
     HostReachability.STARTING -> com.pratham.cloudstorage.R.drawable.ic_stat_weather_starting
     HostReachability.CONNECTING, HostReachability.RELAY_ERROR, HostReachability.OFFLINE -> com.pratham.cloudstorage.R.drawable.ic_stat_weather_waiting
 }
+
+/** Status-bar glyph for a transfer notification: rain while files move or after they finish, the warning badge when one needs attention. */
+fun transferGlyph(status: com.pratham.cloudstorage.TransferStatus): Int = when (status) {
+    com.pratham.cloudstorage.TransferStatus.FAILED, com.pratham.cloudstorage.TransferStatus.NEEDS_REVIEW -> com.pratham.cloudstorage.R.drawable.ic_stat_weather_needs
+    else -> com.pratham.cloudstorage.R.drawable.ic_stat_weather_busy
+}

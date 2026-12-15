@@ -931,7 +931,7 @@ export const WebConsoleV2: React.FC = () => {
                     className="w-full border border-dashed border-gs-border bg-gs-surface/70 hover:bg-gs-primary-subtle/20 hover:border-solid transition-all duration-200 py-3.5 px-6 flex items-center justify-between cursor-pointer group"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 bg-gs-primary-subtle border border-gs-border flex items-center justify-center text-gs-text group-hover:rotate-12 transition-transform">
+                      <div className="w-8 h-8 bg-gs-primary-subtle border border-gs-border flex items-center justify-center text-gs-text">
                         <AppIcon name="cloud-upload" size={20} />
                       </div>
                       <div>

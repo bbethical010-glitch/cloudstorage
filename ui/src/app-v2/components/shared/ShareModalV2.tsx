@@ -90,7 +90,7 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
 
   return (
     <div className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-gs-text/45 backdrop-blur-sm overflow-y-auto">
-      <div role="dialog" aria-modal="true" aria-label="Share" className="relative w-full max-w-2xl bg-gs-surface border border-gs-border flex flex-col my-8 animate-in fade-in zoom-in-95 duration-150">
+      <div role="dialog" aria-modal="true" aria-label="Share" className="relative w-full max-w-2xl bg-gs-surface border border-gs-border flex flex-col my-8">
         {/* Modal Header */}
         <div className="bg-gs-text text-gs-bg px-5 py-3 border-b border-gs-border flex items-center justify-between select-none">
           <div className="flex items-center gap-2.5">

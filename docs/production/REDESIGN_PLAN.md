@@ -228,6 +228,11 @@ fixed separately, under its own name.
 - Bottom navigation has five tabs as in the approved mockup (Home, Files, Activity, Sharing, More); "Connect
   another phone" (the old Remote tab) opens from More (owner, 2026-12-15).
 
+**G5 decisions:**
+- Launcher icon (owner, 2026-12-15): option B, the weather element's "on" state (mustard sun behind an outlined
+  cloud) on graphite `#222629`. It is also the Android 12+ splash mark and the web tab icon. Today's teal cloud
+  with a download arrow is retired.
+
 **New dependencies (need owner approval before install):**
 - `ui/` (npm): `lucide-react`, `@fontsource/inter`, `@fontsource/ibm-plex-mono`.
 - Dev only: `lucide-static`, the SVG source for Android vector drawables.

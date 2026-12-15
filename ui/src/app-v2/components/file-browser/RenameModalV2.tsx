@@ -55,7 +55,7 @@ const RenameSession: React.FC<RenameModalV2Props & { item: FileNode }> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-gs-text/45 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-busy={isSubmitting} className="relative w-full max-w-xl bg-gs-surface border border-gs-border flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-busy={isSubmitting} className="relative w-full max-w-xl bg-gs-surface border border-gs-border flex flex-col overflow-hidden">
         {/* Header Bar */}
         <div className="bg-gs-text text-gs-bg px-5 py-3 border-b border-gs-border flex items-center justify-between select-none">
           <div className="flex items-center gap-2.5">

@@ -53,7 +53,7 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gs-text/40 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-warning`} aria-busy={isDeleting} className="relative w-full max-w-lg bg-gs-surface border border-gs-border flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-warning`} aria-busy={isDeleting} className="relative w-full max-w-lg bg-gs-surface border border-gs-border flex flex-col overflow-hidden">
         {/* Modal Header */}
         <div className="bg-gs-error-bg px-4 py-2 border-b border-gs-border flex items-center justify-between">
           <div className="flex items-center gap-2 text-gs-bg font-bold text-xs ">

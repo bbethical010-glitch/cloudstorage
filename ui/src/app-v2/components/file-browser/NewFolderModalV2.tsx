@@ -57,7 +57,7 @@ const NewFolderSession: React.FC<NewFolderModalV2Props> = ({
 
   return (
     <div className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 flex items-center justify-center p-4 bg-gs-text/40 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-busy={isSubmitting} className="w-full max-w-xl bg-gs-surface border border-gs-border flex flex-col relative select-none animate-in fade-in zoom-in-95 duration-150">
+      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-busy={isSubmitting} className="w-full max-w-xl bg-gs-surface border border-gs-border flex flex-col relative select-none">
         {/* Modal Header */}
         <div className="bg-gs-primary-subtle px-5 py-3 border-b border-gs-border flex items-center justify-between">
           <div className="flex items-center gap-2.5">

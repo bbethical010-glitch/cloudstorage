@@ -60,7 +60,7 @@ export const FolderGridV2: React.FC<FolderGridV2Props> = ({
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className={`w-10 h-10 ${bgClass} border border-gs-border flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform`}
+                  className={`w-10 h-10 ${bgClass} border border-gs-border flex items-center justify-center shrink-0`}
                 >
                   <AppIcon name="folder" size={24} className={`${iconClass}`} />
                 </div>

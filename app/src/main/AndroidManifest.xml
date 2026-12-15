@@ -84,7 +84,7 @@
             android:value="cloud_status" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@android:drawable/stat_sys_warning" />
+            android:resource="@drawable/ic_stat_weather_needs" />
         <!-- No analytics: Firebase is used only for push delivery. -->
         <meta-data
             android:name="firebase_analytics_collection_deactivated"

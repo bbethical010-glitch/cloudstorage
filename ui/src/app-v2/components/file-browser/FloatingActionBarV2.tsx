@@ -25,7 +25,7 @@ export const FloatingActionBarV2: React.FC<FloatingActionBarV2Props> = ({
 
   return (
     <div className="fixed bottom-6 left-72 right-0 flex justify-center z-50 pointer-events-none px-6">
-      <div className="pointer-events-auto bg-gs-text text-gs-bg border border-gs-border flex flex-wrap items-center gap-1 p-2 max-w-4xl animate-in slide-in-from-bottom-4 duration-150">
+      <div className="pointer-events-auto bg-gs-text text-gs-bg border border-gs-border flex flex-wrap items-center gap-1 p-2 max-w-4xl">
         {/* Count Badge */}
         <div className="flex items-center gap-2 pl-2 pr-3 py-1 bg-gs-primary-subtle text-gs-primary-text border border-gs-border font-bold text-xs mr-2">
           <AppIcon name="square-check" size={18} />

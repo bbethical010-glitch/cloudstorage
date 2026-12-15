@@ -1,21 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher foreground (G5, owner choice B): the Weather element's "on" state, a sun behind an outlined cloud.
+     Scaled 0.33 and centred on the mark's smallest enclosing circle, so it stays inside the 66 dp safe circle.
+     Geometry from the element's 200-unit drawing (ui/src/app-v2/components/ui/Weather.tsx); colours from
+     colors_graphite.xml (generated from the dark-theme tokens). Source SVG: design/icons/launcher/enablit-icon.svg -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M35,68 C30,68 26,64 26,59 C26,54.5 29.5,50.8 33.8,50.1 C34.8,42.8 41,37 48.5,37 C54.5,37 59.8,40.6 62.1,45.8 C64.1,44.7 66.5,44 69,44 C76.2,44 82,49.8 82,57 C82,64.2 76.2,68 69,68 L35,68 Z" />
-    <path
-        android:pathData="M54,50 L54,64"
-        android:strokeWidth="3.5"
-        android:strokeColor="#3DD2FF"
-        android:strokeLineCap="round" />
-    <path
-        android:pathData="M47,57 L54,64 L61,57"
-        android:strokeWidth="3.5"
-        android:strokeColor="#3DD2FF"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.33" android:scaleY="0.33" android:translateX="19.52" android:translateY="24.71">
+        <group android:rotation="0" android:pivotX="66" android:pivotY="62">
+            <path android:pathData="M66,27 L66,16" android:strokeColor="@color/graphite_icon_line" android:strokeWidth="8" android:strokeLineCap="round" />
+        </group>
+        <group android:rotation="45" android:pivotX="66" android:pivotY="62">
+            <path android:pathData="M66,27 L66,16" android:strokeColor="@color/graphite_icon_line" android:strokeWidth="8" android:strokeLineCap="round" />
+        </group>
+        <group android:rotation="90" android:pivotX="66" android:pivotY="62">
+            <path android:pathData="M66,27 L66,16" android:strokeColor="@color/graphite_icon_line" android:strokeWidth="8" android:strokeLineCap="round" />
+        </group>
+        <group android:rotation="135" android:pivotX="66" android:pivotY="62">
+            <path android:pathData="M66,27 L66,16" android:strokeColor="@color/graphite_icon_line" android:strokeWidth="8" android:strokeLineCap="round" />
+        </group>
+        <group android:rotation="180" android:pivotX="66" android:pivotY="62">
+            <path android:pathData="M66,27 L66,16" android:strokeColor="@color/graphite_icon_line" android:strokeWidth="8" android:strokeLineCap="round" />
+        </group>
+        <group android:rotation="225" android:pivotX="66" android:pivotY="62">
+            <path android:pathData="M66,27 L66,16" android:strokeColor="@color/graphite_icon_line" android:strokeWidth="8" android:strokeLineCap="round" />
+        </group>
+        <group android:rotation="270" android:pivotX="66" android:pivotY="62">
+            <path android:pathData="M66,27 L66,16" android:strokeColor="@color/graphite_icon_line" android:strokeWidth="8" android:strokeLineCap="round" />
+        </group>
+        <group android:rotation="315" android:pivotX="66" android:pivotY="62">
+            <path android:pathData="M66,27 L66,16" android:strokeColor="@color/graphite_icon_line" android:strokeWidth="8" android:strokeLineCap="round" />
+        </group>
+        <path android:pathData="M42,62a24,24 0 1,0 48,0a24,24 0 1,0 -48,0Z" android:fillColor="@color/graphite_icon_sun"
+            android:strokeColor="@color/graphite_icon_line" android:strokeWidth="5" />
+        <group android:translateX="14" android:translateY="40">
+            <path android:pathData="M144 120H56a32 32 0 0 1-2-64A40 40 0 0 1 136 64a28 28 0 0 1 8 56z" android:fillColor="@color/graphite_icon_bg"
+                android:strokeColor="@color/graphite_icon_line" android:strokeWidth="5" android:strokeLineJoin="round" />
+        </group>
+    </group>
 </vector>

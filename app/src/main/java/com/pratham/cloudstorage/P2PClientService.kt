@@ -200,7 +200,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
         val open = android.app.PendingIntent.getActivity(this, 101, Intent(this, MainActivity::class.java), android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
         val stop = android.app.PendingIntent.getService(this, 101, Intent(this, P2PClientService::class.java).setAction(ACTION_DISCONNECT_REMOTE), android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_stat_weather_busy)
             .setContentTitle("Another phone")
             .setContentText(text)
             .setContentIntent(open)

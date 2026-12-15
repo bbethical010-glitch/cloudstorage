@@ -181,3 +181,13 @@ for (const mode of ['still', 'reduced-motion'] as const) {
     expect(names.filter((n) => n !== 'none')).toEqual([]);
   });
 }
+
+for (const reduced of [false, true]) {
+  test(`control transitions ${reduced ? 'stop with' : 'run without'} reduced motion`, async ({ page }) => {
+    if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(GALLERY);
+    const duration = await page.getByRole('button').first().evaluate((el) => getComputedStyle(el).transitionDuration);
+    if (reduced) expect(duration.split(',').every((d) => d.trim() === '0s')).toBe(true);
+    else expect(duration.split(',').some((d) => d.trim() !== '0s')).toBe(true);
+  });
+}
