@@ -312,5 +312,10 @@ fun MainAppContainerV2(
                     .padding(12.dp)
             )
         }
+
+        // Start-up screen, over the first screen while it builds. Saved, so turning the phone or opening a
+        // join link in the running app does not play it again.
+        var bootDone by rememberSaveable { mutableStateOf(false) }
+        com.pratham.cloudstorage.ui_v2.components.BootScreenV2(visible = !bootDone, onDone = { bootDone = true })
     }
 }
