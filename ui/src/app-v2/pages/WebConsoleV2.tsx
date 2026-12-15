@@ -48,6 +48,7 @@ import { storageMessage } from '../../app/lib/offline/BrowserStore';
 import type { FileNode } from '../../app/components/web/console/types';
 import { transferStore, useTransferRecords, type TransferScope, type TransferRecord } from '../lib/transferStore';
 import { weatherForConsole } from '../lib/weather';
+import { connectionHoldMs, useSteadyValue, weatherHoldMs } from '../lib/steadyState';
 import { classifyRequestFailure, plainTransportError, type RequestState } from '../lib/requestState';
 import { isTestLogsEnabled, recordTestLog, testLogReport } from '../lib/testDiagnostics';
 
@@ -118,6 +119,9 @@ export const WebConsoleV2: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [connectionStatus, setConnectionStatus] = useState<V2ConnectionStatus>('unknown');
+  // What the phone card shows: a drop must last before it shows, so one slow request mid-transfer does not
+  // flip the card to "offline" and back (raw status still drives error wording and the test log).
+  const steadyConnection = useSteadyValue(connectionStatus, connectionHoldMs);
   const connectionStatusRef = useRef<V2ConnectionStatus>('unknown');
   connectionStatusRef.current = connectionStatus;
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -154,12 +158,14 @@ export const WebConsoleV2: React.FC = () => {
   }, []);
   // G2: the console's weather comes only from what the browser verified (connection, its own network,
   // bytes actually moving, and the typed error of the latest file or storage request).
-  const consoleWeather = weatherForConsole({
-    connection: connectionStatus,
+  const rawConsoleWeather = weatherForConsole({
+    connection: steadyConnection,
     browserOnline,
     movingFiles: transfers.some((record) => record.status === 'active' || record.status === 'verifying'),
     errorKind: fileRequest.errorKind ?? storageRequest.errorKind ?? null,
   });
+  // "Moving files" holds between two files, and a drop to waiting/off holds until it has lasted.
+  const consoleWeather = useSteadyValue(rawConsoleWeather, weatherHoldMs);
   const transferSessionScope = useMemo(() => session ? {
     origin: window.location.origin,
     nodeId: session.nodeId,
@@ -310,8 +316,9 @@ export const WebConsoleV2: React.FC = () => {
   }, [connectionStatus]);
 
   useEffect(() => {
-    if (connectionStatus === 'offline') pauseInFlightTransfers('Host connection lost. Transfer paused; inspect before retrying.');
-  }, [connectionStatus, pauseInFlightTransfers]);
+    // Only a loss that has lasted pauses transfers; one failed request during a busy transfer does not.
+    if (steadyConnection === 'offline') pauseInFlightTransfers('Host connection lost. Transfer paused; inspect before retrying.');
+  }, [steadyConnection, pauseInFlightTransfers]);
 
   useEffect(() => {
     setUsernameInput('');
@@ -934,7 +941,7 @@ export const WebConsoleV2: React.FC = () => {
         }}
         onUploadClick={() => fileInputRef.current?.click()}
         phoneName={undefined}
-        connectionStatus={connectionStatus}
+        connectionStatus={steadyConnection}
         weather={consoleWeather}
         storage={storage}
         fileCount={isLoadingFiles || fileRequestFailed || fileRequest.status === 'idle' ? undefined : files.length}
@@ -950,7 +957,7 @@ export const WebConsoleV2: React.FC = () => {
           onToggleViewMode={setViewMode}
           phoneName={undefined}
           freeSpace={freeSpaceText}
-          isOnline={connectionStatus === 'direct' || connectionStatus === 'relay' ? true : connectionStatus === 'offline' || connectionStatus === 'failed' ? false : undefined}
+          isOnline={steadyConnection === 'direct' || steadyConnection === 'relay' ? true : steadyConnection === 'offline' || steadyConnection === 'failed' ? false : undefined}
           testLogsEnabled={testLogsEnabled}
           testLogsState={testLogsState}
           onCopyTestLogs={() => { void copyTestLogs(); }}
