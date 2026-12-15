@@ -2,6 +2,7 @@ import React from 'react';
 import { AppIcon } from '../ui/AppIcon';
 import { Button, TextField } from '../ui/controls';
 import { WeatherElement } from '../ui/Weather';
+import { plainTransportError } from '../../lib/requestState';
 
 /** A centred card on the page background: the frame shared by the screens shown before the console. */
 export const EntryFrame: React.FC<{ children: React.ReactNode; wide?: boolean }> = ({ children, wide }) => (
@@ -61,7 +62,7 @@ export const SignInV2: React.FC<SignInV2Props> = ({
       </p>
     </div>
 
-    {errors.filter(Boolean).map((message) => (
+    {[...new Set(errors.filter((e): e is string => Boolean(e)).map(plainTransportError))].map((message) => (
       <div key={message} role="alert" className="flex gap-2 rounded-gs-input border border-gs-error bg-gs-error-bg p-3 text-sm text-gs-error">
         <AppIcon name="circle-alert" size={16} className="mt-0.5 shrink-0" />
         <span>{message}</span>

@@ -3,6 +3,7 @@ import { AppIcon } from '../components/ui/AppIcon';
 import { useParams, useSearchParams, useLocation } from 'react-router';
 import { canonicalSharePath, isShareCapability, isShareNodeId } from '../lib/shareApi';
 import { ErrorStateV2 } from '../components/states/ErrorStateV2';
+import { WeatherElement } from '../components/ui/Weather';
 import { LoadingSkeletonV2 } from '../components/states/LoadingSkeletonV2';
 import { classifyRequestFailure, type RequestState } from '../lib/requestState';
 import '../styles/v2-theme.css';
@@ -387,13 +388,9 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       {/* Header Bar */}
       <header className="h-16 bg-gs-bg border-b border-gs-border px-6 flex items-center justify-between select-none">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 bg-gs-error-bg border border-gs-border flex items-center justify-center">
-            <AppIcon name="flame" size={18} className="text-gs-bg animate-flame" />
-          </div>
-          <span className=" font-semibold text-lg ">
-            Enablit
-          </span>
-          <span className="text-[10px] font-bold px-1.5 py-0.5 border border-gs-border bg-gs-primary-subtle text-gs-primary-text">
+          <WeatherElement state="on" size={28} decorative still />
+          <span className="text-lg font-semibold text-gs-text">Enablit</span>
+          <span className="rounded-gs-button bg-gs-surface-2 px-2 py-0.5 text-xs font-medium text-gs-text-2">
             Shared with you
           </span>
         </div>

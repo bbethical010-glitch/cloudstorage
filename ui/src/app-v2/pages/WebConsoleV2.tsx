@@ -44,7 +44,7 @@ import { storageMessage } from '../../app/lib/offline/BrowserStore';
 import type { FileNode } from '../../app/components/web/console/types';
 import { transferStore, useTransferRecords, type TransferScope, type TransferRecord } from '../lib/transferStore';
 import { weatherForConsole } from '../lib/weather';
-import { classifyRequestFailure, type RequestState } from '../lib/requestState';
+import { classifyRequestFailure, plainTransportError, type RequestState } from '../lib/requestState';
 import { isTestLogsEnabled, recordTestLog, testLogReport } from '../lib/testDiagnostics';
 
 type V2ConnectionStatus = 'direct' | 'relay' | 'connecting' | 'offline' | 'failed' | 'unknown';
@@ -745,7 +745,7 @@ export const WebConsoleV2: React.FC = () => {
       <div className="relative">
         {(inviteError || auth.error) && (
           <div role="alert" className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-md rounded-gs-input border border-gs-error bg-gs-error-bg p-3 text-sm text-gs-error">
-            {auth.error || inviteError}
+            {plainTransportError(auth.error || inviteError || '')}
           </div>
         )}
         <ConnectScreenV2

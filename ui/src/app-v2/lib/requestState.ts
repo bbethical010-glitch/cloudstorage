@@ -88,3 +88,19 @@ export function classifyRequestFailure(error: unknown, context: FailureContext =
   }
   return { status: 'error', kind: 'generic', message };
 }
+
+/**
+ * Low-level failures (a page that isn't JSON, such as a gateway error page while Enablit online wakes up, or the
+ * browser's own network errors) become one plain sentence. Every other message is already written for people
+ * and passes through unchanged.
+ */
+export function plainTransportError(message: string): string {
+  if (/unexpected token|not valid json|json\.parse|unexpected end of json/i.test(message)) {
+    return "Can't reach your phone right now. If Enablit online is waking up, this takes up to a minute. Try again.";
+  }
+  if (/failed to fetch|networkerror|network error|load failed/i.test(message)) {
+    return "Can't reach your phone. Check this computer's internet, then try again.";
+  }
+  return message;
+}
+

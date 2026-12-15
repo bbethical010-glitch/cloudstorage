@@ -59,7 +59,7 @@ const RenameSession: React.FC<RenameModalV2Props & { item: FileNode }> = ({
         {/* Header Bar */}
         <div className="bg-gs-text text-gs-bg px-5 py-3 border-b border-gs-border flex items-center justify-between select-none">
           <div className="flex items-center gap-2.5">
-            <AppIcon name="file-pen-line" size={20} className="text-gs-bg animate-flame" />
+            <AppIcon name="file-pen-line" size={20} className="text-gs-bg" />
             <h2 id={`${id}-title`} className=" font-semibold text-sm sm:text-base leading-none">
               Rename {item.isDirectory ? 'folder' : 'file'}
             </h2>
