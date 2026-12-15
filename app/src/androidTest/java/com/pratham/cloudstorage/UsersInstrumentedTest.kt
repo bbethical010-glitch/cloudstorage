@@ -23,8 +23,8 @@ class UsersInstrumentedTest {
             compose.setContent { EnablitThemeV2 { UsersScreenV2(manager, null, onBack = {}) } }
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Signs in as owner").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Add someone").performScrollTo().assertIsEnabled().performClick()
-            compose.onNodeWithText("Username", substring = false).performTextInput("alice")
-            compose.onNodeWithText("Password", substring = false).performTextInput("alice test password")
+            compose.onNode(hasSetTextAction() and hasContentDescription("Username")).performTextInput("alice")
+            compose.onNode(hasSetTextAction() and hasContentDescription("Password")).performTextInput("alice test password")
             compose.onNodeWithText("Manager", substring = false).performScrollTo().performClick()
             compose.onNodeWithText("Save").performClick()
             compose.waitUntil(10_000) { manager.listProfiles().any { it.displayName == "alice" } }

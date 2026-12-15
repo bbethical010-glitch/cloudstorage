@@ -56,7 +56,7 @@ class NativeTransfersInstrumentedTest {
             compose.onNodeWithText("Cancelled").assertExists()
             try {
                 compose.waitUntil(5000) { manager.activeNotifications.any {
-                    it.tag == "native-transfer:$id" && !it.isOngoing && it.notification.extras.getString(Notification.EXTRA_TITLE)?.contains("Cancelled") == true
+                    it.tag == "native-transfer:$id" && !it.isOngoing && it.notification.extras.getString(Notification.EXTRA_TITLE)?.contains("Stopped") == true
                 } }
             } catch (error: Throwable) {
                 val observed = manager.activeNotifications.joinToString { notification ->

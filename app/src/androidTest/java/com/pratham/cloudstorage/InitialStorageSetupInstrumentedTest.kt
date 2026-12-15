@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -40,9 +42,9 @@ class InitialStorageSetupInstrumentedTest {
         compose.onNodeWithText("Let's go").performScrollTo().performClick()
         compose.onNodeWithText("Next").performScrollTo().performClick() // folder already chosen
         compose.onNodeWithText("Next").performScrollTo().assertIsNotEnabled() // nothing typed yet
-        compose.onNodeWithText("Your name").performTextInput("alice")
-        compose.onNodeWithText("Password").performTextInput("test-owner-password")
-        compose.onNodeWithText("Type it again").performTextInput("test-owner-password")
+        compose.onNode(hasSetTextAction() and hasContentDescription("Your name")).performTextInput("alice")
+        compose.onNode(hasSetTextAction() and hasContentDescription("Password")).performTextInput("test-owner-password")
+        compose.onNode(hasSetTextAction() and hasContentDescription("Type it again")).performTextInput("test-owner-password")
         compose.onNodeWithText("Next").performScrollTo().performClick()
         compose.onNodeWithText("I'll do this later").performScrollTo().performClick() // keep it awake
         compose.onNodeWithText("Go on without waiting").performScrollTo().performClick() // already on

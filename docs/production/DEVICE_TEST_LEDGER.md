@@ -843,3 +843,17 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
   opens at "Choose a name and password", and the new password signs in from a browser.
 - **Status:** DEFERRED_TESTS.
 
+
+### 2026-12-15 — CI emulator run of the redesigned screens (PR #22)
+- **First run (CI `instrumentation`, API 34 emulator, commit `dbfcb5e7`):** 3 failures, all in the tests, none in the app.
+  - `InitialStorageSetupInstrumentedTest` and `UsersInstrumentedTest`: "Failed to perform text input". The Graphite
+    `GTextField` draws its label as a separate text above the field and gives the field the label as its content
+    description, so `onNodeWithText("Password")` found the label, not the field. The tests now target
+    `hasSetTextAction() and hasContentDescription(<label>)`.
+  - `NativeTransfersInstrumentedTest`: the notification title for a cancelled transfer is now "Stopped" (G3g plain
+    words, same as the Activity screen). The test expected "Cancelled"; it now expects "Stopped".
+- `FilesScreenV2InstrumentedTest` passed on that run. The two SAF provider tests skip without a tree argument, as before.
+- A local run was tried on the `s08_matrix` AVD (Android 37 preview image); it never left "offline" after 30 minutes
+  of cold boot, so the CI emulator rerun is the evidence. Rerun result: see the PR #22 `instrumentation` check.
+- Device-only items in the three entries above (settings round-trips, `LOGIN_SUCCESS` on a real laptop, the
+  password reset on a phone) remain DEFERRED_TESTS.
