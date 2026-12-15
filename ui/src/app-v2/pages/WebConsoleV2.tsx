@@ -21,7 +21,7 @@ import { SettingsViewV2 } from '../components/settings/SettingsViewV2';
 import { EmptyStateV2 } from '../components/states/EmptyStateV2';
 import { ErrorStateV2 } from '../components/states/ErrorStateV2';
 import { LoadingSkeletonV2 } from '../components/states/LoadingSkeletonV2';
-import { BinViewV2, type BinState } from '../components/bin/BinViewV2';
+import { BinViewV2, type BinState } from '../components/trash/BinViewV2';
 import { BinError, emptyBin, eraseBinItem, fetchBin, restoreBinItem, type BinItem } from '../lib/binApi';
 import { LibraryViewV2, type LibraryState } from '../components/library/LibraryViewV2';
 import { SharedLinksViewV2 } from '../components/shared/SharedLinksViewV2';
