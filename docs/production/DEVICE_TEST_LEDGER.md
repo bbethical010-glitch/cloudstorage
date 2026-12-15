@@ -852,7 +852,9 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
     `hasSetTextAction() and hasContentDescription(<label>)`.
   - `NativeTransfersInstrumentedTest`: the notification title for a cancelled transfer is now "Stopped" (G3g plain
     words, same as the Activity screen). The test expected "Cancelled"; it now expects "Stopped".
-- `FilesScreenV2InstrumentedTest` passed on that run. The two SAF provider tests skip without a tree argument, as before.
+- Second run (`9c26fbb2`): setup and transfers passed; `UsersInstrumentedTest` failed on `performScrollTo` for the
+  role choices inside the editor dialog, which has no scroll container. The test now taps them directly.
+- `FilesScreenV2InstrumentedTest` passed on both runs. The two SAF provider tests skip without a tree argument, as before.
 - A local run was tried on the `s08_matrix` AVD (Android 37 preview image); it never left "offline" after 30 minutes
   of cold boot, so the CI emulator rerun is the evidence. Rerun result: see the PR #22 `instrumentation` check.
 - Device-only items in the three entries above (settings round-trips, `LOGIN_SUCCESS` on a real laptop, the

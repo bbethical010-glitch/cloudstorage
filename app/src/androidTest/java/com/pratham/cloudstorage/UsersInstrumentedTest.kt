@@ -25,13 +25,13 @@ class UsersInstrumentedTest {
             compose.onNodeWithText("Add someone").performScrollTo().assertIsEnabled().performClick()
             compose.onNode(hasSetTextAction() and hasContentDescription("Username")).performTextInput("alice")
             compose.onNode(hasSetTextAction() and hasContentDescription("Password")).performTextInput("alice test password")
-            compose.onNodeWithText("Manager", substring = false).performScrollTo().performClick()
+            compose.onNodeWithText("Manager", substring = false).performClick() // inside the dialog, which does not scroll
             compose.onNodeWithText("Save").performClick()
             compose.waitUntil(10_000) { manager.listProfiles().any { it.displayName == "alice" } }
             val token = NodeSecurity.login(prefs, "alice", "alice test password")!!
             assertEquals("MANAGER", (NodeSecurity.sessionStatus(prefs, token) as NodeSecurity.SessionStatus.Valid).record.role)
             compose.onNodeWithContentDescription("Edit alice").performScrollTo().performClick()
-            compose.onNodeWithText("Viewer", substring = false).performScrollTo().performClick()
+            compose.onNodeWithText("Viewer", substring = false).performClick()
             compose.onNodeWithText("Save").performClick()
             compose.waitUntil(10_000) { manager.listProfiles().any { it.displayName == "alice" && it.role == "VIEWER" } }
             assertTrue(NodeSecurity.sessionStatus(prefs, token) is NodeSecurity.SessionStatus.Invalid)
