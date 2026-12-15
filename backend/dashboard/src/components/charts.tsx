@@ -29,6 +29,9 @@ export function niceScale(max: number, intervals = 4, integer = false): { max: n
 }
 
 const M = { top: 14, right: 14, bottom: 24, left: 48 };
+/** Extra height above the plot for the event rail, and the closest two rail markers may be before merging. */
+const RAIL_ROW = 12;
+const RAIL_GAP = 10;
 
 export interface Series {
   name: string;
@@ -156,14 +159,35 @@ interface LineChartProps {
 export function LineChart({ xs, series, height = 200, yFormat, xFormat, rail = [], area, counts, label }: LineChartProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
+  // The rail gets its own row above the plot, so its markers never sit on the top gridline or its label.
+  const top = rail.length > 0 ? M.top + RAIL_ROW : M.top;
   const innerW = Math.max(0, width - M.left - M.right);
-  const innerH = height - M.top - M.bottom;
+  const innerH = height - top - M.bottom;
   const maxY = Math.max(0, ...series.flatMap((s) => s.values.filter((v): v is number => v !== null)));
   const scale = niceScale(maxY, 4, counts);
-  const x0 = xs[0] ?? 0;
-  const x1 = xs[xs.length - 1] ?? 1;
+  // The time range covers the line and the rail: rail events (cold starts, failed probes) are often outside the
+  // warm points the line is drawn from, and used to be placed off the left edge of the chart.
+  const times = [...xs, ...rail.map((m) => m.at)];
+  const x0 = times.length ? Math.min(...times) : 0;
+  const x1 = times.length ? Math.max(...times) : 1;
   const sx = (t: number) => M.left + (x1 === x0 ? innerW / 2 : ((t - x0) / (x1 - x0)) * innerW);
-  const sy = (v: number) => M.top + innerH - (v / scale.max) * innerH;
+  const sy = (v: number) => top + innerH - (v / scale.max) * innerH;
+
+  // Markers closer together than their own width merge into one (the worst tone wins; the tooltip counts them).
+  const railMarks = useMemo(() => {
+    const marks: { at: number; x: number; tone: 'warn' | 'crit'; labels: string[] }[] = [];
+    [...rail].sort((a, b) => a.at - b.at).forEach((m) => {
+      const x = sx(m.at);
+      const last = marks[marks.length - 1];
+      if (last && x - last.x < RAIL_GAP) {
+        last.labels.push(`${xFormat(m.at)} · ${m.label}`);
+        if (m.tone === 'crit') last.tone = 'crit';
+      } else marks.push({ at: m.at, x, tone: m.tone, labels: [`${xFormat(m.at)} · ${m.label}`] });
+    });
+    return marks;
+    // sx depends only on x0, x1 and innerW.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rail, x0, x1, innerW, xFormat]);
 
   const xTicks = useMemo(() => {
     if (xs.length < 2 || innerW <= 0) return [];
@@ -245,15 +269,15 @@ export function LineChart({ xs, series, height = 200, yFormat, xFormat, rail = [
               </g>
             );
           })}
-          {rail.length > 0 && <line className="gridline" x1={M.left} x2={M.left + innerW} y1={M.top - 2} y2={M.top - 2} />}
-          {rail.map((m) => (
-            <circle key={m.at} cx={sx(m.at)} cy={M.top - 2} r={4} fill="var(--surface)" stroke={m.tone === 'crit' ? 'var(--crit)' : 'var(--warn)'} strokeWidth={2}>
-              <title>{`${xFormat(m.at)} · ${m.label}`}</title>
+          {rail.length > 0 && <line className="gridline" x1={M.left} x2={M.left + innerW} y1={M.top} y2={M.top} />}
+          {railMarks.map((m) => (
+            <circle key={m.at} cx={m.x} cy={M.top} r={4} fill="var(--surface)" stroke={m.tone === 'crit' ? 'var(--crit)' : 'var(--warn)'} strokeWidth={2}>
+              <title>{m.labels.length === 1 ? m.labels[0] : `${m.labels.length} events\n${m.labels.join('\n')}`}</title>
             </circle>
           ))}
           {active !== null && (
             <g>
-              <line className="crosshair" x1={sx(xs[active])} x2={sx(xs[active])} y1={M.top} y2={M.top + innerH} />
+              <line className="crosshair" x1={sx(xs[active])} x2={sx(xs[active])} y1={top} y2={top + innerH} />
               {series.map((s) =>
                 s.values[active] === null ? null : <circle key={s.name} cx={sx(xs[active])} cy={sy(s.values[active]!)} r={4} fill={s.color} stroke="var(--surface)" strokeWidth={2} />,
               )}
@@ -262,7 +286,7 @@ export function LineChart({ xs, series, height = 200, yFormat, xFormat, rail = [
         </svg>
       )}
       {active !== null && (
-        <div className="tooltip" style={{ left: tooltipLeft, top: M.top }} role="status">
+        <div className="tooltip" style={{ left: tooltipLeft, top }} role="status">
           <div className="t-time">{xFormat(xs[active])}</div>
           {series.map((s) => (
             <div className="t-row" key={s.name}>

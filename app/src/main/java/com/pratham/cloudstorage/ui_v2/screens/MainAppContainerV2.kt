@@ -78,6 +78,12 @@ fun MainAppContainerV2(
     onCopyCode: () -> Unit,
     onShareInvite: (VaultRole, Int) -> Unit,
     onScanQr: () -> Unit,
+    /**
+     * A phone code from a QR scan or a join link, waiting to be used. Since the October rebuild nothing read it, so a
+     * successful scan did nothing; it now opens "Another phone" with the code filled in. [onJoinHandled] clears it.
+     */
+    pendingJoinNodeId: String? = null,
+    onJoinHandled: () -> Unit = {},
     onUploadFile: () -> Unit,
     onNavigateFiles: (CanonicalStoragePath) -> Unit,
     onRefreshFiles: () -> Unit,
@@ -116,6 +122,23 @@ fun MainAppContainerV2(
     var showUsers by remember { mutableStateOf(false) }
     var showLogs by remember { mutableStateOf(false) }
     var pendingRemoteNodeId by remember { mutableStateOf<String?>(null) }
+    val joinContext = androidx.compose.ui.platform.LocalContext.current
+
+    // Use a scanned or linked phone code once setup is done: this phone's own code gets a plain note instead.
+    LaunchedEffect(pendingJoinNodeId, setupActive) {
+        val code = pendingJoinNodeId ?: return@LaunchedEffect
+        if (setupActive) return@LaunchedEffect
+        if (code.equals(shareCode, ignoreCase = true)) {
+            android.widget.Toast.makeText(joinContext, "That's this phone's own code. Scan the code shown on the other phone.", android.widget.Toast.LENGTH_LONG).show()
+        } else {
+            pendingRemoteNodeId = code
+            showQrScannerModal = false
+            showUsers = false
+            showLogs = false
+            currentTab = AppTabV2.Remote
+        }
+        onJoinHandled()
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (showQrScannerModal) {
