@@ -4,6 +4,11 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-15 — Redesign G7: Graphite Signal for the admin dashboard (`backend/dashboard`), branch `redesign/dashboard`.**
+  - Owner decisions: look only (operator terms stay), signal red for actions and selection with info blue and mustard in charts, Inter and IBM Plex Mono added to `backend/`, and the agent deploys the admin Worker after the merge.
+  - The dashboard's variables now map onto the shared tokens: `design-tokens.mjs` also writes `backend/dashboard/src/graphite-tokens.css` (checked in `tokens:check`), and the weather favicon comes from `launcher-icons.mjs`. Radii on the token scale, shadows only on the tooltip and dialog, focus ring in the focus token, selected navigation as in the console, links and the info tone in information blue so red only means a problem or the main action, no text below 12 px.
+  - **Review script** `scripts/dashboard-review.mjs` (`npm run check:dashboard`): serves the built dashboard, answers the admin API with fixtures, screenshots all 11 pages in both themes and measures text contrast. First run: 8 failures (browser-default placeholder colour at 3.31:1 in dark, the tag "×" at 4.13–4.34:1); after the fixes, **11 pages x 2 themes pass**.
+  - **Evidence:** `backend` `npm run check` (typecheck, 77 Worker tests, dashboard build) and `tokens:check` pass.
 - **2026-12-15 — Redesign G6 (verification) on `redesign/graphite-signal`.**
   - **Web contrast audit** (`contrast-audit.spec.ts`, in the browser gate): measures every visible text run and placeholder on the rendered screens (connect, sign-in, share error, files, file details, new-folder dialog, Transfers, Recent, Shared with me, Bin, component gallery) in both themes from the composited colours, against WCAG AA. Found and fixed: the new-folder placeholder at 60% opacity (2.46:1 light, 3.81:1 dark); the destructive button hover faded to 4.08:1 (new `error-fill-hover` token with an enforced pair); the Move dialog's current-folder row at 60% opacity. Now clean in both themes.
   - **Token matrix:** every text colour checked on every surface. The combinations the code uses all pass; three dialog/menu/sheet pairs were added to the enforced list (33 pairs, both themes). Hint text (`text-3`) and red text stay off raised and tinted surfaces.
