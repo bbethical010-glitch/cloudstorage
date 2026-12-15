@@ -5,7 +5,7 @@ import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 
 /** Uses the same selected-root traversal and hidden staged uploads as protected sharing. */
-class SafOfflineStorage(private val context: Context, rootUri: Uri) : OfflineStorage {
+class SafOfflineStorage(private val context: Context, private val rootUri: Uri) : OfflineStorage {
     private val storage = SafShareStorage(context, rootUri)
     override fun entry(path: CanonicalStoragePath) = storage.entry(path)
     override fun children(path: CanonicalStoragePath) = storage.children(path)
@@ -49,5 +49,18 @@ class SafOfflineStorage(private val context: Context, rootUri: Uri) : OfflineSto
         if (storage.resolve(path)?.uri != identity) throw OfflineConflict()
         beforeMutation()
         return original.delete()
+    }
+    /** Replayed offline deletes move to the Bin (kept 30 days) like every other delete, under the person who queued them. */
+    override fun delete(path: CanonicalStoragePath, beforeMutation: () -> Unit, principal: StoragePrincipal?): Boolean {
+        beforeMutation()
+        val original = storage.resolve(path) ?: return false
+        val identity = original.uri
+        beforeMutation()
+        if (storage.resolve(path)?.uri != identity) throw OfflineConflict()
+        beforeMutation()
+        return try {
+            NodeBin.store(context, rootUri).moveToBin(path.relative, principal?.profileId, principal?.session?.displayName)
+            true
+        } catch (_: BinUnavailableException) { false } catch (_: BinItemNotFoundException) { false }
     }
 }

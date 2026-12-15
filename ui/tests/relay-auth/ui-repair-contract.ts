@@ -46,6 +46,8 @@ export interface UiRepairHost {
   files: HostFile[];
   /** Starred paths, newest first, as the phone keeps them (storage-relative, no leading slash). */
   favorites: string[];
+  /** The phone's Bin, shaped like NodeBinRoutes; null makes the host behave like an older phone app (no Bin). */
+  bin: { id: string; name: string; originalPath: string; isDirectory: boolean; size: number; deletedAt: number; expiresAt: number; deletedBy: string | null }[] | null;
   state: {
     filesStatus: number;
     mutationStatus: number;
@@ -91,6 +93,7 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
     calls: [],
     unexpected: [],
     favorites: [],
+    bin: null,
     files: [
       { id: 'host-note', name: UI_REPAIR_FILE, path: `/${UI_REPAIR_FILE}`, isDirectory: false, size: 4, lastModified: 1_700_000_000_000 },
       { id: 'host-folder', name: UI_REPAIR_FOLDER, path: `/${UI_REPAIR_FOLDER}`, isDirectory: true, size: 0, lastModified: 1_700_000_000_000 },
@@ -190,6 +193,20 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
         return json(route, 200, { favorite: false, path });
       }
     }
+    if (url.pathname === '/api/bin' || url.pathname.startsWith('/api/bin/')) {
+      if (!host.bin) return json(route, 404, { error: 'UNKNOWN_API_ROUTE' });
+      if (url.pathname === '/api/bin' && method === 'GET') return json(route, 200, { items: host.bin, retentionDays: 30 });
+      if (url.pathname === '/api/bin/empty' && method === 'POST') { const erased = host.bin.length; host.bin = []; return json(route, 200, { erased }); }
+      const match = url.pathname.match(/^\/api\/bin\/([a-f0-9]{32})(\/restore)?$/);
+      const item = match && host.bin.find(entry => entry.id === match[1]);
+      if (!item) return json(route, 404, { error: 'NOT_IN_BIN' });
+      host.bin = host.bin.filter(entry => entry !== item);
+      if (match[2] && method === 'POST') {
+        host.files.push({ id: `restored-${item.id}`, name: item.name, path: `/${item.originalPath}`, isDirectory: item.isDirectory, size: item.size, lastModified: item.deletedAt });
+        return json(route, 200, { restored: true, path: item.originalPath });
+      }
+      if (!match[2] && method === 'DELETE') return json(route, 200, { erased: true });
+    }
     if (url.pathname === '/api/recent' && method === 'GET') {
       const items = host.files.filter(file => !file.isDirectory).sort((a, b) => b.lastModified - a.lastModified).map(libraryItem);
       return json(route, 200, { items });
@@ -211,7 +228,14 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
           // ServerService /rename answers success with HTTP 200 and an empty body.
           return route.fulfill({ status: 200, body: '' });
         }
-        if (url.pathname === '/api/delete') host.files.splice(host.files.findIndex(file => file.path === url.searchParams.get('path')), 1);
+        if (url.pathname === '/api/delete') {
+          const index = host.files.findIndex(file => file.path === url.searchParams.get('path'));
+          const [removed] = host.files.splice(index, 1);
+          // A phone with a Bin keeps the item there (NodeBinRoutes); an older one erases it.
+          if (host.bin && removed) host.bin.unshift({ id: (Date.now().toString(16) + 'a'.repeat(32)).slice(0, 32).replace(/[^a-f0-9]/g, 'a'), name: removed.name,
+            originalPath: removed.path.replace(/^\/+/, ''), isDirectory: removed.isDirectory, size: removed.size,
+            deletedAt: Date.now(), expiresAt: Date.now() + 30 * 86_400_000, deletedBy: null });
+        }
         if (url.pathname === '/api/folder') {
           // Preserve the legacy host response to prove the browser does not
           // turn a successful plain-text mutation into a false failure.

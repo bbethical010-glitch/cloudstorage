@@ -297,10 +297,10 @@ fun FilesScreenV2(
 
     deleteTarget?.let { target ->
         GDialog(
-            title = "Delete “${target.name}”?",
-            message = if (target.directory) "The folder and everything in it will be deleted from your phone. This can't be undone."
-                else "It will be deleted from your phone. This can't be undone.",
-            confirmLabel = "Delete",
+            title = "Move “${target.name}” to the Bin?",
+            message = if (target.directory) "The folder and everything in it go to the Bin. You can put them back from a browser for 30 days."
+                else "It goes to the Bin. You can put it back from a browser for 30 days.",
+            confirmLabel = "Move to Bin",
             onConfirm = {
                 onDelete(target)
                 deleteTarget = null

@@ -159,7 +159,7 @@ fun Route.nodeOfflineRoutes(prefs: SharedPreferences, storage: OfflineStorage, n
                 val success = when (operation) {
                     "mkdir" -> storage.mkdir(destination, beforeMutation)
                     "rename" -> storage.rename(source, destination, beforeMutation)
-                    else -> storage.delete(source, beforeMutation)
+                    else -> storage.delete(source, beforeMutation, call.storagePrincipal())
                 }
                 if (!success) throw IOException("Mutation result unconfirmed")
             }

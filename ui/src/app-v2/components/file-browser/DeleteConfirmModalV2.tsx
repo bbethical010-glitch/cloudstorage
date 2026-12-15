@@ -8,6 +8,11 @@ interface DeleteConfirmModalV2Props {
   isOpen: boolean;
   onClose: () => void;
   onConfirmDelete: (items: FileNode[]) => Promise<void> | void;
+  /**
+   * True when the phone keeps deleted items in its Bin (it answered /api/bin). Older phone apps erase straight away,
+   * so the dialog only promises the Bin when it is really there.
+   */
+  toBin?: boolean;
 }
 
 export const DeleteConfirmModalV2: React.FC<DeleteConfirmModalV2Props> = props => !props.isOpen || props.items.length === 0 ? null : (
@@ -18,6 +23,7 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
   items,
   onClose,
   onConfirmDelete,
+  toBin = false,
 }) => {
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +63,7 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
         <div className="bg-gs-error-bg px-4 py-2 border-b border-gs-border flex items-center justify-between">
           <div className="flex items-center gap-2 text-gs-bg font-bold text-xs ">
             <AppIcon name="triangle-alert" size={18} />
-            <span>Delete for good?</span>
+            <span>{toBin ? 'Move to the Bin?' : 'Delete for good?'}</span>
           </div>
           <button
             onClick={onClose}
@@ -78,10 +84,12 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
             </div>
             <div className="flex-1">
               <h3 id={`${id}-title`} className=" font-semibold text-xl text-gs-text leading-tight">
-                Delete {items.length} {items.length === 1 ? 'item' : 'items'}?
+                {toBin ? 'Move' : 'Delete'} {items.length} {items.length === 1 ? 'item' : 'items'}{toBin ? ' to the Bin' : ''}?
               </h3>
               <p id={`${id}-warning`} className="mt-1 text-xs text-gs-text-2 font-body leading-relaxed">
-                They’ll be deleted from your phone. This can’t be undone.
+                {toBin
+                  ? 'You can put them back from the Bin for 30 days. After that your phone erases them.'
+                  : 'They’ll be deleted from your phone. This can’t be undone.'}
               </p>
             </div>
           </div>
@@ -131,7 +139,7 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
               className="flex items-center gap-1.5 px-4 py-2 bg-gs-error-fill text-gs-on-error border border-gs-border text-xs font-bold hover:bg-gs-error-fill transition-all disabled:opacity-50"
             >
               <AppIcon name="trash-2" size={18} />
-              <span>{isDeleting ? 'Deleting…' : 'Delete permanently'}</span>
+              <span>{isDeleting ? (toBin ? 'Moving…' : 'Deleting…') : (toBin ? 'Move to Bin' : 'Delete permanently')}</span>
             </button>
           </div>
         </div>

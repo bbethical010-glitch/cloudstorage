@@ -464,12 +464,35 @@ class RelaySessionAuthorizationTest {
         assertTrue(preflight.headers["Access-Control-Allow-Headers"].orEmpty().lowercase().contains("x-share-access"))
     }
 
+    @Test
+    fun `the phone's own error answers reach the browser unchanged`() = testApplication {
+        // Regression (vivo V2544, 2026-12-15): a status page rewrote every proxied 404 into an empty 406, so
+        // "not in the Bin", "not found" and an older app's missing route all arrived as a meaningless 406.
+        application { relayModule() }
+        val node = NodeBehavior()
+        withNode(node) { id ->
+            for ((status, body) in listOf(404 to """{"error":"NOT_IN_BIN"}""", 405 to """{"error":"METHOD"}""", 500 to """{"error":"REQUEST_FAILED"}""")) {
+                node.otherStatus = status
+                node.otherBody = body
+                val response = client.get("/api/bin/${"a".repeat(32)}") {
+                    header("X-Node-Id", id.lowercase())
+                    header("X-Session-Token", "valid-$id")
+                }
+                assertEquals(status, response.status.value)
+                assertEquals(body, response.bodyAsText())
+            }
+        }
+    }
+
     private class NodeBehavior(
         @Volatile var role: String = "OWNER",
         @Volatile var authStatus: Int? = null,
         @Volatile var bodyOverride: String? = null,
         @Volatile var encodedOverride: String? = null,
         @Volatile var ignoreValidation: Boolean = false,
+        /** When set, every path other than the auth checks answers with this status and body. */
+        @Volatile var otherStatus: Int? = null,
+        @Volatile var otherBody: String = "{}",
         val requests: MutableList<JsonObject> = CopyOnWriteArrayList()
     )
 
@@ -503,8 +526,9 @@ class RelaySessionAuthorizationTest {
                 val path = request["path"]?.asString
                 // Public status answers 200 regardless of token, just like the Android handler.
                 val valid = path == "/api/auth/me" && token == "valid-$nodeId"
-                val status = if (valid) behavior.authStatus ?: 200 else if (path == "/api/auth/status") 200 else 401
-                val body = if (valid) {
+                val other = behavior.otherStatus?.takeIf { path != "/api/auth/me" && path != "/api/auth/status" }
+                val status = other ?: if (valid) behavior.authStatus ?: 200 else if (path == "/api/auth/status") 200 else 401
+                val body = if (other != null) behavior.otherBody else if (valid) {
                     behavior.bodyOverride ?: """{"role":"${behavior.role}","displayName":"User","profileId":"user","permissions":["BROWSE","DOWNLOAD"]}"""
                 } else if (path == "/api/auth/status") """{"hasAccount":true}""" else "{}"
                 socket.send(Frame.Text(Gson().toJson(mapOf(

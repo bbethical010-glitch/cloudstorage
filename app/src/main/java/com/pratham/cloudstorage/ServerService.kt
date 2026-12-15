@@ -782,6 +782,15 @@ class ServerService : Service() {
                         )
                         // Initialize search index manager once using the rootUri
                         val searchIndexManager = SearchIndexManager(this@ServerService, rootUri)
+                        // The Bin (owner decisions 2026-12-15): deletes move items here for 30 days. Erase expired
+                        // items now and every six hours.
+                        val bin = NodeBin.store(this@ServerService, rootUri)
+                        scope.launch(Dispatchers.IO) {
+                            while (isActive) {
+                                runCatching { bin.purgeExpired() }.onFailure { Log.w("Bin", "Clean-up failed (${it::class.simpleName})") }
+                                kotlinx.coroutines.delay(6 * 60 * 60 * 1000L)
+                            }
+                        }
                         // Build initial index asynchronously
                         scope.launch { try { searchIndexManager.buildIndex(); searchIndexManager.startPeriodicRebuild(scope) } catch (e: Exception) { Log.w("SearchIndex", "init failed", e) } }
 
@@ -973,6 +982,11 @@ class ServerService : Service() {
                             val configured = getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE).getString("relay_base_url", BuildConfig.RELAY_BASE_URL).orEmpty()
                             val origin = trustedShareOrigin(request.request.headers["Origin"], configured)
                             "$origin/#/share/$token?nodeId=${NodeIdentity.getOrCreate(this@ServerService).nodeId}&v=${NodeUrlBuilder.CONTRACT_VERSION}"
+                        }
+
+                        nodeBinRoutes(bin) { action, detail, actor ->
+                            emitActivity("bin_$action", if (action == "restore") detail.substringAfterLast('/') else detail, actor,
+                                authorizationPaths = if (action == "restore") listOf(detail) else emptyList())
                         }
 
                         // Favorites (per person, kept on the phone) and Recent (newest files from the search index).
@@ -1598,9 +1612,20 @@ class ServerService : Service() {
                             if (!deleteCall.requireCompleteTree(target, fullPath)) return
                             val isDirectory = target.isDirectory
                             val name = target.name ?: fullPath
-                            val success = fileOpMutex.withLock {
-                                deleteCall.requireCurrentStorage(fullPath)
-                                target.delete()
+                            // Deleting moves the item to the Bin (kept 30 days), never erases it straight away.
+                            val principal = deleteCall.storagePrincipal()
+                            val success = try {
+                                fileOpMutex.withLock {
+                                    deleteCall.requireCurrentStorage(fullPath)
+                                    bin.moveToBin(fullPath, principal.profileId, principal.session.displayName)
+                                }
+                                true
+                            } catch (_: BinUnavailableException) {
+                                deleteCall.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "BIN_UNAVAILABLE"))
+                                return
+                            } catch (_: BinItemNotFoundException) {
+                                deleteCall.respond(HttpStatusCode.NotFound, mapOf("error" to "not_found", "path" to fullPath))
+                                return
                             }
 
                             if (success) {
@@ -1609,7 +1634,8 @@ class ServerService : Service() {
                                     mapOf(
                                         "success" to true,
                                         "deleted" to name,
-                                        "wasDirectory" to isDirectory
+                                        "wasDirectory" to isDirectory,
+                                        "inBin" to true
                                     )
                                 )
                             } else {
@@ -1734,25 +1760,21 @@ class ServerService : Service() {
                                 }
 
                                 if (!call.requireCompleteTree(targetFolder, CanonicalStoragePath.parse(path).child(name).relative)) return@post
-                                // Recursive delete using DocumentFile API
-                                fun deleteRecursively(doc: DocumentFile, currentPath: CanonicalStoragePath): Int {
-                                    call.requireCurrentStorage(currentPath.relative)
-                                    var count = 0
-                                    if (doc.isDirectory) {
-                                        doc.listFiles().forEach { child ->
-                                            count += deleteRecursively(child, currentPath.child(child.name ?: throw StorageDeniedException()))
-                                        }
+                                // The whole folder moves to the Bin in one step (kept 30 days).
+                                val folderPath = CanonicalStoragePath.parse(path).child(name)
+                                val folderPrincipal = call.storagePrincipal()
+                                try {
+                                    fileOpMutex.withLock {
+                                        call.requireCurrentStorage(folderPath.relative)
+                                        bin.moveToBin(folderPath.relative, folderPrincipal.profileId, folderPrincipal.session.displayName)
                                     }
-                                    call.requireCurrentStorage(currentPath.relative)
-                                    if (doc.delete()) count++
-                                    return count
+                                } catch (_: BinUnavailableException) {
+                                    return@post call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "BIN_UNAVAILABLE"))
                                 }
-
-                                val deletedCount = deleteRecursively(targetFolder, CanonicalStoragePath.parse(path).child(name))
-                                emitActivity("delete", name, folderDeleteActor, "Folder with $deletedCount items", listOf(CanonicalStoragePath.parse(path).child(name).relative))
+                                emitActivity("delete", name, folderDeleteActor, "Folder moved to the Bin", listOf(folderPath.relative))
                                 call.respond(
                                     HttpStatusCode.OK,
-                                    mapOf("deleted" to deletedCount, "folder" to name)
+                                    mapOf("deleted" to 1, "folder" to name, "inBin" to true)
                                 )
                             } catch (e: Exception) {
                                 android.util.Log.e("ServerService", "Folder delete failed", e)
@@ -1789,7 +1811,8 @@ class ServerService : Service() {
                                 }
 
                                 call.requireCurrentStorage("")
-                                val finalTrashDir = if (action == "delete") root.findFile(".Trash") ?: root.createDirectory(".Trash") else null
+                                val bulkPrincipal = call.storagePrincipal()
+                                var binFailures = 0
                                 for (i in 0 until items.length()) {
                                     val item = items.getJSONObject(i)
                                     val path = item.optString("path", "")
@@ -1800,12 +1823,13 @@ class ServerService : Service() {
                                     if (!call.requireCompleteTree(targetFile, CanonicalStoragePath.parse(path).child(name).relative)) return@post
                                     if (action == "move") call.requireCurrentStorage(CanonicalStoragePath.parse(destPath).child(name).relative)
 
-                                    if (action == "delete" && finalTrashDir != null) {
+                                    if (action == "delete") {
+                                        // Each item moves to the Bin (kept 30 days); one that can't move stays where it is.
                                         try {
-                                            android.provider.DocumentsContract.moveDocument(contentResolver, targetFile.uri, targetDir.uri, finalTrashDir.uri)
-                                        } catch (e: Exception) {
-                                            targetFile.renameTo(".trash_$name")
-                                        }
+                                            fileOpMutex.withLock {
+                                                bin.moveToBin(CanonicalStoragePath.parse(path).child(name).relative, bulkPrincipal.profileId, bulkPrincipal.session.displayName)
+                                            }
+                                        } catch (_: BinUnavailableException) { binFailures++ } catch (_: BinItemNotFoundException) { binFailures++ }
                                     } else if (action == "move" && destDir != null) {
                                         try {
                                             android.provider.DocumentsContract.moveDocument(contentResolver, targetFile.uri, targetDir.uri, destDir.uri)
@@ -1813,7 +1837,9 @@ class ServerService : Service() {
                                     }
                                 }
                                 emitActivity("bulk_$action", "${items.length()} items", bulkActor)
-                                call.respond(HttpStatusCode.OK)
+                                if (binFailures > 0) {
+                                    call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "BIN_UNAVAILABLE", "notMoved" to binFailures))
+                                } else call.respond(HttpStatusCode.OK)
                             } catch (e: Exception) {
                                 e.printStackTrace()
                                 call.respond(HttpStatusCode.InternalServerError)

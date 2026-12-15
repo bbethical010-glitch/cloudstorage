@@ -46,6 +46,8 @@ class NativeFileProblem(
 /** Local owner only; each instance is bound to one root/owner incarnation by [checkAccess]. */
 class NativeFileRepository(
     private val documents: NativeDocuments,
+    /** When given, deleting moves items to the shared Bin (kept 30 days) instead of erasing them. */
+    private val moveToBin: ((CanonicalStoragePath) -> Unit)? = null,
     private val checkAccess: (write: Boolean) -> Unit
 ) {
     companion object {
@@ -169,6 +171,7 @@ class NativeFileRepository(
 
     fun delete(entries: List<NativeFileEntry>) {
         if (entries.isEmpty() || entries.size > MAX_SELECTION) throw NativeFileProblem("Select 1–100 items to delete.")
+        moveToBin?.let { bin -> moveSelectionToBin(entries, bin); return }
         val plan = mutableListOf<NativeFileEntry>()
         val seen = mutableSetOf<String>()
         entries.forEach { current(it); tree(it, seen, plan) }
@@ -190,6 +193,25 @@ class NativeFileRepository(
             }
         } catch (_: Exception) {
             throw NativeFileProblem("Deletion stopped: $confirmed item(s) confirmed removed. Other changes may be unconfirmed. Refresh the original folder before retrying.")
+        }
+    }
+
+    /** Moves each selected item (not ones inside another selected folder) to the Bin and checks it left its folder. */
+    private fun moveSelectionToBin(entries: List<NativeFileEntry>, bin: (CanonicalStoragePath) -> Unit) {
+        val selected = entries.distinctBy { it.path }
+        val tops = selected.filter { entry -> selected.none { other -> other !== entry && other.path != entry.path && entry.path.isWithin(other.path) } }
+        var moved = 0
+        try {
+            for (entry in tops) {
+                val actual = current(entry)
+                if (!actual.canDelete) throw NativeFileProblem("The provider does not support deleting this item.")
+                mutate { bin(entry.path) }
+                val parent = resolve(CanonicalStoragePath.parse(entry.path.segments.dropLast(1).joinToString("/")))
+                if (children(parent).any { it.id == actual.id }) throw NativeFileProblem("The provider still reports a deleted item.")
+                moved++
+            }
+        } catch (_: Exception) {
+            throw NativeFileProblem("Moving to the Bin stopped: $moved item(s) moved. Refresh the folder before trying again.")
         }
     }
 

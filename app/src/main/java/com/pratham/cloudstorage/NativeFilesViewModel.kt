@@ -46,7 +46,12 @@ class NativeFilesViewModel(application: Application) : AndroidViewModel(applicat
                 NativeFilesErrorKind.OWNER_NOT_READY
             )
         val tree = Uri.parse(raw)
-        return NativeFileRepository(SafNativeDocuments(app.contentResolver, tree)) { write ->
+        // Deletes on the phone go to the same Bin as browser deletes, recorded as the owner's.
+        val owner = NodeSecurity.listProfiles(auth).firstOrNull { it.isOwner }
+        val bin = NodeBin.store(app, tree)
+        return NativeFileRepository(SafNativeDocuments(app.contentResolver, tree), moveToBin = { path ->
+            bin.moveToBin(path.relative, owner?.profileId, owner?.displayName)
+        }) { write ->
             if (rootRevision.get() != revision || prefs.getString(MainActivity.PREF_SELECTED_URI, null) != raw ||
                 NodeSecurity.ownerGeneration(auth) != generation)
                 throw NativeFileProblem(
