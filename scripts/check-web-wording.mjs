@@ -13,8 +13,6 @@ const SKIP = new Set(['lib/copy.generated.ts']); // checked by copy-gen.mjs
 
 // Files not yet rebuilt in G4. Shrink only.
 const EXEMPT = new Set(process.env.WEB_WORDING_SHOW_ALL ? [] : [
-  'components/shared/ShareModalV2.tsx',
-  'pages/ShareLandingPageV2.tsx',
 ]);
 
 const BANNED = /\b(node|nodes|host|server|relay|tunnel|endpoint|peer|console|credentials?|authenticate|passkey|bridge)\b/i;

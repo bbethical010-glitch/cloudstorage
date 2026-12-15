@@ -269,9 +269,9 @@ test.describe('UI repair — production console entry and authoritative API outc
     await openConsole(page, host);
     await openInspector(page);
     await inspector(page).getByRole('button', { name: 'Share', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Share & Access Permissions', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Share', exact: true })).toBeVisible();
     await expect.soft.poll(() => emittedShareLinks(page), { timeout: uiTimeout }).toEqual([]);
-    await page.getByRole('button', { name: /Update Permissions|Create Share Link|Generate Link/i }).click();
+    await page.getByRole('button', { name: /Update Permissions|Create link|Generate Link/i }).click();
     await expect.soft.poll(() => host.requests('/api/shares', 'POST').length, { timeout: uiTimeout }).toBe(1);
     const call = host.requests('/api/shares', 'POST')[0];
     if (call) {
