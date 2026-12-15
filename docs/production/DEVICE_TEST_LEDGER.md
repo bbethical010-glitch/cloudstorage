@@ -895,3 +895,19 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
   another browser too; a file deleted on the phone shows as "Not on your phone any more"; Shared links lists the
   links made with Share and "Stop sharing" ends one; a Viewer sees the "Only the owner" message.
 - **Status:** DEFERRED_TESTS.
+
+### 2026-12-15 — Recent, Favorites and Shared links run on the vivo V2544 (owner signed in; live relay)
+- Installed with `adb install -r` (data kept); the browser used the phone's link through Enablit online.
+- **Favorites: PASS.** Starred a file and a folder from File details; both listed newest first with the right
+  details; unstarred from the list; opening the folder landed inside it; the remaining star survived an app update
+  and restart.
+- **Shared links: PASS (list).** A 1-day look-only link made with Share appeared as "File · Look only · works until …"
+  with Copy link and Stop sharing. Stopping it from the embedded browser pane failed because the page used
+  `window.confirm`, which that pane answers with Cancel; the console now uses its own dialog (fix in this branch).
+- **Recent: FAIL, then fixed.** It answered "still getting your files ready" for 15+ minutes, and so did the existing
+  search (`SEARCH_INDEX_UNAVAILABLE`): the index walked 9,282 files with about six provider calls each. Rewritten to one
+  query per folder; the first build now completes within the 8 s wait and later calls take about 1 s. 16 of the
+  20 newest files were app caches in hidden folders (WhatsApp `.Shared`, `.wamocache`); Recent now skips hidden files
+  and folders. Re-run on the phone: 20 real files, 0 hidden, about 1 s.
+- **Status:** PASS for Favorites, Recent and the Shared links list on this phone; stopping a link with the new dialog
+  is checked by the browser suite and still needs one tap on a phone after this ships.

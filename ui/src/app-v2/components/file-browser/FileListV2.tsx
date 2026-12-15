@@ -1,6 +1,7 @@
 import React from 'react';
 import { AppIcon } from '../../components/ui/AppIcon';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
+import { formatSize } from '../../lib/formatSize';
 
 interface FileListV2Props {
   files: FileNode[];
@@ -52,9 +53,7 @@ export const FileListV2: React.FC<FileListV2Props> = ({
             else if (['SVG', 'AI', 'PSD'].includes(ext)) typeBg = 'bg-gs-primary-subtle text-gs-text';
 
             const formattedSize = file.size
-              ? file.size > 1e9
-                ? `${(file.size / 1e9).toFixed(1)} GB`
-                : `${(file.size / (1024 * 1024)).toFixed(1)} MB`
+              ? formatSize(file.size)
               : '--';
 
             const modifiedDate = file.lastModified
@@ -147,9 +146,7 @@ export const FileListV2: React.FC<FileListV2Props> = ({
             const ext = file.name.split('.').pop()?.toUpperCase() || 'FILE';
 
             const formattedSize = file.size
-              ? file.size > 1e9
-                ? `${(file.size / 1e9).toFixed(1)} GB`
-                : `${(file.size / (1024 * 1024)).toFixed(1)} MB`
+              ? formatSize(file.size)
               : '--';
 
             const modifiedDate = file.lastModified

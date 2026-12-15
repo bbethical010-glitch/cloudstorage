@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Button } from '../ui/controls';
+import { ConfirmDialog } from '../ui/overlays';
 import { ErrorStateV2 } from '../states/ErrorStateV2';
 import type { RequestState } from '../../lib/requestState';
 import type { ShareRecord } from '../../lib/shareApi';
@@ -29,12 +30,14 @@ export const ShareLinksListV2: React.FC<ShareLinksListV2Props> = ({ shares, shar
 
 const ShareRow: React.FC<{ share: ShareRecord; onRevoke?: (token: string) => Promise<void>; onCopy?: (share: ShareRecord) => Promise<void> }> = ({ share, onRevoke, onCopy }) => {
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // The console's own dialog, not window.confirm: it matches the design and works in embedded browsers too.
   const handleRevoke = async () => {
-    if (!onRevoke || busy || !window.confirm(`Stop the share link for ${share.path}? Anyone using it loses access.`)) return;
+    if (!onRevoke || busy) return;
     setBusy(true); setMessage(null);
-    try { await onRevoke(share.token); }
-    catch (error) { setMessage(error instanceof Error ? error.message : "Couldn't stop that link."); }
+    try { await onRevoke(share.token); setConfirming(false); }
+    catch (error) { setConfirming(false); setMessage(error instanceof Error ? error.message : "Couldn't stop that link."); }
     finally { setBusy(false); }
   };
   const handleCopy = async () => {
@@ -56,9 +59,19 @@ const ShareRow: React.FC<{ share: ShareRecord; onRevoke?: (token: string) => Pro
         </div>
         <div className="flex shrink-0 gap-2">
           {onCopy && <Button size="sm" variant="secondary" icon="copy" onClick={() => { void handleCopy(); }}>Copy link</Button>}
-          <Button size="sm" variant="quiet-destructive" disabled={busy} onClick={() => { void handleRevoke(); }}>{busy ? 'Stopping…' : 'Stop sharing'}</Button>
+          <Button size="sm" variant="quiet-destructive" disabled={busy} onClick={() => { setMessage(null); setConfirming(true); }}>{busy ? 'Stopping…' : 'Stop sharing'}</Button>
         </div>
       </div>
+      <ConfirmDialog
+        open={confirming}
+        title="Stop this share link?"
+        description={`Anyone using the link to ${label} loses access straight away. You can make a new link later.`}
+        confirmLabel="Stop sharing"
+        destructive
+        busy={busy}
+        onCancel={() => { if (!busy) setConfirming(false); }}
+        onConfirm={() => { void handleRevoke(); }}
+      />
       {message && <div role={message === 'Link copied.' ? 'status' : 'alert'} className={`text-xs ${message === 'Link copied.' ? 'text-gs-success' : 'text-gs-error'}`}>{message}</div>}
     </div>
   );

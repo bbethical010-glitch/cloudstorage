@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AppIcon } from '../../components/ui/AppIcon';
 import type { FileNode } from '../../../app/components/web/console/types';
 import { ShareApiError, validateShareUrl, type CreateShareParams } from '../../lib/shareApi';
+import { formatSize } from '../../lib/formatSize';
 
 interface ShareModalV2Props {
   item: FileNode | null;
@@ -133,7 +134,7 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
                     {item.name}
                   </h3>
                   <span className="px-1.5 py-0.2 bg-gs-text text-gs-bg text-xs font-bold shrink-0">
-                    {item.size ? `${(item.size / (1024 * 1024)).toFixed(1)} MB` : 'Folder'}
+                    {item.size ? formatSize(item.size) : 'Folder'}
                   </span>
                 </div>
                 <p className="text-xs font-mono text-gs-text-2 truncate mt-0.5 flex items-center gap-1">

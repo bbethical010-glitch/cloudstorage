@@ -6,8 +6,8 @@ test.describe('Live tester feedback repairs', () => {
     await page.evaluate(() => (window as any).mountV2SettingsWithShares());
     await expect(page.getByRole('heading', { name: 'Share links', exact: true })).toBeVisible();
     await expect(page.getByText('Shared/report.txt', { exact: true })).toBeVisible();
-    page.once('dialog', dialog => void dialog.accept());
     await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Stop this share link?' }).getByRole('button', { name: 'Stop sharing', exact: true }).click();
     await expect.poll(() => page.evaluate(() => Boolean((window as any).revokedShare))).toBe(true);
   });
 

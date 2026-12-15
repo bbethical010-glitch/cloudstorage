@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { AppIcon } from '../../components/ui/AppIcon';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
+import { formatSize } from '../../lib/formatSize';
 
 interface DeleteConfirmModalV2Props {
   items: FileNode[];
@@ -30,9 +31,7 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
   }, []);
 
   const totalBytes = items.reduce((acc, it) => acc + (it.size || 0), 0);
-  const formattedTotal = totalBytes > 1e9
-    ? `${(totalBytes / 1e9).toFixed(2)} GB`
-    : `${(totalBytes / (1024 * 1024)).toFixed(1)} MB`;
+  const formattedTotal = formatSize(totalBytes);
 
   const handleConfirm = async () => {
     if (inFlight.current) return;
@@ -108,7 +107,7 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
                     </span>
                   </div>
                   <span className="text-xs font-semibold text-gs-text-2 shrink-0">
-                    {item.size ? `${(item.size / (1024 * 1024)).toFixed(1)} MB` : 'Folder'}
+                    {item.size ? formatSize(item.size) : 'Folder'}
                   </span>
                 </div>
               ))}

@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { AppIcon } from '../../components/ui/AppIcon';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
+import { formatSize } from '../../lib/formatSize';
 
 interface RenameModalV2Props {
   item: FileNode | null;
@@ -51,7 +52,7 @@ const RenameSession: React.FC<RenameModalV2Props & { item: FileNode }> = ({
     }
   };
 
-  const formattedSize = item.isDirectory ? 'Folder' : `${(item.size / (1024 * 1024)).toFixed(1)} MB`;
+  const formattedSize = item.isDirectory ? 'Folder' : formatSize(item.size);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-gs-text/45 backdrop-blur-sm">

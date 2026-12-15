@@ -4,6 +4,7 @@ import { EmptyStateV2 } from '../states/EmptyStateV2';
 import { ErrorStateV2 } from '../states/ErrorStateV2';
 import { LoadingSkeletonV2 } from '../states/LoadingSkeletonV2';
 import type { LibraryItem } from '../../lib/libraryApi';
+import { formatSize } from '../../lib/formatSize';
 
 export type LibraryState =
   | { status: 'loading' }
@@ -44,12 +45,6 @@ function folderLabel(path: string): string {
   return parent ? `In ${parent}` : 'In your main folder';
 }
 
-function sizeLabel(bytes: number): string {
-  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
-  if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(1)} MB`;
-  if (bytes >= 1e3) return `${(bytes / 1e3).toFixed(1)} KB`;
-  return `${bytes} bytes`;
-}
 
 function whenLabel(ms: number): string {
   if (!ms) return '';
@@ -98,7 +93,7 @@ export const LibraryViewV2: React.FC<LibraryViewV2Props> = ({ kind, state, favor
                   <span className="min-w-0">
                     <span className={`block truncate text-sm font-medium ${missing ? 'text-gs-text-2 line-through' : 'text-gs-text'}`}>{item.name}</span>
                     <span className="block truncate text-xs text-gs-text-2">
-                      {missing ? 'Not on your phone any more' : [folderLabel(item.path), item.isDirectory ? 'Folder' : sizeLabel(item.size), whenLabel(item.modifiedAt)].filter(Boolean).join(' · ')}
+                      {missing ? 'Not on your phone any more' : [folderLabel(item.path), item.isDirectory ? 'Folder' : formatSize(item.size), whenLabel(item.modifiedAt)].filter(Boolean).join(' · ')}
                     </span>
                   </span>
                 </button>
