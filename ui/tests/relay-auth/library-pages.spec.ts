@@ -105,8 +105,11 @@ test('Shared links lists links with copy and stop for the owner', async ({ page 
   await expect(page.getByRole('heading', { name: 'Shared links', level: 1 })).toBeVisible();
   await expect(page.getByText('Folder · Look only · Needs a password', { exact: false })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
-  page.once('dialog', dialog => dialog.accept());
+  // The console's own dialog (not window.confirm), which also works in embedded browsers.
   await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Stop this share link?' });
+  await expect(confirm).toContainText(`Anyone using the link to ${UI_REPAIR_FOLDER} loses access`);
+  await confirm.getByRole('button', { name: 'Stop sharing', exact: true }).click();
   await expect(page.getByText('No share links right now.')).toBeVisible();
   expect(host.unexpected).toEqual([]);
 });

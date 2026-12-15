@@ -7,6 +7,7 @@ import { WeatherElement } from '../components/ui/Weather';
 import { LoadingSkeletonV2 } from '../components/states/LoadingSkeletonV2';
 import { classifyRequestFailure, type RequestState } from '../lib/requestState';
 import '../styles/v2-theme.css';
+import { formatSize } from '../lib/formatSize';
 
 interface ShareItem {
   name: string;
@@ -509,9 +510,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
               ) : folderData.items && folderData.items.length > 0 ? (
                 folderData.items.map((item) => {
                   const ext = item.name.split('.').pop()?.toUpperCase() || 'FILE';
-                  const formattedSize = item.size
-                    ? `${(item.size / (1024 * 1024)).toFixed(1)} MB`
-                    : '0 B';
+                  const formattedSize = formatSize(item.size || 0);
 
                   return (
                     <div

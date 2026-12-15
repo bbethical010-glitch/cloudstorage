@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { AppIcon } from '../../components/ui/AppIcon';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
+import { formatSize } from '../../lib/formatSize';
 
 interface MoveModalV2Props {
   items: FileNode[];
@@ -45,9 +46,7 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
   }, [validTarget]);
 
   const totalBytes = items.reduce((acc, it) => acc + (it.size || 0), 0);
-  const formattedTotal = totalBytes > 1e9
-    ? `${(totalBytes / 1e9).toFixed(2)} GB`
-    : `${(totalBytes / (1024 * 1024)).toFixed(1)} MB`;
+  const formattedTotal = formatSize(totalBytes);
 
   const filtered = availableFolders.filter((f) =>
     f.name.toLowerCase().includes(search.toLowerCase()) || f.path.toLowerCase().includes(search.toLowerCase())

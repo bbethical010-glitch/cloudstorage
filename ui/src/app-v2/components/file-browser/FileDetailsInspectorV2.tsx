@@ -2,6 +2,7 @@ import React from 'react';
 import { AppIcon } from '../../components/ui/AppIcon';
 import { usePermissions } from '../../../../src/app/hooks/usePermissions';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
+import { formatSize } from '../../lib/formatSize';
 
 interface FileDetailsInspectorV2Props {
   file: FileNode | null;
@@ -38,10 +39,8 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
   const isImage = ['JPG', 'JPEG', 'PNG', 'WEBP', 'RAW', 'DNG', 'SVG'].includes(ext);
 
   const formattedSize = file.isDirectory ? 'Folder' : file.size
-    ? file.size > 1e9
-      ? `${(file.size / 1e9).toFixed(2)} GB`
-      : `${(file.size / (1024 * 1024)).toFixed(1)} MB`
-    : '0 MB';
+    ? formatSize(file.size)
+    : '0 bytes';
 
   const modifiedDate = file.lastModified
     ? new Date(file.lastModified).toLocaleString(undefined, {

@@ -2,6 +2,7 @@ package com.pratham.cloudstorage
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -38,15 +39,24 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
     private val mutex = java.util.concurrent.locks.ReentrantReadWriteLock()
     private var rebuildJob: Job? = null
     private var indexReady = false
-    /** One tree walk at a time: the periodic rebuild and on-demand refreshes share it. */
+    /** One tree walk at a time: the first build, the periodic rebuild and on-demand refreshes all share it. */
     private val buildMutex = kotlinx.coroutines.sync.Mutex()
     @Volatile private var builtAt = 0L
+    /** Builds run here, not in a request: a request that stops waiting never cancels a build others need. */
+    private val buildScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var currentBuild: Job? = null
+
+    /** Starts a build unless one is already running, and returns it. */
+    private fun startBuild(): Job = synchronized(this) {
+        currentBuild?.takeIf { it.isActive } ?: buildScope.launch { buildMutex.withLock { buildIndexLocked() } }.also { currentBuild = it }
+    }
     private fun invalidateIndex() {
         val lock = mutex.writeLock(); lock.lock()
         try { index.clear(); indexReady = false } finally { lock.unlock() }
     }
 
-    suspend fun buildIndex() = buildMutex.withLock { buildIndexLocked() }
+    /** Builds the index (or joins the build already running) and waits for it. */
+    suspend fun buildIndex() { startBuild().join() }
 
     /**
      * Rebuilds first when the index is older than [maxAgeMs], waiting at most [timeoutMs]. A rebuild that runs out of
@@ -54,7 +64,8 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
      */
     suspend fun refreshIfOlderThan(maxAgeMs: Long, timeoutMs: Long) {
         if (indexReady && System.currentTimeMillis() - builtAt <= maxAgeMs) return
-        withTimeoutOrNull(timeoutMs) { buildIndex() }
+        val build = startBuild()
+        withTimeoutOrNull(timeoutMs) { build.join() }
     }
 
     /** Newest files first; see [ScopedSearchIndex.recent]. Throws when the index is not ready. */
@@ -69,25 +80,58 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
         }
     }
 
+    /** One folder entry from a single provider query (id, name, type, size, date together). */
+    private data class SafRow(val documentId: String, val name: String?, val mimeType: String?, val size: Long, val modifiedAt: Long) {
+        val isDirectory: Boolean get() = mimeType == DocumentsContract.Document.MIME_TYPE_DIR
+    }
+
+    /**
+     * Lists one folder with a single query for all the columns the index needs. The DocumentFile walk this replaces
+     * made about six provider calls per file (9,282 files took many minutes on a vivo V2544); this makes one per folder.
+     */
+    private fun children(parent: SafRow, job: Job?): List<SafRow> {
+        job?.ensureActive() // A stopped node or service ends the walk between folders.
+        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(rootUri, parent.documentId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        )
+        val cursor = context.contentResolver.query(uri, projection, null, null, null)
+            ?: throw java.io.IOException("Folder listing unavailable")
+        return cursor.use {
+            buildList {
+                while (it.moveToNext()) {
+                    val id = it.getString(0) ?: continue
+                    add(SafRow(id, it.getString(1), it.getString(2),
+                        if (it.isNull(3)) 0L else it.getLong(3), if (it.isNull(4)) 0L else it.getLong(4)))
+                }
+            }
+        }
+    }
+
     private suspend fun buildIndexLocked() {
         withContext(Dispatchers.IO) {
+            val started = System.currentTimeMillis()
             try {
-                val root = DocumentFile.fromTreeUri(context, rootUri)
-                if (root == null) {
+                val rootId = DocumentsContract.getTreeDocumentId(rootUri)
+                if (DocumentFile.fromTreeUri(context, rootUri)?.exists() != true) {
                     Log.w("SearchIndex", "Root URI unavailable for indexing")
                     invalidateIndex()
                     return@withContext
                 }
-
-                val entries = ScopedSearchIndex.collect(root, { it.listFiles().toList() }, { it.name }, { it.isDirectory }) { file, path ->
-                    val name = file.name ?: throw java.io.IOException("Unnamed index entry")
-                    IndexEntry(name, path, context.contentResolver.getType(file.uri), file.length(), file.lastModified(), name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT))
+                val job = coroutineContext[Job]
+                val root = SafRow(rootId, "", DocumentsContract.Document.MIME_TYPE_DIR, 0L, 0L)
+                val entries = ScopedSearchIndex.collect(root, { children(it, job) }, { it.name }, { it.isDirectory }) { row, path ->
+                    val name = row.name ?: throw java.io.IOException("Unnamed index entry")
+                    IndexEntry(name, path, row.mimeType, row.size, row.modifiedAt, name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT))
                 }
                 updateIndex(entries)
+                Log.i("SearchIndex", "Index built: ${entries.size} files in ${System.currentTimeMillis() - started} ms")
             } catch (cancelled: CancellationException) { throw cancelled }
               catch (e: Exception) {
                 invalidateIndex() // Failed/unready search is visible, never fabricated as an empty success.
-                Log.w("SearchIndex", "Index unavailable (${e::class.simpleName})")
+                Log.w("SearchIndex", "Index unavailable (${e::class.simpleName}) after ${System.currentTimeMillis() - started} ms")
             }
         }
     }
@@ -100,7 +144,7 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
             index.addAll(entries)
             indexReady = true
             builtAt = System.currentTimeMillis()
-            Log.d("SearchIndex", "Index updated: ${index.size} entries")
+
         } finally {
             lock.unlock()
         }
@@ -124,18 +168,20 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
     fun startPeriodicRebuild(scope: CoroutineScope) {
         rebuildJob?.cancel()
         rebuildJob = scope.launch(Dispatchers.IO) {
+            // The first build is started by the caller; this loop refreshes every five minutes after it.
             while (isActive) {
+                delay(5 * 60 * 1000L)
                 try {
                     buildIndex()
                 } catch (e: Exception) {
                     Log.w("SearchIndex", "periodic rebuild failed", e)
                 }
-                delay(5 * 60 * 1000L)
             }
         }
     }
 
     fun stopPeriodic() {
         rebuildJob?.cancel()
+        synchronized(this) { currentBuild?.cancel() }
     }
 }

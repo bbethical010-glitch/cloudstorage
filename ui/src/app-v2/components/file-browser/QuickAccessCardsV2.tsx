@@ -1,6 +1,7 @@
 import React from 'react';
 import { AppIcon } from '../../components/ui/AppIcon';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
+import { formatSize } from '../../lib/formatSize';
 
 interface QuickAccessCardsV2Props {
   recentFiles: FileNode[];
@@ -36,9 +37,7 @@ export const QuickAccessCardsV2: React.FC<QuickAccessCardsV2Props> = ({
           const isZip = ['ZIP', 'TAR', 'GZ', 'TGZ', '7Z'].includes(ext);
 
           const formattedSize = file.size
-            ? file.size > 1e9
-              ? `${(file.size / 1e9).toFixed(1)} GB`
-              : `${(file.size / (1024 * 1024)).toFixed(1)} MB`
+            ? formatSize(file.size)
             : '--';
 
           return (

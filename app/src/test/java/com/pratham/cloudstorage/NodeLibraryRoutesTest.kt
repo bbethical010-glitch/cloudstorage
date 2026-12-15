@@ -127,4 +127,10 @@ class ScopedSearchIndexRecentTest {
         assertEquals(1, ScopedSearchIndex.recent(entries, 1) { true }.size)
         assertEquals(3, ScopedSearchIndex.recent(entries, 10_000) { true }.size)
     }
+
+    @Test fun skipsHiddenFilesAndFilesInHiddenFolders() {
+        val entries = listOf(e("WhatsApp/.Shared/cache.bin", 50), e(".hidden.txt", 40), e("WhatsApp/Media/.Statuses/s.jpg", 30),
+            e("WhatsApp/Media/photo.jpg", 20), e("notes.txt", 10))
+        assertEquals(listOf("WhatsApp/Media/photo.jpg", "notes.txt"), ScopedSearchIndex.recent(entries, 10) { true }.map { it.path })
+    }
 }
