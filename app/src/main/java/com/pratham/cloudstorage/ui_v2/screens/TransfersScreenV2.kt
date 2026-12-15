@@ -115,16 +115,15 @@ fun TransfersScreenV2(
             if (snapshot.history.isNotEmpty()) GButton("Clear list", { confirmClear = true }, style = GButtonStyle.Tertiary, size = GButtonSize.Small)
         }
 
+        // An if/else, not an early `return@Column`: this Compose compiler mis-tracks an early return from an inline
+        // layout lambda, and the empty list crashed the whole app (and the node with it) on opening this tab.
         if (snapshot.items.isEmpty()) {
             GEmptyState(
                 icon = Lucide.ArrowDownUp,
                 title = "Nothing yet",
                 message = "Files you send to or from your phone show up here while they move."
             )
-            return@Column
-        }
-
-        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        } else LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (snapshot.active.isNotEmpty()) {
                 item { Text("Moving now", style = EnablitTypographyV2.titleSmall, color = c.text, modifier = Modifier.semantics { heading() }) }
                 items(snapshot.active, key = { it.id }) { item ->

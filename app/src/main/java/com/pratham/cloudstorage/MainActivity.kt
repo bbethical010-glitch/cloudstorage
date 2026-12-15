@@ -436,9 +436,7 @@ class MainActivity : ComponentActivity() {
                 launch {
                     UploadNotificationManager.nodeStatus.collect { status ->
                         hostStatusInitializedState.value = true
-                        nativeNodeStatusState.value = status
-                        isNodeStartingState.value = status == NodeStatus.STARTING || status == NodeStatus.STOPPING
-                        isNodeRunningState.value = status == NodeStatus.ACTIVE
+                        showNodeStatus(status)
                         when (status) {
                             NodeStatus.ACTIVE -> {
                                 operationErrorState.value = null
@@ -623,6 +621,27 @@ class MainActivity : ComponentActivity() {
         selectFolderLauncher.launch(intent)
     }
 
+    private var pendingNodeStatusJob: kotlinx.coroutines.Job? = null
+
+    /** The node status flags as the UI shows them (the service's reports and a tap's instant feedback alike). */
+    private fun showNodeStatus(status: NodeStatus) {
+        pendingNodeStatusJob?.cancel()
+        nativeNodeStatusState.value = status
+        val flags = NodeToggleFeedback.flagsFor(status)
+        isNodeStartingState.value = flags.starting
+        isNodeRunningState.value = flags.running
+    }
+
+    /** A tap shows Starting/Stopping at once; the service's next report replaces it (NodeToggleFeedback). */
+    private fun showPendingNodeStatus(pending: NodeStatus) {
+        showNodeStatus(pending)
+        pendingNodeStatusJob = lifecycleScope.launch {
+            kotlinx.coroutines.delay(NodeToggleFeedback.TIMEOUT_MS)
+            NodeToggleFeedback.resyncTo(nativeNodeStatusState.value, pending, UploadNotificationManager.nodeStatus.value)
+                ?.let { showNodeStatus(it) }
+        }
+    }
+
     private fun toggleNode() {
         DebugEventLogger.log("UI_NODE_TOGGLE requested=${if (isNodeRunningState.value) "stop" else "start"}")
         if (isNodeStartingState.value) {
@@ -644,6 +663,7 @@ class MainActivity : ComponentActivity() {
 
         if (isNodeRunningState.value) {
             pendingHostOperation = AndroidOperationV2.HOST_STOP
+            showPendingNodeStatus(NodeToggleFeedback.pendingFor(isRunning = true))
             val stopIntent = Intent(this, ServerService::class.java).apply {
                 action = ServerService.ACTION_STOP_SERVER
             }
@@ -674,6 +694,7 @@ class MainActivity : ComponentActivity() {
                 return
             }
             pendingHostOperation = AndroidOperationV2.HOST_START
+            showPendingNodeStatus(NodeToggleFeedback.pendingFor(isRunning = false))
             val startIntent = Intent(this, ServerService::class.java).apply {
                 action = ServerService.ACTION_START_SERVER
                 putExtra(ServerService.EXTRA_URI, uri.toString())
@@ -685,6 +706,7 @@ class MainActivity : ComponentActivity() {
                 ContextCompat.startForegroundService(this, startIntent)
             } catch (error: Exception) {
                 DebugEventLogger.failure("UI_START_FOREGROUND_SERVICE", error)
+                showNodeStatus(UploadNotificationManager.nodeStatus.value)
                 reportOperationFailure(AndroidOperationV2.HOST_START, "Could not start the local host. Check logs and retry.")
                 Toast.makeText(this, "Could not start node. Open Settings → View logs for diagnostics.", Toast.LENGTH_LONG).show()
                 return

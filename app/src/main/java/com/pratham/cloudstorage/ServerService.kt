@@ -2925,7 +2925,21 @@ class ServerService : Service() {
         relayTunnelParams = null
         tunnelStatusFlow.value = TunnelStatus.Offline
         relayPingMsFlow.value = null
-        stoppedServer?.stop(1000, 2000)
+        // The engine's graceful stop waits up to 1 s for requests and 2 s in all. It used to run here, on the main
+        // thread, freezing the app (no "Stopping" on Home, a slow button). It now runs on its own thread; the node
+        // still reports STOPPED only after the engine has stopped, and the activity blocks a new start until then.
+        if (stoppedServer == null) {
+            finishStop(failed)
+        } else {
+            Thread({
+                runCatching { stoppedServer.stop(1000, 2000) }
+                    .onFailure { DebugEventLogger.failure("SERVER_ENGINE_STOP", it) }
+                android.os.Handler(android.os.Looper.getMainLooper()).post { finishStop(failed) }
+            }, "enablit-engine-stop").start()
+        }
+    }
+
+    private fun finishStop(failed: Boolean) {
         if (!failed) UploadNotificationManager.updateNodeStatus(NodeStatus.STOPPED)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
