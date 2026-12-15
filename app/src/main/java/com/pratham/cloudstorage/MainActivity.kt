@@ -197,7 +197,7 @@ class MainActivity : ComponentActivity() {
         val target = JoinLinkContract.parseQr(contents, appLinkHost())
         if (target == null) {
             reportOperationFailure(AndroidOperationV2.QR_SCAN, "This QR code is invalid or unsupported.")
-            Toast.makeText(this, "Unsupported or invalid node QR code", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "That isn't an Enablit phone code. Scan the code from the other phone's Enablit.", Toast.LENGTH_LONG).show()
         } else {
             showJoinTarget(target)
         }
@@ -347,6 +347,11 @@ class MainActivity : ComponentActivity() {
                     },
                     onShareInvite = { role, hours -> shareInviteForRole(role, hours) },
                     onScanQr = { scanQRCode() },
+                    pendingJoinNodeId = pendingJoinNodeState.value,
+                    onJoinHandled = {
+                        pendingJoinNodeState.value = null
+                        pendingJoinSourceState.value = null
+                    },
                     onUploadFile = {
                         if (VaultPathPolicy.isInVault(filesViewModel.controller.state.value.path)) {
                             filesViewModel.controller.reportFailure(VaultPathPolicy.NATIVE_WRITE_MESSAGE)
@@ -593,7 +598,7 @@ class MainActivity : ComponentActivity() {
         val target = JoinLinkContract.parseUri(raw, appLinkHost())
         if (target == null) {
             reportOperationFailure(AndroidOperationV2.QR_SCAN, "This join link is invalid or unsupported.")
-            Toast.makeText(this, "Invalid node join link", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "That link isn't a working Enablit phone link.", Toast.LENGTH_LONG).show()
         } else {
             showJoinTarget(target)
             // A singleTop activity may receive the same VIEW intent again from
@@ -790,7 +795,7 @@ class MainActivity : ComponentActivity() {
     private fun launchQrScanner() {
         val options = ScanOptions()
         options.setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-        options.setPrompt("Scan to authenticate local device")
+        options.setPrompt("Point the camera at the code on the other phone")
         options.setCameraId(0)
         options.setBeepEnabled(false)
         options.setBarcodeImageEnabled(true)

@@ -52,7 +52,7 @@ const relaySeries = (range) => {
   const bucketMs = range === '7d' ? 6 * H : H; const n = range === '7d' ? 28 : 24;
   return { range, bucketMs, stats: stats(range === '7d' ? 7 : 1), relayBaseUrl: 'https://easy-storage-relay.onrender.com',
     points: Array.from({ length: n * 2 }, (_, i) => ({ at: now - (n * 2 - i) * bucketMs / 2, ok: i !== 17, latencyMs: 120 + Math.round(90 * Math.abs(Math.sin(i / 3))) + (i === 30 ? 900 : 0),
-      coldStart: i === 30, connectedNodes: 8 + (i % 7), connectedBrowsers: 4 + (i % 5), activeStreams: i % 4 })),
+      coldStart: i < 18 || i === 30, connectedNodes: 8 + (i % 7), connectedBrowsers: 4 + (i % 5), activeStreams: i % 4 })),
     buckets: Array.from({ length: n }, (_, i) => ({ at: now - (n - i) * bucketMs, requests: 500 + Math.round(400 * Math.abs(Math.sin(i / 2))), streamedBytes: 1e8 + i * 3e7,
       rejections: i % 6 === 0 ? 3 : 0, timeouts: i % 9 === 0 ? 1 : 0, probes: 12, failures: i === 8 ? 1 : 0 })),
     events: [{ at: now - 15 * H, kind: 'cold_start', detail: 'First probe after idle took 21.4 s' }, { at: now - 9 * H, kind: 'down', detail: 'HTTP 502 from Render for 1 probe' },
