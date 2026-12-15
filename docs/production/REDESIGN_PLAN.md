@@ -247,6 +247,14 @@ behind Cloudflare Access and passkeys).
 - Deploy: after the merge, `npm run deploy:admin` from `backend/` with the owner's Wrangler login (admin Worker only;
   no migrations, secrets or API Worker changes).
 
+**G7b: the admin dashboard moves to Neo-Bauhaus (owner, 2026-12-15, supersedes G7's look):** the dashboard uses the
+Neo-Bauhaus kit of the 13 Dec mockups (`docs/design/redesign/v2/shared.css`): warm paper, charcoal ink, yellow
+highlight (main button, selected tab), flame red for alerts, cobalt for actions and links, mint and amber for
+feedback, 2 px ink outlines, hard offset shadows, Space Grotesk headings over Inter. The app, web console and share
+page stay Graphite Signal. The owner asked for a **dark variant** too (the kit never had one): charcoal canvas,
+paper-coloured ink and outlines, the same primaries, every text pair AA-checked by `scripts/dashboard-review.mjs`.
+Adds `@fontsource/space-grotesk` (OFL) to `backend/`.
+
 **New dependencies (need owner approval before install):**
 - `ui/` (npm): `lucide-react`, `@fontsource/inter`, `@fontsource/ibm-plex-mono`.
 - Dev only: `lucide-static`, the SVG source for Android vector drawables.

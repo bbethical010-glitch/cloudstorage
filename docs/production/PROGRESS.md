@@ -4,6 +4,13 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-15 — G7b: the admin dashboard moves to Neo-Bauhaus (owner: "the same bauhaus design kit"; app, console and share page stay Graphite Signal), branch `redesign/dashboard-bauhaus`.**
+  - G7 (Graphite) was merged as #24 and deployed as admin Worker version `19e556f5` (rollback point `ee729609`); G7b replaces its look.
+  - Kit from the 13 Dec mockups (`docs/design/redesign/v2/shared.css`): paper `#F5F0E8`, ink `#1A1A1A`, yellow highlight (main button, selected tab, switch on), flame red alerts, cobalt links and focus, mint and amber feedback, 2 px ink frames with hard offset shadows, pill buttons that sink when pressed (still under reduced motion), Space Grotesk headings (`@fontsource/space-grotesk` 5.3.1). New mark: yellow circle, cobalt square, red triangle.
+  - **Dark variant** (owner request; the kit had none): charcoal canvas, paper-coloured ink and frames, the same primaries with lighter text tones. The saved theme now applies at start-up, so sign-in follows it.
+  - The dashboard no longer takes the Graphite token file or the weather favicon (generator outputs removed).
+  - **Evidence:** `npm run check:dashboard` (11 pages x 2 themes, WCAG AA text contrast) passes on the first run; `backend` `npm run check` (typecheck, 77 Worker tests, build) and `tokens:check` pass.
+  - **Test APK:** `Enablit-1.18-graphite-test.apk` (repo root, git-ignored; SHA-256 starts `f582bb44`) built from `main` with the G0–G6 app; same debug key as the 11 Dec `Enablit-1.18-push-test.apk`, so it installs over it.
 - **2026-12-15 — Redesign G7: Graphite Signal for the admin dashboard (`backend/dashboard`), branch `redesign/dashboard`.**
   - Owner decisions: look only (operator terms stay), signal red for actions and selection with info blue and mustard in charts, Inter and IBM Plex Mono added to `backend/`, and the agent deploys the admin Worker after the merge.
   - The dashboard's variables now map onto the shared tokens: `design-tokens.mjs` also writes `backend/dashboard/src/graphite-tokens.css` (checked in `tokens:check`), and the weather favicon comes from `launcher-icons.mjs`. Radii on the token scale, shadows only on the tooltip and dialog, focus ring in the focus token, selected navigation as in the console, links and the info tone in information blue so red only means a problem or the main action, no text below 12 px.

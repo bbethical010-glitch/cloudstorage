@@ -1,51 +1,140 @@
-/* Enablit control console, in the Graphite Signal kit (G7).
-   Status colours are always paired with an icon and a label. */
+/* Enablit control console, in the Neo-Bauhaus kit of the 13 Dec mockups (docs/design/redesign/v2/shared.css), G7b:
+   warm paper, charcoal ink, 2 px ink outlines and hard offset shadows, Space Grotesk headings over Inter.
+   Three primaries in fixed roles: yellow highlights (main button, selected tab), red alerts, cobalt acts (links,
+   focus). The dark variant (owner request; the kit had none) keeps the primaries on a charcoal canvas with
+   paper-coloured ink. Status colours are always paired with an icon and a label. Contrast is checked by
+   scripts/dashboard-review.mjs in both themes. */
 
-@import './graphite-fonts.css';
-@import './graphite-tokens.css';
+@import './fonts.css';
 
-/* The dashboard's names, mapped onto the Graphite Signal tokens (G7). graphite-tokens.css switches light and dark
-   (data-theme="light" | "dark", or the system setting when no data-theme is set), so there is one block here.
-   Signal red marks actions, selection and focus; charts use info blue and mustard so red keeps meaning "problem". */
 :root {
-  --page: var(--gs-bg);
-  --surface: var(--gs-surface);
-  --surface-2: var(--gs-surface-2);
-  --surface-hover: var(--gs-surface-2);
-  --border: var(--gs-border);
-  --border-strong: var(--gs-control-border);
-  --text: var(--gs-text);
-  --text-2: var(--gs-text-2);
-  --text-3: var(--gs-text-3);
-  --accent: var(--gs-primary);
-  --accent-hover: var(--gs-primary-hover);
-  --accent-ink: var(--gs-primary-text);
-  --accent-wash: var(--gs-primary-subtle);
-  /* Links and the info tone use the information blue, so red only ever means a problem or the main action. */
-  --link: var(--gs-info);
-  --info: var(--gs-info);
-  --info-wash: var(--gs-info-bg);
-  --on-accent: var(--gs-on-primary);
-  --focus: var(--gs-focus);
-  --grid: var(--gs-divider);
-  --axis: var(--gs-border-strong);
-  --series-1: var(--gs-info);
-  --series-2: var(--gs-secondary);
-  --good: var(--gs-success);
-  --good-ink: var(--gs-success);
-  --good-wash: var(--gs-success-bg);
-  --warn: var(--gs-secondary);
-  --warn-ink: var(--gs-warning);
-  --warn-wash: var(--gs-warning-bg);
-  --crit: var(--gs-error-fill);
-  --crit-ink: var(--gs-error);
-  --crit-wash: var(--gs-error-bg);
-  --neutral: var(--gs-neutral);
-  /* Shadows only on floating layers (tooltip, dialog). */
-  --shadow: 0 8px 24px var(--gs-scrim-shadow), 0 1px 3px var(--gs-scrim-shadow);
-  --radius: var(--gs-radius-card);
+  color-scheme: light;
+  --page: #f5f0e8;
+  --surface: #ffffff;
+  --surface-2: #f2ede5;
+  --surface-hover: #faf7f2;
+  --border: #d0cbc3;
+  --border-strong: #1a1a1a;
+  --ink-line: #1a1a1a;
+  --shadow-ink: #1a1a1a;
+  --text: #1a1a1a;
+  --text-2: #4a4a4a;
+  --text-3: #6b6b6b;
+  --accent: #ffcc00;
+  --accent-hover: #e6b800;
+  --on-accent: #1a1a1a;
+  --accent-wash: #fff1b8;
+  --accent-ink: #1a1a1a;
+  --link: #0040c0;
+  --info: #0040c0;
+  --info-wash: #d6e3ff;
+  --focus: #0055ff;
+  --overlay: rgba(26, 26, 26, 0.45);
+  --grid: #e8e3da;
+  --axis: #b5afa6;
+  --series-1: #0055ff;
+  --series-2: #e6b800;
+  --good: #10b981;
+  --good-ink: #04704c;
+  --good-wash: #d1f5e6;
+  --warn: #f2a541;
+  --warn-ink: #8a4b00;
+  --warn-wash: #fdebd0;
+  --crit: #e63b2e;
+  --crit-ink: #a3160c;
+  --crit-wash: #ffdad6;
+  --neutral: #7a7a7a;
+  --frame: 2px solid var(--ink-line);
+  --hard: 3px 3px 0 var(--shadow-ink);
+  --hard-sm: 2px 2px 0 var(--shadow-ink);
+  --shadow: 4px 4px 0 var(--shadow-ink);
+  --radius-xs: 8px;
+  --radius-sm: 10px;
+  --radius: 14px;
+  --pill: 999px;
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --head: 'Space Grotesk', 'Inter', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme='light'])) {
+    color-scheme: dark;
+    --page: #151412;
+    --surface: #211f1b;
+    --surface-2: #2b2823;
+    --surface-hover: #302c26;
+    --border: #45403a;
+    --border-strong: #e8e1d4;
+    --ink-line: #e8e1d4;
+    --shadow-ink: #000000;
+    --text: #f5f0e8;
+    --text-2: #cfc7ba;
+    --text-3: #a9a193;
+    --accent: #ffcc00;
+    --accent-hover: #ffd633;
+    --on-accent: #1a1a1a;
+    --accent-wash: #3d3311;
+    --accent-ink: #1a1a1a;
+    --link: #8db0ff;
+    --info: #8db0ff;
+    --info-wash: #1b2a4a;
+    --focus: #6e9bff;
+    --overlay: rgba(0, 0, 0, 0.6);
+    --grid: #34302a;
+    --axis: #6a645b;
+    --series-1: #5c8dff;
+    --series-2: #ffcc00;
+    --good: #2fd39b;
+    --good-ink: #5fe0b0;
+    --good-wash: #12382b;
+    --warn: #f2a541;
+    --warn-ink: #f6c27a;
+    --warn-wash: #3b2c14;
+    --crit: #ff6b5e;
+    --crit-ink: #ff8f85;
+    --crit-wash: #45201c;
+    --neutral: #9c958a;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #151412;
+  --surface: #211f1b;
+  --surface-2: #2b2823;
+  --surface-hover: #302c26;
+  --border: #45403a;
+  --border-strong: #e8e1d4;
+  --ink-line: #e8e1d4;
+  --shadow-ink: #000000;
+  --text: #f5f0e8;
+  --text-2: #cfc7ba;
+  --text-3: #a9a193;
+  --accent: #ffcc00;
+  --accent-hover: #ffd633;
+  --on-accent: #1a1a1a;
+  --accent-wash: #3d3311;
+  --accent-ink: #1a1a1a;
+  --link: #8db0ff;
+  --info: #8db0ff;
+  --info-wash: #1b2a4a;
+  --focus: #6e9bff;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --grid: #34302a;
+  --axis: #6a645b;
+  --series-1: #5c8dff;
+  --series-2: #ffcc00;
+  --good: #2fd39b;
+  --good-ink: #5fe0b0;
+  --good-wash: #12382b;
+  --warn: #f2a541;
+  --warn-ink: #f6c27a;
+  --warn-wash: #3b2c14;
+  --crit: #ff6b5e;
+  --crit-ink: #ff8f85;
+  --crit-wash: #45201c;
+  --neutral: #9c958a;
 }
 
 *,
@@ -74,20 +163,21 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
-  border-radius: var(--gs-radius-button);
+  border-radius: var(--radius-xs);
 }
 
 h1,
 h2,
 h3 {
   margin: 0;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-family: var(--head);
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 h1 {
-  font-size: 20px;
+  font-size: 24px;
 }
 h2 {
   font-size: 14px;
@@ -135,7 +225,7 @@ p {
   flex-direction: column;
   gap: 18px;
   padding: 18px 12px;
-  border-right: 1px solid var(--border);
+  border-right: var(--frame);
   background: var(--surface);
 }
 .brand {
@@ -150,6 +240,7 @@ p {
   flex: none;
 }
 .brand-name {
+  font-family: var(--head);
   font-weight: 600;
   font-size: 13px;
   line-height: 1.2;
@@ -174,7 +265,8 @@ p {
   align-items: center;
   gap: 10px;
   padding: 7px 8px;
-  border-radius: var(--gs-radius-card);
+  border: 2px solid transparent;
+  border-radius: var(--pill);
   color: var(--text-2);
   font-weight: 500;
 }
@@ -183,23 +275,26 @@ p {
   color: var(--text);
   text-decoration: none;
 }
-/* Same as the web console's selected tab: the enforced "Active nav text" pair (primary-text on primary-subtle). */
+/* Selected tab: the kit's yellow pill with an ink outline (the mockups' bottom-bar style). */
 .nav a[aria-current='page'] {
-  background: var(--accent-wash);
-  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--ink-line);
+  color: var(--on-accent);
+  font-weight: 600;
 }
 .nav a svg {
   flex: none;
   color: var(--text-3);
 }
 .nav a[aria-current='page'] svg {
-  color: var(--accent-ink);
+  color: var(--on-accent);
 }
 .nav-count {
   margin-left: auto;
   min-width: 20px;
   padding: 0 6px;
-  border-radius: var(--gs-radius-dialog);
+  border: 1.5px solid var(--crit-ink);
+  border-radius: var(--pill);
   background: var(--crit-wash);
   color: var(--crit-ink);
   font-size: 12px;
@@ -256,18 +351,21 @@ p {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  padding: 2px 10px;
+  border: 2px solid var(--ink-line);
+  border-radius: var(--pill);
+  background: var(--surface);
   font-size: 12px;
-  color: var(--text-2);
+  font-weight: 600;
+  color: var(--text);
 }
 
 /* ── Panels ─────────────────────────────────────────────────────────────── */
 .panel {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: var(--frame);
   border-radius: var(--radius);
+  box-shadow: var(--hard);
 }
 .panel-head {
   display: flex;
@@ -275,7 +373,7 @@ p {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--frame);
 }
 .panel-head p {
   font-size: 12px;
@@ -303,14 +401,15 @@ p {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: var(--frame);
   border-radius: var(--radius);
+  box-shadow: var(--hard);
   overflow: hidden;
 }
 .stat {
   padding: 14px 16px;
-  border-right: 1px solid var(--border);
-  margin-right: -1px;
+  border-right: var(--frame);
+  margin-right: -2px;
   min-width: 0;
 }
 .stat-label {
@@ -318,6 +417,7 @@ p {
   color: var(--text-2);
 }
 .stat-value {
+  font-family: var(--head);
   margin-top: 6px;
   font-size: 22px;
   font-weight: 600;
@@ -341,8 +441,9 @@ p {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: var(--frame);
   border-radius: var(--radius);
+  box-shadow: var(--hard);
 }
 .hop {
   position: relative;
@@ -350,7 +451,7 @@ p {
   min-width: 0;
 }
 .hop + .hop {
-  border-left: 1px solid var(--border);
+  border-left: var(--frame);
 }
 .hop + .hop::before {
   content: '';
@@ -359,8 +460,8 @@ p {
   top: 22px;
   width: 10px;
   height: 10px;
-  border-top: 1px solid var(--border-strong);
-  border-right: 1px solid var(--border-strong);
+  border-top: var(--frame);
+  border-right: var(--frame);
   background: var(--surface);
   transform: rotate(45deg);
 }
@@ -373,6 +474,7 @@ p {
   font-weight: 500;
 }
 .hop-value {
+  font-family: var(--head);
   margin-top: 8px;
   font-size: 15px;
   font-weight: 600;
@@ -416,8 +518,9 @@ p {
 .tag {
   display: inline-flex;
   align-items: center;
-  padding: 1px 7px;
-  border-radius: var(--gs-radius-button);
+  padding: 1px 8px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--pill);
   background: var(--surface-2);
   color: var(--text-2);
   font-size: 12px;
@@ -502,32 +605,40 @@ td .sub {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--gs-radius-card);
+  height: 34px;
+  padding: 0 14px;
+  border: var(--frame);
+  border-radius: var(--pill);
   background: var(--surface);
   color: var(--text);
+  box-shadow: var(--hard-sm);
   font: inherit;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  transition: transform 90ms ease, box-shadow 90ms ease, background-color 120ms ease;
 }
 .btn:hover:not(:disabled) {
   background: var(--surface-hover);
+  transform: translate(-1px, -1px);
+  box-shadow: var(--hard);
+}
+/* Pressed: the button sinks into its shadow. */
+.btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
 }
 .btn:disabled {
   opacity: 0.5;
+  box-shadow: none;
   cursor: not-allowed;
 }
 .btn.primary {
   background: var(--accent);
-  border-color: var(--accent);
   color: var(--on-accent);
 }
 .btn.primary:hover:not(:disabled) {
   background: var(--accent-hover);
-  border-color: var(--accent-hover);
 }
 .btn.danger {
   color: var(--crit-ink);
@@ -535,14 +646,20 @@ td .sub {
 .btn.ghost {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
   color: var(--text-2);
+}
+.btn.ghost:hover:not(:disabled),
+.btn.ghost:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
 }
 .btn.ghost:hover:not(:disabled) {
   color: var(--text);
 }
 .btn.small {
-  height: 26px;
-  padding: 0 9px;
+  height: 28px;
+  padding: 0 11px;
   font-size: 12px;
 }
 .btn.block {
@@ -552,16 +669,17 @@ td .sub {
 
 .segmented {
   display: inline-flex;
+  gap: 2px;
   padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: var(--gs-radius-card);
-  background: var(--surface-2);
+  border: var(--frame);
+  border-radius: var(--pill);
+  background: var(--surface);
 }
 .segmented button {
   height: 26px;
   padding: 0 10px;
   border: 0;
-  border-radius: var(--gs-radius-button);
+  border-radius: var(--pill);
   background: transparent;
   color: var(--text-2);
   font: inherit;
@@ -570,9 +688,9 @@ td .sub {
   cursor: pointer;
 }
 .segmented button[aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  background: var(--text);
+  color: var(--surface);
+  font-weight: 600;
 }
 
 .field {
@@ -597,10 +715,10 @@ input[type='search'],
 select,
 textarea {
   width: 100%;
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--gs-radius-input);
+  height: 36px;
+  padding: 0 12px;
+  border: var(--frame);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -618,19 +736,19 @@ textarea {
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 3px solid var(--focus);
   outline-offset: 0;
   border-color: transparent;
 }
 
 .switch {
   position: relative;
-  width: 36px;
-  height: 20px;
+  width: 40px;
+  height: 22px;
   flex: none;
-  border: 0;
-  border-radius: 999px;
-  background: var(--border-strong);
+  border: var(--frame);
+  border-radius: var(--pill);
+  background: var(--surface-2);
   cursor: pointer;
   padding: 0;
 }
@@ -639,18 +757,19 @@ textarea:focus-visible {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: var(--gs-surface);
-  box-shadow: 0 0 0 1px var(--gs-border-strong);
+  background: var(--text);
   transition: transform 140ms ease;
 }
+/* On: the kit's yellow highlight with an ink knob. */
 .switch[aria-checked='true'] {
-  background: var(--good);
+  background: var(--accent);
 }
 .switch[aria-checked='true']::after {
-  transform: translateX(16px);
+  background: var(--on-accent);
+  transform: translateX(18px);
 }
 
 .notice {
@@ -658,7 +777,8 @@ textarea:focus-visible {
   gap: 10px;
   align-items: flex-start;
   padding: 10px 12px;
-  border-radius: var(--gs-radius-card);
+  border: 2px solid var(--ink-line);
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--text-2);
   font-size: 13px;
@@ -694,7 +814,7 @@ textarea:focus-visible {
 }
 
 .skeleton {
-  border-radius: var(--gs-radius-button);
+  border-radius: var(--radius-xs);
   background: linear-gradient(90deg, var(--surface-2), var(--surface-hover), var(--surface-2));
   background-size: 200% 100%;
   animation: shimmer 1.4s ease infinite;
@@ -799,10 +919,10 @@ textarea:focus-visible {
   pointer-events: none;
   min-width: 140px;
   padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--gs-radius-card);
+  border: var(--frame);
+  border-radius: var(--radius-sm);
   background: var(--surface);
-  box-shadow: var(--shadow);
+  box-shadow: var(--hard);
   font-size: 12px;
 }
 .tooltip .t-time {
@@ -916,14 +1036,14 @@ textarea:focus-visible {
 dialog {
   width: min(420px, calc(100vw - 32px));
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--gs-radius-dialog);
+  border: var(--frame);
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow);
 }
 dialog::backdrop {
-  background: var(--gs-overlay);
+  background: var(--overlay);
 }
 .dialog-body {
   display: flex;
@@ -951,8 +1071,9 @@ dialog::backdrop {
   gap: 18px;
   padding: 28px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--gs-radius-dialog);
+  border: var(--frame);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 .auth-foot {
   display: flex;
@@ -1107,7 +1228,7 @@ dialog::backdrop {
   margin-top: 6px;
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: var(--gs-radius-card);
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
 .checklist {
@@ -1120,7 +1241,7 @@ dialog::backdrop {
   max-height: 220px;
   overflow-y: auto;
   border: 1px solid var(--border);
-  border-radius: var(--gs-radius-card);
+  border-radius: var(--radius-sm);
 }
 .check-row {
   display: grid;
@@ -1203,7 +1324,7 @@ dialog::backdrop {
   width: 100%;
   padding: 12px 14px;
   border: 0;
-  border-radius: var(--gs-radius-dialog);
+  border-radius: var(--radius);
   background: rgba(255, 255, 255, 0.1);
   color: inherit;
   font: inherit;
@@ -1261,4 +1382,16 @@ dialog::backdrop {
 
 .field > .segmented {
   align-self: flex-start;
+}
+
+/* Reduced motion: buttons keep their colours but do not lift or sink, and the switch knob jumps. */
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .switch::after {
+    transition: none;
+  }
+  .btn:hover:not(:disabled),
+  .btn:active:not(:disabled) {
+    transform: none;
+  }
 }
