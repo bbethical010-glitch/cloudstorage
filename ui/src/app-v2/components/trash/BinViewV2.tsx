@@ -108,7 +108,7 @@ export const BinViewV2: React.FC<BinViewV2Props> = ({ state, busyIds, emptying, 
       <ConfirmDialog
         open={eraseTarget !== null}
         title="Erase for good?"
-        description={eraseTarget ? `${eraseTarget.name} will be erased from your phone. This can’t be undone.` : ''}
+        description={eraseTarget ? `${eraseTarget.name} will be erased from your drive. This can’t be undone.` : ''}
         confirmLabel="Erase"
         destructive
         busy={eraseTarget !== null && busyIds.has(eraseTarget.id)}
@@ -118,7 +118,7 @@ export const BinViewV2: React.FC<BinViewV2Props> = ({ state, busyIds, emptying, 
       <ConfirmDialog
         open={confirmEmpty}
         title="Empty the Bin?"
-        description={ready ? `${state.items.length} ${state.items.length === 1 ? 'item' : 'items'} will be erased from your phone. This can’t be undone.` : ''}
+        description={ready ? `${state.items.length} ${state.items.length === 1 ? 'item' : 'items'} will be erased from your drive. This can’t be undone.` : ''}
         confirmLabel="Empty Bin"
         destructive
         busy={emptying}

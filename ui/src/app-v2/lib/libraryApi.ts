@@ -63,7 +63,7 @@ async function setFavorite(request: Request, path: string, favorite: boolean): P
     const body = await response.json().catch(() => null) as { error?: string } | null;
     throw new LibraryError(body?.error === 'UNKNOWN_API_ROUTE' || !favorite
       ? 'Update the Enablit app on your phone to use favorites.'
-      : 'That item isn’t on your phone any more.', 404);
+      : 'That item isn’t on your drive any more.', 404);
   }
   if (response.status === 409) throw new LibraryError('You have the most favorites allowed (500). Remove some first.', 409);
   if (response.status === 403) throw new LibraryError('You can’t star items in that folder.', 403);

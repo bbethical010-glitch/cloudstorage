@@ -41,7 +41,7 @@ test('erasing one item and emptying the Bin each ask first, in the page', async 
 
   await list.getByRole('button', { name: 'Erase a.txt' }).click();
   const erase = page.getByRole('dialog', { name: 'Erase for good?' });
-  await expect(erase).toContainText('a.txt will be erased from your phone. This can’t be undone.');
+  await expect(erase).toContainText('a.txt will be erased from your drive. This can’t be undone.');
   await erase.getByRole('button', { name: 'Cancel' }).click();
   await expect(list.getByRole('listitem')).toHaveCount(3);
   await list.getByRole('button', { name: 'Erase a.txt' }).click();

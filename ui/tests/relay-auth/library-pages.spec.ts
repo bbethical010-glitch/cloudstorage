@@ -59,8 +59,8 @@ test('A starred item that is gone shows as missing and cannot be opened', async 
   await page.goto(UI_REPAIR_CONSOLE);
   await nav(page).getByRole('button', { name: 'Favorites', exact: true }).click();
   const row = page.getByRole('list', { name: 'Favorites' }).getByRole('listitem');
-  await expect(row).toContainText('Not on your phone any more');
-  await expect(row.getByRole('button', { name: 'gone.txt (not on your phone any more)' })).toBeDisabled();
+  await expect(row).toContainText('Not on your drive any more');
+  await expect(row.getByRole('button', { name: 'gone.txt (not on your drive any more)' })).toBeDisabled();
 });
 
 test('An older phone app without favorites says to update it', async ({ page }) => {
