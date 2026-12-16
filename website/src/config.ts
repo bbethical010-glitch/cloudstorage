@@ -8,9 +8,8 @@ import { link } from './lib/paths';
 export const SITE = {
   name: 'Enablit',
   tagline: 'Put your SSD, hard drive, pen drive or SD card online, with a phone you already have.',
-  /** TODO(owner): the public origin once hosted (a project site URL, then the domain). Not the github.io user
-   *  site: that repository is another project (Meme Capsule, memecapsule.wtf). */
-  origin: '',
+  /** Where the site is published: Cloudflare Pages until Enablit has its own domain. */
+  origin: 'https://enablit.pages.dev',
   /** Shown in page footers and legal pages. */
   year: 2026,
 };

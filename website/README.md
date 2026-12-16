@@ -37,21 +37,25 @@ Play Console and the app may already point at these, so they keep the same paths
 `/privacy/`, `/terms/` (Terms of Service), `/deletion/`, `/support/`, `/join` (App Links fallback) and
 `/.well-known/assetlinks.json`. New: `/conditions/` (Terms & Conditions) and `404.html`.
 
-## Publishing on GitHub Pages
+## Publishing
 
-The site is published from its own public repository, **bbethical010-glitch/enablit-website**, which holds only this
-folder (the app repository is private, and the `bbethical010-glitch.github.io` user site is another project).
+The site is live at **https://enablit.pages.dev** on Cloudflare Pages (project `enablit`), built at the root (`/`).
+Its source is the public repository **bbethical010-glitch/enablit-website**, which holds only this folder.
 
-- `.github/workflows/pages.yml` there builds on every push to `main` with `SITE_BASE=/enablit-website/` and deploys
-  through GitHub Actions (Settings, Pages, Source: GitHub Actions).
-- Because the account's user site has a custom domain (memecapsule.wtf), GitHub serves this project site at
-  `https://memecapsule.wtf/enablit-website/` until Enablit has a domain of its own.
-- To update it from the app repository:
+- **From this machine:** `npm run build`, then
+  `npx wrangler pages deploy dist --project-name=enablit --branch=main` (wrangler is logged in through `backend/`).
+- **Automatically:** `.github/workflows/cloudflare.yml` in that repository builds and checks every push, and deploys
+  once the repository has the secrets `CLOUDFLARE_API_TOKEN` (Cloudflare Pages: Edit) and `CLOUDFLARE_ACCOUNT_ID`.
+- **Updating that repository from here:**
   `git subtree split --prefix=website feature/website -b website-export` then
   `git push https://github.com/bbethical010-glitch/enablit-website.git website-export:main`.
-- When Enablit's domain is bought: add it under that repository's Settings, Pages, Custom domain; change the
-  workflow's `SITE_BASE` to `/`; set `SITE.origin` in `src/config.ts`; and point the app's `APP_LINK_HOST` at it.
-  Android App Links (`/join`, `/.well-known/assetlinks.json`) only verify at a domain's root, so they start working then.
+- **When Enablit's domain is bought:** add it to the Pages project (Custom domains), set `SITE.origin` in
+  `src/config.ts`, and point the app's `APP_LINK_HOST` at it.
+- **Android App Links:** `/join` and `/.well-known/assetlinks.json` are served at the root, so they can work as soon as
+  `APP_LINK_HOST` points at this host and the release signing fingerprint is in `assetlinks.json`.
+
+GitHub Pages is not used: the account's user site has a custom domain (memecapsule.wtf, another project), so GitHub
+would serve this site under it. A sub-path build is still possible with `SITE_BASE=/path/ npm run build`.
 
 ## Keeping copies in sync
 
