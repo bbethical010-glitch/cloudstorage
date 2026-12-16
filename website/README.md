@@ -39,26 +39,19 @@ Play Console and the app may already point at these, so they keep the same paths
 
 ## Publishing on GitHub Pages
 
-**Don't use the `bbethical010-glitch.github.io` repository.** That user site is a different project (Meme Capsule,
-served at memecapsule.wtf); publishing there would replace it.
+The site is published from its own public repository, **bbethical010-glitch/enablit-website**, which holds only this
+folder (the app repository is private, and the `bbethical010-glitch.github.io` user site is another project).
 
-Use a separate **public** repository for this site (this repository is private), for example `enablit-site`:
-
-1. Build for the sub-path GitHub serves a project site at:
-   `SITE_BASE=/enablit-site/ npm run build` (the name between the slashes must match the repository name).
-   Because the account's user site has a custom domain, the project site appears at
-   `https://memecapsule.wtf/enablit-site/` until Enablit has a domain of its own.
-2. Copy everything in `dist/` (including the hidden `.nojekyll` and `.well-known/`) to the root of that repository,
-   commit and push, then in its Settings, Pages, choose "Deploy from a branch", `main`, `/ (root)`.
-3. When Enablit's domain is bought: add it as the custom domain in that repository's Pages settings (a `CNAME` file
-   in `public/` keeps it across deploys), rebuild with the default base (`npm run build`), set `SITE.origin` in
-   `src/config.ts`, and set the app's `APP_LINK_HOST` to the domain.
-
-Android App Links (`/join`, `/.well-known/assetlinks.json`) only verify at the root of a host, so they start working
-at step 3. Until then the app's link host stays as configured (`APP_LINK_HOST`, default `invite.easystoragecloud.app`).
-
-The `website` workflow builds and checks the site on every change and keeps `dist/` as a downloadable artifact; it
-does not publish.
+- `.github/workflows/pages.yml` there builds on every push to `main` with `SITE_BASE=/enablit-website/` and deploys
+  through GitHub Actions (Settings, Pages, Source: GitHub Actions).
+- Because the account's user site has a custom domain (memecapsule.wtf), GitHub serves this project site at
+  `https://memecapsule.wtf/enablit-website/` until Enablit has a domain of its own.
+- To update it from the app repository:
+  `git subtree split --prefix=website feature/website -b website-export` then
+  `git push https://github.com/bbethical010-glitch/enablit-website.git website-export:main`.
+- When Enablit's domain is bought: add it under that repository's Settings, Pages, Custom domain; change the
+  workflow's `SITE_BASE` to `/`; set `SITE.origin` in `src/config.ts`; and point the app's `APP_LINK_HOST` at it.
+  Android App Links (`/join`, `/.well-known/assetlinks.json`) only verify at a domain's root, so they start working then.
 
 ## Keeping copies in sync
 
