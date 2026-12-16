@@ -4,6 +4,7 @@
  * - Paper, ink and muted colours are props (the brand tokens fill them, light and dark), not constants.
  * - `topInset` keeps the wordmark clear of the site's own floating navigation bar.
  * - The Next.js "use client" directive is dropped (this is a Vite build; it is a client component anyway).
+ * - Its <style> is injected raw, so the prerendered page keeps the CSS intact and hydrates cleanly.
  * Everything else (the paint, the count, the stencil, the drips, click-to-throw) is as written.
  */
 import * as React from "react"
@@ -835,7 +836,8 @@ export default function SplashStencilHero({
       data-audit-noscroll=""
       style={{ height, background: paper, color: ink, ["--ssh-g" as string]: "24px" } as React.CSSProperties}
     >
-      <style>{SS_CSS}</style>
+      {/* Raw, not as a text child: prerendered text is escaped ("Segoe UI" became &quot;), which broke the CSS and hydration. */}
+      <style dangerouslySetInnerHTML={{ __html: SS_CSS }} />
       <canvas ref={canvasRef} className="ssh-canvas" aria-hidden="true" />
       <h1 ref={wordRef} className="ssh-word">{word}</h1>
       <div ref={barRef} className="ssh-sr" role="progressbar" aria-label="Loading" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0} />
