@@ -16,7 +16,8 @@ const input = Object.fromEntries(PAGES.map((page) => [
 ]));
 
 export default defineConfig({
-  base: '/',
+  // '/' for a domain's root; a GitHub Pages project site sets SITE_BASE=/repo-name/ (see README).
+  base: process.env.SITE_BASE || '/',
   plugins: [react(), tailwindcss()],
   build: { rollupOptions: { input } },
 });

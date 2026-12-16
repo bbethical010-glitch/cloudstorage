@@ -2,6 +2,7 @@ import { Check, Copy, Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CONTACT, SERVICES } from '../config';
 import { LegalLayout, Mail } from './LegalLayout';
+import { link } from '../lib/paths';
 
 export function DeletionPage() {
   return (
@@ -103,7 +104,7 @@ export function JoinPage() {
             {copied === 'yes' ? <><Check aria-hidden className="size-4" />Code copied</> : <><Copy aria-hidden className="size-4" />{copied === 'failed' ? 'Copy it by hand' : 'Copy code'}</>}
           </button>
         </div>
-        <p className="mt-6 text-[13px] text-gs-text-2">Don't have the app? <a className="underline underline-offset-4" href="/#download">Get Enablit</a>. Questions: {CONTACT.email}.</p>
+        <p className="mt-6 text-[13px] text-gs-text-2">Don't have the app? <a className="underline underline-offset-4" href={link("/#download")}>Get Enablit</a>. Questions: {CONTACT.email}.</p>
       </div>
     </div>
   );
@@ -116,7 +117,7 @@ export function NotFoundPage() {
         <p className="font-mono text-[13px] text-gs-text-2">404</p>
         <h1 className="mt-3 text-[40px] leading-none font-bold tracking-[-0.04em]">This page is resting.</h1>
         <p className="mt-3 text-gs-text-2">It doesn't exist, or it moved.</p>
-        <a href="/" className="mt-8 inline-flex h-12 items-center rounded-lg bg-gs-text px-6 font-semibold text-gs-bg">Back to Enablit</a>
+        <a href={link("/")} className="mt-8 inline-flex h-12 items-center rounded-lg bg-gs-text px-6 font-semibold text-gs-bg">Back to Enablit</a>
       </div>
     </div>
   );

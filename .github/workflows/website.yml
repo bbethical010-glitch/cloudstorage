@@ -2,7 +2,7 @@ name: website
 
 # Builds the public website (website/) on every change to it: typecheck, multi-page build, prerender, and the
 # dist check (required routes, /.well-known/assetlinks.json for App Links, no third-party hosts).
-# It does not deploy. Publishing to the GitHub Pages user site is a manual step for now: see website/README.md.
+# It does not deploy. Publishing is a manual step for now (a separate public repository; see website/README.md).
 on:
   pull_request:
     paths: ['website/**', '.github/workflows/website.yml']

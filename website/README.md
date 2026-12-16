@@ -31,15 +31,30 @@ Play Console and the app may already point at these, so they keep the same paths
 
 ## Publishing on GitHub Pages
 
-Android App Links need `/.well-known/assetlinks.json` at the root of the host, so the site must be a **user site**:
-a public repository named exactly `bbethical010-glitch.github.io` (this repository is private, and a project site
-would live under a sub-path). To publish:
+**Don't use the `bbethical010-glitch.github.io` repository.** That user site is a different project (Meme Capsule,
+served at memecapsule.wtf); publishing there would replace it.
 
-1. Create the public repository `bbethical010-glitch.github.io` (once).
-2. `npm run build` here, then copy everything in `dist/` (including the hidden `.nojekyll` and `.well-known/`)
-   to the root of that repository, commit and push.
-3. In that repository's Settings, Pages, choose "Deploy from a branch", `main`, `/ (root)`.
+Use a separate **public** repository for this site (this repository is private), for example `enablit-site`:
 
-The `website` workflow builds and checks the site on every change and keeps the `dist/` output as a downloadable
-artifact; it does not publish. When a domain is bought, set `SITE.origin` in `src/config.ts`, add a `CNAME` file to
-`public/`, and update the app's `APP_LINK_HOST`.
+1. Build for the sub-path GitHub serves a project site at:
+   `SITE_BASE=/enablit-site/ npm run build` (the name between the slashes must match the repository name).
+   Because the account's user site has a custom domain, the project site appears at
+   `https://memecapsule.wtf/enablit-site/` until Enablit has a domain of its own.
+2. Copy everything in `dist/` (including the hidden `.nojekyll` and `.well-known/`) to the root of that repository,
+   commit and push, then in its Settings, Pages, choose "Deploy from a branch", `main`, `/ (root)`.
+3. When Enablit's domain is bought: add it as the custom domain in that repository's Pages settings (a `CNAME` file
+   in `public/` keeps it across deploys), rebuild with the default base (`npm run build`), set `SITE.origin` in
+   `src/config.ts`, and set the app's `APP_LINK_HOST` to the domain.
+
+Android App Links (`/join`, `/.well-known/assetlinks.json`) only verify at the root of a host, so they start working
+at step 3. Until then the app's link host stays as configured (`APP_LINK_HOST`, default `invite.easystoragecloud.app`).
+
+The `website` workflow builds and checks the site on every change and keeps `dist/` as a downloadable artifact; it
+does not publish.
+
+## Keeping copies in sync
+
+`src/styles/graphite-tokens.css` and `public/favicon.svg` are written by `scripts/design-tokens.mjs` and
+`scripts/launcher-icons.mjs` with the console's copies, and their `--check` (run by `npm run check:ui`) fails if
+they drift. `src/styles/brand.css`, `src/components/Weather.tsx` and `src/lib/weather.ts` are copied from the console
+by hand; update them together.

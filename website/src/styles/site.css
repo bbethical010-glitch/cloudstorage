@@ -238,7 +238,7 @@ body { margin: 0; min-height: 100dvh; background: var(--gs-bg); }
 /* ---------- Splash: the app's boot screen, closing onto the phone's screen ---------- */
 
 .en-splash { background: var(--gs-bg); color: var(--gs-text); }
-@media (max-width: 767px) { .en-splash { display: none; } }
+@media (max-width: 767px), (prefers-reduced-motion: reduce) { .en-splash { display: none; } }
 
 /* The "enablit" stroke wordmark (the Android boot screen, adapted from Uiverse.io by SelfMadeSystem, MIT). */
 .en-wm-dash { animation: en-wm-dash 2s ease-in-out infinite, en-wm-offset 2s linear infinite; animation-delay: -1s; }

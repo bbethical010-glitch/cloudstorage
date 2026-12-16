@@ -1,5 +1,6 @@
 import { CONTACT, SERVICES } from '../config';
 import { LegalLayout, Mail } from './LegalLayout';
+import { link } from '../lib/paths';
 
 export function PrivacyPage() {
   return (
@@ -90,7 +91,7 @@ export function PrivacyPage() {
               <li><strong>Phone model:</strong> off unless you turn on "Also share my phone model" in the app.</li>
               <li><strong>Push token:</strong> turn notifications off and it is no longer sent or kept.</li>
               <li><strong>Everything online:</strong> stop using the app and the phone's record deletes itself after 12 months, or email <Mail /> with your phone code (shown in the app) and we'll delete it sooner.</li>
-              <li><strong>Everything on the phone:</strong> see <a href="/deletion/">Data deletion</a>.</li>
+              <li><strong>Everything on the phone:</strong> see <a href={link("/deletion/")}>Data deletion</a>.</li>
             </ul>
             <p>Depending on where you live, you may have rights to access, correct, delete or object to the processing of information about you. Write to <Mail /> and we'll respond within 30 days. Because we have no account or name for you, we may ask for your phone code to find the right record.</p>
           </>

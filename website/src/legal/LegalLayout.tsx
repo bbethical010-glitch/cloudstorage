@@ -18,7 +18,7 @@ export function LegalLayout({ eyebrow, title, intro, sections, updated = LEGAL.u
             <div className="mt-6 text-[17px] leading-relaxed text-gs-text-2">{intro}</div>
             {CONTACT.placeholder && (
               <p className="mt-6 rounded-md border border-gs-warning bg-gs-warning-bg px-4 py-3 text-[14px] text-gs-warning">
-                Draft: the contact address and publisher details on this page are placeholders until the site goes live.
+                Draft for review: the contact address, the publisher's name and the governing law on this page are placeholders until the site goes live.
               </p>
             )}
           </header>

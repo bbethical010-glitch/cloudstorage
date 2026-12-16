@@ -1,3 +1,4 @@
+import { link } from './lib/paths';
 /**
  * Every fact the website states about the product, its stores and its owner lives here, so a launch is a one-line
  * change and nothing on the site can drift from the truth. Anything marked TODO must be filled in before the site is
@@ -7,8 +8,9 @@
 export const SITE = {
   name: 'Enablit',
   tagline: 'Your own cloud, on the phone you already have.',
-  /** Public origin once hosted. GitHub Pages user site for now; change when the domain is bought. */
-  origin: 'https://bbethical010-glitch.github.io',
+  /** TODO(owner): the public origin once hosted (a project site URL, then the domain). Not the github.io user
+   *  site: that repository is another project (Meme Capsule, memecapsule.wtf). */
+  origin: '',
   /** Shown in page footers and legal pages. */
   year: 2026,
 };
@@ -57,11 +59,11 @@ export const SERVICES = {
 export const LEGAL = {
   updated: 'December 16, 2026',
   links: [
-    { label: 'Privacy Policy', href: '/privacy/' },
-    { label: 'Terms of Service', href: '/terms/' },
-    { label: 'Terms & Conditions', href: '/conditions/' },
-    { label: 'Data deletion', href: '/deletion/' },
-    { label: 'Support', href: '/support/' },
+    { label: 'Privacy Policy', href: link('/privacy/') },
+    { label: 'Terms of Service', href: link('/terms/') },
+    { label: 'Terms & Conditions', href: link('/conditions/') },
+    { label: 'Data deletion', href: link('/deletion/') },
+    { label: 'Support', href: link('/support/') },
   ],
 };
 

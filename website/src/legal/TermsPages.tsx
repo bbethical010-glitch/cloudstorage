@@ -1,5 +1,6 @@
 import { CONTACT, SERVICES } from '../config';
 import { LegalLayout, Mail } from './LegalLayout';
+import { link } from '../lib/paths';
 
 const disclaimer = (
   <p>To the fullest extent the law allows, the services are provided "as is" and "as available", without warranties of any kind, express or implied, including merchantability, fitness for a particular purpose and non-infringement. Nothing in these terms limits rights you have under consumer law that can't be limited.</p>
@@ -11,7 +12,7 @@ export function TermsOfServicePage() {
     <LegalLayout
       eyebrow="Terms of Service"
       title="Using Enablit's online services."
-      intro={<p>The Enablit app runs on your phone. A few online services help it work from anywhere. These terms cover those services. Using the app itself is covered by the <a className="underline underline-offset-4" href="/conditions/">Terms &amp; Conditions</a>, and what we collect by the <a className="underline underline-offset-4" href="/privacy/">Privacy Policy</a>.</p>}
+      intro={<p>The Enablit app runs on your phone. A few online services help it work from anywhere. These terms cover those services. Using the app itself is covered by the <a className="underline underline-offset-4" href={link("/conditions/")}>Terms &amp; Conditions</a>, and what we collect by the <a className="underline underline-offset-4" href={link("/privacy/")}>Privacy Policy</a>.</p>}
       sections={[
         { id: 'services', title: 'What these terms cover', body: (
           <ul>
@@ -65,7 +66,7 @@ export function ConditionsPage() {
     <LegalLayout
       eyebrow="Terms & Conditions"
       title="Using the Enablit app."
-      intro={<p>These conditions are the agreement between you and {CONTACT.publisher} for installing and using the Enablit app. The online services the app uses are covered by the <a className="underline underline-offset-4" href="/terms/">Terms of Service</a>. By installing or using Enablit you accept both.</p>}
+      intro={<p>These conditions are the agreement between you and {CONTACT.publisher} for installing and using the Enablit app. The online services the app uses are covered by the <a className="underline underline-offset-4" href={link("/terms/")}>Terms of Service</a>. By installing or using Enablit you accept both.</p>}
       sections={[
         { id: 'licence', title: 'Your licence', body: (
           <>

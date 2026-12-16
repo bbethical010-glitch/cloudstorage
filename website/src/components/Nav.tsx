@@ -5,14 +5,15 @@ import { EASE_OUT } from '../lib/hooks';
 import { CtaButton } from './CtaButton';
 import { LogoMark } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
+import { link } from '../lib/paths';
 
 export const NAV_LINKS = [
-  { label: 'How it works', href: '/#how' },
-  { label: 'Features', href: '/#features' },
-  { label: 'Get started', href: '/#start' },
-  { label: 'Privacy', href: '/#privacy' },
-  { label: 'Download', href: '/#download' },
-  { label: 'FAQ', href: '/#faq' },
+  { label: 'How it works', href: link('/#how') },
+  { label: 'Features', href: link('/#features') },
+  { label: 'Get started', href: link('/#start') },
+  { label: 'Privacy', href: link('/#privacy') },
+  { label: 'Download', href: link('/#download') },
+  { label: 'FAQ', href: link('/#faq') },
 ];
 
 /** Floating frosted bar: clear at rest, firmer once the page moves. Its height is written to --en-nav. */
@@ -50,7 +51,7 @@ export function Nav({ current }: { current?: string }) {
       <a href="#main" className="en-skip">Skip to content</a>
       <div className="en-nav-shell">
         <nav aria-label="Main" className="en-nav-bar relative flex h-[60px] items-center gap-6 lg:h-[64px]">
-          <a href="/" className="flex items-center gap-2.5 rounded-md" aria-label="Enablit home">
+          <a href={link("/")} className="flex items-center gap-2.5 rounded-md" aria-label="Enablit home">
             <LogoMark className="size-[30px]" />
             <span className="text-[20px] font-bold tracking-[-0.04em]">Enablit</span>
           </a>
@@ -77,7 +78,7 @@ export function Nav({ current }: { current?: string }) {
 
           <div className="ml-auto flex items-center gap-1.5">
             <ThemeToggle />
-            <CtaButton href="/#download" label="Get the app" hoverLabel="See downloads" size="sm" className="hidden sm:inline-flex" />
+            <CtaButton href={link("/#download")} label="Get the app" hoverLabel="See downloads" size="sm" className="hidden sm:inline-flex" />
             <button
               type="button"
               aria-expanded={open}
@@ -112,7 +113,7 @@ export function Nav({ current }: { current?: string }) {
               ))}
             </ul>
             <div className="mt-2 border-t border-gs-border pt-2 sm:hidden">
-              <a href="/#download" onClick={() => setOpen(false)} className="flex h-12 items-center justify-center rounded-lg bg-gs-text text-[15px] font-semibold text-gs-bg">Get the app</a>
+              <a href={link("/#download")} onClick={() => setOpen(false)} className="flex h-12 items-center justify-center rounded-lg bg-gs-text text-[15px] font-semibold text-gs-bg">Get the app</a>
             </div>
           </m.div>
         )}

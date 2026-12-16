@@ -1,6 +1,7 @@
 import { CONTACT, LEGAL, SITE } from '../config';
 import { LogoMark } from './Logo';
 import { NAV_LINKS } from './Nav';
+import { link } from '../lib/paths';
 
 export function Footer() {
   return (
@@ -9,7 +10,7 @@ export function Footer() {
         <div className="en-container border-t border-gs-border pt-12">
           <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr]">
             <div>
-              <a href="/" className="inline-flex items-center gap-2.5" aria-label="Enablit home">
+              <a href={link("/")} className="inline-flex items-center gap-2.5" aria-label="Enablit home">
                 <LogoMark className="size-8" />
                 <span className="text-[20px] font-bold tracking-[-0.04em]">Enablit</span>
               </a>

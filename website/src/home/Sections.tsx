@@ -11,6 +11,7 @@ import { WeatherElement } from '../components/Weather';
 import { Wordmark } from '../components/Wordmark';
 import { APP, STORES } from '../config';
 import { EASE_OUT } from '../lib/hooks';
+import { link } from '../lib/paths';
 
 function SectionHead({ eyebrow, title, lede, center = false }: { eyebrow: string; title: ReactNode; lede?: ReactNode; center?: boolean }) {
   return (
@@ -229,10 +230,14 @@ export function GetStarted() {
                     <span className="mt-1 block text-[14.5px] leading-relaxed text-gs-text-2">{text}</span>
                   </span>
                 </button>
+                {/* On phones the step's screen opens right under it; wide screens show it in the side card. */}
+                {active === i && (
+                  <div className="mx-1 -mt-1 rounded-b-lg border border-t-0 border-gs-border bg-gs-bg p-5 lg:hidden"><StepScreen screen={STEPS[i].screen} /></div>
+                )}
               </li>
             ))}
           </ol>
-          <div className="lg:sticky lg:top-[calc(var(--en-nav)+40px)] lg:self-start">
+          <div className="hidden lg:sticky lg:top-[calc(var(--en-nav)+40px)] lg:block lg:self-start">
             <div className="en-card relative overflow-hidden p-2">
               <div className="flex items-center gap-1.5 px-3 pt-2 pb-3">
                 {STEPS.map((_, i) => <span key={i} className={`h-1 flex-1 rounded-full transition-colors duration-500 ${i <= active ? 'bg-gs-primary' : 'bg-gs-surface-3'}`} />)}
@@ -273,7 +278,7 @@ export function PrivacySection() {
               Over the internet, files pass through Enablit's relay, which forwards them and never stores them. For files that
               need more, the Vault encrypts them in your browser first.
             </p>
-            <a href="/privacy/" className="mt-7 inline-flex items-center gap-2 text-[15px] font-semibold underline underline-offset-4">Read the privacy policy</a>
+            <a href={link("/privacy/")} className="mt-7 inline-flex items-center gap-2 text-[15px] font-semibold underline underline-offset-4">Read the privacy policy</a>
           </Reveal>
           <div className="grid gap-4">
             <Reveal className="rounded-lg border border-white/15 p-6">

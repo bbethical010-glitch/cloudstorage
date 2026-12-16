@@ -105,14 +105,14 @@ export function PhoneApp({ screenRef, status, stepsDone, progress, file, place, 
       <div className="en-bezel">
         <div ref={screenRef} className="en-screen">
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5 pt-[10px] text-[10.5px] font-semibold">
-            <span>9:41</span>
+            <span>10:24</span>
             <span className="flex items-center gap-1">
               <Signal aria-hidden className="size-3" />
               <Wifi aria-hidden className="size-3" />
               <BatteryFull aria-hidden className="size-3.5" />
             </span>
           </div>
-          <span className="absolute top-[8px] left-1/2 z-10 h-[18px] w-[64px] -translate-x-1/2 rounded-full bg-black" />
+          <span aria-hidden className="absolute top-[10px] left-1/2 z-10 size-[12px] -translate-x-1/2 rounded-full bg-black ring-2 ring-black/20" />
 
           <div className="absolute inset-x-3 top-[36px] bottom-[46px] flex flex-col gap-2">
             <span className="flex items-center gap-1.5 px-1 text-[13px] font-bold tracking-[-0.03em]">
