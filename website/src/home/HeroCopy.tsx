@@ -1,14 +1,14 @@
 import { AnimatePresence, m } from 'motion/react';
-import { Ban, HardDrive, PlayCircle, UserRoundX } from 'lucide-react';
+import { Ban, HardDrive, PlayCircle, Usb } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CtaButton } from '../components/CtaButton';
 import { PlayIcon } from '../components/StoreIcons';
 import { APP, STORES, WHATS_NEW } from '../config';
 import { EASE_OUT, useHydrated } from '../lib/hooks';
 
-const HEADLINE = 'Your files,';
+const HEADLINE = 'Your drives,';
 // The longest phrase sets the headline size (.en-title: 100cqi / 8.6), so keep each at 15 characters or fewer.
-const PHRASES = ['on your phone.', 'in any browser.', 'with no bill.', 'only yours.'];
+const PHRASES = ['online.', 'in any browser.', 'without a NAS.', 'still yours.'];
 const PHRASE_EVERY = 2.8;
 
 /** Starts at 1% so the text is painted (under the splash) on first load and counts for LCP. */
@@ -59,9 +59,9 @@ function Phrase({ text }: { text: string }) {
 }
 
 const FACTS = [
+  { Icon: HardDrive, text: 'SSD, HDD, pen drive or SD card' },
+  { Icon: Usb, text: 'No NAS to buy' },
   { Icon: Ban, text: 'No subscription' },
-  { Icon: UserRoundX, text: 'No account with us' },
-  { Icon: HardDrive, text: 'Stored only on your phone' },
 ];
 
 export function HeroCopy({ reduceMotion, start }: { reduceMotion: boolean; start: number }) {
@@ -124,8 +124,8 @@ export function HeroCopy({ reduceMotion, start }: { reduceMotion: boolean; start
       </h1>
 
       <m.p {...rise(at(0.3), ready)} className="mt-5 max-w-[30rem] text-[16px] leading-[1.6] text-gs-text-2 sm:text-[17px]">
-        Enablit turns an Android phone into your private cloud. Your files stay on the phone, and you open them from any
-        browser, anywhere, with your own password.
+        Plug an SSD, hard drive, pen drive or SD card into a spare Android phone. Enablit puts it online, so you can open,
+        upload and share its files from any browser, anywhere, with your own password.
       </m.p>
 
       <m.div {...rise(at(0.42), ready)} className="mt-8 grid w-full gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-3">

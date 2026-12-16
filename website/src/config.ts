@@ -7,7 +7,7 @@ import { link } from './lib/paths';
 
 export const SITE = {
   name: 'Enablit',
-  tagline: 'Your own cloud, on the phone you already have.',
+  tagline: 'Put your SSD, hard drive, pen drive or SD card online, with a phone you already have.',
   /** TODO(owner): the public origin once hosted (a project site URL, then the domain). Not the github.io user
    *  site: that repository is another project (Meme Capsule, memecapsule.wtf). */
   origin: '',
@@ -69,6 +69,7 @@ export const LEGAL = {
 
 /** What's new, newest first: the rolling note above the headline. Only shipped features. */
 export const WHATS_NEW = [
+  'Works with SSDs, hard drives, pen drives and SD cards',
   'Deleted files wait 30 days in the Bin',
   'Recent, Favorites and Shared links in your browser',
   'Scan a code to open another phone',

@@ -14,7 +14,7 @@ export function Footer() {
                 <LogoMark className="size-8" />
                 <span className="text-[20px] font-bold tracking-[-0.04em]">Enablit</span>
               </a>
-              <p className="mt-3 max-w-sm text-[14.5px] leading-relaxed text-gs-text-2">{SITE.tagline} No subscription, no account with us, and your files never leave your phone.</p>
+              <p className="mt-3 max-w-sm text-[14.5px] leading-relaxed text-gs-text-2">{SITE.tagline} No NAS, no subscription, no account with us, and your files never come to us.</p>
             </div>
             <nav aria-label="Site">
               <p className="en-eyebrow">Explore</p>
@@ -30,7 +30,7 @@ export function Footer() {
               </ul>
             </nav>
           </div>
-          <p className="mt-12 font-mono text-[12px] text-gs-text-3">© {SITE.year} Enablit. Made for people who'd rather keep their files.</p>
+          <p className="mt-12 font-mono text-[12px] text-gs-text-3">© {SITE.year} Enablit. Made for drives that deserve to be online.</p>
         </div>
       </div>
     </footer>

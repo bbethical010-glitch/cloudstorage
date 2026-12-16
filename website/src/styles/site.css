@@ -284,3 +284,8 @@ body { margin: 0; min-height: 100dvh; background: var(--gs-bg); }
   .en-live-dot::after { animation: none; }
   .en-wm-dash, .en-wm-spin { animation: none; }
 }
+
+/* The USB cable between the hero phone and its drive: the inner line runs while files move. */
+.en-cable-flow { animation: en-cable 0.9s linear infinite; }
+@keyframes en-cable { to { stroke-dashoffset: -16; } }
+@media (prefers-reduced-motion: reduce) { .en-cable-flow { animation: none; } }

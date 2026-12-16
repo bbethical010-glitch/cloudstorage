@@ -11,6 +11,14 @@ npm run build     # typecheck, build, prerender every page, check dist/
 npm run preview   # serve dist/ at http://localhost:4181, the way GitHub Pages will
 ```
 
+## Design preview: the stencil hero
+
+`/stencil/` is the same page with a second hero to compare against the map hero at `/`: the
+`SplashStencilHero` component in `src/components/ui/` (shadcn-style path, imported as `@/components/ui/...`), with
+Enablit's words in `src/home/StencilHero.tsx` and the Graphite tokens as its paper, ink and paint, light and dark.
+Its display face (Anton) is self-hosted like the other fonts. The page is `noindex`; delete it, or swap it in for the
+map hero in `src/Site.tsx`, once a design is chosen.
+
 ## Before it goes public
 
 Everything the site states about stores, contact and legal details is in `src/config.ts`:

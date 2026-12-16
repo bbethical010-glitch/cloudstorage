@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-page="stencil">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Design preview (stencil) · Enablit</title>
+    <meta name="description" content="Plug an SSD, hard drive, pen drive or SD card into a spare Android phone and open its files from any browser, anywhere. No NAS, no subscription." />
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#F0F0ED" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#151719" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Enablit" />
+    <meta property="og:title" content="Enablit: put your drives online with a spare Android phone" />
+    <meta property="og:description" content="Plug an SSD, hard drive, pen drive or SD card into a spare Android phone and open its files from any browser, anywhere. No NAS, no subscription." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // The saved theme, before first paint, so a dark-mode visitor never sees a light flash.
+      try { var t = localStorage.getItem('enablit-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
+    <noscript><style>.en-splash{display:none}main [style*="opacity"]{opacity:1!important;transform:none!important;filter:none!important}.ssh-in{opacity:1!important;translate:none!important}.ssh-word{color:var(--gs-text)!important;font-family:Anton,Impact,sans-serif;font-size:clamp(64px,20vw,260px)!important;left:5vw!important;top:18vh!important}</style></noscript>
+  </head>
+  <body>
+    <div id="root"><!--app--></div>
+    <script type="module" src="/src/entry-client.tsx"></script>
+  </body>
+</html>

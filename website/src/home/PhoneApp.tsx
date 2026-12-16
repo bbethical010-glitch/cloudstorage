@@ -1,5 +1,5 @@
 import { AnimatePresence, animate, m, useMotionValue, useTransform, type MotionValue } from 'motion/react';
-import { ArrowDownUp, BatteryFull, Check, Ellipsis, FileImage, FolderOpen, House, Link2, LoaderCircle, Signal, Wifi } from 'lucide-react';
+import { ArrowDownUp, BatteryFull, Check, Ellipsis, FileImage, FolderOpen, HardDrive, House, Link2, LoaderCircle, Signal, Wifi } from 'lucide-react';
 import { useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { WeatherElement } from '../components/Weather';
 import { EASE_OUT } from '../lib/hooks';
@@ -132,6 +132,16 @@ export function PhoneApp({ screenRef, status, stepsDone, progress, file, place, 
               {status === 'sending' && <p className="mt-1 text-[10px] text-gs-text-2">1 file moving</p>}
             </div>
 
+            {/* Your folder: the drive plugged into the phone, as Home shows it */}
+            <div className="flex items-center gap-2 rounded-md border border-gs-border bg-gs-surface px-2 py-1.5">
+              <HardDrive aria-hidden className="size-3.5 shrink-0" />
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block text-[9px] text-gs-text-2">Your folder</span>
+                <span className="block truncate text-[10.5px] font-semibold">Portable SSD · USB drive</span>
+              </span>
+              <span className="text-[9.5px] text-gs-text-2">Change</span>
+            </div>
+
             <AnimatePresence mode="wait" initial={false}>
               {status === 'off' && (
                 <m.div key="off" {...sheet} className="rounded-md border border-gs-border bg-gs-surface p-2 text-center text-[10px] leading-snug text-gs-text-2">
@@ -176,7 +186,7 @@ export function PhoneApp({ screenRef, status, stepsDone, progress, file, place, 
                     <div className="rounded-md border border-gs-border bg-gs-surface p-2">
                       <p className="text-[10.5px] font-semibold">Recent</p>
                       <ul className="mt-1 grid gap-1">
-                        {recent.slice(0, status === 'done' ? 2 : 3).map((r, i) => (
+                        {recent.slice(0, status === 'done' ? 1 : 2).map((r, i) => (
                           <li key={`${r.file}-${i}`} className="flex items-center gap-1.5 text-[9.5px] text-gs-text-2">
                             <FileImage aria-hidden className="size-3 shrink-0" />
                             <span className="min-w-0 flex-1 truncate text-gs-text">{r.file}</span>
@@ -208,7 +218,7 @@ export function PhoneApp({ screenRef, status, stepsDone, progress, file, place, 
           </div>
         </div>
       </div>
-      <span className="sr-only">Enablit on a phone. {LINE[status]}.</span>
+      <span className="sr-only">Enablit on a phone serving a portable SSD. {LINE[status]}.</span>
     </div>
   );
 }

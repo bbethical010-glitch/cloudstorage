@@ -7,17 +7,21 @@ import { LogoMark } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
 import { link } from '../lib/paths';
 
-export const NAV_LINKS = [
-  { label: 'How it works', href: link('/#how') },
-  { label: 'Features', href: link('/#features') },
-  { label: 'Get started', href: link('/#start') },
-  { label: 'Privacy', href: link('/#privacy') },
-  { label: 'Download', href: link('/#download') },
-  { label: 'FAQ', href: link('/#faq') },
+const SECTIONS = [
+  { label: 'How it works', id: 'how' },
+  { label: 'Features', id: 'features' },
+  { label: 'Get started', id: 'start' },
+  { label: 'Privacy', id: 'privacy' },
+  { label: 'Download', id: 'download' },
+  { label: 'FAQ', id: 'faq' },
 ];
+/** Section links on a home page ('/' or the '/stencil/' design preview). */
+export const navLinks = (home = '/') => SECTIONS.map((s) => ({ label: s.label, href: link(`${home}#${s.id}`) }));
+export const NAV_LINKS = navLinks();
 
 /** Floating frosted bar: clear at rest, firmer once the page moves. Its height is written to --en-nav. */
-export function Nav({ current }: { current?: string }) {
+export function Nav({ current, home = '/' }: { current?: string; home?: string }) {
+  const links = navLinks(home);
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [hovered, setHovered] = useState<number | null>(null);
@@ -57,7 +61,7 @@ export function Nav({ current }: { current?: string }) {
           </a>
 
           <ul onPointerLeave={() => setHovered(null)} className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-0.5 xl:flex">
-            {NAV_LINKS.map((link, i) => (
+            {links.map((link, i) => (
               <li key={link.label} className="relative">
                 {hovered === i && (
                   <m.span layoutId="en-nav-hover" aria-hidden transition={{ type: 'spring', stiffness: 420, damping: 36 }} className="en-nav-hover absolute inset-0 rounded-lg" />
@@ -78,7 +82,7 @@ export function Nav({ current }: { current?: string }) {
 
           <div className="ml-auto flex items-center gap-1.5">
             <ThemeToggle />
-            <CtaButton href={link("/#download")} label="Get the app" hoverLabel="See downloads" size="sm" className="hidden sm:inline-flex" />
+            <CtaButton href={link(`${home}#download`)} label="Get the app" hoverLabel="See downloads" size="sm" className="hidden sm:inline-flex" />
             <button
               type="button"
               aria-expanded={open}
@@ -104,7 +108,7 @@ export function Nav({ current }: { current?: string }) {
             className="en-menu absolute inset-x-3 top-[calc(100%_+_8px)] rounded-xl bg-gs-surface p-2 sm:inset-x-4 xl:hidden"
           >
             <ul className="grid">
-              {NAV_LINKS.map((link) => (
+              {links.map((link) => (
                 <li key={link.label}>
                   <a href={link.href} onClick={() => setOpen(false)} className="flex min-h-12 items-center rounded-lg px-3 text-[17px] font-medium text-gs-text hover:bg-gs-surface-2">
                     {link.label}
@@ -113,7 +117,7 @@ export function Nav({ current }: { current?: string }) {
               ))}
             </ul>
             <div className="mt-2 border-t border-gs-border pt-2 sm:hidden">
-              <a href={link("/#download")} onClick={() => setOpen(false)} className="flex h-12 items-center justify-center rounded-lg bg-gs-text text-[15px] font-semibold text-gs-bg">Get the app</a>
+              <a href={link(`${home}#download`)} onClick={() => setOpen(false)} className="flex h-12 items-center justify-center rounded-lg bg-gs-text text-[15px] font-semibold text-gs-bg">Get the app</a>
             </div>
           </m.div>
         )}

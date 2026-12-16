@@ -8,7 +8,7 @@ import tailwindcss from '@tailwindcss/vite';
  * without a router, and Android App Links keep /join and /.well-known/assetlinks.json at the root (base '/').
  * `npm run build` then prerenders each page (scripts/prerender.mjs) so the text is in the HTML.
  */
-export const PAGES = ['index', 'privacy', 'terms', 'conditions', 'deletion', 'support', 'join', '404'] as const;
+export const PAGES = ['index', 'stencil', 'privacy', 'terms', 'conditions', 'deletion', 'support', 'join', '404'] as const;
 
 const input = Object.fromEntries(PAGES.map((page) => [
   page,
@@ -19,5 +19,7 @@ export default defineConfig({
   // '/' for a domain's root; a GitHub Pages project site sets SITE_BASE=/repo-name/ (see README).
   base: process.env.SITE_BASE || '/',
   plugins: [react(), tailwindcss()],
+  // shadcn-style imports: "@/components/ui/..." is src/components/ui/...
+  resolve: { alias: { '@': resolve(__dirname, 'src') } },
   build: { rollupOptions: { input } },
 });

@@ -2,11 +2,12 @@ import { AnimatePresence, m, useMotionValue } from 'motion/react';
 import { FileImage, Laptop, MonitorSmartphone } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { EASE_OUT } from '../lib/hooks';
+import { DriveTether } from './DriveTether';
 import { PhoneApp, type CloudStatus } from './PhoneApp';
 
 /**
- * The hero's stage. The panel is a paper plan of the places you open your files; the phone stands on it as the
- * cloud. Hold to turn the cloud on, then tap a place: a file leaves the phone and travels the streets to your laptop
+ * The hero's stage. The panel is a paper plan of the places you open your files; the phone stands on it with the
+ * drive it serves plugged in beside it. Hold to turn the cloud on, then tap a place: a file leaves the phone and travels the streets to your laptop
  * there, while the phone shows it moving. With nothing tapped, it sends one now and then so the plan never sits still.
  */
 
@@ -28,7 +29,7 @@ const CITY = {
   ],
   parks: [{ x: 0.6, y: 0.4 }, { x: 0.84, y: 0.82 }, { x: 0.44, y: 0.62 }, { x: 0.74, y: 0.12 }],
   /** Laptops that already use this cloud; the quiet trips go to them. */
-  devices: [{ x: 0.55, y: 0.33, label: 'Laptop' }, { x: 0.86, y: 0.28, label: 'Work PC' }, { x: 0.52, y: 0.78, label: 'Tablet' }],
+  devices: [{ x: 0.55, y: 0.33, label: 'Laptop' }, { x: 0.86, y: 0.28, label: 'Work PC' }, { x: 0.47, y: 0.93, label: 'Tablet' }],
 };
 
 const FILES = ['Holiday-photos.zip', 'Thesis-final.pdf', 'Invoice-March.pdf', 'Wedding-film.mp4', 'Album-cover.png', 'Budget-2026.xlsx'];
@@ -428,6 +429,7 @@ export function HeroStage({ reduceMotion, start }: { reduceMotion: boolean; star
 
           <div ref={phoneRef} className="en-phone-spot">
             <span aria-hidden className="en-phone-glow pointer-events-none absolute" />
+            <DriveTether live={live} moving={status === 'sending'} />
             <m.div
               initial={reduceMotion ? false : { opacity: 0, transform: 'translateY(-70px) rotate(-5deg)' }}
               animate={{ opacity: 1, transform: 'translateY(0px) rotate(0deg)' }}
