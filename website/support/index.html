@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-page="support">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Support · Enablit</title>
+    <meta name="description" content="Help with setting up Enablit, keeping your cloud on, and reporting a problem." />
+    <meta name="theme-color" content="#F0F0ED" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#151719" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Enablit" />
+    <meta property="og:title" content="Support · Enablit" />
+    <meta property="og:description" content="Help with setting up Enablit, keeping your cloud on, and reporting a problem." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // The saved theme, before first paint, so a dark-mode visitor never sees a light flash.
+      try { var t = localStorage.getItem('enablit-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"><!--app--></div>
+    <script type="module" src="/src/entry-client.tsx"></script>
+  </body>
+</html>

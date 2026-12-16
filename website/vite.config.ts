@@ -1,0 +1,22 @@
+import { resolve } from 'node:path';
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+
+/**
+ * A multi-page static site: every route is a real HTML file, so GitHub Pages serves /privacy/ and the others
+ * without a router, and Android App Links keep /join and /.well-known/assetlinks.json at the root (base '/').
+ * `npm run build` then prerenders each page (scripts/prerender.mjs) so the text is in the HTML.
+ */
+export const PAGES = ['index', 'privacy', 'terms', 'conditions', 'deletion', 'support', 'join', '404'] as const;
+
+const input = Object.fromEntries(PAGES.map((page) => [
+  page,
+  resolve(__dirname, page === 'index' || page === '404' ? `${page}.html` : `${page}/index.html`),
+]));
+
+export default defineConfig({
+  base: '/',
+  plugins: [react(), tailwindcss()],
+  build: { rollupOptions: { input } },
+});

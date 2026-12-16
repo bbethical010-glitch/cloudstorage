@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-page="privacy">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy Policy · Enablit</title>
+    <meta name="description" content="What Enablit keeps on your phone, the little it sends to run its online services, and your choices." />
+    <meta name="theme-color" content="#F0F0ED" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#151719" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Enablit" />
+    <meta property="og:title" content="Privacy Policy · Enablit" />
+    <meta property="og:description" content="What Enablit keeps on your phone, the little it sends to run its online services, and your choices." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // The saved theme, before first paint, so a dark-mode visitor never sees a light flash.
+      try { var t = localStorage.getItem('enablit-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"><!--app--></div>
+    <script type="module" src="/src/entry-client.tsx"></script>
+  </body>
+</html>
