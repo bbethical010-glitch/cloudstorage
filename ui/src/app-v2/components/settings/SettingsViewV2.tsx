@@ -187,7 +187,7 @@ export const SettingsViewV2: React.FC<SettingsViewV2Props> = ({
       <section className="flex flex-col gap-3" aria-labelledby="vault-access-title">
         <div>
           <h2 id="vault-access-title" className="text-base font-semibold text-gs-text">SecureVault</h2>
-          <p className={rowHint}>A locked folder. Its passphrase never leaves this browser; your phone only keeps a locked copy.</p>
+          <p className={rowHint}>A locked folder. Its passphrase never leaves this browser; your drive only keeps a locked copy.</p>
         </div>
         {vaultStatus === 'loading' && <div aria-live="polite" className="rounded-gs-input bg-gs-surface-2 p-3 text-sm text-gs-text-2">Checking the vault…</div>}
         {vaultStatus === 'error' && <ErrorStateV2 compact message={vaultMessage || 'Couldn’t read the vault’s settings. Nothing was changed.'} onRetry={() => { void loadVaultMetadata(); }} />}

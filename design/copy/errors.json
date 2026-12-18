@@ -126,7 +126,7 @@
     "BLOCKED": {
       "level": "stop",
       "title": "This phone can't use Enablit online",
-      "why": "Your files stay on this phone. If you think this is a mistake, copy the details and tell us.",
+      "why": "Your files stay safe on your drive. If you think this is a mistake, copy the details and tell us.",
       "fix": "COPY_DETAILS",
       "weather": "Needs"
     },

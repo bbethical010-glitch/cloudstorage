@@ -64,7 +64,7 @@ fun AndroidOperationV2.failureTitle(): String = when (this) {
 enum class NoticeKind { BLOCKED, REMOTE_PAUSED, UPDATE_REQUIRED, MAINTENANCE, LOCAL_ONLY, BATTERY, AUTO_LAUNCH, NOTIFICATIONS }
 
 fun NoticeKind.problem(): ProblemCopy = when (this) {
-    NoticeKind.BLOCKED -> ProblemCopy(CopyLevel.Stop, "This phone can't use Enablit online", "Your files stay on this phone. If you think this is a mistake, copy the details and tell us.", FixAction.COPY_DETAILS, WeatherState.Needs)
+    NoticeKind.BLOCKED -> ProblemCopy(CopyLevel.Stop, "This phone can't use Enablit online", "Your files stay safe on your drive. If you think this is a mistake, copy the details and tell us.", FixAction.COPY_DETAILS, WeatherState.Needs)
     NoticeKind.REMOTE_PAUSED -> ProblemCopy(CopyLevel.Quiet, "Enablit online is taking a short break", "We're fixing something. Your files still work on your home Wi-Fi. It comes back by itself.", null, WeatherState.Local)
     NoticeKind.UPDATE_REQUIRED -> ProblemCopy(CopyLevel.Stop, "Time for a quick update", "This version is too old to connect. Updating takes a minute.", null, WeatherState.Needs)
     NoticeKind.MAINTENANCE -> ProblemCopy(CopyLevel.Quiet, "A note from Enablit", "", null, null)

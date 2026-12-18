@@ -969,7 +969,7 @@ export const WebConsoleV2: React.FC = () => {
             <ErrorStateV2
               compact
               kind={storageRequest.errorKind}
-              message={storageRequest.message || "Couldn't read how much space your phone has. Your files still work."}
+              message={storageRequest.message || "Couldn't read how much space your drive has. Your files still work."}
               onRetry={loadStorage}
             />
           )}

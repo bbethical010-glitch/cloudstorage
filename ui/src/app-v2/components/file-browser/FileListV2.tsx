@@ -30,7 +30,7 @@ export const FileListV2: React.FC<FileListV2Props> = ({
           <span className=" font-semibold text-sm ">
             Files ({files.length})
           </span>
-          <span className="text-xs font-body text-gs-text-2">On your phone</span>
+          <span className="text-xs font-body text-gs-text-2">On your drive</span>
         </div>
         <div className="flex items-center gap-4 text-xs font-bold text-gs-text-2">
           <span className="hidden sm:inline">Name</span>

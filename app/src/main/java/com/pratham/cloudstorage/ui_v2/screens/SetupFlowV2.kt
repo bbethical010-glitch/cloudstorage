@@ -238,9 +238,9 @@ private fun ColumnScope.Welcome(onStart: () -> Unit, onHow: () -> Unit) {
     val c = GraphiteTheme.colors
     Spacer(Modifier.height(24.dp))
     WeatherElement(WeatherState.Starting, size = 184.dp, modifier = Modifier.align(Alignment.CenterHorizontally), contentDescription = null)
-    Text("Hi! Let's make your own cloud.", style = EnablitTypographyV2.headlineLarge, color = c.text, textAlign = TextAlign.Center,
+    Text("Hi! Let's put your drive online.", style = EnablitTypographyV2.headlineLarge, color = c.text, textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().semantics { heading() })
-    Text("Your phone keeps your files. You open them from any browser, anywhere.", style = EnablitTypographyV2.bodyLarge,
+    Text("Plug an SSD, hard drive, pen drive or SD card into this phone. You open it from any browser, anywhere.", style = EnablitTypographyV2.bodyLarge,
         color = c.text2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     Spacer(Modifier.height(16.dp))
     GButton("Let's go", onStart, style = GButtonStyle.Primary, icon = Lucide.ArrowRight, fullWidth = true)
@@ -251,9 +251,9 @@ private fun ColumnScope.Welcome(onStart: () -> Unit, onHow: () -> Unit) {
 @Composable
 private fun ColumnScope.HowItWorks(onNext: () -> Unit) {
     Heading("How Enablit works", "Three things, and that's really all.")
-    ExplainRow(Lucide.HardDrive, "Your files stay on this phone", "In one folder you choose. Enablit doesn't keep a copy anywhere else.")
+    ExplainRow(Lucide.HardDrive, "Your files stay on your drive", "The drive plugged into this phone, or its own storage. Enablit doesn't keep a copy anywhere else.")
     ExplainRow(Lucide.Link, "You get a private link", "Only someone with your password can open it.")
-    ExplainRow(Lucide.Monitor, "Open it anywhere", "On your laptop, at work, or on a friend's computer, as long as this phone is on and online.")
+    ExplainRow(Lucide.Monitor, "Open it anywhere", "On your laptop, at work, or on a friend's computer, as long as this phone is on, online and has the drive plugged in.")
     Spacer(Modifier.height(8.dp))
     GButton("Got it, let's set up", onNext, style = GButtonStyle.Primary, icon = Lucide.ArrowRight, fullWidth = true)
 }
@@ -276,7 +276,7 @@ private fun ExplainRow(icon: ImageVector, title: String, line: String) {
 private fun ColumnScope.FolderStep(folderUri: Uri?, onSelectFolder: () -> Unit, onNext: () -> Unit) {
     val c = GraphiteTheme.colors
     if (folderUri == null) {
-        Heading("Where should your files live?", "Pick a folder on this phone or a USB drive. This is what you'll see from your laptop.")
+        Heading("Where should your files live?", "Pick your drive, or a folder on it. Plug it in first; you can also use this phone's own storage. This is what you'll see from your laptop.")
         GCard(onClick = onSelectFolder, onClickLabel = "choose a folder") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Lucide.FolderOpen, contentDescription = null, tint = c.text2)
@@ -499,7 +499,7 @@ private fun ColumnScope.LaptopStep(
     if (signedIn) {
         Text("Your laptop is in!", style = EnablitTypographyV2.headlineMedium, color = c.text, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().semantics { heading(); liveRegion = LiveRegionMode.Polite })
-        Text("Anything you add there goes straight to this phone.", style = EnablitTypographyV2.bodyLarge, color = c.text2,
+        Text("Anything you add there goes straight to your drive.", style = EnablitTypographyV2.bodyLarge, color = c.text2,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         GButton("Done", onDone, style = GButtonStyle.Primary, icon = Lucide.Check, fullWidth = true)

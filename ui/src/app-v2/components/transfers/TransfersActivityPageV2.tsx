@@ -113,7 +113,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
         <div
           role="button"
           tabIndex={0}
-          aria-label="Choose files to send to your phone"
+          aria-label="Choose files to send to your drive"
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
@@ -124,7 +124,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
             <AppIcon name="cloud-upload" size={24} />
           </span>
           <span className="text-base font-semibold text-gs-text">Drop files or folders here</span>
-          <span className="text-sm text-gs-text-2">They go to your phone through your private link.</span>
+          <span className="text-sm text-gs-text-2">They go to your drive through your private link.</span>
         </div>
       )}
 

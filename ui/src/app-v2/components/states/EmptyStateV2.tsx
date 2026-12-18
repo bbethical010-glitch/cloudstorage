@@ -15,7 +15,7 @@ interface EmptyStateV2Props {
 /** An empty folder: what it means and the one or two things you can do (buttons only for allowed roles). */
 export const EmptyStateV2: React.FC<EmptyStateV2Props> = ({
   title = 'No files here yet',
-  description = 'Drop files anywhere on this page, or upload them. They go straight to your phone.',
+  description = 'Drop files anywhere on this page, or upload them. They go straight to your drive.',
   icon = 'folder-open',
   onUploadClick,
   onCreateFolderClick,

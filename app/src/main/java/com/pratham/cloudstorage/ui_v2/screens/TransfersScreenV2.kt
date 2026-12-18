@@ -121,7 +121,7 @@ fun TransfersScreenV2(
             GEmptyState(
                 icon = Lucide.ArrowDownUp,
                 title = "Nothing yet",
-                message = "Files you send to or from your phone show up here while they move."
+                message = "Files moving to or from your drive show up here while they move."
             )
         } else LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (snapshot.active.isNotEmpty()) {

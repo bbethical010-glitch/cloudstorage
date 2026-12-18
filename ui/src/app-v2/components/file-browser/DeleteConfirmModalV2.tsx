@@ -88,8 +88,8 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
               </h3>
               <p id={`${id}-warning`} className="mt-1 text-xs text-gs-text-2 font-body leading-relaxed">
                 {toBin
-                  ? 'You can put them back from the Bin for 30 days. After that your phone erases them.'
-                  : 'They’ll be deleted from your phone. This can’t be undone.'}
+                  ? 'You can put them back from the Bin for 30 days. After that they’re erased from your drive.'
+                  : 'They’ll be deleted from your drive. This can’t be undone.'}
               </p>
             </div>
           </div>

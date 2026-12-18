@@ -180,7 +180,7 @@ fun FilesScreenV2(
             folderUri == null -> GEmptyState(
                 icon = Lucide.FolderOpen,
                 title = "No folder chosen yet",
-                message = "Choose a folder on this phone or a USB drive. That's what you'll see from your laptop.",
+                message = "Choose your drive, or a folder on it or on this phone. That's what you'll see from your laptop.",
                 actionLabel = "Choose a folder",
                 onAction = onSelectStorageFolder
             )

@@ -26,9 +26,9 @@ interface LibraryViewV2Props {
 const COPY = {
   recent: {
     title: 'Recent',
-    description: 'The newest files on your phone, wherever they are. Your phone checks for new files every few seconds when you open this page.',
+    description: 'The newest files on your drive, wherever they are. Your phone checks for new files every few seconds when you open this page.',
     emptyTitle: 'No files yet',
-    emptyText: 'Files you send to your phone, or add on the phone, show up here newest first.',
+    emptyText: 'Files you add from here, or on the phone, show up here newest first.',
     emptyIcon: 'clock' as const,
   },
   favorites: {
@@ -85,7 +85,7 @@ export const LibraryViewV2: React.FC<LibraryViewV2Props> = ({ kind, state, favor
                   onClick={() => onOpen(item)}
                   disabled={missing}
                   className="flex min-w-0 flex-1 items-center gap-3 rounded-gs-button text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gs-focus disabled:cursor-not-allowed"
-                  aria-label={missing ? `${item.name} (not on your phone any more)` : `Open ${item.name}`}
+                  aria-label={missing ? `${item.name} (not on your drive any more)` : `Open ${item.name}`}
                 >
                   <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-gs-card border border-gs-border ${item.isDirectory ? 'bg-gs-warning-bg text-gs-warning' : 'bg-gs-surface-2 text-gs-text-2'}`}>
                     <AppIcon name={item.isDirectory ? 'folder' : 'file-text'} size={20} />
@@ -93,7 +93,7 @@ export const LibraryViewV2: React.FC<LibraryViewV2Props> = ({ kind, state, favor
                   <span className="min-w-0">
                     <span className={`block truncate text-sm font-medium ${missing ? 'text-gs-text-2 line-through' : 'text-gs-text'}`}>{item.name}</span>
                     <span className="block truncate text-xs text-gs-text-2">
-                      {missing ? 'Not on your phone any more' : [folderLabel(item.path), item.isDirectory ? 'Folder' : formatSize(item.size), whenLabel(item.modifiedAt)].filter(Boolean).join(' · ')}
+                      {missing ? 'Not on your drive any more' : [folderLabel(item.path), item.isDirectory ? 'Folder' : formatSize(item.size), whenLabel(item.modifiedAt)].filter(Boolean).join(' · ')}
                     </span>
                   </span>
                 </button>
