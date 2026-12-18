@@ -6,7 +6,16 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material.ripple.rememberRipple
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
+import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,17 +65,34 @@ fun WeatherNodeControl(
         isNodeRunning -> "Tap to turn it off"
         else -> "Tap to turn it on"
     }
+    // Press feedback on the same frame as the touch: the card dips slightly and the phone ticks, so a tap is felt
+    // before the cloud's state changes (the state itself follows at once too; see NodeToggleFeedback).
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val reduceMotion = rememberReduceMotion()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reduceMotion) 0.97f else 1f,
+        animationSpec = tween(durationMillis = if (pressed) 60 else 120),
+        label = "cloud-press",
+    )
+    val view = LocalView.current
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
             .background(c.surface)
             .border(GraphiteStroke.Hairline, c.border, shape)
             .clickable(
+                interactionSource = interaction,
+                indication = rememberRipple(color = c.primary),
                 role = Role.Button,
                 // TalkBack: "Double-tap to turn your cloud off" instead of only reading the status text.
                 onClickLabel = if (isNodeRunning) "turn your cloud off" else "turn your cloud on",
-                onClick = onToggle
+                onClick = {
+                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    onToggle()
+                }
             )
             .padding(vertical = 24.dp, horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
