@@ -7,6 +7,7 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.URI
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CancellationException
@@ -279,4 +280,21 @@ fun Route.nodeShareRoutes(
             }
         }
     }
+}
+
+/** Forwarded Host/Referer are not URL authority. Allow only configured or explicit loopback origins. */
+fun trustedShareOrigin(requestOrigin: String?, configuredRelay: String): String {
+    fun origin(raw: String): String {
+        val uri = URI(raw)
+        require(uri.userInfo == null && uri.host != null && uri.fragment == null && uri.query == null)
+        require(uri.scheme == "https" || (uri.scheme == "http" && uri.host in setOf("127.0.0.1", "localhost", "::1")))
+        return "${uri.scheme}://${uri.rawAuthority}"
+    }
+    val configured = origin(configuredRelay)
+    val selected = requestOrigin?.let { runCatching { origin(it) }.getOrNull() }
+    if (selected != null) {
+        val host = URI(selected).host
+        if (selected == configured || host in setOf("127.0.0.1", "localhost", "::1")) return selected
+    }
+    return configured
 }

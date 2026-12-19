@@ -1,8 +1,5 @@
 package com.pratham.cloudstorage
 
-import android.content.Context
-import android.net.Uri
-import androidx.documentfile.provider.DocumentFile
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -24,8 +21,7 @@ import java.util.UUID
 
 /** Authenticated host-side vault metadata persistence and migration gate. */
 fun Route.vaultMetadataRoutes(
-    context: Context,
-    rootUri: Uri,
+    storage: HostStorage,
     prefs: KeyValueStore,
     rootAvailable: () -> Boolean,
     now: () -> Long = System::currentTimeMillis,
@@ -39,8 +35,8 @@ fun Route.vaultMetadataRoutes(
         }
     }
 
-    fun root(): DocumentFile? = DocumentFile.fromTreeUri(context, rootUri)?.takeIf { it.exists() && it.isDirectory }
-    fun metadataFile(root: DocumentFile): DocumentFile? = root.findFile(VaultMetadataContract.METADATA_FILE)
+    fun root(): HostNode? = storage.root()?.takeIf { it.exists() && it.isDirectory }
+    fun metadataFile(root: HostNode): HostNode? = root.child(VaultMetadataContract.METADATA_FILE)
     fun java.io.InputStream.readBounded(maxBytes: Int): ByteArray {
         val output = ByteArrayOutputStream(minOf(maxBytes, 8192))
         val buffer = ByteArray(8192)
@@ -53,12 +49,12 @@ fun Route.vaultMetadataRoutes(
             output.write(buffer, 0, count)
         }
     }
-    fun hasLegacyData(root: DocumentFile): Boolean {
-        val vault = root.findFile("SecureVault") ?: return false
-        return vault.isDirectory && vault.listFiles().any { it.name != VaultMetadataContract.METADATA_FILE }
+    fun hasLegacyData(root: HostNode): Boolean {
+        val vault = root.child("SecureVault") ?: return false
+        return vault.isDirectory && vault.children().any { it.name != VaultMetadataContract.METADATA_FILE }
     }
 
-    suspend fun ApplicationCall.authorized(ownerOnly: Boolean = false, block: suspend (ApplicationCall, SecuritySession, DocumentFile) -> Unit) {
+    suspend fun ApplicationCall.authorized(ownerOnly: Boolean = false, block: suspend (ApplicationCall, SecuritySession, HostNode) -> Unit) {
         response.headers.append(HttpHeaders.CacheControl, "no-store")
         if (!rootAvailable()) {
             respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "STORAGE_UNAVAILABLE")); return
@@ -95,7 +91,7 @@ fun Route.vaultMetadataRoutes(
                     return@authorized
                 }
                 val raw = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(file.uri)?.use { input -> input.readBounded(VaultMetadataContract.MAX_METADATA_BYTES).toString(Charsets.UTF_8) }
+                    file.input()?.use { input -> input.readBounded(VaultMetadataContract.MAX_METADATA_BYTES).toString(Charsets.UTF_8) }
                         ?: throw IOException("Cannot read vault metadata")
                 }
                 val validated = runCatching { VaultMetadataContract.validate(raw) }.getOrElse {
@@ -123,7 +119,7 @@ fun Route.vaultMetadataRoutes(
                 }
                 try {
                     withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(pending.uri, "w")?.use { output -> output.write(validated.canonical.toByteArray(Charsets.UTF_8)); output.flush() }
+                        pending.output()?.use { output -> output.write(validated.canonical.toByteArray(Charsets.UTF_8)); output.flush() }
                             ?: throw IOException("Cannot write vault metadata staging file")
                     }
                     if (metadataFile(root) != null || !pending.renameTo(VaultMetadataContract.METADATA_FILE)) {

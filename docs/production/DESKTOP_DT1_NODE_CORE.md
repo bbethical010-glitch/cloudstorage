@@ -31,10 +31,31 @@ Plan: [DESKTOP_PLAN.md](DESKTOP_PLAN.md) §3–4. Goal: the phone and the Mac/Wi
 
 **Data survives an update:** `store-written-by-app-1.18.json` was written by the code before the split, with synthetic values. `StoredDataSurvivesUpdateTest` reads it: owner and member sign-in, live sessions, an invitation and a password-protected share link all work.
 
-## Part 2: still to do
+## Part 2: the routes and the server itself (2026-12-19, same branch)
 
-1. The routes inline in `ServerService.kt` (files, search, storage, folders, rename, delete, downloads, archives, chunked upload, sync, peers, activity, audit, media token), plus `VaultMetadataRoutes`, `ArchiveStreamExtractor` and the server set-up itself. They call SAF directly, so they need one host-storage port, which DT2 then implements with `java.nio`.
-2. The server set-up (CORS, the HTTP tunnel gate, static console, error pages) moves with them.
+`ServerService.kt` went from 3,653 lines to about 630: Android lifecycle, notifications, the tunnel and `nodeHost(...)`, which lists what the shared server needs from the phone. Everything that answers a request is now in `node-core/`:
+
+| File | What |
+|---|---|
+| `NodeServer.kt` | The whole server: CORS, errors, JSON, the authorization gate, every route, the web console, Bin clean-up and indexing |
+| `NodeHost.kt` | What a device supplies, and the session and scope checks the routes share |
+| `NodeFileRoutes.kt`, `NodeDownloadRoutes.kt` | Browse, open, create, rename, move, delete; downloads and zips |
+| `NodeStatusRoutes.kt` | Status, space, search, sync, peers, activity, audit, totals |
+| `VaultMetadataRoutes.kt` | Moved; same checks and messages |
+
+**New ports for DT2:** `HostStorage` and `HostNode` (files and folders, listing in one read, free space), `HostSearch` and `HostSync`. The phone's versions are `SafHostStorage` (all through the selected SAF tree), `SearchIndexManager` and `SyncManager`.
+
+**How "no behaviour change" was checked.** `HostRoutesContractTest` runs the real `ServerService` on Robolectric, over a fake Android drive and an in-memory Keystore. It sends 303 requests as the owner, a manager, an editor, a viewer and signed out, and compares statuses, headers, bodies, zip contents and the files left on the drive with `host-routes-contract.txt`. That file was recorded and committed **before** the move. After the move all 303 answers are identical. The test needs port 8080 and is skipped when something else uses it.
+
+**Deliberate differences:**
+
+1. **The owner's totals now show the size of an SD card or pen drive.** `/analytics/summary` used a size lookup that only works for built-in storage, so removable drives showed 0. It now uses the same lookup as `/storage`.
+2. **About 700 lines of old upload handlers are gone** (`/upload_chunk`, `/upload_complete`, `/folder_manifest`, `/folder_complete`, `/upload/archive`, `/upload/archive/chunk`). They could not run: a check in front of them always answered 410 "use the new upload". They still answer 410.
+3. Log lines from the moved routes have new tags (`NodeFiles`, `NodeStatus`, `NodeHost`, `SafHostStorage`), and failures no longer log the drive's path.
+
+**Left in place, now unused:** `ArchiveStreamExtractor` (already unused before), `AuthorizedTarArchive` and `StorageWorkBinding` (still tested), and the archive wait in `StreamingUploadProxy`. They can go in a separate clean-up.
+
+**Already works without Android:** `NodeServerOnAComputerTest` runs the whole server over an ordinary folder: sign in, browse, ranged download, delete to the Bin and back, paths outside the drive refused, and a pulled drive reported as unavailable.
 
 ## Evidence
 
@@ -47,6 +68,14 @@ Part 1, 2026-12-19, this Mac:
 - `:desktop:test` 9/9.
 - No app or relay test changed its checks. Two storage helpers changed: `MemoryPreferences` also implements `KeyValueStore`, and `UsersInstrumentedTest` opens its store through `keyValueStore(...)`.
 - In the security files (`NodeSecurity`, `PublicShareAccess`, `NodeAuthorization`, `VaultRole`) only the storage type, its identity lookup and the visibility of two names changed; key derivation, salts and role checks are untouched.
+
+Part 2, 2026-12-19, this Mac:
+
+- `HostRoutesContractTest`: 303 of 303 answers identical to the recording made before the move (commit `b1091b84`).
+- `check:ui` pass; embedded console unchanged. `check:browser` 325/325.
+- `check:gradle` pass: app 448, node-core 15, relay 83; debug and release APK, AAB, lint (same warning counts as part 1).
+- `check:artifacts` exit 0. Debug APK SHA-256 `0b426c896da0877f…`.
+- `:desktop:test` 9/9. The relay's Docker Gradle stage builds. The app's resolved release libraries are still identical to before DT1.
 
 ## Not tested
 

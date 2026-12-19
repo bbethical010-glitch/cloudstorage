@@ -12,6 +12,8 @@ val ktorVersion = "2.2.4"
 
 dependencies {
     api("io.ktor:ktor-server-core:$ktorVersion")
+    for (plugin in listOf("cors", "double-receive", "status-pages", "content-negotiation")) api("io.ktor:ktor-server-$plugin:$ktorVersion")
+    api("io.ktor:ktor-serialization-gson:$ktorVersion")
     api("io.ktor:ktor-client-core:$ktorVersion")
     api("io.ktor:ktor-client-okhttp:$ktorVersion")
     api("com.google.code.gson:gson:2.10.1")
@@ -19,6 +21,7 @@ dependencies {
     api("org.apache.commons:commons-compress:1.26.1")
 
     testImplementation(kotlin("test-junit"))
+    testImplementation("io.ktor:ktor-server-test-host:$ktorVersion")
 }
 
 java {

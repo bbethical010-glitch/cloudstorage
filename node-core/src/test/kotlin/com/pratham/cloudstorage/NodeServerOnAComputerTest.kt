@@ -1,0 +1,167 @@
+package com.pratham.cloudstorage
+
+import com.google.gson.JsonParser
+import io.ktor.client.request.forms.submitForm
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.parametersOf
+import io.ktor.server.testing.ApplicationTestBuilder
+import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * The whole node over an ordinary folder, with no Android: what the Mac and Windows app will run (DT2 replaces these
+ * stand-ins with real drive storage). The phone's exact answers are pinned by `HostRoutesContractTest` in `:app`.
+ */
+class NodeServerOnAComputerTest {
+    @get:Rule val temporary = TemporaryFolder()
+
+    private class Folder(private val root: File) : HostStorage, OfflineStorage, BinStorage {
+        var pluggedIn = true
+        private fun file(path: CanonicalStoragePath) = path.segments.fold(root) { parent, name -> File(parent, name) }
+        override val rootId = "volume-1"
+        override fun available() = pluggedIn
+        override fun root(): HostNode = Node(root)
+        override fun folderId(path: String) = resolveFilePath(root(), path)?.id
+        override fun list(folderId: String) = File(folderId).listFiles().orEmpty().sortedBy { it.name }
+            .map { HostEntry(it.path, it.name, if (it.isDirectory) null else "text/plain", it.isDirectory, it.length(), it.lastModified()) }
+        override fun capacity() = HostCapacity(1_000, 400)
+        override fun availableBytes() = 400L
+        override fun totalBytes() = 1_000L
+        override fun mimeTypeForExtension(extension: String): String? = null
+
+        private class Node(val file: File) : HostNode {
+            override val id get() = file.path
+            override val name get() = file.name
+            override val isDirectory get() = file.isDirectory
+            override val isFile get() = file.isFile
+            override val size get() = file.length()
+            override val lastModified get() = file.lastModified()
+            override val mimeType get() = if (file.isDirectory) null else "text/plain"
+            override fun exists() = file.exists()
+            override fun canRead() = file.canRead()
+            override fun children() = file.listFiles().orEmpty().map(::Node)
+            override fun child(name: String) = File(file, name).takeIf { it.exists() }?.let(::Node)
+            override fun input() = file.inputStream()
+            override fun output() = file.outputStream()
+            override fun createFolder(name: String) = File(file, name).takeIf { it.mkdir() }?.let(::Node)
+            override fun createFile(mimeType: String, name: String) = File(file, name).takeIf { it.createNewFile() }?.let(::Node)
+            override fun renameTo(name: String) = file.renameTo(File(file.parentFile, name))
+            override fun moveTo(parent: HostNode, folder: HostNode) = file.renameTo(File((folder as Node).file, file.name))
+            override fun delete() = file.deleteRecursively()
+        }
+
+        private fun entry(file: File, path: CanonicalStoragePath) = ShareStorage.Entry(file.name, path.relative, file.isDirectory, file.length(), file.lastModified())
+        override fun entry(path: CanonicalStoragePath) = file(path).takeIf { it.exists() }?.let { entry(it, path) }
+        override fun children(path: CanonicalStoragePath) = file(path).listFiles().orEmpty().map { entry(it, path.child(it.name)) }
+        override fun input(path: CanonicalStoragePath): InputStream? = file(path).takeIf { it.isFile }?.inputStream()
+        override fun stage(parent: CanonicalStoragePath, name: String): ShareStorage.PendingUpload? = null
+        override fun mkdir(path: CanonicalStoragePath) = file(path).mkdir()
+        override fun rename(source: CanonicalStoragePath, destination: CanonicalStoragePath) = file(source).renameTo(file(destination))
+        override fun delete(path: CanonicalStoragePath) = file(path).deleteRecursively()
+
+        private fun binned(id: String) = File(root, ".trash/$id")
+        override fun item(path: CanonicalStoragePath) = file(path).takeIf { it.exists() }?.let { BinStorage.Item(it.name, it.isDirectory, it.length()) }
+        override fun moveIntoBin(path: CanonicalStoragePath, id: String): Boolean { binned(id).mkdirs(); return file(path).let { it.renameTo(File(binned(id), it.name)) } }
+        override fun childNames(parent: CanonicalStoragePath) = file(parent).list()?.toSet()
+        override fun restore(id: String, name: String, parent: CanonicalStoragePath, newName: String) = File(binned(id), name).renameTo(File(file(parent), newName))
+        override fun erase(id: String) = binned(id).deleteRecursively()
+        override fun binFolders() = emptyList<Pair<String, Long>>()
+    }
+
+    private object NoSync : HostSync {
+        override fun listEntries() = emptyList<SyncEntry>()
+        override fun addEntry(path: String, destinationPath: String, intervalHours: Int, rootUri: String?) = error("off")
+        override fun removeEntry(path: String) = Unit
+        override suspend fun triggerSync(path: String) = SyncRunResult(SyncStatus.ERROR)
+    }
+
+    private object NoSearch : HostSearch {
+        override suspend fun buildIndex() = Unit
+        override fun startPeriodicRebuild(scope: CoroutineScope) = Unit
+        override suspend fun refreshIfOlderThan(maxAgeMs: Long, timeoutMs: Long) = Unit
+        override fun search(query: SearchQuery, pathAllowed: (String) -> Boolean) = throw SearchIndexUnavailableException()
+        override fun recent(limit: Int, pathAllowed: (String) -> Boolean) = throw SearchIndexUnavailableException()
+    }
+
+    private val auth = MemoryStore()
+    private lateinit var drive: File
+    private lateinit var storage: Folder
+    private val scope = CoroutineScope(SupervisorJob())
+
+    private fun computer(test: suspend ApplicationTestBuilder.(token: String) -> Unit) = testApplication {
+        drive = temporary.newFolder("Pen drive").canonicalFile
+        File(drive, "Photos").mkdir(); File(drive, "Photos/beach.txt").writeText("sun and sea")
+        storage = Folder(drive)
+        NodeSecurity.establishLocalOwner(auth, "owner", "synthetic owner password")
+        val host = NodeHost(
+            scope = scope, authStore = auth, shareStore = MemoryStore(), storage = storage, offlineStorage = storage, shareStorage = storage,
+            bin = BinStore(File(temporary.root, "bin.json"), storage, rootKey = { "volume-1" }), search = NoSearch, sync = NoSync,
+            uploadJournal = temporary.newFolder(), nodeId = { "A".repeat(64) }, relayBaseUrl = { "https://relay.example" }, running = { true },
+            consoleAsset = { path -> if (path == "web/index.html") "<html>console</html>".byteInputStream() else throw java.io.FileNotFoundException(path) },
+            publicAccessChanged = {}, peers = MutableStateFlow(emptyList()), activity = NodeActivityLog(), signInLimiter = SignInLimiter(),
+            mediaTokens = ConcurrentHashMap(), fileMutex = Mutex(),
+        )
+        application { nodeServer(host) }
+        try {
+            val signedIn = client.post("/api/auth/login") { setBody("""{"username":"owner","password":"synthetic owner password"}""") }
+            test(signedIn.json()["token"].asString)
+        } finally { scope.cancel() }
+    }
+
+    private suspend fun HttpResponse.json() = JsonParser.parseString(bodyAsText()).asJsonObject
+
+    @Test fun signInBrowseDownloadDeleteAndUndo() = computer { token ->
+        val photos = client.get("/api/files?path=Photos") { header("X-Session-Token", token) }.json()
+        assertEquals("beach.txt", photos["items"].asJsonArray.single().asJsonObject["name"].asString)
+        val part = client.get("/api/download?path=Photos&file=beach.txt") { header("X-Session-Token", token); header(HttpHeaders.Range, "bytes=0-2") }
+        assertEquals(HttpStatusCode.PartialContent to "sun", part.status to part.bodyAsText())
+        assertEquals(HttpStatusCode.OK, client.submitForm("/api/folder", parametersOf("path" to listOf(""), "name" to listOf("New"))) { header("X-Session-Token", token) }.status)
+        assertTrue(File(drive, "New").isDirectory)
+
+        assertEquals(HttpStatusCode.OK, client.post("/api/delete?path=Photos/beach.txt") { header("X-Session-Token", token) }.status)
+        assertFalse(File(drive, "Photos/beach.txt").exists())
+        val id = client.get("/api/bin") { header("X-Session-Token", token) }.json()["items"].asJsonArray.single().asJsonObject["id"].asString
+        assertEquals(HttpStatusCode.OK, client.post("/api/bin/$id/restore") { header("X-Session-Token", token) }.status)
+        assertEquals("sun and sea", File(drive, "Photos/beach.txt").readText())
+    }
+
+    @Test fun nothingIsServedWithoutSigningInOrOutsideTheDrive() = computer { token ->
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/files").status)
+        File(drive.parentFile, "outside.txt").writeText("not on the drive")
+        for (path in listOf("../outside.txt", "Photos/../../outside.txt", ".trash")) {
+            val response = client.get("/api/file-content?path=$path") { header("X-Session-Token", token) }
+            assertTrue(response.status in setOf(HttpStatusCode.BadRequest, HttpStatusCode.Forbidden), "$path gave ${response.status}")
+        }
+    }
+
+    @Test fun aPulledDriveSaysSoInsteadOfShowingAnEmptyCloud() = computer { token ->
+        assertEquals(HttpStatusCode.OK, client.get("/api/status").status)
+        storage.pluggedIn = false
+        assertEquals(HttpStatusCode.ServiceUnavailable, client.get("/api/status").status)
+        assertEquals(HttpStatusCode.ServiceUnavailable, client.get("/api/files") { header("X-Session-Token", token) }.status)
+    }
+
+    @Test fun servesTheConsole() = computer { _ ->
+        assertEquals("<html>console</html>", client.get("/some/page").bodyAsText())
+    }
+}

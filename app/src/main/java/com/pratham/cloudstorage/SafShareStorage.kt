@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import java.io.IOException
-import java.net.URI
 import java.util.UUID
 
 /** Exact-segment traversal inside the persisted selected SAF tree; never accepts a client document URI. */
@@ -49,21 +48,4 @@ class SafShareStorage(private val context: Context, private val rootUri: Uri) : 
             }
         }
     }
-}
-
-/** Forwarded Host/Referer are not URL authority. Allow only configured or explicit loopback origins. */
-fun trustedShareOrigin(requestOrigin: String?, configuredRelay: String): String {
-    fun origin(raw: String): String {
-        val uri = URI(raw)
-        require(uri.userInfo == null && uri.host != null && uri.fragment == null && uri.query == null)
-        require(uri.scheme == "https" || (uri.scheme == "http" && uri.host in setOf("127.0.0.1", "localhost", "::1")))
-        return "${uri.scheme}://${uri.rawAuthority}"
-    }
-    val configured = origin(configuredRelay)
-    val selected = requestOrigin?.let { runCatching { origin(it) }.getOrNull() }
-    if (selected != null) {
-        val host = URI(selected).host
-        if (selected == configured || host in setOf("127.0.0.1", "localhost", "::1")) return selected
-    }
-    return configured
 }

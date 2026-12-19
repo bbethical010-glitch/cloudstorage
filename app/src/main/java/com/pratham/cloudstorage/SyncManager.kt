@@ -18,24 +18,7 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
-enum class SyncStatus { IDLE, SYNCING, SYNCED, CONFLICT, ERROR, NEEDS_REVIEW }
-
-data class SyncEntry(
-    val path: String,
-    val destinationPath: String = "",
-    var status: SyncStatus = SyncStatus.IDLE,
-    var lastSyncTimestamp: Long = 0L,
-    var nextSyncTimestamp: Long = 0L,
-    var intervalHours: Int = 24,
-    var errorMessage: String? = null,
-    var copiedFiles: Int = 0,
-    var deletedFiles: Int = 0,
-    var conflictCount: Int = 0
-)
-
-data class SyncRunResult(val status: SyncStatus, val retryable: Boolean = false, val message: String? = null)
-
-class SyncManager(private val context: Context) {
+class SyncManager(private val context: Context) : HostSync {
     private val prefs: SharedPreferences = context.getSharedPreferences("sync_prefs", Context.MODE_PRIVATE)
     private val gson = Gson()
     private val entriesKey = "sync_entries_v2"
@@ -64,11 +47,11 @@ class SyncManager(private val context: Context) {
         check(committed) { "Sync journal could not be saved" }
     }
 
-    fun listEntries(): List<SyncEntry> = synchronized(this) {
+    override fun listEntries(): List<SyncEntry> = synchronized(this) {
         loadEntriesMap().values.sortedBy { it.path }
     }
 
-    fun addEntry(path: String, destinationPath: String, intervalHours: Int = 24, rootUri: String?): SyncEntry = synchronized(this) {
+    override fun addEntry(path: String, destinationPath: String, intervalHours: Int, rootUri: String?): SyncEntry = synchronized(this) {
         val source = CanonicalStoragePath.parse(path).relative
         val destination = CanonicalStoragePath.parse(destinationPath).relative
         require(source.isNotBlank() && destination.isNotBlank()) { "Sync source and destination are required" }
@@ -97,7 +80,7 @@ class SyncManager(private val context: Context) {
         entry
     }
 
-    fun removeEntry(path: String) = synchronized(this) {
+    override fun removeEntry(path: String) = synchronized(this) {
         val source = CanonicalStoragePath.parse(path).relative
         val map = loadEntriesMap()
         map.remove(source)
@@ -123,7 +106,7 @@ class SyncManager(private val context: Context) {
         check(prefs.edit().putString(snapshotKeyFor(path), gson.toJson(snapshot)).commit()) { "Sync snapshot could not be saved" }
     }
 
-    suspend fun triggerSync(path: String): SyncRunResult = withContext(Dispatchers.IO) {
+    override suspend fun triggerSync(path: String): SyncRunResult = withContext(Dispatchers.IO) {
         globalSyncLock.withLock { runSyncLocked(path) }
     }
 

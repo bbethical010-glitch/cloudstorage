@@ -1,0 +1,217 @@
+package com.pratham.cloudstorage
+
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.request.header
+import io.ktor.server.response.header
+import io.ktor.server.response.respond
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.util.ArrayDeque
+import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/** Everything one running node needs from the device it runs on, and the checks its routes share. */
+class NodeHost(
+    /** Background work that ends when the node stops. */
+    val scope: CoroutineScope,
+    /** Accounts, sessions, favorites and node settings. */
+    val authStore: KeyValueStore,
+    /** Where share links are kept. */
+    val shareStore: KeyValueStore,
+    val storage: HostStorage,
+    val offlineStorage: OfflineStorage,
+    val shareStorage: ShareStorage,
+    val bin: BinStore,
+    val search: HostSearch,
+    val sync: HostSync,
+    /** Private folder for resumable uploads. */
+    val uploadJournal: File,
+    val nodeId: () -> String,
+    val relayBaseUrl: () -> String,
+    val running: () -> Boolean,
+    /** Opens a file of the built-in web console; throws when there is none by that name. */
+    val consoleAsset: (path: String) -> InputStream,
+    /** The owner changed whether the cloud is listed as public; tell the relay. */
+    val publicAccessChanged: (Boolean) -> Unit,
+    val peers: MutableStateFlow<List<PeerInfo>>,
+    val activity: NodeActivityLog,
+    val signInLimiter: SignInLimiter,
+    val mediaTokens: ConcurrentHashMap<String, SessionMediaToken>,
+    /** One change to the files at a time. */
+    val fileMutex: Mutex,
+) {
+    fun bufferSize(): Int = bufferSize(authStore)
+
+    fun ApplicationCall.getSessionStatus(): NodeSecurity.SessionStatus {
+        val status = NodeSecurity.sessionStatus(authStore, nodeSessionToken())
+        // Serving is disabled until a local owner has explicitly been established.
+        if (status is NodeSecurity.SessionStatus.Valid) response.header("X-Vault-Role", status.record.role)
+        return status
+    }
+
+    fun ApplicationCall.hasValidAuth(): Boolean {
+        return getSessionStatus() is NodeSecurity.SessionStatus.Valid
+    }
+
+    fun ApplicationCall.getCallerProfileId(): String {
+        val status = getSessionStatus()
+        if (status is NodeSecurity.SessionStatus.Valid) return status.record.profileId
+        return ""
+    }
+
+    fun ApplicationCall.getCallerDisplayName(): String {
+        val status = getSessionStatus()
+        if (status is NodeSecurity.SessionStatus.Valid) return status.record.displayName
+        return "Guest"
+    }
+
+    // ── Role Enforcement ──────────────────────────────────────
+    fun ApplicationCall.getCallerRole(): String {
+        val status = getSessionStatus()
+        if (status is NodeSecurity.SessionStatus.Valid) return status.record.role
+
+        // Peer IDs and display names are client input, not privilege authority.
+        return "UNAUTHENTICATED"
+    }
+
+    suspend fun ApplicationCall.isPathAllowedForUser(path: String): Boolean {
+        val status = getSessionStatus()
+        if (status is NodeSecurity.SessionStatus.Valid) {
+            return StorageAccessPolicy.canAccess(status.record.role, status.record.profileId, path)
+        }
+        // A preview capability was issued only after scope authorization and
+        // still revalidates its issuing session on every request.
+        val capability = request.queryParameters["token"]?.let { mediaTokens[it] }
+        return capability?.isValid(authStore, path) == true
+    }
+
+    suspend fun ApplicationCall.requirePermission(requiredPermission: VaultPermission): Boolean {
+        val status = getSessionStatus()
+        if (status is NodeSecurity.SessionStatus.Expired) {
+            NodeLog.i("NodeHost", "Authorization denied: expired session")
+            respond(HttpStatusCode.Gone, mapOf("error" to "SESSION_EXPIRED"))
+            return false
+        }
+        if (status !is NodeSecurity.SessionStatus.Valid) {
+            NodeLog.i("NodeHost", "Authorization denied: invalid session")
+            respond(HttpStatusCode.Unauthorized, mapOf("error" to "AUTH_FAILED"))
+            return false
+        }
+        val session = status.record
+        val role = VaultRole.fromName(session.role)
+        if (!role.has(requiredPermission)) {
+            respond(HttpStatusCode.Forbidden, mapOf(
+                "error" to "PERMISSION_DENIED",
+                "requiredPermission" to requiredPermission.name,
+                "yourRole" to role.roleName
+            ))
+            return false
+        }
+        return true
+    }
+
+    fun ApplicationCall.allowedStorage(): (String) -> Boolean {
+        val principal = storagePrincipal()
+        val prefs = authStore
+        return { path -> storage.available() && principal.active(prefs) && principal.allows(path) }
+    }
+
+    fun ApplicationCall.requireCurrentStorage(path: String) {
+        if (!allowedStorage()(path)) throw StorageDeniedException()
+    }
+
+    suspend fun ApplicationCall.requireCompleteTree(doc: HostNode, path: String): Boolean {
+        return try {
+            AuthorizedStorageTree.requireComplete(doc, CanonicalStoragePath.parse(path), HostNode::children, HostNode::name, HostNode::isDirectory, allowedStorage())
+            true
+        } catch (_: Exception) {
+            respond(HttpStatusCode.Forbidden, mapOf("error" to "PATH_NOT_ALLOWED"))
+            false
+        }
+    }
+
+    fun ApplicationCall.writeScopedZip(zip: ZipOutputStream, doc: HostNode, path: String, entryRoot: String = "") {
+        val base = CanonicalStoragePath.parse(path)
+        val allowed = allowedStorage()
+        val entries = AuthorizedStorageTree.visible(doc, base, HostNode::children, HostNode::name, HostNode::isDirectory, allowed)
+        for ((file, full) in entries) {
+            if (!allowed(full.relative)) throw StorageDeniedException()
+            val suffix = full.segments.drop(base.segments.size).joinToString("/")
+            val entry = listOf(entryRoot, suffix).filter { it.isNotEmpty() }.joinToString("/")
+            if (entry.isEmpty()) continue
+            zip.putNextEntry(ZipEntry(if (file.isDirectory) "$entry/" else entry))
+            if (!file.isDirectory) file.input()?.use { AuthorizedStorageIo.copy(it, zip, full.relative, allowed) }
+                ?: throw IOException("File unreadable")
+            zip.closeEntry()
+        }
+    }
+
+    fun ApplicationCall.getActorName(): String {
+        return (getSessionStatus() as? NodeSecurity.SessionStatus.Valid)?.record?.displayName ?: "Unauthenticated"
+    }
+
+    companion object {
+        fun bufferSize(authStore: KeyValueStore): Int = when (authStore.getString("memory_mode", "Balanced")) {
+            "Optimized" -> 131072  // 128KB - fast local networks
+            "Restricted" -> 16384  // 16KB - minimal RAM footprint
+            else -> 65536          // 64KB - balanced default
+        }
+    }
+}
+
+/** What people did on this node recently, for the Activity feed and live updates. */
+class NodeActivityLog {
+    val history = ActivityRingBuffer(50)
+    val events = MutableSharedFlow<ActivityEvent>(extraBufferCapacity = 64)
+
+    fun emit(action: String, fileName: String, actor: String, details: String = "", authorizationPaths: List<String>? = null) {
+        val event = ActivityEvent(action, fileName, actor, details = details, authorizationPaths = authorizationPaths)
+        history.add(event)
+        events.tryEmit(event)
+    }
+}
+
+/** At most ten sign-in attempts a minute from one address. */
+class SignInLimiter {
+    private val authAttempts = ConcurrentHashMap<String, ArrayDeque<Long>>()
+
+    fun allows(call: ApplicationCall): Boolean {
+        val forwarded = call.request.headers["X-Forwarded-For"]
+        val ip = if (!forwarded.isNullOrBlank()) {
+            forwarded.split(",").first().trim()
+        } else {
+            call.request.local.remoteHost
+        }
+        val clientIp = ip.ifBlank { "unknown" }
+        val now = System.currentTimeMillis()
+
+        authAttempts.entries.removeIf { entry ->
+            val attempts = entry.value
+            synchronized(attempts) {
+                while (attempts.isNotEmpty() && now - attempts.first() > 60_000) {
+                    attempts.removeFirst()
+                }
+                attempts.isEmpty()
+            }
+        }
+
+        val attempts = authAttempts.getOrPut(clientIp) { ArrayDeque() }
+        synchronized(attempts) {
+            while (attempts.isNotEmpty() && now - attempts.first() > 60_000) {
+                attempts.removeFirst()
+            }
+            if (attempts.size >= 10) {
+                return false
+            }
+            attempts.addLast(now)
+            return true
+        }
+    }
+}

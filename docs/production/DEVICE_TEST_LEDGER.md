@@ -928,7 +928,7 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
 - The test file `enablit-bin-test.txt` is left in the main folder for the owner to delete (it will go to the Bin).
 - **Status:** PASS for delete and put back on the phone; erase, empty and the phone-app delete are DEFERRED_TESTS.
 
-### 2026-12-19 — DT1 part 1, the shared `:node-core` module: DEFERRED_TESTS
+### 2026-12-19 — DT1 (parts 1 and 2), the shared `:node-core` module: DEFERRED_TESTS
 No phone was connected. Before merging, on the owner's phone with the current app installed and set up:
 1. Note the cloud's link, then `adb install -r` the new build (data kept). The link must be the same.
 2. Without signing in again: the app opens as set up, and a browser that was signed in stays signed in.
@@ -937,3 +937,6 @@ No phone was connected. Before merging, on the owner's phone with the current ap
 5. Open a share link made before the update, and one made after it (with a password).
 6. Delete a test file, then put it back from the Bin. Favorites from before the update are still listed.
 7. Diagnostics still shows its event list while connecting.
+8. From the console: browse folders, open a photo and a video (skip around in it), search, create and rename a folder, move several items, download a folder as a zip.
+9. Storage shows the right free space. With an SD card or pen drive as the folder, the owner's totals show its size too.
+10. Turn the cloud off and on again; it comes back and the link still works.
