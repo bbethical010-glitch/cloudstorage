@@ -1,0 +1,79 @@
+name: Desktop (DT0)
+
+# Builds the Mac and Windows host app (docs/production/DESKTOP_PLAN.md, DT0): unit tests, the installer, and a
+# probe run on the packaged app's own runtime (drives + secure key store). Installers are unsigned (beta).
+on:
+  push:
+    branches: [ "main" ]
+    paths: [ "desktop/**", ".github/workflows/desktop.yml", "settings.gradle.kts", "build.gradle.kts" ]
+  pull_request:
+    paths: [ "desktop/**", ".github/workflows/desktop.yml", "settings.gradle.kts", "build.gradle.kts" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest   # Apple silicon
+            task: packageDmg
+            installer: desktop/build/compose/binaries/main/dmg/*.dmg
+          - os: windows-latest # x64
+            task: packageMsi
+            installer: desktop/build/compose/binaries/main/msi/*.msi
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin; jpackage needs a non-Homebrew JDK)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Unit tests
+        shell: bash
+        run: ./gradlew --no-daemon --console=plain :desktop:test
+
+      - name: Package installer
+        shell: bash
+        run: ./gradlew --no-daemon --console=plain :desktop:${{ matrix.task }}
+
+      - name: Probe the packaged app (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          desktop/build/compose/binaries/main/app/Enablit.app/Contents/MacOS/Enablit --probe-out="$RUNNER_TEMP/probe.txt"
+          cat "$RUNNER_TEMP/probe.txt"
+
+      - name: Probe the packaged app (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'probe.txt'
+          $p = Start-Process -FilePath 'desktop\build\compose\binaries\main\app\Enablit\Enablit.exe' -ArgumentList "--probe-out=$out" -Wait -PassThru
+          Get-Content $out
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+
+      - name: Installer size and checksum
+        shell: bash
+        run: |
+          for f in ${{ matrix.installer }}; do
+            ls -l "$f"
+            if command -v sha256sum >/dev/null; then sha256sum "$f"; else shasum -a 256 "$f"; fi
+          done
+
+      - name: Upload installer and probe report
+        uses: actions/upload-artifact@v4
+        with:
+          name: enablit-desktop-${{ runner.os }}
+          path: |
+            ${{ matrix.installer }}
+            ${{ runner.temp }}/probe.txt
+          retention-days: 14
