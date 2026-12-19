@@ -52,12 +52,21 @@ jobs:
           desktop/build/compose/binaries/main/app/Enablit.app/Contents/MacOS/Enablit --probe-out="$RUNNER_TEMP/probe.txt"
           cat "$RUNNER_TEMP/probe.txt"
 
-      - name: Probe the packaged app (Windows)
+      # packageMsi leaves no unpacked app behind, so this installs the .msi and probes the installed app.
+      - name: Install the .msi and probe the installed app (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          $msi = (Get-ChildItem 'desktop\build\compose\binaries\main\msi\*.msi' | Select-Object -First 1).FullName
+          $log = Join-Path $env:RUNNER_TEMP 'msi.log'
+          $i = Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart', '/l*v', "`"$log`"" -Wait -PassThru
+          if ($i.ExitCode -ne 0) { Get-Content $log -Tail 60; exit $i.ExitCode }
+          $exe = Get-ChildItem "$env:ProgramFiles\Enablit", "$env:LOCALAPPDATA\Enablit" -Filter Enablit.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { Write-Error 'Enablit.exe was not installed'; exit 1 }
+          "Installed at $($exe.FullName)"
           $out = Join-Path $env:RUNNER_TEMP 'probe.txt'
-          $p = Start-Process -FilePath 'desktop\build\compose\binaries\main\app\Enablit\Enablit.exe' -ArgumentList "--probe-out=$out" -Wait -PassThru
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList "--probe-out=$out" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error 'The probe did not finish in 2 minutes'; exit 1 }
           Get-Content $out
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
 

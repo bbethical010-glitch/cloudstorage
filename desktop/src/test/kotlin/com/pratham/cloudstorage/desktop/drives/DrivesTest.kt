@@ -42,6 +42,23 @@ class DrivesTest {
     }
 
     @Test
+    fun anOpenedDiskImageIsNotADrive() {
+        val image = mapOf("MountPoint" to "/Volumes/Installer", "VolumeName" to "Installer", "Internal" to false, "Ejectable" to true, "VolumeUUID" to "I", "BusProtocol" to "Disk Image")
+        assertNull(MacDrives.fromDiskutil(image, File("/Volumes/Installer")))
+        assertTrue(MacDrives.fromDiskutil(image + ("BusProtocol" to "Secure Digital"), File("/Volumes/Installer"))!!.external)
+    }
+
+    @Test
+    fun aDriveMovedAsideByAnotherWithTheSameNameKeepsItsIdentity() {
+        // Seen on a real pen drive: a second volume called NO NAME pushes it to "/Volumes/NO NAME 1".
+        val pen = mapOf("MountPoint" to "/Volumes/NO NAME", "VolumeName" to "NO NAME", "Internal" to false, "VolumeUUID" to "P", "BusProtocol" to "USB")
+        val before = MacDrives.fromDiskutil(pen, File("/Volumes/NO NAME"))!!
+        val after = MacDrives.fromDiskutil(pen + ("MountPoint" to "/Volumes/NO NAME 1"), File("/Volumes/NO NAME 1"))!!
+        assertEquals("/Volumes/NO NAME 1", after.mountPoint)
+        assertEquals(DriveChanges(emptyList(), emptyList()), diffDrives(listOf(before), listOf(after)))
+    }
+
+    @Test
     fun theDiskutilReaderNeverFetchesTheDtd() {
         // The fixture names Apple's DTD URL; parsing must not touch the network (no exception, no hang offline).
         val started = System.nanoTime()

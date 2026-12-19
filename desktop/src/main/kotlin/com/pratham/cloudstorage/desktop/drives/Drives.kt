@@ -78,6 +78,8 @@ object MacDrives : DriveLister {
         val internal = info["Internal"] as? Boolean ?: true
         // macOS's own hidden APFS volumes are never something to keep online.
         if (internal && mountPoint != "/" && (info["VolumeName"] as? String) in MAC_SYSTEM_VOLUMES) return null
+        // An opened .dmg (say, an app installer) mounts as an ejectable volume, but it's a file, not a plugged-in drive.
+        if ((info["BusProtocol"] as? String).equals("Disk Image", ignoreCase = true)) return null
         val ejectable = info["Ejectable"] as? Boolean ?: false
         val removable = (info["RemovableMedia"] as? Boolean ?: false) || (info["Removable"] as? Boolean ?: false)
         return DriveInfo(

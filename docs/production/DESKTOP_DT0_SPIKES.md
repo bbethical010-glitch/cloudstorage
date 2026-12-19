@@ -13,13 +13,28 @@ Plan: [DESKTOP_PLAN.md](DESKTOP_PLAN.md). Code: `desktop/` (`:desktop`), CI: `.g
 
 | Check | macOS 27.2 arm64 (this Mac) | Windows x64 (CI) |
 |---|---|---|
-| Unit tests (`:desktop:test`, 7) | Pass | See CI run |
-| Installer | `.dmg` **63 MB** (JDK bundled, jlinked) | See CI run |
+| Unit tests (`:desktop:test`) | Pass (9) | Pass (7, run 50442063747) |
+| Installer | `.dmg` **63 MB** (JDK bundled, jlinked) | `.msi` builds; size not measured yet (the run stopped at the probe step) |
 | Packaged app launches, window renders | Yes (Graphite dark spike window) | n/a (CI has no viewer) |
-| Probe on the packaged runtime | Pass | See CI run |
-| Key store round trip | Pass, macOS Keychain, 0.2–2 s | See CI run |
-| Drive list | Correct for the internal disk; macOS system volumes (Recovery, Preboot, VM…) filtered out | See CI run |
-| External drive (USB pen drive, SD card) | **Not yet tested:** none was plugged in | Not testable on CI |
+| Probe on the packaged runtime | Pass | **Not run yet:** the CI step looked for an unpacked app that `packageMsi` doesn't leave. The step now installs the `.msi` and probes the installed app |
+| Key store round trip | Pass, macOS Keychain, 0.2–2 s | Not run yet (same step) |
+| Drive list | Correct for the internal disk; macOS system volumes (Recovery, Preboot, VM…) and opened disk images filtered out | Not run yet (same step) |
+| External drive: USB pen drive | Pass, see below | Not testable on CI |
+| External drive: SD card | **Not yet tested** | Not testable on CI |
+
+## Pen drive test (macOS, 2026-12-19)
+
+A 32 GB SanDisk Cruzer Blade, FAT32, no label (macOS calls it "NO NAME"), with the packaged app running.
+
+| Check | Result |
+|---|---|
+| Listed as external, USB, FAT32, 31.0 of 32.0 GB free, "files under 4 GB only" | Pass |
+| Unmount and remount | Both noticed within about 3 s; same identity afterwards |
+| Back on another path: a second volume called "NO NAME" was mounted first, so the pen drive came back at `/Volumes/NO NAME 1` | Same identity; the two same-named volumes are told apart |
+| exFAT name | Reported as "ExFAT", no 4 GB limit (a small exFAT test image, not a real drive) |
+| Opened disk image (`.dmg`) | **Bug found and fixed:** it was listed as an external drive. Now left out |
+
+The drive was unmounted by command, not pulled out by hand. Nothing was written to it.
 
 ## Findings for later phases
 
@@ -30,8 +45,10 @@ Plan: [DESKTOP_PLAN.md](DESKTOP_PLAN.md). Code: `desktop/` (`:desktop`), CI: `.g
 5. **Plain polling is enough to notice plug-in and eject** (2 s). DT2 may switch to OS notifications (DiskArbitration, `WM_DEVICECHANGE`) for instant updates.
 6. **This Mac's Java can't download over IPv6** (Gradle and dependency downloads time out while `curl` works). `JAVA_TOOL_OPTIONS=-Djava.net.preferIPv4Stack=true` fixes local builds; CI is unaffected.
 7. **The repo folder is on a case-insensitive disk:** an untracked `Desktop/` folder already existed, so the module folder had to be renamed to lowercase `desktop/` before committing (Linux and Windows CI are case-sensitive).
+8. **Drive names aren't unique.** Unlabelled FAT drives are all "NO NAME", so DT2 must show size or bus next to the name and never key anything on the name or path.
 
 ## Still to check before DT0 is DONE
 
-- A USB pen drive and an SD card plugged into this Mac: the list, the identity, FAT32/exFAT names and plug-in/eject events (owner to plug one in).
+- An SD card in this Mac, and pulling the pen drive out by hand while the app is open.
+- A green Windows CI run: install the `.msi`, probe the installed app, record its size.
 - Install the CI-built `.msi` on a real Windows PC and run it (no Windows machine here yet).
