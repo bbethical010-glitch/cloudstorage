@@ -1,6 +1,6 @@
 # Enablit for Mac and Windows: plan
 
-Status: **PLANNED** (2026-12-19). Not an active step in PROGRESS.md yet; one phase becomes ACTIVE only when the owner starts it.
+Status (2026-12-19): **DT0** done except an SD card, a hand-pulled drive and a real Windows PC ([spike notes](DESKTOP_DT0_SPIKES.md)). **DT1** started by the owner: part 1 (shared module, core files, ports) built; part 2 (the routes inline in `ServerService`) next ([DT1 notes](DESKTOP_DT1_NODE_CORE.md)).
 
 ## 0. Core strategy
 

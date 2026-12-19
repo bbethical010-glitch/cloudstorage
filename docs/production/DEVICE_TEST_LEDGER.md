@@ -927,3 +927,13 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
   `NativeFileRepositoryTest`; trying it by hand on the phone is still to do.
 - The test file `enablit-bin-test.txt` is left in the main folder for the owner to delete (it will go to the Bin).
 - **Status:** PASS for delete and put back on the phone; erase, empty and the phone-app delete are DEFERRED_TESTS.
+
+### 2026-12-19 — DT1 part 1, the shared `:node-core` module: DEFERRED_TESTS
+No phone was connected. Before merging, on the owner's phone with the current app installed and set up:
+1. Note the cloud's link, then `adb install -r` the new build (data kept). The link must be the same.
+2. Without signing in again: the app opens as set up, and a browser that was signed in stays signed in.
+3. Turn the cloud on; it connects through Enablit online. Sign in from a new browser.
+4. Upload and download a file over 5 MB; contents match.
+5. Open a share link made before the update, and one made after it (with a password).
+6. Delete a test file, then put it back from the Bin. Favorites from before the update are still listed.
+7. Diagnostics still shows its event list while connecting.

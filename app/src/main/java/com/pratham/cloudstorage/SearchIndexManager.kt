@@ -10,26 +10,6 @@ import android.util.Log
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.withLock
 
-data class IndexEntry(
-    val name: String,
-    val path: String,
-    val mimeType: String?,
-    val size: Long,
-    val modifiedAt: Long,
-    val extension: String
-)
-
-data class SearchQuery(
-    val nameContains: String? = null,
-    val extensions: List<String>? = null,
-    val minSize: Long? = null,
-    val maxSize: Long? = null,
-    val modifiedAfter: Long? = null,
-    val modifiedBefore: Long? = null,
-    val offset: Int = 0,
-    val limit: Int = 50
-)
-
 /**
  * Manages an in-memory index of files under the provided rootUri. The index is
  * rebuilt on demand and periodically to pick up external changes.

@@ -21,13 +21,14 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         CrashRecorder.install(context)
+        installAndroidNodeLog()
 
         val prefs = context.getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE)
         val wasRunning = prefs.getBoolean("node_was_running", false)
         val savedUri = prefs.getString("selected_uri", null)
         val shareCode = runCatching { NodeIdentity.getOrCreate(context).nodeId }.getOrNull()
         val relayBaseUrl = prefs.getString("relay_base_url", null)
-        val authPrefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+        val authPrefs = context.nodeAuthStore()
 
         val storagePermissionGranted = savedUri?.let { rawUri ->
             runCatching {

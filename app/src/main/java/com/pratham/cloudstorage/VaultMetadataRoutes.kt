@@ -1,7 +1,6 @@
 package com.pratham.cloudstorage
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import io.ktor.http.ContentType
@@ -27,7 +26,7 @@ import java.util.UUID
 fun Route.vaultMetadataRoutes(
     context: Context,
     rootUri: Uri,
-    prefs: SharedPreferences,
+    prefs: KeyValueStore,
     rootAvailable: () -> Boolean,
     now: () -> Long = System::currentTimeMillis,
 ) {

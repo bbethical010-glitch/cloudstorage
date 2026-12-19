@@ -65,6 +65,7 @@ import com.pratham.cloudstorage.AutoLaunchGuidance
 import com.pratham.cloudstorage.BackgroundAccess
 import com.pratham.cloudstorage.HostReachability
 import com.pratham.cloudstorage.NodeSecurity
+import com.pratham.cloudstorage.nodeAuthStore
 import com.pratham.cloudstorage.storageFolderLabel
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
@@ -493,7 +494,7 @@ private fun ColumnScope.LaptopStep(
     val shownAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val signedIn = recentEvents.any { it.action == AuditAction.LOGIN_SUCCESS && it.timestamp >= shownAt }
     val name = username ?: remember {
-        NodeSecurity.getStoredUsername(context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE))
+        NodeSecurity.getStoredUsername(context.nodeAuthStore())
     }
     WeatherElement(WeatherState.On, size = 140.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
     if (signedIn) {

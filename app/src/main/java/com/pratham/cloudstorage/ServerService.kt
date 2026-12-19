@@ -125,14 +125,6 @@ private object ArchiveSafety {
     }
 }
 
-/**
- * Event emitted when a background extraction task completes.
- */
-data class ExtractionEvent(
-    val batchId: String,
-    val success: Boolean,
-    val error: String? = null
-)
 
 data class InviteRecord(
     val code: String,
@@ -230,6 +222,7 @@ class ServerService : Service() {
     override fun onCreate() {
         super.onCreate()
         CrashRecorder.install(this)
+        installAndroidNodeLog()
         TransferManager.attachJournal(FileTransferJournal(filesDir))
         uploadNotificationManager = UploadNotificationManager(this)
 
@@ -265,7 +258,7 @@ class ServerService : Service() {
         val relayPingMsFlow = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
 
         fun getBufferSize(context: android.content.Context): Int {
-            val prefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+            val prefs = context.nodeAuthStore()
             return when (prefs.getString("memory_mode", "Balanced")) {
                 "Optimized" -> 131072  // 128KB - fast local networks
                 "Restricted" -> 16384  // 16KB - minimal RAM footprint
@@ -276,9 +269,7 @@ class ServerService : Service() {
         /**
          * Shared flow for extraction results, consumed by the WebRTC signaling layer.
          */
-        val extractionEvents = kotlinx.coroutines.flow.MutableSharedFlow<ExtractionEvent>(
-            extraBufferCapacity = 64
-        )
+        val extractionEvents = ArchiveExtraction.events
 
         /**
          * Live list of connected peers, observed by MainActivity for WebView state.
@@ -322,17 +313,17 @@ class ServerService : Service() {
         )
 
         fun createInvite(role: VaultRole, context: Context, expiryHours: Int = 24): InviteRecord {
-            val prefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+            val prefs = context.nodeAuthStore()
             return inviteRecord(NodeSecurity.createInvite(prefs, role.roleName, expiryHours))
         }
 
         fun listActiveInvites(context: Context): List<InviteRecord> {
-            val prefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+            val prefs = context.nodeAuthStore()
             return NodeSecurity.listInvites(prefs).map(::inviteRecord).sortedByDescending { it.createdAt }
         }
 
         fun revokeInvite(context: Context, code: String): Boolean = NodeSecurity.revokeInvite(
-            context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE), code
+            context.nodeAuthStore(), code
         )
 
         /**
@@ -345,12 +336,12 @@ class ServerService : Service() {
         }
 
         fun issueRoleSession(role: VaultRole, displayName: String = "Guest", existingToken: String? = null, context: Context): String {
-            val prefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+            val prefs = context.nodeAuthStore()
             return NodeSecurity.issueRoleSessionForContext(prefs, role.roleName, displayName.ifBlank { role.roleName.lowercase() }, existingToken)
         }
 
         fun checkRoleSession(token: String?, context: Context): SessionStatus {
-            val prefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+            val prefs = context.nodeAuthStore()
             return when (val status = NodeSecurity.sessionStatus(prefs, token)) {
                 is NodeSecurity.SessionStatus.Valid -> SessionStatus.Valid(
                     SessionRecord(status.record.tokenHash, status.record.role, status.record.createdAt, status.record.expiresAt, status.record.displayName, status.record.profileId)
@@ -373,7 +364,7 @@ class ServerService : Service() {
                     stopSelf(startId)
                     return START_NOT_STICKY
                 }
-                val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+                val authPrefs = nodeAuthStore()
                 val ownerGeneration = NodeSecurity.ownerGeneration(authPrefs)
                 if (ownerGeneration == null) {
                     DebugEventLogger.log("SERVICE_START_BLOCKED owner_not_ready")
@@ -650,7 +641,7 @@ class ServerService : Service() {
                         // A preview capability was issued only after scope authorization and
                         // still revalidates its issuing session on every request.
                         val capability = request.queryParameters["token"]?.let { mediaTokens[it] }
-                        return capability?.isValid(getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE), path) == true
+                        return capability?.isValid(nodeAuthStore(), path) == true
                     }
 
 
@@ -696,7 +687,7 @@ class ServerService : Service() {
 
                     fun io.ktor.server.application.ApplicationCall.allowedStorage(): (String) -> Boolean {
                         val principal = storagePrincipal()
-                        val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+                        val prefs = nodeAuthStore()
                         return { path -> selectedRootAvailable() && principal.active(prefs) && principal.allows(path) }
                     }
 
@@ -750,7 +741,7 @@ class ServerService : Service() {
                         return (getSessionStatus() as? SessionStatus.Valid)?.record?.displayName ?: "Unauthenticated"
                     }
 
-                    val authorizationPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+                    val authorizationPrefs = nodeAuthStore()
                     nodeAuthorization(authorizationPrefs, rootAvailable = ::selectedRootAvailable) { request ->
                         val path = request.request.queryParameters["path"] ?: request.request.queryParameters["relativePath"]
                         val capability = request.request.queryParameters["token"]?.let { mediaTokens[it] }
@@ -869,7 +860,7 @@ class ServerService : Service() {
                             try {
                                 val obj = org.json.JSONObject(body)
                                 val isPublic = obj.optBoolean("isPublic", true)
-                                val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+                                val prefs = nodeAuthStore()
                                 prefs.edit().putBoolean("node_is_public", isPublic).apply()
 
                                 // Immediately notify relay of the change
@@ -939,9 +930,7 @@ class ServerService : Service() {
 
                         val shareAuthority = PublicShareAccess(
                             ownerGeneration = { if (selectedRootAvailable()) NodeSecurity.ownerGeneration(authorizationPrefs) else null },
-                            persistence = PublicShareAccess.SharedPreferencesPersistence(
-                                getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE)
-                            ),
+                            persistence = PublicShareAccess.SharedPreferencesPersistence(keyValueStore("cloud_storage_app")),
                             authorityId = {
                                 if (!selectedRootAvailable()) null else runCatching {
                                     "${NodeIdentity.getOrCreate(this@ServerService).nodeId}\n" +
@@ -1011,7 +1000,7 @@ class ServerService : Service() {
                         )
 
                         nodeAuthRoutes(
-                            getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE),
+                            nodeAuthStore(),
                             attemptAllowed = ::isAuthAttemptAllowed,
                             activity = { action, role, actor ->
                                 emitActivity(action, role, actor, authorizationPaths = emptyList())
@@ -1029,7 +1018,7 @@ class ServerService : Service() {
                                 return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_path"))
                             }
                             
-                            val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+                            val prefs = nodeAuthStore()
                             val now = System.currentTimeMillis()
                             val mediaToken = NodeSecurity.withSession(prefs, call.extractSessionToken(), now = now) { session ->
                                 SessionMediaToken(path, minOf(session.expiresAt, now + 3600_000), session.tokenHash)
@@ -1123,7 +1112,7 @@ class ServerService : Service() {
                         // ── Guest Access Route ───────────────────────────────
                         route("/guest") {
                             get("/files") {
-                                val guestPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                                val guestPrefs = nodeAuthStore()
                                 if (!guestPrefs.getBoolean("guest_access_enabled", false)) {
                                     return@get call.respond(HttpStatusCode.Forbidden, mapOf("error" to "guest_access_disabled"))
                                 }
@@ -2791,7 +2780,7 @@ class ServerService : Service() {
                                 android.util.Log.e("Analytics", "Storage calculation error", e)
                             }
 
-                            val activeSessions = NodeSecurity.sessionCount(getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE))
+                            val activeSessions = NodeSecurity.sessionCount(nodeAuthStore())
                             val eventsLast24h = recentEvents.size
                             
                             val hourlyUploads = LongArray(24)
@@ -2865,7 +2854,7 @@ class ServerService : Service() {
                 }
             }
 
-            val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+            val prefs = nodeAuthStore()
             // Reset/credential replacement can occur while the listener is being built.
             // Publish/start only under the same owner generation that authorized startup.
             var published = false
@@ -3009,10 +2998,9 @@ class ServerService : Service() {
         relayTunnelJob = tunnelJob
         val tunnelScope = CoroutineScope(scope.coroutineContext + tunnelJob)
         relayTunnelClient = RelayTunnelClient(
-            context = this,
+            host = androidTunnelHost(this, rootUri, onPing = { relayPingMsFlow.value = it }),
             relayBaseUrl = relayBaseUrl,
             shareCode = shareCode,
-            rootUri = rootUri,
             onStatusChange = { status ->
                 if (!isServiceRunning || revision != relayStatusRevision.get()) return@RelayTunnelClient
                 DebugEventLogger.log("TUNNEL_STATUS ${status.name}")
@@ -3034,7 +3022,7 @@ class ServerService : Service() {
                             if (totalBytes > 0) totalBytes - total else 0L
                         } ?: 0L
                         val totalBytes = getTotalBytesForSafRoot(rootUri) ?: 0L
-                        val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+                        val prefs = nodeAuthStore()
                         val isPublicPref = prefs.getBoolean("node_is_public", true)
                         try {
                             client.sendHeartbeatStats(used, totalBytes, isPublicPref)

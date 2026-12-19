@@ -35,7 +35,7 @@ Then inspect `git status --short --branch`, the current diff and relevant source
 - Canonical Android host: `app/` (Kotlin/Compose, embedded Ktor, SAF).
 - Public gateway: `relay/` (Ktor/Netty); browser UI: `ui/` (React/Vite).
 - `android/` is a separate Capacitor shell, not the canonical root Gradle `:app` target. Other platform/design/generated directories require investigation before modification/removal.
-- Root Gradle includes `:app` and `:relay`.
+- Root Gradle includes `:app`, `:relay`, `:node-core` (pure-JVM node code shared with the coming desktop app) and the `:desktop` spike.
 - Original baseline command: `./gradlew :app:testDebugUnitTest :app:lintRelease :app:bundleRelease :relay:build --console=plain`.
 - Frontend baseline: run `npm run build` in `ui/`; this does not typecheck. Use current commands added by subsequent steps as documented.
 - The original build passed but the AAB was unsigned and relay tests were absent. These are historical facts, not a production approval.

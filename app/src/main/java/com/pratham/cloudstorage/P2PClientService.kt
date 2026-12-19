@@ -104,6 +104,7 @@ class P2PClientService : Service(), DownloadListener, RemoteNodeClient.UploadLis
 
     override fun onCreate() {
         super.onCreate()
+        installAndroidNodeLog()
         TransferManager.attachJournal(FileTransferJournal(filesDir))
         UploadNotificationManager(this)
         instance = this

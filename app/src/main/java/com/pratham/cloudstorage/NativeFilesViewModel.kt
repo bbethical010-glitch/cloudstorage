@@ -13,7 +13,8 @@ import java.util.concurrent.atomic.AtomicLong
 class NativeFilesViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application
     private val prefs = app.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
-    private val auth = app.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+    private val authPrefs = app.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+    private val auth = authPrefs.asKeyValueStore()
     private val rootRevision = AtomicLong()
     val controller = NativeFilesController(viewModelScope, ::repository)
     private val rootListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -26,7 +27,7 @@ class NativeFilesViewModel(application: Application) : AndroidViewModel(applicat
     }
     private var ownerGeneration = NodeSecurity.ownerGeneration(auth)
 
-    init { prefs.registerOnSharedPreferenceChangeListener(rootListener); auth.registerOnSharedPreferenceChangeListener(ownerListener) }
+    init { prefs.registerOnSharedPreferenceChangeListener(rootListener); authPrefs.registerOnSharedPreferenceChangeListener(ownerListener) }
 
     private fun invalidate() {
         rootRevision.incrementAndGet()
@@ -68,7 +69,7 @@ class NativeFilesViewModel(application: Application) : AndroidViewModel(applicat
     override fun onCleared() {
         rootRevision.incrementAndGet()
         prefs.unregisterOnSharedPreferenceChangeListener(rootListener)
-        auth.unregisterOnSharedPreferenceChangeListener(ownerListener)
+        authPrefs.unregisterOnSharedPreferenceChangeListener(ownerListener)
         super.onCleared()
     }
 }

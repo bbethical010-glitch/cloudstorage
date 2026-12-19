@@ -16,7 +16,7 @@ class UsersInstrumentedTest {
     @Test fun createLoginDowngradeAndRemoveRealUser() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefsName = "users-ui-test-${UUID.randomUUID()}"
-        val prefs = context.getSharedPreferences(prefsName, 0)
+        val prefs = context.keyValueStore(prefsName)
         try {
             NodeSecurity.establishLocalOwner(prefs, "owner", "synthetic owner password")
             val manager = ProfileManager(prefs)
