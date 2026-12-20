@@ -3,6 +3,11 @@
 Guidance for Claude Code in this repository.
 
 ## What this is
+**Core strategy: put people's external drives online.** Enablit's main purpose is making pen drives,
+portable SSDs, hard drives and SD cards reachable from anywhere in the world through the Enablit apps.
+Share links are a feature, not the point. Plan, design and word everything for a plugged-in drive as the
+host storage, including hot-plug, eject, changing mount points, stable drive identity and filesystem limits.
+
 A self-hosted personal-cloud app. An Android phone runs a storage node: a foreground
 service with an embedded Ktor server over SAF storage. Browsers reach it through a public
 relay (Render) over an outbound WebSocket tunnel. A React web console is served by both

@@ -1,0 +1,88 @@
+name: Desktop (DT0)
+
+# Builds the Mac and Windows host app (docs/production/DESKTOP_PLAN.md, DT0): unit tests, the installer, and a
+# probe run on the packaged app's own runtime (drives + secure key store). Installers are unsigned (beta).
+on:
+  push:
+    branches: [ "main" ]
+    paths: [ "desktop/**", ".github/workflows/desktop.yml", "settings.gradle.kts", "build.gradle.kts" ]
+  pull_request:
+    paths: [ "desktop/**", ".github/workflows/desktop.yml", "settings.gradle.kts", "build.gradle.kts" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest   # Apple silicon
+            task: packageDmg
+            installer: desktop/build/compose/binaries/main/dmg/*.dmg
+          - os: windows-latest # x64
+            task: packageMsi
+            installer: desktop/build/compose/binaries/main/msi/*.msi
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin; jpackage needs a non-Homebrew JDK)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Unit tests
+        shell: bash
+        run: ./gradlew --no-daemon --console=plain :desktop:test
+
+      - name: Package installer
+        shell: bash
+        run: ./gradlew --no-daemon --console=plain :desktop:${{ matrix.task }}
+
+      - name: Probe the packaged app (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          desktop/build/compose/binaries/main/app/Enablit.app/Contents/MacOS/Enablit --probe-out="$RUNNER_TEMP/probe.txt"
+          cat "$RUNNER_TEMP/probe.txt"
+
+      # packageMsi leaves no unpacked app behind, so this installs the .msi and probes the installed app.
+      - name: Install the .msi and probe the installed app (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem 'desktop\build\compose\binaries\main\msi\*.msi' | Select-Object -First 1).FullName
+          $log = Join-Path $env:RUNNER_TEMP 'msi.log'
+          $i = Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart', '/l*v', "`"$log`"" -Wait -PassThru
+          if ($i.ExitCode -ne 0) { Get-Content $log -Tail 60; exit $i.ExitCode }
+          $exe = Get-ChildItem "$env:ProgramFiles\Enablit", "$env:LOCALAPPDATA\Enablit" -Filter Enablit.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { Write-Error 'Enablit.exe was not installed'; exit 1 }
+          "Installed at $($exe.FullName)"
+          $out = Join-Path $env:RUNNER_TEMP 'probe.txt'
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList "--probe-out=$out" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error 'The probe did not finish in 2 minutes'; exit 1 }
+          Get-Content $out
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+
+      - name: Installer size and checksum
+        shell: bash
+        run: |
+          for f in ${{ matrix.installer }}; do
+            ls -l "$f"
+            if command -v sha256sum >/dev/null; then sha256sum "$f"; else shasum -a 256 "$f"; fi
+          done
+
+      - name: Upload installer and probe report
+        uses: actions/upload-artifact@v4
+        with:
+          name: enablit-desktop-${{ runner.os }}
+          path: |
+            ${{ matrix.installer }}
+            ${{ runner.temp }}/probe.txt
+          retention-days: 14
