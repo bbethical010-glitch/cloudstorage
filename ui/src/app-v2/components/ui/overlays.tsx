@@ -55,7 +55,7 @@ export const Dialog: React.FC<{
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onKeyDown={onKeyDown}>
-      <div className="absolute inset-0 bg-gs-overlay" aria-hidden="true" onClick={() => { if (!busy) onClose(); }} />
+      <div className="gs-fade-in absolute inset-0 bg-gs-overlay" aria-hidden="true" onClick={() => { if (!busy) onClose(); }} />
       <div
         ref={panel}
         role="dialog"
@@ -63,7 +63,7 @@ export const Dialog: React.FC<{
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className="relative w-full max-w-md rounded-gs-dialog border border-gs-border bg-gs-surface-raised shadow-gs-float outline-none"
+        className="gs-pop-in relative w-full max-w-md rounded-gs-dialog border border-gs-border bg-gs-surface-raised shadow-gs-float outline-none"
       >
         <div className="flex gap-3 px-5 pt-5 pb-4">
           {icon && (

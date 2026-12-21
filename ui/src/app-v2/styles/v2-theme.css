@@ -164,3 +164,56 @@ html {
 .gs-square-loader__square:nth-of-type(6) { animation-delay: -8.5714285714s; }
 .gs-square-loader__square:nth-of-type(7) { animation-delay: -10s; }
 @media (prefers-reduced-motion: reduce) { .gs-square-loader__square { animation-play-state: paused; } }
+
+/* From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/pretty-treefrog-77
+   MIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem)
+   The "enablit" wordmark (BootScreenV2), the web twin of the app's EnablitLoader: strokes drawn and erased over 2 s,
+   the bowl of the "a" turning in 270° steps over 8 s. Starts 1 s into the cycle, where the letters are gone, so the
+   word draws itself in. Still (whole word) with .gs-wordmark-still or reduced motion. */
+@keyframes gs-wordmark-dash { 0% { stroke-dasharray: 0 1 359 0; } 50% { stroke-dasharray: 0 359 1 0; } 100% { stroke-dasharray: 359 1 0 0; } }
+@keyframes gs-wordmark-ring-dash { 0% { stroke-dasharray: 270 90; } 50% { stroke-dasharray: 0 360; } 100% { stroke-dasharray: 270 90; } }
+@keyframes gs-wordmark-offset { 0% { stroke-dashoffset: 365; } 100% { stroke-dashoffset: 5; } }
+@keyframes gs-wordmark-spin {
+  0% { transform: rotate(0deg); } 12.5%, 25% { transform: rotate(270deg); } 37.5%, 50% { transform: rotate(540deg); }
+  62.5%, 75% { transform: rotate(810deg); } 87.5%, 100% { transform: rotate(1080deg); }
+}
+.gs-wordmark { display: block; width: 100%; height: auto; overflow: visible; }
+.gs-wordmark-letter { animation: gs-wordmark-dash 2s ease-in-out -1s infinite, gs-wordmark-offset 2s linear -1s infinite; }
+.gs-wordmark-ring {
+  transform-box: fill-box; transform-origin: center;
+  animation: gs-wordmark-ring-dash 2s ease-in-out -1s infinite, gs-wordmark-spin 8s ease-in-out -1s infinite, gs-wordmark-offset 2s linear -1s infinite;
+}
+.gs-wordmark-still .gs-wordmark-letter, .gs-wordmark-still .gs-wordmark-ring { animation: none; }
+@media (prefers-reduced-motion: reduce) { .gs-wordmark-letter, .gs-wordmark-ring { animation: none !important; } }
+
+/* Boot screen: over the page while it starts; never takes clicks (the first click or key skips it). */
+.gs-boot {
+  position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
+  background: var(--gs-bg); pointer-events: none; transition: opacity .35s ease;
+}
+.gs-boot-out { opacity: 0; }
+.gs-boot-word { width: min(80vw, 340px); }
+
+/* Screen motion (owner request 2026-12-22; replaces G5's "dialogs and panels appear in place"): a new screen or
+   folder rises in, panels slide in from their side, dialogs settle in. Short (≤ 240 ms), opacity and a few pixels of
+   movement only, and none of it with reduced motion. Fill mode is `backwards`, so nothing stays on an element once it
+   has arrived: a lingering transform would make it the containing block of its fixed children (the sidebar's resize
+   handle, a dialog inside a section) and let its overflow clip them. */
+@keyframes gs-screen-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes gs-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gs-panel-in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes gs-pop-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes gs-side-in { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+@keyframes gs-rise-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.gs-screen-in { animation: gs-screen-in .22s cubic-bezier(.2, .8, .2, 1) backwards; }
+.gs-fade-in { animation: gs-fade-in .18s ease-out backwards; }
+.gs-panel-in { animation: gs-panel-in .24s cubic-bezier(.2, .8, .2, 1) backwards; }
+.gs-pop-in { animation: gs-pop-in .2s cubic-bezier(.2, .8, .2, 1) backwards; }
+.gs-side-in { animation: gs-side-in .22s cubic-bezier(.2, .8, .2, 1) backwards; }
+.gs-rise-in { animation: gs-rise-in .24s cubic-bezier(.2, .8, .2, 1) backwards; }
+/* The page follows the sidebar's width smoothly when it is shown or hidden, but not while its edge is dragged. */
+.gs-nav-ease { transition: padding-left .22s cubic-bezier(.2, .8, .2, 1), left .22s cubic-bezier(.2, .8, .2, 1); }
+body[data-gs-resizing] .gs-nav-ease { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .gs-screen-in, .gs-fade-in, .gs-panel-in, .gs-pop-in, .gs-side-in, .gs-rise-in { animation: none !important; }
+}

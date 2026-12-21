@@ -25,7 +25,7 @@ export const FloatingTransferDockV2: React.FC<FloatingTransferDockV2Props> = ({
   const failed = summary.failedCount > 0 ? `${summary.failedCount} didn’t finish` : null;
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 pointer-events-none">
+    <div className="gs-rise-in fixed bottom-6 right-6 z-50 pointer-events-none">
       <button
         type="button"
         onClick={onExpandTransfers}

@@ -37,7 +37,7 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
 }) => {
   const { canUpload, role } = usePermissions();
   return (
-    <header className="relative md:fixed top-0 left-0 md:left-[var(--gs-nav-w,18rem)] right-0 min-h-16 md:h-16 bg-gs-bg border-b border-gs-border z-40 px-3 md:px-6 py-2 md:py-0 flex flex-wrap items-center justify-between gap-2 md:gap-4">
+    <header className="gs-nav-ease relative md:fixed top-0 left-0 md:left-[var(--gs-nav-w,18rem)] right-0 min-h-16 md:h-16 bg-gs-bg border-b border-gs-border z-40 px-3 md:px-6 py-2 md:py-0 flex flex-wrap items-center justify-between gap-2 md:gap-4">
       <div className="w-full md:flex-1 md:max-w-2xl min-w-0 flex items-center gap-2">
         {onShowSidebar && (
           <button

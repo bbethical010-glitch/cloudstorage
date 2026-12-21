@@ -118,7 +118,7 @@ export const FilePreviewV2: React.FC<FilePreviewV2Props> = ({ file, request, nod
   if (expanded) {
     // Rendered at the page's top level: the details panel's blur would otherwise keep it inside the panel.
     return createPortal(
-      <div role="dialog" aria-modal="true" aria-label={`Preview of ${file.name}`} className="fixed inset-0 z-[70] flex flex-col bg-gs-text/90 p-4 md:p-8">
+      <div role="dialog" aria-modal="true" aria-label={`Preview of ${file.name}`} className="gs-fade-in fixed inset-0 z-[70] flex flex-col bg-gs-text/90 p-4 md:p-8">
         <div className="mb-3 flex items-center justify-between gap-3 text-gs-bg">
           <span className="min-w-0 truncate text-sm font-semibold">{file.name}</span>
           <button type="button" onClick={() => setExpanded(false)} aria-label="Close full-window preview"
