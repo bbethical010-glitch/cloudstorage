@@ -293,7 +293,7 @@ def paths_with_prefix(root: Path, paths: Sequence[Path], prefixes: tuple[str, ..
 
 def build_input_paths(root: Path) -> list[Path]:
     paths: set[Path] = set()
-    for directory in ("app/src", "relay/src", "ui/src", "ui/tests"):
+    for directory in ("app/src", "node-core/src", "relay/src", "ui/src", "ui/tests"):
         paths.update(_files_under(root, directory))
     for relative in (
         "gradlew",
@@ -305,6 +305,7 @@ def build_input_paths(root: Path) -> list[Path]:
         "settings.gradle.kts",
         "gradle.properties",
         "app/build.gradle.kts",
+        "node-core/build.gradle.kts",
         "relay/build.gradle.kts",
         "ui/package.json",
         "ui/package-lock.json",
@@ -407,6 +408,7 @@ def verify(root: Path) -> None:
     ]
 
     app_reports = sorted((root / "app/build/test-results/testDebugUnitTest").glob("TEST-*.xml"))
+    node_core_reports = sorted((root / "node-core/build/test-results/test").glob("TEST-*.xml"))
     relay_reports = sorted((root / "relay/build/test-results/test").glob("TEST-*.xml"))
     browser_report = require_files(
         root,
@@ -414,10 +416,11 @@ def verify(root: Path) -> None:
         "browser JUnit evidence",
     )
     verify_junit_evidence(app_reports, "app JVM tests")
+    verify_junit_evidence(node_core_reports, "node-core JVM tests")
     verify_junit_evidence(relay_reports, "relay JVM tests")
     verify_junit_evidence(browser_report, "browser Playwright tests")
     require_fresh_evidence(root, browser_report, ui_inputs, "Browser evidence")
-    require_fresh_evidence(root, app_reports + relay_reports, gradle_inputs, "Gradle evidence")
+    require_fresh_evidence(root, app_reports + node_core_reports + relay_reports, gradle_inputs, "Gradle evidence")
 
     lint_reports = require_files(
         root,

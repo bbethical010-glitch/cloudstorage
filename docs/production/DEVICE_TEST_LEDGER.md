@@ -927,3 +927,84 @@ Documentation reconciliation and claim-to-evidence truth sheet: [S24 documentati
   `NativeFileRepositoryTest`; trying it by hand on the phone is still to do.
 - The test file `enablit-bin-test.txt` is left in the main folder for the owner to delete (it will go to the Bin).
 - **Status:** PASS for delete and put back on the phone; erase, empty and the phone-app delete are DEFERRED_TESTS.
+
+### 2026-12-19 — DT1 (parts 1 and 2), the shared `:node-core` module: DEFERRED_TESTS
+No phone was connected. Before merging, on the owner's phone with the current app installed and set up:
+1. Note the cloud's link, then `adb install -r` the new build (data kept). The link must be the same.
+2. Without signing in again: the app opens as set up, and a browser that was signed in stays signed in.
+3. Turn the cloud on; it connects through Enablit online. Sign in from a new browser.
+4. Upload and download a file over 5 MB; contents match.
+5. Open a share link made before the update, and one made after it (with a password).
+6. Delete a test file, then put it back from the Bin. Favorites from before the update are still listed.
+7. Diagnostics still shows its event list while connecting.
+8. From the console: browse folders, open a photo and a video (skip around in it), search, create and rename a folder, move several items, download a folder as a zip.
+9. Storage shows the right free space. With an SD card or pen drive as the folder, the owner's totals show its size too.
+10. Turn the cloud off and on again; it comes back and the link still works.
+
+### 2026-12-20 — Device run: DT1 (`:node-core`), boot screen and recent fixes on a third phone (vivo I2221, Android 16)
+- **Setup:** Enablit was not installed, so there was no real owner. Test account, test folder, USB, 5G mobile data, live relay (still serving
+  the console from before PR #32). Old build: `fe72537d` (APK SHA-256 `34648f13…`). New build: **uncommitted** merge of `5b832a56` and
+  `feature/boot-loader` `f3fc93f0` (APK SHA-256 `79c95889…`). The DT1 branch alone does not contain the boot screen.
+- **How:** set up on the old build, then `install -r` the new one. Owner requests went over USB to the phone's own server (`adb forward`),
+  public links through the relay. **Not covered: an owner signed in from a browser through the relay.**
+- **Instrumented tests: PASS** (`am instrument`): 8 on a fresh install, then the 2 SAF provider tests once the test folder was granted.
+- **DT1 steps:**
+
+| Step | Result |
+|---|---|
+| 1 Same link after update | PASS |
+| 2 Still set up, old sign-in still valid | PASS for the data; after a normal update **the cloud itself stays off (R4)** |
+| 3 Turns on, connects, new sign-in | PASS once turned on by hand (sign-in over USB only) |
+| 4 Upload and download over 5 MB | PARTIAL: 7 and 50 MiB up over USB, hashes match; down through the relay 7 and 20 MiB match, **35 and 50 MiB FAIL (R1)** |
+| 5 Share links from before and after, with password | PASS through the relay |
+| 6 Delete, put back, favorites kept | PASS |
+| 7 Event list | PARTIAL: list present while connected; not looked at while connecting |
+| 8 Browse, photo, video seek, search, folders, move, zip | PASS at the API; **the console's folder download FAILS (R2)**; photo and video were compared byte for byte, not looked at |
+| 9 Free space; drive size | PASS for phone storage; SD card or pen drive NOT RUN |
+| 10 Off and on | PASS |
+
+- **Recent fixes:** Activity tab with empty history, repeated visits, same process: PASS. Cloud button text changes about 0.1 s after the
+  tap, on in about 1.7 s: PASS. Steady status: two changes for one transfer; files less than 3 s apart read as one: PASS. Boot screen
+  plays after about 1 s of plain dark screen: PASS. Phone-app delete to the Bin: PASS.
+- **Also PASS:** empty fields on first setup; battery row turns to done; "Your laptop is in!"; viewer and editor limits; share links cannot
+  leave their folder; a stopped link answers 410; `am kill` leaves the cloud running (specialUse foreground service); 7 and 20 MiB relay downloads with the screen off (charging); light mode; 200% text
+  (only "Documents" splits mid-word).
+- **Defects. None is known to come from DT1.** R1, R2, R4, R5 (phone part), R6 and R7 happen on the old build too, on this phone. The
+  relay's 1 MiB limit in R5 is in relay code DT1 did not change. R3 and R8 were not compared:
+  - **R1 (high):** larger downloads through the relay are cut short and still end as a normal, complete-looking 200. Full: 7 MiB (three times)
+    and 20 MiB (25 s, and 54 s with the screen off). Cut: 35 MiB at 22.9 MiB after 22 s; 50 MiB at 23.1 MiB after 29 s and at 21.5 MiB after
+    37 s; on the old build, 35 MiB at 11.6 MiB after 223 s on a slow connection. So the cutoff is not a fixed size, and files under 20 MiB may
+    be hit as well. The same 50 MiB file is complete over USB. Cause not proven. To check first: the 10 s `STREAM_BACKPRESSURE_TIMEOUT_MILLIS` in
+    `RelayServer.kt` together with buffering in front of the relay. The error being hidden from the browser is a defect of its own.
+  - **R2 (high):** the console downloads a folder from `/api/download-zip`, which the phone does not have (404). `/api/download-folder` works.
+  - **R3 (medium):** the phone's Files tab does not show files added from a browser until something makes it reload.
+  - **R4 (high):** after a normal app update the cloud is off, and stays off when the app is opened. Opening the app also sets
+    `node_was_running=false`. Old build: same. Opening after a force-stop did bring it back (3 of 3, about 1 s), which hid this at first;
+    opening after an `am instrument` run did not.
+  - **R5 (medium):** guests cannot add files through a "Look and add" link: the page has no upload control, the phone answers 500 for
+    900 KB and 7 MiB files (20 bytes work), and the relay refuses over 1 MiB (413).
+  - **R6 (low):** `POST /api/auth/create-invite` always answers 500. `VaultRole.all` holds a null when a role is touched before the list
+    (proven in a JVM test). No screen calls it; invites made in the phone app work. Old build: same.
+  - **R7 (low):** `/api/download_bulk` with a folder in the selection gives a broken zip (likely a duplicate folder entry). No current screen calls it.
+  - **R8 (low):** heartbeats fill the 200-line event list in about 17 minutes. On vivo the battery option is called "Allow background power
+    usage", not "Unrestricted".
+- **Still DEFERRED_TESTS:** rotation (it ran while the cloud was off, so it does not count); G5 splash icon; owner upload through the relay; SD card, pen drive and pulling a drive out; camera QR scan and a second phone;
+  reboot recovery; screen-off upload and unplugged use; TalkBack; Bin erase and empty; password reset; push; same-Wi-Fi direct transfer; 500 MiB files.
+
+### 2026-12-21 — Fixes for R1, R2, R4 and R7: DEFERRED_TESTS on a phone
+- **R1, cause proven.** Both the relay's queue and Netty's write timeout gave up after 10 s without room, downloads had a 50 MiB total cap,
+  OkHttp on the phone closes the whole relay connection when 16 MiB wait to be sent, and Ktor ends a response normally even when its body fails, so a cut file looked finished. Now the relay offers a window (1 MiB, less when several run at once), the phone
+  keeps to it and waits for credit (`RelayDownloads.kt`), the download cap is gone, a reader may pause for 120 s, and a failed download drops the
+  connection on both the relay and the phone. A shared file also states its size. At most 32 downloads from one phone run at once. Tested: new
+  app code with the old relay behaves as today (it still cuts files). Not tested: the old app with the new relay. **R1 is only gone when
+  both the relay and the app are updated.**
+- **R2:** the console uses `/api/download-folder` and refuses a zip without its ending.
+- **R4:** opening the app turns the cloud back on if it was on before (`NodeAutoStart`). A cloud turned off by hand stays off.
+  It does not yet come back by itself after an update, before the app is opened: that needs `BootReceiver`.
+- **R7:** a folder in `/api/download_bulk` is no longer written twice.
+- **Evidence:** `RelaySlowDownloadTest`, `RelayDownloadsTest`, `FailedDownloadTest`, `NodeAutoStartTest`, two console tests;
+  `HostRoutesContractTest` re-recorded with only the two intended changes. On this Mac, the phone's real tunnel and server code through a separate
+  relay process: 70 MiB with a 14 s pause gave 70 of 70 MiB on the new relay; the old one gave 28 MiB and ended normally.
+- **On a phone, check:** 35, 50 and 100 MiB downloads through the deployed relay, also while browsing; a folder download from the console;
+  update the app with the cloud on, open it, and see it come on without a tap; turn it off, close and reopen, and see it stay off.
+- **Status:** DEFERRED_TESTS (the phone was unplugged before this run; the relay is not deployed).

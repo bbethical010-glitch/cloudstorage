@@ -20,6 +20,11 @@ import com.google.firebase.messaging.RemoteMessage
  * shows them while it is in the foreground, and reports token changes with a check-in.
  */
 class PushMessagingService : FirebaseMessagingService() {
+    override fun onCreate() {
+        super.onCreate()
+        installAndroidNodeLog()
+    }
+
     override fun onNewToken(token: String) {
         ControlPlane.onNewPushToken(applicationContext, token)
     }

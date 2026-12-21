@@ -141,7 +141,7 @@ internal fun captureDiagnosticReport(context: Context): String {
         "Configured relay origin" to DiagnosticRedactor.endpoint(prefs.getString(MainActivity.PREF_RELAY_BASE_URL, BuildConfig.RELAY_BASE_URL).orEmpty()),
         "Tunnel status (service)" to ServerService.tunnelStatusFlow.value.name,
         "Node requested running (preference, not liveness)" to prefs.getBoolean("node_was_running", false).toString(),
-        "Owner ready" to runCatching { NodeSecurity.canServe(context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)) }.getOrDefault(false).toString(),
+        "Owner ready" to runCatching { NodeSecurity.canServe(context.nodeAuthStore()) }.getOrDefault(false).toString(),
         "Storage selected" to (root != null).toString(),
         "Storage read/write grant" to grant.toString()
     ), RelayDiagnostics.state.value, DebugEventLogger.events.value,

@@ -1,0 +1,84 @@
+package com.pratham.cloudstorage
+
+import java.io.InputStream
+import java.io.OutputStream
+
+/** One file or folder on the host's storage. Properties are read from the storage each time, so they stay current. */
+interface HostNode {
+    /** The storage's own address for this item. Shown in listings as `id`; never accepted back from a client. */
+    val id: String
+    val name: String?
+    val isDirectory: Boolean
+    val isFile: Boolean
+    val size: Long
+    val lastModified: Long
+    /** The file type the storage reports, or null when it doesn't know. */
+    val mimeType: String?
+    fun exists(): Boolean
+    fun canRead(): Boolean
+    fun children(): List<HostNode>
+    /** The direct child with exactly this name. */
+    fun child(name: String): HostNode?
+    fun input(): InputStream?
+    /** Replaces the file's contents. */
+    fun output(): OutputStream?
+    fun createFolder(name: String): HostNode?
+    fun createFile(mimeType: String, name: String): HostNode?
+    fun renameTo(name: String): Boolean
+    /** Moves this item from [parent] into [folder] without copying its contents. */
+    fun moveTo(parent: HostNode, folder: HostNode): Boolean
+    fun delete(): Boolean
+}
+
+/** A row of a folder listing, read in one go: listing a big folder must not cost a storage call per file. */
+data class HostEntry(val id: String, val name: String, val mimeType: String?, val isDirectory: Boolean, val size: Long, val lastModified: Long)
+
+data class HostCapacity(val totalBytes: Long, val freeBytes: Long)
+
+/**
+ * The drive or folder a node keeps online: a SAF tree on the phone, a plugged-in drive on a computer.
+ * Every path handed to it has already passed [CanonicalStoragePath] and the caller's [StorageAccessPolicy] scope.
+ */
+interface HostStorage {
+    /** Identifies the chosen drive or folder. Changing it invalidates links, uploads and Bin entries made for another one. */
+    val rootId: String
+    /** False once the owner chose another folder, access was withdrawn, or the drive is gone. */
+    fun available(): Boolean
+    fun root(): HostNode?
+    /** The folder at [path] for [list], or null when nothing is there. */
+    fun folderId(path: String): String?
+    fun list(folderId: String): List<HostEntry>
+    /** Total and free space for display. Zeros when the storage can't say. */
+    fun capacity(): HostCapacity
+    /** Free and total space of the file system itself, or null when unknown. */
+    fun availableBytes(): Long?
+    fun totalBytes(): Long?
+    fun mimeTypeForExtension(extension: String): String?
+}
+
+/** The host's file search. Results are always filtered by the caller's scope. */
+interface HostSearch {
+    suspend fun buildIndex()
+    fun startPeriodicRebuild(scope: kotlinx.coroutines.CoroutineScope)
+    suspend fun refreshIfOlderThan(maxAgeMs: Long, timeoutMs: Long)
+    /** A page of results and the total. Throws [SearchIndexUnavailableException] while there is no index. */
+    fun search(query: SearchQuery, pathAllowed: (String) -> Boolean): Pair<List<IndexEntry>, Int>
+    fun recent(limit: Int, pathAllowed: (String) -> Boolean): List<IndexEntry>
+}
+
+/** Walks exact names only, so a path can't reach outside [root]. */
+fun resolveFilePath(root: HostNode, path: String): HostNode? {
+    val segments = runCatching { CanonicalStoragePath.parse(path).segments }.getOrNull() ?: return null
+    var current = root
+    for (segment in segments) {
+        if (segment == "." || segment == "..") return null
+        current = current.children().firstOrNull { it.name == segment } ?: return null
+    }
+    return current
+}
+
+/**
+ * Walks from the supplied subtree, not the storage root: a guest path relative to Public must never restart at the
+ * selected storage root.
+ */
+fun resolveSafePath(root: HostNode?, path: String?): HostNode? = root?.let { resolveFilePath(it, path.orEmpty()) }

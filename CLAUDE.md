@@ -30,16 +30,21 @@ Rules:
   `.github/copilot-instructions.md` may be stale.
 
 ## Architecture map
-Root Gradle includes only `:app` and `:relay`.
+Root Gradle includes `:app`, `:relay`, `:node-core` and the `:desktop` spike. `:node-core` is pure JVM code shared by the
+phone and the coming Mac/Windows app: no `android.*` there (`NodeCoreBoundaryTest`), Java 8 APIs only, and the same
+library versions as `:app`. Both use the package `com.pratham.cloudstorage`.
 
 | Path | What |
 |---|---|
 | `app/` | Android host node, Kotlin/Compose, package `com.pratham.cloudstorage` |
-| `app/.../ServerService.kt` | Foreground service; embedded Ktor server; node lifecycle |
-| `app/.../Node*Routes.kt`, `VaultMetadataRoutes.kt` | HTTP routes for auth, shares, offline, verified upload, vault |
-| `app/.../NodeAuthorization.kt`, `VaultRole` | Authorization and role gates for every route |
-| `app/.../Saf*Storage.kt`, `AuthorizedStorageOperations.kt` | All file I/O via SAF/DocumentFile |
-| `app/.../RelayTunnelClient.kt` | Outbound WebSocket tunnel to the relay |
+| `app/.../ServerService.kt` | Foreground service; starts the shared server; node lifecycle; `nodeHost(...)` connects node-core to the phone |
+| `node-core/.../NodeServer.kt`, `NodeHost.kt` | The whole Ktor server and what it needs from a device |
+| `node-core/.../Node*Routes.kt` | HTTP routes for auth, shares, offline, verified upload, favorites, Bin. `NodeFileRoutes`, `NodeDownloadRoutes`, `NodeStatusRoutes` and `VaultMetadataRoutes` hold the rest. `HostRoutesContractTest` pins their answers on the phone |
+| `node-core/.../NodeSecurity.kt`, `PublicShareAccess.kt` | Accounts, sessions, invitations, share links, over `KeyValueStore` |
+| `app/.../AndroidNodePorts.kt`, `NodeIdentity.kt` | The phone's side of node-core: SharedPreferences, logcat, tunnel host, Android Keystore |
+| `node-core/.../NodeAuthorization.kt`, `VaultRole` | Authorization and role gates for every route |
+| `app/.../Saf*Storage.kt`, `node-core/.../HostStorage.kt`, `AuthorizedStorageOperations.kt` | All file I/O: SAF/DocumentFile on the phone, behind the `HostStorage` port |
+| `node-core/.../RelayTunnelClient.kt` | Outbound WebSocket tunnel to the relay |
 | `app/.../WebRTCPeer.kt`, `P2PClientService.kt` | Optional direct transport |
 | `app/.../SyncManager.kt` | WorkManager sync |
 | `app/.../ui_v2/`, `Native*Screen.kt` | Native Compose UI |
@@ -49,8 +54,8 @@ Root Gradle includes only `:app` and `:relay`.
 | `ui/src/app/lib/` | Shared: `p2p/`, `upload/`, `offline/`, `crypto.ts` |
 | `android/`, `ios/`, `src-tauri/`, `src/`, design folders | Legacy or separate shells. Not built |
 
-Request path: browser → relay → tunnel → `ServerService` → `Node*Routes` →
-`NodeAuthorization` → `Saf*Storage`.
+Request path: browser → relay → tunnel → `NodeServer` (run by `ServerService`) → `NodeAuthorization` →
+`Node*Routes` → `Saf*Storage`.
 
 ## Commands
 CI uses JDK 17. Use the Node version from `.github/workflows`.

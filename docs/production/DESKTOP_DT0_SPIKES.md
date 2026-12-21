@@ -11,14 +11,16 @@ Plan: [DESKTOP_PLAN.md](DESKTOP_PLAN.md). Code: `desktop/` (`:desktop`), CI: `.g
 
 ## Results
 
+Windows results: CI run 50480771699 (Windows Server 2025), commit 35337e76.
+
 | Check | macOS 27.2 arm64 (this Mac) | Windows x64 (CI) |
 |---|---|---|
-| Unit tests (`:desktop:test`) | Pass (9) | Pass (7, run 50442063747) |
-| Installer | `.dmg` **63 MB** (JDK bundled, jlinked) | `.msi` builds; size not measured yet (the run stopped at the probe step) |
+| Unit tests (`:desktop:test`) | Pass (9) | Pass (9) |
+| Installer | `.dmg` **63 MB** (JDK bundled, jlinked) | `.msi` **57 MB**; installs silently to `C:\Program Files\Enablit` |
 | Packaged app launches, window renders | Yes (Graphite dark spike window) | n/a (CI has no viewer) |
-| Probe on the packaged runtime | Pass | **Not run yet:** the CI step looked for an unpacked app that `packageMsi` doesn't leave. The step now installs the `.msi` and probes the installed app |
-| Key store round trip | Pass, macOS Keychain, 0.2–2 s | Not run yet (same step) |
-| Drive list | Correct for the internal disk; macOS system volumes (Recovery, Preboot, VM…) and opened disk images filtered out | Not run yet (same step) |
+| Probe on the packaged runtime | Pass | Pass on the installed app |
+| Key store round trip | Pass, macOS Keychain, 0.2–2 s | Pass, Windows Credential Manager (DPAPI), 0.2 s |
+| Drive list | Correct for the internal disk; macOS system volumes (Recovery, Preboot, VM…) and opened disk images filtered out | Correct for the two internal NTFS disks, with volume GUIDs |
 | External drive: USB pen drive | Pass, see below | Not testable on CI |
 | External drive: SD card | **Not yet tested** | Not testable on CI |
 
@@ -50,5 +52,4 @@ The drive was unmounted by command, not pulled out by hand. Nothing was written 
 ## Still to check before DT0 is DONE
 
 - An SD card in this Mac, and pulling the pen drive out by hand while the app is open.
-- A green Windows CI run: install the `.msi`, probe the installed app, record its size.
 - Install the CI-built `.msi` on a real Windows PC and run it (no Windows machine here yet).

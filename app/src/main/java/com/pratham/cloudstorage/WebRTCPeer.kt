@@ -91,7 +91,7 @@ class WebRTCPeer(
     private val downloadControls = ConcurrentHashMap<UUID, DownloadControlBinding>()
     private val browserSessionHashes = ConcurrentHashMap<String, String>()
     private fun bindBrowserSession(browserId: String, headers: Map<String, String>) {
-        val prefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = context.nodeAuthStore()
         val session = (NodeSecurity.sessionStatus(prefs, LocalForwardingPolicy.sessionToken(headers)) as? NodeSecurity.SessionStatus.Valid)?.record
         if (session == null) browserSessionHashes.remove(browserId) else browserSessionHashes[browserId] = session.tokenHash
     }
@@ -984,7 +984,7 @@ class WebRTCPeer(
      * Used for push notifications like file_changed and activity events.
      */
     fun broadcastEvent(event: Map<String, Any?>, roles: Set<String>, paths: List<String>?) {
-        val prefs = context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = context.nodeAuthStore()
         val json = gson.toJson(event)
         dataChannels.forEach { (browserId, dc) ->
             try {

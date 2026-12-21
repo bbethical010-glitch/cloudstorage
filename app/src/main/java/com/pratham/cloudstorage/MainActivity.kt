@@ -206,6 +206,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashRecorder.install(this)
+        installAndroidNodeLog()
         TransferManager.attachJournal(FileTransferJournal(filesDir))
         UploadNotificationManager(this)
         DebugEventLogger.log("APP_ACTIVITY_CREATE version=${BuildConfig.VERSION_NAME} code=${BuildConfig.VERSION_CODE} restored=${savedInstanceState != null}")
@@ -266,7 +267,7 @@ class MainActivity : ComponentActivity() {
         }
         DebugEventLogger.log("APP_RELAY_CONFIG origin=${DiagnosticRedactor.endpoint(relayBaseUrlState.value)}")
 
-        val authPrefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+        val authPrefs = nodeAuthStore()
         runCatching { NodeSecurity.prepare(authPrefs) }
             .onFailure {
                 Log.e("MainActivity", "Authentication state needs recovery", it)
@@ -288,7 +289,7 @@ class MainActivity : ComponentActivity() {
             EnablitThemeV2(themeMode = themeModeState.value) {
                 val filesState by filesViewModel.controller.state.collectAsState()
                 val transferSnapshot by TransferManager.snapshot.collectAsState()
-                val authPrefs = remember { getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE) }
+                val authPrefs = remember { nodeAuthStore() }
                 val appPrefs = remember { getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
                 var hasAccount by hasAccountState
                 var hasSeenTutorial by remember { mutableStateOf(appPrefs.getBoolean("tutorial_completed_v3", false)) }
@@ -443,8 +444,8 @@ class MainActivity : ComponentActivity() {
                                 preferences.edit().putBoolean("node_was_running", true).apply()
                             }
                             NodeStatus.STOPPED -> {
+                                // Not "turned off by hand": a new process also starts here. ServerService records a real stop.
                                 if (pendingHostOperation == AndroidOperationV2.HOST_STOP) operationErrorState.value = null
-                                preferences.edit().putBoolean("node_was_running", false).apply()
                             }
                             NodeStatus.ERROR -> {
                                 preferences.edit().putBoolean("node_was_running", false).apply()
@@ -519,6 +520,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // In front of the user, so Android allows starting the service. No-op while it runs or after a stop by hand.
+        NodeAutoStart.startIfWanted(this, "app_opened")
         val selected = selectedUriState.value
         storageGrantValidState.value = selected?.let(::isUriPermissionValid) == true
         filesViewModel.controller.refresh()
@@ -677,7 +680,7 @@ class MainActivity : ComponentActivity() {
                 openNotificationSettings()
                 return
             }
-            if (!NodeSecurity.canServe(getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE))) {
+            if (!NodeSecurity.canServe(nodeAuthStore())) {
                 DebugEventLogger.log("UI_NODE_START_BLOCKED owner_not_ready")
                 reportOperationFailure(AndroidOperationV2.OWNER_SETUP, "Establish the local owner before starting the host.")
                 ownerSetupRequiredState.value = true
@@ -874,7 +877,7 @@ class MainActivity : ComponentActivity() {
 
     private fun confirmOwnerReset() {
         ownerResetConfirmationState.value = false
-        val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = nodeAuthStore()
         // Do not trust the preference-driven UI flag to decide whether a service exists.
         stopService(Intent(this, ServerService::class.java))
         isNodeRunningState.value = false
@@ -897,7 +900,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toggleGuestAccess(enabled: Boolean) {
-        val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = nodeAuthStore()
         prefs.edit().putBoolean("guest_access_enabled", enabled).apply()
         guestAccessEnabledState.value = enabled
         Toast.makeText(
@@ -908,7 +911,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setMemoryMode(mode: String) {
-        val prefs = getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = nodeAuthStore()
         prefs.edit().putString("memory_mode", mode).apply()
         memoryModeState.value = mode
         Toast.makeText(this, "Memory Mode: $mode", Toast.LENGTH_SHORT).show()

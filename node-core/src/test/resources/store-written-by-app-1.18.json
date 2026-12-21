@@ -1,0 +1,45 @@
+{
+  "now": "1800000000000",
+  "ownerToken": "vwlHNw10/IgKyDi99LESevPDpFpAB9eGp6bzJfMaEVc\u003d",
+  "aliceToken": "yOAXs7gXwv2TyFXiXkmIVlBVVtRzgEkC5PFj4gNIwaU\u003d",
+  "aliceProfileId": "profile_7026f4491818451888e3c3a8c529070c",
+  "inviteCode": "hvYmQinAiX6wealUT14KNIkehn3f1BNY",
+  "generation": "429df3a7-715b-4f57-a0fe-d058372526b7",
+  "shareToken": "Y49uq9-fkyfDhtxRRiL1_C7El1UddrwO7OyxPblxCsE",
+  "nodeAuthSettings": {
+    "username": {
+      "type": "String",
+      "value": "owner"
+    },
+    "password_salt": {
+      "type": "String",
+      "value": "fQOV9D3w+aQwktisrA7dxlJu1CkF6q1RUhB1tDIdVWA\u003d"
+    },
+    "password_hash": {
+      "type": "String",
+      "value": "rHhZNQ1wto+YUMSknRPResQDeMk3nKvxCFsXTw74OA4\u003d"
+    },
+    "password_hash_version": {
+      "type": "Int",
+      "value": "2"
+    },
+    "password_hash_iterations": {
+      "type": "Int",
+      "value": "120000"
+    },
+    "guest_access_enabled": {
+      "type": "Boolean",
+      "value": "false"
+    },
+    "auth_state_v3": {
+      "type": "String",
+      "value": "{\"version\":4,\"generation\":\"429df3a7-715b-4f57-a0fe-d058372526b7\",\"locallyConfirmed\":true,\"sessions\":{\"Df4/Q6vPaaQwBy+1d7MTnwl2vmNdXMyKM4ZahQBjuR0\\u003d\":{\"tokenHash\":\"Df4/Q6vPaaQwBy+1d7MTnwl2vmNdXMyKM4ZahQBjuR0\\u003d\",\"role\":\"OWNER\",\"createdAt\":1800000000000,\"expiresAt\":1800086400000,\"displayName\":\"owner\",\"generation\":\"429df3a7-715b-4f57-a0fe-d058372526b7\",\"profileId\":\"profile_29776964bfb9442194407bc13e529b76\"},\"hBpWt6+PO+ut+C1MAHUZPdS6ntcfVVLHp0WxD6Qdp2g\\u003d\":{\"tokenHash\":\"hBpWt6+PO+ut+C1MAHUZPdS6ntcfVVLHp0WxD6Qdp2g\\u003d\",\"role\":\"MANAGER\",\"createdAt\":1800000000000,\"expiresAt\":1800086400000,\"displayName\":\"alice\",\"generation\":\"429df3a7-715b-4f57-a0fe-d058372526b7\",\"profileId\":\"profile_7026f4491818451888e3c3a8c529070c\"}},\"invites\":{\"hvYmQinAiX6wealUT14KNIkehn3f1BNY\":{\"code\":\"hvYmQinAiX6wealUT14KNIkehn3f1BNY\",\"role\":\"VIEWER\",\"createdAt\":1800000000000,\"expiresAt\":1800086400000,\"redemptionLimit\":2147483647,\"redemptionCount\":0,\"generation\":\"429df3a7-715b-4f57-a0fe-d058372526b7\"}},\"profiles\":{\"profile_29776964bfb9442194407bc13e529b76\":{\"profileId\":\"profile_29776964bfb9442194407bc13e529b76\",\"displayName\":\"owner\",\"role\":\"OWNER\",\"createdAt\":1797679602281,\"updatedAt\":1797679602281,\"isOwner\":true,\"revision\":1,\"canLogin\":true},\"profile_7026f4491818451888e3c3a8c529070c\":{\"profileId\":\"profile_7026f4491818451888e3c3a8c529070c\",\"displayName\":\"alice\",\"role\":\"MANAGER\",\"createdAt\":1800000000000,\"updatedAt\":1800000000000,\"isOwner\":false,\"revision\":1,\"canLogin\":true}},\"ownerProfileId\":\"profile_29776964bfb9442194407bc13e529b76\",\"credentials\":{\"profile_7026f4491818451888e3c3a8c529070c\":{\"salt\":\"NlSkfKi8GjJL1Q/BKLzFM5gr9IDduTxRcavVHts7tDs\\u003d\",\"hash\":\"TGTuTFRpqtQnXpfgHkcgYPRC9ugBD1dU7Wt7ryHcyiQ\\u003d\",\"iterations\":120000}}}"
+    }
+  },
+  "cloudStorageApp": {
+    "public_share_state_v1": {
+      "type": "String",
+      "value": "{\"version\":1,\"ownerGeneration\":\"429df3a7-715b-4f57-a0fe-d058372526b7\",\"authorityId\":\"fixture-authority\",\"shares\":[{\"token\":\"Y49uq9-fkyfDhtxRRiL1_C7El1UddrwO7OyxPblxCsE\",\"creatorSessionHash\":\"Df4/Q6vPaaQwBy+1d7MTnwl2vmNdXMyKM4ZahQBjuR0\\u003d\",\"creatorRole\":\"OWNER\",\"creatorProfileId\":\"profile_29776964bfb9442194407bc13e529b76\",\"path\":\"Shared/docs\",\"isDirectory\":true,\"permission\":\"READ_ONLY\",\"passwordProtected\":true,\"createdAt\":1800000000000,\"expiresAt\":1800086400000,\"verifierSalt\":\"OZ3r7gId5Cfv8fOW7bgYY5nTLQ31fT7BVA3eULw2a3A\\u003d\",\"verifierHash\":\"bsWw+GLsGBXJYUb1rL04xEaUgT6g93zwzw/knKucPyo\\u003d\"}]}"
+    }
+  }
+}

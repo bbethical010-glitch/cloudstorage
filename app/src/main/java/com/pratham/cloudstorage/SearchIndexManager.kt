@@ -10,31 +10,11 @@ import android.util.Log
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.withLock
 
-data class IndexEntry(
-    val name: String,
-    val path: String,
-    val mimeType: String?,
-    val size: Long,
-    val modifiedAt: Long,
-    val extension: String
-)
-
-data class SearchQuery(
-    val nameContains: String? = null,
-    val extensions: List<String>? = null,
-    val minSize: Long? = null,
-    val maxSize: Long? = null,
-    val modifiedAfter: Long? = null,
-    val modifiedBefore: Long? = null,
-    val offset: Int = 0,
-    val limit: Int = 50
-)
-
 /**
  * Manages an in-memory index of files under the provided rootUri. The index is
  * rebuilt on demand and periodically to pick up external changes.
  */
-class SearchIndexManager(private val context: Context, private val rootUri: Uri) {
+class SearchIndexManager(private val context: Context, private val rootUri: Uri) : HostSearch {
     private val index = mutableListOf<IndexEntry>()
     private val mutex = java.util.concurrent.locks.ReentrantReadWriteLock()
     private var rebuildJob: Job? = null
@@ -56,20 +36,20 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
     }
 
     /** Builds the index (or joins the build already running) and waits for it. */
-    suspend fun buildIndex() { startBuild().join() }
+    override suspend fun buildIndex() { startBuild().join() }
 
     /**
      * Rebuilds first when the index is older than [maxAgeMs], waiting at most [timeoutMs]. A rebuild that runs out of
      * time is cancelled and the previous index stays in use, so callers get slightly old results rather than none.
      */
-    suspend fun refreshIfOlderThan(maxAgeMs: Long, timeoutMs: Long) {
+    override suspend fun refreshIfOlderThan(maxAgeMs: Long, timeoutMs: Long) {
         if (indexReady && System.currentTimeMillis() - builtAt <= maxAgeMs) return
         val build = startBuild()
         withTimeoutOrNull(timeoutMs) { build.join() }
     }
 
     /** Newest files first; see [ScopedSearchIndex.recent]. Throws when the index is not ready. */
-    fun recent(limit: Int, pathAllowed: (String) -> Boolean): List<IndexEntry> {
+    override fun recent(limit: Int, pathAllowed: (String) -> Boolean): List<IndexEntry> {
         val lock = mutex.readLock()
         lock.lock()
         try {
@@ -154,7 +134,7 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
      * Search the in-memory index using the ordered filters described in the spec.
      * Returns a pair of (resultsPage, totalMatched)
      */
-    fun search(query: SearchQuery, pathAllowed: (String) -> Boolean = { true }): Pair<List<IndexEntry>, Int> {
+    override fun search(query: SearchQuery, pathAllowed: (String) -> Boolean): Pair<List<IndexEntry>, Int> {
         val lock = mutex.readLock()
         lock.lock()
         try {
@@ -165,7 +145,7 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
         }
     }
 
-    fun startPeriodicRebuild(scope: CoroutineScope) {
+    override fun startPeriodicRebuild(scope: CoroutineScope) {
         rebuildJob?.cancel()
         rebuildJob = scope.launch(Dispatchers.IO) {
             // The first build is started by the caller; this loop refreshes every five minutes after it.

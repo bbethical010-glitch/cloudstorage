@@ -1,0 +1,4596 @@
+==================== Status and set-up
+
+### signed out: GET /health
+200
+Content-Type: text/plain; charset=UTF-8
+Content-Length: 2
+ok
+
+### signed out: GET /api/health
+200
+Content-Type: text/plain; charset=UTF-8
+Content-Length: 2
+ok
+
+### signed out: GET /api/status
+200
+Content-Type: application/json; charset=UTF-8
+Content-Length: 19
+{"status":"online"}
+
+### signed out: GET /api/nothing-here
+404
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "UNKNOWN_API_ROUTE"
+}
+
+### signed out: OPTIONS /api/files
+200
+Content-Length: 0
+
+
+### owner: GET /api/status [Origin: https://easy-storage-relay.onrender.com]
+200
+Content-Type: application/json; charset=UTF-8
+Content-Length: 19
+Access-Control-Allow-Origin: https://easy-storage-relay.onrender.com
+{"status":"online"}
+
+### owner: GET /api/status [Origin: https://elsewhere.example]
+403
+Content-Length: 0
+
+
+### signed out: OPTIONS /api/files [Origin: https://easy-storage-relay.onrender.com] [Access-Control-Request-Method: PUT] [Access-Control-Request-Headers: x-session-token,x-chunk-sha256]
+200
+Content-Length: 0
+Access-Control-Allow-Origin: https://easy-storage-relay.onrender.com
+Access-Control-Allow-Headers: Authorization, Cache-Control, Content-Type, X-Actor-Name, X-Archive-Name, X-Batch-Id, X-Chunk-Sha256, X-Node-Id, X-Offline-Fingerprint, X-Peer-Id, X-Requested-With, X-Session-Token, X-Share-Access, X-Storage-Context, X-Target-Path, X-Upload-Id, X-Upload-Restart, pwd
+Access-Control-Allow-Methods: DELETE, OPTIONS, PATCH, PUT
+
+
+### signed out: GET /node/ABC123
+302
+Content-Length: 0
+Location: /node/ABC123/
+
+
+### owner: GET /api/storage
+200
+Content-Type: application/json
+Content-Length: 310
+{
+  "total": 8589934592,
+  "free": 4294967296,
+  "used": 4294967296,
+  "totalBytes": 8589934592,
+  "freeBytes": 4294967296,
+  "usedBytes": 4294967296,
+  "healthPercent": 50,
+  "totalFormatted": "8.0 GB",
+  "freeFormatted": "4.0 GB",
+  "usedFormatted": "4.0 GB",
+  "mountPoint": "Pen drive",
+  "isReady": true
+}
+
+==================== Browsing
+
+### owner: GET /api/files
+200
+Content-Type: application/json
+Content-Length: 3019
+X-Vault-Role: OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER
+{
+  "items": [
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3ADocs",
+      "name": "Docs",
+      "path": "/Docs",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APhotos",
+      "name": "Photos",
+      "path": "/Photos",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APrivate",
+      "name": "Private",
+      "path": "/Private",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APublic",
+      "name": "Public",
+      "path": "/Public",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3AWorkspace",
+      "name": "Workspace",
+      "path": "/Workspace",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Aa",
+      "name": "a",
+      "path": "/a",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Ab",
+      "name": "b",
+      "path": "/b",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Amove%20me.txt",
+      "name": "move me.txt",
+      "path": "/move me.txt",
+      "isDirectory": false,
+      "mimeType": "text/plain",
+      "size": 4,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Ano%20extension",
+      "name": "no extension",
+      "path": "/no extension",
+      "isDirectory": false,
+      "mimeType": "application/octet-stream",
+      "size": 5,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Anotes.txt",
+      "name": "notes.txt",
+      "path": "/notes.txt",
+      "isDirectory": false,
+      "mimeType": "text/plain",
+      "size": 11,
+      "lastModified": 1700000000000
+    }
+  ],
+  "total": 10,
+  "offset": 0,
+  "hasMore": false
+}
+
+### owner: GET /api/files?path=Photos
+200
+Content-Type: application/json
+Content-Length: 700
+X-Vault-Role: OWNER | OWNER | OWNER
+{
+  "items": [
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APhotos%2FSummer%202024",
+      "name": "Summer 2024",
+      "path": "Photos/Summer 2024",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APhotos%2Fbeach.jpg",
+      "name": "beach.jpg",
+      "path": "Photos/beach.jpg",
+      "isDirectory": false,
+      "mimeType": "image/jpeg",
+      "size": 11,
+      "lastModified": 1700000000000
+    }
+  ],
+  "total": 2,
+  "offset": 0,
+  "hasMore": false
+}
+
+### mia: GET /api/files
+200
+Content-Type: application/json
+Content-Length: 2412
+X-Vault-Role: MANAGER | MANAGER | MANAGER | MANAGER | MANAGER | MANAGER | MANAGER | MANAGER | MANAGER | MANAGER | MANAGER
+{
+  "items": [
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3ADocs",
+      "name": "Docs",
+      "path": "/Docs",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APhotos",
+      "name": "Photos",
+      "path": "/Photos",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APublic",
+      "name": "Public",
+      "path": "/Public",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Aa",
+      "name": "a",
+      "path": "/a",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Ab",
+      "name": "b",
+      "path": "/b",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Amove%20me.txt",
+      "name": "move me.txt",
+      "path": "/move me.txt",
+      "isDirectory": false,
+      "mimeType": "text/plain",
+      "size": 4,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Ano%20extension",
+      "name": "no extension",
+      "path": "/no extension",
+      "isDirectory": false,
+      "mimeType": "application/octet-stream",
+      "size": 5,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Anotes.txt",
+      "name": "notes.txt",
+      "path": "/notes.txt",
+      "isDirectory": false,
+      "mimeType": "text/plain",
+      "size": 11,
+      "lastModified": 1700000000000
+    }
+  ],
+  "total": 8,
+  "offset": 0,
+  "hasMore": false
+}
+
+### mia: GET /api/files?path=Photos
+200
+Content-Type: application/json
+Content-Length: 700
+X-Vault-Role: MANAGER | MANAGER | MANAGER
+{
+  "items": [
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APhotos%2FSummer%202024",
+      "name": "Summer 2024",
+      "path": "Photos/Summer 2024",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APhotos%2Fbeach.jpg",
+      "name": "beach.jpg",
+      "path": "Photos/beach.jpg",
+      "isDirectory": false,
+      "mimeType": "image/jpeg",
+      "size": 11,
+      "lastModified": 1700000000000
+    }
+  ],
+  "total": 2,
+  "offset": 0,
+  "hasMore": false
+}
+
+### ed: GET /api/files
+200
+Content-Type: application/json
+Content-Length: 2412
+X-Vault-Role: EDITOR | EDITOR | EDITOR | EDITOR | EDITOR | EDITOR | EDITOR | EDITOR | EDITOR | EDITOR | EDITOR
+{
+  "items": [
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3ADocs",
+      "name": "Docs",
+      "path": "/Docs",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APhotos",
+      "name": "Photos",
+      "path": "/Photos",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APublic",
+      "name": "Public",
+      "path": "/Public",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Aa",
+      "name": "a",
+      "path": "/a",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Ab",
+      "name": "b",
+      "path": "/b",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Amove%20me.txt",
+      "name": "move me.txt",
+      "path": "/move me.txt",
+      "isDirectory": false,
+      "mimeType": "text/plain",
+      "size": 4,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Ano%20extension",
+      "name": "no extension",
+      "path": "/no extension",
+      "isDirectory": false,
+      "mimeType": "application/octet-stream",
+      "size": 5,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Anotes.txt",
+      "name": "notes.txt",
+      "path": "/notes.txt",
+      "isDirectory": false,
+      "mimeType": "text/plain",
+      "size": 11,
+      "lastModified": 1700000000000
+    }
+  ],
+  "total": 8,
+  "offset": 0,
+  "hasMore": false
+}
+
+### ed: GET /api/files?path=Photos
+200
+Content-Type: application/json
+Content-Length: 700
+X-Vault-Role: EDITOR | EDITOR | EDITOR
+{
+  "items": [
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APhotos%2FSummer%202024",
+      "name": "Summer 2024",
+      "path": "Photos/Summer 2024",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APhotos%2Fbeach.jpg",
+      "name": "beach.jpg",
+      "path": "Photos/beach.jpg",
+      "isDirectory": false,
+      "mimeType": "image/jpeg",
+      "size": 11,
+      "lastModified": 1700000000000
+    }
+  ],
+  "total": 2,
+  "offset": 0,
+  "hasMore": false
+}
+
+### vic: GET /api/files
+200
+Content-Type: application/json
+Content-Length: 2412
+X-Vault-Role: VIEWER | VIEWER | VIEWER | VIEWER | VIEWER | VIEWER | VIEWER | VIEWER | VIEWER | VIEWER | VIEWER
+{
+  "items": [
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3ADocs",
+      "name": "Docs",
+      "path": "/Docs",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APhotos",
+      "name": "Photos",
+      "path": "/Photos",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APublic",
+      "name": "Public",
+      "path": "/Public",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Aa",
+      "name": "a",
+      "path": "/a",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Ab",
+      "name": "b",
+      "path": "/b",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Amove%20me.txt",
+      "name": "move me.txt",
+      "path": "/move me.txt",
+      "isDirectory": false,
+      "mimeType": "text/plain",
+      "size": 4,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Ano%20extension",
+      "name": "no extension",
+      "path": "/no extension",
+      "isDirectory": false,
+      "mimeType": "application/octet-stream",
+      "size": 5,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Anotes.txt",
+      "name": "notes.txt",
+      "path": "/notes.txt",
+      "isDirectory": false,
+      "mimeType": "text/plain",
+      "size": 11,
+      "lastModified": 1700000000000
+    }
+  ],
+  "total": 8,
+  "offset": 0,
+  "hasMore": false
+}
+
+### vic: GET /api/files?path=Photos
+200
+Content-Type: application/json
+Content-Length: 700
+X-Vault-Role: VIEWER | VIEWER | VIEWER
+{
+  "items": [
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APhotos%2FSummer%202024",
+      "name": "Summer 2024",
+      "path": "Photos/Summer 2024",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APhotos%2Fbeach.jpg",
+      "name": "beach.jpg",
+      "path": "Photos/beach.jpg",
+      "isDirectory": false,
+      "mimeType": "image/jpeg",
+      "size": 11,
+      "lastModified": 1700000000000
+    }
+  ],
+  "total": 2,
+  "offset": 0,
+  "hasMore": false
+}
+
+### signed out: GET /api/files
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### signed out: GET /api/files?path=Photos
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: GET /api/files?path=Photos&limit=1
+200
+Content-Type: application/json
+Content-Length: 396
+X-Vault-Role: OWNER | OWNER | OWNER
+{
+  "items": [
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APhotos%2FSummer%202024",
+      "name": "Summer 2024",
+      "path": "Photos/Summer 2024",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    }
+  ],
+  "total": 2,
+  "offset": 0,
+  "hasMore": true
+}
+
+### owner: GET /api/files?path=/&offset=2&limit=2
+200
+Content-Type: application/json
+Content-Length: 665
+X-Vault-Role: OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER
+{
+  "items": [
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APrivate",
+      "name": "Private",
+      "path": "/Private",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APublic",
+      "name": "Public",
+      "path": "/Public",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    }
+  ],
+  "total": 10,
+  "offset": 2,
+  "hasMore": true
+}
+
+### owner: GET /api/files?q=NOTES
+200
+Content-Type: application/json
+Content-Length: 356
+X-Vault-Role: OWNER | OWNER
+{
+  "items": [
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Anotes.txt",
+      "name": "notes.txt",
+      "path": "/notes.txt",
+      "isDirectory": false,
+      "mimeType": "text/plain",
+      "size": 11,
+      "lastModified": 1700000000000
+    }
+  ],
+  "total": 1,
+  "offset": 0,
+  "hasMore": false
+}
+
+### owner: GET /api/files?path=Missing
+404
+Content-Type: text/plain; charset=UTF-8
+Content-Length: 12
+X-Vault-Role: OWNER
+Invalid path
+
+### owner: GET /api/files?path=../etc
+400
+Content-Type: application/json
+Content-Length: 44
+{
+  "error": "INVALID_AUTHORIZATION_INPUT"
+}
+
+### owner: GET /api/files?path=notes.txt
+200
+Content-Type: application/json
+Content-Length: 66
+X-Vault-Role: OWNER
+{
+  "items": [],
+  "total": 0,
+  "offset": 0,
+  "hasMore": false
+}
+
+### owner: GET /api/files?path=.trash
+403
+Content-Type: application/json
+Content-Length: 33
+{
+  "error": "PATH_NOT_ALLOWED"
+}
+
+### owner: GET /api/files?path=Private/<ed>
+200
+Content-Type: application/json
+Content-Length: 470
+X-Vault-Role: OWNER | OWNER
+{
+  "items": [
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APrivate%2F<ed>%2Fed%20secret.txt",
+      "name": "ed secret.txt",
+      "path": "Private/<ed>/ed secret.txt",
+      "isDirectory": false,
+      "mimeType": "text/plain",
+      "size": 7,
+      "lastModified": 1700000000000
+    }
+  ],
+  "total": 1,
+  "offset": 0,
+  "hasMore": false
+}
+
+### owner: GET /api/files?path=Private
+200
+Content-Type: application/json
+Content-Length: 1316
+X-Vault-Role: OWNER | OWNER | OWNER | OWNER
+{
+  "items": [
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APrivate%2F<ed>",
+      "name": "<ed>",
+      "path": "Private/<ed>",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APrivate%2F<mia>",
+      "name": "<mia>",
+      "path": "Private/<mia>",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APrivate%2F<vic>",
+      "name": "<vic>",
+      "path": "Private/<vic>",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    }
+  ],
+  "total": 3,
+  "offset": 0,
+  "hasMore": false
+}
+
+### mia: GET /api/files?path=Private/<ed>
+403
+Content-Type: application/json
+Content-Length: 33
+{
+  "error": "PATH_NOT_ALLOWED"
+}
+
+### mia: GET /api/files?path=Private
+403
+Content-Type: application/json
+Content-Length: 33
+{
+  "error": "PATH_NOT_ALLOWED"
+}
+
+### ed: GET /api/files?path=Private/<ed>
+200
+Content-Type: application/json
+Content-Length: 470
+X-Vault-Role: EDITOR | EDITOR
+{
+  "items": [
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APrivate%2F<ed>%2Fed%20secret.txt",
+      "name": "ed secret.txt",
+      "path": "Private/<ed>/ed secret.txt",
+      "isDirectory": false,
+      "mimeType": "text/plain",
+      "size": 7,
+      "lastModified": 1700000000000
+    }
+  ],
+  "total": 1,
+  "offset": 0,
+  "hasMore": false
+}
+
+### ed: GET /api/files?path=Private
+403
+Content-Type: application/json
+Content-Length: 33
+{
+  "error": "PATH_NOT_ALLOWED"
+}
+
+### vic: GET /api/files?path=Private/<ed>
+403
+Content-Type: application/json
+Content-Length: 33
+{
+  "error": "PATH_NOT_ALLOWED"
+}
+
+### vic: GET /api/files?path=Private
+403
+Content-Type: application/json
+Content-Length: 33
+{
+  "error": "PATH_NOT_ALLOWED"
+}
+
+### signed out: GET /api/files?path=Private/<ed>
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### signed out: GET /api/files?path=Private
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: GET /api/trash
+200
+Content-Type: application/json; charset=UTF-8
+Content-Length: 2
+[]
+
+### mia: GET /api/trash
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+==================== Guests
+
+### signed out: GET /api/guest/files
+403
+Content-Type: application/json
+Content-Length: 38
+{
+  "error": "guest_access_disabled"
+}
+
+### signed out: GET /api/guest/files
+200
+Content-Type: application/json
+Content-Length: 260
+{
+  "path": "",
+  "items": [
+    {
+      "name": "hello.txt",
+      "type": "file",
+      "size": 12,
+      "lastModified": 1700000000000
+    },
+    {
+      "name": "sub",
+      "type": "folder",
+      "size": 0,
+      "lastModified": 1700000000000
+    }
+  ]
+}
+
+### signed out: GET /api/guest/files?path=sub
+200
+Content-Type: application/json
+Content-Length: 151
+{
+  "path": "sub",
+  "items": [
+    {
+      "name": "inner.txt",
+      "type": "file",
+      "size": 5,
+      "lastModified": 1700000000000
+    }
+  ]
+}
+
+### signed out: GET /api/guest/files?path=../Docs
+400
+Content-Type: application/json
+Content-Length: 29
+{
+  "error": "INVALID_PATH"
+}
+
+### signed out: GET /api/guest/files?path=missing
+404
+Content-Length: 0
+
+
+### signed out: GET /api/guest/files?path=a&path=b
+400
+Content-Type: application/json
+Content-Length: 31
+{
+  "error": "AMBIGUOUS_PATH"
+}
+
+==================== Opening files
+
+### owner: GET /api/file-content?path=Docs/report.txt
+200
+Content-Type: text/plain | text/plain
+Content-Length: 10 | 10
+Content-Disposition: inline; filename="report.txt"
+Accept-Ranges: bytes
+X-Vault-Role: OWNER
+0123456789
+
+### mia: GET /api/file-content?path=Docs/report.txt
+200
+Content-Type: text/plain | text/plain
+Content-Length: 10 | 10
+Content-Disposition: inline; filename="report.txt"
+Accept-Ranges: bytes
+X-Vault-Role: MANAGER
+0123456789
+
+### ed: GET /api/file-content?path=Docs/report.txt
+200
+Content-Type: text/plain | text/plain
+Content-Length: 10 | 10
+Content-Disposition: inline; filename="report.txt"
+Accept-Ranges: bytes
+X-Vault-Role: EDITOR
+0123456789
+
+### vic: GET /api/file-content?path=Docs/report.txt
+200
+Content-Type: text/plain | text/plain
+Content-Length: 10 | 10
+Content-Disposition: inline; filename="report.txt"
+Accept-Ranges: bytes
+X-Vault-Role: VIEWER
+0123456789
+
+### signed out: GET /api/file-content?path=Docs/report.txt
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### vic: GET /api/file-content?path=Docs/report.txt&download=true
+200
+Content-Type: text/plain | text/plain
+Content-Length: 10 | 10
+Content-Disposition: attachment; filename="report.txt"
+Accept-Ranges: bytes
+X-Vault-Role: VIEWER
+0123456789
+
+### vic: GET /api/file-content?relativePath=Photos/Summer%202024/%C3%BCn%C3%AFcode%20n%C3%A4me.txt
+200
+Content-Type: text/plain | text/plain
+Content-Length: 7 | 7
+Content-Disposition: inline; filename="�n�code n�me.txt"
+Accept-Ranges: bytes
+X-Vault-Role: VIEWER
+unicode
+
+### vic: GET /api/file-content?path=no%20extension
+200
+Content-Type: application/octet-stream | application/octet-stream
+Content-Length: 5 | 5
+Content-Disposition: inline; filename="no extension"
+Accept-Ranges: bytes
+X-Vault-Role: VIEWER
+plain
+
+### vic: GET /api/file-content?path=Docs/empty.txt
+200
+Content-Type: text/plain | text/plain
+Content-Length: 0 | 0
+Content-Disposition: inline; filename="empty.txt"
+Accept-Ranges: bytes
+X-Vault-Role: VIEWER
+
+
+### vic: GET /api/file-content?path=Docs
+400
+Content-Type: application/json
+Content-Length: 34
+X-Vault-Role: VIEWER
+{
+  "error": "path_is_directory"
+}
+
+### vic: GET /api/file-content?path=Docs/none.txt
+404
+Content-Type: application/json
+Content-Length: 58
+X-Vault-Role: VIEWER
+{
+  "error": "file_not_found",
+  "path": "Docs/none.txt"
+}
+
+### vic: GET /api/file-content
+400
+Content-Type: application/json
+Content-Length: 39
+{
+  "error": "missing_path_parameter"
+}
+
+### vic: GET /api/file-content?path=Docs/report.txt [Range: bytes=2-5]
+206
+Content-Type: text/plain | text/plain
+Content-Disposition: inline; filename="report.txt"; filename*=UTF-8''report.txt
+Content-Range: bytes 2-5/10
+Accept-Ranges: bytes
+X-Vault-Role: VIEWER
+2345
+
+### vic: GET /api/file-content?path=Docs/report.txt [Range: bytes=7-]
+206
+Content-Type: text/plain | text/plain
+Content-Disposition: inline; filename="report.txt"; filename*=UTF-8''report.txt
+Content-Range: bytes 7-9/10
+Accept-Ranges: bytes
+X-Vault-Role: VIEWER
+789
+
+### vic: GET /api/file-content?path=Docs/report.txt [Range: bytes=0-999]
+206
+Content-Type: text/plain | text/plain
+Content-Disposition: inline; filename="report.txt"; filename*=UTF-8''report.txt
+Content-Range: bytes 0-9/10
+Accept-Ranges: bytes
+X-Vault-Role: VIEWER
+0123456789
+
+### vic: GET /api/file-content?path=Docs/report.txt [Range: bytes=20-30]
+400
+Content-Type: application/json
+Content-Length: 30
+X-Vault-Role: VIEWER
+{
+  "error": "invalid_range"
+}
+
+### vic: GET /api/file-content?path=Docs/report.txt [Range: items=1-2]
+400
+Content-Type: application/json
+Content-Length: 30
+X-Vault-Role: VIEWER
+{
+  "error": "invalid_range"
+}
+
+### vic: GET /api/file-content?path=Docs/report.txt [Range: bytes=-3]
+206
+Content-Type: text/plain | text/plain
+Content-Disposition: inline; filename="report.txt"; filename*=UTF-8''report.txt
+Content-Range: bytes 0-3/10
+Accept-Ranges: bytes
+X-Vault-Role: VIEWER
+0123
+
+### vic: GET /api/file-content?path=Private/<ed>/ed%20secret.txt
+403
+Content-Type: application/json
+Content-Length: 33
+{
+  "error": "PATH_NOT_ALLOWED"
+}
+
+### vic: GET /api/media/token
+400
+Content-Type: application/json
+Content-Length: 29
+{
+  "error": "missing_path"
+}
+
+### vic: GET /api/media/token?path=Private/<ed>
+403
+Content-Type: application/json
+Content-Length: 33
+{
+  "error": "PATH_NOT_ALLOWED"
+}
+
+### signed out: GET /api/media/token?path=Docs/report.txt
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### vic: GET /api/media/token?path=Docs/report.txt
+200
+Content-Type: application/json
+Content-Length: 82
+X-Vault-Role: VIEWER
+{
+  "token": "<uuid>",
+  "path": "Docs/report.txt"
+}
+
+### signed out: GET /api/file-content?path=Docs/report.txt&token=<uuid>
+200
+Content-Type: text/plain | text/plain
+Content-Length: 10 | 10
+Content-Disposition: inline; filename="report.txt"
+Accept-Ranges: bytes
+0123456789
+
+### signed out: GET /api/file-content?path=notes.txt&token=<uuid>
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### signed out: GET /api/files?path=Docs&token=<uuid>
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+==================== Downloads
+
+### owner: GET /api/download?path=Docs&file=report.txt
+200
+Content-Type: text/plain
+Accept-Ranges: bytes
+X-Vault-Role: OWNER
+0123456789
+
+### mia: GET /api/download?path=Docs&file=report.txt
+200
+Content-Type: text/plain
+Accept-Ranges: bytes
+X-Vault-Role: MANAGER
+0123456789
+
+### ed: GET /api/download?path=Docs&file=report.txt
+200
+Content-Type: text/plain
+Accept-Ranges: bytes
+X-Vault-Role: EDITOR
+0123456789
+
+### vic: GET /api/download?path=Docs&file=report.txt
+200
+Content-Type: text/plain
+Accept-Ranges: bytes
+X-Vault-Role: VIEWER
+0123456789
+
+### signed out: GET /api/download?path=Docs&file=report.txt
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### vic: GET /api/download?file=notes.txt [Range: bytes=3-6]
+206
+Content-Type: text/plain
+Content-Range: bytes 3-6/11
+Accept-Ranges: bytes
+X-Vault-Role: VIEWER
+lo n
+
+### vic: GET /api/download?file=notes.txt [Range: bytes=6-]
+206
+Content-Type: text/plain
+Content-Range: bytes 6-10/11
+Accept-Ranges: bytes
+X-Vault-Role: VIEWER
+notes
+
+### vic: GET /api/download?path=Docs
+400
+Content-Type: text/plain; charset=UTF-8
+Content-Length: 12
+Missing file
+
+### vic: GET /api/download?path=Docs&file=none.txt
+404
+Content-Type: text/plain; charset=UTF-8
+Content-Length: 28
+X-Vault-Role: VIEWER
+File not found or unreadable
+
+### vic: GET /api/download?file=Docs
+404
+Content-Type: text/plain; charset=UTF-8
+Content-Length: 28
+X-Vault-Role: VIEWER
+File not found or unreadable
+
+### vic: GET /api/download?file=..
+400
+Content-Type: application/json
+Content-Length: 44
+{
+  "error": "INVALID_AUTHORIZATION_INPUT"
+}
+
+### vic: GET /api/download-folder?path=Photos
+200
+Content-Type: application/zip | application/zip
+Content-Disposition: attachment; filename="Photos.zip"; filename*=UTF-8''Photos.zip
+zip Summer 2024/ = 
+zip Summer 2024/deep/ = 
+zip Summer 2024/deep/one.txt = 1
+zip Summer 2024/ünïcode näme.txt = unicode
+zip beach.jpg = sun and sea
+
+### owner: GET /api/download-folder
+200
+Content-Type: application/zip | application/zip
+Content-Disposition: attachment; filename="Pen drive.zip"; filename*=UTF-8''Pen%20drive.zip
+zip .Trashed-old.txt = old
+zip Docs/ = 
+zip Docs/empty.txt = 
+zip Docs/report.txt = 0123456789
+zip Photos/ = 
+zip Photos/Summer 2024/ = 
+zip Photos/Summer 2024/deep/ = 
+zip Photos/Summer 2024/deep/one.txt = 1
+zip Photos/Summer 2024/ünïcode näme.txt = unicode
+zip Photos/beach.jpg = sun and sea
+zip Private/ = 
+zip Private/<ed>/ = 
+zip Private/<ed>/ed secret.txt = only ed
+zip Private/<mia>/ = 
+zip Private/<mia>/mia secret.txt = only mia
+zip Private/<vic>/ = 
+zip Private/<vic>/vic secret.txt = only vic
+zip Public/ = 
+zip Public/hello.txt = public hello
+zip Public/sub/ = 
+zip Public/sub/inner.txt = inner
+zip Workspace/ = 
+zip Workspace/<ed>/ = 
+zip Workspace/<ed>/ed draft.txt = draft ed
+zip Workspace/<mia>/ = 
+zip Workspace/<mia>/mia draft.txt = draft mia
+zip Workspace/<vic>/ = 
+zip Workspace/<vic>/vic draft.txt = draft vic
+zip a/ = 
+zip a/same.txt = a
+zip b/ = 
+zip b/keep.txt = b
+zip move me.txt = move
+zip no extension = plain
+zip notes.txt = hello notes
+
+### vic: GET /api/download-folder?path=notes.txt
+400
+Content-Type: application/json
+Content-Length: 38
+{
+  "error": "path_is_not_directory"
+}
+
+### vic: GET /api/download-folder?path=Missing
+404
+Content-Type: application/json
+Content-Length: 54
+{
+  "error": "folder_not_found",
+  "path": "Missing"
+}
+
+### vic: GET /api/download-folder?path=a/../b
+400
+Content-Type: application/json
+Content-Length: 44
+{
+  "error": "INVALID_AUTHORIZATION_INPUT"
+}
+
+### ed: GET /api/download-folder?path=Private/<ed>
+200
+Content-Type: application/zip | application/zip
+Content-Disposition: attachment; filename="<ed>.zip"; filename*=UTF-8''<ed>.zip
+zip ed secret.txt = only ed
+
+### vic: GET /api/download-folder?path=Private/<ed>
+403
+Content-Type: application/json
+Content-Length: 33
+{
+  "error": "PATH_NOT_ALLOWED"
+}
+
+### vic: GET /api/download_folder?path=Photos&folder=Summer%202024
+200
+Content-Type: application/zip
+Content-Disposition: attachment; filename="Summer 2024.zip"; filename*=UTF-8''Summer%202024.zip
+zip deep/ = 
+zip deep/one.txt = 1
+zip ünïcode näme.txt = unicode
+
+### vic: GET /api/download_folder?folder=nope
+404
+Content-Type: application/json
+Content-Length: 33
+{
+  "error": "Folder not found"
+}
+
+### vic: GET /api/download_folder?folder=..%2FDocs
+400
+Content-Type: application/json
+Content-Length: 44
+{
+  "error": "INVALID_AUTHORIZATION_INPUT"
+}
+
+### vic: GET /api/download_folder
+400
+Content-Length: 0
+
+
+### vic: GET /api/download_bulk?items=%5B%7B%22path%22%3A%22%22%2C%22name%22%3A%22notes.txt%22%7D%2C%7B%22path%22%3A%22%22%2C%22name%22%3A%22Photos%22%7D%2C%7B%22path%22%3A%22%22%2C%22name%22%3A%22gone.txt%22%7D%5D
+200
+Content-Type: application/zip
+zip notes.txt = hello notes
+zip Photos/ = 
+zip Photos/Summer 2024/ = 
+zip Photos/Summer 2024/deep/ = 
+zip Photos/Summer 2024/deep/one.txt = 1
+zip Photos/Summer 2024/ünïcode näme.txt = unicode
+zip Photos/beach.jpg = sun and sea
+
+### vic: GET /api/download_bulk
+400
+Content-Length: 0
+
+
+### vic: GET /api/download_bulk?items=%5B%7B%22path%22%3A%22Private%22%2C%22name%22%3A%22<ed>%22%7D%5D
+403
+Content-Type: application/json
+Content-Length: 33
+{
+  "error": "PATH_NOT_ALLOWED"
+}
+
+==================== Search
+
+### owner: GET /api/search?q=secret
+200
+Content-Type: application/json
+Content-Length: 756
+X-Vault-Role: OWNER
+{
+  "items": [
+    {
+      "name": "ed secret.txt",
+      "path": "Private/<ed>/ed secret.txt",
+      "mimeType": "text/plain",
+      "size": 7,
+      "modifiedAt": 1700000000000,
+      "extension": "txt"
+    },
+    {
+      "name": "mia secret.txt",
+      "path": "Private/<mia>/mia secret.txt",
+      "mimeType": "text/plain",
+      "size": 8,
+      "modifiedAt": 1700000000000,
+      "extension": "txt"
+    },
+    {
+      "name": "vic secret.txt",
+      "path": "Private/<vic>/vic secret.txt",
+      "mimeType": "text/plain",
+      "size": 8,
+      "modifiedAt": 1700000000000,
+      "extension": "txt"
+    }
+  ],
+  "total": 3,
+  "hasMore": false
+}
+
+### mia: GET /api/search?q=secret
+200
+Content-Type: application/json
+Content-Length: 288
+X-Vault-Role: MANAGER
+{
+  "items": [
+    {
+      "name": "mia secret.txt",
+      "path": "Private/<mia>/mia secret.txt",
+      "mimeType": "text/plain",
+      "size": 8,
+      "modifiedAt": 1700000000000,
+      "extension": "txt"
+    }
+  ],
+  "total": 1,
+  "hasMore": false
+}
+
+### ed: GET /api/search?q=secret
+200
+Content-Type: application/json
+Content-Length: 286
+X-Vault-Role: EDITOR
+{
+  "items": [
+    {
+      "name": "ed secret.txt",
+      "path": "Private/<ed>/ed secret.txt",
+      "mimeType": "text/plain",
+      "size": 7,
+      "modifiedAt": 1700000000000,
+      "extension": "txt"
+    }
+  ],
+  "total": 1,
+  "hasMore": false
+}
+
+### vic: GET /api/search?q=secret
+200
+Content-Type: application/json
+Content-Length: 288
+X-Vault-Role: VIEWER
+{
+  "items": [
+    {
+      "name": "vic secret.txt",
+      "path": "Private/<vic>/vic secret.txt",
+      "mimeType": "text/plain",
+      "size": 8,
+      "modifiedAt": 1700000000000,
+      "extension": "txt"
+    }
+  ],
+  "total": 1,
+  "hasMore": false
+}
+
+### signed out: GET /api/search?q=secret
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: GET /api/search?ext=jpg,txt&minSize=5&limit=3
+200
+Content-Type: application/json
+Content-Length: 636
+X-Vault-Role: OWNER
+{
+  "items": [
+    {
+      "name": "report.txt",
+      "path": "Docs/report.txt",
+      "mimeType": "text/plain",
+      "size": 10,
+      "modifiedAt": 1700000000000,
+      "extension": "txt"
+    },
+    {
+      "name": "ünïcode näme.txt",
+      "path": "Photos/Summer 2024/ünïcode näme.txt",
+      "mimeType": "text/plain",
+      "size": 7,
+      "modifiedAt": 1700000000000,
+      "extension": "txt"
+    },
+    {
+      "name": "beach.jpg",
+      "path": "Photos/beach.jpg",
+      "mimeType": "image/jpeg",
+      "size": 11,
+      "modifiedAt": 1700000000000,
+      "extension": "jpg"
+    }
+  ],
+  "total": 12,
+  "hasMore": true
+}
+
+### owner: GET /api/search?q=txt&offset=2&limit=2
+200
+Content-Type: application/json
+Content-Length: 433
+X-Vault-Role: OWNER
+{
+  "items": [
+    {
+      "name": "report.txt",
+      "path": "Docs/report.txt",
+      "mimeType": "text/plain",
+      "size": 10,
+      "modifiedAt": 1700000000000,
+      "extension": "txt"
+    },
+    {
+      "name": "one.txt",
+      "path": "Photos/Summer 2024/deep/one.txt",
+      "mimeType": "text/plain",
+      "size": 1,
+      "modifiedAt": 1700000000000,
+      "extension": "txt"
+    }
+  ],
+  "total": 17,
+  "hasMore": true
+}
+
+### vic: GET /api/recent
+200
+Content-Type: application/json
+Content-Length: 2291
+{
+  "items": [
+    {
+      "path": "Docs/empty.txt",
+      "name": "empty.txt",
+      "isDirectory": false,
+      "size": 0,
+      "modifiedAt": 1700000000000
+    },
+    {
+      "path": "Docs/report.txt",
+      "name": "report.txt",
+      "isDirectory": false,
+      "size": 10,
+      "modifiedAt": 1700000000000
+    },
+    {
+      "path": "Photos/Summer 2024/deep/one.txt",
+      "name": "one.txt",
+      "isDirectory": false,
+      "size": 1,
+      "modifiedAt": 1700000000000
+    },
+    {
+      "path": "Photos/Summer 2024/ünïcode näme.txt",
+      "name": "ünïcode näme.txt",
+      "isDirectory": false,
+      "size": 7,
+      "modifiedAt": 1700000000000
+    },
+    {
+      "path": "Photos/beach.jpg",
+      "name": "beach.jpg",
+      "isDirectory": false,
+      "size": 11,
+      "modifiedAt": 1700000000000
+    },
+    {
+      "path": "Private/<vic>/vic secret.txt",
+      "name": "vic secret.txt",
+      "isDirectory": false,
+      "size": 8,
+      "modifiedAt": 1700000000000
+    },
+    {
+      "path": "Public/hello.txt",
+      "name": "hello.txt",
+      "isDirectory": false,
+      "size": 12,
+      "modifiedAt": 1700000000000
+    },
+    {
+      "path": "Public/sub/inner.txt",
+      "name": "inner.txt",
+      "isDirectory": false,
+      "size": 5,
+      "modifiedAt": 1700000000000
+    },
+    {
+      "path": "Workspace/<vic>/vic draft.txt",
+      "name": "vic draft.txt",
+      "isDirectory": false,
+      "size": 9,
+      "modifiedAt": 1700000000000
+    },
+    {
+      "path": "a/same.txt",
+      "name": "same.txt",
+      "isDirectory": false,
+      "size": 1,
+      "modifiedAt": 1700000000000
+    },
+    {
+      "path": "b/keep.txt",
+      "name": "keep.txt",
+      "isDirectory": false,
+      "size": 1,
+      "modifiedAt": 1700000000000
+    },
+    {
+      "path": "move me.txt",
+      "name": "move me.txt",
+      "isDirectory": false,
+      "size": 4,
+      "modifiedAt": 1700000000000
+    },
+    {
+      "path": "no extension",
+      "name": "no extension",
+      "isDirectory": false,
+      "size": 5,
+      "modifiedAt": 1700000000000
+    },
+    {
+      "path": "notes.txt",
+      "name": "notes.txt",
+      "isDirectory": false,
+      "size": 11,
+      "modifiedAt": 1700000000000
+    }
+  ]
+}
+
+==================== Folders and renames
+
+### owner: POST /api/folder
+> path=&name=New%20by%20owner
+200
+Content-Type: application/json
+Content-Length: 47
+X-Vault-Role: OWNER
+{
+  "success": true,
+  "path": "New by owner"
+}
+
+### owner: POST /api/mkdir
+> path=Docs&name=Made%20by%20owner
+200
+Content-Type: application/json
+Content-Length: 53
+X-Vault-Role: OWNER | OWNER
+{
+  "success": true,
+  "path": "Docs/Made by owner"
+}
+
+### mia: POST /api/folder
+> path=&name=New%20by%20mia
+200
+Content-Type: application/json
+Content-Length: 45
+X-Vault-Role: MANAGER
+{
+  "success": true,
+  "path": "New by mia"
+}
+
+### mia: POST /api/mkdir
+> path=Docs&name=Made%20by%20mia
+200
+Content-Type: application/json
+Content-Length: 51
+X-Vault-Role: MANAGER | MANAGER
+{
+  "success": true,
+  "path": "Docs/Made by mia"
+}
+
+### ed: POST /api/folder
+> path=&name=New%20by%20ed
+200
+Content-Type: application/json
+Content-Length: 44
+X-Vault-Role: EDITOR
+{
+  "success": true,
+  "path": "New by ed"
+}
+
+### ed: POST /api/mkdir
+> path=Docs&name=Made%20by%20ed
+200
+Content-Type: application/json
+Content-Length: 50
+X-Vault-Role: EDITOR | EDITOR
+{
+  "success": true,
+  "path": "Docs/Made by ed"
+}
+
+### vic: POST /api/folder
+> path=&name=New%20by%20vic
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### vic: POST /api/mkdir
+> path=Docs&name=Made%20by%20vic
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### signed out: POST /api/folder
+> path=&name=New%20by%20nobody
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### signed out: POST /api/mkdir
+> path=Docs&name=Made%20by%20nobody
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: POST /api/folder
+> path=Missing&name=x
+404
+Content-Length: 0
+X-Vault-Role: OWNER
+
+
+### owner: POST /api/folder
+> path=
+400
+Content-Type: text/plain; charset=UTF-8
+Content-Length: 12
+X-Vault-Role: OWNER
+Missing name
+
+### owner: POST /api/mkdir
+> path=&name=a%2Fb
+400
+Content-Type: application/json
+Content-Length: 44
+{
+  "error": "INVALID_AUTHORIZATION_INPUT"
+}
+
+### owner: POST /api/mkdir
+> path=&name=.trash
+403
+Content-Type: application/json
+Content-Length: 33
+{
+  "error": "PATH_NOT_ALLOWED"
+}
+
+### vic: POST /api/rename
+> path=Docs&oldName=report.txt&newName=vic.txt
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### ed: POST /api/rename
+> path=Docs&oldName=report.txt&newName=ed.txt
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### mia: POST /api/rename
+> path=Docs&oldName=report.txt&newName=renamed.txt
+200
+Content-Length: 0
+X-Vault-Role: MANAGER | MANAGER | MANAGER | MANAGER
+
+
+### mia: POST /api/rename
+> path=Docs&id=renamed.txt&newName=empty.txt
+500
+Content-Length: 0
+X-Vault-Role: MANAGER | MANAGER | MANAGER | MANAGER
+
+
+### mia: POST /api/rename
+> path=Docs&oldName=none.txt&newName=x.txt
+404
+Content-Length: 0
+X-Vault-Role: MANAGER | MANAGER | MANAGER | MANAGER
+
+
+### mia: POST /api/rename
+> path=Docs&oldName=renamed.txt
+400
+Content-Length: 0
+X-Vault-Role: MANAGER
+
+
+### mia: POST /api/rename
+> path=&oldName=Photos&newName=Private
+403
+Content-Type: application/json
+Content-Length: 33
+{
+  "error": "PATH_NOT_ALLOWED"
+}
+
+### mia: POST /api/rename
+> path=&oldName=a&newName=a%20renamed
+200
+Content-Length: 0
+X-Vault-Role: MANAGER | MANAGER | MANAGER | MANAGER
+
+
+==================== On the drive: after folders and renames
+
+.Trashed-old.txt = old
+Docs/
+Docs/Made by ed/
+Docs/Made by mia/
+Docs/Made by owner/
+Docs/empty.txt = 
+Docs/renamed.txt = 0123456789
+New by ed/
+New by mia/
+New by owner/
+Photos/
+Photos/Summer 2024/
+Photos/Summer 2024/deep/
+Photos/Summer 2024/deep/one.txt = 1
+Photos/Summer 2024/ünïcode näme.txt = unicode
+Photos/beach.jpg = sun and sea
+Private/
+Private/<ed>/
+Private/<ed>/ed secret.txt = only ed
+Private/<mia>/
+Private/<mia>/mia secret.txt = only mia
+Private/<vic>/
+Private/<vic>/vic secret.txt = only vic
+Public/
+Public/hello.txt = public hello
+Public/sub/
+Public/sub/inner.txt = inner
+Workspace/
+Workspace/<ed>/
+Workspace/<ed>/ed draft.txt = draft ed
+Workspace/<mia>/
+Workspace/<mia>/mia draft.txt = draft mia
+Workspace/<vic>/
+Workspace/<vic>/vic draft.txt = draft vic
+a renamed/
+a renamed/same.txt = a
+b/
+b/keep.txt = b
+move me.txt = move
+no extension = plain
+notes.txt = hello notes
+
+==================== Deleting
+
+### owner: POST /api/delete?path=notes.txt
+200
+Content-Type: application/json
+Content-Length: 89
+X-Vault-Role: OWNER | OWNER | OWNER
+{
+  "success": true,
+  "deleted": "notes.txt",
+  "wasDirectory": false,
+  "inBin": true
+}
+
+### mia: POST /api/delete?path=notes.txt
+404
+Content-Type: application/json
+Content-Length: 49
+X-Vault-Role: MANAGER | MANAGER | MANAGER
+{
+  "error": "not_found",
+  "path": "notes.txt"
+}
+
+### ed: POST /api/delete?path=notes.txt
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### vic: POST /api/delete?path=notes.txt
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### signed out: POST /api/delete?path=notes.txt
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: POST /api/delete
+> path=Docs&name=renamed.txt
+200
+Content-Type: application/json
+Content-Length: 91
+X-Vault-Role: OWNER | OWNER | OWNER
+{
+  "success": true,
+  "deleted": "renamed.txt",
+  "wasDirectory": false,
+  "inBin": true
+}
+
+### owner: POST /api/delete?path=Docs&name=empty.txt
+200
+Content-Type: application/json
+Content-Length: 89
+X-Vault-Role: OWNER | OWNER | OWNER
+{
+  "success": true,
+  "deleted": "empty.txt",
+  "wasDirectory": false,
+  "inBin": true
+}
+
+### owner: POST /api/delete?path=gone.txt
+404
+Content-Type: application/json
+Content-Length: 48
+X-Vault-Role: OWNER | OWNER | OWNER
+{
+  "error": "not_found",
+  "path": "gone.txt"
+}
+
+### owner: POST /api/delete
+> path=
+400
+Content-Type: text/plain; charset=UTF-8
+Content-Length: 12
+X-Vault-Role: OWNER
+Missing path
+
+### ed: POST /api/delete?path=/Workspace/<ed>/ed%20draft.txt
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### ed: POST /api/delete?path=/Workspace/<mia>
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### vic: DELETE /api/delete?path=no%20extension
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### mia: DELETE /api/delete?path=no%20extension
+200
+Content-Type: application/json
+Content-Length: 92
+X-Vault-Role: MANAGER | MANAGER | MANAGER
+{
+  "success": true,
+  "deleted": "no extension",
+  "wasDirectory": false,
+  "inBin": true
+}
+
+### signed out: DELETE /api/delete?path=no%20extension
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: DELETE /api/delete
+400
+Content-Type: application/json
+Content-Length: 29
+X-Vault-Role: OWNER
+{
+  "error": "missing_path"
+}
+
+### owner: DELETE /api/delete?path=a/../b
+400
+Content-Type: application/json
+Content-Length: 44
+{
+  "error": "INVALID_AUTHORIZATION_INPUT"
+}
+
+### mia: POST /api/folder_delete
+> path=Photos&name=Summer%202024
+200
+Content-Type: application/json
+Content-Length: 62
+X-Vault-Role: MANAGER
+{
+  "deleted": 1,
+  "folder": "Summer 2024",
+  "inBin": true
+}
+
+### mia: POST /api/folder_delete
+> path=&name=move%20me.txt
+400
+Content-Type: application/json
+Content-Length: 70
+X-Vault-Role: MANAGER
+{
+  "error": "Target is not a directory. Use /api/delete for files."
+}
+
+### mia: POST /api/folder_delete
+> path=&name=nope
+404
+Content-Type: application/json
+Content-Length: 33
+X-Vault-Role: MANAGER
+{
+  "error": "Folder not found"
+}
+
+### mia: POST /api/folder_delete
+> path=
+400
+Content-Type: application/json
+Content-Length: 36
+X-Vault-Role: MANAGER
+{
+  "error": "Missing folder name"
+}
+
+### mia: POST /api/folder_delete
+> path=none&name=x
+404
+Content-Type: application/json
+Content-Length: 43
+X-Vault-Role: MANAGER
+{
+  "error": "Parent directory not found"
+}
+
+### vic: POST /api/folder_delete
+> path=&name=b
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### owner: GET /api/trash
+200
+Content-Type: application/json; charset=UTF-8
+Content-Length: 2
+[]
+
+==================== Several items at once
+
+### mia: POST /api/bulk_action
+> {"action":"move","items":[{"path":"","name":"move me.txt"}],"destinationPath":"b"}
+200
+Content-Length: 0
+X-Vault-Role: MANAGER
+
+
+### mia: POST /api/bulk_action
+> {"action":"move","items":[{"path":"","name":"gone"}],"destinationPath":"b"}
+404
+Content-Length: 0
+X-Vault-Role: MANAGER
+
+
+### mia: POST /api/bulk_action
+> {"action":"move","items":[{"path":"","name":"b"}],"destinationPath":"nowhere"}
+404
+Content-Length: 0
+X-Vault-Role: MANAGER
+
+
+### mia: POST /api/bulk_action
+> {"action":"delete","items":[{"path":"b","name":"move me.txt"},{"path":"Photos","name":"beach.jpg"}]}
+200
+Content-Length: 0
+X-Vault-Role: MANAGER
+
+
+### ed: POST /api/bulk_action
+> {"action":"delete","items":[{"path":"b","name":"keep.txt"}]}
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### mia: POST /api/bulk_action
+> {"action":"burn","items":[]}
+400
+Content-Type: application/json
+Content-Length: 44
+{
+  "error": "INVALID_AUTHORIZATION_INPUT"
+}
+
+### mia: POST /api/bulk_action
+> not json
+400
+Content-Type: application/json
+Content-Length: 44
+{
+  "error": "INVALID_AUTHORIZATION_INPUT"
+}
+
+### mia: POST /api/bulk_action
+> {"action":"move","items":[{"path":"Private","name":"<ed>"}],"destinationPath":"b"}
+403
+Content-Type: application/json
+Content-Length: 33
+{
+  "error": "PATH_NOT_ALLOWED"
+}
+
+==================== On the drive: after deleting and moving
+
+.Trashed-old.txt = old
+.trash/
+.trash/<bin id>/
+.trash/<bin id>/
+.trash/<bin id>/
+.trash/<bin id>/
+.trash/<bin id>/
+.trash/<bin id>/
+.trash/<bin id>/
+.trash/<bin id>/Summer 2024/
+.trash/<bin id>/Summer 2024/deep/
+.trash/<bin id>/Summer 2024/deep/one.txt = 1
+.trash/<bin id>/Summer 2024/ünïcode näme.txt = unicode
+.trash/<bin id>/beach.jpg = sun and sea
+.trash/<bin id>/empty.txt = 
+.trash/<bin id>/move me.txt = move
+.trash/<bin id>/no extension = plain
+.trash/<bin id>/notes.txt = hello notes
+.trash/<bin id>/renamed.txt = 0123456789
+Docs/
+Docs/Made by ed/
+Docs/Made by mia/
+Docs/Made by owner/
+New by ed/
+New by mia/
+New by owner/
+Photos/
+Private/
+Private/<ed>/
+Private/<ed>/ed secret.txt = only ed
+Private/<mia>/
+Private/<mia>/mia secret.txt = only mia
+Private/<vic>/
+Private/<vic>/vic secret.txt = only vic
+Public/
+Public/hello.txt = public hello
+Public/sub/
+Public/sub/inner.txt = inner
+Workspace/
+Workspace/<ed>/
+Workspace/<ed>/ed draft.txt = draft ed
+Workspace/<mia>/
+Workspace/<mia>/mia draft.txt = draft mia
+Workspace/<vic>/
+Workspace/<vic>/vic draft.txt = draft vic
+a renamed/
+a renamed/same.txt = a
+b/
+b/keep.txt = b
+
+==================== Older upload routes are closed
+
+### owner: POST /api/upload_chunk?filename=x.txt
+410
+Content-Type: application/json
+Content-Length: 60
+{
+  "error": "UPLOAD_CONTRACT_V1_REQUIRED",
+  "version": 1
+}
+
+### vic: POST /api/upload_chunk?filename=x.txt
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### signed out: POST /api/upload_chunk?filename=x.txt
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: POST /api/folder_manifest
+> []
+410
+Content-Type: application/json
+Content-Length: 60
+{
+  "error": "UPLOAD_CONTRACT_V1_REQUIRED",
+  "version": 1
+}
+
+### vic: POST /api/folder_manifest
+> []
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### signed out: POST /api/folder_manifest
+> []
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: POST /api/folder_complete
+410
+Content-Type: application/json
+Content-Length: 60
+{
+  "error": "UPLOAD_CONTRACT_V1_REQUIRED",
+  "version": 1
+}
+
+### vic: POST /api/folder_complete
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### signed out: POST /api/folder_complete
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: POST /api/upload/archive
+410
+Content-Type: application/json
+Content-Length: 60
+{
+  "error": "UPLOAD_CONTRACT_V1_REQUIRED",
+  "version": 1
+}
+
+### vic: POST /api/upload/archive
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### signed out: POST /api/upload/archive
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: POST /api/upload/archive/chunk?batchId=b1
+410
+Content-Type: application/json
+Content-Length: 60
+{
+  "error": "UPLOAD_CONTRACT_V1_REQUIRED",
+  "version": 1
+}
+
+### vic: POST /api/upload/archive/chunk?batchId=b1
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### signed out: POST /api/upload/archive/chunk?batchId=b1
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: POST /api/upload_complete
+410
+Content-Type: application/json
+Content-Length: 60
+{
+  "error": "UPLOAD_CONTRACT_V1_REQUIRED",
+  "version": 1
+}
+
+### vic: POST /api/upload_complete
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### signed out: POST /api/upload_complete
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: POST /api/uploads/init
+> {"targetPath":"","filename":"x"}
+404
+Content-Length: 0
+
+
+### vic: POST /api/uploads/init
+> {"targetPath":"","filename":"x"}
+404
+Content-Length: 0
+
+
+### signed out: POST /api/uploads/init
+> {"targetPath":"","filename":"x"}
+404
+Content-Length: 0
+
+
+### owner: GET /api/uploads/abc/status
+404
+Content-Length: 0
+
+
+### vic: GET /api/uploads/abc/status
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### signed out: GET /api/uploads/abc/status
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+==================== Sync, peers, settings
+
+### owner: GET /api/sync/folders
+200
+Content-Type: application/json
+Content-Length: 19
+X-Vault-Role: OWNER
+{
+  "folders": []
+}
+
+### owner: GET /api/sync/status
+200
+Content-Type: application/json
+Content-Length: 19
+X-Vault-Role: OWNER
+{
+  "folders": []
+}
+
+### owner: GET /api/peers
+200
+Content-Type: application/json
+Content-Length: 31
+{
+  "peers": [],
+  "count": 0
+}
+
+### owner: GET /api/activity
+200
+Content-Type: application/json
+Content-Length: 2648
+{
+  "events": [
+    {
+      "action": "bulk_delete",
+      "fileName": "2 items",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "bulk_move",
+      "fileName": "1 items",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "delete",
+      "fileName": "Summer 2024",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": "Folder moved to the Bin"
+    },
+    {
+      "action": "delete",
+      "fileName": "no extension",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "delete",
+      "fileName": "gone.txt",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "delete",
+      "fileName": "empty.txt",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "delete",
+      "fileName": "renamed.txt",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "delete",
+      "fileName": "notes.txt",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "delete",
+      "fileName": "notes.txt",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "rename",
+      "fileName": "a",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": "Renamed to a renamed"
+    },
+    {
+      "action": "rename",
+      "fileName": "report.txt",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": "Renamed to renamed.txt"
+    },
+    {
+      "action": "create_folder",
+      "fileName": "Made by ed",
+      "actor": "ed",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "create_folder",
+      "fileName": "New by ed",
+      "actor": "ed",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "create_folder",
+      "fileName": "Made by mia",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "create_folder",
+      "fileName": "New by mia",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "create_folder",
+      "fileName": "Made by owner",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "create_folder",
+      "fileName": "New by owner",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    }
+  ],
+  "count": 17
+}
+
+### mia: GET /api/sync/folders
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### mia: GET /api/sync/status
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### mia: GET /api/peers
+200
+Content-Type: application/json
+Content-Length: 31
+{
+  "peers": [],
+  "count": 0
+}
+
+### mia: GET /api/activity
+200
+Content-Type: application/json
+Content-Length: 2352
+{
+  "events": [
+    {
+      "action": "delete",
+      "fileName": "Summer 2024",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": "Folder moved to the Bin"
+    },
+    {
+      "action": "delete",
+      "fileName": "no extension",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "delete",
+      "fileName": "gone.txt",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "delete",
+      "fileName": "empty.txt",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "delete",
+      "fileName": "renamed.txt",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "delete",
+      "fileName": "notes.txt",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "delete",
+      "fileName": "notes.txt",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "rename",
+      "fileName": "a",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": "Renamed to a renamed"
+    },
+    {
+      "action": "rename",
+      "fileName": "report.txt",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": "Renamed to renamed.txt"
+    },
+    {
+      "action": "create_folder",
+      "fileName": "Made by ed",
+      "actor": "ed",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "create_folder",
+      "fileName": "New by ed",
+      "actor": "ed",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "create_folder",
+      "fileName": "Made by mia",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "create_folder",
+      "fileName": "New by mia",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "create_folder",
+      "fileName": "Made by owner",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "create_folder",
+      "fileName": "New by owner",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    }
+  ],
+  "count": 15
+}
+
+### ed: GET /api/sync/folders
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### ed: GET /api/sync/status
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### ed: GET /api/peers
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### ed: GET /api/activity
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### vic: GET /api/sync/folders
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### vic: GET /api/sync/status
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### vic: GET /api/peers
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### vic: GET /api/activity
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### signed out: GET /api/sync/folders
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### signed out: GET /api/sync/status
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### signed out: GET /api/peers
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### signed out: GET /api/activity
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: POST /api/sync/folders
+> {"path":""}
+400
+Content-Type: application/json
+Content-Length: 46
+X-Vault-Role: OWNER
+{
+  "error": "missing_source_or_destination"
+}
+
+### owner: POST /api/sync/folders
+> {"path":"a","destinationPath":"b","rootUri":"content://other"}
+403
+Content-Type: application/json
+Content-Length: 33
+X-Vault-Role: OWNER
+{
+  "error": "ROOT_NOT_ALLOWED"
+}
+
+### owner: POST /api/sync/trigger
+> {}
+400
+Content-Type: application/json
+Content-Length: 29
+X-Vault-Role: OWNER
+{
+  "error": "missing_path"
+}
+
+### owner: POST /api/sync/trigger
+> {"path":"a"}
+400
+Content-Type: application/json
+Content-Length: 91
+X-Vault-Role: OWNER
+{
+  "status": "ERROR",
+  "retryable": false,
+  "message": "Sync folder is not configured"
+}
+
+### owner: DELETE /api/sync/folders
+400
+Content-Type: application/json
+Content-Length: 29
+X-Vault-Role: OWNER
+{
+  "error": "missing_path"
+}
+
+### owner: DELETE /api/sync/folders?path=a
+200
+Content-Type: application/json
+Content-Length: 21
+X-Vault-Role: OWNER
+{
+  "success": true
+}
+
+### owner: POST /api/peers/role
+> {"browserId":"b1","role":"EDITOR"}
+404
+Content-Type: application/json
+Content-Length: 31
+X-Vault-Role: OWNER | OWNER
+{
+  "error": "peer_not_found"
+}
+
+### owner: POST /api/peers/role
+> {"browserId":""}
+400
+Content-Type: application/json
+Content-Length: 74
+X-Vault-Role: OWNER | OWNER
+{
+  "error": "missing_fields",
+  "message": "Provide browserId and role"
+}
+
+### owner: POST /api/peers/role
+> 
+400
+Content-Type: application/json
+Content-Length: 27
+X-Vault-Role: OWNER | OWNER
+{
+  "error": "empty_body"
+}
+
+### owner: POST /api/peers/role
+> nope
+500
+Content-Type: application/json
+Content-Length: 51
+X-Vault-Role: OWNER | OWNER
+{
+  "success": false,
+  "error": "REQUEST_FAILED"
+}
+
+### mia: POST /api/peers/role
+> {}
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### owner: POST /api/peers/role
+> {"browserId":"b1","role":"contributor"}
+200
+Content-Type: application/json
+Content-Length: 89
+X-Vault-Role: OWNER | OWNER | OWNER
+{
+  "success": true,
+  "browserId": "b1",
+  "role": "EDITOR",
+  "displayName": "User 1"
+}
+
+### owner: GET /api/peers
+200
+Content-Type: application/json
+Content-Length: 149
+{
+  "peers": [
+    {
+      "browserId": "b1",
+      "connectedAt": 1,
+      "displayName": "User 1",
+      "role": "EDITOR"
+    }
+  ],
+  "count": 1
+}
+
+### owner: POST /api/node/public
+> {"isPublic":false}
+200
+Content-Type: application/json
+Content-Length: 42
+X-Vault-Role: OWNER
+{
+  "success": true,
+  "isPublic": false
+}
+
+node_is_public = false
+
+### owner: POST /api/node/public
+> {"isPublic":"true"}
+200
+Content-Type: application/json
+Content-Length: 41
+X-Vault-Role: OWNER
+{
+  "success": true,
+  "isPublic": true
+}
+
+### owner: POST /api/node/public
+200
+Content-Type: application/json
+Content-Length: 41
+X-Vault-Role: OWNER
+{
+  "success": true,
+  "isPublic": true
+}
+
+### owner: POST /api/node/public
+> [1]
+400
+Content-Type: application/json
+Content-Length: 29
+X-Vault-Role: OWNER
+{
+  "error": "invalid_json"
+}
+
+### mia: POST /api/node/public
+> {"isPublic":false}
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+==================== Vault
+
+### signed out: GET /api/vault/metadata
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### vic: GET /api/vault/metadata
+200
+Content-Type: application/json
+Content-Length: 30
+Cache-Control: no-store
+{
+  "status": "UNCONFIGURED"
+}
+
+### mia: PUT /api/vault/metadata
+> {}
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### owner: PUT /api/vault/metadata
+> {}
+400
+Content-Type: application/json
+Content-Length: 39
+Cache-Control: no-store
+{
+  "error": "VAULT_METADATA_INVALID"
+}
+
+### owner: GET /api/vault/metadata
+200
+Content-Type: application/json
+Content-Length: 37
+Cache-Control: no-store
+{
+  "status": "LEGACY_DATA_PRESENT"
+}
+
+### owner: PUT /api/vault/metadata
+> {}
+409
+Content-Type: application/json
+Content-Length: 41
+Cache-Control: no-store
+{
+  "error": "VAULT_MIGRATION_REQUIRED"
+}
+
+### owner: GET /api/vault/metadata
+503
+Content-Type: application/json
+Content-Length: 62
+Cache-Control: no-store
+{
+  "status": "CORRUPT",
+  "error": "VAULT_METADATA_CORRUPT"
+}
+
+### owner: PUT /api/vault/metadata
+> {}
+409
+Content-Type: application/json
+Content-Length: 41
+Cache-Control: no-store
+{
+  "error": "VAULT_ALREADY_CONFIGURED"
+}
+
+### owner: PUT /api/vault/metadata
+> {"format":"easy-storage-vault","version":1,"kdf":{"version":1,"algorithm":"PBKDF2-HMAC-SHA-256","iterations":600000,"salt":"AAECAwQFBgcICQoLDA0ODw"},"verifier":"RVNDVgEDEBESExQVFhcYGRobaXMOvD2M3Bi52_6t4YUVj31Mt5LjFb_NqlVpx76IlD75ANzoXiNqPRJBxui3vg"}
+200
+Content-Type: application/json
+Content-Length: 357
+Cache-Control: no-store
+{
+  "status": "CONFIGURED",
+  "metadata": {
+    "format": "easy-storage-vault",
+    "version": 1,
+    "kdf": {
+      "version": 1,
+      "algorithm": "PBKDF2-HMAC-SHA-256",
+      "iterations": 600000,
+      "salt": "AAECAwQFBgcICQoLDA0ODw"
+    },
+    "verifier": "RVNDVgEDEBESExQVFhcYGRobaXMOvD2M3Bi52_6t4YUVj31Mt5LjFb_NqlVpx76IlD75ANzoXiNqPRJBxui3vg"
+  }
+}
+
+### vic: GET /api/vault/metadata
+200
+Content-Type: application/json; charset=UTF-8
+Content-Length: 284
+Cache-Control: no-store
+{"status":"CONFIGURED","metadata":{"format":"easy-storage-vault","version":1,"kdf":{"version":1,"algorithm":"PBKDF2-HMAC-SHA-256","iterations":600000,"salt":"AAECAwQFBgcICQoLDA0ODw"},"verifier":"RVNDVgEDEBESExQVFhcYGRobaXMOvD2M3Bi52_6t4YUVj31Mt5LjFb_NqlVpx76IlD75ANzoXiNqPRJBxui3vg"}}
+
+### owner: PUT /api/vault/metadata
+> {"format":"easy-storage-vault","version":1,"kdf":{"version":1,"algorithm":"PBKDF2-HMAC-SHA-256","iterations":600000,"salt":"AAECAwQFBgcICQoLDA0ODw"},"verifier":"RVNDVgEDEBESExQVFhcYGRobaXMOvD2M3Bi52_6t4YUVj31Mt5LjFb_NqlVpx76IlD75ANzoXiNqPRJBxui3vg"}
+409
+Content-Type: application/json
+Content-Length: 41
+Cache-Control: no-store
+{
+  "error": "VAULT_ALREADY_CONFIGURED"
+}
+
+==================== Uploads
+
+### owner: GET /api/uploads/v1/context
+200
+Content-Type: application/json
+Content-Length: 456
+Cache-Control: no-store
+{
+  "version": 1,
+  "nodeId": "<hash>",
+  "profileId": "profile_<bin id>",
+  "sessionHash": "<secret>",
+  "storageId": "<hash>",
+  "expiresAt": <time>,
+  "permissions": [
+    "BROWSE",
+    "DOWNLOAD",
+    "UPLOAD",
+    "CREATE_FOLDER",
+    "RENAME",
+    "DELETE"
+  ]
+}
+
+### mia: GET /api/uploads/v1/context
+200
+Content-Type: application/json
+Content-Length: 456
+Cache-Control: no-store
+{
+  "version": 1,
+  "nodeId": "<hash>",
+  "profileId": "<mia>",
+  "sessionHash": "<secret>",
+  "storageId": "<hash>",
+  "expiresAt": <time>,
+  "permissions": [
+    "BROWSE",
+    "DOWNLOAD",
+    "UPLOAD",
+    "CREATE_FOLDER",
+    "RENAME",
+    "DELETE"
+  ]
+}
+
+### ed: GET /api/uploads/v1/context
+200
+Content-Type: application/json
+Content-Length: 428
+Cache-Control: no-store
+{
+  "version": 1,
+  "nodeId": "<hash>",
+  "profileId": "<ed>",
+  "sessionHash": "<secret>",
+  "storageId": "<hash>",
+  "expiresAt": <time>,
+  "permissions": [
+    "BROWSE",
+    "DOWNLOAD",
+    "UPLOAD",
+    "CREATE_FOLDER"
+  ]
+}
+
+### vic: GET /api/uploads/v1/context
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### signed out: GET /api/uploads/v1/context
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### ed: POST /api/uploads/v1/init
+> {"version":1,"filename":"sent ü.txt","targetPath":"Docs","totalSize":6,"chunkSize":3,"totalChunks":2,"sha256":"<hash>","fingerprint":"<hash>"}
+200
+Content-Type: application/json
+Content-Length: 370
+Cache-Control: no-store
+{
+  "version": 1,
+  "uploadId": "<hash>",
+  "filename": "sent ü.txt",
+  "path": "Docs/sent ü.txt",
+  "totalSize": 6,
+  "totalChunks": 2,
+  "chunkSize": 3,
+  "fingerprint": "<hash>",
+  "state": "UPLOADING",
+  "completedChunks": [],
+  "chunkHashes": {}
+}
+
+### ed: PUT /api/uploads/v1/<hash>/chunk?chunkIndex=0 [X-Chunk-Sha256: <hash>]
+> abc
+200
+Content-Type: application/json
+Content-Length: 477
+Cache-Control: no-store
+{
+  "version": 1,
+  "uploadId": "<hash>",
+  "filename": "sent ü.txt",
+  "path": "Docs/sent ü.txt",
+  "totalSize": 6,
+  "totalChunks": 2,
+  "chunkSize": 3,
+  "fingerprint": "<hash>",
+  "state": "UPLOADING",
+  "completedChunks": [
+    0
+  ],
+  "chunkHashes": {
+    "0": "<hash>"
+  },
+  "chunkIndex": 0
+}
+
+### ed: PUT /api/uploads/v1/<hash>/chunk?chunkIndex=1 [X-Chunk-Sha256: <hash>]
+> def
+200
+Content-Type: application/json
+Content-Length: 561
+Cache-Control: no-store
+{
+  "version": 1,
+  "uploadId": "<hash>",
+  "filename": "sent ü.txt",
+  "path": "Docs/sent ü.txt",
+  "totalSize": 6,
+  "totalChunks": 2,
+  "chunkSize": 3,
+  "fingerprint": "<hash>",
+  "state": "UPLOADING",
+  "completedChunks": [
+    0,
+    1
+  ],
+  "chunkHashes": {
+    "0": "<hash>",
+    "1": "<hash>"
+  },
+  "chunkIndex": 1
+}
+
+### ed: GET /api/uploads/v1/<hash>/status
+200
+Content-Type: application/json
+Content-Length: 542
+Cache-Control: no-store
+{
+  "version": 1,
+  "uploadId": "<hash>",
+  "filename": "sent ü.txt",
+  "path": "Docs/sent ü.txt",
+  "totalSize": 6,
+  "totalChunks": 2,
+  "chunkSize": 3,
+  "fingerprint": "<hash>",
+  "state": "UPLOADING",
+  "completedChunks": [
+    0,
+    1
+  ],
+  "chunkHashes": {
+    "0": "<hash>",
+    "1": "<hash>"
+  }
+}
+
+### ed: POST /api/uploads/v1/<hash>/complete
+200
+Content-Type: application/json
+Content-Length: 643
+Cache-Control: no-store
+{
+  "version": 1,
+  "uploadId": "<hash>",
+  "filename": "sent ü.txt",
+  "path": "Docs/sent ü.txt",
+  "totalSize": 6,
+  "totalChunks": 2,
+  "chunkSize": 3,
+  "fingerprint": "<hash>",
+  "state": "COMPLETED",
+  "completedChunks": [
+    0,
+    1
+  ],
+  "chunkHashes": {
+    "0": "<hash>",
+    "1": "<hash>"
+  },
+  "sha256": "<hash>",
+  "bytesWritten": 6
+}
+
+### vic: POST /api/uploads/v1/init
+> {"version":1,"filename":"x.txt","targetPath":"Docs","totalSize":6,"chunkSize":3,"totalChunks":2,"sha256":"<hash>","fingerprint":"<hash>"}
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### ed: POST /api/uploads/v1/init
+> {"version":1,"filename":"x.txt","targetPath":"Private/<mia>","totalSize":6,"chunkSize":3,"totalChunks":2,"sha256":"<hash>","fingerprint":"<hash>"}
+403
+Content-Type: application/json
+Content-Length: 41
+Cache-Control: no-store
+{
+  "error": "UPLOAD_AUTHORITY_CHANGED"
+}
+
+### owner: POST /api/uploads/v1/init
+> {"version":1,"filename":"never.txt","targetPath":"Docs","totalSize":6,"chunkSize":3,"totalChunks":2,"sha256":"<hash>","fingerprint":"<hash>"}
+200
+Content-Type: application/json
+Content-Length: 366
+Cache-Control: no-store
+{
+  "version": 1,
+  "uploadId": "<hash>",
+  "filename": "never.txt",
+  "path": "Docs/never.txt",
+  "totalSize": 6,
+  "totalChunks": 2,
+  "chunkSize": 3,
+  "fingerprint": "<hash>",
+  "state": "UPLOADING",
+  "completedChunks": [],
+  "chunkHashes": {}
+}
+
+### owner: DELETE /api/uploads/v1/<hash>
+200
+Content-Type: application/json
+Content-Length: 385
+Cache-Control: no-store
+{
+  "version": 1,
+  "uploadId": "<hash>",
+  "filename": "never.txt",
+  "path": "Docs/never.txt",
+  "totalSize": 6,
+  "totalChunks": 2,
+  "chunkSize": 3,
+  "fingerprint": "<hash>",
+  "state": "CANCELLED",
+  "completedChunks": [],
+  "chunkHashes": {},
+  "success": true
+}
+
+==================== Share links
+
+### owner: POST /api/shares
+> {"path":"Docs","passwordProtected":true,"password":"synthetic share password"}
+200
+Content-Type: application/json
+Content-Length: 419
+Cache-Control: no-store
+{
+  "token": "<secret>",
+  "path": "Docs",
+  "isDirectory": true,
+  "permission": "READ_ONLY",
+  "passwordProtected": true,
+  "createdAt": <time>,
+  "expiresAt": <time>,
+  "shareUrl": "https://easy-storage-relay.onrender.com/#/share/<share>?nodeId=<hash>&v=1"
+}
+
+### ed: POST /api/shares
+> {"path":"Docs"}
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### owner: GET /api/shares
+200
+Content-Type: application/json
+Content-Length: 481
+Cache-Control: no-store
+{
+  "shares": [
+    {
+      "token": "<secret>",
+      "path": "Docs",
+      "isDirectory": true,
+      "permission": "READ_ONLY",
+      "passwordProtected": true,
+      "createdAt": <time>,
+      "expiresAt": <time>,
+      "shareUrl": "https://easy-storage-relay.onrender.com/#/share/<share>?nodeId=<hash>&v=1"
+    }
+  ]
+}
+
+### signed out: GET /api/share/<share>/files
+401
+Content-Type: application/json
+Content-Length: 40
+Cache-Control: no-store
+{
+  "error": "SHARE_PASSWORD_REQUIRED"
+}
+
+### signed out: POST /api/share/<share>/unlock
+> {"password":"wrong one"}
+401
+Content-Type: application/json
+Content-Length: 39
+Cache-Control: no-store
+{
+  "error": "SHARE_PASSWORD_INVALID"
+}
+
+### signed out: POST /api/share/<share>/unlock
+> {"password":"synthetic share password"}
+200
+Content-Type: application/json
+Content-Length: 96
+Cache-Control: no-store
+{
+  "accessToken": "<secret>",
+  "expiresAt": <time>
+}
+
+### signed out: GET /api/share/<share>/files [X-Share-Access: <grant>]
+200
+Content-Type: application/json
+Content-Length: 716
+Cache-Control: no-store
+{
+  "path": "Docs",
+  "permission": "READ_ONLY",
+  "isDirectory": true,
+  "items": [
+    {
+      "name": "Made by ed",
+      "path": "Docs/Made by ed",
+      "isDirectory": true,
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "name": "Made by mia",
+      "path": "Docs/Made by mia",
+      "isDirectory": true,
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "name": "Made by owner",
+      "path": "Docs/Made by owner",
+      "isDirectory": true,
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "name": "sent ü.txt",
+      "path": "Docs/sent ü.txt",
+      "isDirectory": false,
+      "size": 6,
+      "lastModified": 1700000000000
+    }
+  ]
+}
+
+### signed out: GET /api/share/<share>/download?path=Docs%2Fsent%20%C3%BC.txt [X-Share-Access: <grant>]
+200
+Content-Type: application/octet-stream
+Content-Length: 6
+Content-Disposition: attachment; filename="sent _.txt"; filename*=UTF-8''sent%20%C3%BC.txt
+Cache-Control: no-store
+abcdef
+
+### signed out: GET /api/share/<share>/download-archive?path=Docs [X-Share-Access: <grant>]
+200
+Content-Type: application/zip
+Content-Disposition: attachment; filename="Docs.zip"
+Cache-Control: no-store
+zip Made by ed/ = 
+zip Made by mia/ = 
+zip Made by owner/ = 
+zip sent ü.txt = abcdef
+
+### owner: DELETE /api/shares/<share>
+200
+Content-Type: application/json
+Content-Length: 21
+Cache-Control: no-store
+{
+  "revoked": true
+}
+
+### signed out: GET /api/share/<share>/files
+410
+Content-Type: application/json
+Content-Length: 27
+Cache-Control: no-store
+{
+  "error": "SHARE_GONE"
+}
+
+==================== Bin, favorites and offline changes
+
+### owner: GET /api/bin
+200
+Content-Type: application/json
+Content-Length: 1921
+{
+  "items": [
+    {
+      "id": "<bin id>",
+      "name": "beach.jpg",
+      "originalPath": "Photos/beach.jpg",
+      "isDirectory": false,
+      "size": 11,
+      "deletedAt": <time>,
+      "expiresAt": <time>,
+      "deletedBy": "mia"
+    },
+    {
+      "id": "<bin id>",
+      "name": "move me.txt",
+      "originalPath": "b/move me.txt",
+      "isDirectory": false,
+      "size": 4,
+      "deletedAt": <time>,
+      "expiresAt": <time>,
+      "deletedBy": "mia"
+    },
+    {
+      "id": "<bin id>",
+      "name": "Summer 2024",
+      "originalPath": "Photos/Summer 2024",
+      "isDirectory": true,
+      "size": 0,
+      "deletedAt": <time>,
+      "expiresAt": <time>,
+      "deletedBy": "mia"
+    },
+    {
+      "id": "<bin id>",
+      "name": "no extension",
+      "originalPath": "no extension",
+      "isDirectory": false,
+      "size": 5,
+      "deletedAt": <time>,
+      "expiresAt": <time>,
+      "deletedBy": "mia"
+    },
+    {
+      "id": "<bin id>",
+      "name": "empty.txt",
+      "originalPath": "Docs/empty.txt",
+      "isDirectory": false,
+      "size": 0,
+      "deletedAt": <time>,
+      "expiresAt": <time>,
+      "deletedBy": "owner"
+    },
+    {
+      "id": "<bin id>",
+      "name": "renamed.txt",
+      "originalPath": "Docs/renamed.txt",
+      "isDirectory": false,
+      "size": 10,
+      "deletedAt": <time>,
+      "expiresAt": <time>,
+      "deletedBy": "owner"
+    },
+    {
+      "id": "<bin id>",
+      "name": "notes.txt",
+      "originalPath": "notes.txt",
+      "isDirectory": false,
+      "size": 11,
+      "deletedAt": <time>,
+      "expiresAt": <time>,
+      "deletedBy": "owner"
+    }
+  ],
+  "retentionDays": 30
+}
+
+### mia: GET /api/bin
+200
+Content-Type: application/json
+Content-Length: 1012
+{
+  "items": [
+    {
+      "id": "<bin id>",
+      "name": "beach.jpg",
+      "originalPath": "Photos/beach.jpg",
+      "isDirectory": false,
+      "size": 11,
+      "deletedAt": <time>,
+      "expiresAt": <time>
+    },
+    {
+      "id": "<bin id>",
+      "name": "move me.txt",
+      "originalPath": "b/move me.txt",
+      "isDirectory": false,
+      "size": 4,
+      "deletedAt": <time>,
+      "expiresAt": <time>
+    },
+    {
+      "id": "<bin id>",
+      "name": "Summer 2024",
+      "originalPath": "Photos/Summer 2024",
+      "isDirectory": true,
+      "size": 0,
+      "deletedAt": <time>,
+      "expiresAt": <time>
+    },
+    {
+      "id": "<bin id>",
+      "name": "no extension",
+      "originalPath": "no extension",
+      "isDirectory": false,
+      "size": 5,
+      "deletedAt": <time>,
+      "expiresAt": <time>
+    }
+  ],
+  "retentionDays": 30
+}
+
+### ed: GET /api/bin
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### vic: GET /api/bin
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### signed out: GET /api/bin
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: GET /api/bin
+200
+Content-Type: application/json
+Content-Length: 1921
+{
+  "items": [
+    {
+      "id": "<bin id>",
+      "name": "beach.jpg",
+      "originalPath": "Photos/beach.jpg",
+      "isDirectory": false,
+      "size": 11,
+      "deletedAt": <time>,
+      "expiresAt": <time>,
+      "deletedBy": "mia"
+    },
+    {
+      "id": "<bin id>",
+      "name": "move me.txt",
+      "originalPath": "b/move me.txt",
+      "isDirectory": false,
+      "size": 4,
+      "deletedAt": <time>,
+      "expiresAt": <time>,
+      "deletedBy": "mia"
+    },
+    {
+      "id": "<bin id>",
+      "name": "Summer 2024",
+      "originalPath": "Photos/Summer 2024",
+      "isDirectory": true,
+      "size": 0,
+      "deletedAt": <time>,
+      "expiresAt": <time>,
+      "deletedBy": "mia"
+    },
+    {
+      "id": "<bin id>",
+      "name": "no extension",
+      "originalPath": "no extension",
+      "isDirectory": false,
+      "size": 5,
+      "deletedAt": <time>,
+      "expiresAt": <time>,
+      "deletedBy": "mia"
+    },
+    {
+      "id": "<bin id>",
+      "name": "empty.txt",
+      "originalPath": "Docs/empty.txt",
+      "isDirectory": false,
+      "size": 0,
+      "deletedAt": <time>,
+      "expiresAt": <time>,
+      "deletedBy": "owner"
+    },
+    {
+      "id": "<bin id>",
+      "name": "renamed.txt",
+      "originalPath": "Docs/renamed.txt",
+      "isDirectory": false,
+      "size": 10,
+      "deletedAt": <time>,
+      "expiresAt": <time>,
+      "deletedBy": "owner"
+    },
+    {
+      "id": "<bin id>",
+      "name": "notes.txt",
+      "originalPath": "notes.txt",
+      "isDirectory": false,
+      "size": 11,
+      "deletedAt": <time>,
+      "expiresAt": <time>,
+      "deletedBy": "owner"
+    }
+  ],
+  "retentionDays": 30
+}
+
+### owner: POST /api/bin/<bin id>/restore
+200
+Content-Type: application/json
+Content-Length: 52
+{
+  "restored": true,
+  "path": "Photos/beach.jpg"
+}
+
+### owner: POST /api/bin/<bin id>/restore
+404
+Content-Type: application/json
+Content-Length: 27
+{
+  "error": "NOT_IN_BIN"
+}
+
+### owner: POST /api/bin/empty
+200
+Content-Type: application/json
+Content-Length: 17
+{
+  "erased": 6
+}
+
+### owner: GET /api/bin
+200
+Content-Type: application/json
+Content-Length: 40
+{
+  "items": [],
+  "retentionDays": 30
+}
+
+### vic: POST /api/favorites?path=Docs
+200
+Content-Type: application/json
+Content-Length: 125
+{
+  "favorite": true,
+  "path": "Docs",
+  "name": "Docs",
+  "isDirectory": true,
+  "size": 0,
+  "modifiedAt": 1700000000000
+}
+
+### vic: GET /api/favorites
+200
+Content-Type: application/json
+Content-Length: 208
+{
+  "items": [
+    {
+      "addedAt": <time>,
+      "exists": true,
+      "path": "Docs",
+      "name": "Docs",
+      "isDirectory": true,
+      "size": 0,
+      "modifiedAt": 1700000000000
+    }
+  ]
+}
+
+### vic: DELETE /api/favorites?path=Docs
+200
+Content-Type: application/json
+Content-Length: 41
+{
+  "favorite": false,
+  "path": "Docs"
+}
+
+### vic: GET /api/offline/context
+200
+Content-Type: application/json
+Content-Length: 365
+Cache-Control: no-store
+{
+  "version": 1,
+  "nodeId": "<hash>",
+  "profileId": "<vic>",
+  "sessionHash": "<secret>",
+  "storageId": "<uuid>",
+  "expiresAt": <time>,
+  "permissions": [
+    "BROWSE",
+    "DOWNLOAD"
+  ]
+}
+
+### vic: GET /api/offline/inspect?path=Docs
+400
+Content-Type: application/json
+Content-Length: 40
+Cache-Control: no-store
+{
+  "error": "INVALID_OFFLINE_REQUEST"
+}
+
+==================== Signing in
+
+### signed out: GET /api/auth/status
+200
+Content-Type: application/json
+Content-Length: 55
+Cache-Control: no-store
+{
+  "hasAccount": true,
+  "ownerSetupRequired": false
+}
+
+### ed: GET /api/auth/me
+200
+Content-Type: application/json
+Content-Length: 212
+Cache-Control: no-store
+X-Vault-Role: EDITOR
+{
+  "role": "EDITOR",
+  "displayName": "ed",
+  "username": "ed",
+  "profileId": "<ed>",
+  "permissions": [
+    "BROWSE",
+    "DOWNLOAD",
+    "UPLOAD",
+    "CREATE_FOLDER"
+  ]
+}
+
+### signed out: POST /api/auth/login
+> {"username":"mia","password":"synthetic mia password"}
+200
+Content-Type: application/json
+Content-Length: 313
+Cache-Control: no-store
+X-Vault-Role: MANAGER
+{
+  "token": "<secret>",
+  "role": "MANAGER",
+  "username": "mia",
+  "profileId": "<mia>",
+  "expiresAt": <time>,
+  "permissions": [
+    "BROWSE",
+    "DOWNLOAD",
+    "UPLOAD",
+    "CREATE_FOLDER",
+    "RENAME",
+    "DELETE"
+  ]
+}
+
+### signed out: GET /api/auth/me
+401
+Content-Type: application/json
+Content-Length: 28
+Cache-Control: no-store
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: GET /api/profiles
+200
+Content-Type: application/json
+Content-Length: 1078
+Cache-Control: no-store
+{
+  "profiles": [
+    {
+      "profileId": "profile_<bin id>",
+      "displayName": "owner",
+      "role": "OWNER",
+      "createdAt": <time>,
+      "updatedAt": <time>,
+      "isOwner": true,
+      "revision": 1,
+      "canLogin": true
+    },
+    {
+      "profileId": "<mia>",
+      "displayName": "mia",
+      "role": "MANAGER",
+      "createdAt": <time>,
+      "updatedAt": <time>,
+      "isOwner": false,
+      "revision": 1,
+      "canLogin": true
+    },
+    {
+      "profileId": "<ed>",
+      "displayName": "ed",
+      "role": "EDITOR",
+      "createdAt": <time>,
+      "updatedAt": <time>,
+      "isOwner": false,
+      "revision": 1,
+      "canLogin": true
+    },
+    {
+      "profileId": "<vic>",
+      "displayName": "vic",
+      "role": "VIEWER",
+      "createdAt": <time>,
+      "updatedAt": <time>,
+      "isOwner": false,
+      "revision": 1,
+      "canLogin": true
+    }
+  ]
+}
+
+### vic: GET /api/profiles
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### signed out: POST /api/auth/login
+> {"username":"owner","password":"wrong"}
+401
+Content-Type: application/json
+Content-Length: 28
+Cache-Control: no-store
+{
+  "error": "AUTH_FAILED"
+}
+
+### signed out: POST /api/auth/login
+> {"username":"owner","password":"wrong"}
+401
+Content-Type: application/json
+Content-Length: 28
+Cache-Control: no-store
+{
+  "error": "AUTH_FAILED"
+}
+
+### signed out: POST /api/auth/login
+> {"username":"owner","password":"wrong"}
+401
+Content-Type: application/json
+Content-Length: 28
+Cache-Control: no-store
+{
+  "error": "AUTH_FAILED"
+}
+
+### signed out: POST /api/auth/login
+> {"username":"owner","password":"wrong"}
+401
+Content-Type: application/json
+Content-Length: 28
+Cache-Control: no-store
+{
+  "error": "AUTH_FAILED"
+}
+
+### signed out: POST /api/auth/login
+> {"username":"owner","password":"wrong"}
+401
+Content-Type: application/json
+Content-Length: 28
+Cache-Control: no-store
+{
+  "error": "AUTH_FAILED"
+}
+
+### signed out: POST /api/auth/login
+> {"username":"owner","password":"wrong"}
+401
+Content-Type: application/json
+Content-Length: 28
+Cache-Control: no-store
+{
+  "error": "AUTH_FAILED"
+}
+
+### signed out: POST /api/auth/login
+> {"username":"owner","password":"wrong"}
+401
+Content-Type: application/json
+Content-Length: 28
+Cache-Control: no-store
+{
+  "error": "AUTH_FAILED"
+}
+
+### signed out: POST /api/auth/login
+> {"username":"owner","password":"wrong"}
+401
+Content-Type: application/json
+Content-Length: 28
+Cache-Control: no-store
+{
+  "error": "AUTH_FAILED"
+}
+
+### signed out: POST /api/auth/login
+> {"username":"owner","password":"wrong"}
+401
+Content-Type: application/json
+Content-Length: 28
+Cache-Control: no-store
+{
+  "error": "AUTH_FAILED"
+}
+
+### signed out: POST /api/auth/login
+> {"username":"owner","password":"wrong"}
+429
+Content-Type: application/json
+Content-Length: 34
+Cache-Control: no-store
+{
+  "error": "TOO_MANY_ATTEMPTS"
+}
+
+==================== On the drive: at the end
+
+.Trashed-old.txt = old
+.VaultCryptoSettings = {"format":"easy-storage-vault","version":1,"kdf":{"version":1,"algorithm":"PBKDF2-HMAC-SHA-256","iterations":600000,"salt":"AAECAwQFBgcICQoLDA0ODw"},"verifier":"RVNDVgEDEBESExQVFhcYGRobaXMOvD2M3Bi52_6t4YUVj31Mt5LjFb_NqlVpx76IlD75ANzoXiNqPRJBxui3vg"}
+.trash/
+Docs/
+Docs/Made by ed/
+Docs/Made by mia/
+Docs/Made by owner/
+Docs/sent ü.txt = abcdef
+New by ed/
+New by mia/
+New by owner/
+Photos/
+Photos/beach.jpg = sun and sea
+Private/
+Private/<ed>/
+Private/<ed>/ed secret.txt = only ed
+Private/<mia>/
+Private/<mia>/mia secret.txt = only mia
+Private/<vic>/
+Private/<vic>/vic secret.txt = only vic
+Public/
+Public/hello.txt = public hello
+Public/sub/
+Public/sub/inner.txt = inner
+Workspace/
+Workspace/<ed>/
+Workspace/<ed>/ed draft.txt = draft ed
+Workspace/<mia>/
+Workspace/<mia>/mia draft.txt = draft mia
+Workspace/<vic>/
+Workspace/<vic>/vic draft.txt = draft vic
+a renamed/
+a renamed/same.txt = a
+b/
+b/keep.txt = b
+
+==================== Records
+
+### owner: GET /audit
+200
+Content-Type: application/json
+Content-Length: 2877
+X-Vault-Role: OWNER
+[
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "LOGIN_SUCCESS",
+    "path": "",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "browser",
+    "action": "SHARE_CREATED",
+    "path": "Docs",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FILE_DELETE",
+    "path": "gone.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FILE_DELETE",
+    "path": "Docs/empty.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FILE_DELETE",
+    "path": "Docs/renamed.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_DELETE",
+    "path": "notes.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FILE_DELETE",
+    "path": "notes.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_RENAME",
+    "path": "a renamed",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_RENAME",
+    "path": "renamed.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "ed",
+    "action": "FOLDER_CREATE",
+    "path": "Made by ed",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "ed",
+    "action": "FOLDER_CREATE",
+    "path": "New by ed",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FOLDER_CREATE",
+    "path": "Made by mia",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FOLDER_CREATE",
+    "path": "New by mia",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FOLDER_CREATE",
+    "path": "Made by owner",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FOLDER_CREATE",
+    "path": "New by owner",
+    "status": "SUCCESS"
+  }
+]
+
+### mia: GET /audit
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### signed out: GET /audit
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: GET /api/audit
+200
+Content-Type: application/json
+Content-Length: 2877
+X-Vault-Role: OWNER
+[
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "LOGIN_SUCCESS",
+    "path": "",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "browser",
+    "action": "SHARE_CREATED",
+    "path": "Docs",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FILE_DELETE",
+    "path": "gone.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FILE_DELETE",
+    "path": "Docs/empty.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FILE_DELETE",
+    "path": "Docs/renamed.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_DELETE",
+    "path": "notes.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FILE_DELETE",
+    "path": "notes.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_RENAME",
+    "path": "a renamed",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_RENAME",
+    "path": "renamed.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "ed",
+    "action": "FOLDER_CREATE",
+    "path": "Made by ed",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "ed",
+    "action": "FOLDER_CREATE",
+    "path": "New by ed",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FOLDER_CREATE",
+    "path": "Made by mia",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FOLDER_CREATE",
+    "path": "New by mia",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FOLDER_CREATE",
+    "path": "Made by owner",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FOLDER_CREATE",
+    "path": "New by owner",
+    "status": "SUCCESS"
+  }
+]
+
+### mia: GET /api/audit
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### signed out: GET /api/audit
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: GET /api/audit/export
+200
+Content-Type: text/csv; charset=UTF-8
+Content-Length: 1434
+Content-Disposition: attachment; filename=audit-log-<date>.csv
+X-Vault-Role: OWNER
+id,timestamp,actor,action,path,sizeBytes,durationMs,status
+<uuid>,<time>,owner,FOLDER_CREATE,"New by owner",,,SUCCESS
+<uuid>,<time>,owner,FOLDER_CREATE,"Made by owner",,,SUCCESS
+<uuid>,<time>,mia,FOLDER_CREATE,"New by mia",,,SUCCESS
+<uuid>,<time>,mia,FOLDER_CREATE,"Made by mia",,,SUCCESS
+<uuid>,<time>,ed,FOLDER_CREATE,"New by ed",,,SUCCESS
+<uuid>,<time>,ed,FOLDER_CREATE,"Made by ed",,,SUCCESS
+<uuid>,<time>,mia,FILE_RENAME,"renamed.txt",,,SUCCESS
+<uuid>,<time>,mia,FILE_RENAME,"a renamed",,,SUCCESS
+<uuid>,<time>,owner,FILE_DELETE,"notes.txt",,,SUCCESS
+<uuid>,<time>,mia,FILE_DELETE,"notes.txt",,,SUCCESS
+<uuid>,<time>,owner,FILE_DELETE,"Docs/renamed.txt",,,SUCCESS
+<uuid>,<time>,owner,FILE_DELETE,"Docs/empty.txt",,,SUCCESS
+<uuid>,<time>,owner,FILE_DELETE,"gone.txt",,,SUCCESS
+<uuid>,<time>,browser,SHARE_CREATED,"Docs",,,SUCCESS
+<uuid>,<time>,mia,LOGIN_SUCCESS,"",,,SUCCESS
+
+### mia: GET /api/audit/export
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### signed out: GET /api/audit/export
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: GET /api/analytics/summary
+200
+Content-Type: application/json
+Content-Length: 630
+X-Vault-Role: OWNER
+{
+  "totalUploadsCount": 0,
+  "totalUploadsBytes": 0,
+  "totalDownloadsCount": 0,
+  "totalDownloadsBytes": 0,
+  "mostUploadedExt": "N/A",
+  "storageUsed": 4294967296,
+  "storageFree": 4294967296,
+  "activeSessions": 5,
+  "eventsLast24h": 15,
+  "hourlyUploads": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "hourlyDownloads": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ]
+}
+
+### mia: GET /api/analytics/summary
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### signed out: GET /api/analytics/summary
+401
+Content-Type: application/json
+Content-Length: 28
+{
+  "error": "AUTH_FAILED"
+}
+
+### owner: GET /api/audit?limit=2&action=FILE_DELETE
+200
+Content-Type: application/json
+Content-Length: 388
+X-Vault-Role: OWNER
+[
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FILE_DELETE",
+    "path": "gone.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FILE_DELETE",
+    "path": "Docs/empty.txt",
+    "status": "SUCCESS"
+  }
+]
+
+==================== When access to the drive is gone
+
+### signed out: GET /api/status
+503
+Content-Type: text/plain; charset=UTF-8
+Content-Length: 20
+{"status":"offline"}
+
+### owner: GET /api/files
+503
+Content-Type: application/json
+Content-Length: 37
+{
+  "error": "STORAGE_ROOT_CHANGED"
+}
+
+### owner: GET /api/storage
+503
+Content-Type: application/json
+Content-Length: 37
+{
+  "error": "STORAGE_ROOT_CHANGED"
+}
+
+### signed out: GET /api/guest/files
+503
+Content-Length: 0
+
+

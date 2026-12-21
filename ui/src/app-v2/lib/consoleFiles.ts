@@ -111,3 +111,20 @@ export async function readConsoleDownload(response: Response, onProgress: (bytes
     throw error;
   } finally { reader.releaseLock(); }
 }
+
+/** True when [tail] (the last bytes of a stream) ends with a zip End-Of-Central-Directory record. */
+export function zipArchiveComplete(tail: Uint8Array): boolean {
+  for (let i = tail.length - 22; i >= 0; i--) {
+    if (tail[i] === 0x50 && tail[i + 1] === 0x4b && tail[i + 2] === 0x05 && tail[i + 3] === 0x06) {
+      const commentLength = tail[i + 20] | (tail[i + 21] << 8);
+      return i + 22 + commentLength === tail.length;
+    }
+  }
+  return false;
+}
+
+/** A folder download has no declared size, so only the zip's own ending proves that all of it arrived. */
+export async function assertWholeZip(zip: Blob): Promise<void> {
+  const tail = new Uint8Array(await zip.slice(-65_558).arrayBuffer()); // End record (22 B) plus the longest comment
+  if (!zipArchiveComplete(tail)) throw new Error('The folder download was incomplete. No file was saved. Please try again.');
+}

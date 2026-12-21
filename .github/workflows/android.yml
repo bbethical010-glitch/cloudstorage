@@ -81,6 +81,7 @@ jobs:
           app/build/outputs/bundle/release/app-release.aab
           relay/build/libs/relay.jar
           app/build/reports/**
+          node-core/build/test-results/**
           relay/build/test-results/**
           ui/test-results/**
           ui/playwright-report/**
