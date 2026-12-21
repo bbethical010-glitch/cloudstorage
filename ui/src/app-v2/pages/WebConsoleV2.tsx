@@ -10,6 +10,7 @@ import { FolderGridV2 } from '../components/file-browser/FolderGridV2';
 import { FileListV2 } from '../components/file-browser/FileListV2';
 import { FloatingActionBarV2 } from '../components/file-browser/FloatingActionBarV2';
 import { FileDetailsInspectorV2 } from '../components/file-browser/FileDetailsInspectorV2';
+import { FilePreviewV2 } from '../components/file-browser/FilePreviewV2';
 import { NewFolderModalV2 } from '../components/file-browser/NewFolderModalV2';
 import { RenameModalV2 } from '../components/file-browser/RenameModalV2';
 import { MoveModalV2 } from '../components/file-browser/MoveModalV2';
@@ -46,7 +47,8 @@ import { captureOfflineContext, cachedOfflineContext } from '../../app/lib/offli
 import { getAllActions, enqueue, reviewAction, approveReviewedAction, replayAll, type QueuedAction } from '../../app/components/web/console/ActionQueue';
 import { storageMessage } from '../../app/lib/offline/BrowserStore';
 import type { FileNode } from '../../app/components/web/console/types';
-import { transferStore, useTransferRecords, type TransferScope, type TransferRecord } from '../lib/transferStore';
+import { transferStore, useTransferBatches, useTransferRecords, type TransferScope, type TransferRecord } from '../lib/transferStore';
+import { useSideNavLayout } from '../lib/sideNavLayout';
 import { weatherForConsole } from '../lib/weather';
 import { connectionHoldMs, useSteadyValue, weatherHoldMs } from '../lib/steadyState';
 import { classifyRequestFailure, plainTransportError, type RequestState } from '../lib/requestState';
@@ -149,6 +151,8 @@ export const WebConsoleV2: React.FC = () => {
   const transferReasons = useRef(new Map<string, 'cancelled' | 'paused'>());
   const transferSessionId = useMemo(() => crypto.randomUUID(), [session?.token, session?.nodeId]);
   const transfers = useTransferRecords();
+  const transferBatches = useTransferBatches();
+  const sideNav = useSideNavLayout();
   const [browserOnline, setBrowserOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   useEffect(() => {
     const update = () => setBrowserOnline(navigator.onLine);
@@ -552,21 +556,28 @@ export const WebConsoleV2: React.FC = () => {
   };
 
   // Only host-confirmed metadata is published, and stale folder requests cannot win.
-  const loadFiles = useCallback(async (path: string) => {
+  // `quiet` refreshes the folder being looked at after a change (an upload, a new folder, a rename…) without the
+  // loading screen and without clearing the selection. It does nothing once the person has gone to another folder.
+  const loadFiles = useCallback(async (path: string, options: { quiet?: boolean } = {}) => {
+    const quiet = options.quiet === true;
+    if (quiet && path !== requestedPath.current) return;
     const version = ++listingVersion.current;
     requestedPath.current = path;
-    setFileRequest({ status: 'loading', path, data: filesSnapshot.current });
+    if (!quiet) setFileRequest({ status: 'loading', path, data: filesSnapshot.current });
     try {
       const items = await listConsoleFiles(path, request);
       if (version !== listingVersion.current) return;
       setFiles(items);
       filesSnapshot.current = items;
       setCurrentPath(path);
-      setSelectedIds(new Set());
+      if (quiet) setSelectedIds(previous => new Set([...previous].filter(id => items.some(item => item.id === id))));
+      else setSelectedIds(new Set());
       setFileRequest({ status: items.length === 0 ? 'empty' : 'success', path, data: items });
-      recordTestLog('files.result', { status: items.length === 0 ? 'empty' : 'success', itemCount: items.length });
+      recordTestLog('files.result', { status: items.length === 0 ? 'empty' : 'success', itemCount: items.length, quiet });
     } catch (err: any) {
       if (version !== listingVersion.current) return;
+      // A failed background refresh keeps what is on screen; the next refresh or action tries again.
+      if (quiet) { recordTestLog('files.refresh-failed', {}); return; }
       const failure = classifyRequestFailure(err, { connectionStatus: connectionStatusRef.current });
       setFileRequest({ status: failure.status, path, data: filesSnapshot.current, message: failure.message, errorKind: failure.kind });
       recordTestLog('files.error', { status: failure.status, kind: failure.kind });
@@ -684,65 +695,73 @@ export const WebConsoleV2: React.FC = () => {
       } catch (error) { setQueueError(storageMessage(error)); }
       return;
     }
-    for (const { upload: file, displayName } of prepared) {
-      const transferId = crypto.randomUUID();
-      const controller = new AbortController();
-      transferControllers.current.set(transferId, controller);
+    // Everything picked or dropped at once is one batch, so the dock's bar covers all of it.
+    const targetPath = currentPath;
+    const batchId = crypto.randomUUID();
+    transferStore.createBatch({ id: batchId, direction: 'upload', fileCount: prepared.length,
+      totalBytes: prepared.reduce((sum, { upload }) => sum + upload.size, 0) });
+    try {
+      for (const { upload: file, displayName } of prepared) {
+        const transferId = crypto.randomUUID();
+        const controller = new AbortController();
+        transferControllers.current.set(transferId, controller);
 
-      const fail = (error: Error) => {
-        if (activeSession.current !== session) return;
-        setOperationError(error.message || 'Upload failed; inspect the destination before retrying.');
-        const reason = transferReasons.current.get(transferId);
-        if (error instanceof UploadAmbiguousError || (error as { ambiguous?: boolean }).ambiguous) {
-          transferStore.update(transferId, { status: 'ambiguous', error: error.message });
-        } else if (error instanceof UploadCancelledError) {
-          transferStore.update(transferId, { status: 'cancelled', error: error.message });
-        } else if (reason === 'paused') {
-          transferStore.update(transferId, { status: 'paused', error: error.message });
-        } else {
-          transferStore.update(transferId, { status: 'failed', error: error.message });
+        const fail = (error: Error) => {
+          if (activeSession.current !== session) return;
+          setOperationError(error.message || 'Upload failed; inspect the destination before retrying.');
+          const reason = transferReasons.current.get(transferId);
+          if (error instanceof UploadAmbiguousError || (error as { ambiguous?: boolean }).ambiguous) {
+            transferStore.update(transferId, { status: 'ambiguous', error: error.message });
+          } else if (error instanceof UploadCancelledError) {
+            transferStore.update(transferId, { status: 'cancelled', error: error.message });
+          } else if (reason === 'paused') {
+            transferStore.update(transferId, { status: 'paused', error: error.message });
+          } else {
+            transferStore.update(transferId, { status: 'failed', error: error.message });
+          }
+        };
+        try {
+          await uploadManager.enqueue([file], targetPath, session.token, window.location.origin, {
+            signal: controller.signal,
+            onAccepted: acceptance => {
+              const scope: TransferScope = {
+                ...transferSessionScope!,
+                sourcePath: acceptance.sourcePath,
+                destinationPath: acceptance.destinationPath,
+                storageId: acceptance.storageId,
+                sessionHash: acceptance.sessionHash,
+              };
+              transferStore.create({ id: transferId, name: displayName, direction: 'upload', progress: 0, bytesTransferred: 0,
+                totalBytes: acceptance.totalBytes, status: 'starting', timestamp: Date.now(), updatedAt: Date.now(), scope, batchId });
+            },
+            onProgress: (sent, total, status) => {
+              const mapped = status === 'uploading' ? 'active' : status === 'finalizing' || status === 'extracting' || status === 'success' ? 'verifying'
+                : status === 'cancelled' ? 'cancelled' : status === 'ambiguous' ? 'ambiguous' : undefined;
+              if (mapped) transferStore.update(transferId, { status: mapped, bytesTransferred: sent, totalBytes: total || undefined,
+                progress: total ? Math.min(mapped === 'verifying' ? 99 : 100, Math.floor(sent * 100 / total)) : 0 });
+            },
+            onComplete: result => {
+              if (activeSession.current !== session) return;
+              if (!result.success || controller.signal.aborted) { fail(new UploadAmbiguousError('Upload publication was not confirmed. Inspect the host before retrying.')); return; }
+              transferStore.update(transferId, {
+                progress: 100,
+                bytesTransferred: result.bytesWritten ?? file.size,
+                totalBytes: result.bytesWritten ?? file.size,
+                actualHash: result.sha256,
+                status: 'completed',
+              });
+              // The new file appears in place; the folder is not reloaded in front of the person.
+              void loadFiles(targetPath, { quiet: true });
+            },
+            onError: fail,
+          }, getHeaders(), (path, init) => request(path, { ...init, signal: controller.signal }));
+        } catch (error) { fail(error instanceof Error ? error : new Error('Upload failed.')); }
+        finally {
+          transferControllers.current.delete(transferId);
+          transferReasons.current.delete(transferId);
         }
-      };
-      try {
-        await uploadManager.enqueue([file], currentPath, session.token, window.location.origin, {
-          signal: controller.signal,
-          onAccepted: acceptance => {
-            const scope: TransferScope = {
-              ...transferSessionScope!,
-              sourcePath: acceptance.sourcePath,
-              destinationPath: acceptance.destinationPath,
-              storageId: acceptance.storageId,
-              sessionHash: acceptance.sessionHash,
-            };
-            transferStore.create({ id: transferId, name: displayName, direction: 'upload', progress: 0, bytesTransferred: 0,
-              totalBytes: acceptance.totalBytes, status: 'starting', timestamp: Date.now(), updatedAt: Date.now(), scope });
-          },
-          onProgress: (sent, total, status) => {
-            const mapped = status === 'uploading' ? 'active' : status === 'finalizing' || status === 'extracting' || status === 'success' ? 'verifying'
-              : status === 'cancelled' ? 'cancelled' : status === 'ambiguous' ? 'ambiguous' : undefined;
-            if (mapped) transferStore.update(transferId, { status: mapped, bytesTransferred: sent, totalBytes: total || undefined,
-              progress: total ? Math.min(mapped === 'verifying' ? 99 : 100, Math.floor(sent * 100 / total)) : 0 });
-          },
-          onComplete: result => {
-            if (activeSession.current !== session) return;
-            if (!result.success || controller.signal.aborted) { fail(new UploadAmbiguousError('Upload publication was not confirmed. Inspect the host before retrying.')); return; }
-            transferStore.update(transferId, {
-              progress: 100,
-              bytesTransferred: result.bytesWritten ?? file.size,
-              totalBytes: result.bytesWritten ?? file.size,
-              actualHash: result.sha256,
-              status: 'completed',
-            });
-            void loadFiles(currentPath);
-          },
-          onError: fail,
-        }, getHeaders(), (path, init) => request(path, { ...init, signal: controller.signal }));
-      } catch (error) { fail(error instanceof Error ? error : new Error('Upload failed.')); }
-      finally {
-        transferControllers.current.delete(transferId);
-        transferReasons.current.delete(transferId);
       }
-    }
+    } finally { transferStore.endBatch(batchId); }
   };
 
   const handleFileInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -758,7 +777,7 @@ export const WebConsoleV2: React.FC = () => {
     // S14: inside SecureVault the adapter stores a fresh encrypted `.vault1` folder name.
     try { await StorageAdapter.createFolder({ name, path: currentPath }, request); }
     catch (error) { throw vaultActionError(error, 'create a folder'); }
-    await loadFiles(currentPath);
+    await loadFiles(currentPath, { quiet: true });
   };
 
   // Rename Item
@@ -771,7 +790,7 @@ export const WebConsoleV2: React.FC = () => {
     try { await StorageAdapter.renameItem({ id: storedName, path: `/${segments.join('/')}`, newName }, request); }
     catch (error) { throw vaultActionError(error, 'rename this item'); }
     setActiveInspectorFile(null);
-    await loadFiles(currentPath);
+    await loadFiles(currentPath, { quiet: true });
   };
 
   // Delete Items
@@ -779,7 +798,7 @@ export const WebConsoleV2: React.FC = () => {
     try {
       for (const item of targets) await StorageAdapter.deleteItem({ id: item.id, path: item.path }, request);
       setActiveInspectorFile(null);
-    } finally { await loadFiles(currentPath); }
+    } finally { await loadFiles(currentPath, { quiet: true }); }
   };
 
   // Move Items
@@ -787,11 +806,11 @@ export const WebConsoleV2: React.FC = () => {
     if (targets.some(item => canonicalPath(item.path).split('/').includes('SecureVault')) ||
         canonicalPath(targetFolder).split('/').includes('SecureVault')) throw new Error('Moving encrypted vault items requires a format-aware migration and is unavailable here. Nothing was moved.');
     await StorageAdapter.moveItems({ paths: targets.map(item => item.path), destination: targetFolder }, request);
-    await loadFiles(currentPath);
+    await loadFiles(currentPath, { quiet: true });
   };
 
-  // Download Item
-  const handleDownloadItem = async (item: FileNode) => {
+  // Download Item (batchId: set when it is one of several downloaded together)
+  const downloadOne = async (item: FileNode, batchId?: string) => {
     const transferId = crypto.randomUUID();
     const controller = new AbortController();
     transferControllers.current.set(transferId, controller);
@@ -809,7 +828,7 @@ export const WebConsoleV2: React.FC = () => {
       const totalBytes = contentLength && /^\d+$/.test(contentLength) ? Number(contentLength) : item.size;
       const scope: TransferScope = { ...transferSessionScope, sourcePath: item.path, destinationPath: item.isDirectory ? `${item.name}.zip` : item.name, sessionHash };
       transferStore.create({ id: transferId, name: item.name, direction: 'download', progress: 0, bytesTransferred: 0,
-        totalBytes, status: 'starting', timestamp: Date.now(), updatedAt: Date.now(), scope, expectedHash: item.sha256 });
+        totalBytes, status: 'starting', timestamp: Date.now(), updatedAt: Date.now(), scope, expectedHash: item.sha256, batchId });
       transferStore.update(transferId, { status: 'active' });
       const received = await readConsoleDownload(response, bytes => {
         transferStore.update(transferId, { bytesTransferred: bytes, totalBytes, progress: totalBytes ? Math.min(99, Math.floor(bytes * 100 / totalBytes)) : 0, status: 'active' });
@@ -841,6 +860,19 @@ export const WebConsoleV2: React.FC = () => {
       transferControllers.current.delete(transferId);
       transferReasons.current.delete(transferId);
     }
+  };
+
+  const handleDownloadItem = (item: FileNode) => downloadOne(item);
+
+  // Several selected items download side by side as one batch.
+  const handleDownloadItems = async (items: readonly FileNode[]) => {
+    if (items.length === 0) return;
+    if (items.length === 1) { await downloadOne(items[0]); return; }
+    const batchId = crypto.randomUUID();
+    transferStore.createBatch({ id: batchId, direction: 'download', fileCount: items.length,
+      totalBytes: items.reduce((sum, item) => sum + (item.isDirectory ? 0 : item.size || 0), 0) });
+    try { await Promise.allSettled(items.map(item => downloadOne(item, batchId))); }
+    finally { transferStore.endBatch(batchId); }
   };
 
   // Create Share Link
@@ -920,7 +952,10 @@ export const WebConsoleV2: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen bg-gs-bg font-body text-gs-text antialiased">
+    <div
+      className="flex flex-col md:flex-row min-h-screen bg-gs-bg font-body text-gs-text antialiased"
+      style={{ '--gs-nav-w': sideNav.hidden ? '0px' : `${sideNav.width}px` } as React.CSSProperties}
+    >
       {canUpload && (
         <input
           type="file"
@@ -931,8 +966,8 @@ export const WebConsoleV2: React.FC = () => {
         />
       )}
 
-      {/* Side Navigation */}
-      <SideNavV2
+      {/* Side Navigation: resizable by its right edge, and hidden entirely when the person chooses */}
+      {!sideNav.hidden && <SideNavV2
         currentTab={currentTab}
         onSelectTab={(tab) => {
           setCurrentTab(tab);
@@ -947,10 +982,14 @@ export const WebConsoleV2: React.FC = () => {
         storage={storage}
         fileCount={isLoadingFiles || fileRequestFailed || fileRequest.status === 'idle' ? undefined : files.length}
         onDisconnect={() => { void auth.disconnect(); if (inviteCode) useHostLogin(); }}
-      />
+        width={sideNav.width}
+        onResize={sideNav.setWidth}
+        onResetWidth={sideNav.resetWidth}
+        onHide={() => sideNav.setHidden(true)}
+      />}
 
       {/* Main View Area */}
-      <div className="pl-0 md:pl-72 flex flex-col min-h-screen flex-1 min-w-0">
+      <div className="pl-0 md:pl-[var(--gs-nav-w,18rem)] flex flex-col min-h-screen flex-1 min-w-0">
         <TopBarV2
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -963,6 +1002,7 @@ export const WebConsoleV2: React.FC = () => {
           testLogsState={testLogsState}
           onCopyTestLogs={() => { void copyTestLogs(); }}
           onUploadClick={() => fileInputRef.current?.click()}
+          onShowSidebar={sideNav.hidden ? () => sideNav.setHidden(false) : undefined}
         />
 
         <main className="w-full pt-0 md:pt-16 bg-gs-bg flex-1 flex flex-col">
@@ -1012,12 +1052,10 @@ export const WebConsoleV2: React.FC = () => {
              <SettingsViewV2
                requestState={storageRequest}
                onRetry={loadStorage}
-               request={request}
                shares={shares}
                sharesState={sharesRequest}
                onRefreshShares={() => { void loadShares(); }}
                onRevokeShare={handleRevokeShare}
-               onVaultChanged={() => { void loadFiles(requestedPath.current); }}
                onLogout={() => { void auth.disconnect(); }}
              />
           ) : currentTab === 'recent' || currentTab === 'favorites' ? (
@@ -1244,7 +1282,7 @@ export const WebConsoleV2: React.FC = () => {
         {/* Floating Action Bar */}
         <FloatingActionBarV2
           selectedCount={selectedIds.size}
-          onDownload={() => selectedFilesList.forEach(handleDownloadItem)}
+          onDownload={() => { void handleDownloadItems(selectedFilesList); }}
           onShare={() => selectedFilesList.length > 0 && setShareTarget(selectedFilesList[0])}
           onMove={() => setMoveTargets(selectedFilesList)}
           onDelete={() => setDeleteTargets(selectedFilesList)}
@@ -1254,6 +1292,7 @@ export const WebConsoleV2: React.FC = () => {
         {/* Floating Transfer Dock */}
         <FloatingTransferDockV2
           transfers={transfers}
+          batches={transferBatches}
           onExpandTransfers={() => setCurrentTab('transfers-activity')}
         />
 
@@ -1269,6 +1308,9 @@ export const WebConsoleV2: React.FC = () => {
           isFavorite={(() => { try { return activeInspectorFile ? favoritePaths.has(canonicalPath(activeInspectorFile.path)) : false; } catch { return false; } })()}
           favoriteBusy={(() => { try { return activeInspectorFile ? pendingFavorites.has(canonicalPath(activeInspectorFile.path)) : false; } catch { return false; } })()}
           onToggleFavorite={(f) => { void toggleFavorite(f.path); }}
+          preview={activeInspectorFile && !activeInspectorFile.isDirectory
+            ? <FilePreviewV2 key={activeInspectorFile.path} file={activeInspectorFile} request={request} nodeId={authenticatedNodeId} />
+            : undefined}
         />
 
         {/* Modals */}

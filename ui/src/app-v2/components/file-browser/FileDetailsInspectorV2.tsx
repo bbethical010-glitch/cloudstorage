@@ -16,6 +16,8 @@ interface FileDetailsInspectorV2Props {
   isFavorite?: boolean;
   favoriteBusy?: boolean;
   onToggleFavorite?: (file: FileNode) => void;
+  /** The file's preview (see FilePreviewV2). Without it the panel shows the kind of file only. */
+  preview?: React.ReactNode;
 }
 
 export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
@@ -29,6 +31,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
   isFavorite = false,
   favoriteBusy = false,
   onToggleFavorite,
+  preview,
 }) => {
   const { canRename, canDelete, canCreateShareLink } = usePermissions();
 
@@ -53,7 +56,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
     : 'Unknown';
 
   return (
-    <div className="fixed inset-0 top-16 left-0 lg:left-72 bg-gs-text/40 backdrop-blur-[2px] z-50 flex justify-end transition-all duration-200">
+    <div className="fixed inset-0 top-16 left-0 lg:left-[var(--gs-nav-w,18rem)] bg-gs-text/40 backdrop-blur-[2px] z-50 flex justify-end transition-all duration-200">
       <aside className="relative w-full max-w-xl md:max-w-2xl h-full bg-gs-surface border-l border-gs-border flex flex-col justify-between overflow-hidden">
         {/* Top Title Banner */}
         <header className="bg-gs-primary-subtle px-5 py-3.5 border-b border-gs-border flex items-center justify-between shrink-0">
@@ -86,25 +89,27 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
         <div className="p-6 overflow-y-auto flex-1 flex flex-col gap-6">
           {/* Visual Media Preview Stage */}
           <div className="border border-gs-border bg-gs-surface p-2 flex flex-col gap-2">
-            <div className="relative w-full aspect-video border border-gs-border bg-gs-text overflow-hidden flex items-center justify-center">
-              {isVideo || isImage ? (
-                <div className="w-full h-full flex flex-col items-center justify-center bg-gs-surface-3 relative">
-                  <AppIcon name={isVideo ? 'film' : 'images'} size={60} className="text-gs-primary-text" />
-                  {isVideo && (
-                    <div className="absolute top-2 left-2 flex items-center gap-1.5">
-                      <span className="px-2 py-0.5 bg-gs-primary-subtle text-gs-primary-text border border-gs-border text-xs font-semibold ">
-                        {ext}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center bg-gs-surface-2">
-                  <AppIcon name="file-text" size={60} className="text-gs-text" />
-                  <span className=" font-bold text-xs mt-2">{file.isDirectory ? 'Folder on phone' : `${ext} file`}</span>
-                </div>
-              )}
-            </div>
+            {preview ?? (
+              <div className="relative w-full aspect-video border border-gs-border bg-gs-text overflow-hidden flex items-center justify-center">
+                {isVideo || isImage ? (
+                  <div className="w-full h-full flex flex-col items-center justify-center bg-gs-surface-3 relative">
+                    <AppIcon name={isVideo ? 'film' : 'images'} size={60} className="text-gs-primary-text" />
+                    {isVideo && (
+                      <div className="absolute top-2 left-2 flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 bg-gs-primary-subtle text-gs-primary-text border border-gs-border text-xs font-semibold ">
+                          {ext}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center bg-gs-surface-2">
+                    <AppIcon name="file-text" size={60} className="text-gs-text" />
+                    <span className=" font-bold text-xs mt-2">{file.isDirectory ? 'Folder on phone' : `${ext} file`}</span>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="px-2 py-1.5 bg-gs-surface-2 flex flex-wrap items-center justify-between text-xs font-bold text-gs-text">
               <span className="flex items-center gap-1">

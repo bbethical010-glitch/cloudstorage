@@ -11,13 +11,15 @@ test.describe('Live tester feedback repairs', () => {
     await expect.poll(() => page.evaluate(() => Boolean((window as any).revokedShare))).toBe(true);
   });
 
-  test('active V2 settings preserves the host-confirmed corrupt-vault state', async ({ page }) => {
+  test('settings has no SecureVault section while the vault is turned off (owner decision 2026-12-22)', async ({ page }) => {
+    const vaultCalls: string[] = [];
+    await page.route('**/api/vault/**', route => { vaultCalls.push(route.request().url()); return route.abort(); });
     await page.goto('/tests/relay-auth/fixture.html');
-    await page.evaluate(() => (window as any).mountV2SettingsWithCorruptVault());
-    await expect(page.getByRole('heading', { name: 'SecureVault', exact: true })).toBeVisible();
-    await expect(page.getByText(/settings are damaged/i).first()).toBeVisible();
-    await expect(page.getByRole('alert')).toContainText('settings are damaged');
-    await expect(page.getByRole('button', { name: 'Set up vault', exact: true })).toHaveCount(0);
+    await page.evaluate(() => (window as any).mountV2SettingsAsOwner());
+    await expect(page.getByRole('heading', { name: 'Share links', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'SecureVault', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Set up vault|Unlock vault/ })).toHaveCount(0);
+    expect(vaultCalls).toEqual([]);
   });
 
   test('share management API rejects invalid records and uses DELETE for revocation', async ({ page }) => {

@@ -16,6 +16,8 @@ interface TopBarV2Props {
   testLogsEnabled?: boolean;
   testLogsState?: 'idle' | 'copied' | 'error';
   onCopyTestLogs?: () => void;
+  /** Given while the sidebar is hidden: shows a button that brings it back. */
+  onShowSidebar?: () => void;
 }
 
 export const TopBarV2: React.FC<TopBarV2Props> = ({
@@ -31,12 +33,24 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
   testLogsEnabled = false,
   testLogsState = 'idle',
   onCopyTestLogs,
+  onShowSidebar,
 }) => {
   const { canUpload, role } = usePermissions();
   return (
-    <header className="relative md:fixed top-0 left-0 md:left-72 right-0 min-h-16 md:h-16 bg-gs-bg border-b border-gs-border z-40 px-3 md:px-6 py-2 md:py-0 flex flex-wrap items-center justify-between gap-2 md:gap-4">
-      <div className="w-full md:flex-1 md:max-w-2xl min-w-0">
-        <label className="relative flex items-center">
+    <header className="relative md:fixed top-0 left-0 md:left-[var(--gs-nav-w,18rem)] right-0 min-h-16 md:h-16 bg-gs-bg border-b border-gs-border z-40 px-3 md:px-6 py-2 md:py-0 flex flex-wrap items-center justify-between gap-2 md:gap-4">
+      <div className="w-full md:flex-1 md:max-w-2xl min-w-0 flex items-center gap-2">
+        {onShowSidebar && (
+          <button
+            type="button"
+            onClick={onShowSidebar}
+            aria-label="Show sidebar"
+            title="Show sidebar"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-gs-button border border-gs-control-border bg-gs-surface text-gs-text-2 hover:bg-gs-surface-2 hover:text-gs-text transition-colors"
+          >
+            <AppIcon name="panel-left-open" size={18} />
+          </button>
+        )}
+        <label className="relative flex min-w-0 flex-1 items-center">
           <span className="sr-only">Search files</span>
           <AppIcon name="search" size={18} className="absolute left-3 text-gs-text-2" />
           <input

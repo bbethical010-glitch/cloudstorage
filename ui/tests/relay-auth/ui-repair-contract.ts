@@ -255,6 +255,10 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
       return route.fulfill({ status: 200, contentType: 'application/zip',
         body: host.state.downloadMode === 'truncated' ? UI_REPAIR_ZIP.subarray(0, 60) : UI_REPAIR_ZIP });
     }
+    // Like NodeStatusRoutes: a short-lived token for one exact path, which /api/file-content then accepts.
+    if (url.pathname === '/api/media/token' && host.state.downloadMode !== 'deny') {
+      return json(route, 200, { token: `media-${createHash('sha256').update(url.searchParams.get('path') || '').digest('hex').slice(0, 16)}`, path: url.searchParams.get('path') });
+    }
     if (url.pathname === '/api/media/token' || url.pathname === '/api/file-content' || url.pathname === '/api/download-folder') {
       if (host.state.downloadMode !== 'deny') return route.fulfill({ status: 200, contentType: 'application/octet-stream',
         body: Buffer.from('safe'), headers: { 'Content-Length': host.state.downloadMode === 'truncated' ? '9' : '4' } });

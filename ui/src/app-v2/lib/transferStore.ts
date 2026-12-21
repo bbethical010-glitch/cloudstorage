@@ -40,6 +40,19 @@ export interface TransferRecord {
   expectedHash?: string;
   actualHash?: string;
   error?: string;
+  /** Files sent or saved together (one pick, one drop, one multi-select download) share a batch. */
+  batchId?: string;
+}
+
+/** A group of files moved together. Its size is known up front, before each file starts. */
+export interface TransferBatch {
+  id: string;
+  direction: TransferDirection;
+  fileCount: number;
+  totalBytes: number;
+  createdAt: number;
+  /** Every file has been tried (finished, failed or stopped); nothing more will start. */
+  ended: boolean;
 }
 
 export const IN_FLIGHT_TRANSFER_STATES: readonly TransferStatus[] = [
@@ -96,6 +109,8 @@ class AuthoritativeTransferStore {
   private listeners = new Set<() => void>();
   private snapshot: readonly TransferRecord[] = [];
   private scope: TransferSessionScope | null = null;
+  private batches = new Map<string, TransferBatch>();
+  private batchSnapshot: readonly TransferBatch[] = [];
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -104,10 +119,27 @@ class AuthoritativeTransferStore {
 
   getSnapshot = (): readonly TransferRecord[] => this.snapshot;
 
+  getBatchSnapshot = (): readonly TransferBatch[] => this.batchSnapshot;
+
   setScope(scope: TransferSessionScope | null): void {
     if (sameSession(this.scope, scope)) return;
     this.scope = scope;
     this.records.clear();
+    this.batches.clear();
+    this.publish();
+  }
+
+  createBatch(batch: Omit<TransferBatch, 'createdAt' | 'ended'>): void {
+    if (!this.scope || this.batches.has(batch.id) || batch.fileCount <= 0) return;
+    const totalBytes = Number.isSafeInteger(batch.totalBytes) && batch.totalBytes > 0 ? batch.totalBytes : 0;
+    this.batches.set(batch.id, { ...batch, totalBytes, createdAt: Date.now(), ended: false });
+    this.publish();
+  }
+
+  endBatch(id: string): void {
+    const batch = this.batches.get(id);
+    if (!batch || batch.ended) return;
+    this.batches.set(id, { ...batch, ended: true });
     this.publish();
   }
 
@@ -150,11 +182,16 @@ class AuthoritativeTransferStore {
     for (const [id, record] of this.records) {
       if (!isTransferInFlight(record.status)) this.records.delete(id);
     }
+    const live = new Set([...this.records.values()].map(record => record.batchId));
+    for (const [id, batch] of this.batches) {
+      if (batch.ended && !live.has(id)) this.batches.delete(id);
+    }
     this.publish();
   }
 
   private publish(): void {
     this.snapshot = [...this.records.values()].sort((left, right) => right.timestamp - left.timestamp);
+    this.batchSnapshot = [...this.batches.values()];
     this.listeners.forEach(listener => listener());
   }
 }
@@ -163,4 +200,72 @@ export const transferStore = new AuthoritativeTransferStore();
 
 export function useTransferRecords(): readonly TransferRecord[] {
   return useSyncExternalStore(transferStore.subscribe, transferStore.getSnapshot, transferStore.getSnapshot);
+}
+
+export function useTransferBatches(): readonly TransferBatch[] {
+  return useSyncExternalStore(transferStore.subscribe, transferStore.getBatchSnapshot, transferStore.getBatchSnapshot);
+}
+
+const FAILED_STATES: readonly TransferStatus[] = ['failed', 'cancelled', 'ambiguous'];
+
+/** What the transfer dock shows: everything still moving, counted by bytes across whole batches. */
+export interface ActiveTransferSummary {
+  direction: TransferDirection | 'mixed';
+  /** Files in the running batches plus single transfers still moving. */
+  fileCount: number;
+  /** Of those, how many have finished (including failed or stopped ones). */
+  finishedCount: number;
+  failedCount: number;
+  bytesDone: number;
+  totalBytes: number;
+  /** 0–100. Reaches 100 only when every file has finished. */
+  progress: number;
+  /** The file moving now, for the dock's second line. */
+  current?: TransferRecord;
+}
+
+export function summarizeActiveTransfers(records: readonly TransferRecord[], batches: readonly TransferBatch[]): ActiveTransferSummary | null {
+  const members = new Map<string, TransferRecord[]>();
+  for (const record of records) {
+    if (record.batchId) members.set(record.batchId, [...(members.get(record.batchId) ?? []), record]);
+  }
+  const knownBatches = new Set(batches.map(batch => batch.id));
+  const active = batches.filter(batch => !batch.ended || (members.get(batch.id) ?? []).some(record => isTransferInFlight(record.status)));
+  const loose = records.filter(record => isTransferInFlight(record.status) && (!record.batchId || !knownBatches.has(record.batchId)));
+  if (active.length === 0 && loose.length === 0) return null;
+
+  const fileBytes = (record: TransferRecord) => record.totalBytes ?? record.bytesTransferred;
+  const doneBytes = (record: TransferRecord) => record.status === 'completed' || FAILED_STATES.includes(record.status)
+    ? fileBytes(record) : Math.min(record.bytesTransferred, fileBytes(record));
+  let fileCount = 0, finishedCount = 0, failedCount = 0, bytesDone = 0, totalBytes = 0;
+  const directions = new Set<TransferDirection>();
+  const moving: TransferRecord[] = [];
+  for (const batch of active) {
+    const files = members.get(batch.id) ?? [];
+    directions.add(batch.direction);
+    fileCount += Math.max(batch.fileCount, files.length);
+    finishedCount += files.filter(record => !isTransferInFlight(record.status)).length;
+    failedCount += files.filter(record => FAILED_STATES.includes(record.status)).length;
+    const started = files.reduce((sum, record) => sum + fileBytes(record), 0);
+    // A file's real size (an encrypted vault file is a little bigger) replaces its planned size once it starts.
+    totalBytes += Math.max(batch.totalBytes, started);
+    bytesDone += files.reduce((sum, record) => sum + doneBytes(record), 0);
+    moving.push(...files.filter(record => isTransferInFlight(record.status)));
+  }
+  for (const record of loose) {
+    directions.add(record.direction);
+    fileCount += 1;
+    totalBytes += fileBytes(record);
+    bytesDone += doneBytes(record);
+    moving.push(record);
+  }
+  bytesDone = Math.min(bytesDone, totalBytes);
+  const allFinished = finishedCount >= fileCount;
+  const byBytes = totalBytes > 0 ? Math.floor(bytesDone * 100 / totalBytes) : Math.floor(finishedCount * 100 / fileCount);
+  const progress = allFinished ? 100 : Math.min(99, byBytes);
+  const current = moving.find(record => record.status === 'active' || record.status === 'verifying') ?? moving[0];
+  return {
+    direction: directions.size === 1 ? [...directions][0] : 'mixed',
+    fileCount, finishedCount, failedCount, bytesDone, totalBytes, progress, current,
+  };
 }

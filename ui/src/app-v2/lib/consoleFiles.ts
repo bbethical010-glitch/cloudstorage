@@ -37,6 +37,9 @@ export async function listConsoleFiles(path: string, request: Request): Promise<
         (!data.hasMore && items.length !== total)) throw new Error('The host returned incomplete folder pagination. Refresh this folder.');
     if (!data.hasMore) break;
   }
+  // SecureVault is turned off for now (owner decision 2026-12-22): a SecureVault folder an older app made stays on the
+  // drive, untouched, but is not listed. The vault code below still guards it if it is reached directly.
+  if (directory === '') return items.filter(item => !(item.isDirectory && item.name === 'SecureVault'));
   if (directory.split('/').includes('SecureVault')) {
     const key = await getVaultKey();
     if (!key) throw new Error('Encrypted vault is locked. Unlock it before browsing.');
