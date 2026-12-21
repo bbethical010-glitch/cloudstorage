@@ -63,21 +63,22 @@ private val NODE_ID_REGEX = Regex(AGENT_NODE_ID_PATTERN)
 private const val AGENT_CHALLENGE_TTL_MILLIS = 30_000L
 /** Frames queued for a phone that does not pace its downloads (app versions before flow control). */
 private const val STREAM_UNPACED_FRAMES = 8
-private const val STREAM_MAX_PAYLOAD_BYTES = 256 * 1024
+internal const val STREAM_MAX_PAYLOAD_BYTES = 256 * 1024
 /** One upload request. Downloads have no total limit: they pass through and are never collected here. */
 private const val STREAM_MAX_UPLOAD_BYTES = 50L * 1024 * 1024
-/** How much of one download may be on its way from the phone without the browser having taken it. */
+/** How much of one download may be on its way from the phone or waiting here, without the browser having taken it. */
 private const val STREAM_WINDOW_BYTES = 1024L * 1024
 private const val STREAM_MIN_WINDOW_BYTES = 64L * 1024
 /**
  * Shared by the downloads running from one phone at once. The phone's WebSocket library closes the whole connection
- * when 16 MiB wait to be sent, so many small windows must not add up to that.
+ * when 16 MiB wait to be sent, so many small windows must not add up to that. It is also the most [UploadPacer] ever
+ * lets the phone have on its way, however fast its upload is.
  */
-private const val STREAM_WINDOW_BUDGET_BYTES = 2L * 1024 * 1024
+internal const val STREAM_WINDOW_BUDGET_BYTES = 2L * 1024 * 1024
 /** With the budget above, windows plus one 64 KiB overshoot each stay near 11 MiB at most. */
 private const val STREAM_MAX_DOWNLOADS_PER_PHONE = 32
 /** Keeps a phone from filling the relay's memory with tiny frames that stay within the window. */
-private const val STREAM_WINDOW_FRAMES = 8 * 1024
+internal const val STREAM_WINDOW_FRAMES = 8 * 1024
 private const val STREAM_BACKPRESSURE_TIMEOUT_MILLIS = 10_000L
 /** A browser that takes nothing for this long has gone away. Proxies in front of the relay pause for well over 10 s. */
 private const val RESPONSE_STALL_TIMEOUT_SECONDS = 120
@@ -711,7 +712,7 @@ private class SignalingRegistry(
     private val pendingResponses = ConcurrentHashMap<String, PendingResponse>()
     private val activeStreams = ConcurrentHashMap<String, ActiveStream>()
 
-    fun registerStream(requestId: String, agent: AgentConnection): ActiveStream {
+    fun registerStream(requestId: String, agent: AgentConnection, admitted: Boolean = false): ActiveStream {
         if (!activeStreams.containsKey(requestId) && activeStreams.size >= config.maxActiveStreams) {
             metrics.capacityReject()
             throw RelayCapacityExceeded("active_streams")
@@ -722,7 +723,8 @@ private class SignalingRegistry(
             throw RelayCapacityExceeded("downloads_per_phone")
         }
         val window = (STREAM_WINDOW_BUDGET_BYTES / fromThisPhone).coerceIn(STREAM_MIN_WINDOW_BYTES, STREAM_WINDOW_BYTES)
-        val stream = ActiveStream(requestId, agent, window)
+        activeStreams.remove(requestId)?.close(StreamProtocolException("STREAM_REQUEST_REPLACED"))
+        val stream = ActiveStream(requestId, agent, agent.pacer.open(requestId, window, admitted))
         activeStreams.put(requestId, stream)?.close(StreamProtocolException("STREAM_REQUEST_REPLACED"))
         return stream
     }
@@ -772,6 +774,8 @@ private class SignalingRegistry(
             }
 
             stream.enqueue(frame)
+            // Bytes that arrived free room on the phone's upload. Not awaited: this loop also reads the phone's pings.
+            if (frame is Frame.Binary) stream.agent.session.launch { runCatching { stream.agent.sendCredits() } }
 
             if (frame is Frame.Text && frame.readText().toEnvelopeOrNull()?.type == "stream-response-end") {
                 stream.close()
@@ -930,7 +934,19 @@ private class SignalingRegistry(
     ): RelayEnvelope? {
         val requestId = request.requestId ?: return null
         val deferred = CompletableDeferred<RelayEnvelope>()
-        val stream = registerStream(requestId, agent)
+        // Each download puts at least one piece on the phone's upload as soon as it starts; see UploadPacer.
+        agent.pacer.startWaiting()
+        val admitted = try {
+            withTimeoutOrNull(PACE_ADMISSION_WAIT_MILLIS) { while (!agent.pacer.tryAdmit()) delay(50); true } ?: false
+        } finally {
+            agent.pacer.stopWaiting()
+        }
+        val stream = try {
+            registerStream(requestId, agent, admitted)
+        } catch (error: Throwable) {
+            if (admitted) agent.pacer.cancelAdmission()
+            throw error
+        }
         try {
             addPending(requestId, PendingResponse(agent, deferred))
         } catch (error: Throwable) {
@@ -940,7 +956,7 @@ private class SignalingRegistry(
 
         val startResponse = try {
             // Send the request envelope (headers only, no body for downloads)
-            agent.sendEnvelope(request.copy(type = "streaming-request", flowWindowBytes = stream.windowBytes))
+            agent.sendEnvelope(request.copy(type = "streaming-request", flowWindowBytes = stream.lane.initialWindow))
 
             // Wait for the stream to start (first response with isStreaming=true)
             val startResponse = withTimeoutOrNull(45_000) { deferred.await() }
@@ -987,22 +1003,19 @@ private data class PendingResponse(
 )
 
 /**
- * One download on its way through. A phone that paces itself ([begin] with paced) never has more than
- * [windowBytes] in flight, so queueing its frames cannot block the agent's connection, which also carries
- * every other request to that phone. An older app version sends as fast as it can; it is held back by blocking that
- * connection, and only for a short while.
+ * One download on its way through. A phone that paces itself ([begin] with paced) sends only what the agent's
+ * [UploadPacer] allows, so queueing its frames cannot block the agent's connection, which also carries every other
+ * request to that phone. An older app version sends as fast as it can; it is held back by blocking that connection,
+ * and only for a short while.
  */
 private class ActiveStream(
     val requestId: String,
     val agent: AgentConnection,
-    val windowBytes: Long
+    val lane: UploadPacer.Lane
 ) {
     private val channel = Channel<Frame>(Channel.UNLIMITED)
     private val unpacedSlots = Semaphore(STREAM_UNPACED_FRAMES)
     private var paced = false
-    private var unconsumedBytes = 0L
-    private var unconsumedFrames = 0
-    private var uncreditedBytes = 0L
     private var nextSequence = 0L
     private var totalBytes = 0L
     private var expectedBytes = -1L
@@ -1011,9 +1024,14 @@ private class ActiveStream(
     fun begin(expectedLength: Long?, paced: Boolean) {
         expectedBytes = expectedLength?.takeIf { it >= 0 } ?: -1L
         this.paced = paced
+        // An app that ignores the window must not hold room meant for the phone's paced downloads.
+        if (paced) agent.pacer.start(lane) else agent.pacer.close(lane)
     }
 
-    fun close(cause: Throwable? = null) { channel.close(cause) }
+    fun close(cause: Throwable? = null) {
+        agent.pacer.close(lane)
+        channel.close(cause)
+    }
 
     suspend fun receive(): ChannelResult<Frame> = channel.receiveCatching()
 
@@ -1025,18 +1043,14 @@ private class ActiveStream(
         if (channel.trySend(frame).isFailure) throw StreamProtocolException("STREAM_CLOSED")
     }
 
-    /** Called once the browser side has taken [bytes]; tells a pacing phone it may send as much again. */
+    /** Called once the browser side has taken [bytes]; tells a pacing phone how much more it may send. */
     suspend fun consumed(bytes: Int) {
-        var credit = 0L
-        val isPaced = synchronized(this) {
-            unconsumedBytes -= bytes
-            unconsumedFrames--
-            uncreditedBytes += bytes
-            if (paced && uncreditedBytes >= windowBytes / 4) { credit = uncreditedBytes; uncreditedBytes = 0 }
-            paced
+        if (synchronized(this) { paced }) {
+            agent.pacer.consumed(lane, bytes)
+            agent.sendCredits()
+        } else {
+            unpacedSlots.release()
         }
-        if (!isPaced) unpacedSlots.release()
-        if (credit > 0) agent.sendEnvelope(RelayEnvelope(type = "stream-response-credit", requestId = requestId, creditBytes = credit))
     }
 
     @Synchronized
@@ -1050,9 +1064,7 @@ private class ActiveStream(
         if (data.size - 21 > STREAM_MAX_PAYLOAD_BYTES) return "STREAM_FRAME_TOO_LARGE"
         if (sequence != nextSequence) return "STREAM_SEQUENCE_MISMATCH"
         totalBytes += data.size - 21
-        unconsumedBytes += data.size - 21
-        unconsumedFrames++
-        if (paced && (unconsumedBytes > windowBytes + STREAM_MAX_PAYLOAD_BYTES || unconsumedFrames > STREAM_WINDOW_FRAMES)) return "STREAM_WINDOW_EXCEEDED"
+        if (paced) agent.pacer.received(lane, data.size - 21)?.let { return it }
         if (expectedBytes >= 0 && totalBytes > expectedBytes) return "STREAM_LENGTH_EXCEEDED"
         nextSequence++
         return null
@@ -1068,8 +1080,16 @@ private class ActiveStream(
 private data class AgentConnection(
     val shareCode: String,
     val session: DefaultWebSocketSession,
-    val sendMutex: Mutex = Mutex()
+    val sendMutex: Mutex = Mutex(),
+    val pacer: UploadPacer = UploadPacer(STREAM_WINDOW_BUDGET_BYTES, STREAM_MAX_PAYLOAD_BYTES.toLong(), STREAM_WINDOW_FRAMES)
 ) {
+    /** Sends whatever credit the phone's downloads may now have. */
+    suspend fun sendCredits() {
+        for ((requestId, bytes) in pacer.grants()) {
+            sendEnvelope(RelayEnvelope(type = "stream-response-credit", requestId = requestId, creditBytes = bytes))
+        }
+    }
+
     suspend fun sendEnvelope(envelope: RelayEnvelope) {
         sendMutex.withLock {
             session.sendEnvelope(envelope)
