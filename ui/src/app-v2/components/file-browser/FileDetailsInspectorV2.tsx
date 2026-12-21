@@ -56,8 +56,8 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
     : 'Unknown';
 
   return (
-    <div className="fixed inset-0 top-16 left-0 lg:left-[var(--gs-nav-w,18rem)] bg-gs-text/40 backdrop-blur-[2px] z-50 flex justify-end transition-all duration-200">
-      <aside className="relative w-full max-w-xl md:max-w-2xl h-full bg-gs-surface border-l border-gs-border flex flex-col justify-between overflow-hidden">
+    <div className="gs-fade-in gs-nav-ease fixed inset-0 top-16 left-0 lg:left-[var(--gs-nav-w,18rem)] bg-gs-text/40 backdrop-blur-[2px] z-50 flex justify-end transition-all duration-200">
+      <aside className="gs-panel-in relative w-full max-w-xl md:max-w-2xl h-full bg-gs-surface border-l border-gs-border flex flex-col justify-between overflow-hidden">
         {/* Top Title Banner */}
         <header className="bg-gs-primary-subtle px-5 py-3.5 border-b border-gs-border flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">

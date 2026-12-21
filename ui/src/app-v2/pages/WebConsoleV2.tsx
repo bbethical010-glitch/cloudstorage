@@ -989,7 +989,7 @@ export const WebConsoleV2: React.FC = () => {
       />}
 
       {/* Main View Area */}
-      <div className="pl-0 md:pl-[var(--gs-nav-w,18rem)] flex flex-col min-h-screen flex-1 min-w-0">
+      <div className="gs-nav-ease pl-0 md:pl-[var(--gs-nav-w,18rem)] flex flex-col min-h-screen flex-1 min-w-0">
         <TopBarV2
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -1020,263 +1020,266 @@ export const WebConsoleV2: React.FC = () => {
             </div>
           )}
           {queueError && <div role="alert" className="p-4 border border-gs-error text-gs-error">{queueError}</div>}
-          {isFileSurface && fileRequestFailed ? (
-            <ErrorStateV2 kind={fileRequest.errorKind} message={fileRequest.message} onRetry={retryConnection} />
-          ) : isFileSurface && isLoadingFiles ? (
-            <LoadingSkeletonV2 />
-          ) : currentTab === 'dashboard' ? (
-            <div className="p-8 flex flex-col gap-6">
-              <QuickAccessCardsV2
-                recentFiles={filteredFiles}
-                selectedIds={selectedIds}
-                onToggleSelect={handleToggleSelect}
-                onOpenInspector={setActiveInspectorFile}
-              />
-            </div>
-          ) : currentTab === 'transfers-activity' ? (
-            <TransfersActivityPageV2
-              transfers={transfers}
-              requestState={transferViewRequest}
-              onUploadFiles={handleUploadFiles}
-              canUpload={canUpload}
-              onCancelTransfer={(id) => {
-                transferReasons.current.set(id, 'cancelled');
-                transferStore.update(id, { status: 'cancelling', error: 'Stopping… waiting for your phone to confirm.' });
-                transferControllers.current.get(id)?.abort(new DOMException('Transfer cancelled by the user.', 'AbortError'));
-                setOperationError('Stopping that transfer. Your phone will tidy up the part that already arrived.');
-              }}
-              onClearHistory={() => transferStore.clearHistory()}
-              freeSpace={freeSpaceText}
-            />
-           ) : currentTab === 'device-settings' ? (
-             <SettingsViewV2
-               requestState={storageRequest}
-               onRetry={loadStorage}
-               shares={shares}
-               sharesState={sharesRequest}
-               onRefreshShares={() => { void loadShares(); }}
-               onRevokeShare={handleRevokeShare}
-               onLogout={() => { void auth.disconnect(); }}
-             />
-          ) : currentTab === 'recent' || currentTab === 'favorites' ? (
-            <LibraryViewV2
-              kind={currentTab}
-              state={currentTab === 'recent' ? recentState : favoritesState}
-              favoritePaths={favoritePaths}
-              pendingPaths={pendingFavorites}
-              onRefresh={() => { void (currentTab === 'recent' ? loadRecent() : loadFavorites()); }}
-              onOpen={(item) => { void openLibraryItem(item); }}
-              onToggleFavorite={(item) => { void toggleFavorite(item.path); }}
-            />
-          ) : currentTab === 'shared-with-me' ? (
-            <SharedLinksViewV2
-              canManage={Boolean(session && ['OWNER', 'MANAGER'].includes(session.role))}
-              shares={shares}
-              sharesState={sharesRequest}
-              onRefresh={() => { void loadShares(); }}
-              onRevoke={handleRevokeShare}
-            />
-          ) : currentTab === 'bin-trash' ? (
-            <BinViewV2
-              state={binState}
-              busyIds={binBusy}
-              emptying={binEmptying}
-              notice={binNotice}
-              onRefresh={() => { setBinNotice(null); void loadBin(); }}
-              onRestore={(item) => { void restoreFromBin(item); }}
-              onErase={eraseFromBin}
-              onEmpty={emptyTheBin}
-            />
-          ) : (
-            <div className="flex flex-col w-full">
-              {/* Path & Selection Bar */}
-              <div className="px-8 py-5 border-b border-gs-border bg-gs-surface flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex items-center flex-wrap gap-2 text-xs font-bold ">
-                  <div className="flex items-center gap-1.5 px-2.5 py-1 bg-gs-surface-2 border border-gs-border text-gs-text">
-                    <input
-                      id="select-all"
-                      type="checkbox"
-                      checked={files.length > 0 && selectedIds.size === files.length}
-                      onChange={(e) => handleSelectAll(e.target.checked)}
-                      className="w-4 h-4 rounded-none accent-gs-primary cursor-pointer border border-gs-border"
-                    />
-                    <label htmlFor="select-all" className="cursor-pointer select-none flex items-center gap-1.5">
-                      <span>Select all</span>
-                      {selectedIds.size > 0 && (
-                        <span className="px-1.5 py-0.2 bg-gs-primary-subtle text-gs-primary-text border border-gs-border text-xs">
-                          {selectedIds.size} Selected
-                        </span>
-                      )}
-                    </label>
-                  </div>
-                  <AppIcon name="chevron-right" size={16} className="text-gs-text-3" />
-                  <div
-                    onClick={() => loadFiles('/')}
-                    className="flex items-center gap-1 px-2.5 py-1 bg-gs-surface-2 border border-gs-border text-gs-text hover:bg-gs-primary-subtle cursor-pointer transition-colors"
-                  >
-                    <span>Your files</span>
-                  </div>
-                  {currentPath !== '/' && (
-                    <>
-                      <AppIcon name="chevron-right" size={16} className="text-gs-text-3" />
-                      <div className="flex items-center gap-1 px-3 py-1 bg-gs-text text-gs-bg border border-gs-border">
-                        <AppIcon name="folder" size={16} className="text-gs-bg" />
-                        <span>{currentPath.split('/').filter(Boolean).pop()}</span>
-                      </div>
-                    </>
-                  )}
-                  <span className="ml-2 text-xs font-body text-gs-text-2 lowercase font-medium">
-                    / {files.length} items
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => loadFiles(currentPath)}
-                    aria-label="Refresh this folder"
-                    className="p-1.5 bg-gs-bg border border-gs-border text-gs-text hover:bg-gs-primary transition-all"
-                    title="Refresh this folder"
-                  >
-                    <AppIcon name="refresh-cw" size={18} />
-                  </button>
-                </div>
-              </div>
-
-              {/* Drag and Drop Zone — Only for users with upload permission */}
-              {canUpload && (
-                <div className="px-8 pt-6 pb-2">
-                  <div
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      if (e.dataTransfer.files) handleUploadFiles(e.dataTransfer.files);
-                    }}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="w-full border border-dashed border-gs-border bg-gs-surface/70 hover:bg-gs-primary-subtle/20 hover:border-solid transition-all duration-200 py-3.5 px-6 flex items-center justify-between cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 bg-gs-primary-subtle border border-gs-border flex items-center justify-center text-gs-text">
-                        <AppIcon name="cloud-upload" size={20} />
-                      </div>
-                      <div>
-                        <span className=" font-bold text-xs block">
-                          Drop files anywhere to send them to your phone
-                        </span>
-                        <span className="text-xs text-gs-text-2 font-body">
-                          A file counts as sent only once your phone confirms it’s saved.
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className=" text-xs font-semibold underline decoration-2 group-hover:text-gs-primary-text">
-                        Choose files
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Action Queue */}
-              {queuedActions.length > 0 && (
-                <div className="px-8 pt-4">
-                  <div className="bg-gs-surface border border-gs-border p-5 flex flex-col gap-4">
-                    <div className="flex items-center justify-between">
-                      <h3 className=" font-semibold text-sm text-gs-text">
-                        Waiting to send ({queuedActions.filter(a => a.status !== 'COMPLETED').length})
-                      </h3>
-                      <button
-                        disabled={isReplaying}
-                        onClick={async () => {
-                          setIsReplaying(true);
-                          try {
-                            await replayAll(window.location.origin, getHeaders);
-                            await loadQueuedActions();
-                          } finally {
-                            setIsReplaying(false);
-                          }
-                        }}
-                        className="rounded-gs-button border border-gs-control-border bg-gs-surface px-3 py-1.5 text-xs font-semibold text-gs-text hover:bg-gs-surface-2 transition-colors cursor-pointer"
-                      >
-                        Send now
-                      </button>
-                    </div>
-
-                    <div className="flex flex-col gap-2">
-                      {queuedActions.map((action) => (
-                        <div
-                          key={action.id}
-                          className="p-3 bg-gs-bg border border-gs-border flex items-center justify-between gap-4"
-                        >
-                          <div className="flex flex-col">
-                            <span className=" font-bold text-xs text-gs-text">
-                              {(action.payload as any)?.displayName || (action.payload as any)?.name || action.id}
-                            </span>
-                            <span className="text-xs text-gs-text-2">
-                              {queueStatusLabel[action.status] ?? action.status}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            {(action.status === 'NEEDS_REVIEW' || action.status === 'PENDING') && ['delete', 'rename'].includes(action.type) && (
-                              <button
-                                onClick={async () => {
-                                  const reviewed = await reviewAction(action.id, window.location.origin, getHeaders, action.scope);
-                                  if (window.confirm(`Go ahead and ${action.type === 'delete' ? 'delete' : 'rename'} it?`)) {
-                                    await approveReviewedAction(action.id, action.scope, reviewed.revision);
-                                    await loadQueuedActions();
-                                  }
-                                }}
-                                className="py-1 px-2.5 bg-gs-surface-3 border border-gs-border font-bold text-xs hover:bg-gs-text hover:text-gs-bg transition-all cursor-pointer"
-                              >
-                                Check it
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Main Content */}
-              {fileRequest.status === 'empty' ? (
-                <EmptyStateV2
-                  onCreateFolderClick={() => setIsNewFolderOpen(true)}
-                  onUploadClick={() => fileInputRef.current?.click()}
+          {/* Each section, and each folder, rises in when it opens. A background refresh of the same folder does not. */}
+          <div key={currentTab === 'my-files' ? `my-files:${currentPath}` : currentTab} className="gs-screen-in flex flex-1 flex-col">
+            {isFileSurface && fileRequestFailed ? (
+              <ErrorStateV2 kind={fileRequest.errorKind} message={fileRequest.message} onRetry={retryConnection} />
+            ) : isFileSurface && isLoadingFiles ? (
+              <LoadingSkeletonV2 />
+            ) : currentTab === 'dashboard' ? (
+              <div className="p-8 flex flex-col gap-6">
+                <QuickAccessCardsV2
+                  recentFiles={filteredFiles}
+                  selectedIds={selectedIds}
+                  onToggleSelect={handleToggleSelect}
+                  onOpenInspector={setActiveInspectorFile}
                 />
-              ) : (
-                <div className="px-8 py-6 flex flex-col gap-8">
-                  {/* Quick Access Pins */}
-                  <QuickAccessCardsV2
-                    recentFiles={filteredFiles}
-                    selectedIds={selectedIds}
-                    onToggleSelect={handleToggleSelect}
-                    onOpenInspector={setActiveInspectorFile}
-                  />
+              </div>
+            ) : currentTab === 'transfers-activity' ? (
+              <TransfersActivityPageV2
+                transfers={transfers}
+                requestState={transferViewRequest}
+                onUploadFiles={handleUploadFiles}
+                canUpload={canUpload}
+                onCancelTransfer={(id) => {
+                  transferReasons.current.set(id, 'cancelled');
+                  transferStore.update(id, { status: 'cancelling', error: 'Stopping… waiting for your phone to confirm.' });
+                  transferControllers.current.get(id)?.abort(new DOMException('Transfer cancelled by the user.', 'AbortError'));
+                  setOperationError('Stopping that transfer. Your phone will tidy up the part that already arrived.');
+                }}
+                onClearHistory={() => transferStore.clearHistory()}
+                freeSpace={freeSpaceText}
+              />
+             ) : currentTab === 'device-settings' ? (
+               <SettingsViewV2
+                 requestState={storageRequest}
+                 onRetry={loadStorage}
+                 shares={shares}
+                 sharesState={sharesRequest}
+                 onRefreshShares={() => { void loadShares(); }}
+                 onRevokeShare={handleRevokeShare}
+                 onLogout={() => { void auth.disconnect(); }}
+               />
+            ) : currentTab === 'recent' || currentTab === 'favorites' ? (
+              <LibraryViewV2
+                kind={currentTab}
+                state={currentTab === 'recent' ? recentState : favoritesState}
+                favoritePaths={favoritePaths}
+                pendingPaths={pendingFavorites}
+                onRefresh={() => { void (currentTab === 'recent' ? loadRecent() : loadFavorites()); }}
+                onOpen={(item) => { void openLibraryItem(item); }}
+                onToggleFavorite={(item) => { void toggleFavorite(item.path); }}
+              />
+            ) : currentTab === 'shared-with-me' ? (
+              <SharedLinksViewV2
+                canManage={Boolean(session && ['OWNER', 'MANAGER'].includes(session.role))}
+                shares={shares}
+                sharesState={sharesRequest}
+                onRefresh={() => { void loadShares(); }}
+                onRevoke={handleRevokeShare}
+              />
+            ) : currentTab === 'bin-trash' ? (
+              <BinViewV2
+                state={binState}
+                busyIds={binBusy}
+                emptying={binEmptying}
+                notice={binNotice}
+                onRefresh={() => { setBinNotice(null); void loadBin(); }}
+                onRestore={(item) => { void restoreFromBin(item); }}
+                onErase={eraseFromBin}
+                onEmpty={emptyTheBin}
+              />
+            ) : (
+              <div className="flex flex-col w-full">
+                {/* Path & Selection Bar */}
+                <div className="px-8 py-5 border-b border-gs-border bg-gs-surface flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="flex items-center flex-wrap gap-2 text-xs font-bold ">
+                    <div className="flex items-center gap-1.5 px-2.5 py-1 bg-gs-surface-2 border border-gs-border text-gs-text">
+                      <input
+                        id="select-all"
+                        type="checkbox"
+                        checked={files.length > 0 && selectedIds.size === files.length}
+                        onChange={(e) => handleSelectAll(e.target.checked)}
+                        className="w-4 h-4 rounded-none accent-gs-primary cursor-pointer border border-gs-border"
+                      />
+                      <label htmlFor="select-all" className="cursor-pointer select-none flex items-center gap-1.5">
+                        <span>Select all</span>
+                        {selectedIds.size > 0 && (
+                          <span className="px-1.5 py-0.2 bg-gs-primary-subtle text-gs-primary-text border border-gs-border text-xs">
+                            {selectedIds.size} Selected
+                          </span>
+                        )}
+                      </label>
+                    </div>
+                    <AppIcon name="chevron-right" size={16} className="text-gs-text-3" />
+                    <div
+                      onClick={() => loadFiles('/')}
+                      className="flex items-center gap-1 px-2.5 py-1 bg-gs-surface-2 border border-gs-border text-gs-text hover:bg-gs-primary-subtle cursor-pointer transition-colors"
+                    >
+                      <span>Your files</span>
+                    </div>
+                    {currentPath !== '/' && (
+                      <>
+                        <AppIcon name="chevron-right" size={16} className="text-gs-text-3" />
+                        <div className="flex items-center gap-1 px-3 py-1 bg-gs-text text-gs-bg border border-gs-border">
+                          <AppIcon name="folder" size={16} className="text-gs-bg" />
+                          <span>{currentPath.split('/').filter(Boolean).pop()}</span>
+                        </div>
+                      </>
+                    )}
+                    <span className="ml-2 text-xs font-body text-gs-text-2 lowercase font-medium">
+                      / {files.length} items
+                    </span>
+                  </div>
 
-                  {/* Folders */}
-                  <FolderGridV2
-                    folders={folders}
-                    onOpenFolder={(path) => loadFiles(path)}
-                    onCreateFolderClick={() => setIsNewFolderOpen(true)}
-                    onOpenOptions={(folder) => setActiveInspectorFile(folder)}
-                    hasOptions={(folder) => canonicalPath(folder.path) !== 'SecureVault'}
-                  />
-
-                  {/* Files Grid / List */}
-                  <FileListV2
-                    files={filteredFiles}
-                    viewMode={viewMode}
-                    selectedIds={selectedIds}
-                    onToggleSelect={handleToggleSelect}
-                    onDownloadItem={handleDownloadItem}
-                    onOpenInspector={setActiveInspectorFile}
-                  />
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => loadFiles(currentPath)}
+                      aria-label="Refresh this folder"
+                      className="p-1.5 bg-gs-bg border border-gs-border text-gs-text hover:bg-gs-primary transition-all"
+                      title="Refresh this folder"
+                    >
+                      <AppIcon name="refresh-cw" size={18} />
+                    </button>
+                  </div>
                 </div>
-              )}
-            </div>
-          )}
+
+                {/* Drag and Drop Zone — Only for users with upload permission */}
+                {canUpload && (
+                  <div className="px-8 pt-6 pb-2">
+                    <div
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (e.dataTransfer.files) handleUploadFiles(e.dataTransfer.files);
+                      }}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="w-full border border-dashed border-gs-border bg-gs-surface/70 hover:bg-gs-primary-subtle/20 hover:border-solid transition-all duration-200 py-3.5 px-6 flex items-center justify-between cursor-pointer group"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 bg-gs-primary-subtle border border-gs-border flex items-center justify-center text-gs-text">
+                          <AppIcon name="cloud-upload" size={20} />
+                        </div>
+                        <div>
+                          <span className=" font-bold text-xs block">
+                            Drop files anywhere to send them to your phone
+                          </span>
+                          <span className="text-xs text-gs-text-2 font-body">
+                            A file counts as sent only once your phone confirms it’s saved.
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className=" text-xs font-semibold underline decoration-2 group-hover:text-gs-primary-text">
+                          Choose files
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Action Queue */}
+                {queuedActions.length > 0 && (
+                  <div className="px-8 pt-4">
+                    <div className="bg-gs-surface border border-gs-border p-5 flex flex-col gap-4">
+                      <div className="flex items-center justify-between">
+                        <h3 className=" font-semibold text-sm text-gs-text">
+                          Waiting to send ({queuedActions.filter(a => a.status !== 'COMPLETED').length})
+                        </h3>
+                        <button
+                          disabled={isReplaying}
+                          onClick={async () => {
+                            setIsReplaying(true);
+                            try {
+                              await replayAll(window.location.origin, getHeaders);
+                              await loadQueuedActions();
+                            } finally {
+                              setIsReplaying(false);
+                            }
+                          }}
+                          className="rounded-gs-button border border-gs-control-border bg-gs-surface px-3 py-1.5 text-xs font-semibold text-gs-text hover:bg-gs-surface-2 transition-colors cursor-pointer"
+                        >
+                          Send now
+                        </button>
+                      </div>
+
+                      <div className="flex flex-col gap-2">
+                        {queuedActions.map((action) => (
+                          <div
+                            key={action.id}
+                            className="p-3 bg-gs-bg border border-gs-border flex items-center justify-between gap-4"
+                          >
+                            <div className="flex flex-col">
+                              <span className=" font-bold text-xs text-gs-text">
+                                {(action.payload as any)?.displayName || (action.payload as any)?.name || action.id}
+                              </span>
+                              <span className="text-xs text-gs-text-2">
+                                {queueStatusLabel[action.status] ?? action.status}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              {(action.status === 'NEEDS_REVIEW' || action.status === 'PENDING') && ['delete', 'rename'].includes(action.type) && (
+                                <button
+                                  onClick={async () => {
+                                    const reviewed = await reviewAction(action.id, window.location.origin, getHeaders, action.scope);
+                                    if (window.confirm(`Go ahead and ${action.type === 'delete' ? 'delete' : 'rename'} it?`)) {
+                                      await approveReviewedAction(action.id, action.scope, reviewed.revision);
+                                      await loadQueuedActions();
+                                    }
+                                  }}
+                                  className="py-1 px-2.5 bg-gs-surface-3 border border-gs-border font-bold text-xs hover:bg-gs-text hover:text-gs-bg transition-all cursor-pointer"
+                                >
+                                  Check it
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Main Content */}
+                {fileRequest.status === 'empty' ? (
+                  <EmptyStateV2
+                    onCreateFolderClick={() => setIsNewFolderOpen(true)}
+                    onUploadClick={() => fileInputRef.current?.click()}
+                  />
+                ) : (
+                  <div className="px-8 py-6 flex flex-col gap-8">
+                    {/* Quick Access Pins */}
+                    <QuickAccessCardsV2
+                      recentFiles={filteredFiles}
+                      selectedIds={selectedIds}
+                      onToggleSelect={handleToggleSelect}
+                      onOpenInspector={setActiveInspectorFile}
+                    />
+
+                    {/* Folders */}
+                    <FolderGridV2
+                      folders={folders}
+                      onOpenFolder={(path) => loadFiles(path)}
+                      onCreateFolderClick={() => setIsNewFolderOpen(true)}
+                      onOpenOptions={(folder) => setActiveInspectorFile(folder)}
+                      hasOptions={(folder) => canonicalPath(folder.path) !== 'SecureVault'}
+                    />
+
+                    {/* Files Grid / List */}
+                    <FileListV2
+                      files={filteredFiles}
+                      viewMode={viewMode}
+                      selectedIds={selectedIds}
+                      onToggleSelect={handleToggleSelect}
+                      onDownloadItem={handleDownloadItem}
+                      onOpenInspector={setActiveInspectorFile}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </main>
 
         {/* Floating Action Bar */}

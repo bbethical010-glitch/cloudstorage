@@ -23,14 +23,14 @@ test('the sidebar resizes by keyboard and by dragging, hides, and comes back the
   await installUiRepairHost(page);
   await openConsole(page);
   await expect(handle(page)).toHaveAttribute('aria-valuenow', '288');
-  expect(await width(page)).toBe(288);
+  await expect.poll(() => width(page)).toBe(288);
 
   await handle(page).focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(handle(page)).toHaveAttribute('aria-valuenow', '320');
-  expect(await width(page)).toBe(320);
-  expect(await topBarLeft(page)).toBe(320);
+  await expect.poll(() => width(page)).toBe(320);
+  await expect.poll(() => topBarLeft(page)).toBe(320);
 
   const box = (await handle(page).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, 300);
@@ -38,7 +38,7 @@ test('the sidebar resizes by keyboard and by dragging, hides, and comes back the
   await page.mouse.move(400, 300, { steps: 5 });
   await page.mouse.up();
   await expect(handle(page)).toHaveAttribute('aria-valuenow', '400');
-  expect(await topBarLeft(page)).toBe(400);
+  await expect.poll(() => topBarLeft(page)).toBe(400);
   await page.mouse.move(400, 300);
   await page.mouse.down();
   await page.mouse.move(2000, 300, { steps: 3 });
@@ -51,7 +51,7 @@ test('the sidebar resizes by keyboard and by dragging, hides, and comes back the
   await page.mouse.move(40, 300, { steps: 5 });
   await page.mouse.up();
   await expect(sidebar(page)).toHaveCount(0);
-  expect(await topBarLeft(page)).toBe(0);
+  await expect.poll(() => topBarLeft(page)).toBe(0);
 
   await page.reload();
   await expect(fileSection(page).getByText(UI_REPAIR_FILE, { exact: true })).toBeVisible();

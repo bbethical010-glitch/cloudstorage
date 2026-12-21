@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pratham.cloudstorage.*
 import com.pratham.cloudstorage.ui_v2.components.weather.rememberDeviceOnline
+import com.pratham.cloudstorage.ui_v2.components.screenFadeThrough
 import com.pratham.cloudstorage.ui_v2.components.weather.weatherState
 import com.pratham.cloudstorage.ui_v2.theme.*
 import androidx.compose.foundation.shape.CircleShape
@@ -118,6 +119,7 @@ fun MainAppContainerV2(
     var setupActive by rememberSaveable { mutableStateOf(selectedUri == null || !hasOwnerAccount) }
     var currentTab by remember { mutableStateOf(AppTabV2.Host) }
     val deviceOnline = rememberDeviceOnline()
+    val reduceMotion = com.pratham.cloudstorage.ui_v2.components.weather.rememberReduceMotion()
     var showQrScannerModal by remember { mutableStateOf(false) }
     var showUsers by remember { mutableStateOf(false) }
     var showLogs by remember { mutableStateOf(false) }
@@ -141,139 +143,162 @@ fun MainAppContainerV2(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (showQrScannerModal) {
-            QrScannerPairingScreenV2(
-                onScanQr = onScanQr,
-                onManualConnect = { nodeId ->
-                    pendingRemoteNodeId = nodeId
-                    showQrScannerModal = false
-                    currentTab = AppTabV2.Remote
-                },
-                onClose = { showQrScannerModal = false }
-            )
-        } else {
-            Scaffold(
-                containerColor = GraphiteTheme.colors.bg,
-                bottomBar = {
-                    GNavBar(
-                        items = AppTabV2.entries.filter { it.inNavBar }.map { tab ->
-                            GNavItem(tab, tab.label, tab.icon, badgeCount = if (tab == AppTabV2.Transfers) transferSnapshot.active.size else 0)
-                        },
-                        selected = currentTab.navOwner,
-                        onSelect = { tab ->
-                            // Re-tapping More while inside Users or Diagnostics returns to More itself.
-                            if (tab == AppTabV2.Settings && currentTab == AppTabV2.Settings) { showUsers = false; showLogs = false }
-                            currentTab = tab
+        AnimatedContent(
+            targetState = showQrScannerModal,
+            transitionSpec = { screenFadeThrough(reduceMotion) },
+            modifier = Modifier.fillMaxSize(),
+            label = "qr-scanner",
+        ) { qrShowing ->
+            if (qrShowing) {
+                QrScannerPairingScreenV2(
+                    onScanQr = onScanQr,
+                    onManualConnect = { nodeId ->
+                        pendingRemoteNodeId = nodeId
+                        showQrScannerModal = false
+                        currentTab = AppTabV2.Remote
+                    },
+                    onClose = { showQrScannerModal = false }
+                )
+            } else {
+                Scaffold(
+                    containerColor = GraphiteTheme.colors.bg,
+                    bottomBar = {
+                        GNavBar(
+                            items = AppTabV2.entries.filter { it.inNavBar }.map { tab ->
+                                GNavItem(tab, tab.label, tab.icon, badgeCount = if (tab == AppTabV2.Transfers) transferSnapshot.active.size else 0)
+                            },
+                            selected = currentTab.navOwner,
+                            onSelect = { tab ->
+                                // Re-tapping More while inside Users or Diagnostics returns to More itself.
+                                if (tab == AppTabV2.Settings && currentTab == AppTabV2.Settings) { showUsers = false; showLogs = false }
+                                currentTab = tab
+                            }
+                        )
+                    }
+                ) { paddingValues ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                        .padding(paddingValues)
+                    ) {
+                        // Screens fade through to each other (ScreenMotion); the key names the screen showing, so a change
+                        // inside one screen (new data, a refresh) does not animate.
+                        val shownScreen = ShownScreen(
+                            tab = currentTab,
+                            users = currentTab == AppTabV2.Settings && showUsers && !showLogs,
+                            logs = currentTab == AppTabV2.Settings && showLogs,
+                            loading = currentTab == AppTabV2.Host && uiState.dashboardLoading,
+                            storageGone = currentTab == AppTabV2.Files && uiState.storage.isUnavailable,
+                        )
+                        AnimatedContent(
+                            targetState = shownScreen,
+                            transitionSpec = { screenFadeThrough(reduceMotion) },
+                            modifier = Modifier.fillMaxSize(),
+                            label = "screen",
+                        ) { screen ->
+                            when {
+                                screen.logs -> com.pratham.cloudstorage.DiagnosticsScreen(onBack = { showLogs = false })
+                                screen.users -> UsersScreenV2(profileManager,
+                                    consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode), onBack = { showUsers = false })
+                                screen.loading ->
+                                    DashboardSkeletonV2()
+
+                                screen.storageGone ->
+                                    StorageDisconnectedScreenV2(
+                                        onSelectFolder = onSelectFolder,
+                                        onRetry = onRefreshFiles,
+                                        lastKnownLocation = storageFolderLabel(selectedUri?.lastPathSegment)
+                                    )
+
+                                screen.tab == AppTabV2.Host -> HomeScreenV2(
+                                    weather = uiState.weatherState(
+                                        reachability = hostStatusText(isNodeRunning, isNodeStarting, tunnelStatus).reachability,
+                                        deviceOnline = deviceOnline
+                                    ),
+                                    isNodeRunning = isNodeRunning,
+                                    isNodeStarting = isNodeStarting,
+                                    tunnelStatus = tunnelStatus,
+                                    shareCode = shareCode,
+                                    consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode),
+                                    folderUri = selectedUri,
+                                    cpu = cpu,
+                                    memory = memory,
+                                    speed = speed,
+                                    recentEvents = recentEvents,
+                                    onToggleNode = onToggleNode,
+                                    onSelectFolder = onSelectFolder,
+                                    onCopyCode = onCopyCode,
+                                    onShareInvite = { role, hours -> onShareInvite(role, hours) },
+                                    onNavigateToFiles = { currentTab = AppTabV2.Files },
+                                    onNavigateToTransfers = { currentTab = AppTabV2.Transfers },
+                                    onNavigateToShared = { currentTab = AppTabV2.Shared },
+                                    onNavigateToVault = { currentTab = AppTabV2.Files },
+                                    onOpenSettings = { currentTab = AppTabV2.Settings },
+                                    tour = tour.takeIf { !setupActive && selectedUri != null && hasOwnerAccount },
+                                    onConnectPhone = { currentTab = AppTabV2.Remote },
+                                    onResetPassword = onResetPassword
+                                )
+
+                                screen.tab == AppTabV2.Files -> FilesScreenV2(
+                                    state = filesState,
+                                    folderUri = selectedUri,
+                                    onNavigate = onNavigateFiles,
+                                    onRefresh = onRefreshFiles,
+                                    onCreateFolder = onCreateFolder,
+                                    onRename = onRenameFile,
+                                    onDelete = onDeleteFile,
+                                    onOpen = onOpenFile,
+                                    onSelectStorageFolder = onSelectFolder,
+                                    onUploadFile = onUploadFile,
+                                    onBack = { currentTab = AppTabV2.Host }
+                                )
+
+                                screen.tab == AppTabV2.Transfers -> TransfersScreenV2(
+                                    snapshot = transferSnapshot,
+                                    onCancelTransfer = onCancelTransfer,
+                                    onClearHistory = onClearTransferHistory
+                                )
+
+                                screen.tab == AppTabV2.Shared -> SharedAccessControlScreenV2(
+                                    shareCode = shareCode,
+                                    onCopyCode = onCopyCode,
+                                    consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode),
+                                    onShareInvite = onShareInvite,
+                                    currentFolderPath = com.pratham.cloudstorage.storageFolderLabel(selectedUri?.lastPathSegment),
+                                    onManageUsers = { currentTab = AppTabV2.Settings; showUsers = true }
+                                )
+
+                                screen.tab == AppTabV2.Remote -> RemoteScreenV2(
+                                    remoteSnapshot = remoteSnapshot,
+                                    initialNodeId = pendingRemoteNodeId,
+                                    shareCode = shareCode,
+                                    relayBaseUrl = relayBaseUrl,
+                                    onScanQr = onScanQr,
+                                    onConnectRemote = onConnectRemote,
+                                    onDisconnectRemote = onDisconnectRemote,
+                                    onRefreshFiles = onRefreshRemoteFiles,
+                                    onBack = { currentTab = AppTabV2.Settings }
+                                )
+
+                                screen.tab == AppTabV2.Settings -> SettingsScreenV2(
+                                    guestAccessEnabled = guestAccessEnabled,
+                                    memoryMode = memoryMode,
+                                    relayBaseUrl = relayBaseUrl,
+                                    onToggleGuestAccess = onToggleGuestAccess,
+                                    onSetMemoryMode = onSetMemoryMode,
+                                    themeMode = themeMode,
+                                    onSetThemeMode = onSetThemeMode,
+                                    onUpdateRelayBaseUrl = onUpdateRelayBaseUrl,
+                                    onResetPassword = onResetPassword,
+                                    onOpenBatterySettings = onOpenBatterySettings,
+                                    onOpenNotificationSettings = onOpenNotificationSettings,
+                                    onManageUsers = { showUsers = true },
+                                    onReplayTutorial = { tour.start(); currentTab = AppTabV2.Host },
+                                    onViewLogs = { showLogs = true },
+                                    onOpenRemote = { currentTab = AppTabV2.Remote }
+                                )
+                            }
                         }
-                    )
-                }
-            ) { paddingValues ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                    .padding(paddingValues)
-                ) {
-                    when {
-                        currentTab == AppTabV2.Settings && showLogs -> com.pratham.cloudstorage.DiagnosticsScreen(onBack = { showLogs = false })
-                        currentTab == AppTabV2.Settings && showUsers -> UsersScreenV2(profileManager,
-                            consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode), onBack = { showUsers = false })
-                        currentTab == AppTabV2.Host && uiState.dashboardLoading ->
-                            DashboardSkeletonV2()
-
-                        currentTab == AppTabV2.Files && uiState.storage.isUnavailable ->
-                            StorageDisconnectedScreenV2(
-                                onSelectFolder = onSelectFolder,
-                                onRetry = onRefreshFiles,
-                                lastKnownLocation = storageFolderLabel(selectedUri?.lastPathSegment)
-                            )
-
-                        currentTab == AppTabV2.Host -> HomeScreenV2(
-                            weather = uiState.weatherState(
-                                reachability = hostStatusText(isNodeRunning, isNodeStarting, tunnelStatus).reachability,
-                                deviceOnline = deviceOnline
-                            ),
-                            isNodeRunning = isNodeRunning,
-                            isNodeStarting = isNodeStarting,
-                            tunnelStatus = tunnelStatus,
-                            shareCode = shareCode,
-                            consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode),
-                            folderUri = selectedUri,
-                            cpu = cpu,
-                            memory = memory,
-                            speed = speed,
-                            recentEvents = recentEvents,
-                            onToggleNode = onToggleNode,
-                            onSelectFolder = onSelectFolder,
-                            onCopyCode = onCopyCode,
-                            onShareInvite = { role, hours -> onShareInvite(role, hours) },
-                            onNavigateToFiles = { currentTab = AppTabV2.Files },
-                            onNavigateToTransfers = { currentTab = AppTabV2.Transfers },
-                            onNavigateToShared = { currentTab = AppTabV2.Shared },
-                            onNavigateToVault = { currentTab = AppTabV2.Files },
-                            onOpenSettings = { currentTab = AppTabV2.Settings },
-                            tour = tour.takeIf { !setupActive && selectedUri != null && hasOwnerAccount },
-                            onConnectPhone = { currentTab = AppTabV2.Remote },
-                            onResetPassword = onResetPassword
-                        )
-
-                        currentTab == AppTabV2.Files -> FilesScreenV2(
-                            state = filesState,
-                            folderUri = selectedUri,
-                            onNavigate = onNavigateFiles,
-                            onRefresh = onRefreshFiles,
-                            onCreateFolder = onCreateFolder,
-                            onRename = onRenameFile,
-                            onDelete = onDeleteFile,
-                            onOpen = onOpenFile,
-                            onSelectStorageFolder = onSelectFolder,
-                            onUploadFile = onUploadFile,
-                            onBack = { currentTab = AppTabV2.Host }
-                        )
-
-                        currentTab == AppTabV2.Transfers -> TransfersScreenV2(
-                            snapshot = transferSnapshot,
-                            onCancelTransfer = onCancelTransfer,
-                            onClearHistory = onClearTransferHistory
-                        )
-
-                        currentTab == AppTabV2.Shared -> SharedAccessControlScreenV2(
-                            shareCode = shareCode,
-                            onCopyCode = onCopyCode,
-                            consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode),
-                            onShareInvite = onShareInvite,
-                            currentFolderPath = com.pratham.cloudstorage.storageFolderLabel(selectedUri?.lastPathSegment),
-                            onManageUsers = { currentTab = AppTabV2.Settings; showUsers = true }
-                        )
-
-                        currentTab == AppTabV2.Remote -> RemoteScreenV2(
-                            remoteSnapshot = remoteSnapshot,
-                            initialNodeId = pendingRemoteNodeId,
-                            shareCode = shareCode,
-                            relayBaseUrl = relayBaseUrl,
-                            onScanQr = onScanQr,
-                            onConnectRemote = onConnectRemote,
-                            onDisconnectRemote = onDisconnectRemote,
-                            onRefreshFiles = onRefreshRemoteFiles,
-                            onBack = { currentTab = AppTabV2.Settings }
-                        )
-
-                        currentTab == AppTabV2.Settings -> SettingsScreenV2(
-                            guestAccessEnabled = guestAccessEnabled,
-                            memoryMode = memoryMode,
-                            relayBaseUrl = relayBaseUrl,
-                            onToggleGuestAccess = onToggleGuestAccess,
-                            onSetMemoryMode = onSetMemoryMode,
-                            themeMode = themeMode,
-                            onSetThemeMode = onSetThemeMode,
-                            onUpdateRelayBaseUrl = onUpdateRelayBaseUrl,
-                            onResetPassword = onResetPassword,
-                            onOpenBatterySettings = onOpenBatterySettings,
-                            onOpenNotificationSettings = onOpenNotificationSettings,
-                            onManageUsers = { showUsers = true },
-                            onReplayTutorial = { tour.start(); currentTab = AppTabV2.Host },
-                            onViewLogs = { showLogs = true },
-                            onOpenRemote = { currentTab = AppTabV2.Remote }
-                        )
                     }
                 }
             }
@@ -282,7 +307,12 @@ fun MainAppContainerV2(
         // Setup (G3d). New installs get the whole flow once; if the folder or the account goes missing later,
         // only those steps come back. Installs that already have both never see it.
         val needsBasics = selectedUri == null || !hasOwnerAccount
-        if (setupActive || needsBasics) {
+        // Setup shows at once on the first frame, and fades away when it is done.
+        AnimatedVisibility(
+            visible = setupActive || needsBasics,
+            enter = EnterTransition.None,
+            exit = if (reduceMotion) ExitTransition.None else fadeOut(androidx.compose.animation.core.tween(250)),
+        ) {
             val status = hostStatusText(isNodeRunning, isNodeStarting, tunnelStatus)
             SetupFlowV2(
                 folderUri = selectedUri,
@@ -319,3 +349,12 @@ fun MainAppContainerV2(
         com.pratham.cloudstorage.ui_v2.components.BootScreenV2(visible = !bootDone, onDone = { bootDone = true })
     }
 }
+
+/** Which screen the container shows; [MainAppContainerV2] animates only when this changes. */
+private data class ShownScreen(
+    val tab: AppTabV2,
+    val users: Boolean,
+    val logs: Boolean,
+    val loading: Boolean,
+    val storageGone: Boolean,
+)

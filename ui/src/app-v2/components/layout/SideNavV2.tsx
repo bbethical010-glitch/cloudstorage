@@ -57,6 +57,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
     widthBeforeDrag.current = width;
     event.currentTarget.setPointerCapture(event.pointerId);
     document.body.style.userSelect = 'none';
+    document.body.dataset.gsResizing = '1';
   };
   const onHandlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (dragging.current) onResize?.(event.clientX);
@@ -65,6 +66,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
     if (!dragging.current) return;
     dragging.current = false;
     document.body.style.userSelect = '';
+    delete document.body.dataset.gsResizing;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     // Dragged well past the narrowest width: hide it. It comes back at the width it had before this drag.
     if (event.clientX < SIDE_NAV_COLLAPSE_AT && onHide) {
@@ -111,7 +113,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
   ];
 
   return (
-    <aside aria-label="Sidebar" className="relative md:fixed left-0 top-0 h-auto md:h-screen w-full md:w-[var(--gs-nav-w,18rem)] bg-gs-surface border-b md:border-b-0 md:border-r border-gs-border z-50 flex flex-col justify-between md:overflow-y-auto md:overflow-x-hidden">
+    <aside aria-label="Sidebar" className="gs-side-in relative md:fixed left-0 top-0 h-auto md:h-screen w-full md:w-[var(--gs-nav-w,18rem)] bg-gs-surface border-b md:border-b-0 md:border-r border-gs-border z-50 flex flex-col justify-between md:overflow-y-auto md:overflow-x-hidden">
       <div className="p-4 flex flex-col gap-5">
         <div className="flex items-center justify-between gap-2">
           <button

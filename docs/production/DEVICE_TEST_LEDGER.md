@@ -1178,3 +1178,13 @@ Needs a phone and the live relay:
 - [ ] Play a video (over 100 MB) from the drive in the details panel: it starts without downloading whole, and seeking works
       (`/api/media/token` + `/api/file-content` with `Range`, through Render).
 - [ ] Send 5+ files at once: the dock shows one bar for the batch ("n of N done"), and the file list does not flash.
+
+### 2026-12-22 — Boot screen and screen motion, app and console (DEFERRED_TESTS)
+
+Built and tested locally (app unit tests incl. `EnablitLoaderMotionTest`, `ScreenMotionTest`; relay-auth 338/338 with
+`boot-and-motion.spec.ts`). Needs a phone:
+- [ ] Cold start: the system splash, then "enablit" draws itself in (about 1 s) and fades; a tap skips it; it does not
+      replay on rotation or when a join link opens the running app. With "Remove animations" on: the still word, briefly.
+- [ ] Switching bottom tabs, More → Users/Diagnostics, opening the QR scanner, and opening folders in Files fade through
+      smoothly (no flicker, no jump), and are instant with "Remove animations".
+- [ ] The phone-hosted console (needs a new APK): the boot screen on load, and sections rising in.

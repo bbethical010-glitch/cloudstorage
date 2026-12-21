@@ -3,6 +3,9 @@ package com.pratham.cloudstorage.ui_v2.screens
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
+import com.pratham.cloudstorage.ui_v2.components.screenFadeThrough
+import com.pratham.cloudstorage.ui_v2.components.weather.rememberReduceMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -128,6 +131,7 @@ fun FilesScreenV2(
     var renameTarget by remember { mutableStateOf<NativeDocument?>(null) }
     var deleteTarget by remember { mutableStateOf<NativeDocument?>(null) }
     var menuFor by remember { mutableStateOf<String?>(null) }
+    val reduceMotion = rememberReduceMotion()
     val atRoot = state.path.relative.isBlank()
     val parent = CanonicalStoragePath.parse(state.path.relative.substringBeforeLast('/', ""))
 
@@ -176,82 +180,93 @@ fun FilesScreenV2(
         )
         GSegmented(FilesFilter.entries.map { it to it.label }, filter, { filter = it })
 
-        when {
-            folderUri == null -> GEmptyState(
-                icon = Lucide.FolderOpen,
-                title = "No folder chosen yet",
-                message = "Choose your drive, or a folder on it or on this phone. That's what you'll see from your laptop.",
-                actionLabel = "Choose a folder",
-                onAction = onSelectStorageFolder
-            )
-            state.error != null -> {
-                val vault = state.error == VaultPathPolicy.NATIVE_WRITE_MESSAGE
-                val problem = filesProblem(state.errorKind)
-                val fixAction: (() -> Unit)? = when {
-                    vault -> null
-                    state.errorKind == NativeFilesErrorKind.NO_STORAGE_SELECTED || state.errorKind == NativeFilesErrorKind.ACCESS_REVOKED -> onSelectStorageFolder
-                    state.errorKind == NativeFilesErrorKind.OWNER_NOT_READY -> null
-                    else -> onRefresh
-                }
-                GErrorCard(
-                    level = GErrorLevel.Nudge,
-                    title = if (vault) "SecureVault opens in your browser" else problem.title,
-                    why = if (vault) state.error else problem.why,
-                    fixLabel = problem.fix?.takeIf { fixAction != null },
-                    onFix = fixAction,
-                    supportDetails = state.error.takeIf { !vault }
-                )
-            }
-            state.loading -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                repeat(5) {
-                    Box(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface2))
-                }
-            }
-            else -> {
-                val entries = state.folder?.entries.orEmpty()
-                    .filter { searchQuery.isBlank() || it.document.name.contains(searchQuery, ignoreCase = true) }
-                    .filter { filter.accepts(it.document) }
-                if (entries.isEmpty()) {
-                    val filtering = searchQuery.isNotBlank() || filter != FilesFilter.All
-                    GEmptyState(
-                        icon = if (filtering) Lucide.Search else Lucide.FolderOpen,
-                        title = if (filtering) "Nothing matches" else "This folder is empty",
-                        message = if (filtering) "Try another word or show all files." else
-                            "Drag files into Enablit on your laptop and they land here.",
-                        actionLabel = if (filtering) "Show all files" else "New folder",
-                        onAction = if (filtering) ({ searchQuery = ""; filter = FilesFilter.All }) else ({ showCreateFolder = true })
+        // Opening a folder fades through to it (ScreenMotion), as moving between screens does.
+        val phase = when { folderUri == null -> 0; state.error != null -> 1; state.loading -> 2; else -> 3 }
+        AnimatedContent(
+            targetState = state.path.relative to phase,
+            transitionSpec = { screenFadeThrough(reduceMotion) },
+            modifier = Modifier.fillMaxSize(),
+            label = "folder",
+        ) { (_, shown) ->
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when {
+                    shown == 0 -> GEmptyState(
+                        icon = Lucide.FolderOpen,
+                        title = "No folder chosen yet",
+                        message = "Choose your drive, or a folder on it or on this phone. That's what you'll see from your laptop.",
+                        actionLabel = "Choose a folder",
+                        onAction = onSelectStorageFolder
                     )
-                } else {
-                    Text(
-                        "${entries.size} ${if (entries.size == 1) "item" else "items"}",
-                        style = EnablitTypographyV2.labelMedium,
-                        color = c.text2
-                    )
-                    LazyColumn(Modifier.fillMaxSize().clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface)) {
-                        items(entries, key = { it.document.id }) { entry ->
-                            val doc = entry.document
-                            Box {
-                                GFileRow(
-                                    name = doc.name,
-                                    type = fileTypeClassOf(doc.directory, doc.mimeType, doc.name),
-                                    sizeText = if (doc.directory) "Folder" else transferBytes(doc.size ?: 0L),
-                                    modifiedText = friendlyDay(doc.modified),
-                                    // S11: a file tap opens the file; a folder tap opens the folder.
-                                    onClick = { if (doc.directory) onNavigate(entry.path) else onOpen(entry) },
-                                    onMore = { menuFor = doc.id }
-                                )
-                                Box(Modifier.align(Alignment.TopEnd)) {
-                                    GMenu(
-                                        expanded = menuFor == doc.id,
-                                        onDismiss = { menuFor = null },
-                                        items = listOf(
-                                            GMenuItem("Rename", Lucide.Pencil, onClick = { renameTarget = doc }),
-                                            GMenuItem("Delete", Lucide.Trash2, destructive = true, onClick = { deleteTarget = doc }),
+                    shown == 1 -> {
+                        val vault = state.error == VaultPathPolicy.NATIVE_WRITE_MESSAGE
+                        val problem = filesProblem(state.errorKind)
+                        val fixAction: (() -> Unit)? = when {
+                            vault -> null
+                            state.errorKind == NativeFilesErrorKind.NO_STORAGE_SELECTED || state.errorKind == NativeFilesErrorKind.ACCESS_REVOKED -> onSelectStorageFolder
+                            state.errorKind == NativeFilesErrorKind.OWNER_NOT_READY -> null
+                            else -> onRefresh
+                        }
+                        GErrorCard(
+                            level = GErrorLevel.Nudge,
+                            title = if (vault) "SecureVault opens in your browser" else problem.title,
+                            why = if (vault) state.error ?: problem.why else problem.why,
+                            fixLabel = problem.fix?.takeIf { fixAction != null },
+                            onFix = fixAction,
+                            supportDetails = state.error.takeIf { !vault }
+                        )
+                    }
+                    shown == 2 -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        repeat(5) {
+                            Box(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface2))
+                        }
+                    }
+                    else -> {
+                        val entries = state.folder?.entries.orEmpty()
+                            .filter { searchQuery.isBlank() || it.document.name.contains(searchQuery, ignoreCase = true) }
+                            .filter { filter.accepts(it.document) }
+                        if (entries.isEmpty()) {
+                            val filtering = searchQuery.isNotBlank() || filter != FilesFilter.All
+                            GEmptyState(
+                                icon = if (filtering) Lucide.Search else Lucide.FolderOpen,
+                                title = if (filtering) "Nothing matches" else "This folder is empty",
+                                message = if (filtering) "Try another word or show all files." else
+                                    "Drag files into Enablit on your laptop and they land here.",
+                                actionLabel = if (filtering) "Show all files" else "New folder",
+                                onAction = if (filtering) ({ searchQuery = ""; filter = FilesFilter.All }) else ({ showCreateFolder = true })
+                            )
+                        } else {
+                            Text(
+                                "${entries.size} ${if (entries.size == 1) "item" else "items"}",
+                                style = EnablitTypographyV2.labelMedium,
+                                color = c.text2
+                            )
+                            LazyColumn(Modifier.fillMaxSize().clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface)) {
+                                items(entries, key = { it.document.id }) { entry ->
+                                    val doc = entry.document
+                                    Box {
+                                        GFileRow(
+                                            name = doc.name,
+                                            type = fileTypeClassOf(doc.directory, doc.mimeType, doc.name),
+                                            sizeText = if (doc.directory) "Folder" else transferBytes(doc.size ?: 0L),
+                                            modifiedText = friendlyDay(doc.modified),
+                                            // S11: a file tap opens the file; a folder tap opens the folder.
+                                            onClick = { if (doc.directory) onNavigate(entry.path) else onOpen(entry) },
+                                            onMore = { menuFor = doc.id }
                                         )
-                                    )
+                                        Box(Modifier.align(Alignment.TopEnd)) {
+                                            GMenu(
+                                                expanded = menuFor == doc.id,
+                                                onDismiss = { menuFor = null },
+                                                items = listOf(
+                                                    GMenuItem("Rename", Lucide.Pencil, onClick = { renameTarget = doc }),
+                                                    GMenuItem("Delete", Lucide.Trash2, destructive = true, onClick = { deleteTarget = doc }),
+                                                )
+                                            )
+                                        }
+                                    }
+                                    GDivider()
                                 }
                             }
-                            GDivider()
                         }
                     }
                 }

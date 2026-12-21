@@ -10,6 +10,11 @@ import { installUiRepairHost, seedConsoleSession, UI_REPAIR_CONSOLE, UI_REPAIR_F
 type Finding = { text: string; where: string; fg: string; bg: string; ratio: number; min: number };
 
 async function audit(page: Page, label: string): Promise<Finding[]> {
+  // Measure the settled screen: let one-off entrance animations (a section rising in, a panel sliding in) finish.
+  // Looping ones (weather, loaders) never finish and are left running.
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter(animation => animation.effect?.getTiming().iterations !== Infinity)
+    .map(animation => animation.finished.catch(() => undefined))));
   return page.evaluate((label) => {
     // Let the browser convert any CSS colour (rgb, oklab, color-mix…) by painting it on a 1×1 canvas.
     const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
