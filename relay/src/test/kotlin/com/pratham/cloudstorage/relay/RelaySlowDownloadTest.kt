@@ -76,20 +76,29 @@ class RelaySlowDownloadTest {
         val sender = thread { phone.sendPaced(request, 30L * 1024 * 1024) }
         assertEquals(request["requestId"], phone.next("stream-request-abort", 20)["requestId"])
         assertFalse(result.get(5, TimeUnit.SECONDS).complete)
-        phone.stopped = true; phone.credit.put(1); sender.join(5_000)
+        phone.stopped = true; phone.creditFor(request).put(1); sender.join(5_000)
         assertTrue(phone.sent.get() < 30L * 1024 * 1024, "the rest of the file must not be sent to nobody")
         assertPhoneAnswers("a browser that leaves must not disconnect the phone")
     }
 
-    @Test fun `many downloads at once share what the phone may have waiting`() {
+    @Test fun `many downloads asked for at once start as the phone's upload has room, and all finish`() {
         // 30: the relay's own default allows 32 requests in flight, and each one here stays open.
-        repeat(30) { read {} }
-        val windows = List(30) { phone.next("streaming-request")["flowWindowBytes"].asLong }
-        assertEquals(1024L * 1024, windows.first())
-        assertTrue(windows.all { it >= CHUNK })
-        // Each download may also overshoot by one chunk; the phone's WebSocket library gives up at 16 MiB.
-        // At the cap of 32 per phone this stays near 11 MiB.
-        assertTrue(windows.sum() + 30 * CHUNK < 12L * 1024 * 1024, "${windows.sum()} bytes")
+        val total = 256L * 1024
+        val results = List(30) { read {} }
+        val windows = ArrayList<Long>()
+        val senders = List(30) {
+            val request = phone.next("streaming-request", 40)
+            windows += request["flowWindowBytes"].asLong
+            thread { phone.sendPaced(request, total) }
+        }
+        results.forEach { val body = it.get(60, TimeUnit.SECONDS); assertTrue(body.complete); assertEquals(total, body.bytes); assertEquals(-1L, body.firstWrongByte) }
+        senders.forEach { it.join(5_000) }
+        // The first starts at what any phone may have on its way before its upload speed is known; it grows from there.
+        assertEquals(PACE_FLOOR_BYTES, windows.first())
+        assertTrue(windows.all { it >= PACE_MIN_GRANT_BYTES })
+        assertTrue(windows.all { it <= 1024L * 1024 }, "$windows")
+        // Everything the phone was allowed to send but had not sent yet, all downloads together, at its highest.
+        assertTrue(phone.mostPromised.get() <= STREAM_WINDOW_BUDGET_BYTES + 30 * CHUNK, "the phone could have queued ${phone.mostPromised} bytes")
     }
 
     private fun assertPhoneAnswers(why: String) {
@@ -139,8 +148,13 @@ class RelaySlowDownloadTest {
     private inner class Phone : WebSocket.Listener {
         private val inbox = LinkedBlockingQueue<JsonObject>()
         private val text = StringBuilder()
-        val credit = LinkedBlockingQueue<Long>()
+        private val credits = java.util.concurrent.ConcurrentHashMap<String, LinkedBlockingQueue<Long>>()
+        fun creditFor(request: JsonObject): LinkedBlockingQueue<Long> = creditFor(request["requestId"].asString)
+        private fun creditFor(requestId: String) = credits.computeIfAbsent(requestId) { LinkedBlockingQueue() }
         val sent = AtomicLong(); val largestLead = AtomicLong()
+        /** What all paced downloads together may still send: OkHttp on the phone closes the tunnel at 16 MiB waiting. */
+        private val promised = AtomicLong(); val mostPromised = AtomicLong()
+        private fun promise(bytes: Long) { mostPromised.accumulateAndGet(promised.addAndGet(bytes), ::maxOf) }
         @Volatile var stopped = false
         val socket: WebSocket = HttpClient.newHttpClient().newWebSocketBuilder()
             .buildAsync(URI("ws://127.0.0.1:$port/agent/connect?nodeId=${identity.nodeId}"), this).join()
@@ -157,7 +171,7 @@ class RelaySlowDownloadTest {
             text.append(data)
             if (last) {
                 val message = JsonParser.parseString(text.toString()).asJsonObject; text.clear()
-                if (message["type"].asString == "stream-response-credit") credit.put(message["creditBytes"].asLong) else inbox.put(message)
+                if (message["type"].asString == "stream-response-credit") creditFor(message["requestId"].asString).put(message["creditBytes"].asLong) else inbox.put(message)
             }
             webSocket.request(1)
             return null
@@ -184,17 +198,23 @@ class RelaySlowDownloadTest {
         fun sendPaced(request: JsonObject, total: Long) {
             start(request, mapOf("flowControl" to true))
             val window = request["flowWindowBytes"].asLong
+            val credit = creditFor(request)
             var available = window; var sequence = 0; var at = 0L
-            while (at < total) {
-                while (available <= 0) available += credit.take()
-                generateSequence { credit.poll() }.forEach { available += it }
-                if (stopped) return
-                val size = minOf(CHUNK, total - at).toInt()
-                data(request, sequence++, at, size)
-                at += size; available -= size; sent.set(at)
-                largestLead.accumulateAndGet(window - available, ::maxOf)
+            promise(window)
+            try {
+                while (at < total) {
+                    while (available <= 0) credit.take().let { available += it; promise(it) }
+                    generateSequence { credit.poll() }.forEach { available += it; promise(it) }
+                    if (stopped) return
+                    val size = minOf(CHUNK, total - at).toInt()
+                    data(request, sequence++, at, size)
+                    at += size; available -= size; promise(-size.toLong()); sent.set(at)
+                    largestLead.accumulateAndGet(window - available, ::maxOf)
+                }
+                end(request)
+            } finally {
+                promise(-available)
             }
-            end(request)
         }
 
         fun sendAllAtOnce(request: JsonObject, total: Long) {

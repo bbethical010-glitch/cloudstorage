@@ -1008,3 +1008,127 @@ No phone was connected. Before merging, on the owner's phone with the current ap
 - **On a phone, check:** 35, 50 and 100 MiB downloads through the deployed relay, also while browsing; a folder download from the console;
   update the app with the cloud on, open it, and see it come on without a tap; turn it off, close and reopen, and see it stay off.
 - **Status:** DEFERRED_TESTS (the phone was unplugged before this run; the relay is not deployed).
+
+### 2026-12-21 — PR #34 on the vivo I2221 with the deployed relay (6ade6f52, live 10:31 UTC)
+- **Setup:** relay deployed from main; it serves `index-B7YXGekl.js`. App: `check:gradle` build of `645c9774`, the same code as main
+  (APK SHA-256 `61764a53…`), installed over the DT1 build with `install -r` (data kept). Phone on 5G; downloads from this Mac through the relay.
+- **R4 (cloud after an update): PASS.** On before the update; off after `install -r` until the app is opened; on again on opening, no tap
+  (`node_was_running` stays true). Turned off by hand: stays off after a force-stop and reopen.
+- **Old app with the new relay** (never tested before): 35 MiB with a 15 s pause gave 23.8 MiB and ended normally, as expected for the old app.
+  Render's front end ends the response normally even when the relay drops the connection.
+- **R1, one download: PASS.** 35 MiB, no pause: 35 of 35 MiB, byte for byte, in 107 s. The same file was cut at 22–24 MiB before.
+  Slower than before: about 0.33 MB/s, against about 0.8 MB/s for 20 MiB on 12-20.
+- **R1, two downloads at once, one pausing 15 s: FAIL.** 35 and 50 MiB both stopped at about 16.6 MiB and ended normally after 135 s. The phone's
+  event list shows its relay connection ending with `RELAY_TRANSPORT_RESET class=SocketTimeoutException` and reconnecting. OkHttp's ping
+  (every 15 s) got no pong in time. The same case on this Mac (phone code, new relay, no Render, no 5G) passed: 40 and 40 MiB, whole.
+  Likely cause, **not proven**: on a slow 5G upload, the phone's pings wait behind up to 2 MiB of download data, and the 15 s ping limit runs
+  out. That would also explain the lower speed.
+- **Content-Length:** a shared file's size did not reach the browser through Render (no `Content-Length` header), so links opened outside
+  the pages still cannot notice a short file. The pages check sizes themselves.
+- **Not run (the phone dropped off USB):** 20 MiB with a pause alone; 100 MiB; the console's folder download.
+- **Status:** R4 PASS. R1 PARTIAL: fixed for one download, still failing for two at once on 5G.
+
+### 2026-12-21 (evening) — R1 re-run on the vivo I2221 over 5G, deployed relay 6ade6f52
+- **Setup:** same vivo I2221 (Android 16, SDK 36). App v1.18 (versionCode 18), installed APK SHA-256 `61764a53…`, the same bytes
+  as the local `check:gradle` build of `645c9774` (= main `6ade6f52`; no source file is newer than the APK). Relay serves `index-B7YXGekl.js`.
+  Phone on 5G (NR standalone) with Wi-Fi turned off for the runs and back on afterwards. Downloads from this Mac through
+  `easy-storage-relay.onrender.com`; share links and the folder request were made with an owner session signed in over `adb forward`.
+- **Device state found:** the app's data had been cleared at 17:44 and set up again (new owner account; it now shares the owner's own
+  folder, not `EnablitTest`). The old test sign-in was rejected for that reason, not a code fault. With the owner's OK, the test files were copied
+  into a new subfolder `EnablitTest-run` (hashes checked against the local copies), and the owner saved the sign-in to a private file.
+  Afterwards the subfolder was deleted, the 13 test links revoked, and the test session signed out; the owner's folder is back to its 13 entries.
+- **R1, one download: PASS.** 35 MiB, whole, 35 s (about 1 MB/s). **100 MiB: PASS**, whole, 76 s.
+- **R1, two at once (35 MiB pausing 15 s + 50 MiB): PASS twice.** Run 1: both whole, 99 s and 128 s. Run 2: both whole, 69 s and 85 s.
+- **Three at once (35 MiB pausing 15 s + 50 MiB + 100 MiB): PASS.** First try: 35 and 50 whole (108 s, 149 s); the 100 MiB had no result,
+  because the test script's own 230 s limit stopped it (harness limit, not the app). Re-run with no limit: all three whole, 123 s, 158 s and 261 s.
+- **Console folder download** (`/api/download-folder`, the endpoint the console's .zip action calls, with an owner token through the relay):
+  **PASS.** 16 MiB zip in 14 s; valid zip; all five files match by hash, the `inner/` folder is present, no duplicate folder entry (R7).
+  The console page itself was not driven in a browser: that needs the password typed into the live console, which the test rules don't allow.
+  Its whole-zip check (`assertWholeZip`) is covered by `ui-repair-console.spec.ts`.
+- **Phone event log:** the only relay drop was at 14:42:28 UTC, when Wi-Fi was turned off (`RELAY_TRANSPORT_RESET class=SocketException`,
+  reconnected in 2 s). From 14:42:30 to 15:03:08 UTC, which covers every run above, the phone logged only heartbeats: no
+  `SocketTimeoutException`, no reconnect.
+- **20 MiB with a pause alone** (open from the morning): not run as such. The pause case is covered by the 35 MiB download pausing 15 s
+  in every concurrent run above.
+- **The morning failure did not reproduce** (two downloads cut at about 16.6 MiB, after OkHttp's ping timed out). End-to-end relay
+  throughput tonight was 0.7–1.4 MB/s, against about 0.33 MB/s this morning. The cause was then found locally (next entry).
+  **Classification:** a code fault that shows only on a slow upload.
+- **Render (infrastructure, not code):** no `Content-Length` reached the browser on any download, shared file or zip.
+- **Diagnosability (code, R8):** heartbeats every 5 s fill the 200-entry event list in about 16 minutes, and the list can only be read on screen,
+  so collecting this evidence took long scrolling.
+- **Status:** R1 still PARTIAL/open. PASS under tonight's 5G conditions: one, two and three at once, 100 MiB, and the folder zip endpoint.
+  The morning FAIL was not reproduced on the phone; its cause is in the next entry. Still deferred: the slow-upload case, and clicking the console's .zip action in a browser.
+
+### 2026-12-21 (night) — Cause of the two-at-once cut: local reproduction on a slowed upload
+- **Setup (this Mac, no phone):** the phone's real tunnel code (`RelayTunnelClient`, `nodeEngine`, `respondTrackedDownload`) in a temporary
+  JVM test, a separately started relay from `main` (`:relay:installDist`), and a TCP proxy between them that releases the phone's upload
+  at a fixed rate from a deep buffer (up to 4 MiB, like a cellular link). Downloads go to the relay directly. The temporary test, relay and proxy were removed afterwards.
+- **Results:**
+
+  | Run | Upload | Downloads | Queued on the upload | Result |
+  |---|---|---|---|---|
+  | A | 100 KB/s | 2 × 4 MiB, one pausing 15 s | 1.6–2.0 MiB | **FAIL**: tunnel reset at 30 s, both cut at 1.52 MiB |
+  | B | 100 KB/s | 1 × 4 MiB | ≤ 1 MiB | PASS, whole, no reset |
+  | C | 100 KB/s | 2 × 4 MiB, no pause | 2.0 MiB | **FAIL**: same as A (the pause makes no difference) |
+  | D | 250 KB/s | 2 × 6 MiB | 2.0 MiB | PASS, both whole, no reset |
+  | E | 55 KB/s | 1 × 2 MiB | 0.96 MiB | **FAIL**: tunnel reset at 30 s, cut at 1.77 MiB |
+
+  Every failure has the morning's signature: `RELAY_TRANSPORT_RESET class=SocketTimeoutException`, thrown from OkHttp's
+  `RealWebSocket.writePingFrame`. Locally the downloads failed visibly; through Render they end normally (earlier entries).
+- **Cause (confirmed):** the relay lets each phone keep up to its window of download data unacknowledged: 1 MiB for one download,
+  2 MiB (`STREAM_WINDOW_BUDGET_BYTES`) for two or more. On the phone's upload, that data sits in network buffers ahead of the tunnel's
+  ping. OkHttp pings every 15 s and closes the tunnel if the pong has not come back by the next ping. So the tunnel, and every transfer on it,
+  dies whenever **data in flight ÷ upload speed > about 15 s**: below about 140 KB/s with two or more downloads, below about 70 KB/s with one.
+  This morning's 5G averaged about 0.25 MB/s for the two downloads; a dip below 140 KB/s for one ping interval is enough. That last step is inferred, not measured.
+- **Classification:** code fault (window sized in bytes, not in time), exposed by slow or uneven uploads. Not a device fault.
+- **Fix options (not implemented; tunnel streaming and a relay deploy both need the owner's approval):**
+  (a) lower `STREAM_WINDOW_BUDGET_BYTES`: one constant, but it only moves the threshold, and it caps speed on fast, distant links;
+  (b) size each window from the measured upload rate on the relay (for example at most about 5 s of data). The phone already follows
+  `flowWindowBytes`, so this reaches every new app with no APK update;
+  (c) a longer OkHttp ping interval on the phone: needs a new APK, only moves the threshold, and makes dead links slower to notice.
+- **Status:** cause known; fixed by option (b) in the next entry.
+
+### 2026-12-21 (night) — Fix (b): the relay sizes each phone's download allowance from its upload speed
+- **Change (relay only; not committed, not deployed):** new `UploadPacer`, one per phone connection.
+  - It measures what arrived from the phone over the last 2 s and lets the phone have at most about 3 s of that on its way, all
+    downloads together: at least 64 KiB, at most the former 2 MiB budget. Downloads start small (64 KiB on a phone not yet measured)
+    and grow by credit beyond what the browser took.
+  - It counts each download with any allowance as at least one whole 64 KiB piece, because the phone sends a whole piece whenever any
+    allowance is left. Without that, 16 downloads queued 10.5 s at 100 KB/s in the simulation.
+  - A new download's request waits (up to 30 s, then goes anyway) until a piece of room is set aside for it. While one waits, the
+    running downloads get one piece less. Without that, a second download asked for while one ran at 30 or 55 KB/s never got in
+    within 60 s in the simulation, because every freed piece went straight back to the first.
+  - Credit goes only to downloads the phone has started (earlier credit would be dropped, or counted twice), and downloads take turns.
+  - Per download, the existing bound on what is on its way plus what waits for the browser (1 MiB, or the budget ÷ downloads) stays.
+  - No app change: apps since PR #34 already follow `flowWindowBytes` and credit. Older apps that do not pace are unaffected.
+- **Unit tests:** `UploadPacerTest` (11) simulates a phone's upload, sending a 64 KiB piece whenever it has allowance, with
+  per-download windows assigned as `registerStream` does:
+  - 2 downloads at 100 KB/s, 1 at 55 KB/s, and 32 asked for at once at 100 and 55 KB/s: a ping never waits 5 s, and the upload stays over 80 % busy;
+  - a second download asked for 5 s into a first, at 30, 55 and 100 KB/s, gets in within 3 s;
+  - 20 MB/s still delivers over 80 %; four downloads share fairly; a browser that stops reading holds back only its own download;
+  - a stalled download stays within its window; a phone that oversends is stopped; no credit before start; room is set aside on admission.
+  `RelaySlowDownloadTest`: the fake phone now keeps credit per download; 30 downloads asked for at once start in turn and all
+  finish whole, and what the phone may send but has not, all downloads together, never exceeds the 2 MiB budget plus one piece
+  each (OkHttp closes the tunnel at 16 MiB). `:relay:build`: 98 tests, 0 failed, 0 skipped.
+- **Local runs on the final relay** (phone's real tunnel code, relay from `installDist`, slowed proxy, as above):
+
+  | Run | Upload | Downloads | Queued at most | Result |
+  |---|---|---|---|---|
+  | A | 100 KB/s | 2 × 4 MiB, one pausing 15 s | 244 KiB (≈ 2.4 s) | old relay FAIL → **PASS**, both whole, 8 MiB in 87 s (link fully used) |
+  | M | 55 KB/s | 16 × 128 KiB at once | 86 KiB (≈ 1.6 s) | **PASS**, all 16 whole in 40 s. Not run on the old relay; by arithmetic it would queue all 2 MiB at once, about 38 s |
+  | F | 5 MB/s | 2 × 20 MiB | 1.5 MiB (0.3 s) | **PASS**, 40 MiB in 9.4 s (about 90 % of the link; run just before the waiting change) |
+
+  E (55 KB/s, 1 × 2 MiB) and D (250 KB/s, 2 × 6 MiB) passed on an earlier version of the fix: whole, about 3 s queued at most,
+  and D as fast as the old relay (53 s against 52 s). No tunnel reset in any run.
+- **Cost on a long round trip** (5 MB/s, 150 ms added each way, old relay built from `6ade6f52` in a separate worktree, one run each):
+  16 × 1 MiB at once took 7.8 s against 6.8 s; one 20 MiB took 12.3 s against 11.0 s. About 1 s slower, from starting at 64 KiB
+  and growing each round trip. The old relay queued up to 3.9 MB on the upload in that run; the new one at most 85 KiB.
+- **Remaining limits (by design):**
+  - Credit already given cannot be taken back. An upload that falls to under a fifth of its speed within the 2 s it is measured
+    over can still delay a ping past 15 s.
+  - A new download held more than 30 s for room starts anyway, adding a piece. In the simulation, 32 long downloads asked for at
+    once at 55 KB/s took 37 s for the last one to get in.
+  - After 2 s idle the measured speed is gone, so each new burst starts again at 64 KiB (the cost above).
+- **Status:** R1 fixed in code for slow uploads (tested at 30–100 KB/s, 1 to 32 downloads, in simulation and with the phone's real
+  tunnel code). Not deployed. DEFERRED_TESTS after a Render deploy (needs the owner's approval): two or more downloads at once on
+  the phone over a weak signal, and a 100 MiB download on 5G to confirm speed.
