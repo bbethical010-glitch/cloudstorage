@@ -13,8 +13,6 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.ktor.server.engine.ApplicationEngine
-import io.ktor.server.engine.embeddedServer
-import io.ktor.server.netty.Netty
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -297,14 +295,7 @@ class ServerService : Service() {
         scope.launch {
             try {
             val host = nodeHost(rootUri)
-            val candidateServer = embeddedServer(Netty, host = LOCAL_BIND_HOST, port = DEFAULT_PORT, configure = {
-                // Request read timeout — time to read the full request body
-                // Set to -1 to disable timeout for large archive uploads
-                requestReadTimeoutSeconds = -1
-
-                // Response write timeout
-                responseWriteTimeoutSeconds = 600 // 10 minutes
-            }) { nodeServer(host) }
+            val candidateServer = nodeEngine(LOCAL_BIND_HOST, DEFAULT_PORT) { nodeServer(host) }
 
             val prefs = nodeAuthStore()
             // Reset/credential replacement can occur while the listener is being built.

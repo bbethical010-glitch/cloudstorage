@@ -444,8 +444,8 @@ class MainActivity : ComponentActivity() {
                                 preferences.edit().putBoolean("node_was_running", true).apply()
                             }
                             NodeStatus.STOPPED -> {
+                                // Not "turned off by hand": a new process also starts here. ServerService records a real stop.
                                 if (pendingHostOperation == AndroidOperationV2.HOST_STOP) operationErrorState.value = null
-                                preferences.edit().putBoolean("node_was_running", false).apply()
                             }
                             NodeStatus.ERROR -> {
                                 preferences.edit().putBoolean("node_was_running", false).apply()
@@ -520,6 +520,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // In front of the user, so Android allows starting the service. No-op while it runs or after a stop by hand.
+        NodeAutoStart.startIfWanted(this, "app_opened")
         val selected = selectedUriState.value
         storageGrantValidState.value = selected?.let(::isUriPermissionValid) == true
         filesViewModel.controller.refresh()

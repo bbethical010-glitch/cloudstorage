@@ -204,7 +204,8 @@ fun Route.nodeShareRoutes(
             if (target.isDirectory) return@action call.respond(HttpStatusCode.BadRequest, mapOf("error" to "SHARE_DOWNLOAD_REQUIRES_FILE"))
             val input = storage.input(access.path) ?: return@action call.respond(HttpStatusCode.ServiceUnavailable)
             call.response.header(HttpHeaders.ContentDisposition, ContentDispositionHeader.value(target.name))
-            call.respondTrackedDownload(ContentType.Application.OctetStream) {
+            // With the size declared, every browser notices a file that stops short. Some providers report 0 for "unknown".
+            call.respondTrackedDownload(ContentType.Application.OctetStream, contentLength = target.size.takeIf { it > 0 }) {
                 input.use { source ->
                     AuthorizedStorageIo.copy(source, this, access.path.relative, { path ->
                         shares.authorize(access.share.token, PublicShareAccess.Operation.DOWNLOAD, path, call.grant()) is PublicShareAccess.Result.Allowed

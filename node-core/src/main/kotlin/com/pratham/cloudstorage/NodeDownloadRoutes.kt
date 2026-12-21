@@ -162,8 +162,7 @@ fun Route.nodeDownloadRoutes(host: NodeHost) = with(host) {
                 call.requireCurrentStorage(fullPath)
 
                 if (targetFile.isDirectory) {
-                    zipOut.putNextEntry(ZipEntry("${targetFile.name}/"))
-                    zipOut.closeEntry()
+                    // Writes the folder's own entry too; adding it here as well made the zip fail as a duplicate.
                     call.writeScopedZip(zipOut, targetFile, CanonicalStoragePath.parse(path).child(name).relative, targetFile.name ?: "folder")
                 } else {
                     zipOut.putNextEntry(ZipEntry(targetFile.name))

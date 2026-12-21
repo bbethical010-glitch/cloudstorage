@@ -8,6 +8,8 @@ export const UI_REPAIR_SESSION = 'ui-repair-authorized-owner-session';
 export const UI_REPAIR_CONSOLE = `/#/console/${UI_REPAIR_NODE_ID}`;
 export const UI_REPAIR_FILE = 'host-authoritative-note.txt';
 export const UI_REPAIR_FOLDER = 'host-authoritative-folder';
+/** A real zip holding note.txt. */
+export const UI_REPAIR_ZIP = Buffer.from('UEsDBBQAAAAAAAAAIQBTLc0XCwAAAAsAAAAIAAAAbm90ZS50eHRzYWZlIGZvbGRlclBLAQIUAxQAAAAAAAAAIQBTLc0XCwAAAAsAAAAIAAAAAAAAAAAAAACAAQAAAABub3RlLnR4dFBLBQYAAAAAAQABADYAAAAxAAAAAAA=', 'base64');
 export const UI_REPAIR_PERMISSIONS = [
   'BROWSE', 'DOWNLOAD', 'UPLOAD', 'CREATE_FOLDER', 'RENAME', 'DELETE', 'CREATE_SHARE_LINK',
 ];
@@ -248,7 +250,12 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
     if (url.pathname === '/api/share' || url.pathname === '/api/shares') {
       return json(route, host.state.shareStatus, { error: 'SHARE_CREATION_DENIED' });
     }
-    if (url.pathname === '/api/media/token' || url.pathname === '/api/file-content' || url.pathname === '/api/download-zip') {
+    // Like the phone: a folder arrives as a zip with no declared size. Any other zip address is a 404 there.
+    if (url.pathname === '/api/download-folder' && host.state.downloadMode !== 'deny') {
+      return route.fulfill({ status: 200, contentType: 'application/zip',
+        body: host.state.downloadMode === 'truncated' ? UI_REPAIR_ZIP.subarray(0, 60) : UI_REPAIR_ZIP });
+    }
+    if (url.pathname === '/api/media/token' || url.pathname === '/api/file-content' || url.pathname === '/api/download-folder') {
       if (host.state.downloadMode !== 'deny') return route.fulfill({ status: 200, contentType: 'application/octet-stream',
         body: Buffer.from('safe'), headers: { 'Content-Length': host.state.downloadMode === 'truncated' ? '9' : '4' } });
       // Even an attachment-shaped denial must not be handed to the browser as a file.

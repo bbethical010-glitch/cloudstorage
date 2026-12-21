@@ -4,11 +4,16 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
-import io.ktor.server.response.respondOutputStream
+import io.ktor.server.response.respondBytesWriter
+import io.ktor.util.AttributeKey
+import io.ktor.utils.io.close
+import io.ktor.utils.io.jvm.javaio.toOutputStream
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -29,7 +34,7 @@ suspend fun ApplicationCall.respondTrackedDownload(
     )
     val filename = ContentDispositionHeader.fileName(response.headers[HttpHeaders.ContentDisposition])
         ?: request.queryParameters["file"] ?: "Download stream"
-    respondOutputStream(contentType, status, contentLength) {
+    respondStreamOrFail(contentType, status, contentLength) {
         val id = "http:${UUID.randomUUID()}"
         val job = currentCoroutineContext()[Job]
         TransferManager.startTransfer(id, filename, expected, true, TransferSource.HOST_API,
@@ -64,5 +69,28 @@ suspend fun ApplicationCall.respondTrackedDownload(
             TransferManager.completeTransfer(id, false)
             throw failure
         }
+    }
+}
+
+/**
+ * Closes the connection a call came in on. Each device's server sets it for every call: once a download has begun,
+ * that is the only way left to say it failed. Without it a failed download still ends as if it were complete.
+ */
+val DropConnection = AttributeKey<() -> Unit>("EnablitDropConnection")
+
+/**
+ * Ktor's respondOutputStream ends the body normally even when its block throws, so a download that failed halfway
+ * (a drive pulled out, a bad read) looked finished to the browser. Here a failure drops the connection instead.
+ */
+private suspend fun ApplicationCall.respondStreamOrFail(
+    contentType: ContentType?, status: HttpStatusCode?, contentLength: Long?, body: suspend OutputStream.() -> Unit
+) = respondBytesWriter(contentType, status, contentLength) {
+    val channel = this
+    try {
+        withContext(Dispatchers.IO) { channel.toOutputStream().run { body(); flush() } } // Blocking writes
+    } catch (failure: Throwable) {
+        val drop = attributes.getOrNull(DropConnection)
+        if (drop != null) drop() else channel.close()
+        throw failure
     }
 }

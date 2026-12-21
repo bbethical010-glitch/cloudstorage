@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   installUiRepairHost, seedConsoleSession, UI_REPAIR_CONSOLE, UI_REPAIR_FILE,
-  UI_REPAIR_FOLDER, UI_REPAIR_NODE_ID, UI_REPAIR_SESSION, type ApiCall, type UiRepairHost,
+  UI_REPAIR_FOLDER, UI_REPAIR_ZIP, UI_REPAIR_NODE_ID, UI_REPAIR_SESSION, type ApiCall, type UiRepairHost,
 } from './ui-repair-contract';
 
 const demoNames = /^(Documents|Camera Photos|Audio Recordings|Vacation_Video_4K\.mp4|Project_Proposal_2026\.pdf|Camera_Roll_Sunset\.raw|Family_Archive_Backup\.zip|Enablit_Device_Audit\.pdf|PXL_20250218_142011\.jpg|Voice_Memo_034_Brief\.mp3|Node_Config_Backup\.tar\.gz)$/;
@@ -451,6 +451,36 @@ test.describe('UI repair — production console entry and authoritative API outc
     expect(Buffer.concat(chunks)).toEqual(Buffer.from('safe'));
     await openTransfers(page);
     await expect(page.getByRole('heading', { name: /Finished\s*\(1\)/i })).toBeVisible();
+  });
+
+  async function openFolderDownload(page: Page) {
+    await page.getByRole('button', { name: `Folder actions for ${UI_REPAIR_FOLDER}` }).click();
+    await inspector(page).getByRole('button', { name: 'Download (.zip)' }).click();
+  }
+
+  test('a folder downloads as the zip the phone serves', async ({ page }) => {
+    const host = await installUiRepairHost(page);
+    host.state.downloadMode = 'success';
+    await openConsole(page, host);
+    const promised = page.waitForEvent('download');
+    await openFolderDownload(page);
+    const download = await promised;
+    expect(download.suggestedFilename()).toBe(`${UI_REPAIR_FOLDER}.zip`);
+    const chunks: Buffer[] = [];
+    for await (const chunk of (await download.createReadStream())!) chunks.push(Buffer.from(chunk));
+    expect(Buffer.concat(chunks)).toEqual(UI_REPAIR_ZIP);
+    expect(host.requests('/api/download-folder').length).toBe(1);
+  });
+
+  test('a folder zip that stops short is not saved', async ({ page }) => {
+    const host = await installUiRepairHost(page);
+    host.state.downloadMode = 'truncated';
+    await openConsole(page, host);
+    const downloads: string[] = [];
+    page.on('download', download => downloads.push(download.suggestedFilename()));
+    await openFolderDownload(page);
+    await expect(errorAlert(page)).toBeVisible();
+    expect(downloads).toEqual([]);
   });
 
   test('truncated successful HTTP response is not offered as a completed download', async ({ page }) => {

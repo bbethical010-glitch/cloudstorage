@@ -138,6 +138,7 @@ class RelayTunnelClient(
     }
     private val outgoingMutex = Mutex()
     private val streamSessions = ConcurrentHashMap<UUID, StreamingUploadProxySession>()
+    private val downloads = RelayDownloads()
 
     // External sender set when WebSocket connection is active; allows ServerService to push heartbeat stats
     private var externalSender: (suspend (String) -> Unit)? = null
@@ -259,8 +260,8 @@ class RelayTunnelClient(
                                             }
                                             "streaming-request" -> {
                                                 // Download streaming - forward request and stream response back
-                                                scope.launch {
-                                                    forwardStreamingToLocalNode(envelope) { responseFrame ->
+                                                downloads.launch(scope, envelope.requestId, envelope.flowWindowBytes) { credit ->
+                                                    forwardStreamingToLocalNode(envelope, credit) { responseFrame ->
                                                         when (responseFrame) {
                                                             is Frame.Text -> sendTextSafely(responseFrame.readText())
                                                             is Frame.Binary -> {
@@ -286,6 +287,11 @@ class RelayTunnelClient(
                                             "stream-request-abort" -> {
                                                 val requestId = runCatching { UUID.fromString(envelope.requestId) }.getOrNull() ?: continue
                                                 streamSessions.remove(requestId)?.cancel()
+                                                downloads.cancel(requestId)
+                                            }
+                                            "stream-response-credit" -> {
+                                                val requestId = runCatching { UUID.fromString(envelope.requestId) }.getOrNull() ?: continue
+                                                downloads.credit(requestId, envelope.creditBytes ?: 0L)
                                             }
                                             "connected" -> {
                                                 if (!challengeReceived) {
@@ -371,6 +377,7 @@ class RelayTunnelClient(
                             keepaliveJob?.cancel()
                             streamSessions.values.forEach { it.cancel() }
                             streamSessions.clear()
+                            downloads.cancelAll()
                             manager?.destroy()
                             peers = null
                         }
@@ -507,7 +514,7 @@ class RelayTunnelClient(
         }
     }
 
-    private suspend fun forwardStreamingToLocalNode(request: RelayEnvelope, onFrame: suspend (Frame) -> Unit) {
+    private suspend fun forwardStreamingToLocalNode(request: RelayEnvelope, credit: DownloadCredit?, onFrame: suspend (Frame) -> Unit) {
         val targetPath = request.path?.takeIf { it.isNotBlank() } ?: "/"
         try {
             val targetUrl = LocalForwardingPolicy.url(targetPath, request.query.orEmpty())
@@ -525,7 +532,9 @@ class RelayTunnelClient(
                     "type" to "stream-response-start",
                     "requestId" to request.requestId,
                     "status" to response.status.value,
-                    "headers" to responseHeaders
+                    "headers" to responseHeaders,
+                    // Only promised to a relay that offered a window; older ones never send credit.
+                    "flowControl" to (credit != null)
                 ))
                 onFrame(Frame.Text(startMsg))
 
@@ -536,6 +545,7 @@ class RelayTunnelClient(
                 while (!channel.isClosedForRead) {
                     val bytesRead = channel.readAvailable(buffer, 0, buffer.size)
                     if (bytesRead > 0) {
+                        credit?.take(bytesRead)
                         if (requestId != null) {
                             // Binary Protocol: [16 bytes UUID][1 byte TYPE][4 byte Seq][binary data]
                             val packet = ByteArray(16 + 1 + 4 + bytesRead)
@@ -555,6 +565,8 @@ class RelayTunnelClient(
                     }
                 }
                 
+                // A broken read also leaves the loop above; only a body that really ended may be reported as complete.
+                channel.closedCause?.let { throw it }
                 val endMsg = relayGson.toJson(mapOf(
                     "type" to "stream-response-end",
                     "requestId" to request.requestId
@@ -700,7 +712,10 @@ data class RelayEnvelope(
     val contentLength: Long? = null,
     val size: Long? = null, // Alias for contentLength
     val status: Int? = null,
-    val error: String? = null
+    val error: String? = null,
+    /** In "streaming-request": how many bytes may be sent ahead of "stream-response-credit" ([creditBytes]). */
+    val flowWindowBytes: Long? = null,
+    val creditBytes: Long? = null
 )
 
 private fun String.toEnvelopeOrNull(): RelayEnvelope? {

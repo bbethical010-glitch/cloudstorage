@@ -15,6 +15,7 @@ import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.util.flattenEntries
 import io.ktor.server.routing.*
 import io.ktor.server.request.*
+import io.ktor.server.netty.NettyApplicationCall
 import io.ktor.server.response.*
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.http.*
@@ -40,6 +41,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.channels.ChannelResult
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedSendChannelException
@@ -57,10 +61,26 @@ private val gson = Gson()
 private const val AGENT_NODE_ID_PATTERN = "[A-F0-9]{64}"
 private val NODE_ID_REGEX = Regex(AGENT_NODE_ID_PATTERN)
 private const val AGENT_CHALLENGE_TTL_MILLIS = 30_000L
-private const val STREAM_CHANNEL_CAPACITY = 8
+/** Frames queued for a phone that does not pace its downloads (app versions before flow control). */
+private const val STREAM_UNPACED_FRAMES = 8
 private const val STREAM_MAX_PAYLOAD_BYTES = 256 * 1024
-private const val STREAM_MAX_BYTES = 50L * 1024 * 1024
+/** One upload request. Downloads have no total limit: they pass through and are never collected here. */
+private const val STREAM_MAX_UPLOAD_BYTES = 50L * 1024 * 1024
+/** How much of one download may be on its way from the phone without the browser having taken it. */
+private const val STREAM_WINDOW_BYTES = 1024L * 1024
+private const val STREAM_MIN_WINDOW_BYTES = 64L * 1024
+/**
+ * Shared by the downloads running from one phone at once. The phone's WebSocket library closes the whole connection
+ * when 16 MiB wait to be sent, so many small windows must not add up to that.
+ */
+private const val STREAM_WINDOW_BUDGET_BYTES = 2L * 1024 * 1024
+/** With the budget above, windows plus one 64 KiB overshoot each stay near 11 MiB at most. */
+private const val STREAM_MAX_DOWNLOADS_PER_PHONE = 32
+/** Keeps a phone from filling the relay's memory with tiny frames that stay within the window. */
+private const val STREAM_WINDOW_FRAMES = 8 * 1024
 private const val STREAM_BACKPRESSURE_TIMEOUT_MILLIS = 10_000L
+/** A browser that takes nothing for this long has gone away. Proxies in front of the relay pause for well over 10 s. */
+private const val RESPONSE_STALL_TIMEOUT_SECONDS = 120
 private const val STREAM_IDLE_TIMEOUT_MILLIS = 30_000L
 
 private class StreamProtocolException(message: String) : Exception(message)
@@ -69,9 +89,14 @@ fun main() {
     val port = System.getenv("PORT")?.toIntOrNull() ?: 8787
     println("RELAY_BOOT: Enablit Relay starting on 0.0.0.0:$port")
     
-    embeddedServer(Netty, host = "0.0.0.0", port = port) {
-        relayModule()
-    }.start(wait = true)
+    relayServer("0.0.0.0", port).start(wait = true)
+}
+
+internal fun relayServer(host: String, port: Int) = embeddedServer(Netty, host = host, port = port, configure = {
+    // Netty's default of 10 s cut off every download whose reader paused for longer than that.
+    responseWriteTimeoutSeconds = RESPONSE_STALL_TIMEOUT_SECONDS
+}) {
+    relayModule()
 }
 
 fun Application.relayModule() {
@@ -686,24 +711,45 @@ private class SignalingRegistry(
     private val pendingResponses = ConcurrentHashMap<String, PendingResponse>()
     private val activeStreams = ConcurrentHashMap<String, ActiveStream>()
 
-    fun registerStreamChannel(requestId: String, agent: AgentConnection): Channel<Frame> {
+    fun registerStream(requestId: String, agent: AgentConnection): ActiveStream {
         if (!activeStreams.containsKey(requestId) && activeStreams.size >= config.maxActiveStreams) {
             metrics.capacityReject()
             throw RelayCapacityExceeded("active_streams")
         }
-        val channel = Channel<Frame>(STREAM_CHANNEL_CAPACITY)
-        activeStreams.put(requestId, ActiveStream(agent, channel))?.channel?.close(
-            StreamProtocolException("STREAM_REQUEST_REPLACED")
-        )
-        return channel
+        val fromThisPhone = activeStreams.values.count { it.agent.session === agent.session } + 1
+        if (fromThisPhone > STREAM_MAX_DOWNLOADS_PER_PHONE) {
+            metrics.capacityReject()
+            throw RelayCapacityExceeded("downloads_per_phone")
+        }
+        val window = (STREAM_WINDOW_BUDGET_BYTES / fromThisPhone).coerceIn(STREAM_MIN_WINDOW_BYTES, STREAM_WINDOW_BYTES)
+        val stream = ActiveStream(requestId, agent, window)
+        activeStreams.put(requestId, stream)?.close(StreamProtocolException("STREAM_REQUEST_REPLACED"))
+        return stream
     }
 
-    fun unregisterStreamChannel(requestId: String) {
-        activeStreams.remove(requestId)?.channel?.close()
+    fun unregisterStream(requestId: String) {
+        activeStreams.remove(requestId)?.close()
     }
 
-    fun getStreamChannel(requestId: String, agent: AgentConnection): Channel<Frame>? =
-        activeStreams[requestId]?.takeIf { it.agent.session === agent.session }?.channel
+    /** The browser is gone or the stream failed: without this the phone would send the rest of the file to nobody. */
+    suspend fun abortStream(stream: ActiveStream) {
+        if (!activeStreams.remove(stream.requestId, stream)) return
+        stream.close()
+        tellAgentToStop(stream.agent, stream.requestId)
+    }
+
+    private suspend fun tellAgentToStop(agent: AgentConnection, requestId: String) {
+        withContext(NonCancellable) {
+            runCatching {
+                withTimeout(STREAM_BACKPRESSURE_TIMEOUT_MILLIS) {
+                    agent.sendEnvelope(RelayEnvelope(type = "stream-request-abort", requestId = requestId))
+                }
+            }
+        }
+    }
+
+    fun getStream(requestId: String, agent: AgentConnection): ActiveStream? =
+        activeStreams[requestId]?.takeIf { it.agent.session === agent.session }
 
     suspend fun forwardToStreamChannel(agent: AgentConnection?, requestId: String, frame: Frame): Boolean {
         val stream = activeStreams[requestId]
@@ -719,27 +765,23 @@ private class SignalingRegistry(
                     when (envelope?.type) {
                         "stream-response-error" -> throw StreamProtocolException(envelope.error ?: "STREAM_RESPONSE_ERROR")
                         "stream-response-end" -> stream.validateComplete()?.let { throw StreamProtocolException(it) }
+                        else -> return true // Nothing else belongs to a download; queueing it would only take memory.
                     }
                 }
                 else -> Unit
             }
 
-            withTimeout(STREAM_BACKPRESSURE_TIMEOUT_MILLIS) {
-                stream.channel.send(frame)
-            }
+            stream.enqueue(frame)
 
             if (frame is Frame.Text && frame.readText().toEnvelopeOrNull()?.type == "stream-response-end") {
-                stream.channel.close()
+                stream.close()
             }
             return true
         } catch (error: Throwable) {
             if (activeStreams.remove(requestId, stream)) {
-                stream.channel.close(error)
-                runCatching {
-                    withTimeout(STREAM_BACKPRESSURE_TIMEOUT_MILLIS) {
-                        agent?.sendEnvelope(RelayEnvelope(type = "stream-request-abort", requestId = requestId))
-                    }
-                }
+                // Never pass a CancellationException on: the response would end quietly instead of failing.
+                stream.close(error as? StreamProtocolException ?: StreamProtocolException("STREAM_INTERRUPTED"))
+                tellAgentToStop(stream.agent, requestId)
             }
             return false
         }
@@ -771,7 +813,7 @@ private class SignalingRegistry(
         }
         for ((requestId, stream) in activeStreams.entries) {
             if (stream.agent.session === agent.session && activeStreams.remove(requestId, stream)) {
-                stream.channel.close(StreamProtocolException("NODE_DISCONNECTED"))
+                stream.close(StreamProtocolException("NODE_DISCONNECTED"))
             }
         }
         // Fix 4: Push "agent offline" to all browsers if the agent was actually removed
@@ -888,17 +930,17 @@ private class SignalingRegistry(
     ): RelayEnvelope? {
         val requestId = request.requestId ?: return null
         val deferred = CompletableDeferred<RelayEnvelope>()
-        registerStreamChannel(requestId, agent)
+        val stream = registerStream(requestId, agent)
         try {
             addPending(requestId, PendingResponse(agent, deferred))
         } catch (error: Throwable) {
-            unregisterStreamChannel(requestId)
+            unregisterStream(requestId)
             throw error
         }
 
         val startResponse = try {
             // Send the request envelope (headers only, no body for downloads)
-            agent.sendEnvelope(request.copy(type = "streaming-request"))
+            agent.sendEnvelope(request.copy(type = "streaming-request", flowWindowBytes = stream.windowBytes))
 
             // Wait for the stream to start (first response with isStreaming=true)
             val startResponse = withTimeoutOrNull(45_000) { deferred.await() }
@@ -909,7 +951,7 @@ private class SignalingRegistry(
         }
 
         if (startResponse?.isStreaming != true) {
-            unregisterStreamChannel(requestId)
+            unregisterStream(requestId)
         }
         return startResponse
     }
@@ -921,7 +963,7 @@ private class SignalingRegistry(
         if (response.isStreaming == true) {
             activeStreams[requestId]
                 ?.takeIf { it.agent.session === agent?.session }
-                ?.setExpectedLength(response.headers.orEmpty()[HttpHeaders.ContentLength]?.toLongOrNull())
+                ?.begin(response.headers.orEmpty()[HttpHeaders.ContentLength]?.toLongOrNull(), paced = response.flowControl == true)
         }
         if (pendingResponses.remove(requestId, pending)) {
             pending.deferred.complete(response)
@@ -944,17 +986,57 @@ private data class PendingResponse(
     val deferred: CompletableDeferred<RelayEnvelope>
 )
 
+/**
+ * One download on its way through. A phone that paces itself ([begin] with paced) never has more than
+ * [windowBytes] in flight, so queueing its frames cannot block the agent's connection, which also carries
+ * every other request to that phone. An older app version sends as fast as it can; it is held back by blocking that
+ * connection, and only for a short while.
+ */
 private class ActiveStream(
+    val requestId: String,
     val agent: AgentConnection,
-    val channel: Channel<Frame>
+    val windowBytes: Long
 ) {
+    private val channel = Channel<Frame>(Channel.UNLIMITED)
+    private val unpacedSlots = Semaphore(STREAM_UNPACED_FRAMES)
+    private var paced = false
+    private var unconsumedBytes = 0L
+    private var unconsumedFrames = 0
+    private var uncreditedBytes = 0L
     private var nextSequence = 0L
     private var totalBytes = 0L
     private var expectedBytes = -1L
 
     @Synchronized
-    fun setExpectedLength(length: Long?) {
-        expectedBytes = length?.takeIf { it >= 0 } ?: -1L
+    fun begin(expectedLength: Long?, paced: Boolean) {
+        expectedBytes = expectedLength?.takeIf { it >= 0 } ?: -1L
+        this.paced = paced
+    }
+
+    fun close(cause: Throwable? = null) { channel.close(cause) }
+
+    suspend fun receive(): ChannelResult<Frame> = channel.receiveCatching()
+
+    suspend fun enqueue(frame: Frame) {
+        if (!synchronized(this) { paced }) {
+            withTimeoutOrNull(STREAM_BACKPRESSURE_TIMEOUT_MILLIS) { unpacedSlots.acquire(); true }
+                ?: throw StreamProtocolException("STREAM_READER_TOO_SLOW")
+        }
+        if (channel.trySend(frame).isFailure) throw StreamProtocolException("STREAM_CLOSED")
+    }
+
+    /** Called once the browser side has taken [bytes]; tells a pacing phone it may send as much again. */
+    suspend fun consumed(bytes: Int) {
+        var credit = 0L
+        val isPaced = synchronized(this) {
+            unconsumedBytes -= bytes
+            unconsumedFrames--
+            uncreditedBytes += bytes
+            if (paced && uncreditedBytes >= windowBytes / 4) { credit = uncreditedBytes; uncreditedBytes = 0 }
+            paced
+        }
+        if (!isPaced) unpacedSlots.release()
+        if (credit > 0) agent.sendEnvelope(RelayEnvelope(type = "stream-response-credit", requestId = requestId, creditBytes = credit))
     }
 
     @Synchronized
@@ -968,7 +1050,9 @@ private class ActiveStream(
         if (data.size - 21 > STREAM_MAX_PAYLOAD_BYTES) return "STREAM_FRAME_TOO_LARGE"
         if (sequence != nextSequence) return "STREAM_SEQUENCE_MISMATCH"
         totalBytes += data.size - 21
-        if (totalBytes > STREAM_MAX_BYTES) return "STREAM_BODY_TOO_LARGE"
+        unconsumedBytes += data.size - 21
+        unconsumedFrames++
+        if (paced && (unconsumedBytes > windowBytes + STREAM_MAX_PAYLOAD_BYTES || unconsumedFrames > STREAM_WINDOW_FRAMES)) return "STREAM_WINDOW_EXCEEDED"
         if (expectedBytes >= 0 && totalBytes > expectedBytes) return "STREAM_LENGTH_EXCEEDED"
         nextSequence++
         return null
@@ -1087,7 +1171,12 @@ private data class RelayEnvelope(
     val contentLength: Long? = null,
     val status: Int? = null,
     val error: String? = null,
-    val isStreaming: Boolean? = null  // Flag for streaming responses
+    val isStreaming: Boolean? = null,  // Flag for streaming responses
+    /** Offered to the phone with a download: how many bytes it may send ahead of "stream-response-credit". */
+    val flowWindowBytes: Long? = null,
+    /** The phone's answer in "stream-response-start": it will keep to the offered window. */
+    val flowControl: Boolean? = null,
+    val creditBytes: Long? = null
 )
 private class OfflineRelayBodyLimit : Exception()
 
@@ -1195,7 +1284,7 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
     val isStreamingUpload = isOfflineFile || request.path().matches(
         Regex(".*/(upload_chunk|upload/archive|upload/archive/chunk|uploads/v1/[a-f0-9]{64}/chunk).*", RegexOption.IGNORE_CASE)
     )
-    val streamMax = if (isOfflineFile) offlineMax else STREAM_MAX_BYTES
+    val streamMax = if (isOfflineFile) offlineMax else STREAM_MAX_UPLOAD_BYTES
     if (isStreamingUpload && (request.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: 0) > streamMax) {
         respondJson(mapOf("error" to if (isOfflineFile) "OFFLINE_BODY_TOO_LARGE" else "STREAM_BODY_TOO_LARGE"), HttpStatusCode.PayloadTooLarge); return
     }
@@ -1329,22 +1418,24 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondStreamingR
 
     // The channel is registered before the request is sent. The Android node may
     // emit the first binary frame immediately after its stream-start response.
-    val streamChannel = registry.getStreamChannel(requestId, agent)
-    if (streamChannel == null) {
+    val stream = registry.getStream(requestId, agent)
+    if (stream == null) {
         respondJson(mapOf("error" to "STREAM_REGISTRATION_LOST"), HttpStatusCode.BadGateway)
         return
     }
 
+    var finished = false
     try {
-        // Use respondOutputStream for true streaming - doesn't buffer
-        respondOutputStream(contentType = contentType, status = status) {
+        // Not respondOutputStream: when its block throws it still closes the body normally, so a download that
+        // failed halfway looked finished. See dropConnection below.
+        respondBytesWriter(contentType = contentType, status = status) {
             var totalBytes = 0L
 
             // Listen for binary and text frames sent to this stream's bounded channel.
             while (true) {
-                val result = withTimeout(STREAM_IDLE_TIMEOUT_MILLIS) {
-                    streamChannel.receiveCatching()
-                }
+                // Not withTimeout: its CancellationException would end the response quietly, as if it were complete.
+                val result = withTimeoutOrNull(STREAM_IDLE_TIMEOUT_MILLIS) { stream.receive() }
+                    ?: throw StreamProtocolException("STREAM_IDLE")
                 if (result.isClosed) {
                     result.exceptionOrNull()?.let { throw it }
                     break
@@ -1356,12 +1447,15 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondStreamingR
                     if (data.size < 21 || payloadSize <= 0) {
                         throw StreamProtocolException("STREAM_FRAME_MALFORMED")
                     }
-                    write(data, 21, payloadSize)
+                    writeFully(data, 21, payloadSize)
+                    flush()
                     totalBytes += payloadSize
+                    stream.consumed(payloadSize)
                 } else if (frame is Frame.Text) {
                     val text = frame.readText()
                     val envelope = text.toEnvelopeOrNull()
                     if (envelope?.type == "stream-response-end") {
+                        finished = true
                         break
                     }
                 }
@@ -1370,8 +1464,19 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondStreamingR
             metrics.addStreamedBytes(totalBytes)
         }
     } finally {
-        registry.unregisterStreamChannel(requestId)
+        if (finished) {
+            registry.unregisterStream(requestId)
+        } else {
+            dropConnection()
+            registry.abortStream(stream)
+        }
     }
+}
+
+/** The status line is long gone, so closing the connection is the only way left to say "this download failed". Ktor would leave it hanging. */
+private fun io.ktor.server.application.ApplicationCall.dropConnection() {
+    val engineCall = (this as? RoutingApplicationCall)?.engineCall ?: this
+    (engineCall as? NettyApplicationCall)?.context?.close()
 }
 
 private suspend fun DefaultWebSocketSession.sendEnvelope(envelope: RelayEnvelope) {

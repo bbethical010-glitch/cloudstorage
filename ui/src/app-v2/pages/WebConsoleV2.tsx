@@ -35,7 +35,7 @@ import { useWebRTCStore } from '../../app/stores/useWebRTCStore';
 import { browserTransportController, type BrowserTransportMode } from '../../app/lib/p2p/TransportController';
 import { useConsoleSession } from '../lib/useConsoleSession';
 import { createShare, listShares, revokeShare, type CreateShareParams, type ShareRecord } from '../lib/shareApi';
-import { listConsoleFiles, readConsoleDownload } from '../lib/consoleFiles';
+import { assertWholeZip, listConsoleFiles, readConsoleDownload } from '../lib/consoleFiles';
 import { uploadManager } from '../../app/lib/upload/UploadManager';
 import { UploadAmbiguousError, UploadCancelledError } from '../../app/lib/upload/UploadManager';
 import { canonicalPath } from '../../app/lib/offline/OfflineContext';
@@ -801,7 +801,7 @@ export const WebConsoleV2: React.FC = () => {
       const isVault = canonicalPath(item.path).split('/').includes('SecureVault');
       const key = isVault ? await getVaultKey() : null;
       if (isVault && (!key || item.isDirectory)) throw new Error('Encrypted vault download unavailable: unlock the vault and select an individual file.');
-      const endpoint = item.isDirectory ? '/api/download-zip' : '/api/file-content';
+      const endpoint = item.isDirectory ? '/api/download-folder' : '/api/file-content';
       const sessionHash = await tokenDigest(session.token);
       const response = await request(`${endpoint}?path=${encodeURIComponent(item.path)}`, { signal: controller.signal });
       if (!response.ok) throw new Error(`Download failed (HTTP ${response.status}). No file was saved.`);
@@ -820,6 +820,7 @@ export const WebConsoleV2: React.FC = () => {
         onVerifying: () => transferStore.update(transferId, { status: 'verifying' }),
         onVerified: (actualHash, bytes) => transferStore.update(transferId, { actualHash, bytesTransferred: bytes, totalBytes: bytes }),
       });
+      if (item.isDirectory) await assertWholeZip(received);
       const blob = key ? await decryptVaultFile(key, received) : received;
       controller.signal.throwIfAborted();
       const url = URL.createObjectURL(blob);

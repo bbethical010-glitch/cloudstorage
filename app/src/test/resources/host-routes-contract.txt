@@ -1342,7 +1342,12 @@ Content-Length: 0
 200
 Content-Type: application/zip
 zip notes.txt = hello notes
-zip Photos/ =
+zip Photos/ = 
+zip Photos/Summer 2024/ = 
+zip Photos/Summer 2024/deep/ = 
+zip Photos/Summer 2024/deep/one.txt = 1
+zip Photos/Summer 2024/ünïcode näme.txt = unicode
+zip Photos/beach.jpg = sun and sea
 
 ### vic: GET /api/download_bulk
 400
@@ -3497,6 +3502,7 @@ Cache-Control: no-store
 ### signed out: GET /api/share/<share>/download?path=Docs%2Fsent%20%C3%BC.txt [X-Share-Access: <grant>]
 200
 Content-Type: application/octet-stream
+Content-Length: 6
 Content-Disposition: attachment; filename="sent _.txt"; filename*=UTF-8''sent%20%C3%BC.txt
 Cache-Control: no-store
 abcdef
