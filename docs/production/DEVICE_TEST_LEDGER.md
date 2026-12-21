@@ -1132,3 +1132,49 @@ No phone was connected. Before merging, on the owner's phone with the current ap
 - **Status:** R1 fixed in code for slow uploads (tested at 30–100 KB/s, 1 to 32 downloads, in simulation and with the phone's real
   tunnel code). Not deployed. DEFERRED_TESTS after a Render deploy (needs the owner's approval): two or more downloads at once on
   the phone over a weak signal, and a 100 MiB download on 5G to confirm speed.
+
+### 2026-12-21 (late night) — Relay fix (b) live: downloads on the vivo I2221 over 5G
+
+- **Setup:** vivo I2221, Android 16, app v1.18, APK SHA-256 `61764a53…` (unchanged; the fix is relay-only). Live relay deployed by
+  Render from merge commit `b868a208` (PR #35), live at 17:51 UTC; `/api/relay/status` ready, phone node connected. Wi-Fi off;
+  Jio True5G NR SA, band n78, signal level 4 of 4 (SS-RSRP −84 dBm, SINR 11 dB): a **strong** signal, not a weak one.
+  Test files copied on the phone into `AllFormatConverter/EnablitTest-run` (hashes match the Mac's copies); the owner's 13 entries
+  untouched. Downloads from the Mac through public share links on the live relay, each checked by SHA-256.
+- **Results:**
+
+  | Run | Downloads | Result | 12-21 evening, old relay |
+  |---|---|---|---|
+  | A | 1 × 100 MiB | whole, 83 s | whole, 76 s |
+  | B | 35 MiB pausing 15 s + 50 MiB | **both cut** at 14.0 and 15.7 MiB after 37 s, ended normally (see below) | whole twice: 69/85 s, 99/128 s |
+  | B2 | same | both whole: 50 MiB 35 s, 35 MiB 43 s | |
+  | B3 | same | both whole: 50 MiB 36 s, 35 MiB 40 s | |
+  | C | 35 MiB pausing 15 s + 50 + 100 MiB | all whole: 89, 117, 162 s | all whole: 123, 158, 261 s |
+  | D | 8 × 3 MiB at once | all whole, last at 27 s | not run |
+
+- **The cut in B:** the phone's event list shows `WEBSOCKET_SESSION_END frames=546` at 17:55:22 UTC, then
+  `RELAY_TRANSPORT_RESET class=SocketException` thrown from `SocketInputStream.socketRead0` inside Conscrypt's TLS read: the
+  connection was reset under the phone while it was reading. This is **not** the ping timeout of the earlier entries
+  (`SocketTimeoutException` in `writePingFrame`). The phone reconnected in 2 s. The same reset happened once before any test, at
+  17:52:40 UTC, on a tunnel that had carried 2 frames in 92 s (no download running). The relay did not restart (`relay_requests_total`
+  counted every test request since before A) and its own close paths send a WebSocket close frame, not a reset. No reset from
+  about 18:01 UTC to the end, covering B2 and B3.
+- **Classification:** network-level reset between phone and relay (Jio's 5G path or Render's front end; which one is not proven),
+  not the window fault fixed in PR #35. One reset in about 13 minutes of tests, plus one idle. Through Render the cut downloads
+  still end as if finished (known; Render strips `Content-Length`).
+- **Speed:** one 100 MiB download is about the same as before (83 s against 76 s, one run each on a live network). Two and three
+  at once were faster than on the old relay in every run that completed.
+- **Status:** fix (b) verified on the phone on a strong 5G signal. DEFERRED_TESTS: two or more downloads at once on a weak signal
+  (needs the phone moved to a poor-coverage spot; downloads can run from the Mac without USB, the event list read afterwards).
+  Open: the idle/early tunnel resets above; watch for them in later runs.
+- **Weak-signal run: not run** (owner chose to skip it this session); stays in DEFERRED_TESTS.
+- **Cleanup:** 18 test links revoked (0 left), `EnablitTest-run` deleted (`AllFormatConverter` back to its 13 entries), API session
+  signed out (401 after), USB port forward removed, Wi-Fi back on; node online on the relay.
+
+### 2026-12-22 — Console: resizable sidebar, batch progress, no reload flash, file preview (DEFERRED_TESTS)
+
+Built and tested against the browser fixtures only (relay-auth suite 334/334, 7 new in `console-layout-preview.spec.ts`).
+Needs a phone and the live relay:
+- [ ] Preview a photo, a PDF and a text file from the phone's drive through the relay; each shows, and a large one says it is too big.
+- [ ] Play a video (over 100 MB) from the drive in the details panel: it starts without downloading whole, and seeking works
+      (`/api/media/token` + `/api/file-content` with `Range`, through Render).
+- [ ] Send 5+ files at once: the dock shows one bar for the batch ("n of N done"), and the file list does not flash.

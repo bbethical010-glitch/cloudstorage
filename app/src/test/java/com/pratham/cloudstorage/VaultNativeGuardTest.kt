@@ -18,8 +18,7 @@ class VaultNativeGuardTest {
     @Test fun nativeCreateRenameAndOpenInsideTheVaultAreRefusedWithoutTouchingStorage() = runBlocking {
         val provider = TestNativeDocuments(); provider.add("SecureVault", true); provider.add("SecureVault/RVNDVgECsecret.vault1")
         val controller = NativeFilesController(this, { NativeFileRepository(provider) {} }, Dispatchers.Unconfined)
-        controller.refresh(); yield()
-        controller.navigate(controller.state.value.folder!!.entries.single { it.document.directory }); yield()
+        controller.refresh(CanonicalStoragePath.parse("SecureVault")); yield()
         assertEquals("SecureVault", controller.state.value.path.relative)
         val stored = controller.state.value.folder!!.entries.single()
 
@@ -34,5 +33,16 @@ class VaultNativeGuardTest {
 
         controller.refresh(); yield()
         assertEquals(listOf("RVNDVgECsecret.vault1"), controller.state.value.folder!!.entries.map { it.document.name })
+    }
+    @Test fun theVaultFolderIsNotListedWhileTheVaultIsTurnedOff() = runBlocking {
+        val provider = TestNativeDocuments(); provider.add("SecureVault", true); provider.add("SecureVault/RVNDVgECsecret.vault1")
+        provider.add("Docs", true); provider.add("Docs/SecureVault", true)
+        val controller = NativeFilesController(this, { NativeFileRepository(provider) {} }, Dispatchers.Unconfined)
+        controller.refresh(); yield()
+        assertEquals(listOf("Docs"), controller.state.value.folder!!.entries.map { it.document.name })
+        controller.navigate(controller.state.value.folder!!.entries.single()); yield()
+        assertEquals("only the top-level vault folder is hidden", listOf("SecureVault"), controller.state.value.folder!!.entries.map { it.document.name })
+        assertTrue("its files stay on the drive", "SecureVault/RVNDVgECsecret.vault1" in provider.rows)
+        assertEquals("nothing is written", emptyList<String>(), provider.writes)
     }
 }

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { SIDE_NAV_COLLAPSE_AT, SIDE_NAV_MAX_WIDTH, SIDE_NAV_MIN_WIDTH } from '../../lib/sideNavLayout';
 import { WeatherElement } from '../ui/Weather';
 import { weatherForConsole, type WeatherState } from '../../lib/weather';
 import { AppIcon, type IconName } from '../../components/ui/AppIcon';
@@ -23,6 +24,12 @@ interface SideNavV2Props {
   /** The console's weather (G2). Defaults to the state implied by the connection alone. */
   weather?: WeatherState;
   onDisconnect?: () => void;
+  /** Current width in px, for the resize handle (the layout itself reads the --gs-nav-w variable). */
+  width?: number;
+  onResize?: (width: number) => void;
+  onResetWidth?: () => void;
+  /** Hides the sidebar; the top bar then offers to show it again. */
+  onHide?: () => void;
 }
 
 export const SideNavV2: React.FC<SideNavV2Props> = ({
@@ -36,7 +43,45 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
   connectionStatus = 'unknown',
   weather,
   onDisconnect,
+  width,
+  onResize,
+  onResetWidth,
+  onHide,
 }) => {
+  const dragging = useRef(false);
+  const widthBeforeDrag = useRef<number | undefined>(undefined);
+  const onHandlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!onResize || event.button !== 0) return;
+    event.preventDefault();
+    dragging.current = true;
+    widthBeforeDrag.current = width;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    document.body.style.userSelect = 'none';
+  };
+  const onHandlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (dragging.current) onResize?.(event.clientX);
+  };
+  const onHandlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    document.body.style.userSelect = '';
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    // Dragged well past the narrowest width: hide it. It comes back at the width it had before this drag.
+    if (event.clientX < SIDE_NAV_COLLAPSE_AT && onHide) {
+      if (widthBeforeDrag.current !== undefined) onResize?.(widthBeforeDrag.current);
+      onHide();
+    }
+  };
+  const onHandleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!onResize || width === undefined) return;
+    const step = event.shiftKey ? 64 : 16;
+    if (event.key === 'ArrowLeft') onResize(width - step);
+    else if (event.key === 'ArrowRight') onResize(width + step);
+    else if (event.key === 'Home') onResize(SIDE_NAV_MIN_WIDTH);
+    else if (event.key === 'End') onResize(SIDE_NAV_MAX_WIDTH);
+    else return;
+    event.preventDefault();
+  };
   const weatherState = weather ?? weatherForConsole({ connection: connectionStatus, browserOnline: typeof navigator === 'undefined' || navigator.onLine, movingFiles: false });
   const { canUpload } = usePermissions();
 
@@ -66,17 +111,30 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
   ];
 
   return (
-    <aside className="relative md:fixed left-0 top-0 h-auto md:h-screen w-full md:w-72 bg-gs-surface border-b md:border-b-0 md:border-r border-gs-border z-50 flex flex-col justify-between">
+    <aside aria-label="Sidebar" className="relative md:fixed left-0 top-0 h-auto md:h-screen w-full md:w-[var(--gs-nav-w,18rem)] bg-gs-surface border-b md:border-b-0 md:border-r border-gs-border z-50 flex flex-col justify-between md:overflow-y-auto md:overflow-x-hidden">
       <div className="p-4 flex flex-col gap-5">
-        <button
-          type="button"
-          aria-label="Dashboard"
-          onClick={() => onSelectTab('dashboard')}
-          className="flex items-center gap-2.5 rounded-gs-button px-1 py-1.5 text-left hover:bg-gs-surface-2 transition-colors"
-        >
-          <WeatherElement state={weatherState} size={32} decorative still />
-          <span className="text-lg font-semibold text-gs-text">Enablit</span>
-        </button>
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            aria-label="Dashboard"
+            onClick={() => onSelectTab('dashboard')}
+            className="flex min-w-0 items-center gap-2.5 rounded-gs-button px-1 py-1.5 text-left hover:bg-gs-surface-2 transition-colors"
+          >
+            <WeatherElement state={weatherState} size={32} decorative still />
+            <span className="truncate text-lg font-semibold text-gs-text">Enablit</span>
+          </button>
+          {onHide && (
+            <button
+              type="button"
+              onClick={onHide}
+              aria-label="Hide sidebar"
+              title="Hide sidebar"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-gs-button text-gs-text-2 hover:bg-gs-surface-2 hover:text-gs-text transition-colors"
+            >
+              <AppIcon name="panel-left-close" size={18} />
+            </button>
+          )}
+        </div>
 
         {/* Upload is absent from the DOM for viewers. */}
         {canUpload && (
@@ -158,6 +216,29 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
           <AppIcon name="chevron-right" size={16} />
         </button>
       </div>
+
+      {onResize && width !== undefined && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize sidebar"
+          aria-valuemin={SIDE_NAV_MIN_WIDTH}
+          aria-valuemax={SIDE_NAV_MAX_WIDTH}
+          aria-valuenow={width}
+          tabIndex={0}
+          title="Drag to resize. Double-click to reset."
+          onPointerDown={onHandlePointerDown}
+          onPointerMove={onHandlePointerMove}
+          onPointerUp={onHandlePointerUp}
+          onPointerCancel={onHandlePointerUp}
+          onKeyDown={onHandleKeyDown}
+          onDoubleClick={onResetWidth}
+          className="group fixed top-0 z-[60] hidden h-screen w-3 -translate-x-1/2 cursor-col-resize touch-none md:block focus-visible:outline-none"
+          style={{ left: 'var(--gs-nav-w,18rem)' }}
+        >
+          <span className="mx-auto block h-full w-0.5 bg-transparent transition-colors group-hover:bg-gs-primary group-focus-visible:bg-gs-primary group-active:bg-gs-primary" />
+        </div>
+      )}
     </aside>
   );
 };

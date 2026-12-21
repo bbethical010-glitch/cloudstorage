@@ -97,6 +97,9 @@ class NativeFileRepository(
         val directory = resolve(path)
         val entries = children(directory).map { NativeFileEntry(path.child(it.name), it) }
             .filter { StorageAccessPolicy.canAccess("OWNER", "", it.path.relative) }
+            // SecureVault is turned off for now (2026-12-22): a SecureVault folder an older app made stays on the drive,
+            // untouched, but is not listed. Its guards (VaultPathPolicy) still apply if it is reached directly.
+            .filterNot { it.document.directory && it.path.relative == VaultPathPolicy.VAULT_FOLDER }
             .sortedWith(compareBy<NativeFileEntry> { !it.document.directory }.thenBy { it.document.name.lowercase() }.thenBy { it.document.name })
         checkAccess(false)
         return NativeFolder(path, directory, entries)

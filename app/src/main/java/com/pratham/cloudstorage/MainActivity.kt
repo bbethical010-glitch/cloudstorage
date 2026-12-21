@@ -139,16 +139,7 @@ class MainActivity : ComponentActivity() {
                         return@let
                     }
 
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        try {
-                            val root = DocumentFile.fromTreeUri(this@MainActivity, uri)
-                            if (root != null && root.findFile("SecureVault") == null) {
-                                root.createDirectory("SecureVault")
-                            }
-                        } catch (e: Exception) {
-                            android.util.Log.e("MainActivity", "Failed to create SecureVault directory", e)
-                        }
-                    }
+                    // SecureVault is turned off for now (2026-12-22): no SecureVault folder is made on the drive.
 
                     if (selectedUriState.value != uri) {
                         // Never leave a listener/tunnel serving a stale root behind the UI.
@@ -221,18 +212,6 @@ class MainActivity : ComponentActivity() {
         selectedUriState.value = uriStr?.let(Uri::parse)
         storageGrantValidState.value = selectedUriState.value?.let(::isUriPermissionValid) == true
 
-        selectedUriState.value?.let { uri ->
-            lifecycleScope.launch(Dispatchers.IO) {
-                try {
-                    val root = DocumentFile.fromTreeUri(this@MainActivity, uri)
-                    if (root != null && root.findFile("SecureVault") == null) {
-                        root.createDirectory("SecureVault")
-                    }
-                } catch (e: Exception) {
-                    android.util.Log.e("MainActivity", "Failed to create SecureVault", e)
-                }
-            }
-        }
 
         // Share codes are public addresses only. Ownership is proved by the
         // persistent Android Keystore identity used by RelayTunnelClient.

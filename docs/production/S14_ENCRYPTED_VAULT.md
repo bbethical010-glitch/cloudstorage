@@ -145,3 +145,19 @@ debug APK signature: v2 verified
 ```
 
 No device instrumentation executed: `adb devices -l` remains empty and S14-D01 is DEVICE-BLOCKED.
+
+## 2026-12-22 — Turned off for now (owner decision)
+
+The owner removed SecureVault from the product until it is built properly later. Nothing is deleted from anyone's drive,
+and the v1 crypto, format and host routes are unchanged, kept dormant for that work.
+
+- **Phone app:** no longer creates a `SecureVault` folder on the drive (`MainActivity`). A folder an older app made is not
+  listed at the top of the Files screen (`NativeFileRepository.list`); its files stay as they are, and `VaultPathPolicy`
+  still refuses plaintext writes and opening ciphertext if it is reached directly.
+- **Web console:** the Settings vault section (set up / unlock) is removed, and a top-level `SecureVault` folder is not
+  listed (`listConsoleFiles`). The console's vault guards (encrypted upload, decrypting download and preview, refused moves)
+  remain and fail closed if a vault path is reached some other way.
+- **Not changed:** `ui/src/app/lib/crypto.ts`, `vaultUpload.ts`, `VaultMetadataRoutes`, `/api/vault/metadata`, and the
+  `s14-vault-crypto` tests. Recent already left the vault out (`ScopedSearchIndex`).
+- **Status:** S14 stays DEFERRED_TESTS and out of the release. Turning it back on means restoring the folder, the Settings
+  section (with a way to reach Settings from the console's sidebar, which it never had), then the open S14 gates above.
