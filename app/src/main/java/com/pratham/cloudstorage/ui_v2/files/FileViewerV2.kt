@@ -1,0 +1,364 @@
+package com.pratham.cloudstorage.ui_v2.files
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import android.widget.VideoView
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.pratham.cloudstorage.FileThumbnails
+import com.pratham.cloudstorage.NativeDocument
+import com.pratham.cloudstorage.NativeFileEntry
+import com.pratham.cloudstorage.transferBytes
+import com.pratham.cloudstorage.ui_v2.components.graphite.GEmptyState
+import com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.screens.friendlyDay
+import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
+import com.pratham.cloudstorage.ui_v2.theme.FileTypeClass
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteStroke
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
+import com.pratham.cloudstorage.ui_v2.theme.fileTypeClassOf
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal enum class PreviewKind { IMAGE, VIDEO, AUDIO, PDF, TEXT }
+
+private val TEXT_ENDINGS = setOf("txt", "md", "csv", "log", "json", "xml", "yml", "yaml", "ini", "conf", "srt")
+
+/** How the app can show this file itself; null when it needs another app (Word, zip and so on). */
+internal fun previewKind(document: NativeDocument): PreviewKind? = when (fileTypeClassOf(document.directory, document.mimeType, document.name)) {
+    FileTypeClass.IMAGE -> PreviewKind.IMAGE
+    FileTypeClass.VIDEO -> PreviewKind.VIDEO
+    FileTypeClass.AUDIO -> PreviewKind.AUDIO
+    FileTypeClass.PDF -> PreviewKind.PDF
+    FileTypeClass.CODE -> PreviewKind.TEXT
+    FileTypeClass.DOCUMENT -> PreviewKind.TEXT.takeIf {
+        document.mimeType.startsWith("text/") && !document.mimeType.startsWith("text/rtf") || document.name.substringAfterLast('.', "").lowercase() in TEXT_ENDINGS
+    }
+    else -> null
+}
+
+/**
+ * Looks at files without leaving Enablit: photos, videos, songs, PDFs and text, one per page. Swipe or use the arrows for
+ * the next one. Everything is read straight from the drive.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun FileViewerV2(
+    files: List<NativeFileEntry>,
+    first: Int,
+    folder: Uri?,
+    onShowing: (NativeFileEntry) -> Unit,
+    onOpenElsewhere: (NativeFileEntry) -> Unit,
+    onClose: () -> Unit,
+) {
+    if (files.isEmpty()) return
+    val c = GraphiteTheme.colors
+    val pager = rememberPagerState(initialPage = first.coerceIn(files.indices)) { files.size }
+    val scope = rememberCoroutineScope()
+    var zoomed by remember { mutableStateOf(false) }
+    val entry = files[pager.currentPage.coerceIn(files.indices)]
+    LaunchedEffect(pager.currentPage) { zoomed = false; onShowing(entry) }
+    BackHandler(onBack = onClose)
+
+    Column(
+        // Takes every touch, so nothing behind it can be pressed.
+        Modifier.fillMaxSize().background(c.bg).clickable(remember { MutableInteractionSource() }, indication = null) {}
+            .statusBarsPadding().navigationBarsPadding().semantics { paneTitle = "Looking at ${entry.document.name}" }
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            GIconButton(Lucide.ArrowLeft, "Close", onClose)
+            Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                Text(entry.document.name, style = EnablitTypographyV2.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() })
+                Text("${transferBytes(entry.document.size ?: 0)} · ${friendlyDay(entry.document.modified)}", style = EnablitTypographyV2.bodySmall, color = c.text2, maxLines = 1)
+            }
+            GIconButton(Lucide.ExternalLink, "Open in another app", { onOpenElsewhere(entry) })
+        }
+        Box(Modifier.fillMaxWidth().background(c.outline).padding(top = GraphiteStroke.Emphasis))
+        HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), userScrollEnabled = !zoomed, key = { files[it].path.relative }) { index ->
+            val shown = files[index]
+            val active = pager.settledPage == index
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                val uri = remember(folder, shown.document.id) { fileUri(folder, shown.document) }
+                val kind = previewKind(shown.document)
+                if (uri == null || kind == null) CantShow { onOpenElsewhere(shown) }
+                else when (kind) {
+                    PreviewKind.IMAGE -> ImagePage(uri, shown.document, active, onZoomed = { if (active) zoomed = it }) { onOpenElsewhere(shown) }
+                    PreviewKind.VIDEO, PreviewKind.AUDIO -> MediaPage(uri, shown.document, folder, kind == PreviewKind.AUDIO, active) { onOpenElsewhere(shown) }
+                    PreviewKind.PDF -> PdfPage(uri, shown.document) { onOpenElsewhere(shown) }
+                    PreviewKind.TEXT -> TextPage(uri, shown.document) { onOpenElsewhere(shown) }
+                }
+            }
+        }
+        if (files.size > 1) {
+            Box(Modifier.fillMaxWidth().background(c.outline).padding(top = GraphiteStroke.Emphasis))
+            Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                GIconButton(Lucide.ChevronLeft, "Previous file", { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }, enabled = pager.currentPage > 0)
+                Text("${pager.currentPage + 1} of ${files.size}", style = EnablitTypographyV2.labelLarge, color = c.text)
+                GIconButton(Lucide.ChevronRight, "Next file", { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }, enabled = pager.currentPage < files.lastIndex)
+            }
+        }
+    }
+}
+
+/** What reading a file gave; null while it is being read. */
+private sealed interface Loaded<out T> {
+    data class Ready<T>(val value: T) : Loaded<T>
+    data object Failed : Loaded<Nothing>
+}
+
+@Composable
+private fun <T : Any> rememberLoaded(uri: Uri, document: NativeDocument, read: suspend (Context) -> T?): Loaded<T>? {
+    val context = LocalContext.current.applicationContext
+    return produceState<Loaded<T>?>(null, uri, document.modified, document.size) {
+        value = withContext(Dispatchers.IO) {
+            try { read(context)?.let { Loaded.Ready(it) } ?: Loaded.Failed }
+            catch (cancelled: CancellationException) { throw cancelled }
+            // A drive pulled out, a damaged file, a picture too large for this phone: all end in the same plain message.
+            catch (_: Exception) { Loaded.Failed }
+            catch (_: OutOfMemoryError) { Loaded.Failed }
+        }
+    }.value
+}
+
+@Composable
+private fun Working() = CircularProgressIndicator(Modifier.size(32.dp).semantics { contentDescription = "Opening" }, color = GraphiteTheme.colors.text)
+
+@Composable
+private fun CantShow(onOpenElsewhere: () -> Unit) = GEmptyState(
+    icon = Lucide.File,
+    title = "Can't show this one here",
+    message = "The file may be damaged, or your drive isn't answering. Another app may still open it.",
+    actionLabel = "Open in another app",
+    onAction = onOpenElsewhere
+)
+
+@Composable
+private fun ImagePage(uri: Uri, document: NativeDocument, active: Boolean, onZoomed: (Boolean) -> Unit, onOpenElsewhere: () -> Unit) {
+    when (val loaded = rememberLoaded(uri, document) { FileThumbnails.image(it, uri, MAX_IMAGE_PIXELS)?.asImageBitmap() }) {
+        null -> Working()
+        Loaded.Failed -> CantShow(onOpenElsewhere)
+        is Loaded.Ready -> BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+            val width = constraints.maxWidth.toFloat()
+            val height = constraints.maxHeight.toFloat()
+            var scale by remember { mutableFloatStateOf(1f) }
+            var offset by remember { mutableStateOf(Offset.Zero) }
+            fun move(to: Float, by: Offset) {
+                scale = to.coerceIn(1f, MAX_ZOOM)
+                val x = width * (scale - 1) / 2
+                val y = height * (scale - 1) / 2
+                offset = Offset((offset.x + by.x).coerceIn(-x, x), (offset.y + by.y).coerceIn(-y, y))
+                onZoomed(scale > 1.01f)
+            }
+            LaunchedEffect(active) { if (!active) { scale = 1f; offset = Offset.Zero } }
+            Image(
+                loaded.value, contentDescription = "Picture: ${document.name}", contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+                    .pointerInput(Unit) { detectTapGestures(onDoubleTap = { if (scale > 1.01f) move(1f, Offset.Zero) else move(2.5f, Offset(width / 2 - it.x, height / 2 - it.y) * 1.5f) }) }
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            do {
+                                val event = awaitPointerEvent()
+                                // One finger on a picture that isn't enlarged belongs to the pager: it swipes to the next file.
+                                if (scale > 1.01f || event.changes.count { it.pressed } > 1) {
+                                    move(scale * event.calculateZoom(), event.calculatePan())
+                                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                }
+                            } while (event.changes.any { it.pressed })
+                        }
+                    }
+                    .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y }
+            )
+        }
+    }
+}
+
+private fun clock(ms: Int): String { val s = ms / 1000; return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
+
+@Composable
+private fun MediaPage(uri: Uri, document: NativeDocument, folder: Uri?, audio: Boolean, active: Boolean, onOpenElsewhere: () -> Unit) {
+    val c = GraphiteTheme.colors
+    var failed by remember(uri) { mutableStateOf(false) }
+    if (failed) { CantShow(onOpenElsewhere); return }
+    val cover = rememberFilePicture(folder, document, 640)
+    var view by remember(uri) { mutableStateOf<VideoView?>(null) }
+    var length by remember(uri) { mutableIntStateOf(0) }
+    var position by remember(uri) { mutableIntStateOf(0) }
+    var playing by remember(uri) { mutableStateOf(false) }
+    var started by remember(uri) { mutableStateOf(false) }
+    // Only the page in view plays, and only its file is opened.
+    LaunchedEffect(active) { if (!active) { view?.pause(); playing = false } }
+    LaunchedEffect(playing, view) { while (playing) { view?.let { position = it.currentPosition; if (!it.isPlaying && started && position >= length - 500) playing = false }; delay(250) } }
+    DisposableEffect(uri) { onDispose { view?.stopPlayback() } }
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            if (active || started) AndroidView(
+                factory = { context ->
+                    VideoView(context).apply {
+                        setOnPreparedListener { length = duration.coerceAtLeast(0) }
+                        setOnCompletionListener { playing = false; position = 0; seekTo(0) }
+                        setOnErrorListener { _, _, _ -> failed = true; true }
+                        setVideoURI(uri)
+                        view = this
+                    }
+                },
+                // A song has nothing to look at, but its player still needs a place on screen.
+                modifier = if (audio) Modifier.size(1.dp) else Modifier.fillMaxWidth()
+            )
+            if (audio || !started) {
+                if (cover != null) Image(cover, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(if (audio) 32.dp else 0.dp))
+                else com.pratham.cloudstorage.ui_v2.components.graphite.GFileTypeIcon(if (audio) FileTypeClass.AUDIO else FileTypeClass.VIDEO, size = 96.dp)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GIconButton(if (playing) Lucide.Pause else Lucide.Play, if (playing) "Pause" else "Play", {
+                view?.let { if (playing) it.pause() else { started = true; it.start() }; playing = !playing }
+            }, outlined = true, enabled = view != null)
+            Text(clock(position), style = EnablitTypographyV2.bodySmall, color = c.text)
+            Slider(
+                value = position.toFloat().coerceIn(0f, length.toFloat().coerceAtLeast(1f)),
+                onValueChange = { position = it.toInt(); view?.seekTo(position) },
+                valueRange = 0f..length.toFloat().coerceAtLeast(1f),
+                enabled = length > 0,
+                colors = SliderDefaults.colors(thumbColor = c.outline, activeTrackColor = c.primary, inactiveTrackColor = c.surface3),
+                modifier = Modifier.weight(1f).semantics { contentDescription = "Position in ${document.name}" }
+            )
+            Text(clock(length), style = EnablitTypographyV2.bodySmall, color = c.text)
+        }
+    }
+}
+
+/** One open PDF. Android draws one page at a time, and closing it during a page would crash, so both take turns. */
+private class PdfFile(context: Context, uri: Uri) {
+    private val file = context.contentResolver.openFileDescriptor(uri, "r") ?: throw java.io.IOException("Not readable")
+    private val pdf = try { PdfRenderer(file) } catch (problem: Exception) { file.close(); throw problem }
+    private var open = true
+    val pages = pdf.pageCount
+    /** Height by width of the first page, for the space a page takes before it is drawn. */
+    val shape: Float = if (pages == 0) 1f else pdf.openPage(0).use { it.width.toFloat() / it.height.coerceAtLeast(1) }
+    @Synchronized fun draw(index: Int, pixels: Int): Bitmap? = if (!open) null else pdf.openPage(index).use { FileThumbnails.page(it, pixels) }
+    @Synchronized fun close() { if (open) { open = false; pdf.close(); file.close() } }
+}
+
+@Composable
+private fun PdfPage(uri: Uri, document: NativeDocument, onOpenElsewhere: () -> Unit) {
+    val c = GraphiteTheme.colors
+    val loaded = rememberLoaded(uri, document) { PdfFile(it, uri) }
+    DisposableEffect(loaded) { onDispose { (loaded as? Loaded.Ready)?.value?.close() } }
+    when (loaded) {
+        null -> Working()
+        Loaded.Failed -> CantShow(onOpenElsewhere)
+        is Loaded.Ready -> BoxWithConstraints(Modifier.fillMaxSize()) {
+            val pdf = loaded.value
+            val pixels = (constraints.maxWidth / minOf(pdf.shape, 1f)).toInt().coerceIn(200, MAX_IMAGE_PIXELS)
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(pdf.pages) { index ->
+                    val page by produceState<Bitmap?>(null, pdf, index) {
+                        value = withContext(Dispatchers.IO) { try { pdf.draw(index, pixels) } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null } }
+                    }
+                    val frame = Modifier.fillMaxWidth().border(GraphiteStroke.Emphasis, c.outline)
+                    page?.let { Image(it.asImageBitmap(), "Page ${index + 1} of ${pdf.pages}", frame, contentScale = ContentScale.FillWidth) }
+                        ?: Box(frame.aspectRatio(pdf.shape.coerceIn(0.2f, 5f)).background(c.surface), contentAlignment = Alignment.Center) { Working() }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TextPage(uri: Uri, document: NativeDocument, onOpenElsewhere: () -> Unit) {
+    val c = GraphiteTheme.colors
+    val loaded = rememberLoaded(uri, document) { context ->
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            val bytes = ByteArray(MAX_TEXT_BYTES)
+            var count = 0
+            while (count < bytes.size) { val read = input.read(bytes, count, bytes.size - count); if (read < 0) break; count += read }
+            String(bytes, 0, count, Charsets.UTF_8).removePrefix("\uFEFF").lines()
+        }
+    }
+    when (loaded) {
+        null -> Working()
+        Loaded.Failed -> CantShow(onOpenElsewhere)
+        is Loaded.Ready -> SelectionContainer {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+                items(loaded.value) { Text(it, style = EnablitTypographyV2.bodyMedium.copy(fontFamily = FontFamily.Monospace), color = c.text) }
+                if ((document.size ?: 0) > MAX_TEXT_BYTES) item {
+                    Text("Only the beginning is shown. Open it in another app to read the rest.", Modifier.padding(top = 16.dp), style = EnablitTypographyV2.bodySmall, color = c.text2)
+                }
+            }
+        }
+    }
+}
+
+private const val MAX_ZOOM = 6f
+/** Sharp when enlarged, yet at most about 25 MB in memory. */
+private const val MAX_IMAGE_PIXELS = 2560
+private const val MAX_TEXT_BYTES = 256 * 1024

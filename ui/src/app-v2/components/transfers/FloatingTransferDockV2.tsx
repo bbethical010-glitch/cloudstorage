@@ -25,12 +25,12 @@ export const FloatingTransferDockV2: React.FC<FloatingTransferDockV2Props> = ({
   const failed = summary.failedCount > 0 ? `${summary.failedCount} didn’t finish` : null;
 
   return (
-    <div className="gs-rise-in fixed bottom-6 right-6 z-50 pointer-events-none">
+    <div className="gs-rise-in fixed right-3 bottom-4 left-3 z-40 pointer-events-none sm:left-auto sm:right-6 sm:bottom-6">
       <button
         type="button"
         onClick={onExpandTransfers}
         aria-label={`${verb} ${files}, ${summary.progress}% done. Open transfers`}
-        className="gs-lift pointer-events-auto flex w-80 flex-col gap-2.5 rounded-gs-card border-2 border-gs-outline bg-gs-surface px-4 py-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gs-focus"
+        className="gs-lift pointer-events-auto flex w-full sm:w-80 flex-col gap-2.5 rounded-gs-card border-2 border-gs-outline bg-gs-surface px-4 py-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gs-focus"
       >
         <span className="flex items-center justify-between gap-2">
           <span className="text-[17px] leading-6 font-semibold text-gs-text">{verb} {files}</span>

@@ -36,6 +36,8 @@ interface NativeDocuments {
     fun rename(document: NativeDocument, name: String): NativeDocument
     fun delete(document: NativeDocument)
     fun readUri(document: NativeDocument): String
+    /** [document] as it is now: one question to the provider, however large its folder is. Fails when it is gone. */
+    fun reread(document: NativeDocument): NativeDocument
 }
 
 class NativeFileProblem(
@@ -218,8 +220,11 @@ class NativeFileRepository(
         }
     }
 
+    /** [entry] came from [list] of this same root, so asking about it alone is enough; its folder may hold thousands. */
     fun open(entry: NativeFileEntry): String {
-        val actual = current(entry)
+        allowed(entry.path)
+        val actual = read { documents.reread(entry.document) }
+        if (actual != entry.document) throw NativeFileProblem("The selected item changed. Refresh and select it again.")
         if (actual.directory) throw NativeFileProblem("Open a folder inside the file browser.")
         return read { documents.readUri(actual) }
     }

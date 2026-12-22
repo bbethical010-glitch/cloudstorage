@@ -815,7 +815,7 @@ class MainActivity : ComponentActivity() {
                     clipData = android.content.ClipData.newRawUri("Selected file", target)
                 })
             } catch (_: Exception) {
-                filesViewModel.controller.reportFailure("Could not open this file. Install an app that supports its type.")
+                filesViewModel.controller.tell(false, "Can't open this file", "No app on this phone opens this type of file.")
             }
         }
     }

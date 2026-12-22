@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { AppIcon } from '../components/ui/AppIcon';
-import { IconButton } from '../components/ui/controls';
+import { Button, IconButton } from '../components/ui/controls';
 import { useParams, useSearchParams } from 'react-router';
 import '../styles/v2-theme.css';
 
@@ -9,12 +9,18 @@ import { TopBarV2 } from '../components/layout/TopBarV2';
 import { QuickAccessCardsV2 } from '../components/file-browser/QuickAccessCardsV2';
 import { FolderGridV2 } from '../components/file-browser/FolderGridV2';
 import { FileListV2 } from '../components/file-browser/FileListV2';
+import { PagerSummaryV2, PagerV2 } from '../components/file-browser/PagerV2';
+import { cutPage } from '../lib/filePages';
+import { ThumbnailContext, ThumbnailLoader } from '../lib/thumbnails';
+import { describeStayed, moveItems } from '../lib/moveApi';
+import { NoticesV2, useNotices } from '../lib/notices';
+import { useWideScreen, type PickKeys } from '../lib/pick';
 import { FloatingActionBarV2 } from '../components/file-browser/FloatingActionBarV2';
 import { FileDetailsInspectorV2 } from '../components/file-browser/FileDetailsInspectorV2';
 import { FilePreviewV2 } from '../components/file-browser/FilePreviewV2';
 import { NewFolderModalV2 } from '../components/file-browser/NewFolderModalV2';
 import { RenameModalV2 } from '../components/file-browser/RenameModalV2';
-import { MoveModalV2 } from '../components/file-browser/MoveModalV2';
+import { MoveModalV2, type MoveFolder } from '../components/file-browser/MoveModalV2';
 import { DeleteConfirmModalV2 } from '../components/file-browser/DeleteConfirmModalV2';
 import { ShareModalV2 } from '../components/shared/ShareModalV2';
 import { FloatingTransferDockV2 } from '../components/transfers/FloatingTransferDockV2';
@@ -62,8 +68,11 @@ type StorageInfo = { usedBytes: number; freeBytes: number; totalBytes: number };
 
 /** Files of one batch being read and sent at the same time: one more than the upload manager sends, so none waits on hashing. */
 const FILES_PREPARED_AT_ONCE = 4;
-/** How long the delete dialog waits for the phone before it closes and the work goes on in the background. */
-const DELETE_DIALOG_MS = 1_500;
+/** How long the delete and move dialogs wait for the phone before they close and the work goes on in the background. */
+const DIALOG_WAIT_MS = 1_500;
+
+const countOf = (count: number, one = 'item', many = 'items') => `${count.toLocaleString()} ${count === 1 ? one : many}`;
+const folderLabel = (path: string) => path.split('/').filter(Boolean).pop() ?? 'Your files';
 
 /** Plain words for each queued action's state (the stored values stay as they are). */
 const queueStatusLabel: Record<string, string> = {
@@ -150,8 +159,12 @@ export const WebConsoleV2: React.FC = () => {
   const [sharesRequest, setSharesRequest] = useState<RequestState<readonly ShareRecord[]>>({ status: 'idle' });
 
   const [listedFiles, setFiles] = useState<FileNode[]>([]);
-  // Items on their way to the Bin: out of the list at once, back in it if the phone can't move them.
-  const [leaving, setLeaving] = useState<readonly { path: string; name: string }[]>([]);
+  // Items on their way out (to the Bin or another folder): out of the list at once, back in it if the phone can't move them.
+  const [leavingWork, setLeavingWork] = useState<readonly { label: string; items: readonly { path: string; name: string }[] }[]>([]);
+  const leaving = useMemo(() => leavingWork.flatMap(work => work.items), [leavingWork]);
+  const { notices, notify, dismiss: dismissNotice, clear: clearNotices } = useNotices();
+  const thumbnails = useRef<ThumbnailLoader | null>(null);
+  const [picturesFrom, setPicturesFrom] = useState<ThumbnailLoader | null>(null);
   const files = useMemo(() => {
     if (leaving.length === 0) return listedFiles;
     const paths = new Set(leaving.map(item => item.path));
@@ -164,6 +177,9 @@ export const WebConsoleV2: React.FC = () => {
   const [listingProgress, setListingProgress] = useState<{ loaded: number; total: number } | null>(null);
   const [operationError, setOperationError] = useState<string | null>(null);
   const listingVersion = useRef(0);
+  // Whether the list on screen is only its first parts, and how often finishing it in the background has failed.
+  const partialListing = useRef({ is: false, failures: 0 });
+  const finishListing = useRef<(path: string) => void>(() => {});
   const requestedPath = useRef('/');
   const transferControllers = useRef(new Map<string, AbortController>());
   const transferReasons = useRef(new Map<string, 'cancelled' | 'paused'>());
@@ -172,6 +188,9 @@ export const WebConsoleV2: React.FC = () => {
   const transferBatches = useTransferBatches();
   const transferSpeed = useTransferSpeed(transfers, transferBatches);
   const sideNav = useSideNavLayout();
+  const wideScreen = useWideScreen();
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => { if (wideScreen) setMenuOpen(false); }, [wideScreen]);
   const [browserOnline, setBrowserOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   useEffect(() => {
     const update = () => setBrowserOnline(navigator.onLine);
@@ -303,6 +322,11 @@ export const WebConsoleV2: React.FC = () => {
 
   // Selection & Modal States
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // Choosing: a click on a card ticks it instead of opening it. On while anything is ticked, or after "Select".
+  const [selectMode, setSelectMode] = useState(false);
+  const selecting = selectMode || selectedIds.size > 0;
+  const lastPicked = useRef<string | null>(null);
+  const clearSelection = useCallback(() => { setSelectedIds(new Set()); setSelectMode(false); lastPicked.current = null; }, []);
   const [activeInspectorFile, setActiveInspectorFile] = useState<FileNode | null>(null);
   const [renameTarget, setRenameTarget] = useState<FileNode | null>(null);
   const [deleteTargets, setDeleteTargets] = useState<FileNode[]>([]);
@@ -382,6 +406,7 @@ export const WebConsoleV2: React.FC = () => {
         throw new Error('The host returned invalid storage information.');
       }
       setStorage(value);
+      if (value.thumbnails === true) setPicturesFrom(thumbnails.current);
       setStorageRequest({ status: 'success', data: value });
     } catch (failure) {
       const classified = classifyRequestFailure(failure, { connectionStatus: connectionStatusRef.current });
@@ -389,6 +414,16 @@ export const WebConsoleV2: React.FC = () => {
       setStorageRequest({ status: classified.status, message: classified.message, errorKind: classified.kind });
     }
   }, [request, session]);
+
+  // One set of pictures per sign-in: another phone's, or another person's, are never shown.
+  useEffect(() => {
+    if (!session) return undefined;
+    const loader = new ThumbnailLoader(request);
+    thumbnails.current = loader;
+    return () => { thumbnails.current = null; setPicturesFrom(null); loader.close(); };
+  }, [request, session]);
+  const filesMoving = transfers.some(record => record.status === 'active' || record.status === 'starting');
+  useEffect(() => { if (thumbnails.current) thumbnails.current.busy = filesMoving; }, [filesMoving, session]);
 
   const loadShares = useCallback(async () => {
     if (!session || !['OWNER', 'MANAGER'].includes(session.role)) {
@@ -570,32 +605,45 @@ export const WebConsoleV2: React.FC = () => {
     if (!quiet) { setFileRequest({ status: 'loading', path, data: filesSnapshot.current }); setListingProgress(null); }
     // A folder opening shows its first page at once and fills in as the rest arrives. A background refresh swaps the
     // list only when complete, so a large folder never shrinks to its first page for a moment.
+    let opened = false;
     const showPage = quiet ? undefined : (soFar: readonly FileNode[], total: number) => {
       if (version !== listingVersion.current) return;
       const partial = [...soFar];
       setFiles(partial);
       filesSnapshot.current = partial;
       setCurrentPath(path);
-      setSelectedIds(new Set());
+      // Only as the folder opens: what is ticked while the rest of the list arrives stays ticked.
+      if (!opened) { opened = true; setSelectedIds(new Set()); }
+      partialListing.current = { is: true, failures: 0 };
       setFileRequest({ status: 'success', path, data: partial });
       setListingProgress({ loaded: partial.length, total });
     };
     try {
-      const items = await listConsoleFiles(path, request, showPage);
+      const items = await listConsoleFiles(path, request, showPage, () => version === listingVersion.current);
       if (version !== listingVersion.current) return;
+      partialListing.current = { is: false, failures: 0 };
       setListingProgress(null);
       setFiles(items);
       filesSnapshot.current = items;
       setCurrentPath(path);
       if (quiet) setSelectedIds(previous => new Set([...previous].filter(id => items.some(item => item.id === id))));
-      else setSelectedIds(new Set());
+      else if (!opened) setSelectedIds(new Set());
       setFileRequest({ status: items.length === 0 ? 'empty' : 'success', path, data: items });
       recordTestLog('files.result', { status: items.length === 0 ? 'empty' : 'success', itemCount: items.length, quiet });
     } catch (err: any) {
       if (version !== listingVersion.current) return;
+      // A failed background refresh keeps what is on screen; the next refresh or action tries again. A list that was still
+      // arriving stays marked as such, never passed off as the whole folder, and is asked for again until it is complete.
+      if (quiet) {
+        recordTestLog('files.refresh-failed', {});
+        if (partialListing.current.is) {
+          const wait = Math.min(30_000, 2_000 * 2 ** partialListing.current.failures++);
+          window.setTimeout(() => { if (version === listingVersion.current) finishListing.current(path); }, wait);
+        }
+        return;
+      }
+      partialListing.current = { is: false, failures: 0 };
       setListingProgress(null);
-      // A failed background refresh keeps what is on screen; the next refresh or action tries again.
-      if (quiet) { recordTestLog('files.refresh-failed', {}); return; }
       const failure = classifyRequestFailure(err, { connectionStatus: connectionStatusRef.current });
       setFileRequest({ status: failure.status, path, data: filesSnapshot.current, message: failure.message, errorKind: failure.kind });
       recordTestLog('files.error', { status: failure.status, kind: failure.kind });
@@ -603,6 +651,8 @@ export const WebConsoleV2: React.FC = () => {
       // The request state is the source of truth for loading and terminal UI.
     }
   }, [request]);
+
+  finishListing.current = (path) => { void loadFiles(path, { quiet: true }); };
 
   const restoreFromBin = useCallback(async (item: BinItem) => {
     markBinBusy(item.id, true);
@@ -660,7 +710,10 @@ export const WebConsoleV2: React.FC = () => {
 
   useEffect(() => {
     setFiles([]);
-    setLeaving([]);
+    setLeavingWork([]);
+    clearNotices();
+    setSelectMode(false);
+    lastPicked.current = null;
     filesSnapshot.current = [];
     setSelectedIds(new Set());
     setActiveInspectorFile(null);
@@ -681,7 +734,7 @@ export const WebConsoleV2: React.FC = () => {
       transferControllers.current.clear();
       transferReasons.current.clear();
     };
-  }, [isAuthenticated, loadFiles]);
+  }, [isAuthenticated, loadFiles, clearNotices]);
 
   // Connect Handler
   const handleConnect = async (code: string, password?: string) => {
@@ -689,8 +742,36 @@ export const WebConsoleV2: React.FC = () => {
     await auth.login(usernameInput, password);
   };
 
+  // Opening a folder is a step the browser's Back button (or a phone's back gesture) can undo.
+  const openFolder = useCallback(async (path: string) => {
+    if (path !== requestedPath.current) window.history.pushState({ ...window.history.state, enablitFolder: path, enablitFile: false }, '');
+    await loadFiles(path);
+  }, [loadFiles]);
+  const inspectorOpen = useRef(false);
+  inspectorOpen.current = activeInspectorFile !== null;
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    const onBack = (event: PopStateEvent) => {
+      const path = typeof event.state?.enablitFolder === 'string' ? event.state.enablitFolder : '/';
+      if (inspectorOpen.current) setActiveInspectorFile(null);
+      else if (path !== requestedPath.current) { setCurrentTab('my-files'); void loadFiles(path); }
+    };
+    window.addEventListener('popstate', onBack);
+    return () => window.removeEventListener('popstate', onBack);
+  }, [isAuthenticated, loadFiles]);
+  // Looking at a file is a step too: Back closes it and stays in the folder. Closing it any other way takes the step back.
+  const viewingFile = activeInspectorFile !== null;
+  useEffect(() => {
+    if (viewingFile) window.history.pushState({ ...window.history.state, enablitFolder: requestedPath.current, enablitFile: true }, '');
+    else if (window.history.state?.enablitFile) window.history.back();
+  }, [viewingFile]);
+
+  /** The items on screen in order, for choosing a run of them with Shift. */
+  const pageOrder = useRef<string[]>([]);
+
   // Toggle Selection
-  const handleToggleSelect = (id: string) => {
+  const toggleSelect = (id: string) => {
+    lastPicked.current = id;
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -698,13 +779,19 @@ export const WebConsoleV2: React.FC = () => {
       return next;
     });
   };
-
-  const handleSelectAll = (checked: boolean) => {
-    if (checked) {
-      setSelectedIds(new Set(files.map((f) => f.id)));
-    } else {
-      setSelectedIds(new Set());
-    }
+  // Shift chooses everything from the last one to this one, in the order on screen.
+  const handleToggleSelect = (id: string, keys?: PickKeys) => {
+    const order = pageOrder.current;
+    const from = lastPicked.current === null ? -1 : order.indexOf(lastPicked.current);
+    const to = order.indexOf(id);
+    if (!keys?.shiftKey || from < 0 || to < 0) { toggleSelect(id); return; }
+    lastPicked.current = id;
+    setSelectedIds(prev => new Set([...prev, ...order.slice(Math.min(from, to), Math.max(from, to) + 1)]));
+  };
+  const handleActivate = (item: FileNode, keys: PickKeys) => {
+    if (selecting || keys.shiftKey || keys.metaKey || keys.ctrlKey) handleToggleSelect(item.id, keys);
+    else if (item.isDirectory) void openFolder(item.path);
+    else setActiveInspectorFile(item);
   };
 
   // While files are being sent, the open folder follows along every few seconds, and once more after the last one. A
@@ -766,7 +853,7 @@ export const WebConsoleV2: React.FC = () => {
       totalBytes: prepared.reduce((sum, { upload }) => sum + upload.size, 0) });
     try {
       const shared: SharedUploadContext = {};
-      let arrived = false;
+      let arrived = 0;
       const sendOne = async ({ upload: file, displayName }: PreparedVaultUpload) => {
         const transferId = crypto.randomUUID();
         const controller = new AbortController();
@@ -817,7 +904,7 @@ export const WebConsoleV2: React.FC = () => {
                 status: 'completed',
               });
               // The new file appears in place; the folder is not reloaded in front of the person.
-              arrived = true;
+              arrived++;
               refreshWhileSending(targetPath);
             },
             onError: fail,
@@ -834,7 +921,16 @@ export const WebConsoleV2: React.FC = () => {
         while (next < prepared.length && activeSession.current === session) await sendOne(prepared[next++]);
       };
       await Promise.all(Array.from({ length: Math.min(FILES_PREPARED_AT_ONCE, prepared.length) }, worker));
-      if (arrived && activeSession.current === session) refreshWhileSending(targetPath, true);
+      if (activeSession.current !== session) return;
+      if (arrived > 0) refreshWhileSending(targetPath, true);
+      const where = `Saved in ${folderLabel(targetPath)}.`;
+      if (arrived === prepared.length) {
+        notify({ kind: 'success', title: prepared.length === 1 ? 'Sent to your phone' : `${countOf(arrived, 'file', 'files')} sent to your phone`,
+          message: prepared.length === 1 ? `“${prepared[0].displayName}”. ${where}` : where });
+      } else if (arrived > 0) {
+        notify({ kind: 'info', title: `${arrived.toLocaleString()} of ${countOf(prepared.length, 'file', 'files')} sent to your phone`,
+          message: `${where} The rest didn’t finish.`, actionLabel: 'See which', onAction: () => setCurrentTab('transfers-activity') });
+      }
     } finally { transferStore.endBatch(batchId); }
   };
 
@@ -866,6 +962,7 @@ export const WebConsoleV2: React.FC = () => {
     // S14: inside SecureVault the adapter stores a fresh encrypted `.vault1` folder name.
     try { await StorageAdapter.createFolder({ name, path: currentPath }, request); }
     catch (error) { throw vaultActionError(error, 'create a folder'); }
+    notify({ kind: 'success', title: 'Folder created', message: `“${name}” is in ${folderLabel(currentPath)}.` });
     refreshInBackground(currentPath);
   };
 
@@ -878,6 +975,7 @@ export const WebConsoleV2: React.FC = () => {
     const storedName = segments.pop() ?? '';
     try { await StorageAdapter.renameItem({ id: storedName, path: `/${segments.join('/')}`, newName }, request); }
     catch (error) { throw vaultActionError(error, 'rename this item'); }
+    notify({ kind: 'success', title: 'Renamed', message: `“${item.name}” is now “${newName}”.` });
     setActiveInspectorFile(null);
     refreshInBackground(currentPath);
   };
@@ -902,8 +1000,30 @@ export const WebConsoleV2: React.FC = () => {
     });
   };
 
+  /**
+   * Runs [work] on [targets] for a dialog. A quick refusal shows in the dialog itself. Anything longer goes on without it:
+   * the items leave the list, a line says what is happening, and how it ended is announced.
+   */
+  const runInDialog = async (targets: readonly FileNode[], label: string, work: Promise<void>) => {
+    const outcome = await Promise.race([
+      work.then(() => 'done' as const),
+      new Promise<'later'>(resolve => setTimeout(() => resolve('later'), DIALOG_WAIT_MS)),
+    ]);
+    // What is still there stays chosen; with nothing left, choosing is over.
+    if (outcome === 'done') { setSelectMode(false); return; }
+    const entry = { label, items: targets.map(item => ({ path: item.path, name: item.name })) };
+    setActiveInspectorFile(null);
+    clearSelection();
+    setLeavingWork(current => [...current, entry]);
+    void work
+      .catch(error => { if (activeSession.current === session) setOperationError(error instanceof Error ? error.message : 'Something went wrong. Refresh to see what’s left.'); })
+      .finally(() => setLeavingWork(current => current.filter(item => item !== entry)));
+  };
+  const whatIs = (targets: readonly FileNode[]) => targets.length === 1 ? targets[0].name : countOf(targets.length);
+
   const handleDeleteItems = async (targets: FileNode[]) => {
     const path = currentPath;
+    const toBin = binSupported === true;
     const work = (async () => {
       const gone = new Set<string>();
       try {
@@ -912,6 +1032,10 @@ export const WebConsoleV2: React.FC = () => {
           gone.add(item.id);
         }
         setActiveInspectorFile(null);
+        if (activeSession.current === session) {
+          notify({ kind: 'success', title: toBin ? 'Moved to the Bin' : 'Deleted', message: `${targets.length === 1 ? `“${targets[0].name}”` : countOf(targets.length)}${toBin ? ', kept there for 30 days.' : '.'}`,
+            ...(toBin ? { actionLabel: 'Open Bin', onAction: () => setCurrentTab('bin-trash') } : {}) });
+        }
       } finally {
         if (activeSession.current === session) {
           removeFromView(path, gone);
@@ -919,19 +1043,7 @@ export const WebConsoleV2: React.FC = () => {
         }
       }
     })();
-    // The dialog shows a quick refusal itself. Anything longer goes on without it, so the page is never held up.
-    const outcome = await Promise.race([
-      work.then(() => 'done' as const),
-      new Promise<'later'>(resolve => setTimeout(() => resolve('later'), DELETE_DIALOG_MS)),
-    ]);
-    if (outcome === 'done') return;
-    const moving = targets.map(item => ({ path: item.path, name: item.name }));
-    setActiveInspectorFile(null);
-    setSelectedIds(new Set());
-    setLeaving(current => [...current, ...moving]);
-    void work
-      .catch(error => { if (activeSession.current === session) setOperationError(error instanceof Error ? error.message : 'Couldn’t delete everything. Refresh to see what’s left.'); })
-      .finally(() => setLeaving(current => current.filter(item => !moving.includes(item))));
+    await runInDialog(targets, binSupported === false ? `Deleting ${whatIs(targets)}…` : `Moving ${whatIs(targets)} to the Bin…`, work);
   };
 
   // Move Items
@@ -939,13 +1051,35 @@ export const WebConsoleV2: React.FC = () => {
     if (targets.some(item => canonicalPath(item.path).split('/').includes('SecureVault')) ||
         canonicalPath(targetFolder).split('/').includes('SecureVault')) throw new Error('Moving encrypted vault items requires a format-aware migration and is unavailable here. Nothing was moved.');
     const path = currentPath;
-    await StorageAdapter.moveItems({ paths: targets.map(item => item.path), destination: targetFolder }, request);
-    if (canonicalPath(targetFolder) !== canonicalPath(path)) removeFromView(path, new Set(targets.map(item => item.id)));
-    refreshInBackground(path);
+    const folder = folderLabel(targetFolder);
+    const work = (async () => {
+      const { moved, stayed } = await moveItems(request, targets.map(item => item.path), targetFolder,
+        async () => new Set((await listConsoleFiles(path, request)).map(file => canonicalPath(file.path))),
+        () => activeSession.current !== session);
+      if (activeSession.current !== session) return;
+      removeFromView(path, new Set(targets.filter(item => moved.has(canonicalPath(item.path))).map(item => item.id)));
+      refreshInBackground(path);
+      if (moved.size === 0) throw new Error(`Nothing was moved. ${describeStayed(stayed)}`);
+      setActiveInspectorFile(null);
+      const open = { actionLabel: 'Open folder', onAction: () => { setCurrentTab('my-files'); void openFolder(targetFolder); } };
+      if (stayed.length === 0) notify({ kind: 'success', title: `Moved to ${folder}`, message: targets.length === 1 ? `“${targets[0].name}”` : countOf(moved.size), ...open });
+      else notify({ kind: 'info', title: `${moved.size} of ${targets.length} moved to ${folder}`, message: describeStayed(stayed), ...open });
+    })();
+    await runInDialog(targets, `Moving ${whatIs(targets)} to ${folder}…`, work);
   };
 
+  // The folders inside one, for the move dialog, as the phone lists them. Not the ones being moved, nor hidden ones.
+  const moving = useRef<readonly FileNode[]>([]);
+  moving.current = moveTargets;
+  const mayMoveInto = useCallback((folder: FileNode) => folder.isDirectory && !folder.name.startsWith('.') && folder.name !== 'SecureVault' &&
+    !moving.current.some(item => item.path === folder.path), []);
+  const loadMoveFolders = useCallback(async (path: string, onFolders: (folders: MoveFolder[]) => void, wanted: () => boolean) => {
+    const show = (items: readonly FileNode[]) => onFolders(items.filter(mayMoveInto).map(({ name, path }) => ({ name, path })));
+    show(await listConsoleFiles(path, request, show, wanted));
+  }, [mayMoveInto, request]);
+
   // Download Item (batchId: set when it is one of several downloaded together)
-  const downloadOne = async (item: FileNode, batchId?: string) => {
+  const downloadOne = async (item: FileNode, batchId?: string): Promise<boolean> => {
     const transferId = crypto.randomUUID();
     const controller = new AbortController();
     transferControllers.current.set(transferId, controller);
@@ -986,28 +1120,39 @@ export const WebConsoleV2: React.FC = () => {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
       transferStore.update(transferId, { progress: 100, bytesTransferred: blob.size, totalBytes: blob.size, status: 'completed' });
+      return true;
     } catch (error) {
       setOperationError(error instanceof Error ? error.message : 'Download failed. No file was saved.');
       const reason = transferReasons.current.get(transferId);
       transferStore.update(transferId, { status: reason === 'cancelled' ? 'cancelled' : reason === 'paused' ? 'paused' : 'failed',
         error: error instanceof Error ? error.message : 'Download failed. No file was saved.' });
+      return false;
     } finally {
       transferControllers.current.delete(transferId);
       transferReasons.current.delete(transferId);
     }
   };
 
-  const handleDownloadItem = (item: FileNode) => downloadOne(item);
+  const handleDownloadItem = async (item: FileNode) => {
+    if (await downloadOne(item) && activeSession.current === session) {
+      notify({ kind: 'success', title: 'Downloaded', message: `“${item.isDirectory ? `${item.name}.zip` : item.name}” is in this device’s downloads.` });
+    }
+  };
 
   // Several selected items download side by side as one batch.
   const handleDownloadItems = async (items: readonly FileNode[]) => {
     if (items.length === 0) return;
-    if (items.length === 1) { await downloadOne(items[0]); return; }
+    if (items.length === 1) { await handleDownloadItem(items[0]); return; }
     const batchId = crypto.randomUUID();
     transferStore.createBatch({ id: batchId, direction: 'download', fileCount: items.length,
       totalBytes: items.reduce((sum, item) => sum + (item.isDirectory ? 0 : item.size || 0), 0) });
-    try { await Promise.allSettled(items.map(item => downloadOne(item, batchId))); }
-    finally { transferStore.endBatch(batchId); }
+    try {
+      const saved = (await Promise.all(items.map(item => downloadOne(item, batchId)))).filter(Boolean).length;
+      if (activeSession.current !== session || saved === 0) return;
+      if (saved === items.length) notify({ kind: 'success', title: `${countOf(saved)} downloaded`, message: 'They are in this device’s downloads.' });
+      else notify({ kind: 'info', title: `${saved.toLocaleString()} of ${countOf(items.length)} downloaded`, message: 'The rest didn’t finish.',
+        actionLabel: 'See which', onAction: () => setCurrentTab('transfers-activity') });
+    } finally { transferStore.endBatch(batchId); }
   };
 
   // Create Share Link
@@ -1015,9 +1160,10 @@ export const WebConsoleV2: React.FC = () => {
 
   const handleRevokeShare = useCallback(async (token: string) => {
     await revokeShare(token, { nodeId, request });
+    notify({ kind: 'success', title: 'Link stopped', message: 'Nobody can open it any more.' });
     setShares(previous => previous.filter(share => share.token !== token));
     setSharesRequest(previous => ({ ...previous, data: previous.data?.filter(share => share.token !== token) || [] }));
-  }, [nodeId, request]);
+  }, [nodeId, notify, request]);
 
   // Filtered files & folders
   const filteredFiles = useMemo(() => {
@@ -1038,11 +1184,56 @@ export const WebConsoleV2: React.FC = () => {
     });
   }, [files, searchQuery]);
 
+  // The whole list is loaded, one page of it is drawn. A new folder or search starts at its first page; a background
+  // refresh, an upload or a later part of the list keeps the page the person is on.
+  const pageScope = `${currentPath}\n${searchQuery.trim()}`;
+  const [paging, setPaging] = useState({ scope: pageScope, page: 1 });
+  if (paging.scope !== pageScope) setPaging({ scope: pageScope, page: 1 });
+  const stillArriving = listingProgress !== null && !searchQuery.trim();
+  // The phone says how many there are with the first part of the list, so every page is offered at once.
+  const expected = stillArriving ? listingProgress.total - leaving.length : 0;
+  const shownPage = useMemo(
+    () => cutPage(folders, filteredFiles, expected, paging.scope === pageScope ? paging.page : 1),
+    [folders, filteredFiles, expected, paging, pageScope],
+  );
+  const goToPage = useCallback((page: number) => {
+    setPaging(previous => ({ ...previous, page }));
+    window.scrollTo({ top: 0 });
+  }, []);
+  const pageItems = useMemo(() => [...shownPage.folders, ...shownPage.files], [shownPage]);
+  pageOrder.current = pageItems.map(item => item.id);
+  const pickedHere = pageItems.reduce((count, item) => count + (selectedIds.has(item.id) ? 1 : 0), 0);
+  const allMatches = folders.length + filteredFiles.length;
+  const allPicked = !listingProgress && [...folders, ...filteredFiles].every(item => selectedIds.has(item.id));
+  // Ticks or clears this page only: choosing more than is on screen takes a second, explicit step.
+  const handleSelectPage = (checked: boolean) => {
+    setSelectedIds(previous => {
+      const next = new Set(previous);
+      for (const item of pageItems) { if (checked) next.add(item.id); else next.delete(item.id); }
+      return next;
+    });
+  };
+
   const selectedFilesList = useMemo(() => {
     return files.filter((f) => selectedIds.has(f.id));
   }, [files, selectedIds]);
 
   const isFileSurface = currentTab === 'my-files';
+  // Ctrl or Cmd + A chooses this page; Esc stops choosing.
+  const selectPage = useRef(handleSelectPage);
+  selectPage.current = handleSelectPage;
+  useEffect(() => {
+    if (!isAuthenticated || !isFileSurface) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input:not([type="checkbox"]), textarea, select, [contenteditable]') || inspectorOpen.current || document.querySelector('[role="dialog"]')) return;
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'a') { event.preventDefault(); selectPage.current(true); }
+      else if (event.key === 'Escape') clearSelection();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isAuthenticated, isFileSurface, clearSelection]);
+  const inspected = activeInspectorFile && !activeInspectorFile.isDirectory ? shownPage.files.findIndex(file => file.id === activeInspectorFile.id) : -1;
   const isLoadingFiles = fileRequest.status === 'loading';
   const fileRequestFailed = ['error', 'offline', 'expired', 'disconnected'].includes(fileRequest.status);
 
@@ -1087,9 +1278,10 @@ export const WebConsoleV2: React.FC = () => {
   }
 
   return (
+    <ThumbnailContext.Provider value={picturesFrom}>
     <div
-      className="flex flex-col md:flex-row min-h-screen bg-gs-bg font-body text-gs-text"
-      style={{ '--gs-nav-w': sideNav.hidden ? '0px' : `${sideNav.width}px` } as React.CSSProperties}
+      className="flex flex-col md:flex-row min-h-dvh bg-gs-bg font-body text-gs-text"
+      style={{ '--gs-nav-w': sideNav.hidden || !wideScreen ? '0px' : `${sideNav.width}px` } as React.CSSProperties}
     >
       {canUpload && (
         <input
@@ -1113,31 +1305,36 @@ export const WebConsoleV2: React.FC = () => {
         />
       )}
 
-      {/* Side Navigation: resizable by its right edge, and hidden entirely when the person chooses */}
-      {!sideNav.hidden && <SideNavV2
+      {/* Side Navigation: resizable by its right edge, and hidden entirely when the person chooses. A drawer on a phone. */}
+      {(wideScreen ? !sideNav.hidden : menuOpen) && <SideNavV2
+        drawer={!wideScreen}
+        onUploadFolderClick={() => { setMenuOpen(false); folderInputRef.current?.click(); }}
         currentTab={currentTab}
         onSelectTab={(tab) => {
           setCurrentTab(tab);
+          setMenuOpen(false);
+          if (tab !== currentTab) window.scrollTo({ top: 0 });
           if (tab === 'my-files') {
             loadQueuedActions();
           }
         }}
-        onUploadClick={() => fileInputRef.current?.click()}
+        onUploadClick={() => { setMenuOpen(false); fileInputRef.current?.click(); }}
         phoneName={undefined}
         connectionStatus={steadyConnection}
         weather={consoleWeather}
         storage={storage}
         transferSpeed={transferSpeed}
-        fileCount={isLoadingFiles || fileRequestFailed || fileRequest.status === 'idle' ? undefined : files.length}
+        fileCount={isLoadingFiles || fileRequestFailed || fileRequest.status === 'idle' ? undefined : listingProgress?.total ?? files.length}
         onDisconnect={() => { void auth.disconnect(); if (inviteCode) useHostLogin(); }}
         width={sideNav.width}
-        onResize={sideNav.setWidth}
+        onResize={wideScreen ? sideNav.setWidth : undefined}
         onResetWidth={sideNav.resetWidth}
-        onHide={() => sideNav.setHidden(true)}
+        onHide={() => { if (wideScreen) sideNav.setHidden(true); else setMenuOpen(false); }}
       />}
 
       {/* Main View Area */}
-      <div className="gs-nav-ease pl-0 md:pl-[var(--gs-nav-w,18rem)] flex flex-col min-h-screen flex-1 min-w-0">
+      <div className="gs-nav-ease pl-0 md:pl-[var(--gs-nav-w,18rem)] flex flex-col min-h-dvh flex-1 min-w-0">
+        <NoticesV2 notices={notices} onDismiss={dismissNotice} aboveFoot={Boolean(activeInspectorFile)} />
         <TopBarV2
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -1151,10 +1348,11 @@ export const WebConsoleV2: React.FC = () => {
           onCopyTestLogs={() => { void copyTestLogs(); }}
           onUploadClick={() => fileInputRef.current?.click()}
           onUploadFolderClick={() => folderInputRef.current?.click()}
-          onShowSidebar={sideNav.hidden ? () => sideNav.setHidden(false) : undefined}
+          compact={!wideScreen}
+          onShowSidebar={!wideScreen ? () => setMenuOpen(true) : sideNav.hidden ? () => sideNav.setHidden(false) : undefined}
         />
 
-        <main className="w-full pt-0 md:pt-16 bg-gs-bg flex-1 flex flex-col">
+        <main className={`w-full bg-gs-bg flex-1 flex flex-col ${wideScreen ? 'pt-16' : ''}`}>
           {['error', 'offline', 'expired', 'disconnected'].includes(storageRequest.status) && (
             <ErrorStateV2
               compact
@@ -1168,11 +1366,11 @@ export const WebConsoleV2: React.FC = () => {
               <ErrorStateV2 compact kind={operationFailure.kind} message={operationFailure.message} onDismiss={() => setOperationError(null)} />
             </div>
           )}
-          {leaving.length > 0 && (
-            <div role="status" className="rounded-gs-card border-2 border-gs-outline bg-gs-tint-blue p-4 text-[15px] text-gs-text">
-              {binSupported === false ? 'Deleting' : 'Moving'} {leaving.length === 1 ? leaving[0].name : `${leaving.length} items`}{binSupported === false ? '' : ' to the Bin'}… You can carry on meanwhile.
+          {leavingWork.map((work, index) => (
+            <div key={index} role="status" className="rounded-gs-card border-2 border-gs-outline bg-gs-tint-blue p-4 text-[15px] text-gs-text">
+              {work.label} You can carry on meanwhile.
             </div>
-          )}
+          ))}
           {queueError && <div role="alert" className="rounded-gs-card border-2 border-gs-error p-4 text-gs-error">{queueError}</div>}
           {/* Each section, and each folder, rises in when it opens. A background refresh of the same folder does not. */}
           <div key={currentTab === 'my-files' ? `my-files:${currentPath}` : currentTab} className="gs-screen-in flex flex-1 flex-col">
@@ -1186,7 +1384,10 @@ export const WebConsoleV2: React.FC = () => {
                 <QuickAccessCardsV2
                   recentFiles={filteredFiles}
                   selectedIds={selectedIds}
+                  selecting={selecting}
                   onToggleSelect={handleToggleSelect}
+                  onHold={toggleSelect}
+                  onActivate={handleActivate}
                   onOpenInspector={setActiveInspectorFile}
                 />
               </div>
@@ -1249,52 +1450,69 @@ export const WebConsoleV2: React.FC = () => {
             ) : (
               <div className="flex flex-col w-full">
                 {/* Where you are, how much is here, and selection */}
-                <div className="flex flex-col gap-4 px-7 pt-7 md:flex-row md:items-end md:justify-between">
+                <div className="flex flex-col gap-4 px-4 pt-5 md:px-7 md:pt-7 md:flex-row md:items-end md:justify-between">
                   <div className="min-w-0">
                     {currentPath !== '/' && (
-                      <button
-                        type="button"
-                        onClick={() => loadFiles('/')}
-                        className="mb-1 inline-flex items-center gap-1 rounded-gs-button text-[15px] font-semibold text-gs-text underline decoration-2 underline-offset-4 hover:text-gs-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gs-focus"
-                      >
-                        <AppIcon name="arrow-left" size={16} />
-                        <span>Your files</span>
-                      </button>
+                      <nav aria-label="Folder path" className="mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[15px] font-semibold text-gs-text">
+                        <AppIcon name="arrow-left" size={16} className="shrink-0" />
+                        {['', ...currentPath.split('/').filter(Boolean).slice(0, -1)].map((name, index, crumbs) => (
+                          <React.Fragment key={index}>
+                            {index > 0 && <span aria-hidden="true" className="text-gs-text-2">/</span>}
+                            <button
+                              type="button"
+                              onClick={() => openFolder(`/${crumbs.slice(1, index + 1).join('/')}`)}
+                              className="max-w-[14rem] truncate rounded-gs-button py-1 underline decoration-2 underline-offset-4 hover:text-gs-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gs-focus"
+                            >
+                              {index === 0 ? 'Your files' : name}
+                            </button>
+                          </React.Fragment>
+                        ))}
+                      </nav>
                     )}
-                    <h1 className="truncate text-[40px] leading-[48px] font-bold text-gs-text">
+                    <h1 className="truncate text-[30px] leading-9 md:text-[40px] md:leading-[48px] font-bold text-gs-text">
                       {currentPath === '/' ? 'Your files' : currentPath.split('/').filter(Boolean).pop()}
                     </h1>
                     <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[15px] leading-[22px] tabular-nums text-gs-text-2">
                       <span>
-                        <span>{files.length.toLocaleString()} {files.length === 1 ? 'item' : 'items'}</span>
+                        <span>{(listingProgress?.total ?? files.length).toLocaleString()} {(listingProgress?.total ?? files.length) === 1 ? 'item' : 'items'}</span>
                         {selectedIds.size > 0 && <span>, {selectedIds.size} selected</span>}
                       </span>
                       {listingProgress && (
                         <span role="status" className="inline-flex items-center gap-1.5">
                           <AppIcon name="loader-circle" size={14} className="animate-spin" />
-                          Loading {listingProgress.loaded.toLocaleString()} of {listingProgress.total.toLocaleString()}…
+                          Loading the list, {Math.floor(listingProgress.loaded * 100 / listingProgress.total)}%
                         </span>
                       )}
                     </p>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2">
-                    <label htmlFor="select-all" className="flex h-11 cursor-pointer items-center gap-2 rounded-gs-button border-2 border-gs-outline bg-gs-surface px-3.5 font-headline text-[15px] font-semibold text-gs-text select-none hover:bg-gs-surface-2">
+                  <div className="flex flex-wrap items-center gap-2 md:shrink-0">
+                    {shownPage.pages > 1 && <PagerSummaryV2 shown={shownPage} onPage={goToPage} />}
+                    <label htmlFor="select-all" className={`${selecting ? '' : 'max-sm:hidden'} flex h-11 cursor-pointer items-center gap-2 rounded-gs-button border-2 border-gs-outline bg-gs-surface px-3.5 font-headline text-[15px] font-semibold text-gs-text select-none hover:bg-gs-surface-2`}>
                       <input
                         id="select-all"
                         type="checkbox"
-                        checked={files.length > 0 && selectedIds.size === files.length}
-                        onChange={(e) => handleSelectAll(e.target.checked)}
+                        checked={pageItems.length > 0 && pickedHere === pageItems.length}
+                        ref={(box) => { if (box) box.indeterminate = pickedHere > 0 && pickedHere < pageItems.length; }}
+                        onChange={(e) => handleSelectPage(e.target.checked)}
                         className="h-[18px] w-[18px] cursor-pointer accent-gs-primary"
                       />
-                      Select all
+                      {shownPage.pages > 1 ? 'Select this page' : 'Select all'}
                     </label>
+                    {files.length > 0 && !selecting && (
+                      <Button icon="list-checks" title="Then click or tap each file you want. Shift chooses everything in between." onClick={() => setSelectMode(true)}>Select</Button>
+                    )}
+                    {selecting && <Button icon="check" onClick={clearSelection}>Done</Button>}
+                    {!wideScreen && (
+                      <IconButton icon={viewMode === 'grid' ? 'list' : 'layout-grid'} label={viewMode === 'grid' ? 'List view' : 'Grid view'}
+                        onClick={() => setViewMode(viewMode === 'grid' ? 'list' : 'grid')} className="h-11! w-11! border-2 border-gs-outline bg-gs-surface" />
+                    )}
                     <IconButton icon="refresh-cw" label="Refresh this folder" onClick={() => loadFiles(currentPath)} className="h-11! w-11! border-2 border-gs-outline bg-gs-surface" />
                   </div>
                 </div>
 
-                {/* Drag and Drop Zone — Only for users with upload permission */}
-                {canUpload && (
+                {/* Drag and Drop Zone — Only for users with upload permission. A phone has nothing to drag; its Upload button is always in view. */}
+                {canUpload && wideScreen && (
                   <div className="px-7 pt-7">
                     <div
                       onDragOver={(e) => e.preventDefault()}
@@ -1339,7 +1557,7 @@ export const WebConsoleV2: React.FC = () => {
 
                 {/* Action Queue */}
                 {queuedActions.length > 0 && (
-                  <div className="px-7 pt-7">
+                  <div className="px-4 pt-5 md:px-7 md:pt-7">
                     <div className="flex flex-col gap-4 rounded-gs-card border-2 border-gs-outline bg-gs-surface p-5">
                       <div className="flex items-center justify-between">
                         <h3 className="text-lg font-semibold text-gs-text">
@@ -1407,33 +1625,71 @@ export const WebConsoleV2: React.FC = () => {
                     onUploadClick={() => fileInputRef.current?.click()}
                   />
                 ) : (
-                  <div className="flex flex-col gap-7 px-7 pt-7 pb-24">
+                  <div className={`flex flex-col gap-7 px-4 pt-5 md:px-7 md:pt-7 ${selecting ? 'pb-32' : 'pb-24'}`}>
+                    {/* Everything beyond this page is chosen only on purpose, and only once the whole list is here. */}
+                    {shownPage.pages > 1 && pageItems.length > 0 && pickedHere === pageItems.length && (
+                      <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-gs-card border-2 border-gs-outline bg-gs-tint-mustard px-4 py-2.5 text-[15px] text-gs-text">
+                        {allPicked ? (
+                          <span>All {allMatches.toLocaleString()} items are selected.</span>
+                        ) : (
+                          <>
+                            <span>The {pageItems.length.toLocaleString()} items on this page are selected.</span>
+                            {!listingProgress && (
+                              <Button size="sm" onClick={() => setSelectedIds(previous => new Set([...previous, ...folders.map(f => f.id), ...filteredFiles.map(f => f.id)]))}>
+                                Select all {allMatches.toLocaleString()}{searchQuery.trim() ? ' matches' : ' in this folder'}
+                              </Button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
+
                     {/* Quick Access Pins */}
-                    <QuickAccessCardsV2
+                    {shownPage.page === 1 && <QuickAccessCardsV2
                       recentFiles={filteredFiles}
                       selectedIds={selectedIds}
+                      selecting={selecting}
                       onToggleSelect={handleToggleSelect}
+                      onHold={toggleSelect}
+                      onActivate={handleActivate}
                       onOpenInspector={setActiveInspectorFile}
-                    />
+                    />}
 
                     {/* Folders */}
-                    <FolderGridV2
-                      folders={folders}
-                      onOpenFolder={(path) => loadFiles(path)}
+                    {(shownPage.page === 1 || shownPage.folders.length > 0) && <FolderGridV2
+                      folders={shownPage.folders}
+                      total={folders.length}
+                      selectedIds={selectedIds}
+                      selecting={selecting}
+                      onToggleSelect={handleToggleSelect}
+                      onHold={toggleSelect}
+                      onActivate={handleActivate}
                       onCreateFolderClick={() => setIsNewFolderOpen(true)}
                       onOpenOptions={(folder) => setActiveInspectorFile(folder)}
                       hasOptions={(folder) => canonicalPath(folder.path) !== 'SecureVault'}
-                    />
+                    />}
 
                     {/* Files Grid / List */}
                     <FileListV2
-                      files={filteredFiles}
+                      files={shownPage.files}
+                      total={Math.max(filteredFiles.length, shownPage.total - folders.length)}
+                      onCreateFolderClick={shownPage.page > 1 && shownPage.folders.length === 0 ? () => setIsNewFolderOpen(true) : undefined}
                       viewMode={viewMode}
                       selectedIds={selectedIds}
+                      selecting={selecting}
                       onToggleSelect={handleToggleSelect}
+                      onHold={toggleSelect}
+                      onActivate={handleActivate}
                       onDownloadItem={handleDownloadItem}
                       onOpenInspector={setActiveInspectorFile}
                     />
+                    {shownPage.waiting && (
+                      <p role="status" className="flex items-center justify-center gap-2 py-6 text-[15px] text-gs-text-2">
+                        <AppIcon name="loader-circle" size={16} className="animate-spin" />
+                        Getting this page from your phone…
+                      </p>
+                    )}
+                    {shownPage.pages > 1 && <PagerV2 shown={shownPage} onPage={goToPage} />}
                   </div>
                 )}
               </div>
@@ -1442,14 +1698,16 @@ export const WebConsoleV2: React.FC = () => {
         </main>
 
         {/* Floating Action Bar */}
-        <FloatingActionBarV2
+        {isFileSurface && !fileRequestFailed && !isLoadingFiles && <FloatingActionBarV2
           selectedCount={selectedIds.size}
+          selecting={selecting}
+          raised={filesMoving}
           onDownload={() => { void handleDownloadItems(selectedFilesList); }}
-          onShare={() => selectedFilesList.length > 0 && setShareTarget(selectedFilesList[0])}
+          onShare={() => selectedFilesList.length === 1 && setShareTarget(selectedFilesList[0])}
           onMove={() => setMoveTargets(selectedFilesList)}
           onDelete={() => setDeleteTargets(selectedFilesList)}
-          onClearSelection={() => setSelectedIds(new Set())}
-        />
+          onClearSelection={clearSelection}
+        />}
 
         {/* Floating Transfer Dock */}
         <FloatingTransferDockV2
@@ -1470,6 +1728,8 @@ export const WebConsoleV2: React.FC = () => {
           isFavorite={(() => { try { return activeInspectorFile ? favoritePaths.has(canonicalPath(activeInspectorFile.path)) : false; } catch { return false; } })()}
           favoriteBusy={(() => { try { return activeInspectorFile ? pendingFavorites.has(canonicalPath(activeInspectorFile.path)) : false; } catch { return false; } })()}
           onToggleFavorite={(f) => { void toggleFavorite(f.path); }}
+          onPrevious={inspected > 0 ? () => setActiveInspectorFile(shownPage.files[inspected - 1]) : undefined}
+          onNext={inspected >= 0 && inspected < shownPage.files.length - 1 ? () => setActiveInspectorFile(shownPage.files[inspected + 1]) : undefined}
           preview={activeInspectorFile && !activeInspectorFile.isDirectory
             ? <FilePreviewV2 key={activeInspectorFile.path} file={activeInspectorFile} request={request} nodeId={authenticatedNodeId} />
             : undefined}
@@ -1496,7 +1756,8 @@ export const WebConsoleV2: React.FC = () => {
           isOpen={moveTargets.length > 0}
           onClose={() => setMoveTargets([])}
           onMoveItems={handleMoveItems}
-          availableFolders={[{ name: 'Your files', path: '/' }, ...folders.map(folder => ({ name: folder.name, path: folder.path }))]}
+          availableFolders={[{ name: 'Your files', path: '/' }, ...files.filter(mayMoveInto).map(folder => ({ name: folder.name, path: folder.path }))]}
+          loadFolders={loadMoveFolders}
         />
 
         <DeleteConfirmModalV2
@@ -1516,5 +1777,6 @@ export const WebConsoleV2: React.FC = () => {
         />
       </div>
     </div>
+    </ThumbnailContext.Provider>
   );
 };

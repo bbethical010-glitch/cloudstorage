@@ -4,7 +4,7 @@
  * Icons are decorative by default (aria-hidden). Give the parent control an accessible name, or pass `label`.
  */
 import React from 'react';
-import { ArrowDown, ArrowDownUp, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp, ArrowUpDown, AudioLines, BadgeCheck, Ban, BatteryCharging, BatteryWarning, Bell, Bug, Calendar, Camera, Check, ChevronDown, ChevronRight, ChevronUp, CircleAlert, CircleArrowUp, CircleCheck, CircleHelp, CirclePause, CirclePlus, CircleX, Clock, ClockAlert, Cloud, CloudOff, CloudUpload, Copy, CornerDownRight, Database, Download, Ellipsis, EllipsisVertical, Eye, EyeOff, File, FileArchive, FileCode, FilePenLine, FileText, FileType, FileUp, FileVideo, FileWarning, Film, Flame, Folder, FolderArchive, FolderInput, FolderOpen, FolderPlus, FolderSymlink, FolderX, Gauge, HardDrive, Hash, Hourglass, House, Image, ImagePlus, Images, Info, Key, KeyRound, LayoutGrid, Link, Link2Off, List, ListChecks, ListFilter, LoaderCircle, Lock, LockKeyhole, LockOpen, Map, Maximize2, Megaphone, MessageSquareWarning, Minus, Monitor, Moon, Music, PanelLeftClose, PanelLeftOpen, Pause, Pencil, Pin, Play, Plus, Power, PowerOff, QrCode, RadioTower, RefreshCw, RotateCcw, RotateCcwKey, ScanQrCode, Search, Server, Settings, Share2, Shield, ShieldCheck, SlidersHorizontal, Smartphone, SmartphoneNfc, Sparkles, SquareCheck, Star, Sun, TimerOff, Trash2, TriangleAlert, Unplug, Upload, User, Users, Video, WifiOff, X, Zap, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowDownUp, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp, ArrowUpDown, AudioLines, BadgeCheck, Ban, BatteryCharging, BatteryWarning, Bell, Bug, Calendar, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, CircleArrowUp, CircleCheck, CircleHelp, CirclePause, CirclePlus, CircleX, Clock, ClockAlert, Cloud, CloudOff, CloudUpload, Copy, CornerDownRight, Database, Download, Ellipsis, EllipsisVertical, ExternalLink, Eye, EyeOff, File, FileArchive, FileCode, FilePenLine, FileText, FileType, FileUp, FileVideo, FileWarning, Film, Flame, Folder, FolderArchive, FolderInput, FolderOpen, FolderPlus, FolderSymlink, FolderX, Gauge, HardDrive, Hash, Hourglass, House, Image, ImagePlus, Images, Info, Key, KeyRound, LayoutGrid, Link, Link2Off, List, ListChecks, ListFilter, LoaderCircle, Lock, LockKeyhole, LockOpen, Map, Maximize2, Megaphone, Menu, MessageSquareWarning, Minus, Monitor, Moon, Music, PanelLeftClose, PanelLeftOpen, Pause, Pencil, Pin, Play, Plus, Power, PowerOff, QrCode, RadioTower, RefreshCw, RotateCcw, RotateCcwKey, ScanQrCode, Search, Server, Settings, Share2, Shield, ShieldCheck, SlidersHorizontal, Smartphone, SmartphoneNfc, Sparkles, SquareCheck, Star, Sun, TimerOff, Trash2, TriangleAlert, Unplug, Upload, User, Users, Video, WifiOff, X, Zap, type LucideIcon } from 'lucide-react';
 
 const ICONS = {
   'arrow-down': ArrowDown,
@@ -25,6 +25,7 @@ const ICONS = {
   'camera': Camera,
   'check': Check,
   'chevron-down': ChevronDown,
+  'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight,
   'chevron-up': ChevronUp,
   'circle-alert': CircleAlert,
@@ -45,6 +46,7 @@ const ICONS = {
   'download': Download,
   'ellipsis': Ellipsis,
   'ellipsis-vertical': EllipsisVertical,
+  'external-link': ExternalLink,
   'eye': Eye,
   'eye-off': EyeOff,
   'file': File,
@@ -89,6 +91,7 @@ const ICONS = {
   'map': Map,
   'maximize-2': Maximize2,
   'megaphone': Megaphone,
+  'menu': Menu,
   'message-square-warning': MessageSquareWarning,
   'minus': Minus,
   'monitor': Monitor,

@@ -211,7 +211,8 @@ test('a file too big to preview says so, and a refused preview is a quiet note, 
   const host = await installUiRepairHost(page);
   await showFile(page, host, 'manual.pdf', 50_000_000);
   await expect(preview(page)).toContainText('This file is 50.0 MB. Previews here go up to 41.9 MB');
-  expect(host.requests('/api/file-content')).toHaveLength(0);
+  // The cards ask for its small picture; the file itself is never read.
+  expect(host.requests('/api/file-content').filter(call => !call.url.searchParams.has('thumb'))).toHaveLength(0);
 
   await inspector(page).getByRole('button', { name: 'Close file details' }).click();
   await fileSection(page).getByText(UI_REPAIR_FILE, { exact: true }).click();

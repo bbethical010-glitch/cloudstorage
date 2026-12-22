@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { SIDE_NAV_COLLAPSE_AT, SIDE_NAV_MAX_WIDTH, SIDE_NAV_MIN_WIDTH } from '../../lib/sideNavLayout';
 import { WeatherElement } from '../ui/Weather';
 import { weatherForConsole, type WeatherState } from '../../lib/weather';
@@ -30,6 +30,10 @@ interface SideNavV2Props {
   onResetWidth?: () => void;
   /** Hides the sidebar; the top bar then offers to show it again. */
   onHide?: () => void;
+  /** A phone-sized window: the sidebar slides over the page and closes after each choice. */
+  drawer?: boolean;
+  /** In the drawer: the folder picker, which has no room in the phone's top bar. */
+  onUploadFolderClick?: () => void;
 }
 
 export const SideNavV2: React.FC<SideNavV2Props> = ({
@@ -47,7 +51,26 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
   onResize,
   onResetWidth,
   onHide,
+  drawer = false,
+  onUploadFolderClick,
 }) => {
+  const drawerPanel = useRef<HTMLElement>(null);
+  const closeDrawer = useRef(onHide);
+  closeDrawer.current = onHide;
+  useEffect(() => {
+    if (!drawer) return undefined;
+    const opener = document.activeElement;
+    const { overflow } = document.body.style;
+    document.body.style.overflow = 'hidden';
+    drawerPanel.current?.focus();
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closeDrawer.current?.(); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = overflow;
+      window.removeEventListener('keydown', onKey);
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, [drawer]);
   const dragging = useRef(false);
   const widthBeforeDrag = useRef<number | undefined>(undefined);
   const onHandlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -113,7 +136,15 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
   ];
 
   return (
-    <aside aria-label="Sidebar" className="gs-side-in relative md:fixed left-0 top-0 h-auto md:h-screen w-full md:w-[var(--gs-nav-w,18rem)] bg-gs-surface border-b-2 md:border-b-0 md:border-r-2 border-gs-outline z-50 flex flex-col justify-between md:overflow-y-auto md:overflow-x-hidden">
+    <>
+    {drawer && <div aria-hidden="true" onClick={onHide} className="gs-fade-in fixed inset-0 z-50 bg-gs-overlay" />}
+    <aside
+      ref={drawerPanel}
+      tabIndex={drawer ? -1 : undefined}
+      aria-label="Sidebar"
+      {...(drawer ? { role: 'dialog', 'aria-modal': true } : {})}
+      className={`gs-side-in fixed left-0 top-0 h-dvh bg-gs-surface border-r-2 border-gs-outline z-50 flex flex-col justify-between overflow-y-auto overflow-x-hidden outline-none ${drawer ? 'w-[min(20rem,86vw)] overscroll-contain' : 'w-[var(--gs-nav-w,18rem)]'}`}
+    >
       <div className="p-4 flex flex-col gap-5">
         <div className="flex items-center justify-between gap-2">
           <button
@@ -129,11 +160,11 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
             <button
               type="button"
               onClick={onHide}
-              aria-label="Hide sidebar"
-              title="Hide sidebar"
+              aria-label={drawer ? 'Close menu' : 'Hide sidebar'}
+              title={drawer ? 'Close menu' : 'Hide sidebar'}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-gs-button text-gs-text hover:bg-gs-surface-2 transition-colors"
             >
-              <AppIcon name="panel-left-close" size={18} />
+              <AppIcon name={drawer ? 'x' : 'panel-left-close'} size={18} />
             </button>
           )}
         </div>
@@ -141,6 +172,9 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
         {/* Upload is absent from the DOM for viewers. */}
         {canUpload && (
           <Button variant="primary" icon="upload" onClick={onUploadClick} className="h-12 w-[calc(100%-3px)] text-base">Upload</Button>
+        )}
+        {canUpload && drawer && onUploadFolderClick && (
+          <Button icon="folder-input" onClick={onUploadFolderClick} className="-mt-2 w-full">Upload folder</Button>
         )}
 
         <nav className="flex flex-col gap-1" aria-label="Sections">
@@ -242,5 +276,6 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
         </div>
       )}
     </aside>
+    </>
   );
 };

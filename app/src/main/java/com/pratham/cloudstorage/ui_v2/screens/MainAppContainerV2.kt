@@ -143,6 +143,11 @@ fun MainAppContainerV2(
         onJoinHandled()
     }
 
+    // The files open in the viewer. Only the one in view is saved: after a turn of the phone the rest comes from the folder.
+    var viewing by remember { mutableStateOf<Pair<List<com.pratham.cloudstorage.NativeFileEntry>, Int>?>(null) }
+    var viewingPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var viewingIn by rememberSaveable { mutableStateOf<String?>(null) }
+
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = showQrScannerModal,
@@ -251,7 +256,9 @@ fun MainAppContainerV2(
                                     onOpen = onOpenFile,
                                     onSelectStorageFolder = onSelectFolder,
                                     onUploadFile = onUploadFile,
-                                    onBack = { currentTab = AppTabV2.Host }
+                                    onBack = { currentTab = AppTabV2.Host },
+                                    onView = { files, index -> viewing = files to index; viewingPath = files.getOrNull(index)?.path?.relative; viewingIn = selectedUri?.toString() },
+                                    covered = viewingPath != null
                                 )
 
                                 screen.tab == AppTabV2.Transfers -> TransfersScreenV2(
@@ -304,6 +311,24 @@ fun MainAppContainerV2(
                 }
             }
         }
+
+        viewingPath?.let { path ->
+            val open = viewing ?: filesState.folder?.entries.orEmpty().filter { com.pratham.cloudstorage.ui_v2.files.previewKind(it.document) != null }
+                .let { files -> files.indexOfFirst { it.path.relative == path }.takeIf { it >= 0 }?.let { files to it } }?.also { viewing = it }
+            val close = { viewing = null; viewingPath = null }
+            if (viewingIn != selectedUri?.toString()) LaunchedEffect(selectedUri) { close() } // Another drive or folder was chosen.
+            else if (open != null) com.pratham.cloudstorage.ui_v2.files.FileViewerV2(
+                files = open.first, first = open.second, folder = selectedUri,
+                onShowing = { viewingPath = it.path.relative }, onOpenElsewhere = onOpenFile, onClose = close
+            )
+            // The folder changed hands or the file is gone: there is nothing to come back to.
+            else if (!filesState.loading && (filesState.folder != null || filesState.error != null)) LaunchedEffect(path) { close() }
+        }
+
+        com.pratham.cloudstorage.ui_v2.components.NoticesV2(
+            files = filesState.notice, transfers = transferSnapshot, onOpenTransfers = { viewing = null; viewingPath = null; currentTab = AppTabV2.Transfers },
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 72.dp)
+        )
 
         // Setup (G3d). New installs get the whole flow once; if the folder or the account goes missing later,
         // only those steps come back. Installs that already have both never see it.

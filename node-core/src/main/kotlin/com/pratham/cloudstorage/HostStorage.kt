@@ -29,6 +29,8 @@ interface HostNode {
     /** Moves this item from [parent] into [folder] without copying its contents. */
     fun moveTo(parent: HostNode, folder: HostNode): Boolean
     fun delete(): Boolean
+    /** A JPEG picture of this file at most [maxPixels] on its longest side, or null when there is none to show. Never throws. */
+    fun thumbnail(maxPixels: Int): ByteArray? = null
 }
 
 /** A row of a folder listing, read in one go: listing a big folder must not cost a storage call per file. */
@@ -64,6 +66,8 @@ interface HostStorage {
     fun availableBytes(): Long?
     fun totalBytes(): Long?
     fun mimeTypeForExtension(extension: String): String?
+    /** Whether [HostNode.thumbnail] can answer at all; the console asks for pictures only then. */
+    val makesThumbnails: Boolean get() = false
 }
 
 /** The host's file search. Results are always filtered by the caller's scope. */

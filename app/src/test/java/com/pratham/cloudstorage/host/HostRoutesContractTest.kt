@@ -138,8 +138,16 @@ class HostRoutesContractTest {
                 if (bytes.size > 3 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) zip(bytes) else bytes.toString(Charsets.UTF_8)
             }
         } catch (failure: java.io.IOException) { "<connection ended: ${failure.javaClass.simpleName}>" }
-        log.append(stable(text).trimEnd()).append("\n\n")
+        val answer = stable(text).trimEnd()
+        log.append(if (path == "/api/files?path=Private") inLabelOrder(answer) else answer).append("\n\n")
         return text
+    }
+
+    /** Private holds one folder per person, named by a random ID, so its name order differs every run: list it by label. */
+    private fun inLabelOrder(answer: String): String {
+        val item = Regex("(?s)(?<=\n)    \\{\n.*?\n    \\}")
+        val sorted = item.findAll(answer).map { it.value }.sorted().iterator()
+        return item.replace(answer) { sorted.next() }
     }
 
     private fun zip(bytes: ByteArray) = ZipInputStream(ByteArrayInputStream(bytes)).use { input ->
@@ -274,6 +282,9 @@ class HostRoutesContractTest {
         section("Several items at once")
         call("mia", "POST", "/api/bulk_action", json("""{"action":"move","items":[{"path":"","name":"move me.txt"}],"destinationPath":"b"}""")); call("mia", "POST", "/api/bulk_action", json("""{"action":"move","items":[{"path":"","name":"gone"}],"destinationPath":"b"}""")); call("mia", "POST", "/api/bulk_action", json("""{"action":"move","items":[{"path":"","name":"b"}],"destinationPath":"nowhere"}"""))
         call("mia", "POST", "/api/bulk_action", json("""{"action":"delete","items":[{"path":"b","name":"move me.txt"},{"path":"Photos","name":"beach.jpg"}]}""")); call("ed", "POST", "/api/bulk_action", json("""{"action":"delete","items":[{"path":"b","name":"keep.txt"}]}""")); call("mia", "POST", "/api/bulk_action", json("""{"action":"burn","items":[]}""")); call("mia", "POST", "/api/bulk_action", json("not json")); call("mia", "POST", "/api/bulk_action", json("""{"action":"move","items":[{"path":"Private","name":"$ed"}],"destinationPath":"b"}"""))
+        file("a/two.txt", "2"); file("b/two.txt", "already here"); file("a/three.txt", "3")
+        call("mia", "POST", "/api/bulk_action", json("""{"action":"move","items":[{"path":"a","name":"two.txt"},{"path":"a","name":"three.txt"},{"path":"","name":"b"}],"destinationPath":"b"}"""))
+        call("vic", "GET", "/api/file-content?path=b/two.txt&thumb=320"); call("vic", "GET", "/api/file-content?path=b/two.txt&thumb=9"); call("vic", "GET", "/api/file-content?path=Private/$ed&thumb=320")
         disk("after deleting and moving")
 
         section("Older upload routes are closed")

@@ -4,7 +4,7 @@ import { isTransferInFlight, type TransferBatch, type TransferRecord } from './t
 
 /**
  * How fast files are moving, measured in this browser from the bytes the transfers report: the bytes moved over the
- * last few seconds divided by the time. Nothing is shown until there is a second of data, and it shows nothing once
+ * last few seconds divided by the time, or over a longer stretch when the phone confirms parts further apart. Nothing is shown until there is a second of data, and it shows nothing once
  * nothing is moving (the Transfers page then says "Not measured yet").
  */
 export interface SpeedSample { at: number; bytes: number }
@@ -12,14 +12,24 @@ export interface SpeedSample { at: number; bytes: number }
 export const SPEED_WINDOW_MS = 4_000;
 const MIN_SPAN_MS = 1_000;
 
-/** Bytes per second over the samples inside the window ending at [now], or null when there is too little to say. */
+/** A slow connection is measured over this long: there the phone confirms a part every 10-15 s, often two at once. */
+export const SLOW_WINDOW_MS = 30_000;
+/** Fewer steps than this inside the short window say more about when parts happen to land than about the speed. */
+const ENOUGH_STEPS = 3;
+
+/**
+ * Bytes per second up to [now], or null when there is too little to say. Measured over [windowMs] while parts arrive
+ * often, else over [SLOW_WINDOW_MS] or since the transfer began. Counting up to now, a transfer that stalls slows down.
+ */
 export function bytesPerSecond(samples: readonly SpeedSample[], now: number, windowMs = SPEED_WINDOW_MS): number | null {
+  if (samples.length < 2) return null;
+  const total = samples[samples.length - 1].bytes;
   const recent = samples.filter(sample => now - sample.at <= windowMs);
-  if (recent.length < 2) return null;
-  const first = recent[0], last = recent[recent.length - 1];
-  const span = Math.max(now, last.at) - first.at;
-  if (span < MIN_SPAN_MS) return null;
-  return Math.max(0, (last.bytes - first.bytes) * 1000 / span);
+  const steps = recent.filter((sample, i) => i > 0 && sample.bytes > recent[i - 1].bytes).length;
+  const earlier = samples.filter(sample => sample.bytes < total);
+  const base = steps >= ENOUGH_STEPS ? recent[0] : earlier.filter(sample => now - sample.at >= SLOW_WINDOW_MS).pop() ?? earlier[0];
+  if (!base || now - base.at < MIN_SPAN_MS) return null;
+  return (total - base.bytes) * 1000 / (now - base.at);
 }
 
 export function formatSpeed(rate: number): string {
@@ -51,7 +61,8 @@ export function useTransferSpeed(transfers: readonly TransferRecord[], batches: 
     // Clearing the history lowers the total: start measuring again rather than report a negative speed.
     if (list.length > 0 && total < list[list.length - 1].bytes) { list.length = 0; startedAt.current = total; }
     list.push({ at: now, bytes: total });
-    while (list.length > 0 && now - list[0].at > SPEED_WINDOW_MS * 2) list.shift();
+    // One sample from before the long window stays: slow parts are measured from it.
+    while (list.length > 2 && now - list[1].at >= SLOW_WINDOW_MS) list.shift();
   }, [total]);
 
   useEffect(() => {

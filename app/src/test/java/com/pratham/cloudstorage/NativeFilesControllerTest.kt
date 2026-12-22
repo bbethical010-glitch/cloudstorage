@@ -223,4 +223,63 @@ class NativeFilesControllerTest {
         assertEquals("a", controller.state.value.path.relative)
         assertEquals(NativeFilesErrorKind.PROVIDER_UNAVAILABLE, controller.state.value.errorKind)
     }
+
+    @Test fun goingBackShowsTheFolderAtOnceAndReadsItAgainBehindTheList() = runBlocking {
+        val provider = TestNativeDocuments(); provider.add("a", true); provider.add("a/inside")
+        val controller = NativeFilesController(this, { NativeFileRepository(provider) {} })
+        suspend fun settled() = withTimeout(5000) { controller.state.first { it.folder != null && !it.loading } }
+        controller.refresh(); settled()
+        controller.refresh(CanonicalStoragePath.parse("a")); assertTrue(controller.state.value.loading); settled()
+        provider.add("b")
+        controller.refresh(CanonicalStoragePath.parse(""))
+        assertFalse("the list seen before is there at once", controller.state.value.loading)
+        assertEquals(listOf("a"), names(controller))
+        withTimeout(5000) { controller.state.first { it.folder!!.entries.size == 2 } }
+        assertEquals(listOf("a", "b"), names(controller))
+        // Pressing Refresh on the open folder still reads it in view.
+        controller.refresh(); assertTrue(controller.state.value.loading); settled(); Unit
+    }
+
+    @Test fun aNewStorageFolderNeverShowsTheOldOnesList() = runBlocking {
+        val old = TestNativeDocuments(); old.add("same", true); old.add("same/private")
+        val new = TestNativeDocuments(); new.add("same", true); new.add("same/public")
+        var source = old
+        val controller = NativeFilesController(this, { NativeFileRepository(source) {} }, Dispatchers.Unconfined)
+        controller.refresh(CanonicalStoragePath.parse("same")); yield()
+        controller.refresh(CanonicalStoragePath.parse("")); yield()
+        source = new; controller.reset(); yield()
+        controller.refresh(CanonicalStoragePath.parse("same"))
+        assertNull(controller.state.value.folder); yield()
+        assertEquals(listOf("public"), names(controller))
+    }
+
+    @Test fun anActionSaysHowItEndedAndADeletedItemLeavesTheListAtOnce() = runBlocking {
+        val provider = TestNativeDocuments(); provider.add("a"); provider.add("b")
+        val controller = NativeFilesController(this, { NativeFileRepository(provider) {} }, Dispatchers.Unconfined)
+        controller.refresh(); yield()
+        assertNull(controller.state.value.notice)
+        controller.delete(controller.state.value.folder!!.entries.first().document); yield(); yield()
+        val deleted = controller.state.value.notice!!
+        assertTrue(deleted.done); assertEquals("Moved to the Bin", deleted.title); assertTrue(deleted.detail!!.contains("“a”"))
+        assertEquals(listOf("b"), names(controller))
+        controller.create("b"); yield(); yield()
+        val refused = controller.state.value.notice!!
+        assertFalse(refused.done); assertTrue(refused.id > deleted.id); assertTrue(refused.detail!!.contains("already exists"))
+        assertNull("a refused action leaves the list on screen", controller.state.value.error)
+        assertEquals(listOf("b"), names(controller))
+    }
+
+    @Test fun openingAFileAsksAboutThatFileOnly() = runBlocking {
+        val provider = TestNativeDocuments(); provider.add("a")
+        val controller = NativeFilesController(this, { NativeFileRepository(provider) {} }, Dispatchers.Unconfined)
+        controller.refresh(); yield()
+        var listings = 0; provider.afterQuery = { listings++ }
+        var opened: String? = null
+        controller.open(controller.state.value.folder!!.entries.single()) { uri, _ -> opened = uri }; yield()
+        assertTrue(opened!!.endsWith("id:a")); assertEquals(0, listings)
+        provider.rows.remove("a")
+        controller.open(controller.state.value.folder!!.entries.single()) { _, _ -> fail("a file that is gone was opened") }; yield()
+        assertFalse(controller.state.value.notice!!.done)
+        assertNotNull("the list stays", controller.state.value.folder)
+    }
 }

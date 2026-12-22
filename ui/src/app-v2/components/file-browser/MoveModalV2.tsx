@@ -11,8 +11,16 @@ interface MoveModalV2Props {
   isOpen: boolean;
   onClose: () => void;
   onMoveItems: (items: FileNode[], targetFolder: string) => Promise<void> | void;
-  availableFolders?: { path: string; name: string; count?: number }[];
+  availableFolders?: MoveFolder[];
+  /** Lists the folders inside one, as they arrive; with it, every folder can be opened here. */
+  loadFolders?: (path: string, onFolders: (folders: MoveFolder[]) => void, wanted: () => boolean) => Promise<void>;
 }
+
+export interface MoveFolder { path: string; name: string; count?: number }
+
+const trimmed = (path: string) => path.replace(/\/+$/, '') || '/';
+const parentPath = (path: string) => trimmed(path.split('/').slice(0, -1).join('/'));
+const nameOf = (path: string) => trimmed(path) === '/' ? 'Your files' : trimmed(path).split('/').pop()!;
 
 export const MoveModalV2: React.FC<MoveModalV2Props> = props => !props.isOpen || props.items.length === 0 ? null : (
   <MoveSession key={JSON.stringify([props.currentPath, props.items.map(item => [item.id, item.path, item.name])])} {...props} />
@@ -24,7 +32,12 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
   onClose,
   onMoveItems,
   availableFolders = [],
+  loadFolders,
 }) => {
+  // The folder looked into here; null shows the list the page gave.
+  const [inside, setInside] = useState<string | null>(null);
+  const [opened, setOpened] = useState<{ folders: MoveFolder[]; loading: boolean; problem: string | null }>({ folders: [], loading: false, problem: null });
+  const shown = inside === null ? availableFolders : [{ path: inside, name: nameOf(inside) }, ...opened.folders];
   const [selectedTarget, setSelectedTarget] = useState<string>('');
   const [search, setSearch] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -32,8 +45,8 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
   const inFlight = useRef(false);
   const active = useRef(true);
   const id = useId();
-  const isCurrentFolder = (path: string) => (path.replace(/\/+$/, '') || '/') === (currentPath.replace(/\/+$/, '') || '/');
-  const validTarget = availableFolders.some(folder => folder.path === selectedTarget && !isCurrentFolder(folder.path));
+  const isCurrentFolder = (path: string) => trimmed(path) === trimmed(currentPath);
+  const validTarget = shown.some(folder => folder.path === selectedTarget && !isCurrentFolder(folder.path));
 
   useEffect(() => {
     active.current = true;
@@ -47,10 +60,28 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
     }
   }, [validTarget]);
 
+  const look = (path: string) => {
+    setInside(path);
+    setSearch('');
+    setError(null);
+    setSelectedTarget(isCurrentFolder(path) ? '' : path);
+  };
+  useEffect(() => {
+    if (inside === null || !loadFolders) return undefined;
+    let wanted = true;
+    setOpened({ folders: [], loading: true, problem: null });
+    loadFolders(inside, folders => { if (wanted) setOpened(current => ({ ...current, folders })); }, () => wanted)
+      .then(() => { if (wanted) setOpened(current => ({ ...current, loading: false })); })
+      .catch(failure => { if (wanted) setOpened(current => ({ ...current, loading: false, problem: failure instanceof Error ? failure.message : 'Couldn’t open that folder. Try again.' })); });
+    return () => { wanted = false; };
+    // Asked once per folder opened, whatever else the page redraws meanwhile.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inside]);
+
   const totalBytes = items.reduce((acc, it) => acc + (it.size || 0), 0);
   const formattedTotal = formatSize(totalBytes);
 
-  const filtered = availableFolders.filter((f) =>
+  const filtered = shown.filter((f) =>
     f.name.toLowerCase().includes(search.toLowerCase()) || f.path.toLowerCase().includes(search.toLowerCase())
   );
 
@@ -93,9 +124,18 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
             <input id={`${id}-search`} disabled={isSubmitting} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search folders" className={`${fieldClass} pl-10`} type="text" />
           </div>
 
+          {inside !== null && (
+            <div className="flex min-w-0 items-center gap-2">
+              <Button size="sm" icon="arrow-left" disabled={isSubmitting}
+                onClick={() => { if (inside === '/') { setInside(null); setSelectedTarget(''); } else look(parentPath(inside)); }}>Back</Button>
+              <span className="min-w-0 truncate text-sm text-gs-text-2">Looking in <span className="font-semibold text-gs-text">{nameOf(inside)}</span></span>
+            </div>
+          )}
+
           <div className="flex max-h-56 flex-col overflow-y-auto rounded-gs-card border-2 border-gs-outline bg-gs-surface">
+            {inside !== null && opened.problem && <p role="alert" className="p-3 text-sm text-gs-error">{opened.problem}</p>}
             {filtered.length === 0 && <p className="p-3 text-sm text-gs-text-2">
-              {availableFolders.length === 0
+              {shown.length === 0
                 ? 'No folders to move to yet. Open a folder first so Enablit can list them.'
                 : 'No folders match.'}
             </p>}
@@ -103,7 +143,7 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
               const isSelected = folder.path === selectedTarget;
               if (isCurrentFolder(folder.path)) {
                 return (
-                  <div key={folder.path} className="flex cursor-not-allowed items-center justify-between gap-3 border-b border-gs-border bg-gs-surface-2 px-3 py-2.5 text-gs-text-2 last:border-b-0">
+                  <div key={folder.path} className="flex shrink-0 cursor-not-allowed items-center justify-between gap-3 border-b border-gs-border bg-gs-surface-2 px-3 py-2.5 text-gs-text-2 last:border-b-0">
                     <span className="flex min-w-0 items-center gap-2.5">
                       <AppIcon name="folder" size={18} className="shrink-0" />
                       <span className="truncate font-headline text-[15px] font-semibold">{folder.name}</span>
@@ -113,32 +153,41 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
                 );
               }
               return (
-                <button
-                  key={folder.path}
-                  type="button"
-                  disabled={isSubmitting}
-                  aria-pressed={isSelected}
-                  onClick={() => { setSelectedTarget(folder.path); setError(null); }}
-                  className={`flex items-center justify-between gap-3 border-b border-gs-border px-3 py-2.5 text-left transition-colors last:border-b-0 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-gs-focus ${
-                    isSelected ? 'bg-gs-secondary text-gs-on-secondary' : 'text-gs-text hover:bg-gs-surface-2'}`}
-                >
-                  <span className="flex min-w-0 items-center gap-2.5">
-                    <AppIcon name="folder" size={18} className="shrink-0" />
-                    <span className="truncate text-[15px] font-semibold">{folder.name}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1.5 text-xs">
-                    {folder.count !== undefined && <span className="font-body">{folder.count} items</span>}
-                    {isSelected && <AppIcon name="check" size={18} strokeWidth={3} />}
-                  </span>
-                </button>
+                <div key={folder.path} className={`flex shrink-0 items-stretch border-b border-gs-border last:border-b-0 ${isSelected ? 'bg-gs-secondary text-gs-on-secondary' : 'text-gs-text'}`}>
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    aria-pressed={isSelected}
+                    onClick={() => { setSelectedTarget(folder.path); setError(null); }}
+                    onDoubleClick={() => { if (loadFolders && folder.path !== inside) look(folder.path); }}
+                    className={`flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-gs-focus ${isSelected ? '' : 'hover:bg-gs-surface-2'}`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <AppIcon name={folder.path === inside ? 'folder-open' : 'folder'} size={18} className="shrink-0" />
+                      <span className="truncate text-[15px] font-semibold">{folder.name}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1.5 text-xs">
+                      {folder.count !== undefined && <span className="font-body">{folder.count} items</span>}
+                      {isSelected && <AppIcon name="check" size={18} strokeWidth={3} />}
+                    </span>
+                  </button>
+                  {loadFolders && folder.path !== inside && (
+                    <button type="button" disabled={isSubmitting} aria-label={`Look inside ${folder.name}`} title="Look inside" onClick={() => look(folder.path)}
+                      className="flex w-11 shrink-0 items-center justify-center border-l border-gs-border hover:bg-gs-surface-2 hover:text-gs-text focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-gs-focus">
+                      <AppIcon name="chevron-right" size={18} />
+                    </button>
+                  )}
+                </div>
               );
             })}
+            {inside !== null && opened.loading && <p role="status" className="flex items-center gap-2 p-3 text-sm text-gs-text-2"><AppIcon name="loader-circle" size={14} className="animate-spin" />Looking for folders…</p>}
+            {inside !== null && !opened.loading && !opened.problem && opened.folders.length === 0 && <p className="p-3 text-sm text-gs-text-2">No folders in here.</p>}
           </div>
         </div>
 
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div className="min-w-0 truncate text-sm text-gs-text-2">
-            Move to: <span className="font-semibold text-gs-text">{validTarget ? selectedTarget : 'Choose a folder'}</span>
+            Move to: <span className="font-semibold text-gs-text">{validTarget ? (trimmed(selectedTarget) === '/' ? 'Your files' : selectedTarget) : 'Choose a folder'}</span>
           </div>
           <div className="flex shrink-0 items-center justify-end gap-3 pr-[3px]">
             <Button onClick={onClose} disabled={isSubmitting}>Cancel</Button>

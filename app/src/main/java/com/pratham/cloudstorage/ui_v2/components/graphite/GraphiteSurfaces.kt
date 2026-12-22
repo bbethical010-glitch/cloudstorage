@@ -114,6 +114,8 @@ fun GFileRow(
     onClick: (() -> Unit)? = null,
     onMore: (() -> Unit)? = null,
     onToggleSelected: ((Boolean) -> Unit)? = null,
+    /** What stands before the name; the file's own picture where there is one. */
+    leading: @Composable () -> Unit = { GFileTypeIcon(type) },
 ) {
     val c = GraphiteTheme.colors
     Row(
@@ -135,7 +137,7 @@ fun GFileRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            GFileTypeIcon(type)
+            leading()
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(name, style = EnablitTypographyV2.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("$sizeText · $modifiedText", style = GraphiteType.technical, color = c.text2, maxLines = 1)
