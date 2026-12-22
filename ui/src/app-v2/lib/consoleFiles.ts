@@ -23,15 +23,17 @@ export async function storageIsSilent(response: Response): Promise<boolean> {
 /**
  * Consume complete, bounded host pagination; malformed data is not an empty folder. [onPage] gets everything so far
  * after each page (never for SecureVault, whose names are decrypted at the end), so a large folder shows its first
- * files at once instead of after every page has arrived.
+ * files at once instead of after every page has arrived. Once [wanted] says no (the person went to another folder), the
+ * rest is not asked for, so the phone works only on the folder being looked at.
  */
 export async function listConsoleFiles(path: string, request: Request,
-  onPage?: (soFar: readonly FileNode[], total: number) => void): Promise<FileNode[]> {
+  onPage?: (soFar: readonly FileNode[], total: number) => void, wanted: () => boolean = () => true): Promise<FileNode[]> {
   const directory = canonicalPath(path);
   const items: FileNode[] = [];
   const seen = new Set<string>();
   let total: number | undefined;
   for (;;) {
+    if (!wanted()) throw new Error('This folder is no longer open.');
     const query = new URLSearchParams({ path: path || '/', offset: String(items.length), limit: String(LISTING_PAGE_SIZE) });
     const response = await request(`/api/files?${query}`);
     if (await storageIsSilent(response)) throw new Error(STORAGE_SILENT);

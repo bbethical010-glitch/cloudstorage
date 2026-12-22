@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage
 
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -9,6 +11,7 @@ import io.ktor.server.request.receiveParameters
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondBytesWriter
 import io.ktor.server.response.respondOutputStream
 import io.ktor.server.response.respondText
@@ -21,6 +24,9 @@ import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+/** Sizes a file's picture may be asked for in, longest side. */
+private val THUMBNAIL_PIXELS = 64..640
 
 private fun entryMap(entry: HostEntry, path: String): Map<String, Any?> = mapOf(
     "id" to entry.id,
@@ -87,7 +93,7 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
             return@get
         }
 
-        val folderId = storage.folderId(path)
+        val folderId = folderListings.folderId(path, storage::folderId)
         if (folderId == null) {
             call.respond(HttpStatusCode.NotFound, "Invalid path")
             return@get
@@ -98,7 +104,7 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
         try {
             val allowed = call.pathAccess()
             val basePath = path.trimEnd('/')
-            for (entry in folderListings.list(folderId, storage::list)) {
+            for (entry in folderListings.list(folderId) { storage.list(it).sortedWith(LISTING_ORDER) }) {
                 if (entry.name.startsWith(".Trash")) continue
                 if (q != null && !entry.name.contains(q, ignoreCase = true)) continue
                 val itemPath = "$basePath/${entry.name}"
@@ -176,6 +182,17 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
             if (!targetFile.isFile) {
                 call.respond(HttpStatusCode.BadRequest, mapOf("error" to "path_is_directory"))
                 return@get
+            }
+
+            // A small picture of the file for a card or row, made here: a page of 100 photos must not send 100 photos.
+            // Part of this route on purpose, so whoever may open the file, and nobody else, may see its picture.
+            call.request.queryParameters["thumb"]?.let { asked ->
+                val pixels = asked.toIntOrNull()?.takeIf { it in THUMBNAIL_PIXELS }
+                    ?: return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "INVALID_THUMBNAIL_SIZE"))
+                val picture = withContext(Dispatchers.IO) { targetFile.thumbnail(pixels) }
+                    ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "NO_THUMBNAIL"))
+                call.requireCurrentStorage(contentPath)
+                return@get call.respondBytes(picture, ContentType.Image.JPEG)
             }
 
             val extension = targetFile.name?.substringAfterLast('.', "") ?: ""
@@ -531,6 +548,55 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
         }
     }
 
+    /**
+     * Moves each item it can into [destination] and says why the others stayed. Work on the storage: call it from
+     * [NodeHost.binWork]. Every item is checked before the first one moves; one problem there stops the whole request.
+     * The three checks are the caller's, taken from the request beforehand: this may go on after the reply.
+     */
+    suspend fun moveItems(
+        items: List<JsonBody>, destination: CanonicalStoragePath,
+        requireCompleteTree: (HostNode, String) -> Unit, mayReach: (String) -> Boolean, live: (String) -> Boolean,
+    ): MoveOutcome {
+        val root = storage.root() ?: throw BinItemNotFoundException()
+        val folder = resolveFilePath(root, destination.relative)?.takeIf { it.isDirectory } ?: throw BinItemNotFoundException()
+        val sources = items.map { CanonicalStoragePath.parse(it.optString("path", "")).child(it.optString("name", "")) }.distinct()
+        for (source in sources) {
+            val item = resolveFilePath(root, source.relative) ?: throw BinItemNotFoundException()
+            requireCompleteTree(item, source.relative)
+            val inside = AuthorizedStorageTree.visible(item, source, HostNode::children, HostNode::name, HostNode::isDirectory, mayReach)
+            if (inside.any { (_, path) -> !mayReach((destination.segments + path.segments.drop(source.segments.size - 1)).joinToString("/")) }) throw StorageDeniedException()
+        }
+        var moved = 0
+        val stayed = mutableListOf<MoveOutcome.Stayed>()
+        for (source in sources) {
+            val parentPath = CanonicalStoragePath.parse(source.segments.dropLast(1).joinToString("/"))
+            val name = source.segments.last()
+            fun stays(reason: String) { stayed += MoveOutcome.Stayed(parentPath.relative, name, reason) }
+            if (destination.isWithin(source)) { stays("INTO_ITSELF"); continue }
+            if (destination == parentPath) { stays("ALREADY_THERE"); continue }
+            fileMutex.withLock {
+                val target = destination.child(name).relative
+                if (!live(source.relative) || !live(target)) throw StorageDeniedException()
+                val parent = resolveFilePath(root, parentPath.relative)
+                val item = parent?.child(name)
+                when {
+                    parent == null || item == null -> stays("NOT_FOUND")
+                    // The drive would refuse it, or keep both under a changed name: neither is what was asked for.
+                    folder.child(name) != null -> stays("NAME_TAKEN")
+                    else -> {
+                        val done = try { item.moveTo(parent, folder) } catch (e: Exception) {
+                            if (e is StorageNotAnsweringException || e is kotlinx.coroutines.CancellationException) throw e
+                            NodeLog.w("NodeFiles", "Move refused (${e::class.simpleName})")
+                            false
+                        }
+                        if (done) moved++ else stays("MOVE_FAILED")
+                    }
+                }
+            }
+        }
+        return MoveOutcome(moved, stayed)
+    }
+
     post("/bulk_action") {
         val bulkActor = call.getActorName()
         try {
@@ -538,22 +604,38 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
             val json = JsonBody.parse(jsonStr)
             val action = json.optString("action")
             val items = json.items("items")
-            val destPath = json.optString("destinationPath", "")
+
+            if (action == "move") {
+                val destination = CanonicalStoragePath.parse(json.optString("destinationPath", ""))
+                val label = if (items.size == 1) items[0].optString("name") else "${items.size} items"
+                val requireCompleteTree = call.completeTreeCheck()
+                val mayReach = call.walkAccess()
+                val live = call.allowedStorage()
+                try {
+                    val (job, outcome) = binWork.run("move", label, destination.relative, call.storagePrincipal(), result = { it: MoveOutcome -> it.json() }) {
+                        moveItems(items, destination, requireCompleteTree, mayReach, live).also { done ->
+                            if (done.moved > 0) activity.emit("bulk_move", "${done.moved} items", bulkActor)
+                        }
+                    }
+                    if (outcome != null) call.respondText(outcome.json(), ContentType.Application.Json)
+                    // Still going (a large selection, or a folder of thousands): GET /api/bin says how it ends.
+                    else call.respond(HttpStatusCode.Accepted, mapOf("working" to job.id))
+                } catch (_: BinItemNotFoundException) {
+                    call.respond(HttpStatusCode.NotFound)
+                } catch (_: StorageDeniedException) {
+                    call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PATH_NOT_ALLOWED"))
+                } catch (_: BinUnavailableException) {
+                    call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "TOO_BUSY"))
+                }
+                return@post
+            }
 
             val root = storage.root() ?: return@post call.respond(HttpStatusCode.NotFound)
-            val destDir = if (action == "move") resolveSafePath(root, destPath) else null
-            if (action == "move" && destDir == null) return@post call.respond(HttpStatusCode.NotFound)
-            // Validate every existing source/destination subtree before the first mutation.
+            // Validate every existing source subtree before the first mutation.
             for (item in items) {
                 val sourcePath = CanonicalStoragePath.parse(item.optString("path", "")).child(item.optString("name", ""))
                 val sourceDoc = resolveFilePath(root, sourcePath.relative) ?: return@post call.respond(HttpStatusCode.NotFound)
                 if (!call.requireCompleteTree(sourceDoc, sourcePath.relative)) return@post
-                if (action == "move") {
-                    val destination = CanonicalStoragePath.parse(destPath).child(item.optString("name", ""))
-                    val descendants = withContext(Dispatchers.IO) { AuthorizedStorageTree.visible(sourceDoc, sourcePath, HostNode::children, HostNode::name, HostNode::isDirectory, call.walkAccess()) }
-                    val allowedThere = call.walkAccess()
-                    if (descendants.any { (_, childPath) -> !allowedThere((destination.segments + childPath.segments.drop(sourcePath.segments.size)).joinToString("/")) }) return@post call.respond(HttpStatusCode.Forbidden)
-                }
             }
 
             call.requireCurrentStorage("")
@@ -566,22 +648,15 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                 val targetFile = targetDir.child(name) ?: continue
 
                 if (!call.requireCompleteTree(targetFile, CanonicalStoragePath.parse(path).child(name).relative)) return@post
-                if (action == "move") call.requireCurrentStorage(CanonicalStoragePath.parse(destPath).child(name).relative)
 
-                if (action == "delete") {
-                    // Each item moves to the Bin (kept 30 days); one that can't move stays where it is.
-                    try {
-                        withContext(Dispatchers.IO) {
-                            fileMutex.withLock {
-                                bin.moveToBin(CanonicalStoragePath.parse(path).child(name).relative, bulkPrincipal.profileId, bulkPrincipal.session.displayName)
-                            }
+                // Each item moves to the Bin (kept 30 days); one that can't move stays where it is.
+                try {
+                    withContext(Dispatchers.IO) {
+                        fileMutex.withLock {
+                            bin.moveToBin(CanonicalStoragePath.parse(path).child(name).relative, bulkPrincipal.profileId, bulkPrincipal.session.displayName)
                         }
-                    } catch (_: BinUnavailableException) { binFailures++ } catch (_: BinItemNotFoundException) { binFailures++ }
-                } else if (action == "move" && destDir != null) {
-                    try {
-                        targetFile.moveTo(targetDir, destDir)
-                    } catch (e: Exception) { if (e is StorageNotAnsweringException) throw e }
-                }
+                    }
+                } catch (_: BinUnavailableException) { binFailures++ } catch (_: BinItemNotFoundException) { binFailures++ }
             }
             activity.emit("bulk_$action", "${items.size} items", bulkActor)
             if (binFailures > 0) {
@@ -593,6 +668,25 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
             call.respond(HttpStatusCode.InternalServerError)
         }
     }
+}
+
+/** How a move ended: the console says "3 of 4 moved" and why, instead of a bare yes or no. */
+internal class MoveOutcome(val moved: Int, val stayed: List<Stayed>) {
+    /** [reason] is NAME_TAKEN, ALREADY_THERE, INTO_ITSELF, NOT_FOUND or MOVE_FAILED. */
+    class Stayed(val path: String, val name: String, val reason: String)
+
+    /** The number that stayed is always exact; at most [NAMED] of them are named. */
+    fun json(): String = JsonObject().apply {
+        addProperty("moved", moved)
+        addProperty("notMoved", stayed.size)
+        add("stayed", JsonArray().apply {
+            stayed.take(NAMED).forEach { item ->
+                add(JsonObject().apply { addProperty("path", item.path); addProperty("name", item.name); addProperty("reason", item.reason) })
+            }
+        })
+    }.toString()
+
+    private companion object { const val NAMED = 100 }
 }
 
 private suspend fun serveRangeRequest(

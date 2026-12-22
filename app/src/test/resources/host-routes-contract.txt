@@ -60,7 +60,7 @@ Location: /node/ABC123/
 ### owner: GET /api/storage
 200
 Content-Type: application/json
-Content-Length: 310
+Content-Length: 332
 {
   "total": 8589934592,
   "free": 4294967296,
@@ -73,7 +73,8 @@ Content-Length: 310
   "freeFormatted": "4.0 GB",
   "usedFormatted": "4.0 GB",
   "mountPoint": "Pen drive",
-  "isReady": true
+  "isReady": true,
+  "thumbnails": true
 }
 
 ==================== Browsing
@@ -85,6 +86,24 @@ Content-Length: 3019
 X-Vault-Role: OWNER
 {
   "items": [
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Aa",
+      "name": "a",
+      "path": "/a",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Ab",
+      "name": "b",
+      "path": "/b",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
     {
       "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3ADocs",
       "name": "Docs",
@@ -125,24 +144,6 @@ X-Vault-Role: OWNER
       "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3AWorkspace",
       "name": "Workspace",
       "path": "/Workspace",
-      "isDirectory": true,
-      "mimeType": "vnd.android.document/directory",
-      "size": 0,
-      "lastModified": 1700000000000
-    },
-    {
-      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Aa",
-      "name": "a",
-      "path": "/a",
-      "isDirectory": true,
-      "mimeType": "vnd.android.document/directory",
-      "size": 0,
-      "lastModified": 1700000000000
-    },
-    {
-      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Ab",
-      "name": "b",
-      "path": "/b",
       "isDirectory": true,
       "mimeType": "vnd.android.document/directory",
       "size": 0,
@@ -220,6 +221,24 @@ X-Vault-Role: MANAGER
 {
   "items": [
     {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Aa",
+      "name": "a",
+      "path": "/a",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Ab",
+      "name": "b",
+      "path": "/b",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
       "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3ADocs",
       "name": "Docs",
       "path": "/Docs",
@@ -241,24 +260,6 @@ X-Vault-Role: MANAGER
       "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APublic",
       "name": "Public",
       "path": "/Public",
-      "isDirectory": true,
-      "mimeType": "vnd.android.document/directory",
-      "size": 0,
-      "lastModified": 1700000000000
-    },
-    {
-      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Aa",
-      "name": "a",
-      "path": "/a",
-      "isDirectory": true,
-      "mimeType": "vnd.android.document/directory",
-      "size": 0,
-      "lastModified": 1700000000000
-    },
-    {
-      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Ab",
-      "name": "b",
-      "path": "/b",
       "isDirectory": true,
       "mimeType": "vnd.android.document/directory",
       "size": 0,
@@ -336,6 +337,24 @@ X-Vault-Role: EDITOR
 {
   "items": [
     {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Aa",
+      "name": "a",
+      "path": "/a",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Ab",
+      "name": "b",
+      "path": "/b",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
       "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3ADocs",
       "name": "Docs",
       "path": "/Docs",
@@ -357,24 +376,6 @@ X-Vault-Role: EDITOR
       "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APublic",
       "name": "Public",
       "path": "/Public",
-      "isDirectory": true,
-      "mimeType": "vnd.android.document/directory",
-      "size": 0,
-      "lastModified": 1700000000000
-    },
-    {
-      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Aa",
-      "name": "a",
-      "path": "/a",
-      "isDirectory": true,
-      "mimeType": "vnd.android.document/directory",
-      "size": 0,
-      "lastModified": 1700000000000
-    },
-    {
-      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Ab",
-      "name": "b",
-      "path": "/b",
       "isDirectory": true,
       "mimeType": "vnd.android.document/directory",
       "size": 0,
@@ -452,6 +453,24 @@ X-Vault-Role: VIEWER
 {
   "items": [
     {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Aa",
+      "name": "a",
+      "path": "/a",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Ab",
+      "name": "b",
+      "path": "/b",
+      "isDirectory": true,
+      "mimeType": "vnd.android.document/directory",
+      "size": 0,
+      "lastModified": 1700000000000
+    },
+    {
       "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3ADocs",
       "name": "Docs",
       "path": "/Docs",
@@ -473,24 +492,6 @@ X-Vault-Role: VIEWER
       "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APublic",
       "name": "Public",
       "path": "/Public",
-      "isDirectory": true,
-      "mimeType": "vnd.android.document/directory",
-      "size": 0,
-      "lastModified": 1700000000000
-    },
-    {
-      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Aa",
-      "name": "a",
-      "path": "/a",
-      "isDirectory": true,
-      "mimeType": "vnd.android.document/directory",
-      "size": 0,
-      "lastModified": 1700000000000
-    },
-    {
-      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3Ab",
-      "name": "b",
-      "path": "/b",
       "isDirectory": true,
       "mimeType": "vnd.android.document/directory",
       "size": 0,
@@ -601,23 +602,23 @@ X-Vault-Role: OWNER
 ### owner: GET /api/files?path=/&offset=2&limit=2
 200
 Content-Type: application/json
-Content-Length: 665
+Content-Length: 656
 X-Vault-Role: OWNER
 {
   "items": [
     {
-      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APrivate",
-      "name": "Private",
-      "path": "/Private",
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3ADocs",
+      "name": "Docs",
+      "path": "/Docs",
       "isDirectory": true,
       "mimeType": "vnd.android.document/directory",
       "size": 0,
       "lastModified": 1700000000000
     },
     {
-      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APublic",
-      "name": "Public",
-      "path": "/Public",
+      "id": "content://com.pratham.cloudstorage.test.drive/tree/primary%3A/document/primary%3APhotos",
+      "name": "Photos",
+      "path": "/Photos",
       "isDirectory": true,
       "mimeType": "vnd.android.document/directory",
       "size": 0,
@@ -2116,9 +2117,10 @@ Content-Length: 2
 ### mia: POST /api/bulk_action
 > {"action":"move","items":[{"path":"","name":"move me.txt"}],"destinationPath":"b"}
 200
-Content-Length: 0
+Content-Type: application/json; charset=UTF-8
+Content-Length: 36
 X-Vault-Role: MANAGER
-
+{"moved":1,"notMoved":0,"stayed":[]}
 
 ### mia: POST /api/bulk_action
 > {"action":"move","items":[{"path":"","name":"gone"}],"destinationPath":"b"}
@@ -2177,6 +2179,40 @@ Content-Length: 33
   "error": "PATH_NOT_ALLOWED"
 }
 
+### mia: POST /api/bulk_action
+> {"action":"move","items":[{"path":"a","name":"two.txt"},{"path":"a","name":"three.txt"},{"path":"","name":"b"}],"destinationPath":"b"}
+200
+Content-Type: application/json; charset=UTF-8
+Content-Length: 133
+X-Vault-Role: MANAGER
+{"moved":1,"notMoved":2,"stayed":[{"path":"a","name":"two.txt","reason":"NAME_TAKEN"},{"path":"","name":"b","reason":"INTO_ITSELF"}]}
+
+### vic: GET /api/file-content?path=b/two.txt&thumb=320
+404
+Content-Type: application/json
+Content-Length: 29
+X-Vault-Role: VIEWER
+{
+  "error": "NO_THUMBNAIL"
+}
+
+### vic: GET /api/file-content?path=b/two.txt&thumb=9
+400
+Content-Type: application/json
+Content-Length: 39
+X-Vault-Role: VIEWER
+{
+  "error": "INVALID_THUMBNAIL_SIZE"
+}
+
+### vic: GET /api/file-content?path=Private/<ed>&thumb=320
+403
+Content-Type: application/json
+Content-Length: 33
+{
+  "error": "PATH_NOT_ALLOWED"
+}
+
 ==================== On the drive: after deleting and moving
 
 .Trashed-old.txt = old
@@ -2224,10 +2260,14 @@ Workspace/<mia>/
 Workspace/<mia>/mia draft.txt = draft mia
 Workspace/<vic>/
 Workspace/<vic>/vic draft.txt = draft vic
+a/
 a renamed/
 a renamed/same.txt = a
+a/two.txt = 2
 b/
 b/keep.txt = b
+b/three.txt = 3
+b/two.txt = already here
 
 ==================== Older upload routes are closed
 
@@ -2455,9 +2495,16 @@ Content-Length: 31
 ### owner: GET /api/activity
 200
 Content-Type: application/json
-Content-Length: 2952
+Content-Length: 3099
 {
   "events": [
+    {
+      "action": "bulk_move",
+      "fileName": "1 items",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": ""
+    },
     {
       "action": "bulk_delete",
       "fileName": "2 items",
@@ -2592,7 +2639,7 @@ Content-Length: 2952
       "details": ""
     }
   ],
-  "count": 19
+  "count": 20
 }
 
 ### mia: GET /api/sync/folders
@@ -4164,10 +4211,14 @@ Workspace/<mia>/
 Workspace/<mia>/mia draft.txt = draft mia
 Workspace/<vic>/
 Workspace/<vic>/vic draft.txt = draft vic
+a/
 a renamed/
 a renamed/same.txt = a
+a/two.txt = 2
 b/
 b/keep.txt = b
+b/three.txt = 3
+b/two.txt = already here
 
 ==================== Records
 

@@ -239,28 +239,16 @@ export const StorageAdapter = {
         return await readMutationResponse(res);
     }
   },
-  moveItems: async (params: { paths: string[], destination: string }, apiFetch?: any) => {
-    const endpoint = `/api/move`;
-    if (apiFetch) {
-        const res = await apiFetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(params)
-        });
-        if (!res.ok) throw new Error("Failed to move items");
-        return await readMutationResponse(res);
-    } else {
-        const token = getAuthToken();
-        const res = await consoleFetch(endpoint, {
-            method: "POST",
-            headers: { 
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}` 
-            },
-            body: JSON.stringify(params)
-        });
-        if (!res.ok) throw new Error("Failed to move items");
-        return await readMutationResponse(res);
-    }
+  /** The console itself uses moveApi.ts, which also follows long moves and says what stayed. */
+  moveItems: async (params: { paths: string[], destination: string }, apiFetch: any = consoleFetch) => {
+    const clean = (path: string) => path.replace(/^\/+|\/+$/g, "");
+    const items = params.paths.map(clean).map(path => ({ path: path.split("/").slice(0, -1).join("/"), name: path.split("/").pop() }));
+    const res = await apiFetch("/api/bulk_action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(apiFetch === consoleFetch ? { Authorization: `Bearer ${getAuthToken()}` } : {}) },
+        body: JSON.stringify({ action: "move", items, destinationPath: clean(params.destination) })
+    });
+    if (!res.ok) throw new Error("Failed to move items");
+    return await readMutationResponse(res);
   }
 };

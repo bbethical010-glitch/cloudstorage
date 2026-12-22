@@ -253,7 +253,9 @@ fun Route.nodeStatusRoutes(host: NodeHost) = with(host) {
             "freeFormatted" to formatBytes(capacity.freeBytes),
             "usedFormatted" to formatBytes(used),
             "mountPoint" to name,
-            "isReady" to ready
+            "isReady" to ready,
+            // An older phone app would answer a request for a small picture with the whole file, so say when it is safe to ask.
+            "thumbnails" to storage.makesThumbnails
         )
         try {
             val root = storage.root()

@@ -1,22 +1,26 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
-import { cardGrid, FileCardV2 } from './FileCardV2';
+import type { PickKeys } from '../../lib/pick';
+import { cardGrid, FileCardV2, type PickProps } from './FileCardV2';
 
-interface QuickAccessCardsV2Props {
+interface QuickAccessCardsV2Props extends PickProps {
   recentFiles: FileNode[];
   selectedIds: Set<string>;
-  onToggleSelect: (id: string) => void;
+  selecting?: boolean;
+  onActivate: (file: FileNode, keys: PickKeys) => void;
   onOpenInspector: (file: FileNode) => void;
 }
 
-export const QuickAccessCardsV2: React.FC<QuickAccessCardsV2Props> = ({ recentFiles, selectedIds, onToggleSelect, onOpenInspector }) => {
-  if (recentFiles.length === 0) return null;
+export const QuickAccessCardsV2: React.FC<QuickAccessCardsV2Props> = ({ recentFiles, selectedIds, selecting, onToggleSelect, onHold, onActivate, onOpenInspector }) => {
+  const newest = useMemo(() => [...recentFiles].sort((a, b) => (b.lastModified ?? 0) - (a.lastModified ?? 0)).slice(0, 4), [recentFiles]);
+  if (newest.length === 0) return null;
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-xl font-semibold text-gs-text">Recent files</h2>
       <div className={cardGrid}>
-        {recentFiles.slice(0, 4).map((file) => (
-          <FileCardV2 key={file.id} file={file} selected={selectedIds.has(file.id)} onToggleSelect={onToggleSelect} onOpen={onOpenInspector} />
+        {newest.map((file) => (
+          <FileCardV2 key={file.id} file={file} selected={selectedIds.has(file.id)} selecting={selecting}
+            onToggleSelect={onToggleSelect} onHold={onHold} onActivate={onActivate} onDetails={onOpenInspector} />
         ))}
       </div>
     </section>

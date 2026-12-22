@@ -47,6 +47,8 @@ class SafHostStorage(private val context: Context, private val rootUri: Uri) : H
         }.filterNotNull()
     }
 
+    override val makesThumbnails: Boolean get() = true
+
     override fun mimeTypeForExtension(extension: String): String? = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
 
     override fun capacity(): HostCapacity {
@@ -145,6 +147,8 @@ class SafHostStorage(private val context: Context, private val rootUri: Uri) : H
         override fun moveTo(parent: HostNode, folder: HostNode): Boolean =
             DocumentsContract.moveDocument(resolver, file.uri, Uri.parse(parent.id), Uri.parse(folder.id)) != null
         override fun delete() = file.delete()
+        override fun thumbnail(maxPixels: Int): ByteArray? =
+            FileThumbnails.jpeg(context, file.uri, name.orEmpty(), mimeType, lastModified, size, maxPixels)
     }
 
     private companion object {

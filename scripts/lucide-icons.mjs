@@ -22,11 +22,11 @@ const EXTRA = [
   'arrow-up-down', 'chevron-down', 'chevron-right', 'chevron-up', 'ellipsis', 'ellipsis-vertical', 'x', 'plus', 'minus',
   'search', 'circle-check', 'circle-pause', 'gauge', 'hard-drive', 'smartphone', 'wifi-off', 'shield-check', 'link-2-off',
   'pin', 'calendar', 'file-code', 'file-type', 'file-archive', 'audio-lines', 'film', 'radio-tower', 'list-filter',
-  'arrow-down-up', 'folder-input', 'share-2', 'image', 'trash-2', 'pencil', 'copy', 'link', 'users', 'settings',
+  'chevron-left', 'external-link', 'arrow-down-up', 'folder-input', 'share-2', 'image', 'trash-2', 'pencil', 'copy', 'link', 'users', 'settings',
 ];
 
 // Web-only icons (console layout controls): added to AppIcon.tsx, not to the Android set.
-const WEB_ONLY = ['panel-left-close', 'panel-left-open', 'maximize-2'];
+const WEB_ONLY = ['panel-left-close', 'panel-left-open', 'maximize-2', 'menu'];
 
 const map = JSON.parse(readFileSync(join(root, 'design/icons/icon-map.json'), 'utf8'));
 const names = [...new Set([...Object.values(map.android), ...Object.values(map.web), ...EXTRA])].sort();

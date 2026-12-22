@@ -1,5 +1,50 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import android.content.Context
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.IntOffset
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
+import com.pratham.cloudstorage.ui_v2.components.graphite.fileTypeIcon
+import com.pratham.cloudstorage.ui_v2.files.FILE_PICTURE
+import com.pratham.cloudstorage.ui_v2.files.FilePictureTile
+import com.pratham.cloudstorage.ui_v2.files.previewKind
+import com.pratham.cloudstorage.ui_v2.files.rememberFilePicture
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteStroke
+import com.pratham.cloudstorage.ui_v2.theme.fileTypeTintBg
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -13,15 +58,11 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -85,6 +126,27 @@ internal fun FilesFilter.accepts(doc: NativeDocument): Boolean {
     }
 }
 
+/** The order of files; folders always come first, by name. */
+enum class FilesSort(val label: String) { Name("Name"), Newest("Newest first"), Oldest("Oldest first"), Largest("Largest first") }
+
+internal fun FilesSort.order(files: List<NativeFileEntry>): List<NativeFileEntry> = when (this) {
+    FilesSort.Name -> files // The listing comes in this order.
+    FilesSort.Newest -> files.sortedByDescending { it.document.modified ?: 0 }
+    FilesSort.Oldest -> files.sortedBy { it.document.modified ?: Long.MAX_VALUE }
+    FilesSort.Largest -> files.sortedByDescending { it.document.size ?: 0 }
+}
+
+/** How this person likes the list, kept between visits. */
+private class FilesView(context: Context) {
+    private val prefs = context.getSharedPreferences("files_view", Context.MODE_PRIVATE)
+    var sort by mutableStateOf(FilesSort.entries.firstOrNull { it.name == prefs.getString("sort", null) } ?: FilesSort.Name)
+        private set
+    var tiles by mutableStateOf(prefs.getBoolean("tiles", false))
+        private set
+    fun sortBy(value: FilesSort) { sort = value; prefs.edit().putString("sort", value.name).apply() }
+    fun showTiles(value: Boolean) { tiles = value; prefs.edit().putBoolean("tiles", value).apply() }
+}
+
 /** "Today", "Yesterday" or a short date: people read days, not timestamps. */
 internal fun friendlyDay(modified: Long?, now: Long = System.currentTimeMillis(), locale: Locale = Locale.getDefault()): String {
     if (modified == null || modified <= 0) return "Date unknown"
@@ -118,7 +180,10 @@ internal fun filesProblem(kind: NativeFilesErrorKind?): FilesProblem = when (kin
 /**
  * Files (G3f, approved mockup T4). Same parameters and callbacks as before: a file tap opens the file, a folder
  * tap opens the folder, rename and delete live in each row's "More" menu, and the system back button goes up.
+ * The path above the list goes to any folder on the way, and each folder comes back where it was scrolled to.
+ * With [onView], a file the app can show itself opens in the viewer, which gets every such file in the order on screen.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FilesScreenV2(
     state: NativeFilesState,
@@ -132,9 +197,15 @@ fun FilesScreenV2(
     onSelectStorageFolder: () -> Unit,
     onUploadFile: () -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onView: ((List<NativeFileEntry>, Int) -> Unit)? = null,
+    /** Something lies over this screen: the back button belongs to that. */
+    covered: Boolean = false,
 ) {
     val c = GraphiteTheme.colors
+    val context = LocalContext.current
+    val look = remember { FilesView(context) }
+    var sortMenu by remember { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(FilesFilter.All) }
     var showCreateFolder by remember { mutableStateOf(false) }
@@ -145,7 +216,12 @@ fun FilesScreenV2(
     val atRoot = state.path.relative.isBlank()
     val parent = CanonicalStoragePath.parse(state.path.relative.substringBeforeLast('/', ""))
 
-    BackHandler(enabled = !atRoot) { onNavigate(parent) }
+    BackHandler(enabled = !atRoot && !covered) { onNavigate(parent) }
+
+    // Where each folder on the way here was scrolled to, as index and offset. Going up returns to that place; a folder
+    // beside them starts at its top.
+    val places = rememberSaveable { HashMap<String, IntArray>() }
+    LaunchedEffect(state.path) { places.keys.retainAll { it.isEmpty() || state.path.relative == it || state.path.relative.startsWith("$it/") } }
 
     Column(
         modifier = modifier
@@ -166,20 +242,13 @@ fun FilesScreenV2(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { heading() }
                 )
-                if (!atRoot) {
-                    Text(
-                        (listOf("Files") + state.path.segments.dropLast(1)).joinToString(" / "),
-                        style = EnablitTypographyV2.bodySmall,
-                        color = c.text2,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
             GIconButton(Lucide.FolderPlus, "New folder", { showCreateFolder = true }, outlined = true)
             GIconButton(Lucide.Camera, "Scan a page into this folder", onUploadFile, outlined = true)
             GIconButton(Lucide.RefreshCw, "Refresh", onRefresh, outlined = true)
         }
+
+        if (!atRoot) FolderPath(state.path, onNavigate)
 
         GTextField(
             value = searchQuery,
@@ -246,9 +315,11 @@ fun FilesScreenV2(
                         }
                     }
                     else -> {
-                        val entries = view.folder?.entries.orEmpty()
-                            .filter { searchQuery.isBlank() || it.document.name.contains(searchQuery, ignoreCase = true) }
-                            .filter { filter.accepts(it.document) }
+                        val entries = remember(view.folder, searchQuery, filter) {
+                            view.folder?.entries.orEmpty().filter {
+                                (searchQuery.isBlank() || it.document.name.contains(searchQuery, ignoreCase = true)) && filter.accepts(it.document)
+                            }
+                        }
                         if (entries.isEmpty()) {
                             val filtering = searchQuery.isNotBlank() || filter != FilesFilter.All
                             GEmptyState(
@@ -260,14 +331,29 @@ fun FilesScreenV2(
                                 onAction = if (filtering) ({ searchQuery = ""; filter = FilesFilter.All }) else ({ showCreateFolder = true })
                             )
                         } else {
-                            Text(
-                                "${entries.size} ${if (entries.size == 1) "item" else "items"}",
-                                style = EnablitTypographyV2.labelMedium,
-                                color = c.text2
-                            )
-                            val (folders, files) = remember(entries) { entries.partition { it.document.directory } }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "%,d ${if (entries.size == 1) "item" else "items"}".format(entries.size),
+                                    style = EnablitTypographyV2.labelMedium,
+                                    color = c.text2,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Box {
+                                    GButton(look.sort.label, { sortMenu = true }, style = GButtonStyle.Tertiary, size = GButtonSize.Small, icon = Lucide.ArrowUpDown,
+                                        modifier = Modifier.semantics { contentDescription = "Sort files: ${look.sort.label}" })
+                                    GMenu(sortMenu, { sortMenu = false }, FilesSort.entries.map { sort ->
+                                        GMenuItem(sort.label, if (sort == look.sort) Lucide.Check else null, onClick = { look.sortBy(sort) })
+                                    })
+                                }
+                                GIconButton(if (look.tiles) Lucide.List else Lucide.LayoutGrid, if (look.tiles) "Show as a list" else "Show as pictures", { look.showTiles(!look.tiles) })
+                            }
+                            val folders = remember(entries) { entries.filter { it.document.directory } }
+                            val files = remember(entries, look.sort) { look.sort.order(entries.filterNot { it.document.directory }) }
+                            val openFile: (NativeFileEntry) -> Unit = { entry ->
+                                if (onView == null || previewKind(entry.document) == null) onOpen(entry)
+                                else files.filter { previewKind(it.document) != null }.let { onView(it, it.indexOf(entry)) }
+                            }
                             val columns = if (LocalDensity.current.fontScale > 1.3f) 1 else 2
-                            val folderRows = remember(folders, columns) { folders.chunked(columns) }
                             // The menu both a folder card and a file row open from their "More" button.
                             val menu: @Composable BoxScope.(NativeDocument) -> Unit = { doc ->
                                 Box(Modifier.align(Alignment.TopEnd)) {
@@ -283,44 +369,57 @@ fun FilesScreenV2(
                             }
                             // Files can arrive while the list is open. The list holds on to its first visible row, which
                             // would leave a new first file hidden above the top; someone further down is not moved.
-                            val listState = rememberLazyListState()
-                            val wasAtTop = remember(entries) {
+                            val listState = remember(view.path) { places[view.path].let { LazyGridState(it?.get(0) ?: 0, it?.get(1) ?: 0) } }
+                            LaunchedEffect(listState) {
+                                snapshotFlow { intArrayOf(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) }.collect { places[view.path] = it }
+                            }
+                            val wasAtTop = remember(entries, look.sort) {
                                 Snapshot.withoutReadObservation { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
                             }
-                            LaunchedEffect(entries) { if (wasAtTop) listState.scrollToItem(0) }
-                            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 8.dp)) {
-                                itemsIndexed(folderRows, key = { _, row -> row.first().document.id }) { rowIndex, row ->
-                                    Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        row.forEachIndexed { i, entry ->
-                                            val doc = entry.document
-                                            Box(Modifier.weight(1f)) {
-                                                GFolderCard(
-                                                    name = doc.name,
-                                                    meta = if ((doc.modified ?: 0L) > 0L) friendlyDay(doc.modified) else "Folder",
-                                                    tint = c.folderTint(rowIndex * columns + i),
-                                                    onMore = { menuFor = doc.id },
-                                                    onClick = { onNavigate(entry.path) },
-                                                )
-                                                menu(doc)
-                                            }
+                            LaunchedEffect(entries, look.sort) { if (wasAtTop) listState.scrollToItem(0) }
+                            Box(Modifier.fillMaxSize()) {
+                                LazyVerticalGrid(GridCells.Fixed(CELLS), Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 8.dp)) {
+                                    itemsIndexed(folders, key = { _, entry -> entry.document.id }, span = { _, _ -> GridItemSpan(CELLS / columns) }, contentType = { _, _ -> "folder" }) { i, entry ->
+                                        val doc = entry.document
+                                        val start = i % columns == 0
+                                        Box(Modifier.padding(start = if (start) 0.dp else 6.dp, end = if (start && columns > 1) 6.dp else 0.dp, bottom = 12.dp)) {
+                                            GFolderCard(
+                                                name = doc.name,
+                                                meta = if ((doc.modified ?: 0L) > 0L) friendlyDay(doc.modified) else "Folder",
+                                                tint = c.folderTint(i),
+                                                onMore = { menuFor = doc.id },
+                                                onClick = { onNavigate(entry.path) },
+                                            )
+                                            menu(doc)
                                         }
-                                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                                    }
+                                    if (look.tiles) itemsIndexed(files, key = { _, entry -> entry.document.id }, span = { _, _ -> GridItemSpan(CELLS / (columns + 1)) }, contentType = { _, _ -> "tile" }) { _, entry ->
+                                        Box(Modifier.padding(4.dp)) {
+                                            FileTile(entry.document, folderUri, onClick = { openFile(entry) }, onMore = { menuFor = entry.document.id })
+                                            menu(entry.document)
+                                        }
+                                    } else itemsIndexed(files, key = { _, entry -> entry.document.id }, span = { _, _ -> GridItemSpan(CELLS) }, contentType = { _, _ -> "row" }) { index, entry ->
+                                        val doc = entry.document
+                                        Box(Modifier.listCardSegment(c, first = index == 0, last = index == files.lastIndex)) {
+                                            GFileRow(
+                                                name = doc.name,
+                                                type = fileTypeClassOf(false, doc.mimeType, doc.name),
+                                                sizeText = transferBytes(doc.size ?: 0L),
+                                                modifiedText = friendlyDay(doc.modified),
+                                                // S11: a file tap opens the file; a folder tap (above) opens the folder.
+                                                onClick = { openFile(entry) },
+                                                onMore = { menuFor = doc.id },
+                                                leading = { FilePictureTile(folderUri, doc) }
+                                            )
+                                            menu(doc)
+                                        }
                                     }
                                 }
-                                itemsIndexed(files, key = { _, entry -> entry.document.id }) { index, entry ->
-                                    val doc = entry.document
-                                    Box(Modifier.listCardSegment(c, first = index == 0, last = index == files.lastIndex)) {
-                                        GFileRow(
-                                            name = doc.name,
-                                            type = fileTypeClassOf(false, doc.mimeType, doc.name),
-                                            sizeText = transferBytes(doc.size ?: 0L),
-                                            modifiedText = friendlyDay(doc.modified),
-                                            // S11: a file tap opens the file; a folder tap (above) opens the folder.
-                                            onClick = { onOpen(entry) },
-                                            onMore = { menuFor = doc.id }
-                                        )
-                                        menu(doc)
-                                    }
+                                FastScroller(listState, Modifier.align(Alignment.TopEnd)) { index ->
+                                    val entry = folders.getOrNull(index) ?: files.getOrNull(index - folders.size)
+                                    if (index < folders.size || look.sort == FilesSort.Name) entry?.document?.name?.takeIf { it.isNotEmpty() }?.let { String(Character.toChars(Character.toTitleCase(it.codePointAt(0)))) }
+                                    else if (look.sort == FilesSort.Largest) entry?.document?.size?.let(::transferBytes)
+                                    else friendlyDay(entry?.document?.modified)
                                 }
                             }
                         }
@@ -394,3 +493,94 @@ private data class FolderView(
     val error: String?,
     val errorKind: NativeFilesErrorKind?,
 )
+
+/** Divides by one, two, three and four, for the folder cards and picture tiles that share one list. */
+private const val CELLS = 12
+
+/** The way here, one step per folder; each goes to its folder. The last step, this folder, is the title above. */
+@Composable
+private fun FolderPath(path: CanonicalStoragePath, onNavigate: (CanonicalStoragePath) -> Unit) {
+    val c = GraphiteTheme.colors
+    val scroll = rememberScrollState()
+    // A deep path starts with its nearest folders in view.
+    LaunchedEffect(path, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
+    Row(Modifier.fillMaxWidth().horizontalScroll(scroll).semantics { contentDescription = "Folder path" }, verticalAlignment = Alignment.CenterVertically) {
+        (listOf("Files") + path.segments.dropLast(1)).forEachIndexed { i, name ->
+            if (i > 0) Icon(Lucide.ChevronRight, contentDescription = null, tint = c.text2, modifier = Modifier.size(16.dp))
+            GButton(name, { onNavigate(CanonicalStoragePath.parse(path.segments.take(i).joinToString("/"))) }, style = GButtonStyle.Tertiary, size = GButtonSize.Small,
+                icon = if (i == 0) Lucide.House else null, modifier = Modifier.widthIn(max = 200.dp))
+        }
+    }
+}
+
+/** A file as a picture. Holding it opens the same menu as the row's "More" button. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FileTile(document: NativeDocument, folder: Uri?, onClick: () -> Unit, onMore: () -> Unit) {
+    val c = GraphiteTheme.colors
+    val type = fileTypeClassOf(false, document.mimeType, document.name)
+    val picture = rememberFilePicture(folder, document, 320)
+    val shape = RoundedCornerShape(GraphiteRadius.Card)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(c.surface).border(GraphiteStroke.Emphasis, c.outline, shape)
+            .combinedClickable(role = Role.Button, onClickLabel = "Open", onLongClickLabel = "More for ${document.name}", onLongClick = onMore, onClick = onClick)
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).background(c.fileTypeTintBg(type)), contentAlignment = Alignment.Center) {
+            if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.testTag(FILE_PICTURE).fillMaxSize())
+            else Icon(fileTypeIcon(type), contentDescription = null, tint = c.text, modifier = Modifier.size(32.dp))
+            if (picture != null && type == FileTypeClass.VIDEO) Icon(
+                Lucide.Play, contentDescription = null, tint = c.text,
+                modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).clip(RoundedCornerShape(4.dp)).background(c.surface).padding(4.dp).size(14.dp)
+            )
+        }
+        Text(document.name, style = EnablitTypographyV2.bodySmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+    }
+}
+
+/**
+ * A handle at the edge for folders of hundreds of files: drag it to any part of the list, with [label] saying where that
+ * is. It shows while the list moves and leaves shortly after.
+ */
+@Composable
+private fun FastScroller(state: LazyGridState, modifier: Modifier = Modifier, label: (Int) -> String?) {
+    val c = GraphiteTheme.colors
+    val scope = rememberCoroutineScope()
+    var dragging by remember { mutableStateOf(false) }
+    var shown by remember { mutableStateOf(false) }
+    val long by remember(state) { derivedStateOf { state.layoutInfo.totalItemsCount > 4 * state.layoutInfo.visibleItemsInfo.size.coerceAtLeast(8) } }
+    LaunchedEffect(state.isScrollInProgress, dragging) {
+        if (state.isScrollInProgress || dragging) shown = true else { delay(1_500); shown = false }
+    }
+    if (!long || !shown) return
+    BoxWithConstraints(modifier.fillMaxHeight()) {
+        val track = constraints.maxHeight - with(LocalDensity.current) { HANDLE.toPx() }
+        var held by remember { mutableFloatStateOf(0f) }
+        val last = (state.layoutInfo.totalItemsCount - state.layoutInfo.visibleItemsInfo.size).coerceAtLeast(1)
+        val y = if (dragging) held else (state.firstVisibleItemIndex.toFloat() / last).coerceIn(0f, 1f) * track
+        Row(Modifier.align(Alignment.TopEnd).offset { IntOffset(14.dp.roundToPx(), y.roundToInt()) }, verticalAlignment = Alignment.CenterVertically) {
+            if (dragging) label(state.firstVisibleItemIndex)?.let {
+                Text(it, style = EnablitTypographyV2.titleMedium, color = c.onSecondary, maxLines = 1, modifier = Modifier.padding(end = 12.dp)
+                    .clip(RoundedCornerShape(GraphiteRadius.Button)).background(c.secondary)
+                    .border(GraphiteStroke.Emphasis, c.outline, RoundedCornerShape(GraphiteRadius.Button)).padding(horizontal = 14.dp, vertical = 8.dp))
+            }
+            Box(
+                Modifier.size(width = 28.dp, height = HANDLE).systemGestureExclusion().clearAndSetSemantics {} // TalkBack scrolls the list itself.
+                    .pointerInput(state, track) {
+                        detectVerticalDragGestures(
+                            onDragStart = { held = (state.firstVisibleItemIndex.toFloat() / last).coerceIn(0f, 1f) * track; dragging = true },
+                            onDragEnd = { dragging = false }, onDragCancel = { dragging = false }
+                        ) { change, by ->
+                            change.consume()
+                            held = (held + by).coerceIn(0f, track)
+                            val total = state.layoutInfo.totalItemsCount
+                            scope.launch { state.scrollToItem((held / track * (total - 1)).roundToInt().coerceIn(0, total - 1)) }
+                        }
+                    },
+                contentAlignment = Alignment.CenterEnd
+            ) { Box(Modifier.size(width = 14.dp, height = HANDLE).clip(RoundedCornerShape(4.dp)).background(c.secondary).border(GraphiteStroke.Emphasis, c.outline, RoundedCornerShape(4.dp))) }
+        }
+    }
+}
+
+private val HANDLE = 56.dp

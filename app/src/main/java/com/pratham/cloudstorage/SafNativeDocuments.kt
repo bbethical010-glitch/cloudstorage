@@ -83,4 +83,5 @@ internal class SafNativeDocuments(private val context: Context, private val tree
             throw NativeFileProblem("The provider did not confirm deletion.")
     }
     override fun readUri(document: NativeDocument): String = uri(document.id).toString()
+    override fun reread(document: NativeDocument): NativeDocument = document(uri(document.id))
 }

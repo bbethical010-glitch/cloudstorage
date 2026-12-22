@@ -34,4 +34,18 @@ class FolderListingCacheTest {
         cache.list("camera", ::read)
         assertEquals(2, reads)
     }
+
+    @Test fun aFolderIsFoundOnceForAllItsPages() {
+        var finds = 0
+        val find = { path: String -> finds++; if (path == "/missing") null else "id-$finds" }
+        repeat(6) { assertEquals("id-1", cache.folderId("/camera/trip", find)) }
+        assertEquals(1, finds)
+        // Moved, renamed or deleted through the node: looked up again.
+        cache.changeStarted(); assertEquals("id-2", cache.folderId("/camera/trip", find)); cache.changeFinished()
+        assertEquals("id-3", cache.folderId("/camera/trip", find))
+        now += 8_001; assertEquals("id-4", cache.folderId("/camera/trip", find))
+        // A folder that isn't there is asked for every time: it may be made at any moment.
+        repeat(2) { assertEquals(null, cache.folderId("/missing", find)) }
+        assertEquals(6, finds)
+    }
 }

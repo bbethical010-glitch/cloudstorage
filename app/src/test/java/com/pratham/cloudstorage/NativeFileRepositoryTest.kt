@@ -43,6 +43,7 @@ internal class TestNativeDocuments : NativeDocuments {
         rows.remove(path(document))
     }
     override fun readUri(document: NativeDocument) = "content://test/tree/root/document/${document.id}"
+    override fun reread(document: NativeDocument) = rows.values.singleOrNull { it.id == document.id } ?: throw IOException("Gone")
 }
 
 class NativeFileRepositoryTest {

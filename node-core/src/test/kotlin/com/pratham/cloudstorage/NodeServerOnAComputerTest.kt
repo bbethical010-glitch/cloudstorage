@@ -49,8 +49,10 @@ class NodeServerOnAComputerTest {
         override fun availableBytes() = 400L
         override fun totalBytes() = 1_000L
         override fun mimeTypeForExtension(extension: String): String? = null
+        override val makesThumbnails get() = true
+        @Volatile var holdMoves: java.util.concurrent.CountDownLatch? = null
 
-        private class Node(val file: File) : HostNode {
+        private inner class Node(val file: File) : HostNode {
             override val id get() = file.path
             override val name get() = file.name
             override val isDirectory get() = file.isDirectory
@@ -60,14 +62,19 @@ class NodeServerOnAComputerTest {
             override val mimeType get() = if (file.isDirectory) null else "text/plain"
             override fun exists() = file.exists()
             override fun canRead() = file.canRead()
-            override fun children() = file.listFiles().orEmpty().map(::Node)
-            override fun child(name: String) = File(file, name).takeIf { it.exists() }?.let(::Node)
+            override fun children() = file.listFiles().orEmpty().map { Node(it) }
+            override fun child(name: String) = File(file, name).takeIf { it.exists() }?.let { Node(it) }
             override fun input() = file.inputStream()
             override fun output() = file.outputStream()
-            override fun createFolder(name: String) = File(file, name).takeIf { it.mkdir() }?.let(::Node)
-            override fun createFile(mimeType: String, name: String) = File(file, name).takeIf { it.createNewFile() }?.let(::Node)
+            override fun createFolder(name: String) = File(file, name).takeIf { it.mkdir() }?.let { Node(it) }
+            override fun createFile(mimeType: String, name: String) = File(file, name).takeIf { it.createNewFile() }?.let { Node(it) }
             override fun renameTo(name: String) = file.renameTo(File(file.parentFile, name))
-            override fun moveTo(parent: HostNode, folder: HostNode) = file.renameTo(File((folder as Node).file, file.name))
+            override fun moveTo(parent: HostNode, folder: HostNode): Boolean {
+                holdMoves?.await()
+                if (file.name == "stuck.txt") throw IllegalStateException("The drive refused")
+                return file.renameTo(File((folder as Node).file, file.name))
+            }
+            override fun thumbnail(maxPixels: Int) = if (file.extension == "jpg") "picture of ${file.name} at $maxPixels".toByteArray() else null
             override fun delete() = file.deleteRecursively()
         }
 
@@ -161,6 +168,65 @@ class NodeServerOnAComputerTest {
             kotlinx.coroutines.delay(20)
         }
         @Suppress("UNREACHABLE_CODE") error("unreachable")
+    }
+
+    private suspend fun ApplicationTestBuilder.move(token: String, to: String, vararg items: Pair<String, String>) = client.post("/api/bulk_action") {
+        header("X-Session-Token", token)
+        setBody("""{"action":"move","destinationPath":"$to","items":[${items.joinToString { (path, name) -> """{"path":"$path","name":"$name"}""" }}]}""")
+    }
+    private fun com.google.gson.JsonObject.stayed() = this["stayed"].asJsonArray.map { it.asJsonObject }.associate { it["name"].asString to it["reason"].asString }
+
+    /** The answer used to be "OK" whatever happened to the files. */
+    @Test fun aMoveSaysWhatMovedAndWhyTheRestStayed() = computer { token ->
+        listOf("free.txt", "taken.txt", "stuck.txt").forEach { File(drive, it).writeText(it) }
+        File(drive, "Trip/Inner").mkdirs(); File(drive, "Trip/taken.txt").writeText("already here")
+        val some = move(token, "Trip", "" to "free.txt", "" to "taken.txt", "" to "stuck.txt")
+        assertEquals(HttpStatusCode.OK, some.status)
+        some.json().let {
+            assertEquals(1 to 2, it["moved"].asInt to it["notMoved"].asInt)
+            assertEquals(mapOf("taken.txt" to "NAME_TAKEN", "stuck.txt" to "MOVE_FAILED"), it.stayed())
+        }
+        assertEquals("free.txt", File(drive, "Trip/free.txt").readText())
+        assertEquals("already here" to "taken.txt", File(drive, "Trip/taken.txt").readText() to File(drive, "taken.txt").readText())
+
+        assertEquals(mapOf("Trip" to "INTO_ITSELF"), move(token, "Trip/Inner", "" to "Trip").json().stayed())
+        assertEquals(mapOf("Trip" to "INTO_ITSELF"), move(token, "Trip", "" to "Trip").json().stayed())
+        assertEquals(mapOf("free.txt" to "ALREADY_THERE"), move(token, "Trip", "Trip" to "free.txt").json().stayed())
+        assertTrue(File(drive, "Trip/Inner").isDirectory)
+
+        assertEquals(HttpStatusCode.NotFound, move(token, "nowhere", "" to "taken.txt").status)
+        assertEquals(HttpStatusCode.NotFound, move(token, "Photos/beach.txt", "" to "taken.txt").status, "a file is not a place to move to")
+        assertEquals(HttpStatusCode.NotFound, move(token, "Trip", "Trip" to "Inner", "" to "gone.txt").status)
+        assertEquals(1, move(token, "", "Trip" to "free.txt").json()["moved"].asInt, "back to the main folder")
+    }
+
+    @Test fun aLongMoveIsAnsweredWhileItRuns() = computer { token ->
+        File(drive, "Trip").mkdir()
+        val hold = java.util.concurrent.CountDownLatch(1); storage.holdMoves = hold
+        try {
+            val answer = move(token, "Trip", "" to "Photos")
+            assertEquals(HttpStatusCode.Accepted, answer.status)
+            val id = answer.json()["working"].asString
+            assertEquals(listOf("move", "Trip", "RUNNING"), working(token).single().let { job -> listOf("action", "path", "state").map { job[it].asString } })
+            hold.countDown()
+            assertEquals("""{"moved":1,"notMoved":0,"stayed":[]}""", waitForEnd(token, id)["result"].asString)
+            assertTrue(File(drive, "Trip/Photos/beach.txt").exists())
+        } finally { hold.countDown() }
+    }
+
+    /** A card's picture follows the same rules as the file itself. */
+    @Test fun aSmallPictureOfAFileIsOnlyForWhoeverMayOpenIt() = computer { token ->
+        File(drive, "Photos/sun.jpg").writeText("the whole photo"); File(drive, "Private/someone").mkdirs(); File(drive, "Private/someone/own.jpg").writeText("private")
+        suspend fun picture(path: String, size: String = "320", who: String? = token) = client.get("/api/file-content?path=$path&thumb=$size") { who?.let { header("X-Session-Token", it) } }
+        picture("Photos/sun.jpg").let { assertEquals(listOf("picture of sun.jpg at 320", "image/jpeg"), listOf(it.bodyAsText(), it.headers[HttpHeaders.ContentType])) }
+        assertEquals(HttpStatusCode.NotFound, picture("Photos/beach.txt").status)
+        for (size in listOf("0", "5000", "big", "")) assertEquals(HttpStatusCode.BadRequest, picture("Photos/sun.jpg", size).status, size)
+        assertEquals(HttpStatusCode.Unauthorized, picture("Photos/sun.jpg", who = null).status)
+        NodeSecurity.createProfile(auth, "vic", "VIEWER", "synthetic viewer password")
+        val vic = NodeSecurity.login(auth, "vic", "synthetic viewer password")!!
+        assertEquals(HttpStatusCode.OK, picture("Photos/sun.jpg", who = vic).status)
+        assertEquals(HttpStatusCode.Forbidden, picture("Private/someone/own.jpg", who = vic).status)
+        assertTrue(client.get("/api/storage") { header("X-Session-Token", token) }.json()["thumbnails"].asBoolean)
     }
 
     /** Deleting 3 000 files took 86 s; a request over the internet is given up after 20 s, and everything else waited. */

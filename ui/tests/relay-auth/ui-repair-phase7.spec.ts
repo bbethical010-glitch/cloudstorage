@@ -33,6 +33,9 @@ test.describe('Phase 7 — active-component regression and evidence matrix', () 
     }));
     expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.viewport);
 
+    // At this width the sidebar is a drawer behind the menu button.
+    await page.getByRole('button', { name: 'Open menu', exact: true }).focus();
+    await page.keyboard.press('Enter');
     await page.getByRole('button', { name: 'All files', exact: true }).focus();
     await page.keyboard.press('Enter');
     await expect(page.getByText('Your files', { exact: true })).toBeVisible();

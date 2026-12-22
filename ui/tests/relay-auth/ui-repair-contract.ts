@@ -10,6 +10,8 @@ export const UI_REPAIR_FILE = 'host-authoritative-note.txt';
 export const UI_REPAIR_FOLDER = 'host-authoritative-folder';
 /** A real zip holding note.txt. */
 export const UI_REPAIR_ZIP = Buffer.from('UEsDBBQAAAAAAAAAIQBTLc0XCwAAAAsAAAAIAAAAbm90ZS50eHRzYWZlIGZvbGRlclBLAQIUAxQAAAAAAAAAIQBTLc0XCwAAAAsAAAAIAAAAAAAAAAAAAACAAQAAAABub3RlLnR4dFBLBQYAAAAAAQABADYAAAAxAAAAAAA=', 'base64');
+/** What the phone sends for a file's small picture (a PNG here; browsers go by the bytes). */
+export const UI_REPAIR_PICTURE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==', 'base64');
 export const UI_REPAIR_PERMISSIONS = [
   'BROWSE', 'DOWNLOAD', 'UPLOAD', 'CREATE_FOLDER', 'RENAME', 'DELETE', 'CREATE_SHARE_LINK',
 ];
@@ -68,6 +70,8 @@ export interface UiRepairHost {
      * the same phone when the connection gave up first (504), 'older-phone' a phone app that cannot say it is still busy.
      */
     longWork: 'accepted' | 'timed-out' | 'older-phone' | null;
+    /** Whether the phone makes small pictures of files; an app from before 2026-12-23 doesn't, and answers a move with a bare OK. */
+    thumbnails: boolean;
   };
   /** Ends the long work that is running, well or not. */
   finishWork(succeeded: boolean): void;
@@ -119,7 +123,7 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
       { id: 'host-folder', name: UI_REPAIR_FOLDER, path: `/${UI_REPAIR_FOLDER}`, isDirectory: true, size: 0, lastModified: 1_700_000_000_000 },
     ],
     state: { filesStatus: 200, mutationStatus: 403, shareStatus: 403, uploadMode: 'reject-init',
-      loginAllowed: false, inviteAllowed: false, role: 'OWNER', pageSize: 100, listingMode: 'valid', downloadMode: 'deny', longWork: null },
+      loginAllowed: false, inviteAllowed: false, role: 'OWNER', pageSize: 100, listingMode: 'valid', downloadMode: 'deny', longWork: null, thumbnails: true },
     finishWork(succeeded) { const work = pendingWork.shift(); if (!work) throw new Error('no long work is running'); if (succeeded) work.effect(); work.row.state = succeeded ? 'DONE' : 'FAILED'; },
     requests(path, method) {
       return host.calls.filter(call => call.url.pathname === path && (!method || call.method === method));
@@ -191,7 +195,7 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
       return json(route, 200, { path, files: page, offset, total: files.length, hasMore: offset + page.length < files.length });
     }
     if (url.pathname === '/api/storage') {
-      return json(route, 200, { usedBytes: 4, freeBytes: 1020, totalBytes: 1024 });
+      return json(route, 200, { usedBytes: 4, freeBytes: 1020, totalBytes: 1024, ...(host.state.thumbnails ? { thumbnails: true } : {}) });
     }
     // Favorites and Recent, shaped like NodeLibraryRoutes on the phone.
     const relative = (path: string) => path.replace(/^\/+/, '');
@@ -239,7 +243,7 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
     if (url.pathname === '/api/status' || url.pathname === `/api/node/${UI_REPAIR_NODE_ID}/status`) {
       return json(route, 200, { online: true, state: 'ONLINE', deviceName: 'Contract Android host' });
     }
-    if (['/api/folder', '/api/rename', '/api/delete', '/api/move'].includes(url.pathname)) {
+    if (['/api/folder', '/api/rename', '/api/delete', '/api/bulk_action'].includes(url.pathname)) {
       if (host.state.mutationStatus === 200) {
         const body = new URLSearchParams(request.postData() || '');
         if (url.pathname === '/api/folder') host.files.push({ id: 'created-folder', name: body.get('name')!, path: `/${body.get('name')}`,
@@ -252,6 +256,28 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
           file.path = `/${file.name}`;
           // ServerService /rename answers success with HTTP 200 and an empty body.
           return route.fulfill({ status: 200, body: '' });
+        }
+        if (url.pathname === '/api/bulk_action') {
+          // Like NodeFileRoutes: everything is checked first, then each item moves on its own and the ones that stay are named.
+          const move = request.postDataJSON() as { action: string; destinationPath: string; items: { path: string; name: string }[] };
+          const find = (path: string) => host.files.find(file => file.path === `/${path}`);
+          const joined = (parent: string, name: string) => parent ? `${parent}/${name}` : name;
+          if (move.action !== 'move' || (move.destinationPath && !find(move.destinationPath)?.isDirectory) ||
+              move.items.some(item => !find(joined(item.path, item.name)))) return route.fulfill({ status: 404, body: '' });
+          const outcome = { moved: 0, notMoved: 0, stayed: [] as { path: string; name: string; reason: string }[] };
+          const effect = () => {
+            for (const item of move.items) {
+              const from = joined(item.path, item.name), to = joined(move.destinationPath, item.name);
+              const reason = `${move.destinationPath}/`.startsWith(`${from}/`) ? 'INTO_ITSELF' : from === to ? 'ALREADY_THERE' : find(to) ? 'NAME_TAKEN' : null;
+              if (reason) { outcome.notMoved++; outcome.stayed.push({ ...item, reason }); continue; }
+              for (const file of host.files) if (file.path === `/${from}` || file.path.startsWith(`/${from}/`)) file.path = `/${to}${file.path.slice(from.length + 1)}`;
+              outcome.moved++;
+            }
+            const row = works.find(work => work.action === 'move' && work.state === 'RUNNING');
+            if (row) row.result = JSON.stringify(outcome);
+          };
+          if (!host.state.longWork) { effect(); return host.state.thumbnails ? json(route, 200, outcome) : route.fulfill({ status: 200, body: '' }); }
+          return doWork(route, 'move', move.destinationPath, null, effect, null);
         }
         if (url.pathname === '/api/delete') return doWork(route, 'delete', (url.searchParams.get('path') || '').replace(/^\/+/, ''), null, () => {
           const index = host.files.findIndex(file => file.path === url.searchParams.get('path'));
@@ -281,6 +307,11 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
     // Like NodeStatusRoutes: a short-lived token for one exact path, which /api/file-content then accepts.
     if (url.pathname === '/api/media/token' && host.state.downloadMode !== 'deny') {
       return json(route, 200, { token: `media-${createHash('sha256').update(url.searchParams.get('path') || '').digest('hex').slice(0, 16)}`, path: url.searchParams.get('path') });
+    }
+    if (url.pathname === '/api/file-content' && url.searchParams.has('thumb')) {
+      if (!host.state.thumbnails) return json(route, 500, { error: 'AN_OLDER_PHONE_SENDS_THE_WHOLE_FILE' });
+      return /\.(jpe?g|png|mp4|pdf|mp3)$/i.test(url.searchParams.get('path') || '')
+        ? route.fulfill({ status: 200, contentType: 'image/jpeg', body: UI_REPAIR_PICTURE }) : json(route, 404, { error: 'NO_THUMBNAIL' });
     }
     if (url.pathname === '/api/media/token' || url.pathname === '/api/file-content' || url.pathname === '/api/download-folder') {
       if (host.state.downloadMode !== 'deny') return route.fulfill({ status: 200, contentType: 'application/octet-stream',

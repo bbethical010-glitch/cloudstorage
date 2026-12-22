@@ -1416,3 +1416,28 @@ the times in the entry above (needs a sign-in the owner agrees to):
   page; "Measuring…"; the large delete over the relay.
   Added with the fix: folders still open normally and an empty folder still says it is empty (V2238, and a USB drive); unplugging a drive says the storage
   isn't answering; if Android's file service fails this way again, the console and the Files screen say so and nothing is deleted by a folder sync.
+
+### 2026-12-23 (00:36-01:02) — vivo I2221, USB: small files, 520 files at once, previews, large deletes over the relay
+
+- **Setup:** debug APK `f031940f…` (merged `main`, `135aeae5`) installed over the old one, data kept. This is the I2221, not the V2238 of the entry above. Console in
+  headless Chrome over `adb forward`, signed in by session token; "over the relay" means API calls through the public relay. Load average 7-17.
+- **PASS**
+  - Folders open normally, an empty folder says it is empty, no false "storage isn't answering".
+  - 50 small files: 20.9 s, 0.42 s each (about 2 s each before). 520 more in one upload: 233 s, 0.45 s each, no refusals. All 570 on the phone with the same SHA-256.
+  - Photo, video (plays, jumps), text and PDF previews, and JPG, MP4 and PDF downloads with the same bytes, on the phone's own page.
+  - 3 000-file folder **over the relay**: to the Bin 22.9 s and 12.8 s (two runs), put back 5.1 s, erase 23.6 s. No request failed; other requests waited up to 7.1 s.
+  - No crash. Android had ended Enablit for low memory at 00:05, before the run; it was not running when the test began.
+- **DEFECT, fixed and re-checked on this phone with the new console:** the speed said "0 bytes/s" between two parts of a large file when parts arrive more than 4 s apart (20 MB at 6 Mbit/s).
+  "Measuring…" before the first part is right. After the fix, the same upload: "Measuring…" for 14 s, then 330-700 KB/s to the end (true average 650), never 0.
+- **Found:** a whole 3 000-item list in one request works over the cable (2.8 s) but not through the relay (502, 504): it has to come in parts. Each part of 500 took 1-4 s
+  because the phone looked the folder up again through its 3 322-item parent. Files came in no order. All three are dealt with on `feat/console-file-pages`.
+- **New page view, console only, against this phone** (its app still the old one): first page after 5.1 s, page turns 56 ms, 100 files drawn, whole list after 19-33 s.
+- **Cleanup:** test folder erased, Bin empty, signed out, port forward removed. The main folder has 3 322 items instead of 3 320: two new folders, `Docs` and `new`, dated
+  00:53-01:00. No test script makes them. A screenshot from the owner shows `new` as a move destination, so they are treated as the owner's and left alone.
+- **DEFERRED_TESTS:** with an APK from `feat/console-file-pages`: files in name order across pages, time until the whole 3 000-item list is there.
+  Also from that branch, only inside an own test folder:
+  - Console: pictures on the cards for photos (one taken upright), videos and PDFs, over the cable and over the relay, and that they don't slow a running upload;
+    moving files and folders, also onto a name that is taken; the console in the phone's own browser, upright and sideways.
+  - App: the folder path, sorting, list and pictures, the place kept in a long folder, the drag handle; the viewer with photo, video, sound, PDF, text and a damaged file,
+    turning the phone with a file open, "open in another app"; the messages after delete, rename, new folder and transfers; all of it on a USB drive and after unplugging it.
+  Still open from the V2238: its leftover test folder and temporary account, the empty-folder fix on that phone and with a USB drive.
