@@ -129,6 +129,7 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
 
             call.respond(responseMap)
         } catch (e: Exception) {
+            if (e is StorageNotAnsweringException) throw e
             NodeLog.e("ServerService", "Error reading files", e)
             call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "read_failed", "details" to e.message))
         }
@@ -217,6 +218,7 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
                 }
             }
         } catch (e: Exception) {
+            if (e is StorageNotAnsweringException) throw e
             NodeLog.e("FileContent", "Error serving file", e)
             call.respond(
                 HttpStatusCode.InternalServerError,
@@ -235,6 +237,7 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
         try {
             call.respond(storage.list(trashId).map { entryMap(it, it.name) })
         } catch (e: Exception) {
+            if (e is StorageNotAnsweringException) throw e
             NodeLog.e("NodeFiles", "Error reading trash", e)
             call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "read_failed", "details" to e.message))
         }
@@ -425,6 +428,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                 AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.FILE_DELETE, path = fullPath, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
             }
         } catch (e: Exception) {
+            if (e is StorageNotAnsweringException) throw e
             NodeLog.e("Delete", "Delete error", e)
             call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "${e::class.simpleName}: ${e.message}"))
         }
@@ -459,6 +463,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                 activity.emit("delete", path.substringAfterLast("/"), actor, authorizationPaths = listOf(path))
             }
         } catch (e: Exception) {
+            if (e is StorageNotAnsweringException) throw e
             NodeLog.e("Delete", "Delete error", e)
             call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "${e::class.simpleName}: ${e.message}"))
         }
@@ -517,6 +522,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                 mapOf("deleted" to 1, "folder" to name, "inBin" to true)
             )
         } catch (e: Exception) {
+            if (e is StorageNotAnsweringException) throw e
             NodeLog.e("NodeFiles", "Folder delete failed", e)
             call.respond(
                 HttpStatusCode.InternalServerError,
@@ -574,7 +580,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                 } else if (action == "move" && destDir != null) {
                     try {
                         targetFile.moveTo(targetDir, destDir)
-                    } catch (e: Exception) {}
+                    } catch (e: Exception) { if (e is StorageNotAnsweringException) throw e }
                 }
             }
             activity.emit("bulk_$action", "${items.size} items", bulkActor)
@@ -582,6 +588,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                 call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "BIN_UNAVAILABLE", "notMoved" to binFailures))
             } else call.respond(HttpStatusCode.OK)
         } catch (e: Exception) {
+            if (e is StorageNotAnsweringException) throw e
             NodeLog.e("NodeFiles", "Bulk action failed", e)
             call.respond(HttpStatusCode.InternalServerError)
         }

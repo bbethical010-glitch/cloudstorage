@@ -12,6 +12,8 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CancellationException
 import io.ktor.utils.io.jvm.javaio.toInputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Only storage I/O is abstracted; all public authorization/password/HTTP behavior is production code. */
 interface ShareStorage {
@@ -223,15 +225,18 @@ fun Route.nodeShareRoutes(
                 return@action call.respond(HttpStatusCode.BadRequest, mapOf("error" to "SHARE_ARCHIVE_REQUIRES_FOLDER"))
             }
             val safeName = target.name.replace(Regex("[\\r\\n\"\\\\/]"), "_").ifBlank { "shared-folder" }
+            // Read before the reply starts: a folder that cannot be read is an error, not a broken zip.
+            val top = withContext(Dispatchers.IO) { storage.children(access.path) }
             call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"$safeName.zip\"")
             call.respondTrackedDownload(ContentType.Application.Zip) {
-                ZipOutputStream(this).use { zip ->
-                    val counters = longArrayOf(0L, 0L)
-                    storage.children(access.path).forEach { child ->
-                        require(child.name.isNotBlank() && child.name !in setOf(".", "..") && !child.name.contains('/') && !child.name.contains('\\'))
-                        writeArchive(zip, access.share.token, call.grant(), child, child.name, counters)
-                    }
+                // Finished only when everything is in it: closing it after a failure would give a short zip a valid ending.
+                val zip = ZipOutputStream(this)
+                val counters = longArrayOf(0L, 0L)
+                top.forEach { child ->
+                    require(child.name.isNotBlank() && child.name !in setOf(".", "..") && !child.name.contains('/') && !child.name.contains('\\'))
+                    writeArchive(zip, access.share.token, call.grant(), child, child.name, counters)
                 }
+                zip.finish()
             }
         }
     }

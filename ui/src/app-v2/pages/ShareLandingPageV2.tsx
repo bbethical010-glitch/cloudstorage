@@ -1,4 +1,4 @@
-import { zipArchiveComplete } from '../lib/consoleFiles';
+import { STORAGE_SILENT_TITLE, storageIsSilent, zipArchiveComplete } from '../lib/consoleFiles';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { AppIcon } from '../components/ui/AppIcon';
 import { Button } from '../components/ui/controls';
@@ -157,7 +157,9 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
         return;
       }
       if (!res.ok) {
-        const message = failureMessage(res.status, 'load shared files');
+        const message = await storageIsSilent(res)
+          ? "The sender's phone storage isn't answering. That doesn't mean the folder is empty. Try again in a moment."
+          : failureMessage(res.status, 'load shared files');
         const failure = classifyRequestFailure(new Error(message), { online: navigator.onLine });
         setListingState({ status: failure.status, path: pathQuery, message, errorKind: failure.kind });
         setErrorMsg(message);
@@ -409,6 +411,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
           <ErrorStateV2
             compact
             kind={listingState.errorKind}
+            title={listingState.message?.includes("storage isn't answering") ? STORAGE_SILENT_TITLE : undefined}
             message={listingState.message || errorMsg || 'Shared files are unavailable.'}
             onRetry={() => void fetchFiles(currentPath, accessToken)}
           />

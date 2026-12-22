@@ -32,50 +32,19 @@ class SafHostStorage(private val context: Context, private val rootUri: Uri) : H
         val segments = runCatching { CanonicalStoragePath.parse(path).segments }.getOrNull() ?: return null
         for (segment in segments) {
             if (segment == ".." || segment == ".") return null
-            val children = DocumentsContract.buildChildDocumentsUriUsingTree(rootUri, currentDocId)
-            currentDocId = resolver.query(children, arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { cursor ->
-                val idIdx = cursor.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
-                val nameIdx = cursor.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
-                var id: String? = null
-                while (cursor.moveToNext()) {
-                    if (cursor.getString(nameIdx) == segment) {
-                        id = cursor.getString(idIdx)
-                        break
-                    }
-                }
-                id
-            } ?: return null
+            currentDocId = SafListing.rows(context, rootUri, currentDocId, arrayOf(Document.COLUMN_DISPLAY_NAME)) { id, row -> id to row.getString(1) }
+                .firstOrNull { it.second == segment }?.first ?: return null
         }
         return currentDocId
     }
 
     override fun list(folderId: String): List<HostEntry> {
-        val entries = mutableListOf<HostEntry>()
-        resolver.query(
-            DocumentsContract.buildChildDocumentsUriUsingTree(rootUri, folderId),
-            arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED),
-            null, null, null
-        )?.use { cursor ->
-            val idIdx = cursor.getColumnIndex(Document.COLUMN_DOCUMENT_ID)
-            val nameIdx = cursor.getColumnIndex(Document.COLUMN_DISPLAY_NAME)
-            val mimeIdx = cursor.getColumnIndex(Document.COLUMN_MIME_TYPE)
-            val sizeIdx = cursor.getColumnIndex(Document.COLUMN_SIZE)
-            val modIdx = cursor.getColumnIndex(Document.COLUMN_LAST_MODIFIED)
-            while (cursor.moveToNext()) {
-                val name = (if (nameIdx != -1) cursor.getString(nameIdx) else null) ?: continue
-                val id = if (idIdx != -1) cursor.getString(idIdx) else ""
-                val mime = if (mimeIdx != -1) cursor.getString(mimeIdx) else ""
-                entries += HostEntry(
-                    id = DocumentsContract.buildDocumentUriUsingTree(rootUri, id).toString(),
-                    name = name,
-                    mimeType = mime,
-                    isDirectory = mime == Document.MIME_TYPE_DIR,
-                    size = if (sizeIdx != -1) cursor.getLong(sizeIdx) else 0L,
-                    lastModified = if (modIdx != -1) cursor.getLong(modIdx) else 0L
-                )
-            }
-        }
-        return entries
+        return SafListing.rows(context, rootUri, folderId, DETAILS) { id, row ->
+            val name = row.getString(1) ?: return@rows null
+            val mime = row.getString(2)
+            HostEntry(DocumentsContract.buildDocumentUriUsingTree(rootUri, id).toString(), name, mime.orEmpty(),
+                isDirectory = mime == Document.MIME_TYPE_DIR, size = row.getLong(3), lastModified = row.getLong(4))
+        }.filterNotNull()
     }
 
     override fun mimeTypeForExtension(extension: String): String? = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
@@ -145,25 +114,12 @@ class SafHostStorage(private val context: Context, private val rootUri: Uri) : H
         }
     }
 
-    /** What the provider said about a document in its folder's listing. */
-    private class Listed(val name: String?, val mimeType: String?, val size: Long, val lastModified: Long)
-
     /**
-     * The rows of [folder] by document id. DocumentFile asks the provider again for every property of every file:
-     * checking a 3 000-file folder before moving it to the Bin took about a minute that way (device run 2026-12-22).
+     * What the provider said about a document in its folder's listing. DocumentFile asks the provider again for every
+     * property of every file: checking a 3 000-file folder before moving it to the Bin took about a minute that way
+     * (device run 2026-12-22).
      */
-    private fun listed(folder: DocumentFile): Map<String, Listed> {
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder.uri, DocumentsContract.getDocumentId(folder.uri))
-        val rows = HashMap<String, Listed>()
-        resolver.query(children, arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE,
-            Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { cursor ->
-            while (cursor.moveToNext()) {
-                val id = cursor.getString(0) ?: continue
-                rows[id] = Listed(cursor.getString(1), cursor.getString(2), cursor.getLong(3), cursor.getLong(4))
-            }
-        }
-        return rows
-    }
+    private class Listed(val name: String?, val mimeType: String?, val size: Long, val lastModified: Long)
 
     private inner class Node(private val file: DocumentFile, private val listed: Listed? = null) : HostNode {
         override val id: String get() = file.uri.toString()
@@ -176,11 +132,10 @@ class SafHostStorage(private val context: Context, private val rootUri: Uri) : H
         override val mimeType: String? get() = if (listed != null) listed.mimeType?.takeIf { it != Document.MIME_TYPE_DIR } else file.type
         override fun exists() = file.exists()
         override fun canRead() = file.canRead()
-        override fun children(): List<HostNode> {
-            val rows = runCatching { listed(file) }.getOrDefault(emptyMap())
-            // The handles come from listFiles; an item the second read did not have answers for itself.
-            return file.listFiles().map { child -> Node(child, runCatching { rows[DocumentsContract.getDocumentId(child.uri)] }.getOrNull()) }
-        }
+        // An item the rows did not have (it appeared in between) answers for itself.
+        override fun children(): List<HostNode> =
+            SafListing.files(context, file, DETAILS) { _, row -> Listed(row.getString(1), row.getString(2), row.getLong(3), row.getLong(4)) }
+                .map { (child, listed) -> Node(child, listed) }
         override fun child(name: String): HostNode? = SafChildren.find(context, file, name)?.let { Node(it) }
         override fun input() = resolver.openInputStream(file.uri)
         override fun output() = resolver.openOutputStream(file.uri, "w")
@@ -190,5 +145,9 @@ class SafHostStorage(private val context: Context, private val rootUri: Uri) : H
         override fun moveTo(parent: HostNode, folder: HostNode): Boolean =
             DocumentsContract.moveDocument(resolver, file.uri, Uri.parse(parent.id), Uri.parse(folder.id)) != null
         override fun delete() = file.delete()
+    }
+
+    private companion object {
+        val DETAILS = arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED)
     }
 }

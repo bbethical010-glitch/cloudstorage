@@ -37,7 +37,7 @@ import { useWebRTCStore } from '../../app/stores/useWebRTCStore';
 import { browserTransportController, type BrowserTransportMode } from '../../app/lib/p2p/TransportController';
 import { useConsoleSession } from '../lib/useConsoleSession';
 import { createShare, listShares, revokeShare, type CreateShareParams, type ShareRecord } from '../lib/shareApi';
-import { assertWholeZip, listConsoleFiles, readConsoleDownload } from '../lib/consoleFiles';
+import { assertWholeZip, listConsoleFiles, readConsoleDownload, STORAGE_SILENT, STORAGE_SILENT_TITLE } from '../lib/consoleFiles';
 import { uploadManager, type SharedUploadContext } from '../../app/lib/upload/UploadManager';
 import { UploadAmbiguousError, UploadCancelledError } from '../../app/lib/upload/UploadManager';
 import { canonicalPath } from '../../app/lib/offline/OfflineContext';
@@ -1177,7 +1177,8 @@ export const WebConsoleV2: React.FC = () => {
           {/* Each section, and each folder, rises in when it opens. A background refresh of the same folder does not. */}
           <div key={currentTab === 'my-files' ? `my-files:${currentPath}` : currentTab} className="gs-screen-in flex flex-1 flex-col">
             {isFileSurface && fileRequestFailed ? (
-              <ErrorStateV2 kind={fileRequest.errorKind} message={fileRequest.message} onRetry={retryConnection} />
+              <ErrorStateV2 kind={fileRequest.errorKind} message={fileRequest.message} onRetry={retryConnection}
+                title={fileRequest.message === STORAGE_SILENT ? STORAGE_SILENT_TITLE : undefined} />
             ) : isFileSurface && isLoadingFiles ? (
               <LoadingSkeletonV2 />
             ) : currentTab === 'dashboard' ? (

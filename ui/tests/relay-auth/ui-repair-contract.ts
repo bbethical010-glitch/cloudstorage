@@ -52,7 +52,9 @@ export interface UiRepairHost {
   bin: { id: string; name: string; originalPath: string; isDirectory: boolean; size: number; deletedAt: number; expiresAt: number; deletedBy: string | null }[] | null;
   state: {
     filesStatus: number;
+    filesError?: string;
     mutationStatus: number;
+    mutationError?: string;
     shareStatus: number;
     uploadMode: 'reject-init' | 'reject-complete' | 'invalid-proof' | 'accept';
     loginAllowed: boolean;
@@ -177,7 +179,7 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
     }
     if (url.pathname === '/api/files') {
       if (filesGate) await filesGate;
-      if (host.state.filesStatus !== 200) return json(route, host.state.filesStatus, { error: 'HOST_FILES_UNAVAILABLE' });
+      if (host.state.filesStatus !== 200) return json(route, host.state.filesStatus, { error: host.state.filesError ?? 'HOST_FILES_UNAVAILABLE' });
       const path = url.searchParams.get('path') || '/';
       if (host.state.listingMode === 'malformed') return json(route, 200, { unrelated: [] });
       if (host.state.listingMode === 'traversal') return json(route, 200, { path, files: [{ ...host.files[0], path: '../private.txt' }], total: 1, hasMore: false });
@@ -266,7 +268,7 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
         }
         return json(route, 200, { success: true });
       }
-      return json(route, host.state.mutationStatus, { error: 'PERMISSION_DENIED' });
+      return json(route, host.state.mutationStatus, { error: host.state.mutationError ?? 'PERMISSION_DENIED' });
     }
     if (url.pathname === '/api/share' || url.pathname === '/api/shares') {
       return json(route, host.state.shareStatus, { error: 'SHARE_CREATION_DENIED' });

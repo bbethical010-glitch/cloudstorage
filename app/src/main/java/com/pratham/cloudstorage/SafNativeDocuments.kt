@@ -1,13 +1,14 @@
 package com.pratham.cloudstorage
 
-import android.content.ContentResolver
+import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 
 /** A null/failed/loading provider query is an error, never an empty successful listing. */
-internal class SafNativeDocuments(private val resolver: ContentResolver, private val tree: Uri) : NativeDocuments {
+internal class SafNativeDocuments(private val context: Context, private val tree: Uri) : NativeDocuments {
+    private val resolver get() = context.contentResolver
     private val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
         Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_FLAGS)
 
@@ -31,11 +32,7 @@ internal class SafNativeDocuments(private val resolver: ContentResolver, private
                     NativeFilesErrorKind.PROVIDER_UNAVAILABLE
                 )
             val result = ArrayList<NativeDocument>()
-            while (it.moveToNext()) {
-                if (result.size >= NativeFileRepository.MAX_CHILDREN)
-                    throw NativeFileProblem("Folder exceeds the 10,000 entry limit. Choose a smaller folder.")
-                result += metadata(it)
-            }
+            while (it.moveToNext()) result += metadata(it)
             result
         }
     }
@@ -60,7 +57,17 @@ internal class SafNativeDocuments(private val resolver: ContentResolver, private
         ?: throw NativeFileProblem("The file or folder is unavailable. Refresh or choose a folder again.")
 
     override fun root(): NativeDocument = document(uri(DocumentsContract.getTreeDocumentId(tree)))
-    override fun children(directory: NativeDocument) = query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, directory.id))
+    override fun children(directory: NativeDocument): List<NativeDocument> {
+        return try {
+            SafListing.rows(context, tree, directory.id, columns.drop(1).toTypedArray()) { _, row -> // The id is always asked for.
+                if (row.count > NativeFileRepository.MAX_CHILDREN)
+                    throw NativeFileProblem("Folder exceeds the 10,000 entry limit. Choose a smaller folder.")
+                metadata(row)
+            }
+        } catch (_: StorageNotAnsweringException) {
+            throw NativeFileProblem("The storage is not answering about this folder. Tap Refresh to retry.", NativeFilesErrorKind.PROVIDER_UNAVAILABLE)
+        }
+    }
     override fun createDirectory(parent: NativeDocument, name: String): NativeDocument {
         val created = DocumentsContract.createDocument(resolver, uri(parent.id), Document.MIME_TYPE_DIR, name)
             ?: throw NativeFileProblem("The provider did not confirm folder creation.")

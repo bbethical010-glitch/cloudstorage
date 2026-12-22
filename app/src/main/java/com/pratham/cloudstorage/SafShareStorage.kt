@@ -24,7 +24,7 @@ class SafShareStorage(private val context: Context, private val rootUri: Uri) : 
         return row ?: ShareStorage.Entry(file.name ?: "Storage", path.relative, file.isDirectory, file.length(), file.lastModified(), file.uri.toString())
     }
     override fun entry(path: CanonicalStoragePath): ShareStorage.Entry? = resolve(path)?.let { metadata(it, path) }
-    override fun children(path: CanonicalStoragePath): List<ShareStorage.Entry> = resolve(path)?.listFiles()?.mapNotNull { file ->
+    override fun children(path: CanonicalStoragePath): List<ShareStorage.Entry> = resolve(path)?.let { SafListing.files(context, it) }?.mapNotNull { file ->
         file.name?.let { metadata(file, path.child(it)) }
     }.orEmpty()
     override fun input(path: CanonicalStoragePath) = resolve(path)?.let { if (it.isFile) context.contentResolver.openInputStream(it.uri) else null }

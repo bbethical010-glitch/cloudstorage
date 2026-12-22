@@ -40,6 +40,17 @@ test('V2 public network failure shows an error, no fabricated files, and retry r
   await expect(page.getByText('notes.txt', { exact: true })).toBeVisible();
 });
 
+test('V2 says a shared folder the phone cannot read is unreadable, not empty', async ({ page }) => {
+  let silent = true;
+  await page.route(`**${api}/files*`, route => route.fulfill(silent ? { status: 503, json: { error: 'SHARE_STORAGE_UNAVAILABLE' } } : { json: folder }));
+  await page.goto(publicRoute);
+  await expect(page.getByRole('alert')).toContainText("Can't show this folder right now");
+  await expect(page.getByRole('alert')).toContainText("That doesn't mean the folder is empty");
+  silent = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('notes.txt', { exact: true })).toBeVisible();
+});
+
 test('V2 unlock uses the production endpoint and preserves the exact password', async ({ page }) => {
   let correctEndpoint = false;
   let exactPassword = false;

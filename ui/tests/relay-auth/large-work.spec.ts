@@ -188,3 +188,28 @@ test('a file of several parts goes alone, and its speed is not called 0 before t
   // Whichever was read first goes first, and the other waits for it.
   expect(early).toHaveLength(1);
 });
+
+test('a folder the phone cannot read is said to be unreadable, never empty', async ({ page }) => {
+  const host = await open(page);
+  host.state.filesStatus = 503;
+  host.state.filesError = 'STORAGE_NOT_ANSWERING';
+  await page.reload();
+  const alert = page.getByRole('alert').filter({ hasText: "Can't show this folder right now" });
+  await expect(alert).toContainText("That doesn't mean the folder is empty");
+  await expect(alert).toHaveAttribute('data-request-error-kind', 'storage-disconnected');
+  await expect(page.getByText(/HTTP 503|STORAGE_NOT_ANSWERING|This folder is empty/)).toHaveCount(0);
+  host.state.filesStatus = 200;
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect(files(page).getByText(UI_REPAIR_FILE, { exact: true })).toBeVisible();
+  await expect(alert).toHaveCount(0);
+});
+
+test('a delete the phone cannot check says nothing was deleted and keeps the folder', async ({ page }) => {
+  const host = await open(page);
+  host.state.mutationStatus = 503;
+  host.state.mutationError = 'STORAGE_NOT_ANSWERING';
+  await deleteFolder(page);
+  await expect(page.getByText('Your phone’s storage isn’t answering, so nothing was deleted. Try again in a moment.').first()).toBeVisible({ timeout: 10_000 });
+  await expect(working(page)).toHaveCount(0);
+  await expect(folder(page).first()).toBeVisible();
+});

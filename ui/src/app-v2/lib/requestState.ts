@@ -73,6 +73,9 @@ export function classifyRequestFailure(error: unknown, context: FailureContext =
   if (lower.includes('storage') && (lower.includes('disconnected') || lower.includes('unavailable') || lower.includes('revoked'))) {
     return { status: 'error', kind: 'storage-disconnected', message };
   }
+  if (lower.includes("storage isn't answering")) {
+    return { status: 'error', kind: 'storage-disconnected', message };
+  }
   if (lower.includes('unsupported') || lower.includes('not integrated')) {
     return { status: 'error', kind: 'unsupported', message };
   }

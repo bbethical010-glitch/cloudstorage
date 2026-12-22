@@ -184,7 +184,8 @@ class NodeHost(
         return { doc, path ->
             try {
                 AuthorizedStorageTree.requireComplete(doc, CanonicalStoragePath.parse(path), HostNode::children, HostNode::name, HostNode::isDirectory, walk)
-            } catch (_: Exception) { throw StorageDeniedException() }
+            } catch (unread: StorageNotAnsweringException) { throw unread } // Not known to be complete, but not forbidden either.
+              catch (_: Exception) { throw StorageDeniedException() }
             if (!live(path)) throw StorageDeniedException()
         }
     }
@@ -193,16 +194,23 @@ class NodeHost(
         return try {
             withContext(Dispatchers.IO) { completeTreeCheck()(doc, path) }
             true
+        } catch (unread: StorageNotAnsweringException) {
+            throw unread
         } catch (_: Exception) {
             respond(HttpStatusCode.Forbidden, mapOf("error" to "PATH_NOT_ALLOWED"))
             false
         }
     }
 
-    fun ApplicationCall.writeScopedZip(zip: ZipOutputStream, doc: HostNode, path: String, entryRoot: String = "") {
+    /**
+     * [top] is what is directly in [doc], when it was read before the reply started: a folder that cannot be read is then
+     * an error, not a broken zip. The rest is read as part of the reply, which may not wait for a large tree.
+     */
+    fun ApplicationCall.writeScopedZip(zip: ZipOutputStream, doc: HostNode, path: String, entryRoot: String = "", top: List<HostNode>? = null) {
         val base = CanonicalStoragePath.parse(path)
         val allowed = allowedStorage()
-        val entries = AuthorizedStorageTree.visible(doc, base, HostNode::children, HostNode::name, HostNode::isDirectory, allowed)
+        val children = { node: HostNode -> if (node === doc && top != null) top else node.children() }
+        val entries = AuthorizedStorageTree.visible(doc, base, children, HostNode::name, HostNode::isDirectory, allowed)
         for ((file, full) in entries) {
             if (!allowed(full.relative)) throw StorageDeniedException()
             val suffix = full.segments.drop(base.segments.size).joinToString("/")

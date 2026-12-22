@@ -188,7 +188,7 @@ class SyncManager(private val context: Context) : HostSync {
 
     private fun scanFolder(dir: DocumentFile, prefix: String = "", out: MutableMap<String, SyncFingerprint> = mutableMapOf(), depth: Int = 0): MutableMap<String, SyncFingerprint> {
         require(depth <= MAX_DEPTH) { "Sync folder is too deep" }
-        for (file in dir.listFiles()) {
+        for (file in SafListing.files(context, dir)) {
             val name = file.name ?: throw IOException("Unnamed sync entry")
             val relative = if (prefix.isBlank()) name else "$prefix/$name"
             if (file.isDirectory) scanFolder(file, relative, out, depth + 1)
@@ -203,7 +203,7 @@ class SyncManager(private val context: Context) : HostSync {
     private fun resolvePath(root: DocumentFile, path: String): DocumentFile? {
         var current = root
         for (segment in CanonicalStoragePath.parse(path).segments) {
-            current = current.listFiles().firstOrNull { it.name == segment } ?: return null
+            current = SafListing.files(context, current).firstOrNull { it.name == segment } ?: return null
         }
         return current
     }
@@ -211,7 +211,7 @@ class SyncManager(private val context: Context) : HostSync {
     private fun ensureDirectory(root: DocumentFile, path: String): DocumentFile {
         var current = root
         for (segment in CanonicalStoragePath.parse(path).segments) {
-            current = current.listFiles().firstOrNull { it.name == segment } ?:
+            current = SafListing.files(context, current).firstOrNull { it.name == segment } ?:
                 current.createDirectory(segment) ?: throw IOException("Cannot create sync destination: $segment")
             require(current.isDirectory) { "Sync destination is not a directory" }
         }
@@ -223,7 +223,7 @@ class SyncManager(private val context: Context) : HostSync {
         if (segments.isEmpty()) return root
         var current = root
         segments.forEachIndexed { index, segment ->
-            current = current.listFiles().firstOrNull { it.name == segment } ?: return null
+            current = SafListing.files(context, current).firstOrNull { it.name == segment } ?: return null
             if (index < segments.lastIndex) require(current.isDirectory) { "Sync path parent is not a directory" }
         }
         return current
@@ -243,11 +243,11 @@ class SyncManager(private val context: Context) : HostSync {
             } ?: throw IOException("Source unreadable: $relative")
             val expected = fingerprint(source)
             require(fingerprint(temporary) == expected) { "Staged sync hash mismatch: $relative" }
-            val existing = parent.listFiles().firstOrNull { it.name == name }
+            val existing = SafListing.files(context, parent).firstOrNull { it.name == name }
             val backupName = ".sync_backup_${UUID.randomUUID()}"
             val backup = existing?.let { existingFile ->
                 require(existingFile.renameTo(backupName)) { "Cannot stage destination replacement: $relative" }
-                parent.listFiles().firstOrNull { it.name == backupName }
+                existingFile // Points at its new name now; no second listing that could fail with the file renamed.
             }
             try {
                 require(temporary.renameTo(name)) { "Cannot publish sync file: $relative" }

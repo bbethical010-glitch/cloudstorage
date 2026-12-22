@@ -11,6 +11,8 @@ import io.ktor.server.routing.get
 import java.io.IOException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Downloads: one file (with ranges), a folder or several items as a zip. Mounted under /api after [nodeAuthorization]. */
 fun Route.nodeDownloadRoutes(host: NodeHost) = with(host) {
@@ -98,17 +100,20 @@ fun Route.nodeDownloadRoutes(host: NodeHost) = with(host) {
                 return@get
             }
 
+            val top = withContext(Dispatchers.IO) { folderDoc.children() }
             call.response.header(HttpHeaders.ContentDisposition, ContentDispositionHeader.value("${folderDoc.name ?: "download"}.zip"))
 
             call.respondTrackedDownload(
                 contentType = ContentType.parse("application/zip"),
                 status = HttpStatusCode.OK
             ) {
-                ZipOutputStream(this).use { zip ->
-                    call.writeScopedZip(zip, folderDoc, path)
-                }
+                // Finished only when everything is in it: closing it after a failure would give a short zip a valid ending.
+                val zip = ZipOutputStream(this)
+                call.writeScopedZip(zip, folderDoc, path, top = top)
+                zip.finish()
             }
         } catch (e: Exception) {
+            if (e is StorageNotAnsweringException) throw e
             NodeLog.e("DownloadFolder", "Error creating ZIP", e)
             call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "${e::class.simpleName}: ${e.message}"))
         }
@@ -129,12 +134,14 @@ fun Route.nodeDownloadRoutes(host: NodeHost) = with(host) {
         val targetFolder = targetDir?.child(folderName)
 
         if (targetFolder != null && targetFolder.isDirectory) {
+            val folderPath = CanonicalStoragePath.parse(path).child(folderName).relative
+            val top = withContext(Dispatchers.IO) { targetFolder.children() }
             // Exact folder name (spaces/Unicode) with an ASCII fallback for old clients
             call.response.header(HttpHeaders.ContentDisposition, ContentDispositionHeader.value("$folderName.zip"))
 
             call.respondTrackedDownload(contentType = ContentType.parse("application/zip"), status = HttpStatusCode.OK) {
                 val zipOut = ZipOutputStream(this)
-                call.writeScopedZip(zipOut, targetFolder, CanonicalStoragePath.parse(path).child(folderName).relative)
+                call.writeScopedZip(zipOut, targetFolder, folderPath, top = top)
                 zipOut.finish()
             }
         } else {

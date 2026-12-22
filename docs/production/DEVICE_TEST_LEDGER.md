@@ -1385,3 +1385,34 @@ the times in the entry above (needs a sign-in the owner agrees to):
 - **More than 512 files in one upload.** Before this branch the 513th file ever sent to a phone was refused (finished receipts were never removed). Found by reading the code, reproduced by a unit test, never seen on a phone.
 - **Photo, video, text and PDF previews, and a download, on the phone's own page** with no change to the test page.
 - Put back shows in the open folder; the speed says "Measuring…" before the first part arrives.
+
+### 2026-12-22 (17:35-18:00) — vivo V2238, USB: large deletes measured; every folder empty after Android restarted its file service
+
+- **Setup:** debug APK `3a8b5100…` (merged `main`, `27d86492`) installed over the old one, data kept; the cloud came back by itself. Owner account reset with
+  the owner's OK, new generated test account. Same 3 000 files as at midday, in `EnablitTest-run`; console in headless Chrome over `adb forward`, so
+  **not** over the relay. Phone load average 20-24, as at midday.
+- **PASS, 3 000-file folder** (before → now):
+  | | before | now | the request is answered after |
+  |---|---|---|---|
+  | Move to the Bin | 86 s | 20-22 s | 5.2 s (`202`) |
+  | Put back | 23 s | 25 s | 5.2 s (`202`) |
+  | Erase | 59 s | 47 s | not measured separately |
+
+  Console: the delete and erase dialogs close after 1.8 s; the folder leaves the list at once, "Moving Big folder to the Bin… You can carry on meanwhile."; another
+  folder opened in 0.2 s during the move; "Your phone is working on this…" in the Bin; put back shows in the open folder without Refresh; no error shown.
+- **Remaining wait:** while the folder is being moved, single listing requests still waited up to 9 s (delete) and 21 s (put back). During an erase nothing waited over 2.1 s.
+- **DEFECT, fixed in code the same day, not yet checked on a phone: an empty answer from Android's file service is shown as an empty folder.** 17:49:18 Android killed `com.android.externalstorage` (low
+  memory); it was started again at 17:52:28 and from then on every folder listing came back empty, while single files still opened and all files were on the disk.
+  `/api/files` said `200, total 0` for the main folder and 404 for folders inside it; the phone's Files screen lost its rows after Refresh. Restarting
+  Enablit did not help. Not known: why the restarted service lists nothing (an earlier restart at 17:38 was fine), and whether another restart of it or a
+  reboot clears it. A file search over the whole phone, run by mistake from the test script about then, may have added to the memory pressure.
+  Cause in code: `SafHostStorage.list` turned a null cursor into an empty list, and neither it nor the Files screen could tell a wrong empty answer from an empty folder.
+  **Fix:** every folder read goes through `SafListing`, which checks an empty answer against something that must be there and otherwise reports
+  `503 STORAGE_NOT_ANSWERING`. The same symptom is reproduced in a fake drive (`SilentStorageTest`, `HostRoutesContractTest`), not on the phone: the
+  owner declined restarting Android's file service. Why the service lists nothing is still unknown, and Enablit cannot repair it.
+- **Stopped by the owner** after this. **Cleanup NOT done:** the phone was unplugged first. Still on it: `Android/media/EnablitTest-run` (4 test files; the 3 000 are
+  erased), the generated test account, and one test session (expires within 24 h; its token is deleted here).
+- **DEFERRED_TESTS:** 50 small files (time per file); more than 512 files (the phone holds 63 receipts); previews and a download on the phone's own
+  page; "Measuring…"; the large delete over the relay.
+  Added with the fix: folders still open normally and an empty folder still says it is empty (V2238, and a USB drive); unplugging a drive says the storage
+  isn't answering; if Android's file service fails this way again, the console and the Files screen say so and nothing is deleted by a folder sync.
