@@ -71,22 +71,12 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
      */
     private fun children(parent: SafRow, job: Job?): List<SafRow> {
         job?.ensureActive() // A stopped node or service ends the walk between folders.
-        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(rootUri, parent.documentId)
         val projection = arrayOf(
-            DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-            DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE,
-            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED,
         )
-        val cursor = context.contentResolver.query(uri, projection, null, null, null)
-            ?: throw java.io.IOException("Folder listing unavailable")
-        return cursor.use {
-            buildList {
-                while (it.moveToNext()) {
-                    val id = it.getString(0) ?: continue
-                    add(SafRow(id, it.getString(1), it.getString(2),
-                        if (it.isNull(3)) 0L else it.getLong(3), if (it.isNull(4)) 0L else it.getLong(4)))
-                }
-            }
+        return SafListing.rows(context, rootUri, parent.documentId, projection) { id, row ->
+            SafRow(id, row.getString(1), row.getString(2), if (row.isNull(3)) 0L else row.getLong(3), if (row.isNull(4)) 0L else row.getLong(4))
         }
     }
 

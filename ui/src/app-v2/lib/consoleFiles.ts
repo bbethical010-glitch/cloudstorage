@@ -9,6 +9,17 @@ type Request = (path: string, init?: RequestInit) => Promise<Response>;
 export const LISTING_PAGE_SIZE = 500;
 export const LISTING_MAX_ITEMS = 200_000;
 
+/** The phone's storage gave no usable answer about a folder. Never shown as an empty folder. */
+export const STORAGE_SILENT_TITLE = "Can't show this folder right now";
+export const STORAGE_SILENT = "Your phone's storage isn't answering. That doesn't mean the folder is empty. Try again in a moment.";
+
+/** Whether a reply is the phone's STORAGE_NOT_ANSWERING; leaves the reply readable for others. */
+export async function storageIsSilent(response: Response): Promise<boolean> {
+  if (response.status !== 503) return false;
+  const body = await response.clone().json().catch(() => null);
+  return body?.error === 'STORAGE_NOT_ANSWERING' || body?.error === 'SHARE_STORAGE_UNAVAILABLE';
+}
+
 /**
  * Consume complete, bounded host pagination; malformed data is not an empty folder. [onPage] gets everything so far
  * after each page (never for SecureVault, whose names are decrypted at the end), so a large folder shows its first
@@ -23,6 +34,7 @@ export async function listConsoleFiles(path: string, request: Request,
   for (;;) {
     const query = new URLSearchParams({ path: path || '/', offset: String(items.length), limit: String(LISTING_PAGE_SIZE) });
     const response = await request(`/api/files?${query}`);
+    if (await storageIsSilent(response)) throw new Error(STORAGE_SILENT);
     if (!response.ok) throw new Error(`Could not load this folder (HTTP ${response.status}). Try again.`);
     const data = await response.json();
     const page = data?.items ?? data?.files;

@@ -42,12 +42,8 @@ class SafBinStorage(private val context: Context, private val rootUri: Uri) : Bi
     /** One question for all names: putting something back into a folder of thousands must not ask about each of them. */
     override fun childNames(parent: CanonicalStoragePath): Set<String>? {
         val folder = storage.resolve(parent)?.takeIf { it.isDirectory } ?: return null
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder.uri, DocumentsContract.getDocumentId(folder.uri))
-        val names = mutableSetOf<String>()
-        val rows = runCatching { resolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null) }.getOrNull()
-            ?: return folder.listFiles().mapNotNull { it.name }.toSet()
-        rows.use { while (it.moveToNext()) it.getString(0)?.let(names::add) }
-        return names
+        return SafListing.rows(context, folder.uri, DocumentsContract.getDocumentId(folder.uri), arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME)) { _, row -> row.getString(1) }
+            .filterNotNull().toSet()
     }
 
     override fun restore(id: String, name: String, parent: CanonicalStoragePath, newName: String): Boolean {
@@ -79,7 +75,7 @@ class SafBinStorage(private val context: Context, private val rootUri: Uri) : Bi
     }
 
     override fun binFolders(): List<Pair<String, Long>> =
-        binRoot(false)?.listFiles()?.filter { it.isDirectory }?.mapNotNull { folder -> folder.name?.let { it to folder.lastModified() } }.orEmpty()
+        binRoot(false)?.let { SafListing.files(context, it) }?.filter { it.isDirectory }?.mapNotNull { folder -> folder.name?.let { it to folder.lastModified() } }.orEmpty()
 }
 
 /** The one Bin per selected storage folder, shared by the server, the offline queue and the phone app. */

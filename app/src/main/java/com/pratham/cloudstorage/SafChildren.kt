@@ -22,7 +22,6 @@ internal object SafChildren {
     const val EXTERNAL_STORAGE = "com.android.externalstorage.documents"
 
     private val LIST_PROJECTION = arrayOf(
-        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
         DocumentsContract.Document.COLUMN_DISPLAY_NAME,
         DocumentsContract.Document.COLUMN_MIME_TYPE,
     )
@@ -82,23 +81,14 @@ internal object SafChildren {
         return if (file.uri == childUri) Direct.Found(file) else Direct.Unknown
     }
 
-    /** One listing: names, ids and types in a single cursor, then the handle from listFiles (two queries in all). */
+    /** One listing: names, ids and types together, then the handle from listFiles. Throws when the folder cannot be read. */
     private inline fun scan(context: Context, parent: DocumentFile, matches: (String, String?) -> Boolean): DocumentFile? {
-        val parentUri = parent.uri
-        val parentId = runCatching { DocumentsContract.getDocumentId(parentUri) }.getOrNull() ?: return null
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(parentUri, parentId)
-        val cursor = runCatching { context.contentResolver.query(children, LIST_PROJECTION, null, null, null) }.getOrNull() ?: return null
-        val matchId = cursor.use {
-            var found: String? = null
-            while (found == null && it.moveToNext()) {
-                val id = it.getString(0) ?: continue
-                val childName = it.getString(1) ?: continue
-                if (matches(childName, it.getString(2))) found = id
-            }
-            found
-        } ?: return null
+        val parentId = runCatching { DocumentsContract.getDocumentId(parent.uri) }.getOrNull() ?: return null
+        val matchId = SafListing.rows(context, parent.uri, parentId, LIST_PROJECTION) { id, row -> Triple(id, row.getString(1), row.getString(2)) }
+            .firstOrNull { (_, childName, type) -> childName != null && matches(childName, type) }?.first ?: return null
         // The handle comes from listFiles rather than being rebuilt from a uri, which depends on the provider being
         // recognised as a documents provider (otherwise DocumentFile quietly answers with the tree's root).
         return parent.listFiles().firstOrNull { child -> runCatching { DocumentsContract.getDocumentId(child.uri) }.getOrNull() == matchId }
+            ?: if (SafListing.exists(context, parent.uri, matchId)) throw StorageNotAnsweringException() else null
     }
 }

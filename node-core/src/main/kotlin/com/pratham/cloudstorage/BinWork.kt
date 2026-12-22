@@ -88,6 +88,7 @@ class BinWork(
             is BinUnavailableException -> "BIN_UNAVAILABLE"
             is BinItemNotFoundException -> "NOT_FOUND"
             is StorageDeniedException -> "PATH_NOT_ALLOWED"
+            is StorageNotAnsweringException -> StorageNotAnsweringException.CODE
             is CancellationException -> "NODE_STOPPED"
             else -> "BIN_WORK_FAILED"
         }

@@ -50,7 +50,7 @@ class NativeFilesViewModel(application: Application) : AndroidViewModel(applicat
         // Deletes on the phone go to the same Bin as browser deletes, recorded as the owner's.
         val owner = NodeSecurity.listProfiles(auth).firstOrNull { it.isOwner }
         val bin = NodeBin.store(app, tree)
-        return NativeFileRepository(SafNativeDocuments(app.contentResolver, tree), moveToBin = { path ->
+        return NativeFileRepository(SafNativeDocuments(app, tree), moveToBin = { path ->
             bin.moveToBin(path.relative, owner?.profileId, owner?.displayName)
         }) { write ->
             if (rootRevision.get() != revision || prefs.getString(MainActivity.PREF_SELECTED_URI, null) != raw ||

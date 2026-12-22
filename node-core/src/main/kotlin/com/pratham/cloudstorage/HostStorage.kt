@@ -16,7 +16,7 @@ interface HostNode {
     val mimeType: String?
     fun exists(): Boolean
     fun canRead(): Boolean
-    /** What is in this folder. Each item keeps the name, type, size and date it was listed with, so a walk costs one read per folder. */
+    /** What is in this folder. Each item keeps the name, type, size and date it was listed with, so a walk costs one read per folder. Throws like [HostStorage.list]. */
     fun children(): List<HostNode>
     /** The direct child with exactly this name. */
     fun child(name: String): HostNode?
@@ -34,6 +34,14 @@ interface HostNode {
 /** A row of a folder listing, read in one go: listing a big folder must not cost a storage call per file. */
 data class HostEntry(val id: String, val name: String, val mimeType: String?, val isDirectory: Boolean, val size: Long, val lastModified: Long)
 
+/**
+ * The storage gave an answer about a folder that cannot be true, or none at all. Never treat it as an empty folder: the
+ * files are most likely all there. Answered as 503 [CODE].
+ */
+class StorageNotAnsweringException : java.io.IOException("The storage is not answering") {
+    companion object { const val CODE = "STORAGE_NOT_ANSWERING" }
+}
+
 data class HostCapacity(val totalBytes: Long, val freeBytes: Long)
 
 /**
@@ -48,6 +56,7 @@ interface HostStorage {
     fun root(): HostNode?
     /** The folder at [path] for [list], or null when nothing is there. */
     fun folderId(path: String): String?
+    /** What is in a folder. Throws [StorageNotAnsweringException] rather than answering "empty" when that is not known to be true. */
     fun list(folderId: String): List<HostEntry>
     /** Total and free space for display. Zeros when the storage can't say. */
     fun capacity(): HostCapacity

@@ -87,6 +87,10 @@ fun Application.nodeServer(host: NodeHost) {
     install(StatusPages) {
         exception<Throwable> { call, cause ->
             if (cause is CancellationException) throw cause
+            if (cause is StorageNotAnsweringException) {
+                NodeLog.w("Storage", "The storage did not answer about a folder")
+                return@exception call.respond(HttpStatusCode.ServiceUnavailable, mapOf("success" to false, "error" to StorageNotAnsweringException.CODE))
+            }
             NodeLog.e("Ktor", "Unhandled request failure (${cause::class.simpleName})")
             call.respond(
                 HttpStatusCode.InternalServerError,

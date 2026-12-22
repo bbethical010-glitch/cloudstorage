@@ -126,9 +126,10 @@ class BinStore(
         val all = read()
         val expired = all.filter { it.rootKey == rootKey() && now - it.deletedAt >= RETENTION_MS }.filter { storage.erase(it.id) }.map { it.id }.toSet()
         val known = all.map { it.id }.toSet()
+        // Saved before the drive is asked for its folders, which may fail: the index must not keep what is already erased.
+        if (expired.isNotEmpty()) write(all.filterNot { it.id in expired })
         val orphans = storage.binFolders().filter { (id, modified) -> ID.matches(id) && id !in known && now - modified >= RETENTION_MS }
             .count { (id, _) -> storage.erase(id) }
-        if (expired.isNotEmpty()) write(all.filterNot { it.id in expired })
         expired.size + orphans
     }
 

@@ -110,7 +110,7 @@ internal fun filesProblem(kind: NativeFilesErrorKind?): FilesProblem = when (kin
     NativeFilesErrorKind.NO_STORAGE_SELECTED -> FilesProblem("No folder chosen yet", "Choose where your files live.", "Choose folder")
     NativeFilesErrorKind.OWNER_NOT_READY -> FilesProblem("Finish setting up first", "Set your name and password, then your files show up here.", null)
     NativeFilesErrorKind.ACCESS_REVOKED -> AndroidErrorKind.STORAGE_ACCESS_LOST.problem().let { FilesProblem(it.title, it.why, "Choose folder again") }
-    NativeFilesErrorKind.PROVIDER_UNAVAILABLE -> FilesProblem("Can't open your folder right now", "The USB drive may be busy or unplugged. Try again in a moment.", "Try again")
+    NativeFilesErrorKind.PROVIDER_UNAVAILABLE -> FilesProblem("Can't open your folder right now", "Your storage isn't answering. That doesn't mean the folder is empty. A USB drive may be busy or unplugged. Try again in a moment.", "Try again")
     NativeFilesErrorKind.STALE_CONTEXT -> FilesProblem("This folder changed", "Something moved while you were looking. Refresh to see the latest.", "Refresh")
     NativeFilesErrorKind.OPERATION_FAILED, null -> FilesProblem("That didn't work", "Try again. If it keeps happening, copy the details for support.", "Try again")
 }

@@ -28,7 +28,7 @@ class NativeFilesInstrumentedTest {
         org.junit.Assume.assumeTrue("Choose/grant a disposable SAF tree in the host and supply -e s11_tree_uri <tree-uri>", raw != null)
         val tree = Uri.parse(raw!!)
         val resolver = context.contentResolver
-        val documents = SafNativeDocuments(resolver, tree)
+        val documents = SafNativeDocuments(context, tree)
         val repo = NativeFileRepository(documents) { write ->
             check(resolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission && (!write || it.isWritePermission) }) {
                 "The host needs a persisted read/write grant for the disposable test tree"

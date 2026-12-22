@@ -158,6 +158,55 @@ class HostRoutesContractTest {
         log.append('\n')
     }
 
+    /** Every folder lists as empty while the files are all there (vivo V2238, 2026-12-22): said as such, and nothing changes. */
+    @Test fun aDriveThatDoesNotAnswerIsNeverShownAsEmpty() {
+        fun code(who: String?, method: String, path: String, body: RequestBody? = null): Pair<Int, String> {
+            val request = Request.Builder().url("http://127.0.0.1:$DEFAULT_PORT$path").method(method, body)
+            who?.let { request.header("X-Session-Token", tokens.getValue(it)) }
+            return http.newCall(request.build()).execute().use { it.code to it.body!!.string() }
+        }
+        context.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean("guest_access_enabled", true).commit()
+        val share = Regex("\"token\": \"([^\"]+)\"").find(code("owner", "POST", "/api/shares", json("""{"path":"Photos"}""")).second)!!.groupValues[1]
+        assertEquals(200, code("owner", "GET", "/api/files").first)
+        assertEquals(200, code("owner", "POST", "/api/delete?path=a", ByteArray(0).toRequestBody()).first)
+        val binned = Regex("\"id\": \"([0-9a-f]{32})\"").find(code("owner", "GET", "/api/bin").second)!!.groupValues[1]
+        val before = drive.walkTopDown().map { it.path }.toSet()
+        FakeDriveProvider.silent = true
+        try {
+            Thread.sleep(8_500) // Longer than a folder listing is kept.
+            val asked = listOf(
+                code("owner", "GET", "/api/files"), code("owner", "GET", "/api/files?path=Photos"), code("ed", "GET", "/api/files"), code(null, "GET", "/api/guest/files"),
+                code("owner", "GET", "/api/download-folder?path=Photos"), code("owner", "GET", "/api/download_folder?folder=Photos"),
+                code("owner", "POST", "/api/delete", form("path" to "", "name" to "Photos")), code("owner", "POST", "/api/folder_delete", form("path" to "", "name" to "Photos")),
+                code("owner", "POST", "/api/rename", form("path" to "", "oldName" to "Photos", "newName" to "Pictures")), code("owner", "POST", "/api/bin/$binned/restore", ByteArray(0).toRequestBody()),
+                code("owner", "POST", "/api/bulk_action", json("""{"action":"delete","items":[{"path":"","name":"Photos"}]}""")))
+            asked.forEachIndexed { index, (status, body) -> assertEquals("answer $index: $body", 503, status); assertTrue("answer $index: $body", body.contains("STORAGE_NOT_ANSWERING")) }
+            for (path in listOf("files", "download-archive")) code(null, "GET", "/api/share/$share/$path").let { (status, body) ->
+                assertEquals("$path: $body", 503, status); assertTrue(body, body.contains("SHARE_STORAGE_UNAVAILABLE")) }
+        } finally { FakeDriveProvider.silent = false }
+        assertEquals(before, drive.walkTopDown().map { it.path }.toSet())
+        assertEquals(200, code("owner", "GET", "/api/files?path=Photos").first)
+        assertTrue("still in the Bin", code("owner", "GET", "/api/bin").second.contains(binned))
+    }
+
+    /** One folder deep inside cannot be read: the browser must never get a whole-looking zip with its files missing. */
+    @Test fun aZipThatFailsPartWayIsNeverAWholeZip() {
+        val share = Regex("\"token\": \"([^\"]+)\"").find(call("owner", "POST", "/api/shares", json("""{"path":"Photos"}""")))!!.groupValues[1]
+        val zips = listOf("owner" to "/api/download-folder?path=Photos", "owner" to "/api/download_folder?folder=Photos",
+            "owner" to "/api/download_bulk?items=" + q("""[{"path":"","name":"notes.txt"},{"path":"","name":"Photos"}]"""), null to "/api/share/$share/download-archive")
+        /** True when a whole zip arrives, with its end record; its entry names are then all there is to go by. */
+        fun whole(who: String?, path: String): Boolean = try {
+            val request = Request.Builder().url("http://127.0.0.1:$DEFAULT_PORT$path").apply { who?.let { header("X-Session-Token", tokens.getValue(it)) } }.build()
+            http.newCall(request).execute().use { response ->
+                val bytes = response.body!!.bytes()
+                response.code == 200 && bytes.size >= 22 && String(bytes, bytes.size - 22, 4, Charsets.ISO_8859_1) == "PK\u0005\u0006"
+            }
+        } catch (_: java.io.IOException) { false }
+        zips.forEach { (who, path) -> assertTrue("works when all can be read: $path", whole(who, path)) }
+        FakeDriveProvider.failing = "primary:Photos/Summer 2024/deep"
+        try { zips.forEach { (who, path) -> assertTrue("not whole: $path", !whole(who, path)) } } finally { FakeDriveProvider.failing = null }
+    }
+
     @Test fun everyAnswerMatchesTheRecording() {
         val everyone = listOf("owner", "mia", "ed", "vic", null)
         section("Status and set-up")
