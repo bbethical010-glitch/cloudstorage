@@ -56,6 +56,8 @@ class NodeHost(
     val mediaTokens: ConcurrentHashMap<String, SessionMediaToken>,
     /** One change to the files at a time. */
     val fileMutex: Mutex,
+    /** Files may have changed through this node (an upload finished, a rename, a delete); called after each such request. */
+    val filesChanged: () -> Unit = {},
 ) {
     fun bufferSize(): Int = bufferSize(authStore)
 

@@ -77,7 +77,10 @@ fun Application.nodeServer(host: NodeHost) {
             val change = call.request.httpMethod.value !in setOf("GET", "HEAD", "OPTIONS")
             if (!change) { proceed(); return@use }
             host.folderListings.changeStarted()
-            try { proceed() } finally { host.folderListings.changeFinished() }
+            try { proceed() } finally {
+                host.folderListings.changeFinished()
+                if (mayChangeFiles(call.request.path())) host.filesChanged()
+            }
         }
     }
 
@@ -145,6 +148,14 @@ private fun startUpkeep(host: NodeHost) {
         try { host.search.buildIndex(); host.search.startPeriodicRebuild(host.scope) }
         catch (e: Exception) { NodeLog.w("SearchIndex", "init failed", e) }
     }
+}
+
+/** Whether a finished request that was not a read may have changed the drive's files. Unknown routes count as yes. */
+internal fun mayChangeFiles(path: String): Boolean {
+    val api = path.removePrefix("/api")
+    if (listOf("/auth", "/profiles", "/favorites", "/peers", "/shares", "/node").any { api == it || api.startsWith("$it/") }) return false
+    // An upload's parts wait in the journal; the file appears when the upload completes.
+    return !(api.startsWith("/uploads/v1/") && (api.endsWith("/init") || api.endsWith("/chunk"))) && !api.endsWith("/unlock")
 }
 
 /** Upload routes from before verified uploads. They answer "use the new contract", so an old client says so plainly. */

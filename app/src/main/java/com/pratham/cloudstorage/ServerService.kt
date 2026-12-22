@@ -26,6 +26,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import android.util.Log
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.collectLatest
@@ -94,6 +95,9 @@ class ServerService : Service() {
         val peerEventsFlow = kotlinx.coroutines.flow.MutableSharedFlow<PeerEvent>(
             extraBufferCapacity = 32
         )
+
+        /** Counts up when something changes files through this node, so the app's own list can follow. */
+        val filesChangedFlow = kotlinx.coroutines.flow.MutableStateFlow(0L)
 
         /** What people did on this node: the Activity feed and live updates to browsers. */
         val activityLog = NodeActivityLog()
@@ -353,6 +357,7 @@ class ServerService : Service() {
             signInLimiter = signInLimiter,
             mediaTokens = mediaTokens,
             fileMutex = fileOpMutex,
+            filesChanged = { filesChangedFlow.update { it + 1 } },
         )
     }
 

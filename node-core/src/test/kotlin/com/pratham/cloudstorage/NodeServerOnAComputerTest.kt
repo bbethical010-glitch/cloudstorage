@@ -107,6 +107,7 @@ class NodeServerOnAComputerTest {
     private lateinit var drive: File
     private lateinit var storage: Folder
     private val scope = CoroutineScope(SupervisorJob())
+    private val fileChanges = java.util.concurrent.atomic.AtomicInteger()
 
     private fun computer(test: suspend ApplicationTestBuilder.(token: String) -> Unit) = testApplication {
         drive = temporary.newFolder("Pen drive").canonicalFile
@@ -119,7 +120,7 @@ class NodeServerOnAComputerTest {
             uploadJournal = temporary.newFolder(), nodeId = { "A".repeat(64) }, relayBaseUrl = { "https://relay.example" }, running = { true },
             consoleAsset = { path -> if (path == "web/index.html") "<html>console</html>".byteInputStream() else throw java.io.FileNotFoundException(path) },
             publicAccessChanged = {}, peers = MutableStateFlow(emptyList()), activity = NodeActivityLog(), signInLimiter = SignInLimiter(),
-            mediaTokens = ConcurrentHashMap(), fileMutex = Mutex(),
+            mediaTokens = ConcurrentHashMap(), fileMutex = Mutex(), filesChanged = { fileChanges.incrementAndGet() },
         )
         application { nodeServer(host) }
         try {
@@ -143,6 +144,7 @@ class NodeServerOnAComputerTest {
         val id = client.get("/api/bin") { header("X-Session-Token", token) }.json()["items"].asJsonArray.single().asJsonObject["id"].asString
         assertEquals(HttpStatusCode.OK, client.post("/api/bin/$id/restore") { header("X-Session-Token", token) }.status)
         assertEquals("sun and sea", File(drive, "Photos/beach.txt").readText())
+        assertEquals(3, fileChanges.get(), "new folder, delete and undo; not the sign-in or the reads")
     }
 
     @Test fun nothingIsServedWithoutSigningInOrOutsideTheDrive() = computer { token ->

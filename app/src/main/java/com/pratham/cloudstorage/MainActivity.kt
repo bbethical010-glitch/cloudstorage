@@ -273,10 +273,6 @@ class MainActivity : ComponentActivity() {
                 var hasAccount by hasAccountState
                 var hasSeenTutorial by remember { mutableStateOf(appPrefs.getBoolean("tutorial_completed_v3", false)) }
 
-                LaunchedEffect(selectedUriState.value) {
-                    filesViewModel.controller.reset()
-                }
-
                 val uiState = AndroidUiStateV2(
                     hostLifecycle = hostLifecycleUiState(
                         nativeNodeStatusState.value,
@@ -448,6 +444,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                launch { filesViewModel.controller.followChanges(ServerService.filesChangedFlow) }
                 launch {
                     P2PClientService.remoteSnapshot.collect { snapshot ->
                         remoteSnapshotState.value = snapshot
@@ -503,7 +500,8 @@ class MainActivity : ComponentActivity() {
         NodeAutoStart.startIfWanted(this, "app_opened")
         val selected = selectedUriState.value
         storageGrantValidState.value = selected?.let(::isUriPermissionValid) == true
-        filesViewModel.controller.refresh()
+        // Quietly: what was on screen stays there. NativeFilesViewModel starts over by itself when the folder changes.
+        filesViewModel.controller.refreshQuietly()
     }
 
     private fun isUriPermissionValid(uri: Uri): Boolean {
