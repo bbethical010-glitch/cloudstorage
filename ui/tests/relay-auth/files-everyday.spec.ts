@@ -255,25 +255,63 @@ test('pictures come back after a lost answer, and when the drive cannot say how 
   expect(pictures).toBeGreaterThan(1);
 });
 
-test('a tab still running an old console says so and reloads', async ({ page }) => {
-  let live = 'index-OLD00001.js';
+test('a drag may start on a picture, in the grid and in the list', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, ['a', 'b', 'c'].map(name => entry(`${name}.jpg`)));
+  for (const view of ['Grid', 'List']) {
+    await page.getByRole('button', { name: `${view} view` }).click();
+    const pictures = files(page).locator('img');
+    await expect(pictures).toHaveCount(3);
+    await pictures.last().scrollIntoViewIfNeeded();
+    const [from, to] = [(await pictures.first().boundingBox())!, (await pictures.last().boundingBox())!];
+    await drag(page, { x: from.x + from.width / 2, y: from.y + from.height / 2 }, { x: to.x + to.width / 2, y: to.y + to.height / 2 });
+    await expect(bar(page)).toContainText('3 Items Selected');
+    await expect(page.getByText('File details')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(bar(page)).toHaveCount(0);
+  }
+});
+
+/** The page as a built one, whose script [live] names; a later look finds whatever it names then. */
+async function builtPage(page: Page, live: { script: string }) {
   await page.clock.install();
   await page.route(/index-(OLD|NEW)\d+\.js/, route => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
   await page.route(url => url.pathname === '/' && !url.search, async route => {
     const response = await route.fetch();
-    await route.fulfill({ response, body: (await response.text()).replace('</body>', `<script type="module" src="./assets/${live}"></script></body>`) });
+    await route.fulfill({ response, body: (await response.text()).replace('</body>', `<script type="module" src="./assets/${live.script}"></script></body>`) });
   });
+}
+const comeBack = async (page: Page) => { await page.clock.runFor(40_000); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); };
+
+test('a tab still running an old console says so and reloads', async ({ page }) => {
+  const live = { script: 'index-OLD00001.js' };
+  await builtPage(page, live);
   await open(page, everyday());
   const update = page.getByText('Enablit was updated.');
-  const comeBack = async () => { await page.clock.runFor(40_000); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); };
-  await comeBack();
+  await comeBack(page);
   await expect(update).toHaveCount(0);
-  live = 'index-NEW00002.js';
-  await comeBack();
+  live.script = 'index-NEW00002.js';
+  await comeBack(page);
   await expect(update).toBeVisible();
   await page.getByRole('button', { name: 'Reload', exact: true }).click();
   await expect(files(page)).toBeVisible();
   await expect(update).toHaveCount(0);
+});
+
+test('an old tab does not offer to reload while a move is still going, which would drop the rest of it', async ({ page }) => {
+  const live = { script: 'index-OLD00001.js' };
+  await builtPage(page, live);
+  const host = await open(page, everyday(), made => { made.bin = []; made.state.longWork = 'accepted'; });
+  await chooseAndMove(page, ['a.txt', 'b.txt'], 'Trip');
+  await page.clock.runFor(2_000);
+  await expect(page.getByRole('status').filter({ hasText: 'Moving 2 items to Trip…' })).toBeVisible();
+  live.script = 'index-NEW00002.js';
+  await comeBack(page);
+  await expect(page.getByText('Reload this page once your files have finished.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reload', exact: true })).toHaveCount(0);
+  host.finishWork(true);
+  await page.clock.runFor(10_000);
+  await expect(page.getByRole('button', { name: 'Reload', exact: true })).toBeVisible();
 });
 
 test('the folder path and the browser Back button both go up', async ({ page }) => {

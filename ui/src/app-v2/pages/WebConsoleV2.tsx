@@ -1370,9 +1370,9 @@ export const WebConsoleV2: React.FC = () => {
         <main className={`w-full bg-gs-bg flex-1 flex flex-col ${wideScreen ? 'pt-16' : ''}`}>
           {newVersion && (
             <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b-2 border-gs-outline bg-gs-tint-mustard px-4 py-2.5 text-[15px] text-gs-text md:px-7">
-              <span className="min-w-0 flex-1"><strong className="font-headline font-semibold">Enablit was updated.</strong> {filesMoving
+              <span className="min-w-0 flex-1"><strong className="font-headline font-semibold">Enablit was updated.</strong> {filesMoving || leavingWork.length > 0
                 ? 'Reload this page once your files have finished.' : 'This page is still the old version. Reload it to get the fixes; you stay signed in.'}</span>
-              {!filesMoving && <Button size="sm" icon="refresh-cw" onClick={() => window.location.reload()}>Reload</Button>}
+              {!filesMoving && leavingWork.length === 0 && <Button size="sm" icon="refresh-cw" onClick={() => window.location.reload()}>Reload</Button>}
             </div>
           )}
           {['error', 'offline', 'expired', 'disconnected'].includes(storageRequest.status) && (
