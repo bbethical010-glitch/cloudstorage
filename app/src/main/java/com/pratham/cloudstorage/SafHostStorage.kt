@@ -24,7 +24,7 @@ class SafHostStorage(private val context: Context, private val rootUri: Uri) : H
         context.getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE).getString("selected_uri", null) == rootId &&
             resolver.persistedUriPermissions.any { it.uri == rootUri && it.isReadPermission && it.isWritePermission }
 
-    override fun root(): HostNode? = DocumentFile.fromTreeUri(context, rootUri)?.let(::Node)
+    override fun root(): HostNode? = DocumentFile.fromTreeUri(context, rootUri)?.let { Node(it) }
 
     /** One query per path segment; a DocumentFile walk would cost a query per sibling. */
     override fun folderId(path: String): String? {
@@ -145,22 +145,47 @@ class SafHostStorage(private val context: Context, private val rootUri: Uri) : H
         }
     }
 
-    private inner class Node(private val file: DocumentFile) : HostNode {
+    /** What the provider said about a document in its folder's listing. */
+    private class Listed(val name: String?, val mimeType: String?, val size: Long, val lastModified: Long)
+
+    /**
+     * The rows of [folder] by document id. DocumentFile asks the provider again for every property of every file:
+     * checking a 3 000-file folder before moving it to the Bin took about a minute that way (device run 2026-12-22).
+     */
+    private fun listed(folder: DocumentFile): Map<String, Listed> {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder.uri, DocumentsContract.getDocumentId(folder.uri))
+        val rows = HashMap<String, Listed>()
+        resolver.query(children, arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE,
+            Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val id = cursor.getString(0) ?: continue
+                rows[id] = Listed(cursor.getString(1), cursor.getString(2), cursor.getLong(3), cursor.getLong(4))
+            }
+        }
+        return rows
+    }
+
+    private inner class Node(private val file: DocumentFile, private val listed: Listed? = null) : HostNode {
         override val id: String get() = file.uri.toString()
-        override val name: String? get() = file.name
-        override val isDirectory: Boolean get() = file.isDirectory
-        override val isFile: Boolean get() = file.isFile
-        override val size: Long get() = file.length()
-        override val lastModified: Long get() = file.lastModified()
-        override val mimeType: String? get() = file.type
+        override val name: String? get() = if (listed != null) listed.name else file.name
+        override val isDirectory: Boolean get() = if (listed != null) listed.mimeType == Document.MIME_TYPE_DIR else file.isDirectory
+        // As DocumentFile has it: an item without a type is neither a file nor a folder.
+        override val isFile: Boolean get() = if (listed != null) !listed.mimeType.isNullOrEmpty() && !isDirectory else file.isFile
+        override val size: Long get() = listed?.size ?: file.length()
+        override val lastModified: Long get() = listed?.lastModified ?: file.lastModified()
+        override val mimeType: String? get() = if (listed != null) listed.mimeType?.takeIf { it != Document.MIME_TYPE_DIR } else file.type
         override fun exists() = file.exists()
         override fun canRead() = file.canRead()
-        override fun children(): List<HostNode> = file.listFiles().map(::Node)
-        override fun child(name: String): HostNode? = SafChildren.find(context, file, name)?.let(::Node)
+        override fun children(): List<HostNode> {
+            val rows = runCatching { listed(file) }.getOrDefault(emptyMap())
+            // The handles come from listFiles; an item the second read did not have answers for itself.
+            return file.listFiles().map { child -> Node(child, runCatching { rows[DocumentsContract.getDocumentId(child.uri)] }.getOrNull()) }
+        }
+        override fun child(name: String): HostNode? = SafChildren.find(context, file, name)?.let { Node(it) }
         override fun input() = resolver.openInputStream(file.uri)
         override fun output() = resolver.openOutputStream(file.uri, "w")
-        override fun createFolder(name: String): HostNode? = file.createDirectory(name)?.let(::Node)
-        override fun createFile(mimeType: String, name: String): HostNode? = file.createFile(mimeType, name)?.let(::Node)
+        override fun createFolder(name: String): HostNode? = file.createDirectory(name)?.let { Node(it) }
+        override fun createFile(mimeType: String, name: String): HostNode? = file.createFile(mimeType, name)?.let { Node(it) }
         override fun renameTo(name: String) = file.renameTo(name)
         override fun moveTo(parent: HostNode, folder: HostNode): Boolean =
             DocumentsContract.moveDocument(resolver, file.uri, Uri.parse(parent.id), Uri.parse(folder.id)) != null

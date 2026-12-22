@@ -39,6 +39,10 @@ function whereLabel(path: string): string {
   return parent ? `From ${parent}` : 'From your main folder';
 }
 
+/** A dialog waits this long for the phone, then closes: a large folder can take a minute, and the list shows the rest. */
+const DIALOG_MS = 1_500;
+const orSoon = (work: Promise<unknown>) => Promise.race([work, new Promise(resolve => setTimeout(resolve, DIALOG_MS))]);
+
 /** The Bin: what was deleted, from where, how long it stays, with Put back and Erase. */
 export const BinViewV2: React.FC<BinViewV2Props> = ({ state, busyIds, emptying, notice, onRefresh, onRestore, onErase, onEmpty }) => {
   const [eraseTarget, setEraseTarget] = useState<BinItem | null>(null);
@@ -91,6 +95,7 @@ export const BinViewV2: React.FC<BinViewV2Props> = ({ state, busyIds, emptying, 
                           `Deleted ${new Date(item.deletedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}${item.deletedBy ? ` by ${item.deletedBy}` : ''}`,
                           daysLeft(item.expiresAt)].join(' · ')}
                       </span>
+                      {busy && <span role="status" className="block font-body text-[13px] text-gs-text">Your phone is working on this…</span>}
                     </span>
                   </div>
                   <div className="flex shrink-0 gap-2">
@@ -112,7 +117,7 @@ export const BinViewV2: React.FC<BinViewV2Props> = ({ state, busyIds, emptying, 
         destructive
         busy={eraseTarget !== null && busyIds.has(eraseTarget.id)}
         onCancel={() => setEraseTarget(null)}
-        onConfirm={() => { if (eraseTarget) void onErase(eraseTarget).finally(() => setEraseTarget(null)); }}
+        onConfirm={() => { if (eraseTarget) void orSoon(onErase(eraseTarget)).finally(() => setEraseTarget(null)); }}
       />
       <ConfirmDialog
         open={confirmEmpty}
@@ -122,7 +127,7 @@ export const BinViewV2: React.FC<BinViewV2Props> = ({ state, busyIds, emptying, 
         destructive
         busy={emptying}
         onCancel={() => setConfirmEmpty(false)}
-        onConfirm={() => { void onEmpty().finally(() => setConfirmEmpty(false)); }}
+        onConfirm={() => { void orSoon(onEmpty()).finally(() => setConfirmEmpty(false)); }}
       />
     </section>
   );

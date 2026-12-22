@@ -72,6 +72,39 @@ class VerifiedUploadStoreTest {
         assertEquals("COMPLETED", store.complete(owner, row.id, { true }).state)
         assertEquals(bytes.size.toLong(), store.status(owner, row.id, { true }).payload()["bytesWritten"])
     }
+    /** The 513th file ever sent used to be refused: finished receipts were never removed. */
+    @Test fun finishedReceiptsMakeRoomSoALargeFolderNeverFillsTheJournal() {
+        val storage = Storage(temporary.newFolder("provider")); val journal = temporary.newFolder("journal")
+        val store = VerifiedUploadStore(journal, storage, capacity = 8)
+        fun start(name: String, print: Int) = store.initialize(owner, spec("abc".toByteArray(), name, fingerprint = "%064x".format(print)), { true })
+        val unfinished = start("half.txt", 9_999)
+        for (file in 1..40) {
+            val row = start("f$file.txt", file)
+            send(store, row, "abc".toByteArray(), 0)
+            assertEquals("COMPLETED", store.complete(owner, row.id, { true }).state)
+        }
+        assertTrue(journal.listFiles()!!.size <= 8)
+        assertEquals("UPLOADING", store.status(owner, unfinished.id, { true }).state)
+        // Sent again after its receipt is gone: the file itself answers, nothing is written twice.
+        assertThrows(UploadConflict::class.java) { start("f1.txt", 1) }
+    }
+    @Test fun unfinishedUploadsAreNeverRemovedToMakeRoom() {
+        val store = VerifiedUploadStore(temporary.newFolder("journal"), Storage(temporary.newFolder("provider")), capacity = 3)
+        val rows = (1..3).map { store.initialize(owner, spec("abc".toByteArray(), "f$it.txt", fingerprint = "%064x".format(it)), { true }) }
+        assertThrows(IllegalStateException::class.java) { store.initialize(owner, spec("abc".toByteArray(), "f4.txt", fingerprint = "%064x".format(4)), { true }) }
+        rows.forEach { assertEquals("UPLOADING", store.status(owner, it.id, { true }).state) }
+    }
+    @Test fun aFileInsideAnExistingFolderCostsOneLookAtThatFolder() {
+        val looked = mutableListOf<String>()
+        val disk = Storage(temporary.newFolder("provider")); File(disk.root, "a/b/c").mkdirs()
+        val counting = object : OfflineStorage by disk {
+            override fun entry(path: CanonicalStoragePath): ShareStorage.Entry? { looked += path.relative; return disk.entry(path) }
+        }
+        val store = VerifiedUploadStore(temporary.newFolder("journal"), counting)
+        val row = store.initialize(owner, spec("abc".toByteArray(), "a/b/c/f.txt"), { true }); send(store, row, "abc".toByteArray(), 0)
+        looked.clear(); store.complete(owner, row.id, { true })
+        assertEquals(listOf("a/b/c/f.txt", "a/b/c"), looked)
+    }
     @Test fun eachReceivedChunkReportsContentFreeTiming() {
         val lines = mutableListOf<String>()
         val storage = Storage(temporary.newFolder("provider"))

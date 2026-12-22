@@ -16,6 +16,7 @@ interface HostNode {
     val mimeType: String?
     fun exists(): Boolean
     fun canRead(): Boolean
+    /** What is in this folder. Each item keeps the name, type, size and date it was listed with, so a walk costs one read per folder. */
     fun children(): List<HostNode>
     /** The direct child with exactly this name. */
     fun child(name: String): HostNode?

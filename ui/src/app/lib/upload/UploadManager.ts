@@ -19,7 +19,11 @@ export interface UploadBatch {
   sources: { path: string; size: number; sha256: string }[];
   verifiedResults: UploadResult[];
   request?: typeof consoleFetch;
+  shared?: SharedUploadContext;
 }
+
+/** Files sent together ask the phone for its upload context once. Pass the same empty object for each of them. */
+export interface SharedUploadContext { context?: Promise<{ headers: Record<string, string>; context: UploadContext }> }
 
 interface UploadContext {
   version: 1;
@@ -87,9 +91,14 @@ class UploadManager {
   // so the console asks /status for the real outcome instead of reporting a false failure.
   private readonly completionWaitMs = 10 * 60_000;
   private readonly completionPollMs = 3_000;
+  // Small files (one chunk each) go three at a time: each one waits mostly on round trips and on the phone's saving, so
+  // one after another took about 2 s a file (device run 2026-12-22). A larger file already has two chunks in flight and
+  // goes alone. The phone takes four relayed requests at once (RelayControlRequests), which leaves one for the page;
+  // past that it answers "busy" and the transport asks again (TransportController).
+  private readonly smallAtOnce = 3;
   private queue: UploadBatch[] = [];
-  private isProcessing = false;
-  private currentBatchId: string | null = null;
+  private running = 0;
+  private largeRunning = false;
 
   async enqueue(
     files: File[],
@@ -99,6 +108,7 @@ class UploadManager {
     callbacks: UploadCallbacks = {},
     headers: Record<string, string> = {},
     request?: typeof consoleFetch,
+    shared?: SharedUploadContext,
   ) {
     const archiveEntries = filesToArchiveEntries(files);
     const rootNames = new Set(
@@ -125,6 +135,7 @@ class UploadManager {
       },
       headers: { ...headers },
       request,
+      shared,
       verifiedResults: [],
       sources: await Promise.all(files.map(async (file, index) => {
         const source = file.slice();
@@ -135,29 +146,50 @@ class UploadManager {
     };
 
     this.queue.push(batch);
-    if (!this.isProcessing) {
-      void this.processQueue();
-    }
+    this.startWaiting();
     await settled;
   }
 
-  private async processQueue() {
-    this.isProcessing = true;
-
-    for (const batch of this.queue) {
-      this.currentBatchId = batch.id;
-      try {
-        const result = await this.uploadBatch(batch);
-        batch.callbacks.onComplete?.(result);
-      } catch (error) {
-        const normalizedError = error instanceof Error ? error : new Error(String(error));
-        batch.callbacks.onError?.(normalizedError);
-      }
+  /** Starts what may run now, strictly in order, so a large file is never overtaken for ever. */
+  private startWaiting() {
+    while (this.queue.length > 0) {
+      const next = this.queue[0];
+      const small = next.files.length === 1 && next.sources[0].size <= this.chunkSize;
+      if (small ? this.largeRunning || this.running >= this.smallAtOnce : this.running > 0) return;
+      this.queue.shift();
+      this.running++;
+      if (!small) this.largeRunning = true;
+      void this.runBatch(next).finally(() => {
+        this.running--;
+        if (!small) this.largeRunning = false;
+        this.startWaiting();
+      });
     }
+  }
 
-    this.queue = [];
-    this.isProcessing = false;
-    this.currentBatchId = null;
+  private async runBatch(batch: UploadBatch) {
+    try {
+      const result = await this.uploadBatch(batch);
+      batch.callbacks.onComplete?.(result);
+    } catch (error) {
+      batch.callbacks.onError?.(error instanceof Error ? error : new Error(String(error)));
+    }
+  }
+
+  /** The context the files sent together share. Any trouble with it, and this file asks for its own. */
+  private async contextFor(batch: UploadBatch): ReturnType<UploadManager['captureUploadContext']> {
+    const shared = batch.shared;
+    if (!shared) return this.captureUploadContext(batch);
+    const pending = shared.context ??= this.captureUploadContext(batch);
+    try {
+      const context = await pending;
+      if (context.context.expiresAt > Date.now()) return context;
+    } catch (error) {
+      if (shared.context === pending) shared.context = undefined;
+      // The file that asked reports the failure itself. (Another one may have been stopped while asking for all.)
+      if (batch.callbacks.signal?.aborted) throw error;
+    }
+    return this.captureUploadContext(batch);
   }
 
   private async uploadBatch(batch: UploadBatch): Promise<UploadResult> {
@@ -166,7 +198,7 @@ class UploadManager {
     const totalBytes = batch.sources.reduce((total, source) => total + source.size, 0);
     let sentBytes = 0;
     try {
-      const context = await this.captureUploadContext(batch);
+      const context = await this.contextFor(batch);
       for (let index = 0; index < batch.files.length; index++) {
         const file = batch.files[index];
         const source = batch.sources[index];
@@ -180,6 +212,7 @@ class UploadManager {
       const verified = batch.verifiedResults.at(-1);
       return { success: true, uploadId, archiveName: batch.archiveLabel, status: 'COMPLETED', ...verified };
     } catch (error) {
+      if (batch.shared) batch.shared.context = undefined; // The next file checks the phone afresh.
       const failure = error instanceof Error ? error : new Error(String(error));
       // An extraction/network failure may follow publication. Never blindly resend an archive.
       const status: UploadStatus = failure instanceof UploadCancelledError ? 'cancelled'

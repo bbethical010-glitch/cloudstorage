@@ -10,6 +10,11 @@ export function getAuthToken(): string {
   );
 }
 
+/** The connection stopped waiting for a change the phone may still be making. It is not known to have failed. */
+export class StillWorkingError extends Error {
+  constructor() { super('Your phone is still working on this. Refresh in a while to see whether it finished.'); }
+}
+
 async function readMutationResponse(response: Response): Promise<unknown> {
   try {
     return await response.json();
@@ -141,6 +146,7 @@ export const StorageAdapter = {
         if (body?.error === "BIN_UNAVAILABLE") throw new Error("Your phone couldn’t move that to the Bin, so nothing was deleted. Try again.");
       }
       if (res.status === 403) throw new Error("You’re not allowed to delete that. Nothing was changed.");
+      if (res.status === 504) throw new StillWorkingError();
       if (!res.ok) throw new Error(`Couldn’t delete that (error ${res.status}). Nothing was changed. Try again.`);
       return await readMutationResponse(res);
     } else {

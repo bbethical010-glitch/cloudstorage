@@ -61,7 +61,14 @@ export interface UiRepairHost {
     pageSize: number;
     listingMode: 'valid' | 'malformed' | 'traversal';
     downloadMode: 'deny' | 'success' | 'truncated';
+    /**
+     * Work in the Bin that takes longer than a request: 'accepted' is this phone app (202 and the work's id), 'timed-out'
+     * the same phone when the connection gave up first (504), 'older-phone' a phone app that cannot say it is still busy.
+     */
+    longWork: 'accepted' | 'timed-out' | 'older-phone' | null;
   };
+  /** Ends the long work that is running, well or not. */
+  finishWork(succeeded: boolean): void;
   requests(path: string, method?: string): ApiCall[];
   uploadedBytes(): Buffer;
   holdFiles(): () => void;
@@ -91,6 +98,15 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
   let filesGate: Promise<void> | null = null;
   let validationGate: Promise<void> | null = null;
   const uploads = new Map<string, UploadSession>();
+  const works: { id: string; action: string; name: string; path: string; binId: string | null; state: string; result: string | null; error: string | null }[] = [];
+  const pendingWork: { row: (typeof works)[number]; effect: () => void }[] = [];
+  /** Answers at once, or starts long work and answers as that phone would. */
+  const doWork = (route: Route, action: string, path: string, binId: string | null, effect: () => void, answer: unknown) => {
+    if (!host.state.longWork) { effect(); return json(route, 200, answer); }
+    const row = { id: `work-${works.length + 1}`, action, name: path, path, binId, state: 'RUNNING', result: action === 'restore' ? path : null, error: null };
+    works.push(row); pendingWork.push({ row, effect });
+    return host.state.longWork === 'accepted' ? json(route, 202, { working: row.id }) : json(route, 504, { error: 'LOCAL_NODE_TIMEOUT' });
+  };
   const host: UiRepairHost = {
     calls: [],
     unexpected: [],
@@ -101,7 +117,8 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
       { id: 'host-folder', name: UI_REPAIR_FOLDER, path: `/${UI_REPAIR_FOLDER}`, isDirectory: true, size: 0, lastModified: 1_700_000_000_000 },
     ],
     state: { filesStatus: 200, mutationStatus: 403, shareStatus: 403, uploadMode: 'reject-init',
-      loginAllowed: false, inviteAllowed: false, role: 'OWNER', pageSize: 100, listingMode: 'valid', downloadMode: 'deny' },
+      loginAllowed: false, inviteAllowed: false, role: 'OWNER', pageSize: 100, listingMode: 'valid', downloadMode: 'deny', longWork: null },
+    finishWork(succeeded) { const work = pendingWork.shift(); if (!work) throw new Error('no long work is running'); if (succeeded) work.effect(); work.row.state = succeeded ? 'DONE' : 'FAILED'; },
     requests(path, method) {
       return host.calls.filter(call => call.url.pathname === path && (!method || call.method === method));
     },
@@ -199,17 +216,19 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
     }
     if (url.pathname === '/api/bin' || url.pathname.startsWith('/api/bin/')) {
       if (!host.bin) return json(route, 404, { error: 'UNKNOWN_API_ROUTE' });
-      if (url.pathname === '/api/bin' && method === 'GET') return json(route, 200, { items: host.bin, retentionDays: 30 });
+      if (url.pathname === '/api/bin' && method === 'GET') return json(route, 200, { items: host.bin, retentionDays: 30, ...(host.state.longWork === 'older-phone' ? {} : { working: works }) });
       if (url.pathname === '/api/bin/empty' && method === 'POST') { const erased = host.bin.length; host.bin = []; return json(route, 200, { erased }); }
       const match = url.pathname.match(/^\/api\/bin\/([a-f0-9]{32})(\/restore)?$/);
       const item = match && host.bin.find(entry => entry.id === match[1]);
       if (!item) return json(route, 404, { error: 'NOT_IN_BIN' });
-      host.bin = host.bin.filter(entry => entry !== item);
+      const leaveBin = () => { host.bin = host.bin!.filter(entry => entry !== item); };
       if (match[2] && method === 'POST') {
-        host.files.push({ id: `restored-${item.id}`, name: item.name, path: `/${item.originalPath}`, isDirectory: item.isDirectory, size: item.size, lastModified: item.deletedAt });
-        return json(route, 200, { restored: true, path: item.originalPath });
+        return doWork(route, 'restore', item.originalPath, item.id, () => {
+          leaveBin();
+          host.files.push({ id: `restored-${item.id}`, name: item.name, path: `/${item.originalPath}`, isDirectory: item.isDirectory, size: item.size, lastModified: item.deletedAt });
+        }, { restored: true, path: item.originalPath });
       }
-      if (!match[2] && method === 'DELETE') return json(route, 200, { erased: true });
+      if (!match[2] && method === 'DELETE') return doWork(route, 'erase', item.originalPath, item.id, leaveBin, { erased: true });
     }
     if (url.pathname === '/api/recent' && method === 'GET') {
       const items = host.files.filter(file => !file.isDirectory).sort((a, b) => b.lastModified - a.lastModified).map(libraryItem);
@@ -232,14 +251,14 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
           // ServerService /rename answers success with HTTP 200 and an empty body.
           return route.fulfill({ status: 200, body: '' });
         }
-        if (url.pathname === '/api/delete') {
+        if (url.pathname === '/api/delete') return doWork(route, 'delete', (url.searchParams.get('path') || '').replace(/^\/+/, ''), null, () => {
           const index = host.files.findIndex(file => file.path === url.searchParams.get('path'));
           const [removed] = host.files.splice(index, 1);
           // A phone with a Bin keeps the item there (NodeBinRoutes); an older one erases it.
           if (host.bin && removed) host.bin.unshift({ id: (Date.now().toString(16) + 'a'.repeat(32)).slice(0, 32).replace(/[^a-f0-9]/g, 'a'), name: removed.name,
             originalPath: removed.path.replace(/^\/+/, ''), isDirectory: removed.isDirectory, size: removed.size,
             deletedAt: Date.now(), expiresAt: Date.now() + 30 * 86_400_000, deletedBy: null });
-        }
+        }, { success: true });
         if (url.pathname === '/api/folder') {
           // Preserve the legacy host response to prove the browser does not
           // turn a successful plain-text mutation into a false failure.

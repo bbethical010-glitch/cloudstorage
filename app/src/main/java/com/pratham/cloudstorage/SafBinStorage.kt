@@ -39,8 +39,16 @@ class SafBinStorage(private val context: Context, private val rootUri: Uri) : Bi
         return true
     }
 
-    override fun childNames(parent: CanonicalStoragePath): Set<String>? =
-        storage.resolve(parent)?.takeIf { it.isDirectory }?.listFiles()?.mapNotNull { it.name }?.toSet()
+    /** One question for all names: putting something back into a folder of thousands must not ask about each of them. */
+    override fun childNames(parent: CanonicalStoragePath): Set<String>? {
+        val folder = storage.resolve(parent)?.takeIf { it.isDirectory } ?: return null
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder.uri, DocumentsContract.getDocumentId(folder.uri))
+        val names = mutableSetOf<String>()
+        val rows = runCatching { resolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null) }.getOrNull()
+            ?: return folder.listFiles().mapNotNull { it.name }.toSet()
+        rows.use { while (it.moveToNext()) it.getString(0)?.let(names::add) }
+        return names
+    }
 
     override fun restore(id: String, name: String, parent: CanonicalStoragePath, newName: String): Boolean {
         val folder = itemFolder(id) ?: return false

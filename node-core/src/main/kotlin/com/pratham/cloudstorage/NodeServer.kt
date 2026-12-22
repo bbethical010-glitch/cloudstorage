@@ -212,7 +212,7 @@ private fun Route.nodeSharedRoutes(host: NodeHost) = with(host) {
         "$origin/#/share/$token?nodeId=${nodeId()}&v=${NodeUrlBuilder.CONTRACT_VERSION}"
     }
 
-    nodeBinRoutes(bin) { action, detail, actor ->
+    nodeBinRoutes(bin, binWork) { action, detail, actor ->
         activity.emit("bin_$action", if (action == "restore") detail.substringAfterLast('/') else detail, actor,
             authorizationPaths = if (action == "restore") listOf(detail) else emptyList())
     }

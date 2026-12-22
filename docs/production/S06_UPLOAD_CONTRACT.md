@@ -30,6 +30,8 @@ All new resumable callers use `/api/uploads/v1`. The host implementation is moun
 - Journal and chunk files are uniquely keyed by owner identity plus fingerprint and are fsynced before acknowledgement.
 - The current product exposes no explicit overwrite command. An occupied final destination is therefore a conflict; there is no implicit overwrite or delete, which preserves the original during failed/repeated uploads. If a future product surface adds replacement, it must introduce a separately authorized, atomic replace contract rather than changing this conflict behavior implicitly.
 - Provider/full-disk/authority failure before publication retains a resumable journal and removes only unpublished staging when cleanup is confirmed. A publication or cleanup response that is uncertain becomes `NEEDS_REVIEW`/`PUBLICATION_UNCONFIRMED` and is never automatically resent or destructively cleaned.
+- The journal keeps at most 512 receipts. When it is full, the oldest cleanly `COMPLETED` or `CANCELLED` receipts are removed; unfinished ones, and any with an error, never are. A repeated upload whose receipt is gone meets the saved file and gets a conflict. If nothing can be removed, `init` answers 429.
+- `init` and `chunk` touch only the private journal and take a lock per upload; `complete`, `cancel` and `status` also take the node's file mutex.
 - Restart recovery reads the durable journal. `VERIFYING`/`PUBLISHING` work is converted to review state rather than being guessed complete. Stale provider partials require the provider-specific recovery check; no process-death result is counted as verified until that check is executed.
 
 ## Compatibility and rollback

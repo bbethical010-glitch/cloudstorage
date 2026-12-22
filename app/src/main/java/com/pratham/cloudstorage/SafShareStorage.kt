@@ -2,6 +2,7 @@ package com.pratham.cloudstorage
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract.Document
 import androidx.documentfile.provider.DocumentFile
 import java.io.IOException
 import java.util.UUID
@@ -13,7 +14,15 @@ class SafShareStorage(private val context: Context, private val rootUri: Uri) : 
         for (segment in path.segments) doc = SafChildren.find(context, doc, segment) ?: return null
         return doc
     }
-    private fun metadata(file: DocumentFile, path: CanonicalStoragePath) = ShareStorage.Entry(file.name ?: "Storage", path.relative, file.isDirectory, file.length(), file.lastModified(), file.uri.toString())
+    /** Everything about one document in a single question to the provider; DocumentFile asks once per property. */
+    private fun metadata(file: DocumentFile, path: CanonicalStoragePath): ShareStorage.Entry {
+        val row = runCatching {
+            context.contentResolver.query(file.uri, arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED), null, null, null)?.use {
+                if (!it.moveToFirst()) null else ShareStorage.Entry(it.getString(0) ?: "Storage", path.relative, it.getString(1) == Document.MIME_TYPE_DIR, it.getLong(2), it.getLong(3), file.uri.toString())
+            }
+        }.getOrNull()
+        return row ?: ShareStorage.Entry(file.name ?: "Storage", path.relative, file.isDirectory, file.length(), file.lastModified(), file.uri.toString())
+    }
     override fun entry(path: CanonicalStoragePath): ShareStorage.Entry? = resolve(path)?.let { metadata(it, path) }
     override fun children(path: CanonicalStoragePath): List<ShareStorage.Entry> = resolve(path)?.listFiles()?.mapNotNull { file ->
         file.name?.let { metadata(file, path.child(it)) }

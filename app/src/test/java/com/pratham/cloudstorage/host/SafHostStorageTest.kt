@@ -55,6 +55,36 @@ class SafHostStorageTest {
 
     @Test fun anUnpluggedDriveHasNoSizeInsteadOfAnError() = assertEquals(HostCapacity(0, 0), storage("FFFF-0000").capacity())
 
+    /** Before a folder moves to the Bin every item in it is checked: 3 000 files took a minute at several questions each. */
+    @Test fun walkingALargeFolderAsksOncePerFolderNotPerFile() {
+        val folder = File(FakeDriveProvider.root, "Big").apply { mkdirs() }
+        repeat(300) { File(folder, "f$it.txt").writeText("x".repeat(it)) }
+        File(folder, "Inside").mkdir(); File(folder, "Inside/last.jpg").writeText("jpg")
+        val big = storage("primary").root()!!.child("Big")!!
+        FakeDriveProvider.questions.set(0)
+        val children = big.children()
+        assertEquals(301, children.size)
+        val inside = children.single { it.isDirectory }
+        assertEquals("Inside", inside.name); assertEquals(false, inside.isFile); assertNull(inside.mimeType)
+        val file = children.single { it.name == "f42.txt" }
+        assertEquals(listOf(true, 42L, FakeDriveProvider.FIXED_TIME, "text/plain"), listOf(file.isFile, file.size, file.lastModified, file.mimeType))
+        assertEquals(listOf("last.jpg"), inside.children().map { it.name })
+        org.junit.Assert.assertTrue("asked ${FakeDriveProvider.questions.get()} times", FakeDriveProvider.questions.get() <= 4)
+        assertEquals("x".repeat(42), file.input()!!.use { it.reader().readText() })
+    }
+
+    @Test fun puttingBackIntoALargeFolderReadsItsNamesAtOnceAndNeverReplacesAFile() {
+        val drive = FakeDriveProvider.root
+        File(drive, "Big").mkdirs(); repeat(300) { File(drive, "Big/f$it.txt").writeText("$it") }
+        val tree = DocumentsContract.buildTreeDocumentUri(FakeDriveProvider.AUTHORITY, "primary:")
+        val bin = com.pratham.cloudstorage.SafBinStorage(context, tree)
+        val big = com.pratham.cloudstorage.CanonicalStoragePath.parse("Big")
+        FakeDriveProvider.questions.set(0)
+        assertEquals((0 until 300).map { "f$it.txt" }.toSet(), bin.childNames(big))
+        org.junit.Assert.assertTrue("asked ${FakeDriveProvider.questions.get()} times", FakeDriveProvider.questions.get() <= 6)
+        assertNull(bin.childNames(com.pratham.cloudstorage.CanonicalStoragePath.parse("Not here")))
+    }
+
     @Test fun foldersAreFoundByExactNamesInsideTheTree() {
         val storage = storage("primary")
         File(FakeDriveProvider.root, "Photos/Trip").mkdirs()

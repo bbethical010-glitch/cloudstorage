@@ -58,8 +58,11 @@ class BinStore(
     private val gson = Gson()
     private val lock: Any = locks.getOrPut(indexFile.absolutePath) { Any() }
 
-    /** Everything in the Bin for the current storage folder, newest first. */
-    fun entries(): List<BinEntry> = synchronized(lock) { read().filter { it.rootKey == rootKey() }.sortedByDescending { it.deletedAt } }
+    /**
+     * Everything in the Bin for the current storage folder, newest first. Read without the lock: a large move holds it
+     * for a long time, and the index file is replaced in one step.
+     */
+    fun entries(): List<BinEntry> = read().filter { it.rootKey == rootKey() }.sortedByDescending { it.deletedAt }
 
     /** What [principal] may see: everything for the owner, otherwise only their own deletions inside their scope. */
     fun visibleTo(principal: StoragePrincipal): List<BinEntry> = entries().filter { canManage(it, principal) }

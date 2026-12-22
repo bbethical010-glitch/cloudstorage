@@ -24,21 +24,21 @@ import { EmptyStateV2 } from '../components/states/EmptyStateV2';
 import { ErrorStateV2 } from '../components/states/ErrorStateV2';
 import { LoadingSkeletonV2 } from '../components/states/LoadingSkeletonV2';
 import { BinViewV2, type BinState } from '../components/trash/BinViewV2';
-import { BinError, emptyBin, eraseBinItem, fetchBin, restoreBinItem, type BinItem } from '../lib/binApi';
+import { BinError, emptyBin, eraseBinItem, fetchBin, followBinWork, restoreBinItem, type BinItem } from '../lib/binApi';
 import { LibraryViewV2, type LibraryState } from '../components/library/LibraryViewV2';
 import { SharedLinksViewV2 } from '../components/shared/SharedLinksViewV2';
 import { addFavorite, fetchFavorites, fetchRecent, parentOf, removeFavorite, type LibraryItem } from '../lib/libraryApi';
 import { ConnectScreenV2 } from '../components/auth/ConnectScreenV2';
 import { CheckingSignInV2, OwnerSetupRequiredV2, SignInV2 } from '../components/auth/SignInScreensV2';
 
-import { StorageAdapter } from '../../app/lib/StorageAdapter';
+import { StillWorkingError, StorageAdapter } from '../../app/lib/StorageAdapter';
 import { useWebRTC } from '../../app/hooks/useWebRTC';
 import { useWebRTCStore } from '../../app/stores/useWebRTCStore';
 import { browserTransportController, type BrowserTransportMode } from '../../app/lib/p2p/TransportController';
 import { useConsoleSession } from '../lib/useConsoleSession';
 import { createShare, listShares, revokeShare, type CreateShareParams, type ShareRecord } from '../lib/shareApi';
 import { assertWholeZip, listConsoleFiles, readConsoleDownload } from '../lib/consoleFiles';
-import { uploadManager } from '../../app/lib/upload/UploadManager';
+import { uploadManager, type SharedUploadContext } from '../../app/lib/upload/UploadManager';
 import { UploadAmbiguousError, UploadCancelledError } from '../../app/lib/upload/UploadManager';
 import { canonicalPath } from '../../app/lib/offline/OfflineContext';
 import { tokenDigest } from '../../app/lib/offline/OfflineContext';
@@ -59,6 +59,11 @@ import { isTestLogsEnabled, recordTestLog, testLogReport } from '../lib/testDiag
 
 type V2ConnectionStatus = 'direct' | 'relay' | 'connecting' | 'offline' | 'failed' | 'unknown';
 type StorageInfo = { usedBytes: number; freeBytes: number; totalBytes: number };
+
+/** Files of one batch being read and sent at the same time: one more than the upload manager sends, so none waits on hashing. */
+const FILES_PREPARED_AT_ONCE = 4;
+/** How long the delete dialog waits for the phone before it closes and the work goes on in the background. */
+const DELETE_DIALOG_MS = 1_500;
 
 /** Plain words for each queued action's state (the stored values stay as they are). */
 const queueStatusLabel: Record<string, string> = {
@@ -144,7 +149,14 @@ export const WebConsoleV2: React.FC = () => {
   const [shares, setShares] = useState<ShareRecord[]>([]);
   const [sharesRequest, setSharesRequest] = useState<RequestState<readonly ShareRecord[]>>({ status: 'idle' });
 
-  const [files, setFiles] = useState<FileNode[]>([]);
+  const [listedFiles, setFiles] = useState<FileNode[]>([]);
+  // Items on their way to the Bin: out of the list at once, back in it if the phone can't move them.
+  const [leaving, setLeaving] = useState<readonly { path: string; name: string }[]>([]);
+  const files = useMemo(() => {
+    if (leaving.length === 0) return listedFiles;
+    const paths = new Set(leaving.map(item => item.path));
+    return listedFiles.filter(file => !paths.has(file.path));
+  }, [listedFiles, leaving]);
   const filesSnapshot = useRef<FileNode[]>([]);
   const [currentPath, setCurrentPath] = useState<string>('/');
   const [fileRequest, setFileRequest] = useState<RequestState<FileNode[]>>({ status: 'idle', path: '/' });
@@ -158,7 +170,7 @@ export const WebConsoleV2: React.FC = () => {
   const transferSessionId = useMemo(() => crypto.randomUUID(), [session?.token, session?.nodeId]);
   const transfers = useTransferRecords();
   const transferBatches = useTransferBatches();
-  const transferSpeed = useTransferSpeed(transfers);
+  const transferSpeed = useTransferSpeed(transfers, transferBatches);
   const sideNav = useSideNavLayout();
   const [browserOnline, setBrowserOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   useEffect(() => {
@@ -493,21 +505,6 @@ export const WebConsoleV2: React.FC = () => {
     return next;
   });
 
-  const restoreFromBin = useCallback(async (item: BinItem) => {
-    markBinBusy(item.id, true);
-    setBinNotice(null);
-    try {
-      const path = await restoreBinItem(request, item.id);
-      const name = path.split('/').pop() || item.name;
-      const parent = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
-      setBinNotice(`Put back ${name} ${parent ? `in ${parent}` : 'in your main folder'}.`);
-      setBinState(current => current.status === 'ready' ? { ...current, items: current.items.filter(entry => entry.id !== item.id) } : current);
-    } catch (failure) {
-      setBinNotice(failure instanceof Error ? failure.message : 'Couldn’t put that back. Try again.');
-      if (failure instanceof BinError && failure.kind === 'gone') void loadBin();
-    } finally { markBinBusy(item.id, false); }
-  }, [loadBin, request]);
-
   const eraseFromBin = useCallback(async (item: BinItem) => {
     markBinBusy(item.id, true);
     setBinNotice(null);
@@ -525,7 +522,7 @@ export const WebConsoleV2: React.FC = () => {
     setBinNotice(null);
     try {
       const erased = await emptyBin(request);
-      setBinNotice(erased === 1 ? 'Erased 1 item.' : `Erased ${erased} items.`);
+      setBinNotice(erased === null ? 'Emptied the Bin.' : erased === 1 ? 'Erased 1 item.' : `Erased ${erased} items.`);
       await loadBin();
     } catch (failure) {
       setBinNotice(failure instanceof Error ? failure.message : 'Couldn’t empty the Bin. Try again.');
@@ -607,6 +604,23 @@ export const WebConsoleV2: React.FC = () => {
     }
   }, [request]);
 
+  const restoreFromBin = useCallback(async (item: BinItem) => {
+    markBinBusy(item.id, true);
+    setBinNotice(null);
+    try {
+      const path = await restoreBinItem(request, item);
+      const name = path.split('/').pop() || item.name;
+      const parent = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+      setBinNotice(`Put back ${name} ${parent ? `in ${parent}` : 'in your main folder'}.`);
+      setBinState(current => current.status === 'ready' ? { ...current, items: current.items.filter(entry => entry.id !== item.id) } : current);
+      // The folder open under "All files" may be the one it went back to.
+      void loadFiles(requestedPath.current, { quiet: true });
+    } catch (failure) {
+      setBinNotice(failure instanceof Error ? failure.message : 'Couldn’t put that back. Try again.');
+      if (failure instanceof BinError && failure.kind === 'gone') void loadBin();
+    } finally { markBinBusy(item.id, false); }
+  }, [loadBin, loadFiles, request]);
+
   // Recent and Favorites open an item where it lives: a folder opens in All files; a file opens its folder with
   // its details panel showing.
   const openLibraryItem = useCallback(async (item: LibraryItem) => {
@@ -646,6 +660,7 @@ export const WebConsoleV2: React.FC = () => {
 
   useEffect(() => {
     setFiles([]);
+    setLeaving([]);
     filesSnapshot.current = [];
     setSelectedIds(new Set());
     setActiveInspectorFile(null);
@@ -692,6 +707,31 @@ export const WebConsoleV2: React.FC = () => {
     }
   };
 
+  // While files are being sent, the open folder follows along every few seconds, and once more after the last one. A
+  // refresh per file kept asking the phone for a list that was out of date before it arrived.
+  const sendingRefresh = useRef<{ busy: boolean; again: boolean; last: boolean; quietUntil: number; wake?: () => void }>({ busy: false, again: false, last: false, quietUntil: 0 });
+  const refreshWhileSending = useCallback((path: string, last = false) => {
+    const state = sendingRefresh.current;
+    // After the last file there is nothing to wait for.
+    if (last) { state.last = true; state.wake?.(); }
+    if (state.busy) { state.again = true; return; }
+    state.busy = true;
+    void (async () => {
+      do {
+        const wait = state.quietUntil - Date.now();
+        if (wait > 0 && !state.last) await new Promise<void>(resolve => { state.wake = resolve; setTimeout(resolve, wait); });
+        state.wake = undefined;
+        state.again = false;
+        state.last = false;
+        const started = Date.now();
+        await loadFiles(path, { quiet: true });
+        // A large folder takes longer to list, so it is asked for less often.
+        state.quietUntil = Date.now() + Math.max(3_000, 3 * (Date.now() - started));
+      } while (state.again);
+      state.busy = false;
+    })();
+  }, [loadFiles]);
+
   // File Upload
   const handleUploadFiles = async (selectedFiles: FileList | File[]) => {
     const list = Array.from(selectedFiles);
@@ -725,7 +765,9 @@ export const WebConsoleV2: React.FC = () => {
     transferStore.createBatch({ id: batchId, direction: 'upload', fileCount: prepared.length,
       totalBytes: prepared.reduce((sum, { upload }) => sum + upload.size, 0) });
     try {
-      for (const { upload: file, displayName } of prepared) {
+      const shared: SharedUploadContext = {};
+      let arrived = false;
+      const sendOne = async ({ upload: file, displayName }: PreparedVaultUpload) => {
         const transferId = crypto.randomUUID();
         const controller = new AbortController();
         transferControllers.current.set(transferId, controller);
@@ -775,16 +817,24 @@ export const WebConsoleV2: React.FC = () => {
                 status: 'completed',
               });
               // The new file appears in place; the folder is not reloaded in front of the person.
-              void loadFiles(targetPath, { quiet: true });
+              arrived = true;
+              refreshWhileSending(targetPath);
             },
             onError: fail,
-          }, getHeaders(), (path, init) => request(path, { ...init, signal: controller.signal }));
+          }, getHeaders(), (path, init) => request(path, { ...init, signal: controller.signal }), shared);
         } catch (error) { fail(error instanceof Error ? error : new Error('Upload failed.')); }
         finally {
           transferControllers.current.delete(transferId);
           transferReasons.current.delete(transferId);
         }
-      }
+      };
+      // A few files are prepared at once; the upload manager decides how many are sent at once.
+      let next = 0;
+      const worker = async () => {
+        while (next < prepared.length && activeSession.current === session) await sendOne(prepared[next++]);
+      };
+      await Promise.all(Array.from({ length: Math.min(FILES_PREPARED_AT_ONCE, prepared.length) }, worker));
+      if (arrived && activeSession.current === session) refreshWhileSending(targetPath, true);
     } finally { transferStore.endBatch(batchId); }
   };
 
@@ -833,19 +883,55 @@ export const WebConsoleV2: React.FC = () => {
   };
 
   // Delete Items (to the Bin when the phone has one)
+  const deleteOne = async (item: FileNode) => {
+    const itemPath = canonicalPath(item.path);
+    let working: string | null = null;
+    try {
+      const answer = await StorageAdapter.deleteItem({ id: item.id, path: item.path }, request) as { working?: unknown } | null;
+      if (typeof answer?.working !== 'string') return;
+      working = answer.working;
+    } catch (error) { if (!(error instanceof StillWorkingError)) throw error; }
+    // A large folder: the phone goes on moving it after the request ended. Wait for how it turns out.
+    await followBinWork(request, {
+      id: working,
+      matches: work => work.action === 'delete' && work.path === itemPath,
+      isDone: async () => !(await listConsoleFiles(`/${itemPath.split('/').slice(0, -1).join('/')}`, request))
+        .some(file => canonicalPath(file.path) === itemPath),
+      failed: `Your phone couldn’t move ${item.name} to the Bin. It is still where it was.`,
+      abandoned: () => activeSession.current !== session,
+    });
+  };
+
   const handleDeleteItems = async (targets: FileNode[]) => {
     const path = currentPath;
-    const gone = new Set<string>();
-    try {
-      for (const item of targets) {
-        await StorageAdapter.deleteItem({ id: item.id, path: item.path }, request);
-        gone.add(item.id);
+    const work = (async () => {
+      const gone = new Set<string>();
+      try {
+        for (const item of targets) {
+          await deleteOne(item);
+          gone.add(item.id);
+        }
+        setActiveInspectorFile(null);
+      } finally {
+        if (activeSession.current === session) {
+          removeFromView(path, gone);
+          refreshInBackground(path);
+        }
       }
-      setActiveInspectorFile(null);
-    } finally {
-      removeFromView(path, gone);
-      refreshInBackground(path);
-    }
+    })();
+    // The dialog shows a quick refusal itself. Anything longer goes on without it, so the page is never held up.
+    const outcome = await Promise.race([
+      work.then(() => 'done' as const),
+      new Promise<'later'>(resolve => setTimeout(() => resolve('later'), DELETE_DIALOG_MS)),
+    ]);
+    if (outcome === 'done') return;
+    const moving = targets.map(item => ({ path: item.path, name: item.name }));
+    setActiveInspectorFile(null);
+    setSelectedIds(new Set());
+    setLeaving(current => [...current, ...moving]);
+    void work
+      .catch(error => { if (activeSession.current === session) setOperationError(error instanceof Error ? error.message : 'Couldn’t delete everything. Refresh to see what’s left.'); })
+      .finally(() => setLeaving(current => current.filter(item => !moving.includes(item))));
   };
 
   // Move Items
@@ -1082,6 +1168,11 @@ export const WebConsoleV2: React.FC = () => {
               <ErrorStateV2 compact kind={operationFailure.kind} message={operationFailure.message} onDismiss={() => setOperationError(null)} />
             </div>
           )}
+          {leaving.length > 0 && (
+            <div role="status" className="rounded-gs-card border-2 border-gs-outline bg-gs-tint-blue p-4 text-[15px] text-gs-text">
+              {binSupported === false ? 'Deleting' : 'Moving'} {leaving.length === 1 ? leaving[0].name : `${leaving.length} items`}{binSupported === false ? '' : ' to the Bin'}… You can carry on meanwhile.
+            </div>
+          )}
           {queueError && <div role="alert" className="rounded-gs-card border-2 border-gs-error p-4 text-gs-error">{queueError}</div>}
           {/* Each section, and each folder, rises in when it opens. A background refresh of the same folder does not. */}
           <div key={currentTab === 'my-files' ? `my-files:${currentPath}` : currentTab} className="gs-screen-in flex flex-1 flex-col">
@@ -1102,6 +1193,7 @@ export const WebConsoleV2: React.FC = () => {
               <TransfersActivityPageV2
                 transfers={transfers}
                 activeSpeed={transferSpeed}
+                hasOpenBatch={transferBatches.some(batch => !batch.ended)}
                 requestState={transferViewRequest}
                 onUploadFiles={handleUploadFiles}
                 canUpload={canUpload}
@@ -1308,7 +1400,7 @@ export const WebConsoleV2: React.FC = () => {
                 )}
 
                 {/* Main Content */}
-                {fileRequest.status === 'empty' ? (
+                {fileRequest.status === 'empty' || (leaving.length > 0 && files.length === 0) ? (
                   <EmptyStateV2
                     onCreateFolderClick={() => setIsNewFolderOpen(true)}
                     onUploadClick={() => fileInputRef.current?.click()}

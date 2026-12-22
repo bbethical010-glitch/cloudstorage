@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatSize } from './formatSize';
-import { isTransferInFlight, type TransferRecord } from './transferStore';
+import { isTransferInFlight, type TransferBatch, type TransferRecord } from './transferStore';
 
 /**
  * How fast files are moving, measured in this browser from the bytes the transfers report: the bytes moved over the
@@ -31,11 +31,16 @@ function movedBytes(transfers: readonly TransferRecord[]): number {
   return transfers.reduce((sum, record) => sum + Math.max(0, record.bytesTransferred), 0);
 }
 
-/** The current speed as text ("4.2 MB/s"), or undefined when nothing is moving or it is not known yet. */
-export function useTransferSpeed(transfers: readonly TransferRecord[]): string | undefined {
+/**
+ * The current speed as text ("4.2 MB/s"), or undefined when nothing is moving or it is not known yet. The phone confirms
+ * a file part by part, so until the first part arrives the speed is unknown, not "0 bytes/s". Files sent together are
+ * measured as one, across the moments between two files.
+ */
+export function useTransferSpeed(transfers: readonly TransferRecord[], batches: readonly TransferBatch[] = []): string | undefined {
   const samples = useRef<SpeedSample[]>([]);
   const [speed, setSpeed] = useState<string | undefined>(undefined);
-  const moving = transfers.some(record => isTransferInFlight(record.status));
+  const moving = transfers.some(record => isTransferInFlight(record.status)) || batches.some(batch => !batch.ended);
+  const startedAt = useRef(0);
   const total = movedBytes(transfers);
   const totalRef = useRef(total);
   totalRef.current = total;
@@ -44,7 +49,7 @@ export function useTransferSpeed(transfers: readonly TransferRecord[]): string |
     const now = Date.now();
     const list = samples.current;
     // Clearing the history lowers the total: start measuring again rather than report a negative speed.
-    if (list.length > 0 && total < list[list.length - 1].bytes) list.length = 0;
+    if (list.length > 0 && total < list[list.length - 1].bytes) { list.length = 0; startedAt.current = total; }
     list.push({ at: now, bytes: total });
     while (list.length > 0 && now - list[0].at > SPEED_WINDOW_MS * 2) list.shift();
   }, [total]);
@@ -53,6 +58,7 @@ export function useTransferSpeed(transfers: readonly TransferRecord[]): string |
     if (!moving) { samples.current = []; setSpeed(undefined); return; }
     // The starting point: a new transfer begins at 0 bytes, which does not change the total, so nothing else records it.
     samples.current = [{ at: Date.now(), bytes: totalRef.current }];
+    startedAt.current = totalRef.current;
     // Re-measured every second, so a stalled transfer shows its speed falling rather than the last fast figure.
     const tick = () => {
       const now = Date.now();
@@ -60,7 +66,7 @@ export function useTransferSpeed(transfers: readonly TransferRecord[]): string |
       if (list.length > 0 && now - list[list.length - 1].at > 0) {
         // Nothing new arrived since the last sample: the bytes stood still until now.
         const rate = bytesPerSecond([...list, { at: now, bytes: list[list.length - 1].bytes }], now);
-        setSpeed(rate === null ? undefined : formatSpeed(rate));
+        setSpeed(rate === null || totalRef.current === startedAt.current ? undefined : formatSpeed(rate));
       }
     };
     tick();
