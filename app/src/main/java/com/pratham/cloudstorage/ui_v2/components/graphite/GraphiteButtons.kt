@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -33,6 +34,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.pratham.cloudstorage.ui_v2.components.weather.rememberReduceMotion
 import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteColors
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
@@ -54,20 +56,24 @@ enum class GButtonSize(val height: Dp, val horizontalPadding: Dp) {
 
 internal data class GButtonColors(val container: Color, val content: Color, val border: Color?)
 
+/** Filled buttons stand on a hard shadow and sink into it when pressed; the others are flat. */
+internal val GButtonStyle.lifted: Boolean
+    get() = this == GButtonStyle.Primary || this == GButtonStyle.Signal || this == GButtonStyle.Destructive
+
 internal fun GraphiteColors.buttonColors(style: GButtonStyle, pressed: Boolean, enabled: Boolean): GButtonColors {
     if (!enabled) return GButtonColors(surface3, textDisabled, border)
     return when (style) {
-        GButtonStyle.Primary -> GButtonColors(if (pressed) primaryPressed else primary, onPrimary, null)
-        GButtonStyle.Secondary -> GButtonColors(if (pressed) surface2 else surface, text, controlBorder)
-        GButtonStyle.Tertiary -> GButtonColors(if (pressed) surface2 else Color.Transparent, text2, null)
-        GButtonStyle.Signal -> GButtonColors(if (pressed) secondaryHover else secondary, onSecondary, null)
-        GButtonStyle.Destructive -> GButtonColors(errorFill, onError, null)
+        GButtonStyle.Primary -> GButtonColors(if (pressed) primaryPressed else primary, onPrimary, outline)
+        GButtonStyle.Secondary -> GButtonColors(if (pressed) surface2 else surface, text, outline)
+        GButtonStyle.Tertiary -> GButtonColors(if (pressed) surface2 else Color.Transparent, text, null)
+        GButtonStyle.Signal -> GButtonColors(if (pressed) secondaryHover else secondary, onSecondary, outline)
+        GButtonStyle.Destructive -> GButtonColors(errorFill, onError, outline)
         GButtonStyle.QuietDestructive -> GButtonColors(if (pressed) errorBg else Color.Transparent, error, error)
     }
 }
 
 /**
- * Graphite button. Labels are sentence case. While [loading] the label stays and the button is not clickable;
+ * Graphite button: 2 dp outline; filled styles also stand on a 3 dp hard shadow. Labels are sentence case. While [loading] the label stays and the button is not clickable;
  * a disabled button keeps a visible border so it does not rely on faded colour alone.
  */
 @Composable
@@ -89,6 +95,9 @@ fun GButton(
     val c = GraphiteTheme.colors
     val colors = c.buttonColors(style, pressed, enabled)
     val shape = RoundedCornerShape(GraphiteRadius.Button)
+    val lifted = style.lifted
+    val reduceMotion = rememberReduceMotion()
+    val sink = if (lifted && enabled && pressed && !reduceMotion) GLift.Button else 0.dp
     // The outer box is the 48 dp touch target; the inner row is the visible button.
     Box(
         modifier = modifier
@@ -107,17 +116,25 @@ fun GButton(
         Row(
             modifier = Modifier
                 .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
+                // Every style keeps the shadow's room below, so buttons side by side line up.
+                .then(
+                    when {
+                        lifted && enabled -> Modifier.hardShadow(c.hardShadow, GLift.Button, GraphiteRadius.Button)
+                        else -> Modifier.padding(bottom = GLift.Button, end = if (lifted) GLift.Button else 0.dp)
+                    }
+                )
+                .offset(x = sink, y = sink)
+                .focusRing(focused, c.focus, GraphiteRadius.Button)
                 .defaultMinSize(minHeight = size.height)
                 .clip(shape)
                 .background(colors.container)
                 .then(
                     when {
                         !enabled -> Modifier.dashedBorder(c.border, GraphiteStroke.Hairline, GraphiteRadius.Button)
-                        colors.border != null -> Modifier.border(BorderStroke(GraphiteStroke.Hairline, colors.border), shape)
+                        colors.border != null -> Modifier.border(BorderStroke(GraphiteStroke.Emphasis, colors.border), shape)
                         else -> Modifier
                     }
                 )
-                .then(if (focused) Modifier.border(BorderStroke(GraphiteStroke.Emphasis, c.focus), shape) else Modifier)
                 .padding(horizontal = size.horizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
@@ -141,15 +158,19 @@ fun GButton(
     }
 }
 
-/** Icon-only button. [contentDescription] is required: it is the button's TalkBack name. */
+/**
+ * Icon-only button. [contentDescription] is required: it is the button's TalkBack name. [outlined] draws the 44 dp
+ * outlined square used in screen headers; without it the icon stands alone (inside rows and cards).
+ */
 @Composable
 fun GIconButton(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    tint: Color = GraphiteTheme.colors.text2,
+    tint: Color = GraphiteTheme.colors.text,
     enabled: Boolean = true,
+    outlined: Boolean = false,
 ) {
     val c = GraphiteTheme.colors
     Box(
@@ -159,6 +180,10 @@ fun GIconButton(
             .clickable(enabled = enabled, role = Role.Button, onClickLabel = contentDescription, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = contentDescription, tint = if (enabled) tint else c.textDisabled, modifier = Modifier.size(22.dp))
+        if (outlined) {
+            val shape = RoundedCornerShape(GraphiteRadius.Button)
+            Box(Modifier.size(44.dp).clip(shape).background(c.surface).border(GraphiteStroke.Emphasis, c.outline, shape))
+        }
+        Icon(icon, contentDescription = contentDescription, tint = if (enabled) tint else c.textDisabled, modifier = Modifier.size(if (outlined) 20.dp else 22.dp))
     }
 }

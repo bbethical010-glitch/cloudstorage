@@ -69,7 +69,7 @@ fun QrScannerPairingScreenV2(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             GIconButton(Lucide.X, "Close", onClose, tint = c.text)
-            Text("Pair with another phone", style = EnablitTypographyV2.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
+            Text("Pair with another phone", style = EnablitTypographyV2.headlineLarge, color = c.text, modifier = Modifier.semantics { heading() })
         }
 
         GCard {

@@ -1,5 +1,6 @@
 import React from 'react';
-import { AppIcon, Button, IconButton } from '../ui';
+import { FileTile } from '../../components/ui/FileTile';
+import { Button, IconButton } from '../ui';
 import { EmptyStateV2 } from '../states/EmptyStateV2';
 import { ErrorStateV2 } from '../states/ErrorStateV2';
 import { LoadingSkeletonV2 } from '../states/LoadingSkeletonV2';
@@ -59,11 +60,11 @@ function whenLabel(ms: number): string {
 export const LibraryViewV2: React.FC<LibraryViewV2Props> = ({ kind, state, favoritePaths, pendingPaths, onRefresh, onOpen, onToggleFavorite }) => {
   const copy = COPY[kind];
   return (
-    <section className="flex w-full flex-col gap-6 px-8 py-8" aria-labelledby={`${kind}-title`}>
+    <section className="flex w-full flex-col gap-6 p-7" aria-labelledby={`${kind}-title`}>
       <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="max-w-2xl">
-          <h1 id={`${kind}-title`} className="text-2xl font-bold text-gs-text">{copy.title}</h1>
-          <p className="mt-1 text-sm text-gs-text-2">{copy.description}</p>
+          <h1 id={`${kind}-title`} className="text-[40px] leading-[44px] font-bold text-gs-text">{copy.title}</h1>
+          <p className="mt-1.5 text-[15px] leading-[22px] text-gs-text-2">{copy.description}</p>
         </div>
         <Button size="sm" variant="secondary" icon="refresh-cw" onClick={onRefresh}>Refresh</Button>
       </header>
@@ -74,7 +75,7 @@ export const LibraryViewV2: React.FC<LibraryViewV2Props> = ({ kind, state, favor
         <EmptyStateV2 title={copy.emptyTitle} description={copy.emptyText} icon={copy.emptyIcon} showActions={false} />
       )}
       {state.status === 'ready' && state.items.length > 0 && (
-        <ul className="flex flex-col divide-y divide-gs-divider overflow-hidden rounded-gs-card border border-gs-border bg-gs-surface" aria-label={copy.title}>
+        <ul className="flex flex-col divide-y divide-gs-border overflow-hidden rounded-gs-card border-2 border-gs-outline bg-gs-surface" aria-label={copy.title}>
           {state.items.map(item => {
             const starred = favoritePaths.has(item.path);
             const missing = item.exists === false;
@@ -87,12 +88,10 @@ export const LibraryViewV2: React.FC<LibraryViewV2Props> = ({ kind, state, favor
                   className="flex min-w-0 flex-1 items-center gap-3 rounded-gs-button text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gs-focus disabled:cursor-not-allowed"
                   aria-label={missing ? `${item.name} (not on your drive any more)` : `Open ${item.name}`}
                 >
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-gs-card border border-gs-border ${item.isDirectory ? 'bg-gs-warning-bg text-gs-warning' : 'bg-gs-surface-2 text-gs-text-2'}`}>
-                    <AppIcon name={item.isDirectory ? 'folder' : 'file-text'} size={20} />
-                  </span>
+                  <FileTile name={item.name} isDirectory={item.isDirectory} />
                   <span className="min-w-0">
-                    <span className={`block truncate text-sm font-medium ${missing ? 'text-gs-text-2 line-through' : 'text-gs-text'}`}>{item.name}</span>
-                    <span className="block truncate text-xs text-gs-text-2">
+                    <span className={`block truncate font-headline text-base font-semibold ${missing ? 'text-gs-text-2 line-through' : 'text-gs-text'}`}>{item.name}</span>
+                    <span className="block truncate font-body text-[13px] tabular-nums text-gs-text-2">
                       {missing ? 'Not on your drive any more' : [folderLabel(item.path), item.isDirectory ? 'Folder' : formatSize(item.size), whenLabel(item.modifiedAt)].filter(Boolean).join(' · ')}
                     </span>
                   </span>
@@ -103,7 +102,7 @@ export const LibraryViewV2: React.FC<LibraryViewV2Props> = ({ kind, state, favor
                   aria-pressed={starred}
                   disabled={pendingPaths.has(item.path)}
                   onClick={() => onToggleFavorite(item)}
-                  className={starred ? 'text-gs-warning [&_svg]:fill-gs-secondary' : undefined}
+                  className={starred ? '[&_svg]:fill-gs-secondary' : undefined}
                 />
               </li>
             );

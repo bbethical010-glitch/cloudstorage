@@ -59,11 +59,11 @@ export const ErrorStateV2: React.FC<ErrorStateV2Props> = ({
       className={`w-full ${compact ? 'py-6 px-4' : 'py-14 px-6'} flex flex-col items-center justify-center text-center`}
     >
       <span
-        className={`${compact ? 'h-10 w-10 mb-3' : 'h-14 w-14 mb-5'} flex items-center justify-center rounded-full ${stop ? 'bg-gs-error-bg text-gs-error' : 'bg-gs-warning-bg text-gs-warning'}`}
+        className={`${compact ? 'h-10 w-10 mb-3' : 'h-14 w-14 mb-5'} flex items-center justify-center rounded-gs-card border-2 border-gs-outline text-gs-text ${stop ? 'bg-gs-tint-red' : 'bg-gs-tint-mustard'}`}
       >
         <AppIcon name={icons[kind]} size={compact ? 20 : 26} />
       </span>
-      <h3 className={`${compact ? 'text-base' : 'text-xl'} font-semibold text-gs-text mb-1.5`}>{title || copy.title}</h3>
+      <h3 className={`${compact ? 'text-lg' : 'text-2xl'} font-bold text-gs-text mb-1.5`}>{title || copy.title}</h3>
       <p className="text-sm text-gs-text-2 max-w-md mb-5 leading-relaxed">{message || copy.why}</p>
       <div className="flex flex-wrap items-center justify-center gap-2">
         {onRetry && (

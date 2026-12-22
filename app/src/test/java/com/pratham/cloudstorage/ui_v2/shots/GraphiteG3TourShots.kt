@@ -31,6 +31,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w412dp-h640dp-xxhdpi")
 class GraphiteG3TourShots {
+    @get:org.junit.Rule val still = StillAnimations()
+
     private val actions = TourHomeActions(onTurnOn = {}, onCopyLink = {}, onInvite = {}, onConnectPhone = {}, onResetPassword = {})
     private fun login() = AuditEvent(actor = "alice", action = AuditAction.LOGIN_SUCCESS, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS)
 

@@ -23,7 +23,7 @@ export const LoadingSkeletonV2: React.FC<LoadingSkeletonV2Props> = ({
   >
     <SquareLoaderV2 />
     <div className="flex flex-col gap-1">
-      <h1 className="text-lg font-semibold text-gs-text">{title}</h1>
+      <h1 className="text-2xl font-bold text-gs-text">{title}</h1>
       <p className="text-sm text-gs-text-2">{description}</p>
     </div>
   </div>

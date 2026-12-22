@@ -1,6 +1,9 @@
 import { zipArchiveComplete } from '../lib/consoleFiles';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { AppIcon } from '../components/ui/AppIcon';
+import { Button } from '../components/ui/controls';
+import { FileTile } from '../components/ui/FileTile';
+import { fieldClass } from '../components/ui/overlays';
 import { useParams, useSearchParams, useLocation } from 'react-router';
 import { canonicalSharePath, isShareCapability, isShareNodeId } from '../lib/shareApi';
 import { ErrorStateV2 } from '../components/states/ErrorStateV2';
@@ -375,18 +378,18 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
   };
 
   return (
-    <div className="min-h-screen bg-gs-bg font-body text-gs-text antialiased flex flex-col">
+    <div className="min-h-screen bg-gs-bg font-body text-gs-text flex flex-col">
       {/* Header Bar */}
-      <header className="h-16 bg-gs-bg border-b border-gs-border px-6 flex items-center justify-between select-none">
+      <header className="h-16 bg-gs-surface border-b-2 border-gs-outline px-6 flex items-center justify-between select-none">
         <div className="flex items-center gap-2.5">
-          <WeatherElement state="on" size={28} decorative still />
-          <span className="text-lg font-semibold text-gs-text">Enablit</span>
-          <span className="rounded-gs-button bg-gs-surface-2 px-2 py-0.5 text-xs font-medium text-gs-text-2">
+          <WeatherElement state="on" size={36} decorative still />
+          <span className="font-headline text-2xl font-bold tracking-[-0.02em] text-gs-text">Enablit</span>
+          <span className="whitespace-nowrap rounded-[4px] border-[1.5px] border-gs-outline bg-gs-tint-blue px-2 py-0.5 font-headline text-[13px] font-semibold text-gs-text">
             Shared with you
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-gs-text-2">
+          <span className="hidden sm:block text-[13px] tabular-nums text-gs-text-2">
             {nodeId ? `Phone #${nodeId.slice(0, 8)}` : ''}
           </span>
         </div>
@@ -395,7 +398,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       {/* Main Container */}
       <main className="flex-1 max-w-4xl w-full mx-auto p-6 md:p-8 flex flex-col gap-6">
         {errorMsg && !['error', 'offline', 'expired', 'disconnected', 'loading'].includes(listingState.status) && (
-          <div role="alert" className="p-4 bg-gs-error-bg text-gs-error border border-gs-error text-xs font-bold flex items-center gap-2.5">
+          <div role="alert" className="rounded-gs-input p-4 bg-gs-error-bg text-gs-error border-2 border-gs-error text-sm font-medium flex items-center gap-2.5">
             <AppIcon name="circle-alert" size={20} />
             <span>{errorMsg}</span>
             <button type="button" disabled={isLoading || isVerifyingPassword} onClick={() => void fetchFiles(currentPath, accessToken)} className="ml-auto underline">Try again</button>
@@ -421,22 +424,22 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
 
         {passwordRequired ? (
           /* Password Card */
-          <div className="max-w-md w-full mx-auto my-auto bg-gs-surface border border-gs-border p-6 flex flex-col gap-5">
+          <div className="max-w-md w-full mx-auto my-auto gs-lift-lg rounded-gs-dialog border-2 border-gs-outline bg-gs-surface p-6 flex flex-col gap-5">
             <div className="text-center">
-              <div className="w-12 h-12 bg-gs-primary-subtle border border-gs-border flex items-center justify-center mx-auto mb-3">
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-gs-button border-2 border-gs-outline bg-gs-tint-mustard">
                 <AppIcon name="lock" size={24} className="text-gs-text" />
               </div>
-              <h2 className=" font-semibold text-xl text-gs-text">
+              <h2 className="text-2xl font-bold text-gs-text">
                 Password required
               </h2>
-              <p className="font-body text-xs text-gs-text-2 mt-1">
+              <p className="mt-1 text-[15px] text-gs-text-2">
                 The person who shared this set a password.
               </p>
             </div>
 
             <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="share-password" className=" font-bold text-xs text-gs-text">
+                <label htmlFor="share-password" className="font-headline text-sm font-semibold text-gs-text">
                   Share password
                 </label>
                 <input
@@ -449,87 +452,86 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
                   placeholder="Enter share password"
-                  className="w-full bg-gs-bg border border-gs-border py-2 px-3 font-body text-sm text-gs-text focus:outline-none"
+                  className={fieldClass}
                 />
               </div>
-              <button
+              <Button
                 type="submit"
+                variant="primary"
                 aria-label="Unlock share"
                 disabled={isVerifyingPassword || !passwordInput}
-                className="w-full py-2.5 bg-gs-text text-gs-bg border border-gs-border text-xs font-semibold hover:bg-gs-primary hover:text-gs-on-primary transition-all disabled:opacity-50"
+                className="w-[calc(100%-3px)]"
               >
                 {isVerifyingPassword ? 'Checking…' : 'Unlock share'}
-              </button>
+              </Button>
             </form>
           </div>
         ) : folderData ? (
           /* Files View */
           <div className="flex flex-col gap-5">
             {/* Folder Header */}
-            <div className="bg-gs-surface border border-gs-border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 bg-gs-primary-subtle border border-gs-border flex items-center justify-center">
-                  <AppIcon name="folder-symlink" size={30} className="text-gs-text" />
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-gs-button border-2 border-gs-outline bg-gs-tint-mustard">
+                  <AppIcon name="folder-symlink" size={26} className="text-gs-text" />
                 </div>
                 <div>
-                  <h1 className=" font-semibold text-xl text-gs-text">
+                  <h1 className="text-[32px] leading-10 font-bold text-gs-text">
                     {folderData.path.split('/').filter(Boolean).pop() || 'Shared files'}
                   </h1>
-                  <span className="font-body text-xs text-gs-text-2">
+                  <span className="text-[15px] tabular-nums text-gs-text-2">
                     {folderData.items.length} shared items
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                {rootPath.current !== null && currentPath !== rootPath.current && <button type="button" onClick={() => void fetchFiles(rootPath.current!, accessToken)} className="px-2 py-1 border border-gs-border text-xs font-bold">Back to shared root</button>}
-                <button type="button" aria-label="Refresh shared files" onClick={() => void fetchFiles(currentPath, accessToken)} className="px-2 py-1 border border-gs-border text-xs font-bold">Refresh</button>
-                {folderData.items.length > 0 && <button type="button" disabled={downloading} onClick={() => void handleDownloadArchive()} className="px-2 py-1 border border-gs-border text-xs font-bold disabled:opacity-50">{downloading ? 'Downloading...' : 'Download all (.zip)'}</button>}
-                <span className="px-2 py-1 bg-gs-bg border border-gs-border text-xs font-bold ">
+              <div className="flex flex-wrap items-center gap-2">
+                {rootPath.current !== null && currentPath !== rootPath.current && <Button size="sm" icon="arrow-left" onClick={() => void fetchFiles(rootPath.current!, accessToken)}>Back to shared root</Button>}
+                <Button size="sm" icon="refresh-cw" aria-label="Refresh shared files" onClick={() => void fetchFiles(currentPath, accessToken)}>Refresh</Button>
+                {folderData.items.length > 0 && <Button size="sm" variant="primary" icon="download" disabled={downloading} onClick={() => void handleDownloadArchive()}>{downloading ? 'Downloading...' : 'Download all (.zip)'}</Button>}
+                <span className="ml-1 rounded-[4px] border-[1.5px] border-gs-outline bg-gs-surface-2 px-2 py-0.5 font-headline text-[13px] font-semibold">
                   {folderData.permission === 'READ_WRITE' ? 'You can look and add files' : 'Look only'}
                 </span>
               </div>
             </div>
 
             {/* Shared Files List */}
-            <div className="border border-gs-border bg-gs-bg divide-y divide-gs-divider/20">
+            <div className="divide-y divide-gs-border overflow-hidden rounded-gs-card border-2 border-gs-outline bg-gs-surface">
               {listingState.status === 'empty' ? (
-                <div data-request-status="empty" className="p-8 text-center text-xs text-gs-text-2">
+                <div data-request-status="empty" className="p-8 text-center text-sm text-gs-text-2">
                   This shared folder is currently empty.
                 </div>
               ) : folderData.items && folderData.items.length > 0 ? (
                 folderData.items.map((item) => {
-                  const ext = item.name.split('.').pop()?.toUpperCase() || 'FILE';
                   const formattedSize = formatSize(item.size || 0);
 
                   return (
                     <div
                       key={item.path}
-                      className="p-4 flex items-center justify-between gap-4 hover:bg-gs-surface transition-colors"
+                      className="px-4 py-3 flex items-center justify-between gap-4 hover:bg-gs-surface-2 transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 bg-gs-surface-3 border border-gs-border flex items-center justify-center font-bold text-xs shrink-0">
-                          {ext.slice(0, 4)}
-                        </div>
+                        <FileTile name={item.name} isDirectory={item.isDirectory} />
                         <div className="min-w-0">
-                          <span className=" font-bold text-xs truncate block text-gs-text">
+                          <span className="block truncate font-headline text-base font-semibold text-gs-text">
                             {item.name}
                           </span>
-                          <span className="text-xs font-body text-gs-text-2">
+                          <span className="text-[13px] tabular-nums text-gs-text-2">
                             {item.isDirectory ? 'Folder' : formattedSize}
                           </span>
                         </div>
                       </div>
 
-                      <button
+                      <Button
+                        size="sm"
+                        icon={item.isDirectory ? 'folder-open' : 'download'}
                         aria-label={`${item.isDirectory ? 'Open' : 'Download'} ${item.name}`}
                         disabled={downloading}
                         onClick={() => item.isDirectory ? void fetchFiles(item.path, accessToken) : void handleDownloadFile(item)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-gs-primary text-gs-on-primary border border-gs-border text-xs font-bold hover:bg-gs-text hover:text-gs-bg transition-all shrink-0"
+                        className="shrink-0"
                       >
-                        <AppIcon name="download" size={16} />
-                        <span>{item.isDirectory ? 'Open folder' : downloading ? 'Downloading...' : 'Download'}</span>
-                      </button>
+                        {item.isDirectory ? 'Open folder' : downloading ? 'Downloading...' : 'Download'}
+                      </Button>
                     </div>
                   );
                 })

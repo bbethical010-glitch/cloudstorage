@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { AppIcon, Button } from '../ui';
+import { FileTile } from '../../components/ui/FileTile';
+import { Button } from '../ui';
 import { ConfirmDialog } from '../ui/overlays';
 import { EmptyStateV2 } from '../states/EmptyStateV2';
 import { ErrorStateV2 } from '../states/ErrorStateV2';
@@ -46,11 +47,11 @@ export const BinViewV2: React.FC<BinViewV2Props> = ({ state, busyIds, emptying, 
   const totalBytes = ready ? state.items.reduce((sum, item) => sum + item.size, 0) : 0;
 
   return (
-    <section className="flex w-full flex-col gap-6 px-8 py-8" aria-labelledby="bin-title">
+    <section className="flex w-full flex-col gap-6 p-7" aria-labelledby="bin-title">
       <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="max-w-2xl">
-          <h1 id="bin-title" className="text-2xl font-bold text-gs-text">Bin</h1>
-          <p className="mt-1 text-sm text-gs-text-2">
+          <h1 id="bin-title" className="text-[40px] leading-[44px] font-bold text-gs-text">Bin</h1>
+          <p className="mt-1.5 text-[15px] leading-[22px] text-gs-text-2">
             Deleted files and folders wait here for {ready ? state.retentionDays : 30} days, then your phone erases them.
             They still use space on your phone until then.
           </p>
@@ -63,7 +64,7 @@ export const BinViewV2: React.FC<BinViewV2Props> = ({ state, busyIds, emptying, 
         </div>
       </header>
 
-      {notice && <div role="status" className="rounded-gs-input border border-gs-border bg-gs-surface-2 p-3 text-sm text-gs-text">{notice}</div>}
+      {notice && <div role="status" className="rounded-gs-input border-2 border-gs-outline bg-gs-tint-blue p-3 text-sm text-gs-text">{notice}</div>}
 
       {state.status === 'loading' && <div role="status" aria-label="Loading the Bin"><LoadingSkeletonV2 /></div>}
       {state.status === 'error' && state.kind === 'not-allowed' && (
@@ -76,18 +77,16 @@ export const BinViewV2: React.FC<BinViewV2Props> = ({ state, busyIds, emptying, 
       {ready && state.items.length > 0 && (
         <>
           <p className="text-xs text-gs-text-2">{state.items.length} {state.items.length === 1 ? 'item' : 'items'} · {formatSize(totalBytes)} of files</p>
-          <ul className="flex flex-col divide-y divide-gs-divider overflow-hidden rounded-gs-card border border-gs-border bg-gs-surface" aria-label="Bin">
+          <ul className="flex flex-col divide-y divide-gs-border overflow-hidden rounded-gs-card border-2 border-gs-outline bg-gs-surface" aria-label="Bin">
             {state.items.map(item => {
               const busy = busyIds.has(item.id) || emptying;
               return (
                 <li key={item.id} className="flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-gs-card border border-gs-border ${item.isDirectory ? 'bg-gs-warning-bg text-gs-warning' : 'bg-gs-surface-2 text-gs-text-2'}`}>
-                      <AppIcon name={item.isDirectory ? 'folder' : 'file-text'} size={20} />
-                    </span>
+                    <FileTile name={item.name} isDirectory={item.isDirectory} />
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium text-gs-text">{item.name}</span>
-                      <span className="block truncate text-xs text-gs-text-2">
+                      <span className="block truncate font-headline text-base font-semibold text-gs-text">{item.name}</span>
+                      <span className="block truncate font-body text-[13px] tabular-nums text-gs-text-2">
                         {[whereLabel(item.originalPath), item.isDirectory ? 'Folder' : formatSize(item.size),
                           `Deleted ${new Date(item.deletedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}${item.deletedBy ? ` by ${item.deletedBy}` : ''}`,
                           daysLeft(item.expiresAt)].join(' · ')}

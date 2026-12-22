@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { AppIcon } from '../../components/ui/AppIcon';
+import { Button } from '../../components/ui/controls';
+import { FileTile } from '../../components/ui/FileTile';
+import { ModalError, ModalFrame } from '../../components/ui/overlays';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
 import { formatSize } from '../../lib/formatSize';
 
@@ -57,93 +59,38 @@ const DeleteSession: React.FC<DeleteConfirmModalV2Props> = ({
   };
 
   return (
-    <div className="gs-fade-in fixed inset-0 z-50 flex items-center justify-center p-4 bg-gs-text/40 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-warning`} aria-busy={isDeleting} className="gs-pop-in relative w-full max-w-lg bg-gs-surface border border-gs-border flex flex-col overflow-hidden">
-        {/* Modal Header */}
-        <div className="bg-gs-error-bg px-4 py-2 border-b border-gs-border flex items-center justify-between">
-          <div className="flex items-center gap-2 text-gs-bg font-bold text-xs ">
-            <AppIcon name="triangle-alert" size={18} />
-            <span>{toBin ? 'Move to the Bin?' : 'Delete for good?'}</span>
+    <ModalFrame
+      title={`${toBin ? 'Move' : 'Delete'} ${items.length} ${items.length === 1 ? 'item' : 'items'}${toBin ? ' to the Bin' : ''}?`}
+      titleId={`${id}-title`} describedBy={`${id}-warning`} icon="trash-2" tint="bg-gs-tint-red" size="md"
+      closeLabel="Close delete dialog" onClose={onClose} busy={isDeleting}
+    >
+      <div className="flex flex-col gap-4 px-6 pt-3 pb-6">
+        <p id={`${id}-warning`} className="text-[15px] leading-[22px] text-gs-text">
+          {toBin
+            ? 'You can put them back from the Bin for 30 days. After that they’re erased from your drive.'
+            : 'They’ll be deleted from your drive. This can’t be undone.'}
+        </p>
+        {error && <ModalError>{error}</ModalError>}
+        <div className="flex max-h-56 flex-col overflow-y-auto rounded-gs-card border-2 border-gs-outline bg-gs-surface">
+          <div className="sticky top-0 flex items-center justify-between border-b-2 border-gs-outline bg-gs-surface-2 px-3 py-1.5 font-headline text-[13px] font-semibold text-gs-text">
+            <span>Files Selected ({items.length})</span>
+            <span className="tabular-nums">Total: ~{formattedTotal}</span>
           </div>
-          <button
-            onClick={onClose}
-            disabled={isDeleting}
-            aria-label="Close delete dialog"
-            className="w-6 h-6 bg-gs-surface border border-gs-border text-gs-text flex items-center justify-center font-bold text-xs hover:bg-gs-text hover:text-gs-bg transition-colors"
-          >
-            ✕
-          </button>
+          {items.map((item) => (
+            <div key={item.id} className="flex items-center gap-3 border-b border-gs-border px-3 py-2 last:border-b-0">
+              <FileTile name={item.name} isDirectory={item.isDirectory} size="sm" />
+              <span className="min-w-0 flex-1 truncate font-headline text-sm font-semibold text-gs-text">{item.name}</span>
+              <span className="shrink-0 text-xs tabular-nums text-gs-text-2">{item.size ? formatSize(item.size) : 'Folder'}</span>
+            </div>
+          ))}
         </div>
-
-        {/* Modal Content */}
-        <div className="p-6 flex flex-col gap-5">
-          {error && <div role="alert" className="p-3 border border-gs-error bg-gs-error-bg text-gs-error text-xs font-bold">{error}</div>}
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 bg-gs-error-bg border border-gs-border flex items-center justify-center shrink-0">
-              <AppIcon name="trash-2" size={28} className="text-gs-primary-text" />
-            </div>
-            <div className="flex-1">
-              <h3 id={`${id}-title`} className=" font-semibold text-xl text-gs-text leading-tight">
-                {toBin ? 'Move' : 'Delete'} {items.length} {items.length === 1 ? 'item' : 'items'}{toBin ? ' to the Bin' : ''}?
-              </h3>
-              <p id={`${id}-warning`} className="mt-1 text-xs text-gs-text-2 font-body leading-relaxed">
-                {toBin
-                  ? 'You can put them back from the Bin for 30 days. After that they’re erased from your drive.'
-                  : 'They’ll be deleted from your drive. This can’t be undone.'}
-              </p>
-            </div>
-          </div>
-
-          {/* List of Files to Delete */}
-          <div className="border border-gs-border bg-gs-surface flex flex-col max-h-48 overflow-y-auto">
-            <div className="px-3 py-1.5 bg-gs-surface-2 border-b border-gs-border flex items-center justify-between text-xs font-bold sticky top-0">
-              <span className="text-gs-text-2">Files Selected ({items.length})</span>
-              <span className="px-1.5 py-0.5 bg-gs-primary-subtle text-gs-primary-text border border-gs-border text-xs">
-                Total: ~{formattedTotal}
-              </span>
-            </div>
-            <div className="p-2 flex flex-col gap-1.5">
-              {items.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between px-2 py-1.5 bg-gs-surface border border-gs-border hover:border-gs-border transition-colors"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <AppIcon name={item.isDirectory ? 'folder' : 'file-text'} size={16} className="text-gs-primary-text shrink-0" />
-                    <span className="text-xs font-bold truncate max-w-[240px]">
-                      {item.name}
-                    </span>
-                  </div>
-                  <span className="text-xs font-semibold text-gs-text-2 shrink-0">
-                    {item.size ? formatSize(item.size) : 'Folder'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isDeleting}
-              className="px-4 py-2 bg-gs-surface text-gs-text border border-gs-border text-xs font-bold hover:bg-gs-surface-3 transition-all"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleConfirm}
-              disabled={isDeleting}
-              className="flex items-center gap-1.5 px-4 py-2 bg-gs-error-fill text-gs-on-error border border-gs-border text-xs font-bold hover:bg-gs-error-fill transition-all disabled:opacity-50"
-            >
-              <AppIcon name="trash-2" size={18} />
-              <span>{isDeleting ? (toBin ? 'Moving…' : 'Deleting…') : (toBin ? 'Move to Bin' : 'Delete permanently')}</span>
-            </button>
-          </div>
+        <div className="flex items-center justify-end gap-3 pt-1 pr-[3px]">
+          <Button onClick={onClose} disabled={isDeleting}>Cancel</Button>
+          <Button variant="destructive" icon="trash-2" onClick={handleConfirm} disabled={isDeleting}>
+            {isDeleting ? (toBin ? 'Moving…' : 'Deleting…') : (toBin ? 'Move to Bin' : 'Delete permanently')}
+          </Button>
         </div>
       </div>
-    </div>
+    </ModalFrame>
   );
 };

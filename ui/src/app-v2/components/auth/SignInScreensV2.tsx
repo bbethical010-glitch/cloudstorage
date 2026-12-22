@@ -7,7 +7,7 @@ import { plainTransportError } from '../../lib/requestState';
 /** A centred card on the page background: the frame shared by the screens shown before the console. */
 export const EntryFrame: React.FC<{ children: React.ReactNode; wide?: boolean }> = ({ children, wide }) => (
   <div className="min-h-screen bg-gs-bg text-gs-text flex flex-col items-center justify-center p-6">
-    <main className={`w-full ${wide ? 'max-w-lg' : 'max-w-md'} rounded-gs-card border border-gs-border bg-gs-surface p-6 sm:p-8 flex flex-col gap-5`}>
+    <main className={`w-full ${wide ? 'max-w-lg' : 'max-w-md'} rounded-gs-dialog gs-lift-lg border-2 border-gs-outline bg-gs-surface p-6 sm:p-8 flex flex-col gap-5`}>
       {children}
     </main>
   </div>
@@ -18,7 +18,7 @@ export const OwnerSetupRequiredV2: React.FC<{ onCheckAgain: () => void }> = ({ o
   <EntryFrame>
     <div className="flex flex-col items-center gap-3 text-center">
       <WeatherElement state="off" size={120} />
-      <h2 className="text-xl font-semibold text-gs-text">Finish setting up on your phone</h2>
+      <h2 className="text-[28px] leading-[34px] font-bold text-gs-text">Finish setting up on your phone</h2>
       <p className="text-sm text-gs-text-2 leading-relaxed">
         Open Enablit on your phone, choose a folder and set your name and password. Then come back here.
       </p>
@@ -51,10 +51,10 @@ export const SignInV2: React.FC<SignInV2Props> = ({
 }) => (
   <EntryFrame>
     <div className="flex flex-col items-center gap-2 text-center">
-      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gs-surface-2 text-gs-text">
+      <span className="flex h-12 w-12 items-center justify-center rounded-gs-button border-2 border-gs-outline bg-gs-tint-blue text-gs-text">
         <AppIcon name="lock" size={22} />
       </span>
-      <h2 className="text-xl font-semibold text-gs-text">Sign in to your cloud</h2>
+      <h2 className="text-[28px] leading-[34px] font-bold text-gs-text">Sign in to your cloud</h2>
       <p className="text-sm text-gs-text-2 leading-relaxed">
         {inviteCode
           ? 'This invite needs the owner’s name and password. If you have your own sign-in, use your own link instead.'
@@ -63,7 +63,7 @@ export const SignInV2: React.FC<SignInV2Props> = ({
     </div>
 
     {[...new Set(errors.filter((e): e is string => Boolean(e)).map(plainTransportError))].map((message) => (
-      <div key={message} role="alert" className="flex gap-2 rounded-gs-input border border-gs-error bg-gs-error-bg p-3 text-sm text-gs-error">
+      <div key={message} role="alert" className="flex gap-2 rounded-gs-input border-2 border-gs-error bg-gs-error-bg p-3 text-sm text-gs-error">
         <AppIcon name="circle-alert" size={16} className="mt-0.5 shrink-0" />
         <span>{message}</span>
       </div>

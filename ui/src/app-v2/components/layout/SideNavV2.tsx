@@ -113,7 +113,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
   ];
 
   return (
-    <aside aria-label="Sidebar" className="gs-side-in relative md:fixed left-0 top-0 h-auto md:h-screen w-full md:w-[var(--gs-nav-w,18rem)] bg-gs-surface border-b md:border-b-0 md:border-r border-gs-border z-50 flex flex-col justify-between md:overflow-y-auto md:overflow-x-hidden">
+    <aside aria-label="Sidebar" className="gs-side-in relative md:fixed left-0 top-0 h-auto md:h-screen w-full md:w-[var(--gs-nav-w,18rem)] bg-gs-surface border-b-2 md:border-b-0 md:border-r-2 border-gs-outline z-50 flex flex-col justify-between md:overflow-y-auto md:overflow-x-hidden">
       <div className="p-4 flex flex-col gap-5">
         <div className="flex items-center justify-between gap-2">
           <button
@@ -122,8 +122,8 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
             onClick={() => onSelectTab('dashboard')}
             className="flex min-w-0 items-center gap-2.5 rounded-gs-button px-1 py-1.5 text-left hover:bg-gs-surface-2 transition-colors"
           >
-            <WeatherElement state={weatherState} size={32} decorative still />
-            <span className="truncate text-lg font-semibold text-gs-text">Enablit</span>
+            <WeatherElement state={weatherState} size={36} decorative still />
+            <span className="truncate text-2xl font-bold tracking-[-0.02em] text-gs-text">Enablit</span>
           </button>
           {onHide && (
             <button
@@ -131,7 +131,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
               onClick={onHide}
               aria-label="Hide sidebar"
               title="Hide sidebar"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-gs-button text-gs-text-2 hover:bg-gs-surface-2 hover:text-gs-text transition-colors"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-gs-button text-gs-text hover:bg-gs-surface-2 transition-colors"
             >
               <AppIcon name="panel-left-close" size={18} />
             </button>
@@ -140,10 +140,10 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
 
         {/* Upload is absent from the DOM for viewers. */}
         {canUpload && (
-          <Button variant="primary" icon="upload" onClick={onUploadClick} className="w-full">Upload</Button>
+          <Button variant="primary" icon="upload" onClick={onUploadClick} className="h-12 w-[calc(100%-3px)] text-base">Upload</Button>
         )}
 
-        <nav className="flex flex-col gap-0.5" aria-label="Sections">
+        <nav className="flex flex-col gap-1" aria-label="Sections">
           {tabs.map((tab) => {
             const active = currentTab === tab.id;
             return (
@@ -153,21 +153,21 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
                 aria-label={tab.label}
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onSelectTab(tab.id)}
-                className={`flex min-h-10 w-full items-center justify-between rounded-gs-button px-3 text-left text-sm transition-colors ${
-                  active ? 'bg-gs-primary-subtle font-semibold text-gs-primary-text' : 'text-gs-text-2 hover:bg-gs-surface-2 hover:text-gs-text'
+                className={`flex min-h-11 w-full items-center justify-between rounded-gs-button border-2 px-3 text-left text-base transition-colors ${
+                  active ? 'border-gs-outline bg-gs-secondary font-semibold text-gs-on-secondary' : 'border-transparent font-medium text-gs-text hover:bg-gs-surface-2'
                 }`}
               >
                 <span className="flex items-center gap-3">
-                  <AppIcon name={tab.icon} size={18} />
+                  <AppIcon name={tab.icon} size={20} />
                   {tab.label}
                 </span>
                 {tab.id === 'my-files' && (
-                  <span className="font-mono text-xs text-gs-text-2">
+                  <span className="text-sm tabular-nums">
                     {fileCount === undefined ? '—' : fileCount > 1000 ? `${(fileCount / 1000).toFixed(1)}K` : fileCount}
                   </span>
                 )}
                 {tab.id === 'transfers-activity' && transferSpeed && (
-                  <span className="font-mono text-xs text-gs-text-2">{transferSpeed}</span>
+                  <span className="text-sm tabular-nums">{transferSpeed}</span>
                 )}
               </button>
             );
@@ -175,32 +175,32 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
         </nav>
       </div>
 
-      <div className="p-4 flex flex-col gap-4 border-t border-gs-border">
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between text-xs font-medium text-gs-text">
-            <span className="flex items-center gap-1.5">
-              <AppIcon name="hard-drive" size={16} />
+      <div className="p-4 flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between font-headline text-sm font-semibold text-gs-text">
+            <span className="flex items-center gap-2">
+              <AppIcon name="hard-drive" size={18} />
               Phone storage
             </span>
-            <span className="font-mono text-gs-text-2">{usedPct === null ? '—' : `${usedPct}%`}</span>
+            <span className="tabular-nums">{usedPct === null ? '—' : `${usedPct}%`}</span>
           </div>
           {usedPct === null ? (
-            <div className="h-2 w-full rounded-full bg-gs-surface-2" />
+            <div className="h-3 w-full rounded-[4px] border-2 border-gs-outline bg-gs-surface" />
           ) : (
-            <div className="h-2 w-full overflow-hidden rounded-full bg-gs-surface-2" role="progressbar" aria-valuenow={usedPct} aria-valuemin={0} aria-valuemax={100} aria-label="Phone storage used">
-              <div className="h-full rounded-full bg-gs-text-2 transition-all duration-300" style={{ width: `${usedPct}%` }} />
+            <div className="h-3 w-full overflow-hidden rounded-[4px] border-2 border-gs-outline bg-gs-surface" role="progressbar" aria-valuenow={usedPct} aria-valuemin={0} aria-valuemax={100} aria-label="Phone storage used">
+              <div className={`h-full bg-gs-info transition-all duration-300 ${usedPct > 0 && usedPct < 100 ? 'border-r-2 border-gs-outline' : ''}`} style={{ width: `${usedPct}%` }} />
             </div>
           )}
-          <div className="text-xs text-gs-text-2">
+          <div className="text-[13px] tabular-nums text-gs-text-2">
             {usedGb === null || totalGb === null ? 'Not measured yet' : `${usedGb} GB of ${totalGb} GB used`}
           </div>
         </div>
 
-        <div className="flex items-center gap-3 rounded-gs-card border border-gs-border bg-gs-surface-2 p-3" data-testid="console-weather">
-          <WeatherElement state={weatherState} size={44} decorative />
+        <div className="flex items-center gap-3 rounded-gs-card bg-gs-surface-2 p-3" data-testid="console-weather">
+          <WeatherElement state={weatherState} size={48} decorative />
           <div className="min-w-0">
-            <span className="block text-[13px] font-semibold text-gs-text">{connectionLabel}</span>
-            <p className="text-xs leading-tight text-gs-text-2">
+            <span className="block font-headline text-[15px] leading-5 font-semibold text-gs-text">{connectionLabel}</span>
+            <p className="text-[13px] leading-[18px] text-gs-text-2">
               {connectionDescription}{phoneName ? ` Phone: ${phoneName}.` : ''}
             </p>
           </div>
@@ -209,10 +209,10 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
         <button
           type="button"
           onClick={onDisconnect}
-          className="flex min-h-10 w-full items-center justify-between rounded-gs-button px-1 text-sm text-gs-text-2 hover:text-gs-text transition-colors"
+          className="flex min-h-11 w-full items-center justify-between rounded-gs-button px-2 text-[15px] font-medium text-gs-text hover:bg-gs-surface-2 transition-colors"
         >
           <span className="flex items-center gap-2">
-            <AppIcon name="power" size={16} />
+            <AppIcon name="power" size={18} />
             Sign out
           </span>
           <AppIcon name="chevron-right" size={16} />

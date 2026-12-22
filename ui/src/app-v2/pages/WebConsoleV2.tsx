@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { AppIcon } from '../components/ui/AppIcon';
+import { IconButton } from '../components/ui/controls';
 import { useParams, useSearchParams } from 'react-router';
 import '../styles/v2-theme.css';
 
@@ -986,7 +987,7 @@ export const WebConsoleV2: React.FC = () => {
     return (
       <div className="relative">
         {(inviteError || auth.error) && (
-          <div role="alert" className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-md rounded-gs-input border border-gs-error bg-gs-error-bg p-3 text-sm text-gs-error">
+          <div role="alert" className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-md rounded-gs-input border-2 border-gs-error bg-gs-error-bg p-3 text-sm text-gs-error">
             {plainTransportError(auth.error || inviteError || '')}
           </div>
         )}
@@ -1001,7 +1002,7 @@ export const WebConsoleV2: React.FC = () => {
 
   return (
     <div
-      className="flex flex-col md:flex-row min-h-screen bg-gs-bg font-body text-gs-text antialiased"
+      className="flex flex-col md:flex-row min-h-screen bg-gs-bg font-body text-gs-text"
       style={{ '--gs-nav-w': sideNav.hidden ? '0px' : `${sideNav.width}px` } as React.CSSProperties}
     >
       {canUpload && (
@@ -1077,11 +1078,11 @@ export const WebConsoleV2: React.FC = () => {
             />
           )}
           {operationFailure && currentTab !== 'transfers-activity' && (
-            <div className="border border-gs-error">
+            <div className="rounded-gs-card border-2 border-gs-error">
               <ErrorStateV2 compact kind={operationFailure.kind} message={operationFailure.message} onDismiss={() => setOperationError(null)} />
             </div>
           )}
-          {queueError && <div role="alert" className="p-4 border border-gs-error text-gs-error">{queueError}</div>}
+          {queueError && <div role="alert" className="rounded-gs-card border-2 border-gs-error p-4 text-gs-error">{queueError}</div>}
           {/* Each section, and each folder, rises in when it opens. A background refresh of the same folder does not. */}
           <div key={currentTab === 'my-files' ? `my-files:${currentPath}` : currentTab} className="gs-screen-in flex flex-1 flex-col">
             {isFileSurface && fileRequestFailed ? (
@@ -1154,68 +1155,54 @@ export const WebConsoleV2: React.FC = () => {
               />
             ) : (
               <div className="flex flex-col w-full">
-                {/* Path & Selection Bar */}
-                <div className="px-8 py-5 border-b border-gs-border bg-gs-surface flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="flex items-center flex-wrap gap-2 text-xs font-bold ">
-                    <div className="flex items-center gap-1.5 px-2.5 py-1 bg-gs-surface-2 border border-gs-border text-gs-text">
+                {/* Where you are, how much is here, and selection */}
+                <div className="flex flex-col gap-4 px-7 pt-7 md:flex-row md:items-end md:justify-between">
+                  <div className="min-w-0">
+                    {currentPath !== '/' && (
+                      <button
+                        type="button"
+                        onClick={() => loadFiles('/')}
+                        className="mb-1 inline-flex items-center gap-1 rounded-gs-button text-[15px] font-semibold text-gs-text underline decoration-2 underline-offset-4 hover:text-gs-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gs-focus"
+                      >
+                        <AppIcon name="arrow-left" size={16} />
+                        <span>Your files</span>
+                      </button>
+                    )}
+                    <h1 className="truncate text-[40px] leading-[48px] font-bold text-gs-text">
+                      {currentPath === '/' ? 'Your files' : currentPath.split('/').filter(Boolean).pop()}
+                    </h1>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[15px] leading-[22px] tabular-nums text-gs-text-2">
+                      <span>
+                        <span>{files.length.toLocaleString()} {files.length === 1 ? 'item' : 'items'}</span>
+                        {selectedIds.size > 0 && <span>, {selectedIds.size} selected</span>}
+                      </span>
+                      {listingProgress && (
+                        <span role="status" className="inline-flex items-center gap-1.5">
+                          <AppIcon name="loader-circle" size={14} className="animate-spin" />
+                          Loading {listingProgress.loaded.toLocaleString()} of {listingProgress.total.toLocaleString()}…
+                        </span>
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <label htmlFor="select-all" className="flex h-11 cursor-pointer items-center gap-2 rounded-gs-button border-2 border-gs-outline bg-gs-surface px-3.5 font-headline text-[15px] font-semibold text-gs-text select-none hover:bg-gs-surface-2">
                       <input
                         id="select-all"
                         type="checkbox"
                         checked={files.length > 0 && selectedIds.size === files.length}
                         onChange={(e) => handleSelectAll(e.target.checked)}
-                        className="w-4 h-4 rounded-none accent-gs-primary cursor-pointer border border-gs-border"
+                        className="h-[18px] w-[18px] cursor-pointer accent-gs-primary"
                       />
-                      <label htmlFor="select-all" className="cursor-pointer select-none flex items-center gap-1.5">
-                        <span>Select all</span>
-                        {selectedIds.size > 0 && (
-                          <span className="px-1.5 py-0.2 bg-gs-primary-subtle text-gs-primary-text border border-gs-border text-xs">
-                            {selectedIds.size} Selected
-                          </span>
-                        )}
-                      </label>
-                    </div>
-                    <AppIcon name="chevron-right" size={16} className="text-gs-text-3" />
-                    <div
-                      onClick={() => loadFiles('/')}
-                      className="flex items-center gap-1 px-2.5 py-1 bg-gs-surface-2 border border-gs-border text-gs-text hover:bg-gs-primary-subtle cursor-pointer transition-colors"
-                    >
-                      <span>Your files</span>
-                    </div>
-                    {currentPath !== '/' && (
-                      <>
-                        <AppIcon name="chevron-right" size={16} className="text-gs-text-3" />
-                        <div className="flex items-center gap-1 px-3 py-1 bg-gs-text text-gs-bg border border-gs-border">
-                          <AppIcon name="folder" size={16} className="text-gs-bg" />
-                          <span>{currentPath.split('/').filter(Boolean).pop()}</span>
-                        </div>
-                      </>
-                    )}
-                    <span className="ml-2 text-xs font-body text-gs-text-2 lowercase font-medium">
-                      / {files.length} items
-                    </span>
-                    {listingProgress && (
-                      <span role="status" className="ml-2 inline-flex items-center gap-1.5 text-xs font-medium text-gs-text-2">
-                        <AppIcon name="loader-circle" size={14} className="animate-spin" />
-                        Loading {listingProgress.loaded.toLocaleString()} of {listingProgress.total.toLocaleString()}…
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => loadFiles(currentPath)}
-                      aria-label="Refresh this folder"
-                      className="p-1.5 bg-gs-bg border border-gs-border text-gs-text hover:bg-gs-primary transition-all"
-                      title="Refresh this folder"
-                    >
-                      <AppIcon name="refresh-cw" size={18} />
-                    </button>
+                      Select all
+                    </label>
+                    <IconButton icon="refresh-cw" label="Refresh this folder" onClick={() => loadFiles(currentPath)} className="h-11! w-11! border-2 border-gs-outline bg-gs-surface" />
                   </div>
                 </div>
 
                 {/* Drag and Drop Zone — Only for users with upload permission */}
                 {canUpload && (
-                  <div className="px-8 pt-6 pb-2">
+                  <div className="px-7 pt-7">
                     <div
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={(e) => {
@@ -1226,29 +1213,29 @@ export const WebConsoleV2: React.FC = () => {
                           .catch(error => setOperationError(error instanceof Error ? error.message : 'Couldn’t read what was dropped. Nothing was sent.'));
                       }}
                       onClick={() => fileInputRef.current?.click()}
-                      className="w-full border border-dashed border-gs-border bg-gs-surface/70 hover:bg-gs-primary-subtle/20 hover:border-solid transition-all duration-200 py-3.5 px-6 flex items-center justify-between cursor-pointer group"
+                      className="group flex w-full cursor-pointer flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-gs-card border-2 border-dashed border-gs-outline bg-gs-surface px-[18px] py-4 transition-colors hover:bg-gs-tint-mustard"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 bg-gs-primary-subtle border border-gs-border flex items-center justify-center text-gs-text">
-                          <AppIcon name="cloud-upload" size={20} />
+                      <div className="flex flex-[1_1_240px] items-center gap-3.5">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-gs-button border-2 border-gs-outline bg-gs-secondary text-gs-on-secondary">
+                          <AppIcon name="cloud-upload" size={22} />
                         </div>
                         <div>
-                          <span className=" font-bold text-xs block">
+                          <span className="block font-headline text-[17px] font-semibold text-gs-text">
                             Drop files or folders here to send them to your phone
                           </span>
-                          <span className="text-xs text-gs-text-2 font-body">
+                          <span className="block text-sm text-gs-text">
                             A file counts as sent only once your phone confirms it’s saved.
                           </span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-4">
-                        <span className=" text-xs font-semibold underline decoration-2 group-hover:text-gs-primary-text">
+                      <div className="flex items-center gap-5">
+                        <span className="font-headline text-[15px] font-semibold text-gs-text underline decoration-2 underline-offset-4">
                           Choose files
                         </span>
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); folderInputRef.current?.click(); }}
-                          className="text-xs font-semibold underline decoration-2 hover:text-gs-primary-text"
+                          className="text-[15px] font-semibold text-gs-text underline decoration-2 underline-offset-4"
                         >
                           Choose a folder
                         </button>
@@ -1259,10 +1246,10 @@ export const WebConsoleV2: React.FC = () => {
 
                 {/* Action Queue */}
                 {queuedActions.length > 0 && (
-                  <div className="px-8 pt-4">
-                    <div className="bg-gs-surface border border-gs-border p-5 flex flex-col gap-4">
+                  <div className="px-7 pt-7">
+                    <div className="flex flex-col gap-4 rounded-gs-card border-2 border-gs-outline bg-gs-surface p-5">
                       <div className="flex items-center justify-between">
-                        <h3 className=" font-semibold text-sm text-gs-text">
+                        <h3 className="text-lg font-semibold text-gs-text">
                           Waiting to send ({queuedActions.filter(a => a.status !== 'COMPLETED').length})
                         </h3>
                         <button
@@ -1276,7 +1263,7 @@ export const WebConsoleV2: React.FC = () => {
                               setIsReplaying(false);
                             }
                           }}
-                          className="rounded-gs-button border border-gs-control-border bg-gs-surface px-3 py-1.5 text-xs font-semibold text-gs-text hover:bg-gs-surface-2 transition-colors cursor-pointer"
+                          className="rounded-gs-button border-2 border-gs-outline bg-gs-surface px-3 py-1.5 text-sm font-semibold text-gs-text hover:bg-gs-surface-2 transition-colors"
                         >
                           Send now
                         </button>
@@ -1286,10 +1273,10 @@ export const WebConsoleV2: React.FC = () => {
                         {queuedActions.map((action) => (
                           <div
                             key={action.id}
-                            className="p-3 bg-gs-bg border border-gs-border flex items-center justify-between gap-4"
+                            className="rounded-gs-input bg-gs-surface-2 p-3 flex items-center justify-between gap-4"
                           >
                             <div className="flex flex-col">
-                              <span className=" font-bold text-xs text-gs-text">
+                              <span className="font-headline text-[15px] font-semibold text-gs-text">
                                 {(action.payload as any)?.displayName || (action.payload as any)?.name || action.id}
                               </span>
                               <span className="text-xs text-gs-text-2">
@@ -1307,7 +1294,7 @@ export const WebConsoleV2: React.FC = () => {
                                       await loadQueuedActions();
                                     }
                                   }}
-                                  className="py-1 px-2.5 bg-gs-surface-3 border border-gs-border font-bold text-xs hover:bg-gs-text hover:text-gs-bg transition-all cursor-pointer"
+                                  className="rounded-gs-button border-2 border-gs-outline bg-gs-surface px-3 py-1 text-sm font-semibold text-gs-text hover:bg-gs-surface-2"
                                 >
                                   Check it
                                 </button>
@@ -1327,7 +1314,7 @@ export const WebConsoleV2: React.FC = () => {
                     onUploadClick={() => fileInputRef.current?.click()}
                   />
                 ) : (
-                  <div className="px-8 py-6 flex flex-col gap-8">
+                  <div className="flex flex-col gap-7 px-7 pt-7 pb-24">
                     {/* Quick Access Pins */}
                     <QuickAccessCardsV2
                       recentFiles={filteredFiles}

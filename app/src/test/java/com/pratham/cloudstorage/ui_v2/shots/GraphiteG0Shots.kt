@@ -27,6 +27,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w412dp-h1500dp-xxhdpi")
 class GraphiteG0Shots {
+    @get:org.junit.Rule val still = StillAnimations()
+
 
     private fun shot(name: String, content: @Composable () -> Unit) {
         for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {

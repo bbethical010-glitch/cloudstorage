@@ -34,10 +34,10 @@ export const PhoneDisconnectedV2: React.FC<PhoneDisconnectedV2Props> = ({ onRetr
 
   return (
     <div className="w-full flex-1 flex flex-col items-center justify-center p-4 sm:p-8 bg-gs-bg">
-      <div className="w-full max-w-xl rounded-gs-card border border-gs-border bg-gs-surface p-6 sm:p-8 flex flex-col gap-5">
+      <div className="w-full max-w-xl rounded-gs-dialog gs-lift-lg border-2 border-gs-outline bg-gs-surface p-6 sm:p-8 flex flex-col gap-5">
         <div className="flex flex-col items-center gap-2 text-center">
           <WeatherElement state="waiting" size={120} />
-          <h1 className="text-xl font-semibold text-gs-text">Can’t reach your phone</h1>
+          <h1 className="text-[28px] leading-[34px] font-bold text-gs-text">Can’t reach your phone</h1>
           <p className="text-sm text-gs-text-2 leading-relaxed">Your files are safe on it. Check these, and Enablit will keep trying.</p>
         </div>
         <ol className="flex flex-col gap-2">

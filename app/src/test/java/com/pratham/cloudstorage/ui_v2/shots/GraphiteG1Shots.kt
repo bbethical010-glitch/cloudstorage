@@ -32,6 +32,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w412dp-h2200dp-xxhdpi")
 class GraphiteG1Shots {
+    @get:org.junit.Rule val still = StillAnimations()
+
 
     private fun shot(name: String, content: @Composable () -> Unit) {
         for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
@@ -88,7 +90,7 @@ class GraphiteG1Shots {
     @Test fun filesAndCards() = shot("files_cards") {
         GSectionHeader("Projects", trailing = { GIconButton(Lucide.ListFilter, "Sort", {}) })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GFolderCard("Projects", "48 items · 2.1 GB", Modifier.weight(1f), selected = true) {}
+            GFolderCard("Projects", "48 items · 2.1 GB", Modifier.weight(1f), tint = GraphiteTheme.colors.tintBlue) {}
             GFolderCard("Camera", "1,204 items", Modifier.weight(1f)) {}
         }
         GCard(contentPadding = 0.dp) {

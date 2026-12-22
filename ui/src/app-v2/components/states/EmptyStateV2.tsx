@@ -24,10 +24,10 @@ export const EmptyStateV2: React.FC<EmptyStateV2Props> = ({
   const { canUpload, canCreateFolder } = usePermissions();
   return (
     <div data-request-status="empty" className="w-full py-16 px-6 flex flex-col items-center justify-center text-center">
-      <span className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-gs-surface-2 text-gs-text-2">
+      <span className="mb-5 flex h-16 w-16 items-center justify-center rounded-gs-card border-2 border-gs-outline bg-gs-tint-mustard text-gs-text">
         <AppIcon name={icon} size={28} />
       </span>
-      <h3 className="mb-1.5 text-xl font-semibold text-gs-text">{title}</h3>
+      <h3 className="mb-1.5 text-2xl font-bold text-gs-text">{title}</h3>
       <p className="mb-6 max-w-md text-sm leading-relaxed text-gs-text-2">{description}</p>
       <div className="flex flex-wrap items-center justify-center gap-2">
         {showActions && canUpload && onUploadClick && (

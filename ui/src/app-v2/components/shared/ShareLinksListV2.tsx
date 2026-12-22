@@ -48,11 +48,11 @@ const ShareRow: React.FC<{ share: ShareRecord; onRevoke?: (token: string) => Pro
   };
   const label = share.path || 'Your main folder';
   return (
-    <div className="flex flex-col gap-2 rounded-gs-card border border-gs-border bg-gs-surface p-3">
+    <div className="flex flex-col gap-2 rounded-gs-card border-2 border-gs-outline bg-gs-surface p-4">
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0">
-          <div className="truncate text-sm font-medium text-gs-text">{label}</div>
-          <div className="text-xs text-gs-text-2">
+          <div className="truncate font-headline text-base font-semibold text-gs-text">{label}</div>
+          <div className="text-[13px] text-gs-text-2">
             {share.isDirectory ? 'Folder' : 'File'} · {share.permission === 'READ_WRITE' ? 'Look and add' : 'Look only'}
             {share.passwordProtected ? ' · Needs a password' : ''} · works until {new Date(share.expiresAt).toLocaleString()}
           </div>

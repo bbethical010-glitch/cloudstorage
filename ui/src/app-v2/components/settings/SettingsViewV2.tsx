@@ -45,14 +45,14 @@ export const SettingsViewV2: React.FC<SettingsViewV2Props> = ({
     : 'Unknown';
   const canChangePublicAccess = canTogglePublic && Boolean(onTogglePublic);
 
-  const rowLabel = 'text-sm font-medium text-gs-text';
+  const rowLabel = 'font-headline text-base font-semibold text-gs-text';
   const rowHint = 'text-xs text-gs-text-2';
   const failed = (status?: string) => Boolean(status && ['error', 'offline', 'expired', 'disconnected'].includes(status));
 
   return (
-    <div className="p-6 md:p-8 flex flex-col gap-6 max-w-3xl mx-auto w-full">
+    <div className="p-7 flex flex-col gap-6 max-w-3xl w-full">
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold text-gs-text">Settings</h1>
+        <h1 className="text-[40px] leading-[44px] font-bold text-gs-text">Settings</h1>
         <p className="text-sm text-gs-text-2">What this browser can do with your cloud.</p>
       </div>
 
@@ -105,7 +105,7 @@ export const SettingsViewV2: React.FC<SettingsViewV2Props> = ({
         <section className="flex flex-col gap-3" aria-labelledby="active-shares-title">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 id="active-shares-title" className="text-base font-semibold text-gs-text">Share links</h2>
+              <h2 id="active-shares-title" className="text-xl font-semibold text-gs-text">Share links</h2>
               <p className={rowHint}>Stop a link before it runs out on its own.</p>
             </div>
             {onRefreshShares && <Button size="sm" variant="tertiary" icon="refresh-cw" onClick={onRefreshShares}>Refresh</Button>}

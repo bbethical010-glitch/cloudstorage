@@ -39,7 +39,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = () => {
     <EntryFrame wide>
       <div className="flex flex-col items-center gap-2 text-center">
         <WeatherElement state="on" size={104} decorative />
-        <h2 className="text-xl font-semibold text-gs-text">Open your cloud</h2>
+        <h2 className="text-[28px] leading-[34px] font-bold text-gs-text">Open your cloud</h2>
         <p className="text-sm text-gs-text-2 leading-relaxed">
           Paste the link from the Enablit app on your phone. Then sign in with your name and password.
         </p>

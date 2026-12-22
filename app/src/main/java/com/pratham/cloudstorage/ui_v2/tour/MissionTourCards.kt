@@ -1,14 +1,13 @@
 package com.pratham.cloudstorage.ui_v2.tour
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,7 +19,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -36,6 +34,7 @@ import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
 import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
+import com.pratham.cloudstorage.ui_v2.components.graphite.GCheckSquare
 import com.pratham.cloudstorage.ui_v2.components.graphite.GCoachMark
 import com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton
 import com.pratham.cloudstorage.ui_v2.components.graphite.GMenu
@@ -156,34 +155,28 @@ private fun Checklist(state: TourState, actions: TourHomeActions, onHide: () -> 
     val c = GraphiteTheme.colors
     var menu by remember { mutableStateOf(false) }
     var coachFor by rememberSaveable { mutableStateOf<Mission?>(null) }
-    GCard {
+    Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Getting started", style = EnablitTypographyV2.titleSmall, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
-            Text("${state.doneCount} of ${MissionTour.total}", style = EnablitTypographyV2.labelMedium, color = c.text2)
+            Text("Getting started", style = EnablitTypographyV2.titleMedium, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
+            Text("${state.doneCount} of ${MissionTour.total}", style = EnablitTypographyV2.labelLarge, color = c.text)
             Box {
                 GIconButton(Lucide.EllipsisVertical, "Tour options", { menu = true })
                 GMenu(menu, { menu = false }, listOf(GMenuItem("Hide for now", Lucide.EyeOff, onClick = onHide)))
             }
         }
-        Mission.entries.forEachIndexed { index, mission ->
+        Mission.entries.forEach { mission ->
             val done = mission in state.done
             val isNext = mission == state.next
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics { stateDescription = if (done) "Done" else if (isNext) "Next" else "Not yet" },
+                Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { stateDescription = if (done) "Done" else if (isNext) "Next" else "Not yet" },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                    if (done) Icon(Lucide.CircleCheck, contentDescription = null, tint = c.success)
-                    else Box(
-                        Modifier.size(22.dp).clip(CircleShape).background(if (isNext) c.primarySubtle else c.surface2),
-                        contentAlignment = Alignment.Center
-                    ) { Text("${index + 1}", style = EnablitTypographyV2.labelSmall, color = if (isNext) c.primaryText else c.text2) }
-                }
+                GCheckSquare(done, fill = c.success, mark = c.surface)
                 Text(
                     mission.title,
-                    style = EnablitTypographyV2.bodyMedium,
-                    color = if (done) c.text2 else c.text,
+                    style = EnablitTypographyV2.bodyLarge,
+                    color = c.text,
                     modifier = Modifier.weight(1f)
                 )
                 if (isNext) {

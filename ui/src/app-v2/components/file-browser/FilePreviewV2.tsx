@@ -103,7 +103,7 @@ export const FilePreviewV2: React.FC<FilePreviewV2Props> = ({ file, request, nod
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gs-surface-2 text-gs-text-2">
         <AppIcon name={file.isDirectory ? 'folder' : 'file-text'} size={56} />
-        <span className="text-xs font-semibold">{file.isDirectory ? 'Folder on your phone' : 'No preview for this kind of file'}</span>
+        <span className="font-headline text-sm font-semibold">{file.isDirectory ? 'Folder on your phone' : 'No preview for this kind of file'}</span>
       </div>
     );
   }
@@ -118,15 +118,15 @@ export const FilePreviewV2: React.FC<FilePreviewV2Props> = ({ file, request, nod
   if (expanded) {
     // Rendered at the page's top level: the details panel's blur would otherwise keep it inside the panel.
     return createPortal(
-      <div role="dialog" aria-modal="true" aria-label={`Preview of ${file.name}`} className="gs-fade-in fixed inset-0 z-[70] flex flex-col bg-gs-text/90 p-4 md:p-8">
-        <div className="mb-3 flex items-center justify-between gap-3 text-gs-bg">
-          <span className="min-w-0 truncate text-sm font-semibold">{file.name}</span>
+      <div role="dialog" aria-modal="true" aria-label={`Preview of ${file.name}`} className="gs-fade-in fixed inset-0 z-[70] flex flex-col bg-gs-bg p-4 md:p-8">
+        <div className="mb-3 flex items-center justify-between gap-3 text-gs-text">
+          <span className="min-w-0 truncate font-headline text-lg font-semibold">{file.name}</span>
           <button type="button" onClick={() => setExpanded(false)} aria-label="Close full-window preview"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-gs-button bg-gs-surface text-gs-text hover:bg-gs-surface-2">
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-gs-button border-2 border-gs-outline bg-gs-surface text-gs-text hover:bg-gs-surface-2">
             <AppIcon name="x" size={18} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-hidden rounded-gs-card bg-gs-surface-2">{body}</div>
+        <div className="min-h-0 flex-1 overflow-hidden rounded-gs-card border-2 border-gs-outline bg-gs-surface-2">{body}</div>
       </div>,
       document.body,
     );
@@ -134,12 +134,12 @@ export const FilePreviewV2: React.FC<FilePreviewV2Props> = ({ file, request, nod
 
   return (
     <div className="relative">
-      <div className={`relative w-full overflow-hidden border border-gs-border bg-gs-surface-2 ${tall ? 'h-[22rem]' : 'aspect-video'}`} data-testid="file-preview">
+      <div className={`relative w-full overflow-hidden rounded-gs-card border-2 border-gs-outline bg-gs-surface-2 ${tall ? 'h-[22rem]' : 'aspect-video'}`} data-testid="file-preview">
         {body}
       </div>
       {canExpand && (
         <button type="button" onClick={() => setExpanded(true)} aria-label="Open preview full window" title="Open full window"
-          className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-gs-button border border-gs-border bg-gs-surface text-gs-text hover:bg-gs-surface-2">
+          className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-gs-button border-2 border-gs-outline bg-gs-surface text-gs-text hover:bg-gs-surface-2">
           <AppIcon name="maximize-2" size={16} />
         </button>
       )}
@@ -170,7 +170,7 @@ const PreviewBody: React.FC<{
       <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center text-gs-text-2">
         <AppIcon name={type.kind === 'video' ? 'film' : 'audio-lines'} size={40} />
         <span className="max-w-sm text-xs">{state.reason}</span>
-        <button type="button" onClick={onLoadAnyway} className="rounded-gs-button border border-gs-control-border bg-gs-surface px-3 py-1.5 text-xs font-semibold text-gs-text hover:bg-gs-surface-2">
+        <button type="button" onClick={onLoadAnyway} className="rounded-gs-button border-2 border-gs-outline bg-gs-surface px-3 py-1.5 text-sm font-semibold text-gs-text hover:bg-gs-surface-2">
           Load preview
         </button>
       </div>

@@ -1,5 +1,22 @@
 # Enablit redesign plan
 
+## Current, 2026-12-22: soft neo-brutalist layer on the Graphite colours
+
+Owner decision on 2026-12-22, from an approved mockup ("Build it"). It changes the 2026-12-14 kit below only here:
+
+- **Kept:** the Graphite colours, both themes, the Weather element, the plain-words rules.
+- **Font:** Space Grotesk is back for headings, buttons, menus and large numbers. Inter for reading text, sizes and dates.
+  IBM Plex Mono only for support details and log text.
+- **Outlines:** 2 px in `outline` (ink in light, grey in dark) on cards, fields, buttons and dialogs. 1 px between rows.
+- **Hard shadows, no blur** (`hard-shadow`): 3 px under filled buttons, which sink into it when pressed; 4 px under the file
+  moving now, toasts and the coach mark; 5 px under dialogs and the phone's cloud card. Everything else is flat.
+- **Mustard marks the choice** (menu item, tab, segment). Red stays for the main action and uploads.
+- **Tints** (`tint-red/mustard/blue/green/violet`): folders, file-type tiles, tags.
+- Radii: buttons, fields and cards 6, dialogs 8.
+- Source of truth: `design/tokens/graphite-signal.json`. Web classes `gs-press`, `gs-lift-*` in `v2-theme.css`; phone kit
+  `components/graphite/` (`GraphiteStyle.kt` holds the shadow, tile, folder shape and list outline).
+- Review images: `./gradlew :app:testDebugUnitTest -PgraphiteShots`, output in `app/build/outputs/roborazzi/`.
+
 ## Final 2026-12-14: Graphite Signal kit + Weather element
 
 The owner made the final design decision on 2026-12-14. It supersedes the 2026-12-13 "keep today's brand"

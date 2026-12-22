@@ -38,5 +38,21 @@ val GraphiteContrastPairs = listOf(
     GraphiteContrastPair("Download bar on track", 3.0, { it.info }, { it.surface3 }),
     GraphiteContrastPair("Success bar on track", 3.0, { it.success }, { it.surface3 }),
     GraphiteContrastPair("Folder outline on surface", 3.0, { it.folderInk }, { it.surface }),
-    GraphiteContrastPair("Primary fill on surface", 3.0, { it.primary }, { it.surface })
+    GraphiteContrastPair("Primary fill on surface", 3.0, { it.primary }, { it.surface }),
+    GraphiteContrastPair("Control outline on background", 3.0, { it.outline }, { it.bg }),
+    GraphiteContrastPair("Control outline on surface", 3.0, { it.outline }, { it.surface }),
+    GraphiteContrastPair("Control outline on raised surface", 3.0, { it.outline }, { it.surfaceRaised }),
+    GraphiteContrastPair("Text on red tint", 4.5, { it.text }, { it.tintRed }),
+    GraphiteContrastPair("Text on mustard tint", 4.5, { it.text }, { it.tintMustard }),
+    GraphiteContrastPair("Text on blue tint", 4.5, { it.text }, { it.tintBlue }),
+    GraphiteContrastPair("Text on green tint", 4.5, { it.text }, { it.tintGreen }),
+    GraphiteContrastPair("Text on violet tint", 4.5, { it.text }, { it.tintViolet }),
+    GraphiteContrastPair("Selected item text on mustard", 4.5, { it.onSecondary }, { it.secondary }),
+    GraphiteContrastPair("Progress fill on surface", 3.0, { it.info }, { it.surface }),
+    GraphiteContrastPair("Secondary text on red tint", 4.5, { it.text2 }, { it.tintRed }),
+    GraphiteContrastPair("Secondary text on mustard tint", 4.5, { it.text2 }, { it.tintMustard }),
+    GraphiteContrastPair("Secondary text on blue tint", 4.5, { it.text2 }, { it.tintBlue }),
+    GraphiteContrastPair("Secondary text on green tint", 4.5, { it.text2 }, { it.tintGreen }),
+    GraphiteContrastPair("Secondary text on violet tint", 4.5, { it.text2 }, { it.tintViolet }),
+    GraphiteContrastPair("Nav badge on mustard", 3.0, { it.onSecondary }, { it.secondary })
 )

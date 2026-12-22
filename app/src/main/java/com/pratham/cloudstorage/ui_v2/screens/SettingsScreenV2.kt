@@ -86,7 +86,7 @@ fun SettingsScreenV2(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("More", style = EnablitTypographyV2.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
+        Text("More", style = EnablitTypographyV2.headlineLarge, color = c.text, modifier = Modifier.semantics { heading() })
 
         Section("People and phones") {
             NavRow(Lucide.Users, "People", "Who can sign in, and what they can do", onManageUsers)

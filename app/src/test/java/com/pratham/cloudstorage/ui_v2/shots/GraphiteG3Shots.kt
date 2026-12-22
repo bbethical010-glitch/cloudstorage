@@ -20,7 +20,6 @@ import com.pratham.cloudstorage.ui_v2.screens.StorageDisconnectedScreenV2
 import com.pratham.cloudstorage.ui_v2.theme.EnablitThemeV2
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -44,6 +43,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w412dp-h2400dp-xxhdpi")
 class GraphiteG3Shots {
+    @get:org.junit.Rule val still = StillAnimations()
+
     private fun shot(name: String, content: @Composable () -> Unit) {
         for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
             captureRoboImage("build/outputs/roborazzi/g3/${name}_${mode.name.lowercase()}.png") {

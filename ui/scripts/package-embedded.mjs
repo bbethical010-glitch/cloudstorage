@@ -11,7 +11,7 @@ for (const relative of destinations) {
   const names = await readdir(destination);
   if (names.some(name => !['assets', 'index.html', 'favicon.svg'].includes(name))) throw new Error(`Unfamiliar packaged file in ${relative}; inspect before regeneration.`);
   const assets = await readdir(path.join(destination, 'assets'));
-  if (assets.some(name => !/^index-[\w-]+\.(?:js|js\.map|css)$/.test(name) && !/^(?:inter|ibm-plex-mono)-latin-[4-7]00-normal-[\w-]+\.woff2$/.test(name))) throw new Error(`Unfamiliar packaged asset in ${relative}; inspect before regeneration.`);
+  if (assets.some(name => !/^index-[\w-]+\.(?:js|js\.map|css)$/.test(name) && !/^(?:inter|ibm-plex-mono|space-grotesk)-latin-[4-7]00-normal-[\w-]+\.woff2$/.test(name))) throw new Error(`Unfamiliar packaged asset in ${relative}; inspect before regeneration.`);
 }
 for (const relative of destinations) {
   const destination = path.join(root, relative);

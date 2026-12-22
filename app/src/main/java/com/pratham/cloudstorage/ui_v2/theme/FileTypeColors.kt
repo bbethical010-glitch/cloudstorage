@@ -47,6 +47,16 @@ fun GraphiteColors.fileTypeColor(type: FileTypeClass): Color = when (type) {
     FileTypeClass.OTHER -> text2
 }
 
+/** The pastel behind a file-type icon (same map as the web console's fileType.ts). */
+fun GraphiteColors.fileTypeTintBg(type: FileTypeClass): Color = when (type) {
+    FileTypeClass.FOLDER, FileTypeClass.ARCHIVE, FileTypeClass.DOCUMENT -> tintMustard
+    FileTypeClass.PDF -> tintRed
+    FileTypeClass.IMAGE, FileTypeClass.CODE -> tintBlue
+    FileTypeClass.VIDEO -> tintViolet
+    FileTypeClass.AUDIO -> tintGreen
+    FileTypeClass.OTHER -> surface2
+}
+
 @Composable
 @ReadOnlyComposable
 fun fileTypeTint(isDirectory: Boolean, mimeType: String?, name: String): Color =
