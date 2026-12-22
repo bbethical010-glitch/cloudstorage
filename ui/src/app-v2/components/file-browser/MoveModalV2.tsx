@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { AppIcon } from '../../components/ui/AppIcon';
+import { Button } from '../../components/ui/controls';
+import { fieldClass, ModalError, ModalFrame } from '../../components/ui/overlays';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
 import { formatSize } from '../../lib/formatSize';
 
@@ -70,174 +72,80 @@ const MoveSession: React.FC<MoveModalV2Props> = ({
   };
 
   return (
-    <div className="gs-fade-in fixed inset-0 z-50 flex items-center justify-center p-4 bg-gs-text/40 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-busy={isSubmitting} className="gs-pop-in relative w-full max-w-xl bg-gs-surface border border-gs-border flex flex-col overflow-hidden">
-        {/* Modal Header */}
-        <div className="bg-gs-primary-subtle px-4 py-2.5 border-b border-gs-border flex items-center justify-between">
-          <div className="flex items-center gap-2 text-gs-text font-bold text-xs ">
-            <AppIcon name="folder-input" size={18} />
-            <span id={`${id}-title`}>Move {items.length} {items.length === 1 ? 'item' : 'items'}</span>
+    <ModalFrame title={`Move ${items.length} ${items.length === 1 ? 'item' : 'items'}`} titleId={`${id}-title`} icon="folder-input" closeLabel="Close move dialog" onClose={onClose} busy={isSubmitting}>
+      <div className="flex flex-col gap-4 px-6 pt-4 pb-6">
+        {error && <ModalError>{error}</ModalError>}
+        <div className="rounded-gs-input bg-gs-surface-2 p-3 text-sm text-gs-text">
+          <div className="flex items-center justify-between gap-3">
+            <span className="truncate font-headline font-semibold">{items.map((i) => i.name).join(', ')}</span>
+            <span className="shrink-0 text-xs tabular-nums text-gs-text-2">~{formattedTotal}</span>
           </div>
-          <button
-            onClick={onClose}
-            disabled={isSubmitting}
-            aria-label="Close move dialog"
-            className="w-6 h-6 bg-gs-surface border border-gs-border text-gs-text flex items-center justify-center font-bold text-xs hover:bg-gs-text hover:text-gs-bg transition-colors"
-          >
-            ✕
-          </button>
+          <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-gs-text-2">
+            Now in <AppIcon name="folder-open" size={14} className="shrink-0" /><span className="truncate">{currentPath || '/'}</span>
+          </div>
         </div>
 
-        {/* Modal Content */}
-        <div className="p-5 flex flex-col gap-4">
-          {error && <div role="alert" className="p-3 border border-gs-error bg-gs-error-bg text-gs-error text-xs font-bold">{error}</div>}
-          {/* Selected Summary */}
-          <div className="bg-gs-surface-2 border border-gs-border p-2.5 flex items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="px-1.5 py-0.5 bg-gs-text text-gs-bg font-bold text-xs shrink-0">
-                Selected
-              </span>
-              <span className=" font-bold truncate text-gs-text">
-                {items.map((i) => i.name).join(', ')}
-              </span>
-            </div>
-            <span className="text-xs font-semibold text-gs-text-2 shrink-0">
-              ~{formattedTotal}
-            </span>
+        <div className="flex flex-col gap-2">
+          <span className="font-headline text-sm font-semibold text-gs-text">Move to which folder?</span>
+          <div className="relative flex items-center">
+            <label htmlFor={`${id}-search`} className="sr-only">Search folders</label>
+            <AppIcon name="search" size={18} className="absolute left-3 text-gs-text" />
+            <input id={`${id}-search`} disabled={isSubmitting} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search folders" className={`${fieldClass} pl-10`} type="text" />
           </div>
 
-          {/* Current Location */}
-          <div className="flex flex-col gap-1 text-xs">
-            <span className=" font-bold text-xs text-gs-text-2 ">
-              Now in
-            </span>
-            <div className="flex items-center gap-1.5 font-semibold text-gs-text bg-gs-surface-3 px-2.5 py-1.5 border border-gs-border truncate">
-              <AppIcon name="folder-open" size={16} className="text-gs-text" />
-              <span>{currentPath || '/'}</span>
-            </div>
-          </div>
-
-          {/* Choose Destination Folder */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className=" font-bold text-xs text-gs-text-2 ">
-                Move to which folder?
-              </span>
-            </div>
-
-            <div className="relative flex items-center">
-              <label htmlFor={`${id}-search`} className="sr-only">Search folders</label>
-              <AppIcon name="search" size={18} className="absolute left-2.5 text-gs-text-2" />
-              <input
-                id={`${id}-search`}
-                disabled={isSubmitting}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search folders"
-                className="w-full bg-gs-surface border border-gs-border py-1.5 pl-8 pr-3 font-body text-xs text-gs-text placeholder:text-gs-text-2 focus:outline-none"
-                type="text"
-              />
-            </div>
-
-            <div className="border border-gs-border bg-gs-surface flex flex-col max-h-56 overflow-y-auto">
-              {filtered.length === 0 && <p className="p-3 text-xs text-gs-text-2">
-                {availableFolders.length === 0
-                  ? 'No folders to move to yet. Open a folder first so Enablit can list them.'
-                  : 'No folders match.'}
-              </p>}
-              {filtered.map((folder) => {
-                const isCurrent = isCurrentFolder(folder.path);
-                const isSelected = folder.path === selectedTarget;
-
-                if (isCurrent) {
-                  return (
-                    <div
-                      key={folder.path}
-                      className="flex items-center justify-between px-3 py-2 border-b border-gs-border bg-gs-surface-2 cursor-not-allowed"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <AppIcon name="folder" size={18} className="text-gs-text-2" />
-                        <span className=" font-bold text-xs text-gs-text-2">
-                          {folder.name}
-                        </span>
-                      </div>
-                      <span className="px-1.5 py-0.2 bg-gs-surface-2 border border-gs-control-border text-xs font-bold text-gs-text-2">
-                        Here now
-                      </span>
-                    </div>
-                  );
-                }
-
+          <div className="flex max-h-56 flex-col overflow-y-auto rounded-gs-card border-2 border-gs-outline bg-gs-surface">
+            {filtered.length === 0 && <p className="p-3 text-sm text-gs-text-2">
+              {availableFolders.length === 0
+                ? 'No folders to move to yet. Open a folder first so Enablit can list them.'
+                : 'No folders match.'}
+            </p>}
+            {filtered.map((folder) => {
+              const isSelected = folder.path === selectedTarget;
+              if (isCurrentFolder(folder.path)) {
                 return (
-                  <button
-                    key={folder.path}
-                    type="button"
-                    disabled={isSubmitting}
-                    aria-pressed={isSelected}
-                    onClick={() => { setSelectedTarget(folder.path); setError(null); }}
-                    className={`flex items-center justify-between px-3 py-2 border-b border-gs-border cursor-pointer text-left transition-colors ${
-                      isSelected
-                        ? 'bg-gs-primary-subtle border border-gs-border '
-                        : 'hover:bg-gs-surface-2'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <AppIcon name="folder" size={18} className={`${isSelected ? 'text-gs-primary-text font-bold': 'text-gs-text'}`} />
-                      <span className=" font-bold text-xs text-gs-text">
-                        {folder.name}
-                      </span>
-                      {isSelected && (
-                        <span className="px-1.5 py-0.2 bg-gs-text text-gs-bg text-xs font-bold ">
-                          Selected
-                        </span>
-                      )}
+                  <div key={folder.path} className="flex cursor-not-allowed items-center justify-between gap-3 border-b border-gs-border bg-gs-surface-2 px-3 py-2.5 text-gs-text-2 last:border-b-0">
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <AppIcon name="folder" size={18} className="shrink-0" />
+                      <span className="truncate font-headline text-[15px] font-semibold">{folder.name}</span>
                     </span>
-                    <span className="flex items-center gap-1.5">
-                      {folder.count !== undefined && (
-                        <span className="text-xs font-semibold text-gs-text-2">
-                          {folder.count} items
-                        </span>
-                      )}
-                      {isSelected && (
-                        <AppIcon name="circle-check" size={18} className="text-gs-primary-text font-bold" />
-                      )}
-                    </span>
-                  </button>
+                    <span className="shrink-0 text-xs">Here now</span>
+                  </div>
                 );
-              })}
-            </div>
+              }
+              return (
+                <button
+                  key={folder.path}
+                  type="button"
+                  disabled={isSubmitting}
+                  aria-pressed={isSelected}
+                  onClick={() => { setSelectedTarget(folder.path); setError(null); }}
+                  className={`flex items-center justify-between gap-3 border-b border-gs-border px-3 py-2.5 text-left transition-colors last:border-b-0 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-gs-focus ${
+                    isSelected ? 'bg-gs-secondary text-gs-on-secondary' : 'text-gs-text hover:bg-gs-surface-2'}`}
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <AppIcon name="folder" size={18} className="shrink-0" />
+                    <span className="truncate text-[15px] font-semibold">{folder.name}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1.5 text-xs">
+                    {folder.count !== undefined && <span className="font-body">{folder.count} items</span>}
+                    {isSelected && <AppIcon name="check" size={18} strokeWidth={3} />}
+                  </span>
+                </button>
+              );
+            })}
           </div>
+        </div>
 
-          {/* Action Footer */}
-          <div className="pt-2 border-t border-gs-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 text-xs min-w-0">
-              <span className="text-gs-text-2 font-bold shrink-0">Move to:</span>
-              <span className="font-bold text-gs-text truncate bg-gs-primary-subtle px-2 py-0.5 border border-gs-border">
-                {validTarget ? selectedTarget : 'Choose a folder'}
-              </span>
-            </div>
-            <div className="flex items-center justify-end gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={isSubmitting}
-                className="px-3.5 py-2 bg-gs-surface text-gs-text border border-gs-border text-xs font-bold hover:bg-gs-surface-3 transition-all"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleMove}
-                disabled={!selectedTarget || !validTarget || isSubmitting}
-                className="flex items-center gap-1.5 px-4 py-2 bg-gs-primary text-gs-on-primary border border-gs-border text-xs font-bold hover:bg-gs-text hover:text-gs-bg transition-all disabled:opacity-50"
-              >
-                <AppIcon name="folder-input" size={18} />
-                <span>{isSubmitting ? 'Moving…' : 'Move here'}</span>
-              </button>
-            </div>
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="min-w-0 truncate text-sm text-gs-text-2">
+            Move to: <span className="font-semibold text-gs-text">{validTarget ? selectedTarget : 'Choose a folder'}</span>
+          </div>
+          <div className="flex shrink-0 items-center justify-end gap-3 pr-[3px]">
+            <Button onClick={onClose} disabled={isSubmitting}>Cancel</Button>
+            <Button variant="primary" icon="folder-input" onClick={handleMove} disabled={!selectedTarget || !validTarget || isSubmitting}>{isSubmitting ? 'Moving…' : 'Move here'}</Button>
           </div>
         </div>
       </div>
-    </div>
+    </ModalFrame>
   );
 };

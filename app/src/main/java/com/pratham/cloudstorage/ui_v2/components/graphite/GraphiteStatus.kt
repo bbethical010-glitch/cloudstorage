@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -46,8 +45,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.TransferStatus
+import com.pratham.cloudstorage.ui_v2.components.weather.rememberReduceMotion
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteColors
@@ -90,34 +91,45 @@ fun TransferStatus.toGStatus(isDownload: Boolean): GStatus = when (this) {
 internal data class StatusStyle(val container: Color, val content: Color, val icon: ImageVector)
 
 internal fun GraphiteColors.statusStyle(status: GStatus): StatusStyle = when (status) {
-    GStatus.Uploading -> StatusStyle(primarySubtle, primaryText, Lucide.ArrowUp)
-    GStatus.Downloading -> StatusStyle(infoBg, info, Lucide.ArrowDown)
-    GStatus.Completed -> StatusStyle(successBg, success, Lucide.Check)
+    GStatus.Uploading -> StatusStyle(tintRed, text, Lucide.ArrowUp)
+    GStatus.Downloading -> StatusStyle(tintBlue, text, Lucide.ArrowDown)
+    GStatus.Completed -> StatusStyle(tintGreen, text, Lucide.Check)
     GStatus.Failed -> StatusStyle(errorBg, error, Lucide.X)
-    GStatus.Paused -> StatusStyle(surface2, neutral, Lucide.Pause)
-    GStatus.Pending -> StatusStyle(warningBg, warning, Lucide.Clock)
-    GStatus.Shared -> StatusStyle(infoBg, info, Lucide.Link)
-    GStatus.Syncing -> StatusStyle(infoBg, info, Lucide.RefreshCw)
-    GStatus.Offline -> StatusStyle(surface2, neutral, Lucide.WifiOff)
-    GStatus.Online -> StatusStyle(successBg, success, Lucide.CircleCheck)
-    GStatus.Warning -> StatusStyle(warningBg, warning, Lucide.TriangleAlert)
-    GStatus.Neutral -> StatusStyle(surface2, neutral, Lucide.CircleX)
+    GStatus.Paused -> StatusStyle(surface2, text, Lucide.Pause)
+    GStatus.Pending -> StatusStyle(tintMustard, text, Lucide.Clock)
+    GStatus.Shared -> StatusStyle(tintBlue, text, Lucide.Link)
+    GStatus.Syncing -> StatusStyle(tintBlue, text, Lucide.RefreshCw)
+    GStatus.Offline -> StatusStyle(surface2, text, Lucide.WifiOff)
+    GStatus.Online -> StatusStyle(tintGreen, text, Lucide.CircleCheck)
+    GStatus.Warning -> StatusStyle(tintMustard, text, Lucide.TriangleAlert)
+    GStatus.Neutral -> StatusStyle(surface2, text, Lucide.CircleX)
 }
 
 @Composable
-fun GStatusBadge(status: GStatus, modifier: Modifier = Modifier, label: String = status.defaultLabel()) {
-    val s = GraphiteTheme.colors.statusStyle(status)
+fun GStatusBadge(
+    status: GStatus,
+    modifier: Modifier = Modifier,
+    label: String = status.defaultLabel(),
+    /** Solid red, for the one file moving right now. */
+    solid: Boolean = false,
+    /** Off for a plain tag that is not a status, such as someone's role. */
+    showIcon: Boolean = true,
+) {
+    val c = GraphiteTheme.colors
+    val s = c.statusStyle(status).let { if (solid) it.copy(container = c.primary, content = c.onPrimary) else it }
+    val shape = RoundedCornerShape(4.dp)
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(GraphiteRadius.Button))
+            .clip(shape)
             .background(s.container)
-            .padding(start = 6.dp, end = 8.dp, top = 2.dp, bottom = 2.dp)
+            .border(1.5.dp, c.outline, shape)
+            .padding(start = if (showIcon) 7.dp else 9.dp, end = 9.dp, top = 4.dp, bottom = 4.dp)
             .clearAndSetSemantics { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Icon(s.icon, contentDescription = null, tint = s.content, modifier = Modifier.size(14.dp))
-        Text(label, style = EnablitTypographyV2.labelSmall, color = s.content) // wraps rather than cutting words at large text
+        if (showIcon) Icon(s.icon, contentDescription = null, tint = s.content, modifier = Modifier.size(14.dp))
+        Text(label, style = EnablitTypographyV2.labelMedium, color = s.content) // wraps rather than cutting words at large text
     }
 }
 
@@ -134,7 +146,7 @@ fun GStatus.progressTone(): GProgressTone = when (this) {
 }
 
 /**
- * Thin (6 dp) progress bar. [progress] in 0..1, or null for indeterminate. Reports progress to TalkBack; the
+ * Chunky outlined progress bar ([height] 12 dp, or 18 dp for the file moving now). [progress] in 0..1, or null for indeterminate. Reports progress to TalkBack; the
  * indeterminate sweep is replaced by a still segment when [reduceMotion] is true.
  */
 @Composable
@@ -142,7 +154,8 @@ fun GProgressBar(
     progress: Float?,
     tone: GProgressTone,
     modifier: Modifier = Modifier,
-    reduceMotion: Boolean = false,
+    reduceMotion: Boolean = rememberReduceMotion(),
+    height: Dp = 12.dp,
 ) {
     val c = GraphiteTheme.colors
     val fill = when (tone) {
@@ -153,29 +166,35 @@ fun GProgressBar(
         GProgressTone.Paused -> c.neutral
         GProgressTone.Pending -> c.warning
     }
-    val shape = RoundedCornerShape(3.dp)
+    val shape = RoundedCornerShape(4.dp)
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(6.dp)
+            .height(height)
             .clip(shape)
-            .background(c.surface3)
+            .background(c.surface)
+            .border(GraphiteStroke.Emphasis, c.outline, shape)
             .semantics {
                 progressBarRangeInfo = if (progress != null) ProgressBarRangeInfo(progress.coerceIn(0f, 1f), 0f..1f)
                 else ProgressBarRangeInfo.Indeterminate
             }
     ) {
         if (progress != null) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f)).clip(shape).background(fill))
+            val p = progress.coerceIn(0f, 1f)
+            // A 2 dp edge closes the fill, except at the ends where the bar's own outline does it.
+            if (p > 0f) Row(Modifier.fillMaxHeight().fillMaxWidth(p)) {
+                Box(Modifier.weight(1f).fillMaxHeight().background(fill))
+                if (p < 1f) Box(Modifier.width(GraphiteStroke.Emphasis).fillMaxHeight().background(c.outline))
+            }
         } else {
             val segment = maxWidth * 0.3f
             if (reduceMotion) {
                 // Still segment, fully visible, instead of a sweep.
-                Box(Modifier.width(segment).fillMaxHeight().clip(shape).background(fill))
+                Box(Modifier.width(segment).fillMaxHeight().background(fill))
             } else {
                 val t = rememberInfiniteTransition(label = "gprogress")
                 val v by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "sweep")
-                Box(Modifier.offset(x = (maxWidth + segment) * v - segment).width(segment).fillMaxHeight().clip(shape).background(fill))
+                Box(Modifier.offset(x = (maxWidth + segment) * v - segment).width(segment).fillMaxHeight().background(fill))
             }
         }
     }
@@ -205,15 +224,10 @@ fun GErrorCard(
     onSecondary: (() -> Unit)? = null,
 ) {
     val c = GraphiteTheme.colors
-    val accent = when (level) {
-        GErrorLevel.Quiet -> c.info
-        GErrorLevel.Nudge -> c.warning
-        GErrorLevel.Stop -> c.error
-    }
-    val container = when (level) {
-        GErrorLevel.Quiet -> c.infoBg
-        GErrorLevel.Nudge -> c.warningBg
-        GErrorLevel.Stop -> c.errorBg
+    val tint = when (level) {
+        GErrorLevel.Quiet -> c.tintBlue
+        GErrorLevel.Nudge -> c.tintMustard
+        GErrorLevel.Stop -> c.tintRed
     }
     val icon = when (level) {
         GErrorLevel.Quiet -> Lucide.Info
@@ -227,15 +241,13 @@ fun GErrorCard(
             .fillMaxWidth()
             .clip(shape)
             .background(c.surface)
-            .border(GraphiteStroke.Hairline, c.border, shape)
+            .border(GraphiteStroke.Emphasis, c.outline, shape)
             .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(36.dp).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
-            }
+            GIconTile(icon, tint, size = 40.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = EnablitTypographyV2.titleMedium, color = c.text, modifier = Modifier.semantics { heading() })
                 Text(why, style = EnablitTypographyV2.bodyMedium, color = c.text2)
@@ -271,7 +283,7 @@ fun GErrorCard(
             if (showDetails) {
                 Text(
                     supportDetails,
-                    style = GraphiteType.technical,
+                    style = GraphiteType.code,
                     color = c.text2,
                     modifier = Modifier
                         .fillMaxWidth()

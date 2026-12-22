@@ -97,6 +97,7 @@ android {
         unitTests.all {
             if (project.hasProperty("graphiteShots")) {
                 it.systemProperty("roborazzi.test.record", "true")
+                it.maxParallelForks = 4
                 it.filter.includeTestsMatching("com.pratham.cloudstorage.ui_v2.shots.*")
             } else {
                 it.exclude("**/ui_v2/shots/**")

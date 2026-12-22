@@ -140,7 +140,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('button', { name: 'Upload', exact: true })).toHaveCSS('background-color', rgb(t.primary));
     await expect(page.getByRole('button', { name: 'Upload', exact: true })).toHaveCSS('color', rgb(t['on-primary']));
     await expect(page.getByRole('heading', { name: 'Graphite components' })).toHaveCSS('color', rgb(t.text));
-    await expect(page.getByLabel('Folder name').locator('..')).toHaveCSS('border-top-color', rgb(t['control-border']));
+    await expect(page.getByLabel('Folder name').locator('..')).toHaveCSS('border-top-color', rgb(t.outline));
   });
 }
 

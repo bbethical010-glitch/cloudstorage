@@ -10,9 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -37,11 +35,11 @@ import com.pratham.cloudstorage.ui_v2.components.QrCodeModalV2
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
 import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
-import com.pratham.cloudstorage.ui_v2.components.graphite.GDivider
 import com.pratham.cloudstorage.ui_v2.components.graphite.GEmptyState
 import com.pratham.cloudstorage.ui_v2.components.graphite.GErrorCard
 import com.pratham.cloudstorage.ui_v2.components.graphite.GErrorLevel
 import com.pratham.cloudstorage.ui_v2.components.graphite.GFileRow
+import com.pratham.cloudstorage.ui_v2.components.graphite.listCardSegment
 import com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton
 import com.pratham.cloudstorage.ui_v2.components.graphite.GProgressBar
 import com.pratham.cloudstorage.ui_v2.components.graphite.GProgressTone
@@ -50,7 +48,6 @@ import com.pratham.cloudstorage.ui_v2.components.graphite.GStatusBadge
 import com.pratham.cloudstorage.ui_v2.components.graphite.GTextField
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
-import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 import com.pratham.cloudstorage.ui_v2.theme.fileTypeClassOf
 
@@ -92,7 +89,7 @@ fun RemoteScreenV2(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) GIconButton(Lucide.ArrowLeft, "Back to More", onBack, tint = c.text)
-            Text("Another phone", style = EnablitTypographyV2.headlineSmall, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
+            Text("Another phone", style = EnablitTypographyV2.headlineLarge, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
             if (connected) GStatusBadge(GStatus.Online, label = "Connected")
         }
 
@@ -161,15 +158,15 @@ fun RemoteScreenV2(
             if (remoteSnapshot.files.isEmpty()) {
                 GEmptyState(Lucide.FolderOpen, "Their folder is empty", "Nothing to show here yet.")
             } else {
-                LazyColumn(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface)) {
-                    items(remoteSnapshot.files, key = { it.id }) { file ->
+                LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                    itemsIndexed(remoteSnapshot.files, key = { _, file -> file.id }) { index, file ->
                         GFileRow(
+                            modifier = Modifier.listCardSegment(c, first = index == 0, last = index == remoteSnapshot.files.lastIndex),
                             name = file.name,
                             type = fileTypeClassOf(file.isDirectory, file.mimeType, file.name),
                             sizeText = if (file.isDirectory) "Folder" else transferBytes(file.size),
                             modifiedText = friendlyDay(file.lastModified),
                         )
-                        GDivider()
                     }
                 }
             }

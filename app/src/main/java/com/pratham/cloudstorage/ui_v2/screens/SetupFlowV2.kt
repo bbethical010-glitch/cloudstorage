@@ -71,6 +71,7 @@ import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
 import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
+import com.pratham.cloudstorage.ui_v2.components.graphite.GIconTile
 import com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton
 import com.pratham.cloudstorage.ui_v2.components.graphite.GTextField
 import com.pratham.cloudstorage.ui_v2.components.weather.WeatherElement
@@ -263,9 +264,7 @@ private fun ColumnScope.HowItWorks(onNext: () -> Unit) {
 private fun ExplainRow(icon: ImageVector, title: String, line: String) {
     val c = GraphiteTheme.colors
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(GraphiteRadius.Button)).background(c.surface2), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = c.text)
-        }
+        GIconTile(icon, c.tintMustard)
         Column(Modifier.weight(1f)) {
             Text(title, style = EnablitTypographyV2.titleSmall, color = c.text)
             Text(line, style = EnablitTypographyV2.bodyMedium, color = c.text2)

@@ -1298,3 +1298,9 @@ Built and tested locally (app unit tests incl. `EnablitLoaderMotionTest`, `Scree
 - **DEFERRED_TESTS (phone):** open the 3 320-item camera roll in the console and time the first files on screen and
   the whole listing; watch the Transfers speed during a large upload through the relay. APK `0007c0df…` is built, not
   installed (the phone left USB).
+
+### 2026-12-22 (night) — New look (soft neo-brutalist) (built, phone not connected)
+
+- **DEFERRED_TESTS (phone):** Home, Files, Activity, Sharing, More, setup and a dialog in light and dark; the cloud card and
+  the red buttons sink when pressed, and stay still with "Remove animations"; a folder's three-dot menu opens at its card;
+  scrolling a folder with 3 000 items stays smooth; TalkBack reads "44% done" on a moving file.

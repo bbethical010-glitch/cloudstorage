@@ -1,11 +1,13 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,21 +36,23 @@ import com.pratham.cloudstorage.TransferSnapshot
 import com.pratham.cloudstorage.TransferStatus
 import com.pratham.cloudstorage.transferBytes
 import com.pratham.cloudstorage.transferProgressCaption
-import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
-import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
-import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
+import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
 import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
 import com.pratham.cloudstorage.ui_v2.components.graphite.GDivider
 import com.pratham.cloudstorage.ui_v2.components.graphite.GEmptyState
 import com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GLift
 import com.pratham.cloudstorage.ui_v2.components.graphite.GProgressBar
+import com.pratham.cloudstorage.ui_v2.components.graphite.GStatus
 import com.pratham.cloudstorage.ui_v2.components.graphite.GStatusBadge
+import com.pratham.cloudstorage.ui_v2.components.graphite.GTextLink
 import com.pratham.cloudstorage.ui_v2.components.graphite.progressTone
 import com.pratham.cloudstorage.ui_v2.components.graphite.toGStatus
 import com.pratham.cloudstorage.ui_v2.components.weather.rememberReduceMotion
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteStroke
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteType
 import kotlinx.coroutines.delay
@@ -101,7 +107,7 @@ fun TransfersScreenV2(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Activity", style = EnablitTypographyV2.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
+                Text("Activity", style = EnablitTypographyV2.headlineLarge, color = c.text, modifier = Modifier.semantics { heading() })
                 Text(
                     when (snapshot.active.size) {
                         0 -> "Nothing moving right now"
@@ -112,7 +118,6 @@ fun TransfersScreenV2(
                     color = c.text2
                 )
             }
-            if (snapshot.history.isNotEmpty()) GButton("Clear list", { confirmClear = true }, style = GButtonStyle.Tertiary, size = GButtonSize.Small)
         }
 
         // An if/else, not an early `return@Column`: this Compose compiler mis-tracks an early return from an inline
@@ -125,7 +130,7 @@ fun TransfersScreenV2(
             )
         } else LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (snapshot.active.isNotEmpty()) {
-                item { Text("Moving now", style = EnablitTypographyV2.titleSmall, color = c.text, modifier = Modifier.semantics { heading() }) }
+                item { Text("Moving now", style = EnablitTypographyV2.titleMedium, color = c.text, modifier = Modifier.semantics { heading() }) }
                 items(snapshot.active, key = { it.id }) { item ->
                     ActiveRow(item, now, reduceMotion, onStop = { cancelTargetId = item.id })
                 }
@@ -133,11 +138,16 @@ fun TransfersScreenV2(
             if (snapshot.history.isNotEmpty()) {
                 // Completed, failed, stopped and unconfirmed items alike (S12: no blanket "completed").
                 item {
-                    Text("Finished", style = EnablitTypographyV2.titleSmall, color = c.text,
-                        modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Finished", style = EnablitTypographyV2.titleMedium, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
+                        GTextLink("Clear list", { confirmClear = true })
+                    }
                 }
                 item {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface)) {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface)
+                            .border(GraphiteStroke.Emphasis, c.outline, RoundedCornerShape(GraphiteRadius.Card))
+                    ) {
                         snapshot.history.forEachIndexed { i, item ->
                             if (i > 0) GDivider()
                             FinishedRow(item)
@@ -184,14 +194,10 @@ private fun ActiveRow(item: TransferItem, now: Long, reduceMotion: Boolean, onSt
     val status = item.status.toGStatus(item.isDownload)
     val progress = if (item.totalBytes > 0L) (item.bytesTransferred.toFloat() / item.totalBytes).coerceIn(0f, 1f) else null
     val speed = item.recentSpeed(now)
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    GCard(lift = GLift.Card) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(if (item.isDownload) Lucide.ArrowDown else Lucide.ArrowUp, contentDescription = null, tint = c.text2)
             Column(Modifier.weight(1f)) {
-                Text(item.filename, style = EnablitTypographyV2.bodyMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.filename, style = EnablitTypographyV2.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     "${transferBytes(item.bytesTransferred)} of ${if (item.totalBytes > 0) transferBytes(item.totalBytes) else "unknown size"}" +
                         if (speed > 0) " · ${transferBytes(speed)}/s" else "",
@@ -199,12 +205,19 @@ private fun ActiveRow(item: TransferItem, now: Long, reduceMotion: Boolean, onSt
                     color = c.text2
                 )
             }
-            GIconButton(Lucide.X, "Stop sending ${item.filename}", onStop)
+            GIconButton(Lucide.X, "Stop sending ${item.filename}", onStop, outlined = true)
         }
-        GProgressBar(progress, status.progressTone(), reduceMotion = reduceMotion)
+        GProgressBar(progress, status.progressTone(), Modifier.padding(top = 10.dp, bottom = 8.dp), reduceMotion = reduceMotion, height = 18.dp)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(transferProgressCaption(item.bytesTransferred, item.totalBytes), style = EnablitTypographyV2.labelMedium, color = c.text2, modifier = Modifier.weight(1f))
-            GStatusBadge(status, label = item.status.plainLabel(item.isDownload))
+            val caption = transferProgressCaption(item.bytesTransferred, item.totalBytes)
+            // "42% done" is drawn as a big "42%"; TalkBack still hears the whole phrase.
+            Text(
+                caption.removeSuffix(" done"),
+                style = if (item.totalBytes > 0) GraphiteType.figure else EnablitTypographyV2.labelMedium,
+                color = c.text,
+                modifier = Modifier.weight(1f).semantics { contentDescription = caption }
+            )
+            GStatusBadge(status, label = item.status.plainLabel(item.isDownload), solid = status == GStatus.Uploading)
         }
     }
 }
@@ -212,17 +225,20 @@ private fun ActiveRow(item: TransferItem, now: Long, reduceMotion: Boolean, onSt
 @Composable
 private fun FinishedRow(item: TransferItem) {
     val c = GraphiteTheme.colors
+    val label = item.status.plainLabel(item.isDownload)
+    // Short words sit at the end of the row. A sentence, or large text, goes under the file details at full width.
+    val badgeAtEnd = label.length <= 14 && LocalDensity.current.fontScale <= 1.15f
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(if (item.isDownload) Lucide.ArrowDown else Lucide.ArrowUp, contentDescription = if (item.isDownload) "Download" else "Upload", tint = c.text2)
-        // The status sits under the file details so it keeps the full width at large text sizes.
+        Icon(if (item.isDownload) Lucide.ArrowDown else Lucide.ArrowUp, contentDescription = if (item.isDownload) "Download" else "Upload", tint = c.text)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(item.filename, style = EnablitTypographyV2.bodyMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.filename, style = EnablitTypographyV2.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(transferBytes(item.totalBytes), style = GraphiteType.technical, color = c.text2)
-            GStatusBadge(item.status.toGStatus(item.isDownload), label = item.status.plainLabel(item.isDownload))
+            if (!badgeAtEnd) GStatusBadge(item.status.toGStatus(item.isDownload), label = label)
         }
+        if (badgeAtEnd) GStatusBadge(item.status.toGStatus(item.isDownload), label = label)
     }
 }

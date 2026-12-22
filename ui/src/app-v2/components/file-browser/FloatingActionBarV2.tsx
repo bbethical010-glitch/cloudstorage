@@ -1,5 +1,6 @@
 import React from 'react';
 import { AppIcon } from '../../components/ui/AppIcon';
+import { Button } from '../../components/ui/controls';
 import { usePermissions } from '../../../../src/app/hooks/usePermissions';
 
 interface FloatingActionBarV2Props {
@@ -11,83 +12,27 @@ interface FloatingActionBarV2Props {
   onClearSelection: () => void;
 }
 
-export const FloatingActionBarV2: React.FC<FloatingActionBarV2Props> = ({
-  selectedCount,
-  onDownload,
-  onShare,
-  onMove,
-  onDelete,
-  onClearSelection,
-}) => {
+export const FloatingActionBarV2: React.FC<FloatingActionBarV2Props> = ({ selectedCount, onDownload, onShare, onMove, onDelete, onClearSelection }) => {
   const { canCreateShareLink, canRename, canDelete } = usePermissions();
 
   if (selectedCount === 0) return null;
 
   return (
-    <div className="gs-nav-ease fixed bottom-6 left-0 md:left-[var(--gs-nav-w,18rem)] right-0 flex justify-center z-50 pointer-events-none px-6">
-      <div className="pointer-events-auto bg-gs-text text-gs-bg border border-gs-border flex flex-wrap items-center gap-1 p-2 max-w-4xl">
-        {/* Count Badge */}
-        <div className="flex items-center gap-2 pl-2 pr-3 py-1 bg-gs-primary-subtle text-gs-primary-text border border-gs-border font-bold text-xs mr-2">
-          <AppIcon name="square-check" size={18} />
+    <div className="gs-nav-ease pointer-events-none fixed right-0 bottom-6 left-0 z-50 flex justify-center px-6 md:left-[var(--gs-nav-w,18rem)]">
+      <div className="gs-lift pointer-events-auto flex max-w-4xl flex-wrap items-center gap-2 rounded-gs-dialog border-2 border-gs-outline bg-gs-surface p-2.5">
+        <div className="mr-1 flex h-9 items-center gap-2 rounded-gs-button border-2 border-gs-outline bg-gs-secondary px-3 font-headline text-sm font-semibold text-gs-on-secondary">
+          <AppIcon name="square-check" size={16} />
           <span>{selectedCount} {selectedCount === 1 ? 'Item' : 'Items'} Selected</span>
         </div>
-
-        {/* Action Buttons */}
-        <div className="flex items-center gap-1 flex-wrap">
-          {/* Download — always present */}
-          <button
-            onClick={onDownload}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-gs-surface text-gs-text border border-gs-border text-xs font-bold hover:bg-gs-primary hover:text-gs-on-primary transition-all"
-          >
-            <AppIcon name="download" size={16} />
-            <span>Download</span>
-          </button>
-
-          {/* Share Link — RBAC checked */}
-          {canCreateShareLink && (
-            <button
-              onClick={onShare}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-gs-surface text-gs-text border border-gs-border text-xs font-bold hover:bg-gs-primary hover:text-gs-on-primary transition-all"
-            >
-              <AppIcon name="share-2" size={16} />
-              <span>Share</span>
-            </button>
-          )}
-
-          {/* Move To... — RBAC checked */}
-          {canRename && (
-            <button
-              onClick={onMove}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-gs-surface text-gs-text border border-gs-border text-xs font-bold hover:bg-gs-primary hover:text-gs-on-primary transition-all"
-            >
-              <AppIcon name="folder-input" size={16} />
-              <span>Move to…</span>
-            </button>
-          )}
-
-          {/* Delete — RBAC checked (Strictly Absent for VIEWER/EDITOR) */}
-          {canDelete && (
-            <button
-              onClick={onDelete}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-gs-error-fill text-gs-on-error border border-gs-border text-xs font-bold hover:bg-gs-error-fill transition-all"
-            >
-              <AppIcon name="trash-2" size={16} />
-              <span>Delete</span>
-            </button>
-          )}
-        </div>
-
-        <div className="h-6 w-px bg-gs-border mx-1 hidden sm:block" />
-
-        {/* Deselect All */}
-        <button
-          onClick={onClearSelection}
-          className="flex items-center gap-1 px-2.5 py-1.5 text-gs-bg hover:underline text-xs font-bold hover:bg-gs-bg/10 transition-colors ml-auto"
-          title="Clear selection"
-        >
-          <AppIcon name="x" size={18} />
+        <Button size="sm" icon="download" onClick={onDownload}>Download</Button>
+        {/* Each action is absent from the DOM for roles that can't use it. */}
+        {canCreateShareLink && <Button size="sm" icon="share-2" onClick={onShare}>Share</Button>}
+        {canRename && <Button size="sm" icon="folder-input" onClick={onMove}>Move to…</Button>}
+        {canDelete && <Button size="sm" variant="quiet-destructive" icon="trash-2" onClick={onDelete}>Delete</Button>}
+        <Button size="sm" variant="tertiary" icon="x" title="Clear selection" onClick={onClearSelection}>
           <span className="hidden md:inline">Clear selection</span>
-        </button>
+          <span className="sr-only md:hidden">Clear selection</span>
+        </Button>
       </div>
     </div>
   );

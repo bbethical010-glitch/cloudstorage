@@ -62,10 +62,10 @@ import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
 import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
 import com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GIconTile
 import com.pratham.cloudstorage.ui_v2.components.graphite.GSectionHeader
 import com.pratham.cloudstorage.ui_v2.components.graphite.GSegmented
 import com.pratham.cloudstorage.ui_v2.components.graphite.GTextField
-import com.pratham.cloudstorage.ui_v2.components.weather.WeatherElement
 import com.pratham.cloudstorage.ui_v2.components.weather.WeatherNodeControl
 import com.pratham.cloudstorage.ui_v2.components.weather.WeatherState
 import com.pratham.cloudstorage.ui_v2.components.weather.weatherStateOf
@@ -146,10 +146,7 @@ fun HomeScreenV2(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WeatherElement(shownWeather, size = 28.dp, still = true, contentDescription = null)
-            Text("Enablit", style = EnablitTypographyV2.titleLarge, color = c.text, modifier = Modifier.semantics { heading() })
-        }
+        Text("Enablit", style = EnablitTypographyV2.headlineLarge, color = c.text, modifier = Modifier.semantics { heading() })
 
         WeatherNodeControl(
             weather = shownWeather,
@@ -195,7 +192,7 @@ fun HomeScreenV2(
 
         GCard(onClick = onNavigateToFiles, onClickLabel = "open your files") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Lucide.HardDrive, contentDescription = null, tint = c.text2)
+                GIconTile(Lucide.HardDrive, c.tintMustard)
                 Column(Modifier.weight(1f)) {
                     Text("Your folder", style = EnablitTypographyV2.labelMedium, color = c.text2)
                     Text(
@@ -310,16 +307,16 @@ private fun LinkCard(
             try { context.startActivity(Intent.createChooser(send, "Send your link").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             catch (_: ActivityNotFoundException) { onCopy() }
         }
-        if (largeText) {
+        if (LocalDensity.current.fontScale > 1.1f) {
             // Big text: side-by-side buttons would cut their labels, so stack them.
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 GButton("Show code", onShowCode, icon = Lucide.QrCode, fullWidth = true)
-                GButton("Send link", sendLink, icon = Lucide.Share2, enabled = consoleUrl != null, fullWidth = true)
+                GButton("Send link", sendLink, style = GButtonStyle.Primary, icon = Lucide.Share2, enabled = consoleUrl != null, fullWidth = true)
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GButton("Show code", onShowCode, Modifier.weight(1f), size = GButtonSize.Small, icon = Lucide.QrCode)
-                GButton("Send link", sendLink, Modifier.weight(1f), size = GButtonSize.Small, icon = Lucide.Share2, enabled = consoleUrl != null)
+                GButton("Show code", onShowCode, Modifier.weight(1f), icon = Lucide.QrCode, fullWidth = true)
+                GButton("Send link", sendLink, Modifier.weight(1f), style = GButtonStyle.Primary, icon = Lucide.Share2, enabled = consoleUrl != null, fullWidth = true)
             }
         }
     }
@@ -330,12 +327,12 @@ private fun RowCard(icon: ImageVector, title: String, line: String, onClickLabel
     val c = GraphiteTheme.colors
     GCard(onClick = onClick, onClickLabel = onClickLabel) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(icon, contentDescription = null, tint = c.text2)
+            GIconTile(icon, c.tintBlue)
             Column(Modifier.weight(1f)) {
                 Text(title, style = EnablitTypographyV2.titleSmall, color = c.text)
                 Text(line, style = EnablitTypographyV2.bodySmall, color = c.text2)
             }
-            Icon(Lucide.ChevronRight, contentDescription = null, tint = c.text2)
+            Icon(Lucide.ChevronRight, contentDescription = null, tint = c.text)
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.pratham.cloudstorage
 
 import android.content.Context
+import android.os.Build
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 
@@ -72,7 +73,9 @@ internal object SafChildren {
         val shownName = cursor.use { if (it.moveToFirst()) it.getString(0) else null } ?: return Direct.Missing
         // A different spelling (case-insensitive storage answering "IMG.JPG" for "img.jpg") is left to the listing.
         if (shownName != name) return Direct.Unknown
-        val inside = runCatching { DocumentsContract.isChildDocument(resolver, parentUri, childUri) }.getOrDefault(false)
+        // The parentage check exists from Android 10. Older phones list the folder instead: slower, never less strict.
+        val inside = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            runCatching { DocumentsContract.isChildDocument(resolver, parentUri, childUri) }.getOrDefault(false)
         if (!inside) return Direct.Unknown
         val file = DocumentFile.fromTreeUri(context, childUri) ?: return Direct.Unknown
         // If DocumentFile did not take the document uri as given, it answered with another document: do not use it.

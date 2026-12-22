@@ -5,7 +5,7 @@
  */
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { AppIcon, type IconName } from './AppIcon';
-import { Button } from './controls';
+import { Button, IconButton } from './controls';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -63,21 +63,21 @@ export const Dialog: React.FC<{
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className="gs-pop-in relative w-full max-w-md rounded-gs-dialog border border-gs-border bg-gs-surface-raised shadow-gs-float outline-none"
+        className="gs-pop-in gs-lift-lg relative w-full max-w-md rounded-gs-dialog border-2 border-gs-outline bg-gs-surface outline-none"
       >
-        <div className="flex gap-3 px-5 pt-5 pb-4">
+        <div className="flex gap-3 px-6 pt-6 pb-2">
           {icon && (
-            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${tone === 'destructive' ? 'bg-gs-error-bg text-gs-error' : 'bg-gs-surface-2 text-gs-text'}`}>
+            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-gs-button border-2 border-gs-outline text-gs-text ${tone === 'destructive' ? 'bg-gs-tint-red' : 'bg-gs-tint-blue'}`}>
               <AppIcon name={icon} size={18} />
             </span>
           )}
           <div className="flex flex-1 flex-col gap-1">
-            <h2 id={titleId} className="text-base font-semibold text-gs-text">{title}</h2>
-            {description && <p id={descId} className="text-sm text-gs-text-2">{description}</p>}
+            <h2 id={titleId} className="text-2xl leading-[30px] font-bold text-gs-text">{title}</h2>
+            {description && <p id={descId} className="text-[15px] leading-[22px] text-gs-text">{description}</p>}
             {children}
           </div>
         </div>
-        <div className="flex justify-end gap-2 rounded-b-gs-dialog border-t border-gs-divider bg-gs-surface-2 px-5 py-3">{actions}</div>
+        <div className="flex justify-end gap-3 px-6 pt-3 pb-6">{actions}</div>
       </div>
     </div>
   );
@@ -158,7 +158,7 @@ export const Menu: React.FC<{ label: string; items: MenuItem[]; trigger?: IconNa
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-gs-button text-gs-text-2 hover:bg-gs-surface-2 hover:text-gs-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gs-focus"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-gs-button text-gs-text hover:bg-gs-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gs-focus"
       >
         <AppIcon name={trigger} size={18} />
       </button>
@@ -169,7 +169,7 @@ export const Menu: React.FC<{ label: string; items: MenuItem[]; trigger?: IconNa
           role="menu"
           aria-label={label}
           onKeyDown={onKey}
-          className={`absolute z-40 mt-1 min-w-52 rounded-gs-card border border-gs-border bg-gs-surface-raised p-1 shadow-gs-float ${align === 'end' ? 'right-0' : 'left-0'}`}
+          className={`absolute z-40 mt-1 min-w-52 gs-lift rounded-gs-card border-2 border-gs-outline bg-gs-surface p-1 ${align === 'end' ? 'right-0' : 'left-0'}`}
         >
           {ordered.map((item, index) => (
             <React.Fragment key={item.label}>
@@ -189,7 +189,7 @@ export const Menu: React.FC<{ label: string; items: MenuItem[]; trigger?: IconNa
               >
                 {item.icon && <AppIcon name={item.icon} size={16} />}
                 <span className="flex-1">{item.label}</span>
-                {item.shortcut && <kbd className="font-mono text-xs text-gs-text-2">{item.shortcut}</kbd>}
+                {item.shortcut && <kbd className="font-body text-xs text-gs-text-2">{item.shortcut}</kbd>}
               </div>
             </React.Fragment>
           ))}
@@ -224,3 +224,49 @@ export const Tooltip: React.FC<{ text: string; children: React.ReactElement }> =
     </span>
   );
 };
+
+/** Shared look for inputs and selects drawn outside TextField. */
+export const fieldClass = 'h-11 w-full rounded-gs-input border-2 border-gs-outline bg-gs-surface px-3 font-body text-sm text-gs-text placeholder:text-gs-text-3 '
+  + 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gs-focus disabled:border-dashed disabled:border-gs-border-strong disabled:bg-gs-surface-3 disabled:text-gs-text-disabled';
+
+/** Frame for the console's form dialogs: outlined card on a hard shadow, a bold title and a close button. */
+export const ModalFrame: React.FC<{
+  title: string;
+  titleId: string;
+  closeLabel: string;
+  onClose: () => void;
+  icon: IconName;
+  tint?: string;
+  busy?: boolean;
+  describedBy?: string;
+  size?: 'md' | 'lg' | 'xl';
+  children: React.ReactNode;
+}> = ({ title, titleId, closeLabel, onClose, icon, tint = 'bg-gs-tint-blue', busy = false, describedBy, size = 'lg', children }) => (
+  <div className="gs-fade-in fixed inset-0 z-50 flex justify-center overflow-y-auto bg-gs-overlay p-4 sm:p-6">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      aria-describedby={describedBy}
+      aria-busy={busy}
+      className={`gs-pop-in gs-lift-lg relative my-auto flex w-full flex-col rounded-gs-dialog border-2 border-gs-outline bg-gs-surface ${size === 'md' ? 'max-w-lg' : size === 'xl' ? 'max-w-2xl' : 'max-w-xl'}`}
+    >
+      <div className="flex items-start gap-3 px-6 pt-6">
+        <span aria-hidden="true" className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-gs-button border-2 border-gs-outline text-gs-text ${tint}`}>
+          <AppIcon name={icon} size={20} />
+        </span>
+        <h2 id={titleId} className="min-w-0 flex-1 pt-1 text-2xl leading-[30px] font-bold text-gs-text">{title}</h2>
+        <IconButton icon="x" label={closeLabel} onClick={onClose} disabled={busy} className="-mr-2" />
+      </div>
+      {children}
+    </div>
+  </div>
+);
+
+/** A problem inside a dialog. */
+export const ModalError: React.FC<{ id?: string; children: React.ReactNode }> = ({ id, children }) => (
+  <div id={id} role="alert" className="flex gap-2 rounded-gs-input border-2 border-gs-error bg-gs-error-bg p-3 text-sm font-medium text-gs-error">
+    <AppIcon name="circle-alert" size={16} className="mt-0.5 shrink-0" />
+    <span>{children}</span>
+  </div>
+);

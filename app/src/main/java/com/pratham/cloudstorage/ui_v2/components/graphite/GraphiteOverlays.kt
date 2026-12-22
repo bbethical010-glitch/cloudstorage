@@ -17,9 +17,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -37,7 +37,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -62,7 +66,7 @@ fun GDivider(modifier: Modifier = Modifier) {
 }
 
 /**
- * Confirmation dialog: clear title and one-line description, actions separated below. [destructive] uses the
+ * Confirmation dialog: big title, one-line description, actions below, on a 5 dp hard shadow. [destructive] uses the
  * error style for the confirm action (delete, revoke, remove link). Dismissing never confirms.
  */
 @Composable
@@ -89,28 +93,22 @@ fun GDialog(
                 .padding(24.dp)
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
-                .shadow(16.dp, shape, ambientColor = c.scrimShadow, spotColor = c.scrimShadow)
+                .hardShadow(c.hardShadow, GLift.Dialog, GraphiteRadius.Dialog)
                 .clip(shape)
-                .background(c.surfaceRaised)
-                .border(GraphiteStroke.Hairline, c.border, shape)
+                .background(c.surface)
+                .border(GraphiteStroke.Emphasis, c.outline, shape)
                 .semantics { paneTitle = title }
         ) {
-            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (icon != null) {
-                    Box(
-                        Modifier.size(36.dp).clip(CircleShape).background(if (destructive) c.errorBg else c.surface2),
-                        contentAlignment = Alignment.Center
-                    ) { Icon(icon, contentDescription = null, tint = if (destructive) c.error else c.text, modifier = Modifier.size(18.dp)) }
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (icon != null) GIconTile(icon, if (destructive) c.tintRed else c.tintBlue, size = 40.dp)
+                    Text(title, style = EnablitTypographyV2.headlineSmall, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(title, style = EnablitTypographyV2.titleMedium, color = c.text, modifier = Modifier.semantics { heading() })
-                    Text(message, style = EnablitTypographyV2.bodyMedium, color = c.text2)
-                    content?.invoke(this)
-                }
+                Text(message, style = EnablitTypographyV2.bodyLarge, color = c.text2)
+                content?.invoke(this)
             }
-            GDivider()
             Row(
-                Modifier.fillMaxWidth().background(c.surface2).padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 17.dp, bottom = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -143,7 +141,7 @@ fun GMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<GMenuItem>, modi
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        modifier = modifier.background(c.surfaceRaised).border(GraphiteStroke.Hairline, c.border, RoundedCornerShape(GraphiteRadius.Card))
+        modifier = modifier.background(c.surfaceRaised).border(GraphiteStroke.Emphasis, c.outline, RoundedCornerShape(GraphiteRadius.Button))
     ) {
         @Composable
         fun item(it: GMenuItem) = DropdownMenuItem(
@@ -153,7 +151,7 @@ fun GMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<GMenuItem>, modi
             leadingIcon = it.icon?.let { icon -> { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) } },
             colors = MenuDefaults.itemColors(
                 textColor = if (it.destructive) c.error else c.text,
-                leadingIconColor = if (it.destructive) c.error else c.text2,
+                leadingIconColor = if (it.destructive) c.error else c.text,
                 disabledTextColor = c.textDisabled,
                 disabledLeadingIconColor = c.textDisabled,
             ),
@@ -167,7 +165,7 @@ fun GMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<GMenuItem>, modi
 
 enum class GToastKind { Success, Error, Info }
 
-/** Notification card (used as the snackbar body). Announced politely; the left bar repeats the status in colour. */
+/** Notification card (used as the snackbar body). Announced politely; the tinted tile repeats the status in colour. */
 @Composable
 fun GToast(
     kind: GToastKind,
@@ -178,29 +176,28 @@ fun GToast(
     onAction: (() -> Unit)? = null,
 ) {
     val c = GraphiteTheme.colors
-    val (accent, icon) = when (kind) {
-        GToastKind.Success -> c.success to Lucide.CircleCheck
-        GToastKind.Error -> c.error to Lucide.CircleX
-        GToastKind.Info -> c.info to Lucide.Info
+    val (tint, icon) = when (kind) {
+        GToastKind.Success -> c.tintGreen to Lucide.CircleCheck
+        GToastKind.Error -> c.tintRed to Lucide.CircleX
+        GToastKind.Info -> c.tintBlue to Lucide.Info
     }
     val shape = RoundedCornerShape(GraphiteRadius.Card)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(8.dp, shape, ambientColor = c.scrimShadow, spotColor = c.scrimShadow)
+            .hardShadow(c.hardShadow, GLift.Card, GraphiteRadius.Card)
             .clip(shape)
-            .background(c.surfaceRaised)
-            .border(GraphiteStroke.Hairline, c.border, shape)
+            .background(c.surface)
+            .border(GraphiteStroke.Emphasis, c.outline, shape)
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.width(3.dp).heightIn(min = 56.dp).background(accent))
         Row(
             Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+            GIconTile(icon, tint, size = 36.dp)
             Column(Modifier.weight(1f)) {
                 Text(title, style = EnablitTypographyV2.titleSmall, color = c.text)
                 if (message != null) Text(message, style = EnablitTypographyV2.bodySmall, color = c.text2)
@@ -210,7 +207,7 @@ fun GToast(
     }
 }
 
-/** Bottom sheet with the Graphite surface, 12 dp top corners and a drag handle. */
+/** Bottom sheet with an outlined edge, 12 dp top corners and a drag handle. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GBottomSheet(onDismiss: () -> Unit, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
@@ -223,7 +220,18 @@ fun GBottomSheet(onDismiss: () -> Unit, title: String? = null, content: @Composa
         scrimColor = c.overlay,
         shape = RoundedCornerShape(topStart = GraphiteRadius.Sheet, topEnd = GraphiteRadius.Sheet),
         dragHandle = {
-            Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(c.borderStrong))
+            Box(
+                Modifier.fillMaxWidth().height(24.dp).drawBehind {
+                    // The sheet offers no border of its own. This one starts at the handle and runs past the bottom,
+                    // where the sheet's shape cuts it, so only the top and sides show.
+                    val w = GraphiteStroke.Emphasis.toPx()
+                    drawRoundRect(
+                        c.outline, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height * 400),
+                        cornerRadius = CornerRadius(GraphiteRadius.Sheet.toPx() - w / 2), style = Stroke(w)
+                    )
+                },
+                contentAlignment = Alignment.Center
+            ) { Box(Modifier.size(width = 40.dp, height = 4.dp).clip(CircleShape).background(c.outline)) }
         }
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -256,24 +264,26 @@ fun GCoachMark(
     Column(
         modifier = modifier
             .widthIn(max = 320.dp)
-            .shadow(12.dp, shape, ambientColor = c.scrimShadow, spotColor = c.scrimShadow)
+            .hardShadow(c.hardShadow, GLift.Card, GraphiteRadius.Dialog)
             .clip(shape)
-            .background(c.text)
+            .background(c.secondary)
+            .border(GraphiteStroke.Emphasis, c.outline, shape)
             .padding(16.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(stepLabel, style = EnablitTypographyV2.labelSmall, color = c.bg.copy(alpha = 0.8f))
-        Text(title, style = EnablitTypographyV2.titleMedium, color = c.bg, modifier = Modifier.semantics { heading() })
-        Text(message, style = EnablitTypographyV2.bodyMedium, color = c.bg)
+        Text(stepLabel, style = EnablitTypographyV2.labelSmall, color = c.onSecondary)
+        Text(title, style = EnablitTypographyV2.titleMedium, color = c.onSecondary, modifier = Modifier.semantics { heading() })
+        Text(message, style = EnablitTypographyV2.bodyMedium, color = c.onSecondary)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(GraphiteRadius.Button))
                     .clickable(role = Role.Button, onClick = onSkip).padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center
-            ) { Text(skipLabel, style = EnablitTypographyV2.labelLarge, color = c.bg) }
+            ) { Text(skipLabel, style = EnablitTypographyV2.labelLarge, color = c.onSecondary) }
             Box(
-                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(GraphiteRadius.Button)).background(c.bg)
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(GraphiteRadius.Button)).background(c.surface)
+                    .border(GraphiteStroke.Emphasis, c.outline, RoundedCornerShape(GraphiteRadius.Button))
                     .clickable(role = Role.Button, onClick = onNext).padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center
             ) { Text(nextLabel, style = EnablitTypographyV2.labelLarge, color = c.text) }
@@ -286,40 +296,39 @@ internal const val NAV_LABEL_MAX_FONT_SCALE = 1.2f
 data class GNavItem<T>(val key: T, val label: String, val icon: ImageVector, val badgeCount: Int = 0)
 
 /**
- * Bottom navigation: neutral bar, the active item in the primary tint (spec: restrained primary for active
- * navigation). Each item is a 48 dp tab with its label always visible.
+ * Bottom navigation: a bar with an outlined top edge; the active tab is an outlined mustard block. Each tab is
+ * 56 dp tall with its label always visible.
  */
 @Composable
 fun <T> GNavBar(items: List<GNavItem<T>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val c = GraphiteTheme.colors
+    val tabShape = RoundedCornerShape(GraphiteRadius.Button)
     Column(modifier.fillMaxWidth().background(c.surface)) {
-        GDivider()
+        Box(Modifier.fillMaxWidth().height(GraphiteStroke.Emphasis).background(c.outline))
         Row(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp).selectableGroup(),
-            horizontalArrangement = Arrangement.SpaceEvenly
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             items.forEach { item ->
                 val isSelected = item.key == selected
+                val ink = if (isSelected) c.onSecondary else c.text
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 56.dp)
-                        .clip(RoundedCornerShape(GraphiteRadius.Card))
+                        .clip(tabShape)
+                        .then(if (isSelected) Modifier.background(c.secondary).border(GraphiteStroke.Emphasis, c.outline, tabShape) else Modifier)
                         .selectable(selected = isSelected, role = Role.Tab) { onSelect(item.key) }
                         .semantics { if (item.badgeCount > 0) stateDescription = "${item.badgeCount} active" }
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
                 ) {
-                    Box(
-                        Modifier.clip(RoundedCornerShape(GraphiteRadius.Card))
-                            .background(if (isSelected) c.primarySubtle else c.surface)
-                            .padding(horizontal = 14.dp, vertical = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(item.icon, contentDescription = null, tint = if (isSelected) c.primaryText else c.text2, modifier = Modifier.size(22.dp))
+                    Box(Modifier.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                        Icon(item.icon, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
                         if (item.badgeCount > 0) {
-                            Box(Modifier.align(Alignment.TopEnd).size(8.dp).clip(CircleShape).background(c.primary))
+                            // Outlined, so the red dot stays visible on the mustard tab too.
+                            Box(Modifier.align(Alignment.TopEnd).offset(x = 6.dp).size(10.dp).clip(CircleShape).background(c.primary).border(1.5.dp, ink, CircleShape))
                         }
                     }
                     // Five labels share a 360 dp bar: past 1.2x text they would be cut mid-word, so the label stops
@@ -328,8 +337,8 @@ fun <T> GNavBar(items: List<GNavItem<T>>, selected: T, onSelect: (T) -> Unit, mo
                     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(NAV_LABEL_MAX_FONT_SCALE))) {
                         Text(
                             item.label,
-                            style = EnablitTypographyV2.labelSmall,
-                            color = if (isSelected) c.primaryText else c.text2,
+                            style = EnablitTypographyV2.labelMedium,
+                            color = ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

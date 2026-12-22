@@ -28,6 +28,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w412dp-h900dp-xxhdpi")
 class GraphiteG2Shots {
+    @get:org.junit.Rule val still = StillAnimations()
+
     @Test fun allStates() {
         for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
             captureRoboImage("build/outputs/roborazzi/g2/weather_${mode.name.lowercase()}.png") {

@@ -34,6 +34,7 @@ import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
 import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
 import com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GIconTile
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
@@ -73,7 +74,7 @@ fun SharedAccessControlScreenV2(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column {
-            Text("Sharing", style = EnablitTypographyV2.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
+            Text("Sharing", style = EnablitTypographyV2.headlineLarge, color = c.text, modifier = Modifier.semantics { heading() })
             Text("Who can open your files, and how.", style = EnablitTypographyV2.bodySmall, color = c.text2)
         }
 
@@ -105,7 +106,7 @@ fun SharedAccessControlScreenV2(
 
         GCard {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Lucide.Users, contentDescription = null, tint = c.text2)
+                GIconTile(Lucide.Users, c.tintBlue)
                 Column(Modifier.weight(1f)) {
                     Text("Invite someone", style = EnablitTypographyV2.titleSmall, color = c.text, modifier = Modifier.semantics { heading() })
                     Text(
@@ -122,7 +123,7 @@ fun SharedAccessControlScreenV2(
 
         GCard {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Lucide.Link, contentDescription = null, tint = c.text2)
+                GIconTile(Lucide.Link, c.tintMustard)
                 Column(Modifier.weight(1f)) {
                     Text("Share one file or folder", style = EnablitTypographyV2.titleSmall, color = c.text, modifier = Modifier.semantics { heading() })
                     Text(
@@ -140,7 +141,7 @@ fun SharedAccessControlScreenV2(
         if (onManageUsers != null) {
             GCard(onClick = onManageUsers, onClickLabel = "manage people") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Lucide.ShieldCheck, contentDescription = null, tint = c.text2)
+                    GIconTile(Lucide.ShieldCheck, c.tintGreen)
                     Column(Modifier.weight(1f)) {
                         Text("People", style = EnablitTypographyV2.titleSmall, color = c.text)
                         Text("See who can sign in, change what they can do, or remove them.", style = EnablitTypographyV2.bodySmall, color = c.text2)

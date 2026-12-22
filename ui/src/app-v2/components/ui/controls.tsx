@@ -10,21 +10,21 @@ export type ButtonSize = 'md' | 'sm';
 
 /** Red is rare: `primary` is the page's one main action; `destructive` deletes, revokes or removes. */
 export const buttonClasses: Record<ButtonVariant, string> = {
-  primary: 'bg-gs-primary text-gs-on-primary border border-gs-primary hover:bg-gs-primary-hover hover:border-gs-primary-hover active:bg-gs-primary-pressed',
-  secondary: 'bg-gs-surface text-gs-text border border-gs-control-border hover:bg-gs-surface-2',
-  tertiary: 'bg-transparent text-gs-text-2 border border-transparent hover:bg-gs-surface-2 hover:text-gs-text',
-  signal: 'bg-gs-secondary text-gs-on-secondary border border-gs-secondary hover:bg-gs-secondary-hover',
-  destructive: 'bg-gs-error-fill text-gs-on-error border border-gs-error-fill hover:bg-gs-error-fill-hover hover:border-gs-error-fill-hover',
-  'quiet-destructive': 'bg-transparent text-gs-error border border-gs-error hover:bg-gs-error-bg',
+  primary: 'gs-press bg-gs-primary text-gs-on-primary border-2 border-gs-outline hover:bg-gs-primary-hover active:bg-gs-primary-pressed',
+  secondary: 'bg-gs-surface text-gs-text border-2 border-gs-outline hover:bg-gs-surface-2 active:bg-gs-surface-3',
+  tertiary: 'bg-transparent text-gs-text border-2 border-transparent hover:bg-gs-surface-2 active:bg-gs-surface-3',
+  signal: 'gs-press bg-gs-secondary text-gs-on-secondary border-2 border-gs-outline hover:bg-gs-secondary-hover',
+  destructive: 'gs-press bg-gs-error-fill text-gs-on-error border-2 border-gs-outline hover:bg-gs-error-fill-hover',
+  'quiet-destructive': 'bg-transparent text-gs-error border-2 border-gs-error hover:bg-gs-error-bg',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  md: 'h-11 px-4 text-sm gap-2',
-  sm: 'h-9 px-3 text-[13px] gap-1.5',
+  md: 'h-11 px-4 text-[15px] gap-2',
+  sm: 'h-9 px-3 text-sm gap-1.5',
 };
 
 const disabledClasses =
-  'disabled:bg-gs-surface-3 disabled:text-gs-text-disabled disabled:border-gs-border disabled:border-dashed disabled:cursor-not-allowed disabled:hover:bg-gs-surface-3';
+  'disabled:bg-gs-surface-3 disabled:text-gs-text-disabled disabled:border-gs-border-strong disabled:border-dashed disabled:cursor-not-allowed disabled:hover:bg-gs-surface-3';
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
@@ -45,7 +45,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={[
-        'inline-flex items-center justify-center rounded-gs-button font-semibold whitespace-nowrap transition-colors',
+        'inline-flex items-center justify-center rounded-gs-button font-headline font-semibold whitespace-nowrap',
+        // .gs-press brings its own transition (the press into the shadow).
+        variant === 'primary' || variant === 'signal' || variant === 'destructive' ? '' : 'transition-colors',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gs-focus',
         buttonClasses[variant], sizeClasses[size], disabledClasses, className,
       ].filter(Boolean).join(' ')}
@@ -81,7 +83,7 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(f
       className={[
         'inline-flex items-center justify-center w-9 h-9 rounded-gs-button transition-colors',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gs-focus',
-        tone === 'danger' ? 'text-gs-error hover:bg-gs-error-bg' : 'text-gs-text-2 hover:bg-gs-surface-2 hover:text-gs-text',
+        tone === 'danger' ? 'text-gs-error hover:bg-gs-error-bg' : 'text-gs-text hover:bg-gs-surface-2',
         'disabled:text-gs-text-disabled disabled:cursor-not-allowed disabled:hover:bg-transparent',
         className,
       ].filter(Boolean).join(' ')}
@@ -100,7 +102,7 @@ type TextFieldProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> 
   trailing?: React.ReactNode;
 };
 
-/** Label above, 5 px radius, 1 px control edge; 2 px primary on focus; 2 px error with a message on error. */
+/** Label above, 6 px radius, 2 px outline; a focus ring outside it on focus; the outline turns red with a message on error. */
 export const TextField = React.forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
   { label, helper, error, icon, trailing, id, disabled, className, ...rest },
   ref,
@@ -110,17 +112,18 @@ export const TextField = React.forwardRef<HTMLInputElement, TextFieldProps>(func
   const describedBy = error ? `${inputId}-error` : helper ? `${inputId}-helper` : undefined;
   return (
     <div className={['flex flex-col gap-1.5', className].filter(Boolean).join(' ')}>
-      <label htmlFor={inputId} className={`text-[13px] font-medium ${disabled ? 'text-gs-text-disabled' : 'text-gs-text'}`}>
+      <label htmlFor={inputId} className={`font-headline text-sm font-semibold ${disabled ? 'text-gs-text-disabled' : 'text-gs-text'}`}>
         {label}
       </label>
       <div
         className={[
           'flex items-center gap-2 h-11 px-3 rounded-gs-input transition-colors',
           disabled
-            ? 'bg-gs-surface-3 border border-dashed border-gs-border'
+            ? 'bg-gs-surface-3 border-2 border-dashed border-gs-border-strong'
             : error
-              ? 'bg-gs-surface border-2 border-gs-error px-[11px]'
-              : 'bg-gs-surface border border-gs-control-border focus-within:border-2 focus-within:border-gs-primary focus-within:px-[11px]',
+              ? 'bg-gs-surface border-2 border-gs-error'
+              : 'bg-gs-surface border-2 border-gs-outline',
+          'focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-gs-focus',
         ].join(' ')}
       >
         {icon && <AppIcon name={icon} size={16} className="text-gs-text-2" />}
@@ -172,15 +175,15 @@ export const Switch: React.FC<SwitchProps> = ({ label, checked, onChange, descri
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={[
-          'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors',
+          'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 transition-colors',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gs-focus',
-          checked ? 'bg-gs-primary border-gs-primary' : 'bg-gs-surface-2 border-gs-control-border',
+          checked ? 'bg-gs-primary border-gs-outline' : 'bg-gs-surface-2 border-gs-outline',
           'disabled:opacity-60 disabled:cursor-not-allowed',
         ].join(' ')}
       >
         <span
           aria-hidden="true"
-          className={`inline-block h-4 w-4 rounded-full transition-transform ${checked ? 'translate-x-6 bg-gs-on-primary' : 'translate-x-1 bg-gs-control-border'}`}
+          className={`inline-block h-4 w-4 rounded-full transition-transform ${checked ? 'translate-x-[21px] bg-gs-on-primary' : 'translate-x-[3px] bg-gs-outline'}`}
         />
       </button>
     </div>
@@ -196,7 +199,7 @@ export const Checkbox: React.FC<CheckboxProps> = ({ label, checked, onChange, di
       checked={checked}
       disabled={disabled}
       onChange={(e) => onChange(e.target.checked)}
-      className="w-4 h-4 accent-gs-primary"
+      className="w-[18px] h-[18px] accent-gs-primary"
     />
     {label}
   </label>
@@ -209,7 +212,7 @@ type SegmentedProps<T extends string> = {
   onChange: (value: T) => void;
 };
 
-/** Radio group drawn as segments. Arrow keys move the choice, as for native radios. */
+/** Radio group drawn as joined segments; mustard marks the chosen one. Arrow keys move the choice, as for native radios. */
 export function Segmented<T extends string>({ label, options, value, onChange }: SegmentedProps<T>) {
   const refs = React.useRef<Array<HTMLButtonElement | null>>([]);
   const onKey = (event: React.KeyboardEvent, index: number) => {
@@ -221,7 +224,7 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
     refs.current[next]?.focus();
   };
   return (
-    <div role="radiogroup" aria-label={label} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+    <div role="radiogroup" aria-label={label} className="grid divide-x-2 divide-gs-outline overflow-clip rounded-gs-button border-2 border-gs-outline bg-gs-surface" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
       {options.map((option, index) => {
         const selected = option.value === value;
         return (
@@ -235,11 +238,12 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => onKey(event, index)}
             className={[
-              'inline-flex items-center justify-center gap-1.5 min-h-11 rounded-gs-button px-3 text-sm font-semibold transition-colors',
-              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gs-focus',
+              'inline-flex items-center justify-center gap-1.5 min-h-10 px-3 text-[15px] font-semibold transition-colors',
+              // Inside: the group clips its corners.
+              'focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-gs-focus',
               selected
-                ? 'bg-gs-primary-subtle text-gs-primary-text border-2 border-gs-primary'
-                : 'bg-gs-surface text-gs-text border border-gs-control-border hover:bg-gs-surface-2',
+                ? 'bg-gs-secondary text-gs-on-secondary'
+                : 'bg-gs-surface text-gs-text hover:bg-gs-surface-2',
             ].join(' ')}
           >
             {option.icon && <AppIcon name={option.icon} size={16} />}

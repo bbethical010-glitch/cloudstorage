@@ -1,5 +1,5 @@
 {
-  "$schema-note": "Single source of truth for the Graphite Signal kit (owner decision 2026-12-14). Edit this file, then run `npm run tokens:generate`. Generated: app/src/main/java/com/pratham/cloudstorage/ui_v2/theme/GraphiteTokens.kt and ui/src/app-v2/styles/graphite-tokens.css. Approved preview: docs/design/redesign/v2/graphite.html. Colours are #RRGGBB or #RRGGBBAA.",
+  "$schema-note": "Single source of truth for the Graphite Signal kit (owner decision 2026-12-14). Soft-brutalist layer (owner approved 2026-12-22): outline, hard-shadow and tint-* colours, Space Grotesk headings. Edit this file, then run `npm run tokens:generate`. Generated: app/src/main/java/com/pratham/cloudstorage/ui_v2/theme/GraphiteTokens.kt and ui/src/app-v2/styles/graphite-tokens.css. Approved preview: docs/design/redesign/v2/graphite.html. Colours are #RRGGBB or #RRGGBBAA.",
   "color": {
     "light": {
       "primary": "#C9362B",
@@ -18,7 +18,7 @@
       "surface-3": "#DEDFDC",
       "surface-raised": "#FFFFFF",
       "text": "#222629",
-      "text-2": "#626A6C",
+      "text-2": "#596163",
       "text-3": "#656D6E",
       "text-disabled": "#AEB2B0",
       "border": "#D4D6D3",
@@ -47,7 +47,14 @@
       "ft-document": "#526B8A",
       "ft-code": "#52636D",
       "ft-folder": "#D7A928",
-      "scrim-shadow": "#17191924"
+      "scrim-shadow": "#17191924",
+      "outline": "#222629",
+      "hard-shadow": "#222629",
+      "tint-red": "#F6DEDB",
+      "tint-mustard": "#F8E9BD",
+      "tint-blue": "#D9E5F4",
+      "tint-green": "#D5EBDD",
+      "tint-violet": "#E6DDF1"
     },
     "dark": {
       "primary": "#F06457",
@@ -95,7 +102,14 @@
       "ft-document": "#9AB3D1",
       "ft-code": "#A5B7C1",
       "ft-folder": "#E9BE4C",
-      "scrim-shadow": "#00000080"
+      "scrim-shadow": "#00000080",
+      "outline": "#8F999B",
+      "hard-shadow": "#566063",
+      "tint-red": "#4A2B2A",
+      "tint-mustard": "#453A1E",
+      "tint-blue": "#22374F",
+      "tint-green": "#1C3D2D",
+      "tint-violet": "#362F4A"
     }
   },
   "contrast": [
@@ -296,11 +310,27 @@
       "fg": "primary",
       "bg": "surface",
       "min": 3
-    }
+    },
+    {"name": "Control outline on background", "fg": "outline", "bg": "bg", "min": 3},
+    {"name": "Control outline on surface", "fg": "outline", "bg": "surface", "min": 3},
+    {"name": "Control outline on raised surface", "fg": "outline", "bg": "surface-raised", "min": 3},
+    {"name": "Text on red tint", "fg": "text", "bg": "tint-red", "min": 4.5},
+    {"name": "Text on mustard tint", "fg": "text", "bg": "tint-mustard", "min": 4.5},
+    {"name": "Text on blue tint", "fg": "text", "bg": "tint-blue", "min": 4.5},
+    {"name": "Text on green tint", "fg": "text", "bg": "tint-green", "min": 4.5},
+    {"name": "Text on violet tint", "fg": "text", "bg": "tint-violet", "min": 4.5},
+    {"name": "Selected item text on mustard", "fg": "on-secondary", "bg": "secondary", "min": 4.5},
+    {"name": "Progress fill on surface", "fg": "info", "bg": "surface", "min": 3},
+    {"name": "Secondary text on red tint", "fg": "text-2", "bg": "tint-red", "min": 4.5},
+    {"name": "Secondary text on mustard tint", "fg": "text-2", "bg": "tint-mustard", "min": 4.5},
+    {"name": "Secondary text on blue tint", "fg": "text-2", "bg": "tint-blue", "min": 4.5},
+    {"name": "Secondary text on green tint", "fg": "text-2", "bg": "tint-green", "min": 4.5},
+    {"name": "Secondary text on violet tint", "fg": "text-2", "bg": "tint-violet", "min": 4.5},
+    {"name": "Nav badge on mustard", "fg": "on-secondary", "bg": "secondary", "min": 3}
   ],
   "radius": {
-    "button": 4,
-    "input": 5,
+    "button": 6,
+    "input": 6,
     "card": 6,
     "dialog": 8,
     "sheet": 12
@@ -329,9 +359,9 @@
       "line": 40
     },
     "page-heading": {
-      "size": 26,
+      "size": 28,
       "weight": 700,
-      "line": 32
+      "line": 34
     },
     "section-heading": {
       "size": 20,
@@ -364,10 +394,10 @@
       "line": 16
     },
     "technical": {
-      "size": 12,
-      "weight": 500,
-      "line": 16,
-      "mono": true
+      "size": 13,
+      "weight": 400,
+      "line": 18,
+      "mono": false
     }
   }
 }

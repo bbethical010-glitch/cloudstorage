@@ -4,23 +4,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -28,6 +25,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
@@ -36,16 +34,20 @@ import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteStroke
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteType
-import com.pratham.cloudstorage.ui_v2.theme.fileTypeColor
+import com.pratham.cloudstorage.ui_v2.theme.fileTypeTintBg
 
-/** Graphite card: theme surface, 1 dp border, 6 dp radius, no shadow. Selected cards use the primary tint. */
+/**
+ * Graphite card: theme surface, 2 dp outline, 6 dp radius. [lift] adds a hard shadow (for the one thing that
+ * matters most on a screen). Selected cards use the mustard tint.
+ */
 @Composable
 fun GCard(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
     onClickLabel: String? = null,
-    contentPadding: androidx.compose.ui.unit.Dp = 16.dp,
+    contentPadding: Dp = 16.dp,
+    lift: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = GraphiteTheme.colors
@@ -53,9 +55,10 @@ fun GCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .then(if (lift > 0.dp) Modifier.hardShadow(c.hardShadow, lift, GraphiteRadius.Card) else Modifier)
             .clip(shape)
-            .background(if (selected) c.primarySubtle else c.surface)
-            .border(if (selected) GraphiteStroke.Emphasis else GraphiteStroke.Hairline, if (selected) c.primary else c.border, shape)
+            .background(if (selected) c.tintMustard else c.surface)
+            .border(GraphiteStroke.Emphasis, c.outline, shape)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick) else Modifier)
             .semantics { if (onClick != null) this.selected = selected }
             .padding(contentPadding),
@@ -77,20 +80,10 @@ fun GSectionHeader(title: String, modifier: Modifier = Modifier, trailing: (@Com
     }
 }
 
-/** Small tinted square holding a file-type icon. File type shows only here, never as a row colour. */
+/** Small tinted, outlined square holding a file-type icon. File type shows only here, never as a row colour. */
 @Composable
-fun GFileTypeIcon(type: FileTypeClass, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 36.dp) {
-    val c = GraphiteTheme.colors
-    val tint = c.fileTypeColor(type)
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(RoundedCornerShape(GraphiteRadius.Button))
-            .background(tint.copy(alpha = if (c.isDark) 0.16f else 0.12f)),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(fileTypeIcon(type), contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.5f))
-    }
+fun GFileTypeIcon(type: FileTypeClass, modifier: Modifier = Modifier, size: Dp = 42.dp) {
+    GIconTile(fileTypeIcon(type), GraphiteTheme.colors.fileTypeTintBg(type), modifier, size)
 }
 
 fun fileTypeIcon(type: FileTypeClass): ImageVector = when (type) {
@@ -106,8 +99,8 @@ fun fileTypeIcon(type: FileTypeClass): ImageVector = when (type) {
 }
 
 /**
- * File row: type icon, name (truncated, full name read by TalkBack), mono size and date, optional shared badge
- * and a "More" button. Neutral background; selection uses the primary tint and a left bar.
+ * File row: type tile, name (truncated, full name read by TalkBack), size and date, optional shared badge and a
+ * "More" button. Neutral background; selection uses the mustard tint.
  */
 @Composable
 fun GFileRow(
@@ -126,8 +119,8 @@ fun GFileRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .background(if (selected) c.primarySubtle else c.surface)
+            .heightIn(min = 66.dp)
+            .background(if (selected) c.tintMustard else c.surface)
             .then(
                 when {
                     onToggleSelected != null -> Modifier.toggleable(selected, role = Role.Checkbox, onValueChange = onToggleSelected)
@@ -137,15 +130,14 @@ fun GFileRow(
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.width(3.dp).heightIn(min = 56.dp).background(if (selected) c.primary else c.surface.copy(alpha = 0f)))
         Row(
-            Modifier.weight(1f).padding(start = 9.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.weight(1f).padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             GFileTypeIcon(type)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(name, style = EnablitTypographyV2.bodyMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(name, style = EnablitTypographyV2.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("$sizeText · $modifiedText", style = GraphiteType.technical, color = c.text2, maxLines = 1)
             }
             if (shared) GStatusBadge(GStatus.Shared)
@@ -154,24 +146,33 @@ fun GFileRow(
     }
 }
 
-/** Folder card: mustard folder icon on a neutral surface; selected uses the primary tint. */
+/** Folder card: a tinted folder with a tab. [tint] comes from [folderTint], so neighbours differ. */
 @Composable
 fun GFolderCard(
     name: String,
     meta: String,
     modifier: Modifier = Modifier,
-    selected: Boolean = false,
+    tint: Color = GraphiteTheme.colors.tintMustard,
+    onMore: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val c = GraphiteTheme.colors
-    GCard(modifier = modifier, selected = selected, onClick = onClick, onClickLabel = "Open folder", contentPadding = 12.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Lucide.Folder, contentDescription = null, tint = c.folderInk, modifier = Modifier.size(28.dp))
-            Column(Modifier.weight(1f)) {
-                Text(name, style = EnablitTypographyV2.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(meta, style = GraphiteType.technical, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 88.dp)
+            .clip(GFolderShape)
+            .background(tint)
+            .border(GraphiteStroke.Emphasis, c.outline, GFolderShape)
+            .clickable(role = Role.Button, onClickLabel = "Open folder", onClick = onClick)
+            .padding(top = GFolderShape.TabHeight),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f).padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = if (onMore == null) 14.dp else 0.dp)) {
+            Text(name, style = EnablitTypographyV2.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(meta, style = GraphiteType.technical, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        if (onMore != null) GIconButton(Lucide.EllipsisVertical, contentDescription = "More for $name", onClick = onMore)
     }
 }
 
@@ -193,9 +194,7 @@ fun GEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(Modifier.size(56.dp).clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface2), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = c.text2, modifier = Modifier.size(28.dp))
-        }
+        GIconTile(icon, c.tintMustard, size = 56.dp)
         Text(title, style = EnablitTypographyV2.titleMedium, color = c.text, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Text(message, style = EnablitTypographyV2.bodyMedium, color = c.text2, textAlign = TextAlign.Center)
         if (actionLabel != null && onAction != null) {

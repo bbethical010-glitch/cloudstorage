@@ -19,6 +19,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi")
 class GraphiteG3SetupShots {
+    @get:org.junit.Rule val still = StillAnimations()
+
     private fun shot(name: String, content: @Composable () -> Unit) {
         for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
             captureRoboImage("build/outputs/roborazzi/g3/setup_${name}_${mode.name.lowercase()}.png") {

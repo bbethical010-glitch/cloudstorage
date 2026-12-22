@@ -1,8 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppIcon } from '../../components/ui/AppIcon';
+import { Button } from '../../components/ui/controls';
+import { FileTile } from '../../components/ui/FileTile';
+import { fieldClass, ModalError, ModalFrame } from '../../components/ui/overlays';
 import type { FileNode } from '../../../app/components/web/console/types';
 import { ShareApiError, validateShareUrl, type CreateShareParams } from '../../lib/shareApi';
 import { formatSize } from '../../lib/formatSize';
+
+const roleCard = (selected: boolean) => `flex flex-col gap-1 rounded-gs-card border-2 border-gs-outline p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gs-focus disabled:cursor-not-allowed disabled:border-dashed disabled:border-gs-border-strong disabled:bg-gs-surface-3 disabled:text-gs-text-disabled ${
+  selected ? 'bg-gs-secondary text-gs-on-secondary' : 'bg-gs-surface text-gs-text hover:bg-gs-surface-2'}`;
 
 interface ShareModalV2Props {
   item: FileNode | null;
@@ -90,254 +96,107 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
   };
 
   return (
-    <div className="gs-fade-in fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-gs-text/45 backdrop-blur-sm overflow-y-auto">
-      <div role="dialog" aria-modal="true" aria-label="Share" className="gs-pop-in relative w-full max-w-2xl bg-gs-surface border border-gs-border flex flex-col my-8">
-        {/* Modal Header */}
-        <div className="bg-gs-text text-gs-bg px-5 py-3 border-b border-gs-border flex items-center justify-between select-none">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 bg-gs-primary-subtle text-gs-primary-text border border-gs-border flex items-center justify-center">
-              <AppIcon name="share-2" size={18} />
-            </div>
-            <div className="flex flex-col">
-              <h2 className=" font-semibold text-sm text-gs-bg leading-tight">
-                Share
-              </h2>
-              <span className="text-xs font-mono text-gs-bg ">
-                Share link
-              </span>
-            </div>
+    <ModalFrame title="Share" titleId="share-dialog-title" icon="share-2" closeLabel="Close share dialog" onClose={onClose} size="xl">
+      <div className="flex flex-col gap-5 px-6 pt-4 pb-6">
+        {error && <ModalError>{error}</ModalError>}
+        <div className="flex items-center gap-3 rounded-gs-input bg-gs-surface-2 p-3">
+          <FileTile name={item.name} isDirectory={item.isDirectory} size="lg" />
+          <div className="min-w-0">
+            <h3 className="truncate text-base font-semibold text-gs-text">{item.name}</h3>
+            <p className="truncate text-[13px] text-gs-text-2">{item.size ? formatSize(item.size) : 'Folder'} · {item.path}</p>
           </div>
-          <button
-            aria-label="Close share dialog"
-            onClick={onClose}
-            className="w-7 h-7 bg-gs-primary text-gs-on-primary border border-gs-border flex items-center justify-center font-semibold text-sm hover:bg-gs-error-fill hover:text-gs-on-error transition-all"
-          >
-            ✕
-          </button>
         </div>
 
-        {/* Modal Body */}
-        <div className="p-6 flex flex-col gap-6 max-h-[80vh] overflow-y-auto">
-          {error && <div role="alert" className="p-3 border border-gs-error bg-gs-error-bg text-gs-error text-xs font-bold">{error}</div>}
-          {/* Target Item Preview */}
-          <div className="bg-gs-surface border border-gs-border p-3 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-12 h-12 bg-gs-error-bg border border-gs-border flex flex-col items-center justify-center text-gs-error shrink-0">
-                <AppIcon name={item.isDirectory ? 'folder' : 'file-text'} size={20} className="leading-none" />
-                <span className="text-xs font-semibold mt-0.5 ">
-                  {item.isDirectory ? 'Folder' : 'File'}
-                </span>
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h3 className=" font-bold text-sm text-gs-text truncate">
-                    {item.name}
-                  </h3>
-                  <span className="px-1.5 py-0.2 bg-gs-text text-gs-bg text-xs font-bold shrink-0">
-                    {item.size ? formatSize(item.size) : 'Folder'}
-                  </span>
-                </div>
-                <p className="text-xs font-mono text-gs-text-2 truncate mt-0.5 flex items-center gap-1">
-                  <AppIcon name="smartphone" size={13} className="text-gs-primary-text" />
-                  {item.path}
-                </p>
-              </div>
-            </div>
-            <div className="hidden sm:flex flex-col items-end shrink-0">
-              <span className="text-xs font-semibold px-1.5 py-0.5 border border-gs-border bg-gs-primary-subtle text-gs-primary-text">
-                From your phone
+        <fieldset disabled={isGenerating} className="contents">
+          <div className="flex flex-col gap-2">
+            <span className="font-headline text-sm font-semibold text-gs-text">What can people do?</span>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              aria-pressed={role === 'VIEWER'}
+              onClick={() => { invalidate(); setRole('VIEWER'); }}
+              className={roleCard(role === 'VIEWER')}
+            >
+              <span className="flex items-center justify-between gap-2 text-base font-semibold">
+                Viewer
+                {role === 'VIEWER' && <AppIcon name="check" size={18} strokeWidth={3} />}
               </span>
+              <span className="font-body text-[13px] leading-[18px]">Look at and download files. Nothing can be added, changed or deleted.</span>
+              <span className="mt-1 text-[13px] font-semibold">Look only</span>
+            </button>
+            <button
+              type="button"
+              disabled={!item.isDirectory} aria-pressed={role === 'EDITOR'}
+              onClick={() => { invalidate(); setRole('EDITOR'); }}
+              className={roleCard(role === 'EDITOR')}
+            >
+              <span className="flex items-center justify-between gap-2 text-base font-semibold">
+                Contributor
+                {role === 'EDITOR' && <AppIcon name="check" size={18} strokeWidth={3} />}
+              </span>
+              <span className="font-body text-[13px] leading-[18px]">Also add new files to this folder. Nothing already there can be changed or deleted.</span>
+              <span className="mt-1 text-[13px] font-semibold">Look and add</span>
+            </button>
             </div>
           </div>
 
-          {/* Direct Peer Link Section */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-gs-text flex items-center gap-1.5">
-                <span className="w-2 h-2 bg-gs-error-bg" />
-                Link
-              </label>
-              <span className="text-xs font-bold text-gs-text-2">
-                {generatedLink ? 'Ready' : 'Not made yet'}
-              </span>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="share-expiry" className="flex min-h-6 items-center font-headline text-sm font-semibold text-gs-text">Link works for</label>
+              <div className="relative">
+                <select id="share-expiry" value={expiry} onChange={(e) => { invalidate(); setExpiry(e.target.value); }} className={`${fieldClass} cursor-pointer appearance-none pr-9`}>
+                  <option value="24h">1 day</option>
+                  <option value="1h">1 hour</option>
+                  <option value="7d">7 days</option>
+                </select>
+                <AppIcon name="chevron-down" size={18} className="pointer-events-none absolute top-3 right-3 text-gs-text" />
+              </div>
             </div>
-            <div className="flex flex-col sm:flex-row items-stretch gap-2">
-              <div className="relative flex-1">
+            <div className="flex flex-col gap-1.5">
+              <div className="flex min-h-6 items-center justify-between">
+                <label htmlFor="pass-check" className="cursor-pointer font-headline text-sm font-semibold text-gs-text">Require a password</label>
                 <input
-                  readOnly
-                  aria-label="Confirmed share link"
-                  placeholder="Create a share link first"
-                  value={generatedLink}
-                  className="w-full bg-gs-surface border border-gs-border py-2 px-3 font-mono text-xs text-gs-text select-all focus:outline-none"
-                  type="text"
+                  id="pass-check"
+                  checked={requirePassword}
+                  onChange={(e) => { invalidate(); setRequirePassword(e.target.checked); setPasskey(''); }}
+                  className="h-[18px] w-[18px] cursor-pointer accent-gs-primary"
+                  type="checkbox"
                 />
               </div>
-              <button
-                onClick={handleCopy}
-                disabled={!generatedLink || isGenerating}
-                className="flex items-center justify-center gap-1.5 px-4 py-2 bg-gs-primary text-gs-on-primary border border-gs-border font-bold text-xs hover:bg-gs-text hover:text-gs-bg transition-all shrink-0"
-              >
-                <AppIcon name={copied ? 'check' : 'copy'} size={16} />
-                <span>{copied ? 'Copied' : 'Copy link'}</span>
-              </button>
+              <input
+                disabled={!requirePassword}
+                value={passkey}
+                onChange={(e) => { invalidate(); setPasskey(e.target.value); }}
+                placeholder="At least 8 characters"
+                className={fieldClass}
+                type="password"
+                maxLength={1024}
+                autoComplete="new-password"
+                aria-label="New share password"
+              />
             </div>
           </div>
+        </fieldset>
 
-          {/* Peer Permission Role Selector */}
-          <fieldset disabled={isGenerating} className="contents">
-          <div className="flex flex-col gap-2.5">
-            <span className="text-xs font-semibold text-gs-text flex items-center gap-1.5">
-              <span className="w-2 h-2 bg-gs-text" />
-              What can people do?
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Viewer */}
-              <button type="button" aria-pressed={role === 'VIEWER'}
-                onClick={() => { invalidate(); setRole('VIEWER'); }}
-                className={`cursor-pointer relative p-3 border-2 border-gs-border flex flex-col justify-between transition-all select-none ${
-                  role === 'VIEWER'
-                    ? 'bg-gs-primary-subtle text-gs-primary-text '
-                    : 'bg-gs-surface hover:bg-gs-surface-2 '
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className=" font-semibold text-xs flex items-center gap-1 ">
-                      Viewer
-                    </span>
-                    <div className="w-4 h-4 rounded-full border border-gs-border bg-gs-surface flex items-center justify-center">
-                      {role === 'VIEWER' && <span className="w-2 h-2 rounded-full bg-gs-text block" />}
-                    </div>
-                  </div>
-                  <p className="text-xs font-body text-gs-text-2 leading-snug">
-                    Look at and download files. Nothing can be added, changed or deleted.
-                  </p>
-                </div>
-                <span className="mt-3 text-xs font-mono font-bold text-gs-text-2">
-                  Look only
-                </span>
-              </button>
-
-              {/* Contributor / Editor */}
-              <button type="button" disabled={!item.isDirectory} aria-pressed={role === 'EDITOR'}
-                onClick={() => { invalidate(); setRole('EDITOR'); }}
-                className={`cursor-pointer relative p-3 border-2 border-gs-border flex flex-col justify-between transition-all select-none ${
-                  role === 'EDITOR'
-                    ? 'bg-gs-primary-subtle text-gs-primary-text '
-                    : 'bg-gs-surface hover:bg-gs-surface-2 '
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className=" font-bold text-xs flex items-center gap-1 ">
-                      Contributor
-                    </span>
-                    <div className="w-4 h-4 rounded-full border border-gs-border bg-gs-surface flex items-center justify-center">
-                      {role === 'EDITOR' && <span className="w-2 h-2 rounded-full bg-gs-text block" />}
-                    </div>
-                  </div>
-                  <p className="text-xs font-body text-gs-text-2 leading-snug">
-                    Also add new files to this folder. Nothing already there can be changed or deleted.
-                  </p>
-                </div>
-                <span className="mt-3 text-xs font-mono font-bold text-gs-text-2">
-                  Look and add
-                </span>
-              </button>
-            </div>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between font-headline text-sm font-semibold text-gs-text">
+            <span>Link</span>
+            <span className="font-body text-xs font-normal text-gs-text-2">{generatedLink ? 'Ready' : 'Not made yet'}</span>
           </div>
-
-          {/* Link settings */}
-          <div className="border border-gs-border bg-gs-bg p-4 flex flex-col gap-4">
-            <div className="flex items-center justify-between border-b border-gs-border pb-2">
-              <span className=" font-semibold text-xs text-gs-text flex items-center gap-1.5">
-                <AppIcon name="lock" size={16} className="text-gs-primary-text" />
-                Link settings
-              </span>
-              <span className="text-xs font-bold text-gs-primary-text">
-                {generatedLink ? 'Confirmed' : 'Your choices'}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Expiry */}
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="share-expiry" className="text-xs font-bold text-gs-text">
-                  Link works for
-                </label>
-                <div className="relative">
-                  <select
-                    id="share-expiry"
-                    value={expiry}
-                    onChange={(e) => { invalidate(); setExpiry(e.target.value); }}
-                    className="w-full bg-gs-surface border border-gs-border py-2 pl-3 pr-8 font-body text-xs text-gs-text appearance-none focus:outline-none cursor-pointer"
-                  >
-                    <option value="24h">1 day</option>
-                    <option value="1h">1 hour</option>
-                    <option value="7d">7 days</option>
-                  </select>
-                  <AppIcon name="chevron-down" size={18} className="absolute right-2.5 top-2.5 pointer-events-none" />
-                </div>
-              </div>
-
-              {/* Password */}
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="pass-check" className="text-xs font-bold text-gs-text flex items-center gap-1.5 cursor-pointer">
-                    Require a password
-                  </label>
-                  <input
-                    id="pass-check"
-                    checked={requirePassword}
-                    onChange={(e) => { invalidate(); setRequirePassword(e.target.checked); setPasskey(''); }}
-                    className="w-4 h-4 border border-gs-border accent-gs-primary cursor-pointer"
-                    type="checkbox"
-                  />
-                </div>
-                <div className="relative">
-                  <input
-                    disabled={!requirePassword}
-                    value={passkey}
-                    onChange={(e) => { invalidate(); setPasskey(e.target.value); }}
-                    placeholder="At least 8 characters"
-                    className="w-full bg-gs-surface border border-gs-border py-2 pl-3 pr-8 font-mono text-xs text-gs-text focus:outline-none disabled:opacity-50"
-                    type="password"
-                    maxLength={1024}
-                    autoComplete="new-password"
-                    aria-label="New share password"
-                  />
-                  <AppIcon name="key" size={16} className="absolute right-2.5 top-2.5 text-gs-text-2" />
-                </div>
-              </div>
-            </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input readOnly aria-label="Confirmed share link" placeholder="Create a share link first" value={generatedLink} className={`${fieldClass} select-all`} type="text" />
+            <Button icon={copied ? 'check' : 'copy'} onClick={handleCopy} disabled={!generatedLink || isGenerating}>{copied ? 'Copied' : 'Copy link'}</Button>
           </div>
-          </fieldset>
         </div>
 
-        {/* Modal Footer */}
-        <div className="bg-gs-surface-3 px-6 py-4 border-t border-gs-border flex items-center justify-between gap-3">
-          <div className="hidden sm:flex items-center gap-1 text-xs font-mono text-gs-text-2 ">
-            <AppIcon name="shield-check" size={15} className="text-gs-text" />
-            {generatedLink ? 'Link ready' : 'Your phone confirms the link when you create it'}
-          </div>
-          <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
-            <button
-              onClick={onClose}
-              className="w-1/2 sm:w-auto px-5 py-2.5 bg-gs-surface text-gs-text border border-gs-border text-xs font-bold hover:bg-gs-surface-2 transition-all"
-            >
-              Close
-            </button>
-            <button
-              onClick={handleGenerate}
-              aria-label="Create link"
-              disabled={isGenerating}
-              className="w-1/2 sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 bg-gs-text text-gs-bg border border-gs-border text-xs font-semibold hover:bg-gs-primary hover:text-gs-on-primary transition-all"
-            >
-              <AppIcon name="key-round" size={18} />
-              <span>{isGenerating ? 'Creating…' : 'Create link'}</span>
-            </button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[13px] text-gs-text-2">{generatedLink ? 'Link ready' : 'Your phone confirms the link when you create it'}</p>
+          <div className="ml-auto flex items-center gap-3 pr-[3px]">
+            <Button onClick={onClose}>Close</Button>
+            <Button variant="primary" icon="link" onClick={handleGenerate} aria-label="Create link" disabled={isGenerating}>{isGenerating ? 'Creating…' : 'Create link'}</Button>
           </div>
         </div>
       </div>
-    </div>
+    </ModalFrame>
   );
 };

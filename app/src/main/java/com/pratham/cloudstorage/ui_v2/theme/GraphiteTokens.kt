@@ -54,7 +54,14 @@ data class GraphiteColors(
     val ftDocument: Color,
     val ftCode: Color,
     val ftFolder: Color,
-    val scrimShadow: Color
+    val scrimShadow: Color,
+    val outline: Color,
+    val hardShadow: Color,
+    val tintRed: Color,
+    val tintMustard: Color,
+    val tintBlue: Color,
+    val tintGreen: Color,
+    val tintViolet: Color
 )
 
 val GraphiteLightColors = GraphiteColors(
@@ -75,7 +82,7 @@ val GraphiteLightColors = GraphiteColors(
     surface3 = Color(0xFFDEDFDC),
     surfaceRaised = Color(0xFFFFFFFF),
     text = Color(0xFF222629),
-    text2 = Color(0xFF626A6C),
+    text2 = Color(0xFF596163),
     text3 = Color(0xFF656D6E),
     textDisabled = Color(0xFFAEB2B0),
     border = Color(0xFFD4D6D3),
@@ -104,7 +111,14 @@ val GraphiteLightColors = GraphiteColors(
     ftDocument = Color(0xFF526B8A),
     ftCode = Color(0xFF52636D),
     ftFolder = Color(0xFFD7A928),
-    scrimShadow = Color(0x24171919)
+    scrimShadow = Color(0x24171919),
+    outline = Color(0xFF222629),
+    hardShadow = Color(0xFF222629),
+    tintRed = Color(0xFFF6DEDB),
+    tintMustard = Color(0xFFF8E9BD),
+    tintBlue = Color(0xFFD9E5F4),
+    tintGreen = Color(0xFFD5EBDD),
+    tintViolet = Color(0xFFE6DDF1)
 )
 
 val GraphiteDarkColors = GraphiteColors(
@@ -154,12 +168,19 @@ val GraphiteDarkColors = GraphiteColors(
     ftDocument = Color(0xFF9AB3D1),
     ftCode = Color(0xFFA5B7C1),
     ftFolder = Color(0xFFE9BE4C),
-    scrimShadow = Color(0x80000000)
+    scrimShadow = Color(0x80000000),
+    outline = Color(0xFF8F999B),
+    hardShadow = Color(0xFF566063),
+    tintRed = Color(0xFF4A2B2A),
+    tintMustard = Color(0xFF453A1E),
+    tintBlue = Color(0xFF22374F),
+    tintGreen = Color(0xFF1C3D2D),
+    tintViolet = Color(0xFF362F4A)
 )
 
 object GraphiteRadius {
-    val Button = 4.dp
-    val Input = 5.dp
+    val Button = 6.dp
+    val Input = 6.dp
     val Card = 6.dp
     val Dialog = 8.dp
     val Sheet = 12.dp

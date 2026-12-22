@@ -30,7 +30,7 @@ test('a 1,200-file folder shows its first page at once, draws in steps, and fill
 
   release();
   await expect(page.getByRole('status').filter({ hasText: /Loading/ })).toHaveCount(0, { timeout: 10_000 });
-  await expect(page.getByText('/ 1202 items')).toBeVisible();
+  await expect(page.getByText('1,202 items')).toBeVisible();
   // Scrolling to the end draws more.
   const shown = await fileSection(page).getByText(/^IMG_\d{4}\.jpg$/).count();
   await fileSection(page).getByRole('button', { name: /^Show more/ }).click();

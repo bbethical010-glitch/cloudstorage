@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -35,7 +34,6 @@ import com.pratham.cloudstorage.ProfileManager
 import com.pratham.cloudstorage.SecurityProfile
 import com.pratham.cloudstorage.VaultRole
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
-import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
 import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
 import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
@@ -136,7 +134,7 @@ fun UsersScreenV2(manager: ProfileManager, consoleUrl: String?, onBack: () -> Un
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             GIconButton(Lucide.ArrowLeft, "Back to More", onBack, tint = c.text)
-            Text("People", style = EnablitTypographyV2.headlineSmall, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
+            Text("People", style = EnablitTypographyV2.headlineLarge, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
         }
         Text(
             "Give each person their own username and password. They open your link and sign in, no invite needed.",
@@ -152,7 +150,7 @@ fun UsersScreenV2(manager: ProfileManager, consoleUrl: String?, onBack: () -> Un
                 enabled = !busy && generation != null
             )
             GButton(
-                "Copy sign-in link",
+                "Copy link",
                 {
                     consoleUrl?.let {
                         clipboard.setText(AnnotatedString(it))
@@ -192,7 +190,7 @@ fun UsersScreenV2(manager: ProfileManager, consoleUrl: String?, onBack: () -> Un
                             color = c.text2
                         )
                     }
-                    GStatusBadge(GStatus.Neutral, label = if (profile.isOwner) "You" else role.displayName)
+                    GStatusBadge(GStatus.Neutral, label = if (profile.isOwner) "You" else role.displayName, showIcon = false)
                 }
                 if (!profile.isOwner) {
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

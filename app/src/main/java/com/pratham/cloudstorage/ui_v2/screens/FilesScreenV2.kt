@@ -9,15 +9,18 @@ import com.pratham.cloudstorage.ui_v2.components.screenFadeThrough
 import com.pratham.cloudstorage.ui_v2.components.weather.rememberReduceMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,16 +47,18 @@ import com.pratham.cloudstorage.NativeFilesState
 import com.pratham.cloudstorage.VaultPathPolicy
 import com.pratham.cloudstorage.transferBytes
 import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
-import com.pratham.cloudstorage.ui_v2.components.graphite.GDivider
 import com.pratham.cloudstorage.ui_v2.components.graphite.GEmptyState
 import com.pratham.cloudstorage.ui_v2.components.graphite.GErrorCard
 import com.pratham.cloudstorage.ui_v2.components.graphite.GErrorLevel
 import com.pratham.cloudstorage.ui_v2.components.graphite.GFileRow
+import com.pratham.cloudstorage.ui_v2.components.graphite.GFolderCard
 import com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton
 import com.pratham.cloudstorage.ui_v2.components.graphite.GMenu
 import com.pratham.cloudstorage.ui_v2.components.graphite.GMenuItem
 import com.pratham.cloudstorage.ui_v2.components.graphite.GSegmented
 import com.pratham.cloudstorage.ui_v2.components.graphite.GTextField
+import com.pratham.cloudstorage.ui_v2.components.graphite.folderTint
+import com.pratham.cloudstorage.ui_v2.components.graphite.listCardSegment
 import com.pratham.cloudstorage.ui_v2.copy.problem
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
@@ -147,12 +153,12 @@ fun FilesScreenV2(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (!atRoot) GIconButton(Lucide.ArrowLeft, "Go up a folder", { onNavigate(parent) }, tint = c.text)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (!atRoot) GIconButton(Lucide.ArrowLeft, "Go up a folder", { onNavigate(parent) })
             Column(Modifier.weight(1f)) {
                 Text(
                     if (atRoot) "Files" else state.path.segments.last(),
-                    style = EnablitTypographyV2.headlineSmall,
+                    style = if (atRoot) EnablitTypographyV2.headlineLarge else EnablitTypographyV2.headlineSmall,
                     color = c.text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -168,15 +174,16 @@ fun FilesScreenV2(
                     )
                 }
             }
-            GIconButton(Lucide.FolderPlus, "New folder", { showCreateFolder = true }, tint = c.text)
-            GIconButton(Lucide.Camera, "Scan a page into this folder", onUploadFile, tint = c.text)
-            GIconButton(Lucide.RefreshCw, "Refresh", onRefresh, tint = c.text)
+            GIconButton(Lucide.FolderPlus, "New folder", { showCreateFolder = true }, outlined = true)
+            GIconButton(Lucide.Camera, "Scan a page into this folder", onUploadFile, outlined = true)
+            GIconButton(Lucide.RefreshCw, "Refresh", onRefresh, outlined = true)
         }
 
         GTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
             label = "Search this folder",
+            showLabel = false,
             leadingIcon = Lucide.Search,
             trailing = if (searchQuery.isNotEmpty()) ({ GIconButton(Lucide.X, "Clear search", { searchQuery = "" }) }) else null
         )
@@ -256,31 +263,55 @@ fun FilesScreenV2(
                                 style = EnablitTypographyV2.labelMedium,
                                 color = c.text2
                             )
-                            LazyColumn(Modifier.fillMaxSize().clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface)) {
-                                items(entries, key = { it.document.id }) { entry ->
+                            val (folders, files) = remember(entries) { entries.partition { it.document.directory } }
+                            val columns = if (LocalDensity.current.fontScale > 1.3f) 1 else 2
+                            val folderRows = remember(folders, columns) { folders.chunked(columns) }
+                            // The menu both a folder card and a file row open from their "More" button.
+                            val menu: @Composable BoxScope.(NativeDocument) -> Unit = { doc ->
+                                Box(Modifier.align(Alignment.TopEnd)) {
+                                    GMenu(
+                                        expanded = menuFor == doc.id,
+                                        onDismiss = { menuFor = null },
+                                        items = listOf(
+                                            GMenuItem("Rename", Lucide.Pencil, onClick = { renameTarget = doc }),
+                                            GMenuItem("Delete", Lucide.Trash2, destructive = true, onClick = { deleteTarget = doc }),
+                                        )
+                                    )
+                                }
+                            }
+                            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp)) {
+                                itemsIndexed(folderRows, key = { _, row -> row.first().document.id }) { rowIndex, row ->
+                                    Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        row.forEachIndexed { i, entry ->
+                                            val doc = entry.document
+                                            Box(Modifier.weight(1f)) {
+                                                GFolderCard(
+                                                    name = doc.name,
+                                                    meta = if ((doc.modified ?: 0L) > 0L) friendlyDay(doc.modified) else "Folder",
+                                                    tint = c.folderTint(rowIndex * columns + i),
+                                                    onMore = { menuFor = doc.id },
+                                                    onClick = { onNavigate(entry.path) },
+                                                )
+                                                menu(doc)
+                                            }
+                                        }
+                                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                                    }
+                                }
+                                itemsIndexed(files, key = { _, entry -> entry.document.id }) { index, entry ->
                                     val doc = entry.document
-                                    Box {
+                                    Box(Modifier.listCardSegment(c, first = index == 0, last = index == files.lastIndex)) {
                                         GFileRow(
                                             name = doc.name,
-                                            type = fileTypeClassOf(doc.directory, doc.mimeType, doc.name),
-                                            sizeText = if (doc.directory) "Folder" else transferBytes(doc.size ?: 0L),
+                                            type = fileTypeClassOf(false, doc.mimeType, doc.name),
+                                            sizeText = transferBytes(doc.size ?: 0L),
                                             modifiedText = friendlyDay(doc.modified),
-                                            // S11: a file tap opens the file; a folder tap opens the folder.
-                                            onClick = { if (doc.directory) onNavigate(entry.path) else onOpen(entry) },
+                                            // S11: a file tap opens the file; a folder tap (above) opens the folder.
+                                            onClick = { onOpen(entry) },
                                             onMore = { menuFor = doc.id }
                                         )
-                                        Box(Modifier.align(Alignment.TopEnd)) {
-                                            GMenu(
-                                                expanded = menuFor == doc.id,
-                                                onDismiss = { menuFor = null },
-                                                items = listOf(
-                                                    GMenuItem("Rename", Lucide.Pencil, onClick = { renameTarget = doc }),
-                                                    GMenuItem("Delete", Lucide.Trash2, destructive = true, onClick = { deleteTarget = doc }),
-                                                )
-                                            )
-                                        }
+                                        menu(doc)
                                     }
-                                    GDivider()
                                 }
                             }
                         }

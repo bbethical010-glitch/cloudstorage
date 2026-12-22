@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { AppIcon } from '../../components/ui/AppIcon';
+import { Button } from '../../components/ui/controls';
+import { fieldClass, ModalError, ModalFrame } from '../../components/ui/overlays';
 
 interface NewFolderModalV2Props {
   currentPath: string;
@@ -56,130 +58,55 @@ const NewFolderSession: React.FC<NewFolderModalV2Props> = ({
   };
 
   return (
-    <div className="gs-fade-in fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 flex items-center justify-center p-4 bg-gs-text/40 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-busy={isSubmitting} className="gs-pop-in w-full max-w-xl bg-gs-surface border border-gs-border flex flex-col relative select-none">
-        {/* Modal Header */}
-        <div className="bg-gs-primary-subtle px-5 py-3 border-b border-gs-border flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 bg-gs-text text-gs-bg border border-gs-border flex items-center justify-center">
-              <AppIcon name="folder-plus" size={18} />
-            </div>
-            <h2 id={`${id}-title`} className=" font-semibold text-base text-gs-text leading-none">
-              New folder
-            </h2>
+    <ModalFrame title="New folder" titleId={`${id}-title`} icon="folder-plus" tint="bg-gs-tint-mustard" closeLabel="Close new folder dialog" onClose={onClose} busy={isSubmitting}>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-5 px-6 pt-4 pb-6">
+        {error && <ModalError id={`${id}-error`}>{error}</ModalError>}
+        <p className="flex min-w-0 items-center gap-2 text-sm text-gs-text-2">
+          <AppIcon name="corner-down-right" size={18} className="shrink-0" />
+          In: <span className="truncate font-semibold text-gs-text">{currentPath || '/'}</span>
+        </p>
+
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between font-headline text-sm font-semibold text-gs-text">
+            <label htmlFor={`${id}-name`}>Folder name <span className="text-gs-primary-text">*</span></label>
+            <span className="font-body text-xs font-normal tabular-nums text-gs-text-2">{folderName.length} / 64</span>
           </div>
-          <button
-            onClick={onClose}
+          <input
+            id={`${id}-name`}
+            autoFocus
             disabled={isSubmitting}
-            aria-label="Close new folder dialog"
-            className="w-7 h-7 bg-gs-surface border border-gs-border text-gs-text flex items-center justify-center font-bold text-xs hover:bg-gs-error-fill hover:text-gs-on-error transition-all"
-            title="Close"
-          >
-            ✕
-          </button>
+            required
+            aria-describedby={error ? `${id}-error` : undefined}
+            maxLength={64}
+            value={folderName}
+            onChange={(e) => { setFolderName(e.target.value); setError(null); }}
+            placeholder="For example, Summer trip"
+            className={fieldClass}
+            type="text"
+          />
+          <p className="text-xs text-gs-text-2">Letters, numbers, spaces and hyphens.</p>
         </div>
 
-        {/* Modal Body */}
-        <form onSubmit={handleSubmit} className="p-6 flex flex-col gap-6">
-          {error && <div id={`${id}-error`} role="alert" className="p-3 border border-gs-error bg-gs-error-bg text-gs-error text-xs font-bold">{error}</div>}
-          {/* Target Directory Path Badge */}
-          <div className="flex items-center gap-2.5 p-2.5 bg-gs-surface-2 border border-gs-border">
-            <AppIcon name="corner-down-right" size={20} className="text-gs-text-2" />
-            <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0">
-              <span className=" text-xs font-bold text-gs-text-2">
-                In:
-              </span>
-              <span className="font-mono text-xs font-bold text-gs-text truncate bg-gs-surface px-1.5 py-0.5 border border-gs-border">
-                {currentPath || '/'}
-              </span>
-            </div>
+        <div className="flex flex-col gap-2">
+          <span className="font-headline text-sm font-semibold text-gs-text">Ideas:</span>
+          <div className="flex flex-wrap gap-2">
+            {presets.map((preset) => (
+              <Button key={preset} size="sm" disabled={isSubmitting} onClick={() => handleAppendPreset(preset)}>+ {preset}</Button>
+            ))}
           </div>
+        </div>
 
-          {/* Folder Name Input */}
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor={`${id}-name`}
-              className=" text-xs font-semibold text-gs-text flex items-center justify-between"
-            >
-              <span>Folder name <span className="text-gs-primary-text">*</span></span>
-              <span className="text-xs font-mono text-gs-text-2 font-semibold">
-                {folderName.length} / 64
-              </span>
-            </label>
-            <div className="relative">
-              <input
-                id={`${id}-name`}
-                autoFocus
-                disabled={isSubmitting}
-                required
-                aria-describedby={error ? `${id}-error` : undefined}
-                maxLength={64}
-                value={folderName}
-                onChange={(e) => { setFolderName(e.target.value); setError(null); }}
-                placeholder="For example, Summer trip"
-                className="w-full bg-gs-surface border border-gs-border px-3.5 py-2.5 font-body text-sm text-gs-text placeholder:text-gs-text-3 focus:outline-none focus:bg-gs-surface transition-all"
-                type="text"
-              />
-            </div>
-            <p className="font-body text-xs text-gs-text-2 flex items-center gap-1 mt-0.5">
-              <AppIcon name="info" size={13} className="text-gs-text-2" />
-              Letters, numbers, spaces and hyphens.
-            </p>
-          </div>
+        {/* No folder-creation permission contract exists. Keep the limitation visible. */}
+        <div className="rounded-gs-input bg-gs-surface-2 p-3 text-sm">
+          <span className="block font-headline font-semibold text-gs-text">Who can see it</span>
+          <span className="text-gs-text-2">It follows the same sharing rules as the folder it’s in.</span>
+        </div>
 
-          {/* Quick Preset Chips */}
-          <div className="flex flex-col gap-2">
-            <span className=" text-xs font-bold text-gs-text-2">
-              Ideas:
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {presets.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={() => handleAppendPreset(preset)}
-                  className="px-2.5 py-1 bg-gs-surface-2 border border-gs-border text-xs font-bold hover:bg-gs-primary hover:text-gs-on-primary transition-all"
-                >
-                  + {preset}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* No folder-creation permission contract exists. Keep the limitation visible. */}
-          <div className="border border-gs-border p-3 bg-gs-surface-2/60 flex items-start gap-3">
-            <div className="flex flex-col">
-              <span className=" text-xs font-bold text-gs-text">
-                Who can see it
-              </span>
-              <span className="font-body text-xs text-gs-text-2 leading-snug mt-0.5">
-                It follows the same sharing rules as the folder it’s in.
-              </span>
-            </div>
-          </div>
-
-          {/* Modal Footer */}
-          <div className="pt-2 flex items-center justify-end gap-3 border-t border-gs-border">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="px-5 py-2.5 bg-gs-surface text-gs-text border border-gs-border text-xs font-bold hover:bg-gs-text hover:text-gs-bg transition-all"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={!folderName.trim() || isSubmitting}
-              className="flex items-center gap-2 px-5 py-2.5 bg-gs-primary text-gs-on-primary border border-gs-border text-xs font-semibold hover:bg-gs-text hover:text-gs-bg transition-all disabled:opacity-50"
-            >
-              <AppIcon name="folder-plus" size={18} />
-              <span>{isSubmitting ? 'Creating…' : 'Create folder'}</span>
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="flex items-center justify-end gap-3 pr-[3px]">
+          <Button onClick={onClose} disabled={isSubmitting}>Cancel</Button>
+          <Button type="submit" variant="primary" icon="folder-plus" disabled={!folderName.trim() || isSubmitting}>{isSubmitting ? 'Creating…' : 'Create folder'}</Button>
+        </div>
+      </form>
+    </ModalFrame>
   );
 };

@@ -23,7 +23,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -229,7 +228,7 @@ internal fun DiagnosticsContent(
         items(events.asReversed(), key = { it }) { line ->
             Text(
                 line,
-                style = com.pratham.cloudstorage.ui_v2.theme.GraphiteType.technical,
+                style = com.pratham.cloudstorage.ui_v2.theme.GraphiteType.code,
                 color = c.text,
                 modifier = Modifier.fillMaxWidth()
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius.Input))

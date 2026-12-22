@@ -36,10 +36,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.pratham.cloudstorage.ui_v2.components.graphite.GLift
+import com.pratham.cloudstorage.ui_v2.components.graphite.hardShadow
 import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteStroke
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteType
 
 /**
  * Home's core control (P2): the weather shows the cloud's real state, and the whole card is the start/stop
@@ -56,7 +59,7 @@ fun WeatherNodeControl(
     hint: String? = null,
 ) {
     val c = GraphiteTheme.colors
-    val shape = RoundedCornerShape(GraphiteRadius.Card)
+    val shape = RoundedCornerShape(GraphiteRadius.Dialog)
     val shownHint = hint ?: weather.hint
     // The whole hero toggles the cloud. When the hint talks about something else (reconnecting, Wi-Fi only…),
     // still say what a tap does, so a tap never turns the cloud off by surprise.
@@ -65,13 +68,13 @@ fun WeatherNodeControl(
         isNodeRunning -> "Tap to turn it off"
         else -> "Tap to turn it on"
     }
-    // Press feedback on the same frame as the touch: the card dips slightly and the phone ticks, so a tap is felt
+    // Press feedback on the same frame as the touch: the card sinks into its shadow and the phone ticks, so a tap is felt
     // before the cloud's state changes (the state itself follows at once too; see NodeToggleFeedback).
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val reduceMotion = rememberReduceMotion()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && !reduceMotion) 0.97f else 1f,
+    val sink by animateFloatAsState(
+        targetValue = if (pressed && !reduceMotion) 1f else 0f,
         animationSpec = tween(durationMillis = if (pressed) 60 else 120),
         label = "cloud-press",
     )
@@ -79,10 +82,11 @@ fun WeatherNodeControl(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .hardShadow(c.hardShadow, GLift.Dialog, GraphiteRadius.Dialog)
+            .graphicsLayer { translationX = sink * GLift.Dialog.toPx(); translationY = sink * GLift.Dialog.toPx() }
             .clip(shape)
-            .background(c.surface)
-            .border(GraphiteStroke.Hairline, c.border, shape)
+            .background(if (isNodeRunning || isNodeStarting) c.tintBlue else c.surface)
+            .border(GraphiteStroke.Emphasis, c.outline, shape)
             .clickable(
                 interactionSource = interaction,
                 indication = rememberRipple(color = c.primary),
@@ -101,13 +105,13 @@ fun WeatherNodeControl(
         WeatherElement(weather, size = 152.dp)
         Text(
             weather.line,
-            style = EnablitTypographyV2.headlineMedium,
+            style = GraphiteType.figure,
             color = c.text,
             textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() }
         )
-        Text(shownHint, style = EnablitTypographyV2.bodyMedium, color = c.text2, textAlign = TextAlign.Center)
-        if (tapCue != null) Text(tapCue, style = EnablitTypographyV2.labelMedium, color = c.text2, textAlign = TextAlign.Center)
+        Text(shownHint, style = EnablitTypographyV2.bodyMedium, color = c.text, textAlign = TextAlign.Center)
+        if (tapCue != null) Text(tapCue, style = EnablitTypographyV2.labelMedium, color = c.text, textAlign = TextAlign.Center)
     }
 }
 

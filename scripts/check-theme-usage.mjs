@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Graphite Signal guard for the web console and share page: components use gs-* theme utilities only.
-// Fails on old Neo-Bauhaus utilities, raw hex colours, hard offset shadows, off-scale small text and faded
+// Fails on old Neo-Bauhaus utilities, raw hex colours, ad-hoc hard shadows (use .gs-press/.gs-lift), Space Grotesk
+// named outside the theme (use font-headline), off-scale small text and faded
 // placeholder colours in ui/src/app-v2.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -20,8 +21,8 @@ const PREFIX = '(?:bg|text|border|ring|divide|accent|fill|stroke|from|via|to|out
 const rules = [
   { name: 'old kit utility', re: new RegExp(`(?<![\\w-])${PREFIX}-(?:${OLD.join('|')})(?:/\\d+)?(?![\\w-])`, 'g') },
   { name: 'raw hex colour', re: /#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3}(?:[0-9a-fA-F]{2})?)?\b(?![\w-])/g },
-  { name: 'hard offset shadow', re: /shadow-\[\d+px_\d+px_0/g },
-  { name: 'Space Grotesk', re: /Space Grotesk/g },
+  { name: 'ad-hoc hard shadow (use .gs-press, .gs-lift or .gs-lift-lg)', re: /shadow-\[\d+px_\d+px_0/g },
+  { name: 'Space Grotesk by name (use font-headline)', re: /Space Grotesk/g, not: /styles\/(?:graphite-fonts|v2-theme)\.css$/ },
   { name: 'Material Symbols icon (use AppIcon)', re: /material-symbols/g },
   { name: 'third-party font host', re: /fonts\.(?:googleapis|gstatic)\.com/g },
   // G6: the type scale starts at 12 px (caption); smaller text is off-scale and hard to read.
@@ -42,7 +43,7 @@ const hits = [];
 for (const f of files) {
   readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
     if (line.includes('graphite-allow')) return;
-    for (const r of rules) for (const m of line.matchAll(r.re)) hits.push(`${relative(root, f)}:${i + 1} ${r.name}: ${m[0]}`);
+    for (const r of rules) if (!r.not?.test(f)) for (const m of line.matchAll(r.re)) hits.push(`${relative(root, f)}:${i + 1} ${r.name}: ${m[0]}`);
   });
 }
 if (hits.length) { console.error(`Graphite theme usage: ${hits.length} problem(s)\n- ` + hits.join('\n- ')); process.exit(1); }

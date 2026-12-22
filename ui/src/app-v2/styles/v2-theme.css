@@ -1,4 +1,7 @@
-/* Enablit web console theme: Graphite Signal (owner decision 2026-12-14).
+/* Enablit web console theme: the Graphite Signal colours with a soft neo-brutalist layer (owner approved 2026-12-22,
+   mockup "Enablit soft-brutalist mockup"): Space Grotesk headings and controls, 2 px outlines on what can be pressed
+   or holds something, and a hard offset shadow (.gs-press, .gs-lift*) only on the few things that matter
+   most: the main action, what is moving now, a selected file, dialogs. Dividers inside a card stay 1 px.
    Colours come from graphite-tokens.css, generated from design/tokens/graphite-signal.json.
    Components use the gs-* utilities (bg-gs-surface, text-gs-text-2, border-gs-border, ...), never raw hex. */
 @import "tailwindcss";
@@ -53,6 +56,13 @@
   --color-gs-ft-code: var(--gs-ft-code);
   --color-gs-ft-folder: var(--gs-ft-folder);
   --color-gs-scrim-shadow: var(--gs-scrim-shadow);
+  --color-gs-outline: var(--gs-outline);
+  --color-gs-hard-shadow: var(--gs-hard-shadow);
+  --color-gs-tint-red: var(--gs-tint-red);
+  --color-gs-tint-mustard: var(--gs-tint-mustard);
+  --color-gs-tint-blue: var(--gs-tint-blue);
+  --color-gs-tint-green: var(--gs-tint-green);
+  --color-gs-tint-violet: var(--gs-tint-violet);
   --radius-gs-button: var(--gs-radius-button);
   --radius-gs-input: var(--gs-radius-input);
   --radius-gs-card: var(--gs-radius-card);
@@ -63,7 +73,7 @@
 @theme {
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-headline: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-headline: "Space Grotesk", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --shadow-gs-float: 0 8px 24px var(--gs-scrim-shadow), 0 1px 3px var(--gs-scrim-shadow);
 }
@@ -72,7 +82,26 @@ html {
   background: var(--gs-bg);
   color: var(--gs-text);
   font-family: var(--font-body);
-  -webkit-font-smoothing: antialiased;
+}
+
+@layer base {
+  /* Headings and controls speak in Space Grotesk; reading text inside a control asks for font-body. */
+  h1, h2, h3, h4, button, [role="button"], summary, legend { font-family: var(--font-headline); }
+  h1, h2 { letter-spacing: -0.02em; }
+  button:not(:disabled) { cursor: pointer; }
+}
+
+/* Hard offset shadows. A pressed control moves into its shadow. */
+.gs-lift-sm { box-shadow: 3px 3px 0 var(--gs-hard-shadow); }
+.gs-lift { box-shadow: 4px 4px 0 var(--gs-hard-shadow); }
+.gs-lift-lg { box-shadow: 5px 5px 0 var(--gs-hard-shadow); }
+.gs-press { box-shadow: 3px 3px 0 var(--gs-hard-shadow); transition: transform .08s, box-shadow .08s, background-color .15s; }
+.gs-press:hover:not(:disabled) { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--gs-hard-shadow); }
+.gs-press:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--gs-hard-shadow); }
+.gs-press:disabled { box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .gs-press { transition: none; }
+  .gs-press:hover:not(:disabled), .gs-press:active:not(:disabled) { transform: none; }
 }
 
 :focus-visible {

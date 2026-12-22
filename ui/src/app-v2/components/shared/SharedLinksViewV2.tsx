@@ -16,11 +16,11 @@ interface SharedLinksViewV2Props {
 
 /** Every share link that works right now: what it opens, what people can do, until when, with copy and stop. */
 export const SharedLinksViewV2: React.FC<SharedLinksViewV2Props> = ({ canManage, shares, sharesState, onRefresh, onRevoke }) => (
-  <section className="flex w-full flex-col gap-6 px-8 py-8" aria-labelledby="shared-links-title">
+  <section className="flex w-full flex-col gap-6 p-7" aria-labelledby="shared-links-title">
     <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
       <div className="max-w-2xl">
-        <h1 id="shared-links-title" className="text-2xl font-bold text-gs-text">Shared links</h1>
-        <p className="mt-1 text-sm text-gs-text-2">
+        <h1 id="shared-links-title" className="text-[40px] leading-[44px] font-bold text-gs-text">Shared links</h1>
+        <p className="mt-1.5 text-[15px] leading-[22px] text-gs-text-2">
           Links you made with Share. Anyone with a link can open what it points to until it runs out or you stop it.
         </p>
       </div>
