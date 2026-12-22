@@ -10,7 +10,7 @@ import java.util.UUID
 class SafShareStorage(private val context: Context, private val rootUri: Uri) : ShareStorage {
     internal fun resolve(path: CanonicalStoragePath): DocumentFile? {
         var doc = DocumentFile.fromTreeUri(context, rootUri) ?: return null
-        for (segment in path.segments) doc = doc.listFiles().firstOrNull { it.name == segment } ?: return null
+        for (segment in path.segments) doc = SafChildren.find(context, doc, segment) ?: return null
         return doc
     }
     private fun metadata(file: DocumentFile, path: CanonicalStoragePath) = ShareStorage.Entry(file.name ?: "Storage", path.relative, file.isDirectory, file.length(), file.lastModified(), file.uri.toString())
@@ -22,7 +22,7 @@ class SafShareStorage(private val context: Context, private val rootUri: Uri) : 
     override fun stage(parent: CanonicalStoragePath, name: String): ShareStorage.PendingUpload? {
         parent.child(name) // Require exactly one safe child.
         val directory = resolve(parent) ?: return null
-        if (!directory.isDirectory || directory.findFile(name) != null) return null
+        if (!directory.isDirectory || SafChildren.find(context, directory, name) != null) return null
         val temporary = directory.createFile("application/octet-stream", ".partial_share_${UUID.randomUUID()}") ?: return null
         val output = context.contentResolver.openOutputStream(temporary.uri, "w") ?: run { temporary.delete(); throw IOException("Cannot open staged share file") }
         return object : ShareStorage.PendingUpload {
@@ -33,14 +33,14 @@ class SafShareStorage(private val context: Context, private val rootUri: Uri) : 
             override fun commit(): Boolean = commit { true }
             override fun commit(allowed: () -> Boolean): Boolean = synchronized(directory.uri.toString().intern()) {
                 if (!allowed()) throw StorageDeniedException()
-                if (directory.findFile(name) != null) return false
+                if (SafChildren.find(context, directory, name) != null) return false
                 if (!allowed()) throw StorageDeniedException() // Lookup itself may block or lose authority.
                 if (!temporary.renameTo(name)) return false
                 published = true
                 // A post-publication denial is unknown/completed effect, never confirmed cancellation.
                 try { if (!allowed()) throw IOException("Publication requires review") }
                 catch (_: Exception) { throw IOException("Publication requires review") }
-                temporary.name == name && directory.findFile(name)?.uri == temporary.uri
+                temporary.name == name && SafChildren.find(context, directory, name)?.uri == temporary.uri
             }
             override fun abort() {
                 runCatching { output.close() }

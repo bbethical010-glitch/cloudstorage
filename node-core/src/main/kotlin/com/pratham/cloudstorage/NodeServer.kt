@@ -13,6 +13,7 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.doublereceive.DoubleReceive
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
@@ -71,7 +72,13 @@ fun Application.nodeServer(host: NodeHost) {
     // Every local call (LAN, relay-forwarded, WebRTC-forwarded) counts as node work, so the host stays awake while
     // it runs (the phone's NodeWakeLockController).
     intercept(ApplicationCallPipeline.Setup) {
-        NodeActivity.begin().use { proceed() }
+        NodeActivity.begin().use {
+            // Anything but a read may change files: kept folder listings are dropped before and after it.
+            val change = call.request.httpMethod.value !in setOf("GET", "HEAD", "OPTIONS")
+            if (!change) { proceed(); return@use }
+            host.folderListings.changeStarted()
+            try { proceed() } finally { host.folderListings.changeFinished() }
+        }
     }
 
     install(StatusPages) {

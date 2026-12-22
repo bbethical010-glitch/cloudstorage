@@ -72,7 +72,10 @@ fun resolveFilePath(root: HostNode, path: String): HostNode? {
     var current = root
     for (segment in segments) {
         if (segment == "." || segment == "..") return null
-        current = current.children().firstOrNull { it.name == segment } ?: return null
+        // One lookup by name per segment. Listing the folder and asking each child its name cost thousands of
+        // provider queries in a large folder: 13 s to read one photo from a 3 320-item camera roll (device run
+        // 2026-12-22). The exact-name check keeps case-insensitive storage from answering for another spelling.
+        current = current.child(segment)?.takeIf { it.name == segment } ?: return null
     }
     return current
 }

@@ -22,7 +22,7 @@ class SafOfflineStorage(private val context: Context, private val rootUri: Uri) 
         require(path.segments.isNotEmpty())
         val parent = CanonicalStoragePath.parse(path.segments.dropLast(1).joinToString("/"))
         val directory = storage.resolve(parent) ?: return false
-        if (!directory.isDirectory || directory.findFile(path.segments.last()) != null) return false
+        if (!directory.isDirectory || SafChildren.find(context, directory, path.segments.last()) != null) return false
         beforeMutation()
         val created = directory.createDirectory(path.segments.last()) ?: return false
         if (created.name != path.segments.last()) { created.delete(); return false }

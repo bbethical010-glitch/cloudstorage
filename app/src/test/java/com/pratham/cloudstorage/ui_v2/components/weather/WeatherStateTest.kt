@@ -49,8 +49,14 @@ class WeatherStateTest {
         assertTrue(WeatherState.entries.none { w -> listOf(w.title, w.line, w.hint).any { banned.containsMatchIn(it) } })
     }
 
-    @Test fun waitingOrFinishedTransfersAreNotMovingFiles() {
-        for (status in TransferStatus.entries.filter { it != TransferStatus.ACTIVE && it != TransferStatus.VERIFYING }) {
+    @Test fun aFileBetweenChunksIsStillMoving() {
+        // Owner request 2026-12-22: the card no longer flips to "on" and back while a file waits for its next chunk.
+        assertEquals(WeatherState.Busy, w(transfers = listOf(TransferStatus.WAITING)))
+    }
+
+    @Test fun finishedOrStoppingTransfersAreNotMovingFiles() {
+        val moving = setOf(TransferStatus.ACTIVE, TransferStatus.WAITING, TransferStatus.VERIFYING)
+        for (status in TransferStatus.entries.filter { it !in moving }) {
             assertEquals("$status", WeatherState.On, w(transfers = listOf(status)))
         }
     }

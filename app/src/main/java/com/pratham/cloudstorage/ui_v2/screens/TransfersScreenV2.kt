@@ -53,12 +53,12 @@ import kotlinx.coroutines.delay
 
 /**
  * Plain words for each transfer state (P1). The enum's own labels stay for logs and notifications; S12 still
- * holds: nothing reads "done" unless the phone confirmed it.
+ * holds: nothing reads "done" unless the phone confirmed it. While a file is moving it reads only "Uploading" or
+ * "Downloading" (owner request 2026-12-22): the brief waits between chunks and the final check used to flash
+ * "Waiting for the other side" and "Checking it arrived safely", which looked like trouble.
  */
 internal fun TransferStatus.plainLabel(isDownload: Boolean): String = when (this) {
-    TransferStatus.ACTIVE -> if (isDownload) "Downloading" else "Uploading"
-    TransferStatus.WAITING -> "Waiting for the other side"
-    TransferStatus.VERIFYING -> "Checking it arrived safely"
+    TransferStatus.ACTIVE, TransferStatus.WAITING, TransferStatus.VERIFYING -> if (isDownload) "Downloading" else "Uploading"
     TransferStatus.CANCEL_REQUESTED -> "Stopping…"
     TransferStatus.COMPLETED -> "Done"
     TransferStatus.FAILED -> "Didn't finish"

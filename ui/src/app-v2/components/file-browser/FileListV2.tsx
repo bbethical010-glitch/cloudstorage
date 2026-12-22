@@ -1,4 +1,5 @@
 import React from 'react';
+import { useRenderLimit } from '../../lib/useRenderLimit';
 import { AppIcon } from '../../components/ui/AppIcon';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
 import { formatSize } from '../../lib/formatSize';
@@ -20,6 +21,7 @@ export const FileListV2: React.FC<FileListV2Props> = ({
   onDownloadItem,
   onOpenInspector,
 }) => {
+  const steps = useRenderLimit(files.length);
   if (files.length === 0) return null;
 
   return (
@@ -41,7 +43,7 @@ export const FileListV2: React.FC<FileListV2Props> = ({
 
       {viewMode === 'grid' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {files.map((file) => {
+          {files.slice(0, steps.limit).map((file) => {
             const isSelected = selectedIds.has(file.id);
             const ext = file.name.split('.').pop()?.toUpperCase() || 'FILE';
 
@@ -141,7 +143,7 @@ export const FileListV2: React.FC<FileListV2Props> = ({
       ) : (
         /* List Mode Table */
         <div className="border border-gs-border bg-gs-bg overflow-hidden">
-          {files.map((file) => {
+          {files.slice(0, steps.limit).map((file) => {
             const isSelected = selectedIds.has(file.id);
             const ext = file.name.split('.').pop()?.toUpperCase() || 'FILE';
 
@@ -205,6 +207,13 @@ export const FileListV2: React.FC<FileListV2Props> = ({
               </div>
             );
           })}
+        </div>
+      )}
+      {steps.hidden > 0 && (
+        <div ref={steps.sentinel} className="flex justify-center py-2">
+          <button type="button" onClick={steps.more} className="rounded-gs-button border border-gs-control-border bg-gs-surface px-3 py-1.5 text-xs font-semibold text-gs-text hover:bg-gs-surface-2">
+            Show more ({steps.hidden.toLocaleString()} more files)
+          </button>
         </div>
       )}
     </section>

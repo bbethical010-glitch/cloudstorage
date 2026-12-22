@@ -49,6 +49,13 @@ import android.os.PowerManager
 // ──────────────────────────────────────────────────────────────────────────────
 
 private const val TAG = "WebRTCPeer"
+/**
+ * Whether a reply sent over the direct link is a file transfer the person should see in Activity. Other API replies
+ * (a folder listing, search results, favourites) are streamed when large but are not listed as downloads.
+ */
+internal fun isUserFileTransfer(path: String): Boolean =
+    path.startsWith("/api/download") || path.startsWith("/api/file-content") || path.startsWith("/api/stream")
+
 private const val CHUNK_SIZE = 16348 // 16,384 bytes (Safari MTU) - 36 bytes (Max Header) = 16,348 bytes
 
 private suspend fun readBoundedInlineBody(channel: io.ktor.utils.io.ByteReadChannel): ByteArray {
@@ -779,6 +786,10 @@ class WebRTCPeer(
                 val contentLength = statement.headers["Content-Length"]?.toLongOrNull() ?: -1L
                 val isLargeResponse = contentLength > CHUNK_SIZE || contentLength == -1L
                 val isDownload = path.startsWith("/api/download")
+                // Only file transfers belong in Activity. Other replies (a folder listing, search results…) are still
+                // streamed when large, but are not shown to the person as downloads (they appeared as "files",
+                // marked Interrupted, before the browser acknowledged streamed replies).
+                val userTransfer = isUserFileTransfer(path)
                 val streamResponse = statement.status.value in 200..299 && (isDownload || (isLargeResponse && method.equals("GET", true)))
 
                 if (streamResponse) {
@@ -824,24 +835,24 @@ class WebRTCPeer(
                             startOffset = 0L,
                             totalSize = contentLength,
                             chunkSize = CHUNK_SIZE,
-                            onProgress = { totalSent -> TransferManager.updateProgress(reqId, totalSent) },
+                            onProgress = { totalSent -> if (userTransfer) TransferManager.updateProgress(reqId, totalSent) },
                              onComplete = { actualBytes, actualSha256 ->
                                  downloadSessions.remove(requestId); downloadControls.remove(requestId)
-                                 TransferManager.completeTransferVerified(reqId, statement.status.value, actualBytes, actualSha256)
+                                 if (userTransfer) TransferManager.completeTransferVerified(reqId, statement.status.value, actualBytes, actualSha256)
                             },
                             onFailure = { cancelled ->
                                 downloadSessions.remove(requestId); downloadControls.remove(requestId)
-                                finishTrackedDownload(reqId, cancelled)
+                                if (userTransfer) finishTrackedDownload(reqId, cancelled)
                             }
                         )
                         downloadSessions[requestId] = session
-                        TransferManager.startTransfer(reqId, fileName, contentLength, isDownload = true,
+                        if (userTransfer) TransferManager.startTransfer(reqId, fileName, contentLength, isDownload = true,
                             source = TransferSource.HOST_WEBRTC, cancel = { session.cancel() })
                         session.start()
                     } else {
                         // Fallback logic for legacy string IDs (non-UUID)
-                        TransferManager.startTransfer(reqId, fileName, contentLength, isDownload = true, source = TransferSource.HOST_WEBRTC)
-                        legacyTransferStarted = true
+                        if (userTransfer) TransferManager.startTransfer(reqId, fileName, contentLength, isDownload = true, source = TransferSource.HOST_WEBRTC)
+                        legacyTransferStarted = userTransfer
                         val readBuffer = ByteArray(CHUNK_SIZE)
                         val digest = java.security.MessageDigest.getInstance("SHA-256")
                         var totalSent = 0L
@@ -857,7 +868,7 @@ class WebRTCPeer(
                                  digest.update(readBuffer, 0, bytesRead)
                                 
                                 totalSent += bytesRead
-                                TransferManager.updateProgress(reqId, totalSent)
+                                if (userTransfer) TransferManager.updateProgress(reqId, totalSent)
                             } else if (bytesRead == -1) {
                                 break
                             }
@@ -866,7 +877,7 @@ class WebRTCPeer(
                         if (contentLength >= 0 && totalSent != contentLength) throw java.io.IOException("Download length mismatch")
                         sendText(dc, gson.toJson(mapOf("type" to "res-end", "id" to reqId)))
                          val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
-                         TransferManager.completeTransferVerified(reqId, statement.status.value, totalSent, actualHash)
+                         if (userTransfer) TransferManager.completeTransferVerified(reqId, statement.status.value, totalSent, actualHash)
                     }
                 } else {
                     // ── Small response — send as single JSON message ────────

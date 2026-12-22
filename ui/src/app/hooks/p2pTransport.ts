@@ -40,6 +40,26 @@ export interface P2PResponse {
   blob(): Promise<Blob>;
 }
 
+/**
+ * An API reply the phone streams instead of sending in one message (any GET reply over one 16 348-byte chunk, such as
+ * a folder listing of more than about 45 files): `res-start`, then data frames on the files channel, each acknowledged
+ * with `download_progress`, then `download_complete` with the SHA-256. Without this the reply was never acknowledged:
+ * the phone marked it "Interrupted" in Activity after 30 s and the request waited for its timeout.
+ */
+interface StreamedReply {
+  status: number;
+  headers: Record<string, string>;
+  size: number;
+  chunks: Uint8Array[];
+  received: number;
+  digest: ReturnType<typeof nobleSha256.create>;
+}
+/** A streamed reply the browser could not accept as sent. Not retried over the direct link; the relay is used instead. */
+class StreamedReplyRefused extends Error {}
+
+/** A streamed API reply larger than this is refused; the request then falls back to the relay. */
+const MAX_STREAMED_REPLY_BYTES = 16 * 1024 * 1024;
+
 interface PendingRequest {
   resolve: (value: P2PResponse) => void;
   reject: (reason: any) => void;
@@ -216,6 +236,7 @@ export class P2PTransport {
   private controlDc: RTCDataChannel | null = null;
   private filesDc: RTCDataChannel | null = null;
   private pending = new Map<string, PendingRequest>();
+  private streamedReplies = new Map<string, StreamedReply>();
   private _ready = false;
   private activeReceiver: P2PFileReceiver | null = null;
   // Deferred completion: stores sha256 when download_complete arrives before all bytes
@@ -259,6 +280,7 @@ export class P2PTransport {
       const error = new Error('Control channel closed');
       this.pending.forEach((req) => req.reject(error));
       this.pending.clear();
+      this.streamedReplies.clear();
     });
 
     controlChannel.addEventListener('message', (event: MessageEvent) => {
@@ -353,7 +375,9 @@ export class P2PTransport {
     const id = crypto.randomUUID();
     const [pathPart, queryPart] = path.split('?');
 
-    const maxRetries = 2;
+    // Only reads are asked again. A change (delete, move, rename…) the phone may already have made must never be
+    // sent twice; the caller reports it as unconfirmed instead.
+    const maxRetries = (options.method || 'GET').toUpperCase() === 'GET' ? 2 : 0;
     let lastError: any;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -389,6 +413,7 @@ export class P2PTransport {
           setTimeout(() => {
             if (this.pending.has(id)) {
               this.pending.delete(id);
+              this.streamedReplies.delete(id);
               reject(new Error(`P2P request timed out: ${path}`));
             }
           }, 120000);
@@ -396,6 +421,8 @@ export class P2PTransport {
         return result;
       } catch (e) {
         lastError = e;
+        // A refused streamed reply would be refused again: go straight to the relay instead of asking twice more.
+        if (e instanceof StreamedReplyRefused) throw e;
         if (attempt < maxRetries && this.controlDc?.readyState === 'open') {
           continue;
         }
@@ -587,6 +614,18 @@ export class P2PTransport {
         return;
       }
 
+      if (msg.type === 'res-start' && typeof msg.id === 'string' && this.pending.has(msg.id)) {
+        this.beginStreamedReply(msg);
+        return;
+      }
+      if (msg.type === 'download_complete' && this.streamedReplies.has(msg.transferId)) {
+        this.finishStreamedReply(msg.transferId, typeof msg.sha256 === 'string' ? msg.sha256 : '');
+        return;
+      }
+      if (msg.type === 'download_error' && this.streamedReplies.has(msg.transferId)) {
+        this.failStreamedReply(msg.transferId, new StreamedReplyRefused(`The phone stopped sending the reply (${msg.error || 'error'}).`), false);
+        return;
+      }
       if (msg.type === 'download_start') {
         this.handleDownloadStart(msg);
         return;
@@ -657,6 +696,66 @@ export class P2PTransport {
     }
   }
 
+  private beginStreamedReply(msg: any) {
+    const id: string = msg.id;
+    const size = typeof msg.size === 'number' && Number.isSafeInteger(msg.size) ? msg.size : -1;
+    if (size > MAX_STREAMED_REPLY_BYTES) {
+      this.failStreamedReply(id, new StreamedReplyRefused('The reply is too large for the direct connection.'), true);
+      return;
+    }
+    this.streamedReplies.set(id, {
+      status: typeof msg.status === 'number' ? msg.status : 200,
+      headers: msg.headers && typeof msg.headers === 'object' ? msg.headers : {},
+      size, chunks: [], received: 0, digest: nobleSha256.create(),
+    });
+  }
+
+  private writeStreamedReply(id: string, data: ArrayBuffer) {
+    const reply = this.streamedReplies.get(id);
+    if (!reply || data.byteLength < 25) return;
+    const offset = Number(new DataView(data, 17, 8).getBigUint64(0, false));
+    const payload = new Uint8Array(data.slice(25));
+    // The files channel is ordered; a gap or overlap means the reply cannot be trusted.
+    if (offset !== reply.received) { this.failStreamedReply(id, new StreamedReplyRefused('The reply arrived out of order.'), true); return; }
+    reply.received += payload.byteLength;
+    if (reply.received > MAX_STREAMED_REPLY_BYTES || (reply.size >= 0 && reply.received > reply.size)) {
+      this.failStreamedReply(id, new StreamedReplyRefused('The reply is larger than the phone said.'), true);
+      return;
+    }
+    reply.chunks.push(payload);
+    reply.digest.update(payload);
+    if (this.controlDc?.readyState === 'open') {
+      this.controlDc.send(JSON.stringify({ type: 'download_progress', transferId: id, offset: reply.received }));
+    }
+  }
+
+  private finishStreamedReply(id: string, sha256: string) {
+    const reply = this.streamedReplies.get(id);
+    const req = this.pending.get(id);
+    this.streamedReplies.delete(id);
+    if (!reply || !req) return;
+    const actual = Array.from(reply.digest.digest(), byte => byte.toString(16).padStart(2, '0')).join('');
+    if ((reply.size >= 0 && reply.received !== reply.size) || sha256.toLowerCase() !== actual) {
+      this.pending.delete(id);
+      req.reject(new StreamedReplyRefused('The reply from the phone was incomplete.'));
+      return;
+    }
+    this.pending.delete(id);
+    req.resolve(createP2PResponse(reply.status, reply.headers, reply.chunks));
+  }
+
+  /** Ends a streamed reply in error. [tellPhone] stops the phone sending more when the browser gave up first. */
+  private failStreamedReply(id: string, error: Error, tellPhone: boolean) {
+    this.streamedReplies.delete(id);
+    if (tellPhone && this.controlDc?.readyState === 'open') {
+      this.controlDc.send(JSON.stringify({ type: 'download_error', transferId: id, error: 'REPLY_REJECTED' }));
+    }
+    const req = this.pending.get(id);
+    if (!req) return;
+    this.pending.delete(id);
+    req.reject(error);
+  }
+
   private handleDownloadError(msg: any) {
     if (this.activeReceiver && this.activeReceiver.transferId === msg.transferId) {
       console.error('[P2P] Download error from host:', msg.error);
@@ -671,6 +770,11 @@ export class P2PTransport {
     const idBytes = bytes.slice(0, 16);
     const transferId = bytesToUuid(idBytes);
     const msgType = bytes[16];
+
+    if (msgType === MSG_TYPE_DATA && this.streamedReplies.has(transferId)) {
+      this.writeStreamedReply(transferId, data);
+      return;
+    }
 
     if (msgType === MSG_TYPE_ACK || msgType === MSG_TYPE_ERROR || msgType === MSG_TYPE_END) {
       const payloadBytes = new Uint8Array(data, 21);
@@ -777,6 +881,7 @@ export class P2PTransport {
   destroy() {
     this._ready = false;
     this.pendingCompletion = null;
+    this.streamedReplies.clear();
     this.stopHealthMonitor();
     if (this.controlDc) {
       this.controlDc.close();

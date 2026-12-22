@@ -1188,3 +1188,113 @@ Built and tested locally (app unit tests incl. `EnablitLoaderMotionTest`, `Scree
 - [ ] Switching bottom tabs, More → Users/Diagnostics, opening the QR scanner, and opening folders in Files fade through
       smoothly (no flicker, no jump), and are instant with "Remove animations".
 - [ ] The phone-hosted console (needs a new APK): the boot screen on load, and sections rising in.
+
+### 2026-12-22 (night) — vivo I2221: boot screen, screen motion, SecureVault off, preview streaming via the live relay
+
+- **Setup:** vivo I2221, Android 16. Debug APK from `main` `bc574063` (PRs #36, #37), installed with `install -r` (data kept);
+  then rebuilt with the folder-fade fix below (APK SHA-256 `67d57fc3…`, still 1.18 / code 18). Live relay serving
+  `index-F4Zr9Avy.js`; phone node connected. Phone on Wi-Fi, strong signal.
+- **Boot screen (app): PASS.** Cold start: "enablit" draws in (frames at ~0.3 s show strokes mid-draw, ~1 s the whole
+  word), then Home. Reopening the running app does not replay it. A tap during it skips it (Home 0.45 s after the tap).
+- **Screen motion (app): PASS after a fix.** Screen recordings (frame sheets) show tab changes fading through: old
+  screen out in ~0.1 s, new in over ~0.2 s, no flicker. **Defect found and fixed:** opening a folder in Files faded twice;
+  the outgoing list redrew with the new folder's half-loaded state ("This folder is empty" at full strength, then
+  out, then in). Fix in `FilesScreenV2`: each side of the fade draws its own snapshot, and a load under 250 ms shows no
+  loading frame. Rechecked on the phone: one fade out, one fade in, both opening a folder and going up.
+- **SecureVault off (app): PASS.** The existing empty `SecureVault` folder (made by the older app) stays on the drive,
+  untouched; Files lists 50 of the drive's 51 entries (51 of 52 with the test folder) — the vault folder is not shown.
+- **Preview streaming through the live relay: PASS.** `/api/media/token` for a 100 MiB file (path as listed), then
+  `/api/file-content?path&token&nodeId` through Render: `Range: bytes=52428800-52430847` → 206, correct `Content-Range`,
+  2 048 bytes equal to the source, 0.83 s; the last 2 KiB the same, 0.84 s; no range → 200, first 1 MB equal. No token →
+  401; the token on another path → 401. So a video preview can seek through the relay.
+- **Phone-hosted console: PASS** for the bundle (`index-F4Zr9Avy.js` from the APK) and the boot screen drawing in.
+- **Not run:**
+  - "Remove animations" (a system setting; not changed without the owner);
+  - rotation;
+  - the console's preview and 5+ file batch in a signed-in browser (needs the owner's password typed into the console).
+- **Tester error:** a Back press left Enablit at the Files root, and the next tap landed on Google Messages' conversation
+  list; nothing was opened or sent. Taps are now guarded to run only while Enablit is in front.
+- **Cleanup:** test folder deleted (back to 51 entries), no share links, session signed out (401 after), port forward
+  removed; node connected.
+
+### 2026-12-22 — Activity's "files … Interrupted" entries: origin and cause (from the phone's transfer journal)
+
+- **Source:** `files/native-transfers-v1.json` read with `run-as` (debug APK), 83 records. The 200-line event list was
+  already reset by the day's installs.
+- **Your uploads (23:39–00:02):** 39 videos (26 .MOV, 13 .MP4); 38 completed; one .MOV CANCELLED after all
+  18 081 240 bytes arrived. It is not on the drive (no upload-journal entry either).
+- **The 12 "files" entries (23:45–00:19):** downloads over the direct WebRTC link (`HOST_WEBRTC`), 16 397 → 19 556 bytes,
+  every one fully sent (sent = total) yet INTERRUPTED. They are not files: they are the web console's folder
+  listings (`GET /api/files`), named after the last path segment. Sizes grow by ~350 bytes per file added, matching
+  the uploads in between; the first appears exactly when the listing passed 16 348 bytes (about 45 files).
+- **Cause (code, two halves):**
+  1. Phone, `WebRTCPeer.kt` ~780–838: over the direct link, any GET reply larger than one 16 348-byte chunk is
+     streamed (`res-start` + binary frames) and recorded in Activity as a user-visible download named after the path.
+  2. Browser, `ui/src/app/hooks/p2pTransport.ts` ~603–610: for ordinary requests it only understands a one-message
+     `res` reply; a streamed reply is ignored, never acknowledged. The phone waits 30 s for acknowledgements
+     (`StreamingDownloadSession`), times out, and marks the entry INTERRUPTED. The browser's request waits up to
+     120 s × 3 attempts before the console falls back to the relay, so large folder listings over the direct link are
+     slow, not just mislabelled.
+- **The 2 FAILED downloads** (`rel-35.bin`, `big50.bin`, 23:25) were the tester's own run B (network reset), not owner files.
+- **Classification:** code defect (WebRTC path, phone and browser), not a device or network fault. Not fixed yet.
+- **Fix (branch `fix/p2p-streamed-replies`, not merged):**
+  - Browser (`p2pTransport.ts`): a streamed reply for a pending request is assembled in order, each piece
+    acknowledged with `download_progress`, then checked against the declared size and the phone's SHA-256 before it
+    resolves. A refused reply (over 16 MiB, out of order, wrong size or hash) goes straight to the relay with no
+    direct-link retries, and the phone is told to stop.
+  - Phone (`WebRTCPeer.kt`, `isUserFileTransfer`): only `/api/download*`, `/api/file-content` and `/api/stream`
+    replies are listed in Activity; other API replies are streamed but not shown.
+  - Tests: `p2p-streamed-reply.spec.ts` (4), `DirectReplyTrackingTest` (2); relay-auth 342/342; app unit tests pass.
+  - APK `1ff0b0e0…` installed on the vivo; it starts, and the node reconnects.
+  - DEFERRED_TESTS: after the console is deployed, open a folder of 45+ files over the direct link. It should load at
+    once, and Activity should gain no "files" entry. The 12 old entries stay in history until "Clear list".
+
+### 2026-12-22 (late) — Folder upload, delete "stuck", steady transfer status; phone findings (vivo I2221)
+
+- **Shared folder changed:** the phone now shares `DCIM/Camera` (3 320 items), not `AllFormatConverter`; the earlier
+  "back to 51 entries" checks describe the old folder. Two items the owner binned at 01:08 and 01:17 sit in
+  `AllFormatConverter/.trash` (untouched). Tester data written to the camera roll (`EnablitTest-run`, test files only)
+  was moved to the Bin and erased each time; an empty `DCIM/Camera/.trash` (the app's Bin) remains.
+- **Steady status (app): PASS.** Recorded during an 8 MB upload: the badge reads "Uploading" throughout. The caption said
+  "Waiting for your phone to confirm" for ~8 s while the phone saved; it now stays at "99% done" until confirmed.
+  Home's weather no longer counts a between-chunks wait as idle.
+- **Role header (node-core): fixed.** Every reply carried `X-Vault-Role` once per item checked: a camera-roll listing
+  sent it 3 322 times (≈66 KB of headers). Now once per reply (`setVaultRoleHeader`); confirmed on the phone (6 header
+  lines). Side effect, intended: download activity entries were silently lost (the header write after the body threw)
+  and are now recorded; the host-routes contract was re-recorded with exactly those differences.
+- **Large-folder speed (phone), measured on the 3 320-item camera roll:**
+
+  | Operation | Before | After |
+  |---|---|---|
+  | Read 100 bytes of one photo | 13–18 s | 0.3 s |
+  | Look up a missing name | 46 s | 0.08 s |
+  | Upload into a new nested folder (2 MB) | > 2 min | 3.4 s |
+  | Move a folder to the Bin | 31–96 s | 2.3 s |
+  | Erase from the Bin | 3–26 s | 0.3 s |
+  | One page of the folder listing | 20 s | 24.5 s (**not fixed**) |
+
+  Cause: names were found by listing the folder and asking each child its name (`resolveFilePath`, `findFile`).
+  Now `resolveFilePath` uses `child()`, and `SafChildren` looks a name up directly for path-style ids (phone storage,
+  SD cards, USB drives) with one small query, checked for exact name and parentage, falling back to one listing
+  otherwise.
+- **Open:** a listing page of the 3 320-item folder still takes ~24 s (one provider query over all items plus a
+  permission check per item before paging). Not diagnosed further: the phone left USB.
+- **DEFERRED_TESTS:** the console's folder upload (picker and drag) and delete in a signed-in browser after deploy;
+  "Remove animations"; the listing speed fix.
+
+### 2026-12-22 (late) — Transfers speed; large folders opening (code fixed, phone not connected)
+
+- **Speed "Not measured yet":** the console never measured speed (`activeSpeed` was never passed). Now measured in the
+  browser from bytes moved over the last 4 s (`transferSpeed.ts`), shown on the Transfers page and in the sidebar;
+  a starting point is taken when moving begins. The Transfers page's drop area now walks dropped folders too.
+- **A 3 000-item folder stuck on "Opening your files":** the console fetched every page (100 items each, 34 for the
+  camera roll) before showing anything, and every page made the phone list the whole folder again and re-check
+  the session (re-parsing all sign-in state under a lock) once per item: about 20 s a page, over 10 minutes in all.
+  - Phone: the caller's access is checked once per listing (`pathAccess`); a folder's listing is kept for 8 s
+    (`FolderListingCache`) and dropped before and after any change made through the node.
+  - Console: 500 items a page; the first page shows at once with "Loading N of M…" while the rest arrives (a background
+    refresh still swaps only when complete); folders up to 200 000 items (was 10 000); grids drawn 240 at a time.
+  - Tests: `FolderListingCacheTest` (4), `large-folders-and-speed.spec.ts` (3); relay-auth 349/349; JVM suites pass.
+- **DEFERRED_TESTS (phone):** open the 3 320-item camera roll in the console and time the first files on screen and
+  the whole listing; watch the Transfers speed during a large upload through the relay. APK `0007c0df…` is built, not
+  installed (the phone left USB).

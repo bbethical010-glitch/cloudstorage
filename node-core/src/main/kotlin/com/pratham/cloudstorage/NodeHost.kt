@@ -18,6 +18,16 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /** Everything one running node needs from the device it runs on, and the checks its routes share. */
+
+/**
+ * Tells the browser the caller's role, once per reply. A session check runs for every item a request touches (each
+ * file of a listing is authorised), and each check used to add the header again: listing a camera roll sent it 3 322
+ * times, about 66 KB of headers on one reply, over the limits proxies and browsers allow (device run 2026-12-22).
+ */
+fun ApplicationCall.setVaultRoleHeader(role: String) {
+    if (response.headers["X-Vault-Role"] == null) response.header("X-Vault-Role", role)
+}
+
 class NodeHost(
     /** Background work that ends when the node stops. */
     val scope: CoroutineScope,
@@ -49,10 +59,28 @@ class NodeHost(
 ) {
     fun bufferSize(): Int = bufferSize(authStore)
 
+    /** Folder listings kept for a few seconds, so a large folder's pages come from one read (see the class). */
+    val folderListings = FolderListingCache()
+
+    /**
+     * The caller's access, checked once, for deciding item by item in a listing. [isPathAllowedForUser] re-reads and
+     * re-parses the whole sign-in state under a lock on every call: once per item, it cost seconds on a large folder.
+     * Same rule, same answer per path.
+     */
+    suspend fun ApplicationCall.pathAccess(): (String) -> Boolean {
+        val status = getSessionStatus()
+        if (status is NodeSecurity.SessionStatus.Valid) {
+            val record = status.record
+            return { path -> StorageAccessPolicy.canAccess(record.role, record.profileId, path) }
+        }
+        val capability = request.queryParameters["token"]?.let { mediaTokens[it] }
+        return { path -> capability?.isValid(authStore, path) == true }
+    }
+
     fun ApplicationCall.getSessionStatus(): NodeSecurity.SessionStatus {
         val status = NodeSecurity.sessionStatus(authStore, nodeSessionToken())
         // Serving is disabled until a local owner has explicitly been established.
-        if (status is NodeSecurity.SessionStatus.Valid) response.header("X-Vault-Role", status.record.role)
+        if (status is NodeSecurity.SessionStatus.Valid) setVaultRoleHeader(status.record.role)
         return status
     }
 

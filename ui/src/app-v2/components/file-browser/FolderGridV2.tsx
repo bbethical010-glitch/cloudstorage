@@ -1,4 +1,5 @@
 import React from 'react';
+import { useRenderLimit } from '../../lib/useRenderLimit';
 import { AppIcon } from '../../components/ui/AppIcon';
 import { usePermissions } from '../../../../src/app/hooks/usePermissions';
 import type { FileNode } from '../../../../src/app/components/web/console/types';
@@ -21,6 +22,7 @@ export const FolderGridV2: React.FC<FolderGridV2Props> = ({
 }) => {
   const { canCreateFolder } = usePermissions();
 
+  const steps = useRenderLimit(folders.length);
   if (folders.length === 0 && !canCreateFolder) return null;
 
   return (
@@ -41,7 +43,7 @@ export const FolderGridV2: React.FC<FolderGridV2Props> = ({
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {folders.map((folder, idx) => {
+        {folders.slice(0, steps.limit).map((folder, idx) => {
           // Color accents based on index
           const bgContainers = [
             'bg-gs-primary-subtle',
@@ -92,6 +94,13 @@ export const FolderGridV2: React.FC<FolderGridV2Props> = ({
           );
         })}
       </div>
+      {steps.hidden > 0 && (
+        <div ref={steps.sentinel} className="flex justify-center py-2">
+          <button type="button" onClick={steps.more} className="rounded-gs-button border border-gs-control-border bg-gs-surface px-3 py-1.5 text-xs font-semibold text-gs-text hover:bg-gs-surface-2">
+            Show more ({steps.hidden.toLocaleString()} more folders)
+          </button>
+        </div>
+      )}
     </section>
   );
 };

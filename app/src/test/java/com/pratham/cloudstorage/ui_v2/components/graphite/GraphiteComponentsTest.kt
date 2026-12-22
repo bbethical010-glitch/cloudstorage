@@ -29,6 +29,9 @@ class GraphiteComponentsTest {
         }
         assertEquals(GStatus.Uploading, TransferStatus.ACTIVE.toGStatus(isDownload = false))
         assertEquals(GStatus.Downloading, TransferStatus.ACTIVE.toGStatus(isDownload = true))
+        listOf(TransferStatus.WAITING, TransferStatus.VERIFYING).forEach {
+            assertEquals(GStatus.Uploading, it.toGStatus(isDownload = false)); assertEquals(GStatus.Downloading, it.toGStatus(isDownload = true))
+        }
         assertEquals(GStatus.Failed, TransferStatus.INTERRUPTED.toGStatus(false))
         assertEquals(GStatus.Warning, TransferStatus.NEEDS_REVIEW.toGStatus(false))
         assertEquals(GProgressTone.Upload, GStatus.Uploading.progressTone())

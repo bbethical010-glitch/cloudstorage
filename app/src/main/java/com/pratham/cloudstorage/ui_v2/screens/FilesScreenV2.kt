@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedContent
+import kotlinx.coroutines.delay
 import com.pratham.cloudstorage.ui_v2.components.screenFadeThrough
 import com.pratham.cloudstorage.ui_v2.components.weather.rememberReduceMotion
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -180,14 +182,28 @@ fun FilesScreenV2(
         )
         GSegmented(FilesFilter.entries.map { it to it.label }, filter, { filter = it })
 
-        // Opening a folder fades through to it (ScreenMotion), as moving between screens does.
+        // Opening a folder fades through to it (ScreenMotion), as moving between screens does. Each side of the
+        // fade draws its own snapshot, so the folder being left never redraws with the next one's half-loaded state;
+        // and a quick load shows no loading frame, so the old folder stays until the new one is ready.
         val phase = when { folderUri == null -> 0; state.error != null -> 1; state.loading -> 2; else -> 3 }
+        var slowLoad by remember { mutableStateOf(false) }
+        LaunchedEffect(state.loading, state.path) {
+            slowLoad = false
+            if (state.loading) { delay(SLOW_FOLDER_LOAD_MS); slowLoad = true }
+        }
+        // The last view worth showing: a plain cache (not state); recomposition comes from the file state and slowLoad.
+        val settled = remember { arrayOfNulls<FolderView>(1) }
+        if (settled[0] == null || phase != 2 || slowLoad) {
+            settled[0] = FolderView(state.path.relative, phase, state.folder, state.error, state.errorKind)
+        }
         AnimatedContent(
-            targetState = state.path.relative to phase,
+            targetState = settled[0]!!,
             transitionSpec = { screenFadeThrough(reduceMotion) },
+            contentKey = { it.path to it.phase },
             modifier = Modifier.fillMaxSize(),
             label = "folder",
-        ) { (_, shown) ->
+        ) { view ->
+            val shown = view.phase
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when {
                     shown == 0 -> GEmptyState(
@@ -198,21 +214,21 @@ fun FilesScreenV2(
                         onAction = onSelectStorageFolder
                     )
                     shown == 1 -> {
-                        val vault = state.error == VaultPathPolicy.NATIVE_WRITE_MESSAGE
-                        val problem = filesProblem(state.errorKind)
+                        val vault = view.error == VaultPathPolicy.NATIVE_WRITE_MESSAGE
+                        val problem = filesProblem(view.errorKind)
                         val fixAction: (() -> Unit)? = when {
                             vault -> null
-                            state.errorKind == NativeFilesErrorKind.NO_STORAGE_SELECTED || state.errorKind == NativeFilesErrorKind.ACCESS_REVOKED -> onSelectStorageFolder
-                            state.errorKind == NativeFilesErrorKind.OWNER_NOT_READY -> null
+                            view.errorKind == NativeFilesErrorKind.NO_STORAGE_SELECTED || view.errorKind == NativeFilesErrorKind.ACCESS_REVOKED -> onSelectStorageFolder
+                            view.errorKind == NativeFilesErrorKind.OWNER_NOT_READY -> null
                             else -> onRefresh
                         }
                         GErrorCard(
                             level = GErrorLevel.Nudge,
                             title = if (vault) "SecureVault opens in your browser" else problem.title,
-                            why = if (vault) state.error ?: problem.why else problem.why,
+                            why = if (vault) view.error ?: problem.why else problem.why,
                             fixLabel = problem.fix?.takeIf { fixAction != null },
                             onFix = fixAction,
-                            supportDetails = state.error.takeIf { !vault }
+                            supportDetails = view.error.takeIf { !vault }
                         )
                     }
                     shown == 2 -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -221,7 +237,7 @@ fun FilesScreenV2(
                         }
                     }
                     else -> {
-                        val entries = state.folder?.entries.orEmpty()
+                        val entries = view.folder?.entries.orEmpty()
                             .filter { searchQuery.isBlank() || it.document.name.contains(searchQuery, ignoreCase = true) }
                             .filter { filter.accepts(it.document) }
                         if (entries.isEmpty()) {
@@ -326,3 +342,15 @@ fun FilesScreenV2(
         )
     }
 }
+
+/** A folder load quicker than this shows no loading frame: the old folder stays until the new one is ready. */
+private const val SLOW_FOLDER_LOAD_MS = 250L
+
+/** What the Files list is showing, frozen per side of a fade (see the folder AnimatedContent). */
+private data class FolderView(
+    val path: String,
+    val phase: Int,
+    val folder: com.pratham.cloudstorage.NativeFolder?,
+    val error: String?,
+    val errorKind: NativeFilesErrorKind?,
+)

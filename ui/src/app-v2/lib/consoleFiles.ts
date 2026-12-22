@@ -5,19 +5,28 @@ import { sha256 } from '@noble/hashes/sha2.js';
 
 type Request = (path: string, init?: RequestInit) => Promise<Response>;
 
-/** Consume complete, bounded host pagination; malformed data is not an empty folder. */
-export async function listConsoleFiles(path: string, request: Request): Promise<FileNode[]> {
+/** Items asked for per page, and the most a folder may hold here. Large drives come first (CLAUDE.md core strategy). */
+export const LISTING_PAGE_SIZE = 500;
+export const LISTING_MAX_ITEMS = 200_000;
+
+/**
+ * Consume complete, bounded host pagination; malformed data is not an empty folder. [onPage] gets everything so far
+ * after each page (never for SecureVault, whose names are decrypted at the end), so a large folder shows its first
+ * files at once instead of after every page has arrived.
+ */
+export async function listConsoleFiles(path: string, request: Request,
+  onPage?: (soFar: readonly FileNode[], total: number) => void): Promise<FileNode[]> {
   const directory = canonicalPath(path);
   const items: FileNode[] = [];
   const seen = new Set<string>();
   let total: number | undefined;
   for (;;) {
-    const query = new URLSearchParams({ path: path || '/', offset: String(items.length), limit: '100' });
+    const query = new URLSearchParams({ path: path || '/', offset: String(items.length), limit: String(LISTING_PAGE_SIZE) });
     const response = await request(`/api/files?${query}`);
     if (!response.ok) throw new Error(`Could not load this folder (HTTP ${response.status}). Try again.`);
     const data = await response.json();
     const page = data?.items ?? data?.files;
-    if (!Array.isArray(page) || page.length > 100 || !Number.isSafeInteger(data.total) || data.total < 0 || data.total > 10_000 ||
+    if (!Array.isArray(page) || page.length > LISTING_PAGE_SIZE || !Number.isSafeInteger(data.total) || data.total < 0 || data.total > LISTING_MAX_ITEMS ||
         typeof data.hasMore !== 'boolean' || (data.offset !== undefined && data.offset !== items.length) ||
         (data.path !== undefined && canonicalPath(data.path) !== directory) || (total !== undefined && total !== data.total)) {
       throw new Error('The host returned an invalid or changed folder listing. Refresh this folder.');
@@ -36,6 +45,7 @@ export async function listConsoleFiles(path: string, request: Request): Promise<
     if (items.length > total! || (data.hasMore && (!page.length || items.length >= total!)) ||
         (!data.hasMore && items.length !== total)) throw new Error('The host returned incomplete folder pagination. Refresh this folder.');
     if (!data.hasMore) break;
+    if (onPage && !directory.split('/').includes('SecureVault')) onPage(items.slice(), total!);
   }
   // SecureVault is turned off for now (owner decision 2026-12-22): a SecureVault folder an older app made stays on the
   // drive, untouched, but is not listed. The vault code below still guards it if it is reached directly.
