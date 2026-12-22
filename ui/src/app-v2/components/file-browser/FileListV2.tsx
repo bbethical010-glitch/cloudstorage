@@ -82,6 +82,7 @@ const FileRow: React.FC<PickProps & {
   return (
     <div
       {...hold}
+      data-pick-id={file.id}
       className={`flex cursor-pointer items-center gap-3 border-b border-gs-border py-2.5 pr-2 pl-4 text-sm last:border-b-0 [-webkit-touch-callout:none] ${selecting ? 'select-none' : ''} ${selected ? 'bg-gs-tint-mustard' : 'hover:bg-gs-surface-2'}`}
     >
       <SelectBox selected={selected} name={file.name} onToggle={(keys) => onToggleSelect(file.id, keys)} />

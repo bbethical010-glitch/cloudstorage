@@ -13,8 +13,9 @@ import { PagerSummaryV2, PagerV2 } from '../components/file-browser/PagerV2';
 import { cutPage } from '../lib/filePages';
 import { ThumbnailContext, ThumbnailLoader } from '../lib/thumbnails';
 import { describeStayed, moveItems } from '../lib/moveApi';
+import { useNewVersion } from '../lib/newVersion';
 import { NoticesV2, useNotices } from '../lib/notices';
-import { useWideScreen, type PickKeys } from '../lib/pick';
+import { useDragSelect, useWideScreen, type PickKeys } from '../lib/pick';
 import { FloatingActionBarV2 } from '../components/file-browser/FloatingActionBarV2';
 import { FileDetailsInspectorV2 } from '../components/file-browser/FileDetailsInspectorV2';
 import { FilePreviewV2 } from '../components/file-browser/FilePreviewV2';
@@ -163,6 +164,7 @@ export const WebConsoleV2: React.FC = () => {
   const [leavingWork, setLeavingWork] = useState<readonly { label: string; items: readonly { path: string; name: string }[] }[]>([]);
   const leaving = useMemo(() => leavingWork.flatMap(work => work.items), [leavingWork]);
   const { notices, notify, dismiss: dismissNotice, clear: clearNotices } = useNotices();
+  const newVersion = useNewVersion();
   const thumbnails = useRef<ThumbnailLoader | null>(null);
   const [picturesFrom, setPicturesFrom] = useState<ThumbnailLoader | null>(null);
   const files = useMemo(() => {
@@ -390,23 +392,24 @@ export const WebConsoleV2: React.FC = () => {
     }
   }, [getHeaders, session]);
 
-  const loadStorage = useCallback(async () => {
+  const loadStorage = useCallback(async (quiet?: unknown) => {
     if (!session) {
       setStorage({ usedBytes: 0, freeBytes: 0, totalBytes: 0 });
       setStorageRequest({ status: 'idle' });
       return;
     }
-    setStorageRequest({ status: 'loading' });
+    if (quiet !== true) setStorageRequest({ status: 'loading' });
     try {
       const response = await request('/api/storage');
       if (!response.ok) throw new Error(`Storage information unavailable (HTTP ${response.status}).`);
       const value = await response.json();
+      // Before the sizes are checked: a drive that can't say how full it is still has pictures.
+      if (value?.thumbnails === true) setPicturesFrom(thumbnails.current);
       if (!['usedBytes', 'freeBytes', 'totalBytes'].every(key => Number.isSafeInteger(value[key]) && value[key] >= 0) ||
           value.totalBytes <= 0 || value.usedBytes > value.totalBytes || value.freeBytes > value.totalBytes) {
         throw new Error('The host returned invalid storage information.');
       }
       setStorage(value);
-      if (value.thumbnails === true) setPicturesFrom(thumbnails.current);
       setStorageRequest({ status: 'success', data: value });
     } catch (failure) {
       const classified = classifyRequestFailure(failure, { connectionStatus: connectionStatusRef.current });
@@ -443,6 +446,14 @@ export const WebConsoleV2: React.FC = () => {
   }, [request, session]);
 
   useEffect(() => { void loadStorage(); }, [loadStorage]);
+  // One lost answer must not cost the whole visit its pictures and the space shown: asked again, less and less often.
+  const storageTries = useRef(0);
+  useEffect(() => {
+    if (storageRequest.status === 'success') { storageTries.current = 0; return undefined; }
+    if (!session || !['error', 'offline', 'disconnected'].includes(storageRequest.status)) return undefined;
+    const timer = window.setTimeout(() => { storageTries.current++; void loadStorage(true); }, Math.min(60_000, 4_000 * 2 ** storageTries.current));
+    return () => window.clearTimeout(timer);
+  }, [storageRequest, session, loadStorage]);
   useEffect(() => {
     if (currentTab === 'device-settings' || currentTab === 'shared-with-me') void loadShares();
   }, [currentTab, loadShares]);
@@ -788,6 +799,10 @@ export const WebConsoleV2: React.FC = () => {
     lastPicked.current = id;
     setSelectedIds(prev => new Set([...prev, ...order.slice(Math.min(from, to), Math.max(from, to) + 1)]));
   };
+  const dragSelect = useDragSelect(selectedIds, ids => {
+    lastPicked.current = pageOrder.current.filter(id => ids.has(id)).pop() ?? null;
+    setSelectedIds(ids);
+  });
   const handleActivate = (item: FileNode, keys: PickKeys) => {
     if (selecting || keys.shiftKey || keys.metaKey || keys.ctrlKey) handleToggleSelect(item.id, keys);
     else if (item.isDirectory) void openFolder(item.path);
@@ -1353,6 +1368,13 @@ export const WebConsoleV2: React.FC = () => {
         />
 
         <main className={`w-full bg-gs-bg flex-1 flex flex-col ${wideScreen ? 'pt-16' : ''}`}>
+          {newVersion && (
+            <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b-2 border-gs-outline bg-gs-tint-mustard px-4 py-2.5 text-[15px] text-gs-text md:px-7">
+              <span className="min-w-0 flex-1"><strong className="font-headline font-semibold">Enablit was updated.</strong> {filesMoving || leavingWork.length > 0
+                ? 'Reload this page once your files have finished.' : 'This page is still the old version. Reload it to get the fixes; you stay signed in.'}</span>
+              {!filesMoving && leavingWork.length === 0 && <Button size="sm" icon="refresh-cw" onClick={() => window.location.reload()}>Reload</Button>}
+            </div>
+          )}
           {['error', 'offline', 'expired', 'disconnected'].includes(storageRequest.status) && (
             <ErrorStateV2
               compact
@@ -1483,6 +1505,9 @@ export const WebConsoleV2: React.FC = () => {
                           Loading the list, {Math.floor(listingProgress.loaded * 100 / listingProgress.total)}%
                         </span>
                       )}
+                      {wideScreen && pageItems.length > 1 && !listingProgress && (
+                        <span className="[@media(hover:none)]:hidden">· Drag across files, or hold Shift, to choose several</span>
+                      )}
                     </p>
                   </div>
 
@@ -1500,7 +1525,7 @@ export const WebConsoleV2: React.FC = () => {
                       {shownPage.pages > 1 ? 'Select this page' : 'Select all'}
                     </label>
                     {files.length > 0 && !selecting && (
-                      <Button icon="list-checks" title="Then click or tap each file you want. Shift chooses everything in between." onClick={() => setSelectMode(true)}>Select</Button>
+                      <Button icon="list-checks" title="Click or tap each file you want, or drag across them. Shift chooses everything in between." onClick={() => setSelectMode(true)}>Select</Button>
                     )}
                     {selecting && <Button icon="check" onClick={clearSelection}>Done</Button>}
                     {!wideScreen && (
@@ -1625,7 +1650,7 @@ export const WebConsoleV2: React.FC = () => {
                     onUploadClick={() => fileInputRef.current?.click()}
                   />
                 ) : (
-                  <div className={`flex flex-col gap-7 px-4 pt-5 md:px-7 md:pt-7 ${selecting ? 'pb-32' : 'pb-24'}`}>
+                  <div onPointerDown={dragSelect} className={`flex flex-1 flex-col gap-7 px-4 pt-5 md:px-7 md:pt-7 ${selecting ? 'pb-32' : 'pb-24'}`}>
                     {/* Everything beyond this page is chosen only on purpose, and only once the whole list is here. */}
                     {shownPage.pages > 1 && pageItems.length > 0 && pickedHere === pageItems.length && (
                       <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-gs-card border-2 border-gs-outline bg-gs-tint-mustard px-4 py-2.5 text-[15px] text-gs-text">

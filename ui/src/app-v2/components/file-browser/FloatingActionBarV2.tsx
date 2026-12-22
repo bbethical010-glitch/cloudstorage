@@ -30,7 +30,7 @@ export const FloatingActionBarV2: React.FC<FloatingActionBarV2Props> = ({ select
       <div role="toolbar" aria-label="Chosen items" className="gs-lift pointer-events-auto flex max-w-4xl items-center gap-1.5 rounded-gs-dialog border-2 border-gs-outline bg-gs-surface p-2 max-sm:w-full sm:flex-wrap sm:gap-2 sm:p-2.5">
         <div className="mr-auto flex h-9 min-w-0 items-center gap-2 rounded-gs-button border-2 border-gs-outline bg-gs-secondary px-2.5 font-headline text-sm font-semibold text-gs-on-secondary sm:mr-1 sm:px-3">
           <AppIcon name="square-check" size={16} className="shrink-0 max-sm:hidden" />
-          {selectedCount === 0 ? <span className="truncate">Tap what you want to choose</span>
+          {selectedCount === 0 ? <span className="truncate"><span className="[@media(hover:hover)]:hidden">Tap what you want to choose</span><span className="[@media(hover:none)]:hidden">Click or drag across what you want</span></span>
             : <span className="truncate"><span className="tabular-nums">{selectedCount}</span><span className="max-sm:hidden"> {selectedCount === 1 ? 'Item' : 'Items'}</span> Selected</span>}
         </div>
         {selectedCount > 0 && <>

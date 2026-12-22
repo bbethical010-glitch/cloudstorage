@@ -15,6 +15,7 @@ import io.ktor.server.plugins.doublereceive.DoubleReceive
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondRedirect
@@ -287,12 +288,15 @@ private fun Route.nodeConsole(host: NodeHost) {
         }
 
         try {
-            val inputStream = host.consoleAsset(assetPath)
-            call.respondBytes(inputStream.readBytes(), getContentType(assetPath))
+            val bytes = host.consoleAsset(assetPath).readBytes()
+            // The page names the current script, so a browser must ask for it every time.
+            if (assetPath.endsWith(".html")) call.response.header(HttpHeaders.CacheControl, "no-cache")
+            call.respondBytes(bytes, getContentType(assetPath))
         } catch (e: Exception) {
             // Fallback to SPA index.html for unknown routes
             try {
                 val indexStream = host.consoleAsset("web/index.html")
+                call.response.header(HttpHeaders.CacheControl, "no-cache")
                 call.respondBytes(indexStream.readBytes(), ContentType.Text.Html)
             } catch (e2: Exception) {
                 call.respond(HttpStatusCode.NotFound)

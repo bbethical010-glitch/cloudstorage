@@ -143,7 +143,7 @@ test('a phone app that makes no pictures is never asked for them', async ({ page
 test('Select turns clicks into choosing; Shift takes a run; Esc and Done stop', async ({ page }) => {
   await open(page, everyday());
   await page.getByRole('button', { name: 'Select', exact: true }).click();
-  await expect(bar(page)).toContainText('Tap what you want to choose');
+  await expect(bar(page)).toContainText('Click or drag across what you want');
   await files(page).getByText('a.txt', { exact: true }).click();
   await expect(bar(page)).toContainText('1 Item Selected');
   await expect(page.getByText('File details')).toHaveCount(0);
@@ -164,6 +164,154 @@ test('Select turns clicks into choosing; Shift takes a run; Esc and Done stop', 
   await expect(bar(page)).toHaveCount(0);
   await files(page).getByText('a.txt', { exact: true }).click();
   await expect(page.getByText('File details')).toBeVisible();
+});
+
+async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, letGo = true) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  if (letGo) await page.mouse.up();
+}
+const middle = async (page: Page, name: string) => {
+  const box = (await files(page).getByText(name, { exact: true }).boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+for (const view of ['Grid', 'List']) {
+  test(`dragging the mouse across files chooses them, without opening any (${view})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await open(page, everyday());
+    await expect(page.getByText('Drag across files, or hold Shift, to choose several')).toBeVisible();
+    await page.getByRole('button', { name: `${view} view` }).click();
+    await files(page).getByText('d.txt', { exact: true }).scrollIntoViewIfNeeded();
+    // Starts on a file, as people do: the cards leave little room between them.
+    await drag(page, await middle(page, 'a.txt'), await middle(page, 'c.txt'), false);
+    await expect(page.getByTestId('drag-box')).toBeVisible();
+    await expect(bar(page)).toContainText('3 Items Selected');
+    await page.mouse.up();
+    await expect(page.getByTestId('drag-box')).toHaveCount(0);
+    await expect(bar(page)).toContainText('3 Items Selected');
+    await expect(page.getByText('File details')).toHaveCount(0);
+    await expect(tick(page, 'd.txt')).toHaveAttribute('aria-checked', 'false');
+
+    // A plain drag starts again; Ctrl or Cmd adds; Esc puts back what was there.
+    await drag(page, await middle(page, 'c.txt'), await middle(page, 'd.txt'));
+    await expect(bar(page)).toContainText('2 Items Selected');
+    await page.keyboard.down('ControlOrMeta');
+    const a = await middle(page, 'a.txt');
+    await drag(page, a, { x: a.x + 20, y: a.y + 3 });
+    await page.keyboard.up('ControlOrMeta');
+    await expect(bar(page)).toContainText('3 Items Selected');
+    const b = await middle(page, 'b.txt');
+    await drag(page, b, { x: b.x + 30, y: b.y + 5 }, false);
+    await expect(bar(page)).toContainText('1 Item Selected');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('drag-box')).toHaveCount(0);
+    await page.mouse.up();
+    await expect(bar(page)).toContainText('3 Items Selected');
+    for (const name of ['a.txt', 'c.txt', 'd.txt']) await expect(tick(page, name)).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByText('File details')).toHaveCount(0);
+
+    // What was dragged over can be moved, and afterwards a click is a click again.
+    await chooseAndMove(page, [], 'Trip');
+    await expect(notices(page)).toContainText('Moved to Trip');
+    await files(page).getByText('b.txt', { exact: true }).click();
+    await expect(page.getByText('File details')).toBeVisible();
+  });
+}
+
+test('Shift chooses a run without pressing Select first', async ({ page }) => {
+  await open(page, everyday());
+  await files(page).getByText('a.txt', { exact: true }).click({ modifiers: ['Shift'] });
+  await expect(bar(page)).toContainText('1 Item Selected');
+  await files(page).getByText('c.txt', { exact: true }).click({ modifiers: ['Shift'] });
+  await expect(bar(page)).toContainText('3 Items Selected');
+  await expect(page.getByText('File details')).toHaveCount(0);
+});
+
+test('dragging to the edge scrolls on and keeps choosing', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await open(page, Array.from({ length: 60 }, (_, i) => entry(`file-${String(i).padStart(2, '0')}.txt`)));
+  // To the top of the window, so the drag has the whole folder ahead of it.
+  await files(page).getByText('file-00.txt', { exact: true }).evaluate(element => window.scrollBy(0, element.getBoundingClientRect().top - 200));
+  await drag(page, await middle(page, 'file-00.txt'), { x: 1200, y: 695 }, false);
+  await expect(tick(page, 'file-59.txt')).toHaveAttribute('aria-checked', 'true', { timeout: 15_000 });
+  await page.mouse.up();
+  await expect(bar(page)).toContainText('60 Items Selected');
+});
+
+test('pictures come back after a lost answer, and when the drive cannot say how full it is', async ({ page }) => {
+  let storage = 0, pictures = 0;
+  const host = await installUiRepairHost(page);
+  await page.route(/\/api\/storage/, route => ++storage === 1 ? route.fulfill({ status: 502, body: '{}' })
+    : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ usedBytes: 0, freeBytes: 0, totalBytes: 0, thumbnails: true }) }));
+  await page.route(/\/api\/file-content.*thumb=/, route => ++pictures === 1 ? route.abort() : route.fallback());
+  host.files = [entry('photo.jpg')];
+  await seedConsoleSession(page);
+  await page.goto(UI_REPAIR_CONSOLE);
+  await expect(files(page).getByTestId('file-picture')).toBeVisible({ timeout: 15_000 });
+  expect(storage).toBeGreaterThan(1);
+  expect(pictures).toBeGreaterThan(1);
+});
+
+test('a drag may start on a picture, in the grid and in the list', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, ['a', 'b', 'c'].map(name => entry(`${name}.jpg`)));
+  for (const view of ['Grid', 'List']) {
+    await page.getByRole('button', { name: `${view} view` }).click();
+    const pictures = files(page).locator('img');
+    await expect(pictures).toHaveCount(3);
+    await pictures.last().scrollIntoViewIfNeeded();
+    const [from, to] = [(await pictures.first().boundingBox())!, (await pictures.last().boundingBox())!];
+    await drag(page, { x: from.x + from.width / 2, y: from.y + from.height / 2 }, { x: to.x + to.width / 2, y: to.y + to.height / 2 });
+    await expect(bar(page)).toContainText('3 Items Selected');
+    await expect(page.getByText('File details')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(bar(page)).toHaveCount(0);
+  }
+});
+
+/** The page as a built one, whose script [live] names; a later look finds whatever it names then. */
+async function builtPage(page: Page, live: { script: string }) {
+  await page.clock.install();
+  await page.route(/index-(OLD|NEW)\d+\.js/, route => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
+  await page.route(url => url.pathname === '/' && !url.search, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace('</body>', `<script type="module" src="./assets/${live.script}"></script></body>`) });
+  });
+}
+const comeBack = async (page: Page) => { await page.clock.runFor(40_000); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); };
+
+test('a tab still running an old console says so and reloads', async ({ page }) => {
+  const live = { script: 'index-OLD00001.js' };
+  await builtPage(page, live);
+  await open(page, everyday());
+  const update = page.getByText('Enablit was updated.');
+  await comeBack(page);
+  await expect(update).toHaveCount(0);
+  live.script = 'index-NEW00002.js';
+  await comeBack(page);
+  await expect(update).toBeVisible();
+  await page.getByRole('button', { name: 'Reload', exact: true }).click();
+  await expect(files(page)).toBeVisible();
+  await expect(update).toHaveCount(0);
+});
+
+test('an old tab does not offer to reload while a move is still going, which would drop the rest of it', async ({ page }) => {
+  const live = { script: 'index-OLD00001.js' };
+  await builtPage(page, live);
+  const host = await open(page, everyday(), made => { made.bin = []; made.state.longWork = 'accepted'; });
+  await chooseAndMove(page, ['a.txt', 'b.txt'], 'Trip');
+  await page.clock.runFor(2_000);
+  await expect(page.getByRole('status').filter({ hasText: 'Moving 2 items to Trip…' })).toBeVisible();
+  live.script = 'index-NEW00002.js';
+  await comeBack(page);
+  await expect(page.getByText('Reload this page once your files have finished.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reload', exact: true })).toHaveCount(0);
+  host.finishWork(true);
+  await page.clock.runFor(10_000);
+  await expect(page.getByRole('button', { name: 'Reload', exact: true })).toBeVisible();
 });
 
 test('the folder path and the browser Back button both go up', async ({ page }) => {
