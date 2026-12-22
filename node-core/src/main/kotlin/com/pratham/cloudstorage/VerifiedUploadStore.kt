@@ -43,7 +43,9 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
     /** One line per received chunk with where the time went; content-free (no paths, names or hashes). */
     private val timing: (String) -> Unit = {}) {
     private val gson = Gson()
+    /** Guards the set of receipts. One upload's own steps take [lockOf] only, so one file's bytes never wait for another's. */
     private val lock = directory.absolutePath.intern()
+    private fun lockOf(id: String) = "${directory.absolutePath}/$id".intern()
     init { if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Upload journal unavailable") }
     private fun work(id: String): File {
         require(id.matches(Regex("[a-f0-9]{64}")))
@@ -87,20 +89,44 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
     private fun current(allowed: (String) -> Boolean, row: UploadRecord) {
         if (!allowed(row.spec.path)) throw StorageDeniedException()
     }
-    fun initialize(owner: UploadOwner, spec: UploadSpec, allowed: (String) -> Boolean): UploadRecord = synchronized(lock) {
+    /**
+     * Keeps the journal below [capacity]. A cleanly finished or cancelled upload no longer needs its receipt (the file
+     * itself then answers a repeated upload), so the oldest of those make room: without this, the 513th file ever sent
+     * was refused. Unfinished uploads and ones that need a look are never removed.
+     */
+    private fun makeRoom() {
+        val receipts = directory.listFiles().orEmpty().filter { File(it, "record.json").isFile }
+        if (receipts.size < capacity) return
+        val wanted = receipts.size - capacity + maxOf(1, capacity / 4)
+        var removed = 0
+        for (folder in receipts.sortedBy { File(it, "record.json").lastModified() }) {
+            if (removed >= wanted) break
+            synchronized(lockOf(folder.name)) {
+                val row = runCatching { gson.fromJson(File(folder, "record.json").readText(Charsets.UTF_8), UploadRecord::class.java) }.getOrNull()
+                if (row != null && row.state in setOf("COMPLETED", "CANCELLED") && row.error == null && folder.deleteRecursively()) removed++
+            }
+        }
+        if (receipts.size - removed >= capacity) throw IllegalStateException("Upload receipt capacity reached")
+    }
+    fun initialize(owner: UploadOwner, spec: UploadSpec, allowed: (String) -> Boolean): UploadRecord {
         spec.validate()
         if (!allowed(spec.path)) throw StorageDeniedException()
         val id = offlineHash(gson.toJson(listOf(owner.sessionHash, owner.generation, owner.storageId, spec.fingerprint)).toByteArray())
+        return synchronized(lockOf(id)) { initialize(id, owner, spec, allowed) }
+    }
+    private fun initialize(id: String, owner: UploadOwner, spec: UploadSpec, allowed: (String) -> Boolean): UploadRecord {
         if (File(work(id), "record.json").exists()) {
             val old = read(id, owner)
             if (old.spec != spec) throw UploadConflict()
             observe(old)
-            return@synchronized old
+            return old
         }
-        if (directory.listFiles().orEmpty().count { File(it, "record.json").isFile } >= capacity) throw IllegalStateException("Upload receipt capacity reached")
+        // Taken only by an upload with no receipt yet, so makeRoom can never be waiting for this upload's own lock.
+        synchronized(lock) { makeRoom() }
         if (storage.entry(CanonicalStoragePath.parse(spec.path)) != null) throw UploadConflict()
         val row = UploadRecord(id = id, owner = owner, spec = spec, createdAt = now())
-        current(allowed, row); save(row); row
+        current(allowed, row); save(row)
+        return row
     }
     /**
      * Re-checks upload authority before a copy, after every [AUTHORITY_RECHECK_BYTES] and after the copy.
@@ -134,7 +160,7 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
         recheck.finish()
         return bytes to digest.digest().joinToString("") { "%02x".format(it) }
     }
-    fun receive(owner: UploadOwner, id: String, index: Int, hash: String, input: InputStream, allowed: (String) -> Boolean): UploadRecord = synchronized(lock) {
+    fun receive(owner: UploadOwner, id: String, index: Int, hash: String, input: InputStream, allowed: (String) -> Boolean): UploadRecord = synchronized(lockOf(id)) {
         val row = read(id, owner); current(allowed, row)
         require(index in 0 until row.spec.chunks && hash.matches(Regex("[a-f0-9]{64}")))
         if (row.state != "UPLOADING") throw UploadConflict()
@@ -174,22 +200,25 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
             throw error
         } finally { if (temporary.exists() && !temporary.delete()) throw IOException("Upload chunk cleanup failed") }
     }
-    fun status(owner: UploadOwner, id: String, allowed: (String) -> Boolean): UploadRecord = synchronized(lock) {
+    fun status(owner: UploadOwner, id: String, allowed: (String) -> Boolean): UploadRecord = synchronized(lockOf(id)) {
         val row = read(id, owner); current(allowed, row)
         if (row.state in setOf("VERIFYING", "PUBLISHING")) {
             row.state = "NEEDS_REVIEW"; row.error = "PUBLICATION_INTERRUPTED"; save(row)
         }
         observe(row); row
     }
-    fun complete(owner: UploadOwner, id: String, allowed: (String) -> Boolean): UploadRecord = synchronized(lock) {
+    fun complete(owner: UploadOwner, id: String, allowed: (String) -> Boolean): UploadRecord = synchronized(lockOf(id)) {
         val row = read(id, owner); current(allowed, row)
         if (row.state == "COMPLETED") { observe(row); return@synchronized row }
         if (row.state != "UPLOADING" || row.hashes.size != row.spec.chunks) throw UploadConflict()
         val target = CanonicalStoragePath.parse(row.spec.path)
         if (storage.entry(target) != null) throw UploadConflict()
         val parent = CanonicalStoragePath.parse(target.segments.dropLast(1).joinToString("/"))
+        // Usually the folder is there already: one look instead of one per folder on the way to it.
+        val existing = storage.entry(parent); current(allowed, row)
+        if (existing != null && !existing.isDirectory) throw UploadConflict()
         var path = CanonicalStoragePath.parse("")
-        for (segment in parent.segments) {
+        for (segment in if (existing == null) parent.segments else emptyList()) {
             path = path.child(segment); current(allowed, row)
             val entry = storage.entry(path); current(allowed, row)
             if (entry == null) { if (!storage.mkdir(path) { current(allowed, row) }) throw IOException("Upload parent unavailable") }
@@ -248,7 +277,7 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
             }
         }
     }
-    fun cancel(owner: UploadOwner, id: String, allowed: (String) -> Boolean): UploadRecord = synchronized(lock) {
+    fun cancel(owner: UploadOwner, id: String, allowed: (String) -> Boolean): UploadRecord = synchronized(lockOf(id)) {
         val row = read(id, owner); current(allowed, row)
         if (row.state == "COMPLETED") { observe(row); return@synchronized row }
         if (row.state == "NEEDS_REVIEW") {

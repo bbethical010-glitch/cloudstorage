@@ -6,9 +6,11 @@ import io.ktor.server.request.header
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -58,8 +60,14 @@ class NodeHost(
     val fileMutex: Mutex,
     /** Files may have changed through this node (an upload finished, a rename, a delete); called after each such request. */
     val filesChanged: () -> Unit = {},
+    /** How long a request waits for a move into or out of the Bin before it is answered "still working". */
+    binAnswerWithinMs: Long = 5_000,
 ) {
     fun bufferSize(): Int = bufferSize(authStore)
+
+    /** Moves into and out of the Bin that may outlive the request that asked for them. */
+    val binWork: BinWork = BinWork(scope, onFinished = { folderListings.changeStarted(); folderListings.changeFinished(); filesChanged() },
+        answerWithinMs = binAnswerWithinMs)
 
     /** Folder listings kept for a few seconds, so a large folder's pages come from one read (see the class). */
     val folderListings = FolderListingCache()
@@ -157,9 +165,33 @@ class NodeHost(
         if (!allowedStorage()(path)) throw StorageDeniedException()
     }
 
+    /**
+     * [allowedStorage] for walking many items: the caller's reach is decided for every path, and whether the session and
+     * the drive are still good is asked again every [LIVE_CHECK_EVERY] items and by the caller's own check at the end.
+     * Asking for each item re-read the whole sign-in state thousands of times in a large folder.
+     */
+    fun ApplicationCall.walkAccess(): (String) -> Boolean {
+        val principal = storagePrincipal()
+        val live = allowedStorage()
+        var walked = 0
+        return { path -> if (walked++ % LIVE_CHECK_EVERY == 0) live(path) else principal.allows(path) }
+    }
+
+    /** A check that throws [StorageDeniedException] unless the caller may reach everything inside a folder. Usable after the reply. */
+    fun ApplicationCall.completeTreeCheck(): (HostNode, String) -> Unit {
+        val walk = walkAccess()
+        val live = allowedStorage()
+        return { doc, path ->
+            try {
+                AuthorizedStorageTree.requireComplete(doc, CanonicalStoragePath.parse(path), HostNode::children, HostNode::name, HostNode::isDirectory, walk)
+            } catch (_: Exception) { throw StorageDeniedException() }
+            if (!live(path)) throw StorageDeniedException()
+        }
+    }
+
     suspend fun ApplicationCall.requireCompleteTree(doc: HostNode, path: String): Boolean {
         return try {
-            AuthorizedStorageTree.requireComplete(doc, CanonicalStoragePath.parse(path), HostNode::children, HostNode::name, HostNode::isDirectory, allowedStorage())
+            withContext(Dispatchers.IO) { completeTreeCheck()(doc, path) }
             true
         } catch (_: Exception) {
             respond(HttpStatusCode.Forbidden, mapOf("error" to "PATH_NOT_ALLOWED"))
@@ -188,6 +220,9 @@ class NodeHost(
     }
 
     companion object {
+        /** Items walked between two checks that the session and the drive are still good. */
+        private const val LIVE_CHECK_EVERY = 200
+
         fun bufferSize(authStore: KeyValueStore): Int = when (authStore.getString("memory_mode", "Balanced")) {
             "Optimized" -> 131072  // 128KB - fast local networks
             "Restricted" -> 16384  // 16KB - minimal RAM footprint

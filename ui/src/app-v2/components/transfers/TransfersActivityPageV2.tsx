@@ -16,6 +16,8 @@ interface TransfersActivityPageV2Props {
   onClearHistory?: () => void;
   phoneName?: string;
   activeSpeed?: string;
+  /** Files were picked or dropped and more of them are still to start. */
+  hasOpenBatch?: boolean;
   freeSpace?: string;
   canUpload?: boolean;
   requestState?: RequestState<readonly TransferRecord[]>;
@@ -29,6 +31,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
   onClearHistory,
   phoneName,
   activeSpeed,
+  hasOpenBatch = false,
   freeSpace,
   canUpload: canUploadProp,
   requestState,
@@ -96,7 +99,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
         <div className="rounded-gs-card border-2 border-gs-outline bg-gs-tint-blue px-[18px] py-4 text-gs-text">
           <dt className="font-headline text-[15px] font-medium">Speed</dt>
           <dd className="font-headline text-[34px] leading-[42px] font-bold tracking-[-0.02em] tabular-nums">{activeSpeed || '—'}</dd>
-          {!activeSpeed && <dd className="text-sm">Not measured yet</dd>}
+          {!activeSpeed && <dd className="text-sm">{hasOpenBatch || activeTransfers.length > 0 ? 'Measuring…' : 'Not measured yet'}</dd>}
         </div>
         <div className="rounded-gs-card border-2 border-gs-outline bg-gs-tint-mustard px-[18px] py-4 text-gs-text">
           <dt className="font-headline text-[15px] font-medium">Sent this visit</dt>
@@ -141,7 +144,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
           </div>
         ) : transferUnavailable ? null : activeTransfers.length === 0 ? (
           <div className="rounded-gs-card border-2 border-gs-outline bg-gs-surface p-6 text-center text-sm text-gs-text-2">
-            Nothing moving right now.
+            {hasOpenBatch ? 'Getting your files ready…' : 'Nothing moving right now.'}
           </div>
         ) : (
           <div className="flex flex-col gap-3">

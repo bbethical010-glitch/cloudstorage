@@ -18,7 +18,9 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.utils.io.writeFully
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 private fun entryMap(entry: HostEntry, path: String): Map<String, Any?> = mapOf(
     "id" to entry.id,
@@ -188,8 +190,8 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
             if (rangeHeader != null) {
                 serveRangeRequest(call, targetFile, mimeType, fileSize, rangeHeader, disposition, contentPath, call.allowedStorage())
             } else {
-                call.response.header(HttpHeaders.ContentType, mimeType)
-                call.response.header(HttpHeaders.ContentLength, fileSize.toString())
+                // respondBytesWriter sends the type and the length; setting them here too sent them twice, and a
+                // browser reading "14, 14" as the length refused the file.
                 call.response.header(HttpHeaders.AcceptRanges, "bytes")
                 call.response.header(
                     HttpHeaders.ContentDisposition,
@@ -302,8 +304,9 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
         // Rename must not move a permitted subtree under another principal's scope.
         val destination = CanonicalStoragePath.parse(path).child(newName)
         val source = CanonicalStoragePath.parse(path).child(oldName)
-        val descendants = AuthorizedStorageTree.visible(targetFile, source, HostNode::children, HostNode::name, HostNode::isDirectory, call.allowedStorage())
-        if (descendants.any { (_, childPath) -> !call.allowedStorage()(CanonicalStoragePath.parse((destination.segments + childPath.segments.drop(source.segments.size)).joinToString("/")).relative) }) {
+        val descendants = withContext(Dispatchers.IO) { AuthorizedStorageTree.visible(targetFile, source, HostNode::children, HostNode::name, HostNode::isDirectory, call.walkAccess()) }
+        val allowedThere = call.walkAccess()
+        if (descendants.any { (_, childPath) -> !allowedThere(CanonicalStoragePath.parse((destination.segments + childPath.segments.drop(source.segments.size)).joinToString("/")).relative) }) {
             return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PATH_NOT_ALLOWED"))
         }
 
@@ -318,7 +321,8 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
         }
     }
 
-    suspend fun deletePath(deleteCall: ApplicationCall, fullPath: String) {
+    /** Answers the request itself. [onDeleted] runs once the item is in the Bin, which may be after the reply. */
+    suspend fun deletePath(deleteCall: ApplicationCall, fullPath: String, onDeleted: () -> Unit) {
         if (fullPath.isBlank()) {
             deleteCall.respond(HttpStatusCode.BadRequest, mapOf("error" to "missing_path"))
             return
@@ -334,23 +338,29 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                 return
             }
 
-        val target = resolveFilePath(root, fullPath)
+        val target = withContext(Dispatchers.IO) { resolveFilePath(root, fullPath) }
             ?: run {
                 deleteCall.respond(HttpStatusCode.NotFound, mapOf("error" to "not_found", "path" to fullPath))
                 return
             }
 
-        if (!deleteCall.requireCompleteTree(target, fullPath)) return
         val isDirectory = target.isDirectory
         val name = target.name ?: fullPath
         // Deleting moves the item to the Bin (kept 30 days), never erases it straight away.
         val principal = deleteCall.storagePrincipal()
-        val success = try {
-            fileMutex.withLock {
-                deleteCall.requireCurrentStorage(fullPath)
-                bin.moveToBin(fullPath, principal.profileId, principal.session.displayName)
+        val live = deleteCall.allowedStorage()
+        val requireCompleteTree = deleteCall.completeTreeCheck()
+        val (job, moved) = try {
+            binWork.run("delete", name, fullPath, principal) {
+                requireCompleteTree(target, fullPath)
+                fileMutex.withLock {
+                    if (!live(fullPath)) throw StorageDeniedException()
+                    bin.moveToBin(fullPath, principal.profileId, principal.session.displayName)
+                }.also { onDeleted() }
             }
-            true
+        } catch (_: StorageDeniedException) {
+            deleteCall.respond(HttpStatusCode.Forbidden, mapOf("error" to "PATH_NOT_ALLOWED"))
+            return
         } catch (_: BinUnavailableException) {
             deleteCall.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "BIN_UNAVAILABLE"))
             return
@@ -359,7 +369,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
             return
         }
 
-        if (success) {
+        if (moved != null) {
             deleteCall.respond(
                 HttpStatusCode.OK,
                 mapOf(
@@ -370,13 +380,8 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                 )
             )
         } else {
-            deleteCall.respond(
-                HttpStatusCode.InternalServerError,
-                mapOf(
-                    "error" to "delete_failed",
-                    "message" to "SAF delete returned false for: $fullPath"
-                )
-            )
+            // A large folder is still on its way; GET /api/bin says how it ends.
+            deleteCall.respond(HttpStatusCode.Accepted, mapOf("success" to true, "working" to job.id, "deleted" to name, "wasDirectory" to isDirectory))
         }
     }
 
@@ -415,9 +420,10 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                 call.respond(HttpStatusCode.Forbidden, "Path not allowed")
                 return@post
             }
-            deletePath(call, fullPath)
-            activity.emit("delete", fullPath.substringAfterLast("/"), actor, authorizationPaths = listOf(fullPath))
-            AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.FILE_DELETE, path = fullPath, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
+            deletePath(call, fullPath) {
+                activity.emit("delete", fullPath.substringAfterLast("/"), actor, authorizationPaths = listOf(fullPath))
+                AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.FILE_DELETE, path = fullPath, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
+            }
         } catch (e: Exception) {
             NodeLog.e("Delete", "Delete error", e)
             call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "${e::class.simpleName}: ${e.message}"))
@@ -449,8 +455,9 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                 call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Path not allowed"))
                 return@delete
             }
-            deletePath(call, path)
-            activity.emit("delete", path.substringAfterLast("/"), actor, authorizationPaths = listOf(path))
+            deletePath(call, path) {
+                activity.emit("delete", path.substringAfterLast("/"), actor, authorizationPaths = listOf(path))
+            }
         } catch (e: Exception) {
             NodeLog.e("Delete", "Delete error", e)
             call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "${e::class.simpleName}: ${e.message}"))
@@ -495,9 +502,11 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
             val folderPath = CanonicalStoragePath.parse(path).child(name)
             val folderPrincipal = call.storagePrincipal()
             try {
-                fileMutex.withLock {
-                    call.requireCurrentStorage(folderPath.relative)
-                    bin.moveToBin(folderPath.relative, folderPrincipal.profileId, folderPrincipal.session.displayName)
+                withContext(Dispatchers.IO) {
+                    fileMutex.withLock {
+                        call.requireCurrentStorage(folderPath.relative)
+                        bin.moveToBin(folderPath.relative, folderPrincipal.profileId, folderPrincipal.session.displayName)
+                    }
                 }
             } catch (_: BinUnavailableException) {
                 return@post call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "BIN_UNAVAILABLE"))
@@ -535,8 +544,9 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                 if (!call.requireCompleteTree(sourceDoc, sourcePath.relative)) return@post
                 if (action == "move") {
                     val destination = CanonicalStoragePath.parse(destPath).child(item.optString("name", ""))
-                    val descendants = AuthorizedStorageTree.visible(sourceDoc, sourcePath, HostNode::children, HostNode::name, HostNode::isDirectory, call.allowedStorage())
-                    if (descendants.any { (_, childPath) -> !call.allowedStorage()((destination.segments + childPath.segments.drop(sourcePath.segments.size)).joinToString("/")) }) return@post call.respond(HttpStatusCode.Forbidden)
+                    val descendants = withContext(Dispatchers.IO) { AuthorizedStorageTree.visible(sourceDoc, sourcePath, HostNode::children, HostNode::name, HostNode::isDirectory, call.walkAccess()) }
+                    val allowedThere = call.walkAccess()
+                    if (descendants.any { (_, childPath) -> !allowedThere((destination.segments + childPath.segments.drop(sourcePath.segments.size)).joinToString("/")) }) return@post call.respond(HttpStatusCode.Forbidden)
                 }
             }
 
@@ -555,8 +565,10 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                 if (action == "delete") {
                     // Each item moves to the Bin (kept 30 days); one that can't move stays where it is.
                     try {
-                        fileMutex.withLock {
-                            bin.moveToBin(CanonicalStoragePath.parse(path).child(name).relative, bulkPrincipal.profileId, bulkPrincipal.session.displayName)
+                        withContext(Dispatchers.IO) {
+                            fileMutex.withLock {
+                                bin.moveToBin(CanonicalStoragePath.parse(path).child(name).relative, bulkPrincipal.profileId, bulkPrincipal.session.displayName)
+                            }
                         }
                     } catch (_: BinUnavailableException) { binFailures++ } catch (_: BinItemNotFoundException) { binFailures++ }
                 } else if (action == "move" && destDir != null) {
@@ -598,15 +610,14 @@ private suspend fun serveRangeRequest(
 
     val contentLength = end - start + 1
 
-    call.response.header(HttpHeaders.ContentType, mimeType)
-    call.response.header(HttpHeaders.ContentLength, contentLength.toString())
     call.response.header(HttpHeaders.ContentDisposition, ContentDispositionHeader.value(file.name ?: "file", disposition))
     call.response.header(HttpHeaders.ContentRange, "bytes $start-$end/$fileSize")
     call.response.header(HttpHeaders.AcceptRanges, "bytes")
 
     call.respondOutputStream(
         contentType = ContentType.parse(mimeType),
-        status = HttpStatusCode.PartialContent
+        status = HttpStatusCode.PartialContent,
+        contentLength = contentLength
     ) {
         file.input()?.use { input ->
             var skipped = 0L

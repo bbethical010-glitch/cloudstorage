@@ -14,7 +14,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-/** Versioned production entry points; legacy adapters migrate onto this engine during S06. */
+/**
+ * Versioned production entry points; legacy adapters migrate onto this engine during S06.
+ * The steps that change the drive (complete, cancel) take [fileMutex], and so does status, so that it answers after a
+ * completion that is still queued. Starting an upload and receiving its bytes only touch this app's private journal,
+ * and must not wait while a large folder moves to the Bin.
+ */
 fun Route.nodeVerifiedUploadRoutes(prefs: KeyValueStore, store: VerifiedUploadStore, nodeId: () -> String,
     storageId: () -> String, rootAvailable: () -> Boolean, fileMutex: Mutex) {
     fun ApplicationCall.owner(): UploadOwner {
@@ -69,7 +74,7 @@ fun Route.nodeVerifiedUploadRoutes(prefs: KeyValueStore, store: VerifiedUploadSt
             val spec = UploadSpec(path.relative, size, chunkSize.toInt(), text("sha256"), text("fingerprint")); spec.validate()
             require(number("totalChunks") == spec.chunks.toLong())
             val owner = call.owner(); val allowed = call.allowed(owner)
-            val row = withContext(Dispatchers.IO) { fileMutex.withLock { store.initialize(owner, spec, allowed) } }
+            val row = withContext(Dispatchers.IO) { store.initialize(owner, spec, allowed) }
             call.respond(row.payload())
         } }
         put("/{id}/chunk") { call.guard {
@@ -78,7 +83,7 @@ fun Route.nodeVerifiedUploadRoutes(prefs: KeyValueStore, store: VerifiedUploadSt
             val index = indices.single().toIntOrNull() ?: throw IllegalArgumentException()
             val hashes = call.request.headers.getAll("X-Chunk-Sha256").orEmpty(); require(hashes.size == 1)
             val row = call.receiveChannel().toInputStream().use { source ->
-                withContext(Dispatchers.IO) { fileMutex.withLock { store.receive(owner, id, index, hashes.single(), source, allowed) } }
+                withContext(Dispatchers.IO) { store.receive(owner, id, index, hashes.single(), source, allowed) }
             }
             call.respond(row.payload() + mapOf("chunkIndex" to index))
         } }

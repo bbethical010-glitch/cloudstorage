@@ -1343,5 +1343,45 @@ Built and tested locally (app unit tests incl. `EnablitLoaderMotionTest`, `Scree
 - **Final build `96a5cab4…`** adds one more fix: at the top of a list, an arriving file that sorts first was left hidden just above it. On
   the phone it now shows by itself (2.7 s), and a list scrolled down does not move. `FilesArrivalTest` (opt-in) covers both.
 - **Turning the phone: DEFERRED_TESTS.** `RotationKeepsScreenTest` (opt-in, `-PgraphiteShots`) fails on the old code and passes now;
-  not yet done by hand on a phone.
+  not yet done by hand on a phone. Done by hand later the same day on a V2238, see the next entry.
 - **Cleanup:** test items erased (3 320, Bin empty), session signed out, port forward removed. No crashes.
+
+### 2026-12-22 (13:15-14:15) — vivo V2238 (Android 14, 720 x 1612, Helio G80), USB: signed-in console and the rest of the list
+
+- **Setup:** debug APK `97361853…` from merged `main` (`ce5a6584`), first install. Shared folder `Android/media` (the owner's choice, picked on
+  the phone). Generated test account; test files only in `EnablitTest-run`. The console was driven in headless Chrome on the phone's own page over
+  `adb forward`, every other host blocked. So these results are **not** over the relay or the direct link.
+- **PASS:** first-time setup (blank fields, laptop sign-in noticed), sign-in 1.3 s, the Sign out button (sign-in page, also after a reload); 40 MB and 60 MB uploads with equal SHA-256;
+  folder picker (6 nested files); a real folder dropped from the computer (6 nested files); Files in light and dark; a new file shows on the
+  phone in 2.7 s and a deleted one goes in 2.8 s; **turning the phone by hand:** the activity was rebuilt four times and the open folder stayed.
+  Delete a small folder in the console (2 s, dialog closes), Bin list, put back, erase. No crash or ANR.
+- **Large folder (3 000 files, this slower phone):** first files after 8.9 s, all counted about 3 s later.
+- **PASS with the reply header cleaned in the test page:** photo, video (plays and seeks), text and PDF previews.
+- **Defects found** (fixed in code later the same day, see the next entry):
+  1. **Previews and downloads fail on the page the phone serves itself**: "response length does not match the file listing". `/api/file-content` sends
+     `Content-Length` and `Content-Type` twice (`NodeFileRoutes.kt`, `header(...)` plus `respondBytesWriter(contentLength = ...)`), so the
+     browser reads `56777, 56777`. Checked through the relay: the duplicate is dropped there and the file arrives whole. Previews never use
+     the direct link (`CONTROL_EXCLUSIONS`). `NodeDownloadRoutes.kt` also sets the length by hand; the single-file download was seen failing with the same message.
+  2. **Deleting a 3 000-file folder takes 86 s and the console's dialog stays on "Moving…"**. Other requests meanwhile waited up to 30 s or
+     timed out. Put back 23 s, erase 59 s. The phone gives up on a relayed request after 20 s (`RelayControlRequests`; the relay itself waits 45 s), so online this probably ends in an error although the delete finishes (not tested). Delete in the console was seen stuck for 50 s; the times are from direct requests.
+  3. **Small files take about 2 s each** (`complete` alone 0.9-1.4 s, phone load average 22-24), one after the other: 3 000 would take well over an hour.
+  4. **Put back does not update the open folder in the console**: the item shows only after Refresh (2 of 2).
+  5. Minor: speed reads "0 bytes/s" for the first ~8 s of an upload, and Transfers says "Nothing moving right now" for the first moments while
+     the corner card says "Sending 1 file".
+- **Cleanup:** test files erased (main folder back to 13 items, Bin empty), signed out, port forward removed. An empty `.trash` stays. Test sessions
+  from closed browser pages expire within 24 h. The generated test account is still the phone's owner account: the owner resets it under More.
+- **DEFERRED_TESTS:** the console over the relay and the direct link in a browser the owner signs in to (speed, 45+ file folder, a large
+  delete); "Remove animations"; TalkBack on a moving file; weak-signal downloads.
+
+### 2026-12-22 — Large deletes, small files, put back, previews (branch `fix/large-delete-small-uploads`): DEFERRED_TESTS
+
+Fixed and tested on the computer only; no phone was connected. **None of the times below has been measured on a phone yet.** Repeat on the V2238 against
+the times in the entry above (needs a sign-in the owner agrees to):
+- **Delete, put back and erase a 3 000-file folder** (86 s, 23 s, 59 s before). Expected: the dialog closes within about 2 s, the folder leaves the list, a
+  "Moving … to the Bin" line shows until it ends, other pages answer meanwhile. The check before the move should drop from about a minute to seconds;
+  the move itself is Android's own work and will probably still take about 20 s, and the erase about as long as before.
+- **The same delete over the relay** in a browser the owner signs in to: no error after 20 s.
+- **About 50 small files** (about 2 s each before): time per file, and no "busy" failures over the relay with three at a time.
+- **More than 512 files in one upload.** Before this branch the 513th file ever sent to a phone was refused (finished receipts were never removed). Found by reading the code, reproduced by a unit test, never seen on a phone.
+- **Photo, video, text and PDF previews, and a download, on the phone's own page** with no change to the test page.
+- Put back shows in the open folder; the speed says "Measuring…" before the first part arrives.

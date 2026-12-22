@@ -81,6 +81,25 @@ async function toResponse(response: P2PResponse): Promise<Response> {
   });
 }
 
+const BUSY_ATTEMPTS = 9;
+
+/**
+ * Asks again while the phone answers that all its places for relayed requests are taken (RelayControlRequests:
+ * LOCAL_NODE_BUSY), for about 20 s. The phone gives that answer without looking at the request, so asking again cannot
+ * do anything twice, changes included. Any other answer is returned as it is.
+ */
+async function whenPhoneIsFree(send: () => Promise<Response>, options: RequestInit): Promise<Response> {
+  for (let attempt = 1; ; attempt++) {
+    const response = await send();
+    // A stream can only be sent once.
+    if (response.status !== 503 || attempt >= BUSY_ATTEMPTS || options.body instanceof ReadableStream) return response;
+    const answer = await response.clone().json().catch(() => null) as { error?: unknown } | null;
+    if (answer?.error !== 'LOCAL_NODE_BUSY') return response;
+    await new Promise<void>(resolve => setTimeout(resolve, Math.min(4_000, 125 * 2 ** attempt)));
+    options.signal?.throwIfAborted();
+  }
+}
+
 export class BrowserTransportController {
   private readonly getP2PTransport: () => P2PTransportLike | null;
   private readonly httpFetch: typeof fetch;
@@ -151,7 +170,7 @@ export class BrowserTransportController {
     }
 
     try {
-      const response = await this.httpFetch(url, options);
+      const response = await whenPhoneIsFree(() => this.httpFetch(url, options), options);
       this.publish('relay', operationGeneration);
       return response;
     } catch (error) {

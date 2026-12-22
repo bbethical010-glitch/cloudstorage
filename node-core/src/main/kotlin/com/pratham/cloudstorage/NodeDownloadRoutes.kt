@@ -40,11 +40,11 @@ fun Route.nodeDownloadRoutes(host: NodeHost) = with(host) {
 
                 call.response.header(HttpHeaders.ContentRange, "bytes $start-$end/$fileLength")
                 call.response.header(HttpHeaders.AcceptRanges, "bytes")
-                call.response.header(HttpHeaders.ContentLength, contentLength.toString())
 
                 call.respondTrackedDownload(
                     contentType = ContentType.parse(mimeType),
-                    status = HttpStatusCode.PartialContent
+                    status = HttpStatusCode.PartialContent,
+                    contentLength = contentLength
                 ) {
                     (targetFile.input() ?: throw IOException("Download source unavailable")).use { input ->
                         call.requireCurrentStorage(targetPath)
@@ -54,10 +54,10 @@ fun Route.nodeDownloadRoutes(host: NodeHost) = with(host) {
                 }
             } else {
                 call.response.header(HttpHeaders.AcceptRanges, "bytes")
-                call.response.header(HttpHeaders.ContentLength, fileLength.toString())
                 call.respondTrackedDownload(
                     contentType = ContentType.parse(mimeType),
-                    status = HttpStatusCode.OK
+                    status = HttpStatusCode.OK,
+                    contentLength = fileLength
                 ) {
                     (targetFile.input() ?: throw IOException("Download source unavailable")).use { input ->
                         AuthorizedStorageIo.copy(input, this, targetPath, call.allowedStorage())
@@ -99,7 +99,6 @@ fun Route.nodeDownloadRoutes(host: NodeHost) = with(host) {
             }
 
             call.response.header(HttpHeaders.ContentDisposition, ContentDispositionHeader.value("${folderDoc.name ?: "download"}.zip"))
-            call.response.header(HttpHeaders.ContentType, "application/zip")
 
             call.respondTrackedDownload(
                 contentType = ContentType.parse("application/zip"),

@@ -913,8 +913,8 @@ Content-Length: 31
 
 ### owner: GET /api/file-content?path=Docs/report.txt
 200
-Content-Type: text/plain | text/plain
-Content-Length: 10 | 10
+Content-Type: text/plain
+Content-Length: 10
 Content-Disposition: inline; filename="report.txt"
 Accept-Ranges: bytes
 X-Vault-Role: OWNER
@@ -922,8 +922,8 @@ X-Vault-Role: OWNER
 
 ### mia: GET /api/file-content?path=Docs/report.txt
 200
-Content-Type: text/plain | text/plain
-Content-Length: 10 | 10
+Content-Type: text/plain
+Content-Length: 10
 Content-Disposition: inline; filename="report.txt"
 Accept-Ranges: bytes
 X-Vault-Role: MANAGER
@@ -931,8 +931,8 @@ X-Vault-Role: MANAGER
 
 ### ed: GET /api/file-content?path=Docs/report.txt
 200
-Content-Type: text/plain | text/plain
-Content-Length: 10 | 10
+Content-Type: text/plain
+Content-Length: 10
 Content-Disposition: inline; filename="report.txt"
 Accept-Ranges: bytes
 X-Vault-Role: EDITOR
@@ -940,8 +940,8 @@ X-Vault-Role: EDITOR
 
 ### vic: GET /api/file-content?path=Docs/report.txt
 200
-Content-Type: text/plain | text/plain
-Content-Length: 10 | 10
+Content-Type: text/plain
+Content-Length: 10
 Content-Disposition: inline; filename="report.txt"
 Accept-Ranges: bytes
 X-Vault-Role: VIEWER
@@ -957,8 +957,8 @@ Content-Length: 28
 
 ### vic: GET /api/file-content?path=Docs/report.txt&download=true
 200
-Content-Type: text/plain | text/plain
-Content-Length: 10 | 10
+Content-Type: text/plain
+Content-Length: 10
 Content-Disposition: attachment; filename="report.txt"
 Accept-Ranges: bytes
 X-Vault-Role: VIEWER
@@ -966,8 +966,8 @@ X-Vault-Role: VIEWER
 
 ### vic: GET /api/file-content?relativePath=Photos/Summer%202024/%C3%BCn%C3%AFcode%20n%C3%A4me.txt
 200
-Content-Type: text/plain | text/plain
-Content-Length: 7 | 7
+Content-Type: text/plain
+Content-Length: 7
 Content-Disposition: inline; filename="�n�code n�me.txt"
 Accept-Ranges: bytes
 X-Vault-Role: VIEWER
@@ -975,8 +975,8 @@ unicode
 
 ### vic: GET /api/file-content?path=no%20extension
 200
-Content-Type: application/octet-stream | application/octet-stream
-Content-Length: 5 | 5
+Content-Type: application/octet-stream
+Content-Length: 5
 Content-Disposition: inline; filename="no extension"
 Accept-Ranges: bytes
 X-Vault-Role: VIEWER
@@ -984,8 +984,8 @@ plain
 
 ### vic: GET /api/file-content?path=Docs/empty.txt
 200
-Content-Type: text/plain | text/plain
-Content-Length: 0 | 0
+Content-Type: text/plain
+Content-Length: 0
 Content-Disposition: inline; filename="empty.txt"
 Accept-Ranges: bytes
 X-Vault-Role: VIEWER
@@ -1020,7 +1020,8 @@ Content-Length: 39
 
 ### vic: GET /api/file-content?path=Docs/report.txt [Range: bytes=2-5]
 206
-Content-Type: text/plain | text/plain
+Content-Type: text/plain
+Content-Length: 4
 Content-Disposition: inline; filename="report.txt"; filename*=UTF-8''report.txt
 Content-Range: bytes 2-5/10
 Accept-Ranges: bytes
@@ -1029,7 +1030,8 @@ X-Vault-Role: VIEWER
 
 ### vic: GET /api/file-content?path=Docs/report.txt [Range: bytes=7-]
 206
-Content-Type: text/plain | text/plain
+Content-Type: text/plain
+Content-Length: 3
 Content-Disposition: inline; filename="report.txt"; filename*=UTF-8''report.txt
 Content-Range: bytes 7-9/10
 Accept-Ranges: bytes
@@ -1038,7 +1040,8 @@ X-Vault-Role: VIEWER
 
 ### vic: GET /api/file-content?path=Docs/report.txt [Range: bytes=0-999]
 206
-Content-Type: text/plain | text/plain
+Content-Type: text/plain
+Content-Length: 10
 Content-Disposition: inline; filename="report.txt"; filename*=UTF-8''report.txt
 Content-Range: bytes 0-9/10
 Accept-Ranges: bytes
@@ -1065,7 +1068,8 @@ X-Vault-Role: VIEWER
 
 ### vic: GET /api/file-content?path=Docs/report.txt [Range: bytes=-3]
 206
-Content-Type: text/plain | text/plain
+Content-Type: text/plain
+Content-Length: 4
 Content-Disposition: inline; filename="report.txt"; filename*=UTF-8''report.txt
 Content-Range: bytes 0-3/10
 Accept-Ranges: bytes
@@ -1116,8 +1120,8 @@ X-Vault-Role: VIEWER
 
 ### signed out: GET /api/file-content?path=Docs/report.txt&token=<uuid>
 200
-Content-Type: text/plain | text/plain
-Content-Length: 10 | 10
+Content-Type: text/plain
+Content-Length: 10
 Content-Disposition: inline; filename="report.txt"
 Accept-Ranges: bytes
 0123456789
@@ -1143,6 +1147,7 @@ Content-Length: 28
 ### owner: GET /api/download?path=Docs&file=report.txt
 200
 Content-Type: text/plain
+Content-Length: 10
 Accept-Ranges: bytes
 X-Vault-Role: OWNER
 0123456789
@@ -1150,6 +1155,7 @@ X-Vault-Role: OWNER
 ### mia: GET /api/download?path=Docs&file=report.txt
 200
 Content-Type: text/plain
+Content-Length: 10
 Accept-Ranges: bytes
 X-Vault-Role: MANAGER
 0123456789
@@ -1157,6 +1163,7 @@ X-Vault-Role: MANAGER
 ### ed: GET /api/download?path=Docs&file=report.txt
 200
 Content-Type: text/plain
+Content-Length: 10
 Accept-Ranges: bytes
 X-Vault-Role: EDITOR
 0123456789
@@ -1164,6 +1171,7 @@ X-Vault-Role: EDITOR
 ### vic: GET /api/download?path=Docs&file=report.txt
 200
 Content-Type: text/plain
+Content-Length: 10
 Accept-Ranges: bytes
 X-Vault-Role: VIEWER
 0123456789
@@ -1179,6 +1187,7 @@ Content-Length: 28
 ### vic: GET /api/download?file=notes.txt [Range: bytes=3-6]
 206
 Content-Type: text/plain
+Content-Length: 4
 Content-Range: bytes 3-6/11
 Accept-Ranges: bytes
 X-Vault-Role: VIEWER
@@ -1187,6 +1196,7 @@ lo n
 ### vic: GET /api/download?file=notes.txt [Range: bytes=6-]
 206
 Content-Type: text/plain
+Content-Length: 5
 Content-Range: bytes 6-10/11
 Accept-Ranges: bytes
 X-Vault-Role: VIEWER
@@ -1222,7 +1232,7 @@ Content-Length: 44
 
 ### vic: GET /api/download-folder?path=Photos
 200
-Content-Type: application/zip | application/zip
+Content-Type: application/zip
 Content-Disposition: attachment; filename="Photos.zip"; filename*=UTF-8''Photos.zip
 zip Summer 2024/ = 
 zip Summer 2024/deep/ = 
@@ -1232,7 +1242,7 @@ zip beach.jpg = sun and sea
 
 ### owner: GET /api/download-folder
 200
-Content-Type: application/zip | application/zip
+Content-Type: application/zip
 Content-Disposition: attachment; filename="Pen drive.zip"; filename*=UTF-8''Pen%20drive.zip
 zip .Trashed-old.txt = old
 zip Docs/ = 
@@ -1297,7 +1307,7 @@ Content-Length: 44
 
 ### ed: GET /api/download-folder?path=Private/<ed>
 200
-Content-Type: application/zip | application/zip
+Content-Type: application/zip
 Content-Disposition: attachment; filename="<ed>.zip"; filename*=UTF-8''<ed>.zip
 zip ed secret.txt = only ed
 
@@ -2445,7 +2455,7 @@ Content-Length: 31
 ### owner: GET /api/activity
 200
 Content-Type: application/json
-Content-Length: 3245
+Content-Length: 2952
 {
   "events": [
     {
@@ -2478,13 +2488,6 @@ Content-Length: 3245
     },
     {
       "action": "delete",
-      "fileName": "gone.txt",
-      "actor": "owner",
-      "timestamp": <time>,
-      "details": ""
-    },
-    {
-      "action": "delete",
       "fileName": "empty.txt",
       "actor": "owner",
       "timestamp": <time>,
@@ -2494,181 +2497,6 @@ Content-Length: 3245
       "action": "delete",
       "fileName": "renamed.txt",
       "actor": "owner",
-      "timestamp": <time>,
-      "details": ""
-    },
-    {
-      "action": "delete",
-      "fileName": "notes.txt",
-      "actor": "mia",
-      "timestamp": <time>,
-      "details": ""
-    },
-    {
-      "action": "delete",
-      "fileName": "notes.txt",
-      "actor": "owner",
-      "timestamp": <time>,
-      "details": ""
-    },
-    {
-      "action": "rename",
-      "fileName": "a",
-      "actor": "mia",
-      "timestamp": <time>,
-      "details": "Renamed to a renamed"
-    },
-    {
-      "action": "rename",
-      "fileName": "report.txt",
-      "actor": "mia",
-      "timestamp": <time>,
-      "details": "Renamed to renamed.txt"
-    },
-    {
-      "action": "create_folder",
-      "fileName": "Made by ed",
-      "actor": "ed",
-      "timestamp": <time>,
-      "details": ""
-    },
-    {
-      "action": "create_folder",
-      "fileName": "New by ed",
-      "actor": "ed",
-      "timestamp": <time>,
-      "details": ""
-    },
-    {
-      "action": "create_folder",
-      "fileName": "Made by mia",
-      "actor": "mia",
-      "timestamp": <time>,
-      "details": ""
-    },
-    {
-      "action": "create_folder",
-      "fileName": "New by mia",
-      "actor": "mia",
-      "timestamp": <time>,
-      "details": ""
-    },
-    {
-      "action": "create_folder",
-      "fileName": "Made by owner",
-      "actor": "owner",
-      "timestamp": <time>,
-      "details": ""
-    },
-    {
-      "action": "create_folder",
-      "fileName": "New by owner",
-      "actor": "owner",
-      "timestamp": <time>,
-      "details": ""
-    },
-    {
-      "action": "download",
-      "fileName": "report.txt",
-      "actor": "vic",
-      "timestamp": <time>,
-      "details": ""
-    },
-    {
-      "action": "download",
-      "fileName": "report.txt",
-      "actor": "ed",
-      "timestamp": <time>,
-      "details": ""
-    },
-    {
-      "action": "download",
-      "fileName": "report.txt",
-      "actor": "mia",
-      "timestamp": <time>,
-      "details": ""
-    },
-    {
-      "action": "download",
-      "fileName": "report.txt",
-      "actor": "owner",
-      "timestamp": <time>,
-      "details": ""
-    }
-  ],
-  "count": 21
-}
-
-### mia: GET /api/sync/folders
-403
-Content-Type: application/json
-Content-Length: 34
-{
-  "error": "PERMISSION_DENIED"
-}
-
-### mia: GET /api/sync/status
-403
-Content-Type: application/json
-Content-Length: 34
-{
-  "error": "PERMISSION_DENIED"
-}
-
-### mia: GET /api/peers
-200
-Content-Type: application/json
-Content-Length: 31
-{
-  "peers": [],
-  "count": 0
-}
-
-### mia: GET /api/activity
-200
-Content-Type: application/json
-Content-Length: 2949
-{
-  "events": [
-    {
-      "action": "delete",
-      "fileName": "Summer 2024",
-      "actor": "mia",
-      "timestamp": <time>,
-      "details": "Folder moved to the Bin"
-    },
-    {
-      "action": "delete",
-      "fileName": "no extension",
-      "actor": "mia",
-      "timestamp": <time>,
-      "details": ""
-    },
-    {
-      "action": "delete",
-      "fileName": "gone.txt",
-      "actor": "owner",
-      "timestamp": <time>,
-      "details": ""
-    },
-    {
-      "action": "delete",
-      "fileName": "empty.txt",
-      "actor": "owner",
-      "timestamp": <time>,
-      "details": ""
-    },
-    {
-      "action": "delete",
-      "fileName": "renamed.txt",
-      "actor": "owner",
-      "timestamp": <time>,
-      "details": ""
-    },
-    {
-      "action": "delete",
-      "fileName": "notes.txt",
-      "actor": "mia",
       "timestamp": <time>,
       "details": ""
     },
@@ -2765,6 +2593,160 @@ Content-Length: 2949
     }
   ],
   "count": 19
+}
+
+### mia: GET /api/sync/folders
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### mia: GET /api/sync/status
+403
+Content-Type: application/json
+Content-Length: 34
+{
+  "error": "PERMISSION_DENIED"
+}
+
+### mia: GET /api/peers
+200
+Content-Type: application/json
+Content-Length: 31
+{
+  "peers": [],
+  "count": 0
+}
+
+### mia: GET /api/activity
+200
+Content-Type: application/json
+Content-Length: 2656
+{
+  "events": [
+    {
+      "action": "delete",
+      "fileName": "Summer 2024",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": "Folder moved to the Bin"
+    },
+    {
+      "action": "delete",
+      "fileName": "no extension",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "delete",
+      "fileName": "empty.txt",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "delete",
+      "fileName": "renamed.txt",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "delete",
+      "fileName": "notes.txt",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "rename",
+      "fileName": "a",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": "Renamed to a renamed"
+    },
+    {
+      "action": "rename",
+      "fileName": "report.txt",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": "Renamed to renamed.txt"
+    },
+    {
+      "action": "create_folder",
+      "fileName": "Made by ed",
+      "actor": "ed",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "create_folder",
+      "fileName": "New by ed",
+      "actor": "ed",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "create_folder",
+      "fileName": "Made by mia",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "create_folder",
+      "fileName": "New by mia",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "create_folder",
+      "fileName": "Made by owner",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "create_folder",
+      "fileName": "New by owner",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "download",
+      "fileName": "report.txt",
+      "actor": "vic",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "download",
+      "fileName": "report.txt",
+      "actor": "ed",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "download",
+      "fileName": "report.txt",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "download",
+      "fileName": "report.txt",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
+    }
+  ],
+  "count": 17
 }
 
 ### ed: GET /api/sync/folders
@@ -3596,7 +3578,7 @@ Cache-Control: no-store
 ### owner: GET /api/bin
 200
 Content-Type: application/json
-Content-Length: 1921
+Content-Length: 1938
 {
   "items": [
     {
@@ -3670,13 +3652,14 @@ Content-Length: 1921
       "deletedBy": "owner"
     }
   ],
+  "working": [],
   "retentionDays": 30
 }
 
 ### mia: GET /api/bin
 200
 Content-Type: application/json
-Content-Length: 1012
+Content-Length: 1029
 {
   "items": [
     {
@@ -3716,6 +3699,7 @@ Content-Length: 1012
       "expiresAt": <time>
     }
   ],
+  "working": [],
   "retentionDays": 30
 }
 
@@ -3746,7 +3730,7 @@ Content-Length: 28
 ### owner: GET /api/bin
 200
 Content-Type: application/json
-Content-Length: 1921
+Content-Length: 1938
 {
   "items": [
     {
@@ -3820,6 +3804,7 @@ Content-Length: 1921
       "deletedBy": "owner"
     }
   ],
+  "working": [],
   "retentionDays": 30
 }
 
@@ -3851,9 +3836,10 @@ Content-Length: 17
 ### owner: GET /api/bin
 200
 Content-Type: application/json
-Content-Length: 40
+Content-Length: 57
 {
   "items": [],
+  "working": [],
   "retentionDays": 30
 }
 
@@ -4188,7 +4174,7 @@ b/keep.txt = b
 ### owner: GET /audit
 200
 Content-Type: application/json
-Content-Length: 2877
+Content-Length: 2498
 X-Vault-Role: OWNER
 [
   {
@@ -4212,14 +4198,6 @@ X-Vault-Role: OWNER
     "timestamp": <time>,
     "actor": "owner",
     "action": "FILE_DELETE",
-    "path": "gone.txt",
-    "status": "SUCCESS"
-  },
-  {
-    "id": "<uuid>",
-    "timestamp": <time>,
-    "actor": "owner",
-    "action": "FILE_DELETE",
     "path": "Docs/empty.txt",
     "status": "SUCCESS"
   },
@@ -4229,14 +4207,6 @@ X-Vault-Role: OWNER
     "actor": "owner",
     "action": "FILE_DELETE",
     "path": "Docs/renamed.txt",
-    "status": "SUCCESS"
-  },
-  {
-    "id": "<uuid>",
-    "timestamp": <time>,
-    "actor": "mia",
-    "action": "FILE_DELETE",
-    "path": "notes.txt",
     "status": "SUCCESS"
   },
   {
@@ -4332,7 +4302,7 @@ Content-Length: 28
 ### owner: GET /api/audit
 200
 Content-Type: application/json
-Content-Length: 2877
+Content-Length: 2498
 X-Vault-Role: OWNER
 [
   {
@@ -4356,14 +4326,6 @@ X-Vault-Role: OWNER
     "timestamp": <time>,
     "actor": "owner",
     "action": "FILE_DELETE",
-    "path": "gone.txt",
-    "status": "SUCCESS"
-  },
-  {
-    "id": "<uuid>",
-    "timestamp": <time>,
-    "actor": "owner",
-    "action": "FILE_DELETE",
     "path": "Docs/empty.txt",
     "status": "SUCCESS"
   },
@@ -4373,14 +4335,6 @@ X-Vault-Role: OWNER
     "actor": "owner",
     "action": "FILE_DELETE",
     "path": "Docs/renamed.txt",
-    "status": "SUCCESS"
-  },
-  {
-    "id": "<uuid>",
-    "timestamp": <time>,
-    "actor": "mia",
-    "action": "FILE_DELETE",
-    "path": "notes.txt",
     "status": "SUCCESS"
   },
   {
@@ -4476,7 +4430,7 @@ Content-Length: 28
 ### owner: GET /api/audit/export
 200
 Content-Type: text/csv; charset=UTF-8
-Content-Length: 1434
+Content-Length: 1255
 Content-Disposition: attachment; filename=audit-log-<date>.csv
 X-Vault-Role: OWNER
 id,timestamp,actor,action,path,sizeBytes,durationMs,status
@@ -4489,10 +4443,8 @@ id,timestamp,actor,action,path,sizeBytes,durationMs,status
 <uuid>,<time>,mia,FILE_RENAME,"renamed.txt",,,SUCCESS
 <uuid>,<time>,mia,FILE_RENAME,"a renamed",,,SUCCESS
 <uuid>,<time>,owner,FILE_DELETE,"notes.txt",,,SUCCESS
-<uuid>,<time>,mia,FILE_DELETE,"notes.txt",,,SUCCESS
 <uuid>,<time>,owner,FILE_DELETE,"Docs/renamed.txt",,,SUCCESS
 <uuid>,<time>,owner,FILE_DELETE,"Docs/empty.txt",,,SUCCESS
-<uuid>,<time>,owner,FILE_DELETE,"gone.txt",,,SUCCESS
 <uuid>,<time>,browser,SHARE_CREATED,"Docs",,,SUCCESS
 <uuid>,<time>,mia,LOGIN_SUCCESS,"",,,SUCCESS
 
@@ -4526,7 +4478,7 @@ X-Vault-Role: OWNER
   "storageUsed": 4294967296,
   "storageFree": 4294967296,
   "activeSessions": 5,
-  "eventsLast24h": 15,
+  "eventsLast24h": 13,
   "hourlyUploads": [
     0,
     0,
@@ -4600,7 +4552,7 @@ Content-Length: 28
 ### owner: GET /api/audit?limit=2&action=FILE_DELETE
 200
 Content-Type: application/json
-Content-Length: 388
+Content-Length: 396
 X-Vault-Role: OWNER
 [
   {
@@ -4608,7 +4560,7 @@ X-Vault-Role: OWNER
     "timestamp": <time>,
     "actor": "owner",
     "action": "FILE_DELETE",
-    "path": "gone.txt",
+    "path": "Docs/empty.txt",
     "status": "SUCCESS"
   },
   {
@@ -4616,7 +4568,7 @@ X-Vault-Role: OWNER
     "timestamp": <time>,
     "actor": "owner",
     "action": "FILE_DELETE",
-    "path": "Docs/empty.txt",
+    "path": "Docs/renamed.txt",
     "status": "SUCCESS"
   }
 ]

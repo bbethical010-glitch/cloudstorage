@@ -145,7 +145,7 @@ class NodeBinRoutesTest {
         val b = bin.moveToBin("b.txt", ownerProfile, "owner")
         application {
             install(ContentNegotiation) { gson() }
-            routing { nodeAuthorization(prefs); route("/api") { nodeBinRoutes(bin) } }
+            routing { nodeAuthorization(prefs); route("/api") { nodeBinRoutes(bin, BinWork(this@application)) } }
         }
         suspend fun HttpResponse.json(): JsonObject = JsonParser.parseString(bodyAsText()).asJsonObject
 

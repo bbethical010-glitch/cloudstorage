@@ -1,6 +1,7 @@
 package com.pratham.cloudstorage
 
 import com.google.gson.JsonParser
+import io.ktor.client.request.delete
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -81,9 +82,12 @@ class NodeServerOnAComputerTest {
 
         private fun binned(id: String) = File(root, ".trash/$id")
         override fun item(path: CanonicalStoragePath) = file(path).takeIf { it.exists() }?.let { BinStorage.Item(it.name, it.isDirectory, it.length()) }
-        override fun moveIntoBin(path: CanonicalStoragePath, id: String): Boolean { binned(id).mkdirs(); return file(path).let { it.renameTo(File(binned(id), it.name)) } }
+        /** Holds a move, like a phone working through thousands of files. */
+        @Volatile var slow: java.util.concurrent.CountDownLatch? = null
+        @Volatile var refuseMoves = false
+        override fun moveIntoBin(path: CanonicalStoragePath, id: String): Boolean { slow?.await(); if (refuseMoves) return false; binned(id).mkdirs(); return file(path).let { it.renameTo(File(binned(id), it.name)) } }
         override fun childNames(parent: CanonicalStoragePath) = file(parent).list()?.toSet()
-        override fun restore(id: String, name: String, parent: CanonicalStoragePath, newName: String) = File(binned(id), name).renameTo(File(file(parent), newName))
+        override fun restore(id: String, name: String, parent: CanonicalStoragePath, newName: String): Boolean { slow?.await(); return File(binned(id), name).renameTo(File(file(parent), newName)) }
         override fun erase(id: String) = binned(id).deleteRecursively()
         override fun binFolders() = emptyList<Pair<String, Long>>()
     }
@@ -121,6 +125,7 @@ class NodeServerOnAComputerTest {
             consoleAsset = { path -> if (path == "web/index.html") "<html>console</html>".byteInputStream() else throw java.io.FileNotFoundException(path) },
             publicAccessChanged = {}, peers = MutableStateFlow(emptyList()), activity = NodeActivityLog(), signInLimiter = SignInLimiter(),
             mediaTokens = ConcurrentHashMap(), fileMutex = Mutex(), filesChanged = { fileChanges.incrementAndGet() },
+            binAnswerWithinMs = 400,
         )
         application { nodeServer(host) }
         try {
@@ -145,6 +150,75 @@ class NodeServerOnAComputerTest {
         assertEquals(HttpStatusCode.OK, client.post("/api/bin/$id/restore") { header("X-Session-Token", token) }.status)
         assertEquals("sun and sea", File(drive, "Photos/beach.txt").readText())
         assertEquals(3, fileChanges.get(), "new folder, delete and undo; not the sign-in or the reads")
+    }
+
+    private suspend fun ApplicationTestBuilder.working(token: String) =
+        client.get("/api/bin") { header("X-Session-Token", token) }.json()["working"].asJsonArray.map { it.asJsonObject }
+    private suspend fun ApplicationTestBuilder.waitForEnd(token: String, id: String) = kotlinx.coroutines.withTimeout(10_000) {
+        while (true) {
+            val job = working(token).single { it["id"].asString == id }
+            if (job["state"].asString != "RUNNING") return@withTimeout job
+            kotlinx.coroutines.delay(20)
+        }
+        @Suppress("UNREACHABLE_CODE") error("unreachable")
+    }
+
+    /** Deleting 3 000 files took 86 s; a request over the internet is given up after 20 s, and everything else waited. */
+    @Test fun aLongDeleteIsAnsweredWhileItRunsAndNothingElseWaits() = computer { token ->
+        val hold = java.util.concurrent.CountDownLatch(1); storage.slow = hold
+        try {
+            val answer = client.delete("/api/delete?path=Photos") { header("X-Session-Token", token) }
+            assertEquals(HttpStatusCode.Accepted, answer.status)
+            val id = answer.json()["working"].asString
+            val job = working(token).single()
+            assertEquals(listOf(id, "delete", "Photos", "RUNNING"), listOf("id", "action", "path", "state").map { job[it].asString })
+            // The Bin above, the folder and a new upload all answer meanwhile.
+            assertEquals(HttpStatusCode.OK, client.get("/api/files") { header("X-Session-Token", token) }.status)
+            val upload = client.post("/api/uploads/v1/init") {
+                header("X-Session-Token", token)
+                setBody("{\"version\":1,\"filename\":\"new.txt\",\"targetPath\":\"\",\"totalSize\":0,\"totalChunks\":1,\"chunkSize\":1024,\"sha256\":\"${"a".repeat(64)}\",\"fingerprint\":\"${"b".repeat(64)}\"}")
+            }
+            assertEquals(HttpStatusCode.OK, upload.status, upload.bodyAsText())
+            hold.countDown()
+            assertEquals("DONE", waitForEnd(token, id)["state"].asString)
+            assertFalse(File(drive, "Photos").exists())
+            val item = client.get("/api/bin") { header("X-Session-Token", token) }.json()["items"].asJsonArray.single().asJsonObject
+            assertEquals("Photos", item["originalPath"].asString)
+
+            val holdAgain = java.util.concurrent.CountDownLatch(1); storage.slow = holdAgain
+            val back = client.post("/api/bin/${item["id"].asString}/restore") { header("X-Session-Token", token) }
+            assertEquals(HttpStatusCode.Accepted, back.status)
+            holdAgain.countDown()
+            assertEquals("Photos", waitForEnd(token, back.json()["working"].asString)["result"].asString)
+            assertEquals("sun and sea", File(drive, "Photos/beach.txt").readText())
+        } finally { hold.countDown(); storage.slow = null }
+    }
+
+    @Test fun aLongDeleteThatFailsSaysSoAndLeavesTheFolder() = computer { token ->
+        val hold = java.util.concurrent.CountDownLatch(1); storage.slow = hold; storage.refuseMoves = true
+        val answer = client.delete("/api/delete?path=Photos") { header("X-Session-Token", token) }
+        hold.countDown()
+        val job = waitForEnd(token, answer.json()["working"].asString)
+        assertEquals("FAILED" to "BIN_UNAVAILABLE", job["state"].asString to job["error"].asString)
+        assertTrue(File(drive, "Photos/beach.txt").exists())
+        // A quick failure is still answered in the reply itself, and leaves nothing to follow.
+        storage.slow = null
+        assertEquals(HttpStatusCode.ServiceUnavailable, client.delete("/api/delete?path=Photos") { header("X-Session-Token", token) }.status)
+        assertEquals(1, working(token).size)
+    }
+
+    /** Sent twice, a browser joins them ("11, 11") and refuses the file: previews on the phone's own page failed. */
+    @Test fun filesAreSentWithOneTypeAndOneLength() = computer { token ->
+        for (path in listOf("/api/file-content?path=Photos/beach.txt", "/api/download?path=Photos&file=beach.txt")) {
+            val whole = client.get(path) { header("X-Session-Token", token) }
+            assertEquals(listOf("11"), whole.headers.getAll(HttpHeaders.ContentLength), path)
+            assertEquals(1, whole.headers.getAll(HttpHeaders.ContentType)?.size, path)
+            assertEquals("sun and sea", whole.bodyAsText())
+            val part = client.get(path) { header("X-Session-Token", token); header(HttpHeaders.Range, "bytes=4-6") }
+            assertEquals(listOf("3"), part.headers.getAll(HttpHeaders.ContentLength), path)
+            assertEquals(1, part.headers.getAll(HttpHeaders.ContentType)?.size, path)
+            assertEquals("and", part.bodyAsText())
+        }
     }
 
     @Test fun nothingIsServedWithoutSigningInOrOutsideTheDrive() = computer { token ->

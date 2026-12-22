@@ -49,9 +49,9 @@ class FakeDriveProvider : DocumentsProvider() {
 
     override fun queryRoots(projection: Array<out String>?): Cursor = MatrixCursor(arrayOf("root_id"))
     override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor =
-        MatrixCursor(columns(projection)).also { row(it, existing(documentId)) }
+        MatrixCursor(columns(projection)).also { questions.incrementAndGet(); row(it, existing(documentId)) }
     override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?): Cursor =
-        MatrixCursor(columns(projection)).also { cursor -> existing(parentDocumentId).listFiles().orEmpty().sortedBy { order(it.name) }.forEach { row(cursor, it) } }
+        MatrixCursor(columns(projection)).also { cursor -> questions.incrementAndGet(); existing(parentDocumentId).listFiles().orEmpty().sortedBy { order(it.name) }.forEach { row(cursor, it) } }
     override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor =
         ParcelFileDescriptor.open(existing(documentId), ParcelFileDescriptor.parseMode(mode))
     override fun isChildDocument(parentDocumentId: String, documentId: String) = file(documentId).startsWith(file(parentDocumentId))
@@ -75,6 +75,8 @@ class FakeDriveProvider : DocumentsProvider() {
         const val AUTHORITY = "com.pratham.cloudstorage.test.drive"
         const val FIXED_TIME = 1_700_000_000_000L
         lateinit var root: File
+        /** How many questions the drive was asked; each is a call to another process on a real phone. */
+        val questions = java.util.concurrent.atomic.AtomicInteger()
         /** Listing order by name; a test with random names supplies stable ones. */
         var order: (String) -> String = { it }
     }
