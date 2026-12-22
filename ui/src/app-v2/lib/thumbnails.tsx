@@ -13,6 +13,7 @@ const KEPT = 600;
 const AT_ONCE = 2;
 const PICTURED = new Set(['image', 'video', 'pdf', 'audio']);
 
+/** [done] hears the picture, or null for a file that has none. After a failure it hears nothing, so the file may be asked for again. */
 interface Waiting { key: string; path: string; done: (url: string | null) => void }
 
 /**
@@ -61,12 +62,13 @@ export class ThumbnailLoader {
       const wishes = this.queue.filter(item => item.key === key);
       this.queue = this.queue.filter(item => item.key !== key);
       this.inFlight.set(key, wishes);
-      void this.fetch(key, path).then(url => { if (!this.closed) wishes.forEach(wish => wish.done(url)); })
+      void this.fetch(key, path).then(url => { if (!this.closed && url !== undefined) wishes.forEach(wish => wish.done(url)); })
         .finally(() => { this.inFlight.delete(key); this.next(); });
     }
   }
 
-  private async fetch(key: string, path: string): Promise<string | null> {
+  /** The picture, null when the file has none, undefined when the phone couldn't be asked. */
+  private async fetch(key: string, path: string): Promise<string | null | undefined> {
     const known = this.kept.get(key);
     if (known !== undefined) return known;
     for (let attempt = 0; attempt < 3 && !this.closed; attempt++) {
@@ -74,17 +76,18 @@ export class ThumbnailLoader {
         const response = await this.request(`/api/file-content?path=${encodeURIComponent(path)}&thumb=${PIXELS}`);
         if (response.ok && response.headers.get('Content-Type')?.split(';')[0] === 'image/jpeg') {
           const bytes = await response.arrayBuffer();
-          if (this.closed || bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) return null;
+          if (this.closed) return undefined;
+          if (bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) return null;
           return this.keep(key, URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })));
         }
         await response.body?.cancel();
         // 404: this file has no picture. Remembered, so it isn't asked again on every look.
         if (response.status === 404) return this.keep(key, null);
-        if (response.status !== 503 && response.status !== 429 && response.status !== 504) return null;
-      } catch { return null; }
+        if (response.status < 500 && response.status !== 429) return undefined;
+      } catch { /* The connection dropped: worth another try. */ }
       await new Promise(resolve => setTimeout(resolve, 1_500 * (attempt + 1)));
     }
-    return null;
+    return undefined;
   }
 
   private keep(key: string, url: string | null): string | null {

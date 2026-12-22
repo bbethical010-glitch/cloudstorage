@@ -71,6 +71,7 @@ const FolderCard: React.FC<PickProps & {
       <span aria-hidden="true" className={`relative z-[1] -mb-0.5 ml-3 h-3 w-[72px] rounded-t-[5px] border-2 border-b-0 border-gs-outline ${tint}`} />
       <div
         {...hold}
+        data-pick-id={onOptions ? folder.id : undefined}
         className={`relative flex h-[84px] min-w-0 cursor-pointer items-center justify-between gap-2 rounded-gs-card border-2 border-gs-outline pl-3.5 text-gs-text [-webkit-touch-callout:none] ${selecting ? 'select-none' : 'hover:underline hover:decoration-2 hover:underline-offset-4'} ${selected ? 'gs-lift-sm outline-2 -outline-offset-4 outline-gs-outline' : ''} ${onOptions ? 'pr-1.5' : 'pr-3.5'} ${tint}`}
       >
         {/* A folder that can't be moved or deleted has no tick either. */}

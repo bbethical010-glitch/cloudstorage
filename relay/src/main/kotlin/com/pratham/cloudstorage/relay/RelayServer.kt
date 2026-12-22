@@ -233,6 +233,8 @@ internal fun Application.relayModule(
         staticResources("/assets", "static/assets")
         staticResources("/", "static") {
             exclude { it.path.endsWith(".html") } // Don't let it serve the raw HTML yet
+            // "/" is still index.html from here. It names the current script, so a browser must ask for it every time.
+            cacheControl { if (it.path.endsWith(".html")) listOf(CacheControl.NoCache(null)) else emptyList() }
         }
 
         get("/nodes") {
@@ -544,7 +546,8 @@ internal fun Application.relayModule(
                  call.respond(HttpStatusCode.NotFound)
             } else {
                  val content = registry.javaClass.classLoader.getResource("static/index.html")?.readBytes()
-                 if (content != null) call.respondBytes(content, ContentType.Text.Html)
+                 // The page names the current script, so a browser must ask for it every time.
+                 if (content != null) { call.response.header(HttpHeaders.CacheControl, "no-cache"); call.respondBytes(content, ContentType.Text.Html) }
                  else call.respond(HttpStatusCode.NotFound)
             }
         }

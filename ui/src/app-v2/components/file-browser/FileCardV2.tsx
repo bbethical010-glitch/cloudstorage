@@ -44,6 +44,7 @@ export const FileCardV2: React.FC<PickProps & {
   return (
     <div
       {...hold}
+      data-pick-id={file.id}
       className={`group relative flex min-w-0 cursor-pointer flex-col rounded-gs-card border-2 bg-gs-surface [-webkit-touch-callout:none] ${edge} ${selecting ? 'select-none' : ''} ${selected ? 'gs-lift-sm' : 'hover:border-gs-outline focus-within:border-gs-outline'}`}
     >
       <div ref={ref} className={`relative flex h-[128px] items-center justify-center overflow-hidden rounded-t-[4px] border-b-2 text-gs-text ${edge} ${look.tint}`}>

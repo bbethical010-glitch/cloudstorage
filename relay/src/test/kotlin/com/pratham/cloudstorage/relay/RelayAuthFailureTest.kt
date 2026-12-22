@@ -39,4 +39,12 @@ class RelayAuthFailureTest {
             }
         } finally { agent.close(); sockets.close() }
     }
+
+    @Test fun `the console page is asked for every time so an update reaches the browser`() = testApplication {
+        application { relayModule() }
+        val page = client.get("/")
+        assertEquals(HttpStatusCode.OK, page.status)
+        assertTrue(page.bodyAsText().contains("assets/index-"))
+        assertEquals("no-cache", page.headers[HttpHeaders.CacheControl])
+    }
 }

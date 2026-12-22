@@ -1436,6 +1436,7 @@ the times in the entry above (needs a sign-in the owner agrees to):
   00:53-01:00. No test script makes them. A screenshot from the owner shows `new` as a move destination, so they are treated as the owner's and left alone.
 - **DEFERRED_TESTS:** with an APK from `feat/console-file-pages`: files in name order across pages, time until the whole 3 000-item list is there.
   Also from that branch, only inside an own test folder:
+  - Console, on a freshly loaded page: dragging across files and Shift, the message after a move, and the "Enablit was updated" line in a tab left open during an update.
   - Console: pictures on the cards for photos (one taken upright), videos and PDFs, over the cable and over the relay, and that they don't slow a running upload;
     moving files and folders, also onto a name that is taken; the console in the phone's own browser, upright and sideways.
   - App: the folder path, sorting, list and pictures, the place kept in a long folder, the drag handle; the viewer with photo, video, sound, PDF, text and a damaged file,

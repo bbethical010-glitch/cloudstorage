@@ -143,6 +143,13 @@ class NodeServerOnAComputerTest {
 
     private suspend fun HttpResponse.json() = JsonParser.parseString(bodyAsText()).asJsonObject
 
+    @Test fun theConsolePageIsAskedForEveryTimeSoAnUpdateReachesTheBrowser() = computer { _ ->
+        for (path in listOf("/", "/anything")) {
+            val page = client.get(path)
+            assertEquals("<html>console</html>" to "no-cache", page.bodyAsText() to page.headers[HttpHeaders.CacheControl], path)
+        }
+    }
+
     @Test fun signInBrowseDownloadDeleteAndUndo() = computer { token ->
         val photos = client.get("/api/files?path=Photos") { header("X-Session-Token", token) }.json()
         assertEquals("beach.txt", photos["items"].asJsonArray.single().asJsonObject["name"].asString)
