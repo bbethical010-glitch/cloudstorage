@@ -110,4 +110,117 @@ class NativeFilesControllerTest {
         assertFalse(controller.state.value.working)
         assertTrue(provider.writes.isEmpty())
     }
+
+    private fun names(controller: NativeFilesController) = controller.state.value.folder?.entries?.map { it.document.name }
+
+    @Test fun comingBackKeepsTheListOnScreenUntilTheNewOneIsRead() = runBlocking {
+        val provider = TestNativeDocuments(); provider.add("a")
+        val controller = NativeFilesController(this, { NativeFileRepository(provider) {} })
+        controller.refreshQuietly() // the first time there is nothing to keep, so it loads in view
+        assertTrue(controller.state.value.loading)
+        withTimeout(5000) { controller.state.first { it.folder != null && !it.loading } }
+
+        val entered = CountDownLatch(1); val release = CountDownLatch(1)
+        provider.add("b")
+        provider.afterQuery = { entered.countDown(); check(release.await(5, TimeUnit.SECONDS)) }
+        controller.refreshQuietly(); yield()
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        assertEquals(listOf("a"), names(controller))
+        assertFalse(controller.state.value.loading)
+        release.countDown()
+        withTimeout(5000) { controller.state.first { it.folder!!.entries.size == 2 } }
+        assertEquals(listOf("a", "b"), names(controller))
+    }
+
+    @Test fun quietReadKeepsTheOpenFolderAndSelectionAndReportsALostDrive() = runBlocking {
+        val provider = TestNativeDocuments(); provider.add("folder", true); provider.add("folder/keep"); provider.add("folder/gone")
+        val controller = NativeFilesController(this, { NativeFileRepository(provider) {} }, Dispatchers.Unconfined)
+        controller.refresh(CanonicalStoragePath.parse("folder")); yield()
+        controller.state.value.folder!!.entries.forEach(controller::select)
+        provider.rows.remove("folder/gone")
+        controller.refreshQuietly(); yield()
+        assertEquals("folder", controller.state.value.path.relative)
+        assertEquals(setOf("folder/keep"), controller.state.value.selected)
+
+        provider.queryFailure = true
+        controller.refreshQuietly(); yield()
+        assertNull(controller.state.value.folder)
+        assertEquals(NativeFilesErrorKind.PROVIDER_UNAVAILABLE, controller.state.value.errorKind)
+        provider.queryFailure = false // the drive is back
+        controller.refreshQuietly(); yield()
+        assertNull(controller.state.value.error)
+        assertEquals(listOf("keep"), names(controller))
+    }
+
+    @Test fun openingAFolderWinsOverAQuietReadStillRunning() = runBlocking {
+        val provider = TestNativeDocuments(); provider.add("folder", true); provider.add("folder/inside")
+        val controller = NativeFilesController(this, { NativeFileRepository(provider) {} })
+        controller.refresh()
+        withTimeout(5000) { controller.state.first { it.folder != null && !it.loading } }
+        val entered = CountDownLatch(1); val release = CountDownLatch(1)
+        provider.afterQuery = { entered.countDown(); check(release.await(5, TimeUnit.SECONDS)) }
+        controller.refreshQuietly(); yield()
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        controller.navigate(controller.state.value.folder!!.entries.single())
+        release.countDown()
+        withTimeout(5000) { controller.state.first { it.folder != null && !it.loading } }
+        repeat(5) { yield() }
+        assertEquals("folder", controller.state.value.path.relative)
+        assertEquals(listOf("inside"), names(controller))
+    }
+
+    @Test fun filesThatArriveShowUpWithoutARefreshAndABatchIsReadOnce() = runBlocking {
+        val provider = TestNativeDocuments(); provider.add("a")
+        val controller = NativeFilesController(this, { NativeFileRepository(provider) {} }, Dispatchers.Unconfined)
+        controller.refresh(); yield()
+        var reads = 0
+        provider.afterQuery = { reads++ }
+        val changes = kotlinx.coroutines.flow.MutableStateFlow(7L)
+        val following = launch { controller.followChanges(changes, settleMs = 50) }
+        delay(150)
+        assertEquals("the value at the start is not a change", 0, reads)
+        repeat(20) { provider.add("new$it"); changes.value++ }
+        withTimeout(5000) { controller.state.first { it.folder!!.entries.size == 21 } }
+        delay(200)
+        assertTrue("20 files read the folder $reads times", reads <= 2)
+        following.cancel()
+    }
+
+    @Test fun anArrivalKeepsTheMessageAboutWhatWasJustTried() = runBlocking {
+        val provider = TestNativeDocuments(); provider.add("a")
+        val controller = NativeFilesController(this, { NativeFileRepository(provider) {} }, Dispatchers.Unconfined)
+        controller.refresh(); yield()
+        controller.reportFailure("No app can open this file.")
+        controller.refreshQuietly(keepNotice = true); yield()
+        assertEquals("No app can open this file.", controller.state.value.error)
+        controller.refreshQuietly(); yield()
+        assertNull(controller.state.value.error)
+    }
+
+    @Test fun aFolderDeletedElsewhereMovesUpInsteadOfBlamingTheDrive() = runBlocking {
+        val provider = TestNativeDocuments(); provider.add("a", true); provider.add("a/b", true); provider.add("a/b/file"); provider.add("other")
+        val controller = NativeFilesController(this, { NativeFileRepository(provider) {} }, Dispatchers.Unconfined)
+        controller.refresh(CanonicalStoragePath.parse("a/b")); yield()
+        controller.select(controller.state.value.folder!!.entries.single())
+        provider.rows.keys.removeAll { it.startsWith("a/b") }
+        controller.refreshQuietly(); yield()
+        assertEquals("a", controller.state.value.path.relative)
+        assertNull(controller.state.value.error)
+        assertTrue(controller.state.value.selected.isEmpty())
+        provider.rows.remove("a")
+        controller.refreshQuietly(); yield()
+        assertEquals("", controller.state.value.path.relative)
+        assertEquals(listOf("other"), names(controller))
+    }
+
+    @Test fun aFolderThatIsStillThereButUnreadableKeepsItsOwnProblem() = runBlocking {
+        val provider = TestNativeDocuments(); provider.add("a", true); provider.add("a/file")
+        val controller = NativeFilesController(this, { NativeFileRepository(provider) {} }, Dispatchers.Unconfined)
+        controller.refresh(CanonicalStoragePath.parse("a")); yield()
+        var reads = 0
+        provider.afterQuery = { if (++reads == 2) throw java.io.IOException("Synthetic hiccup inside the folder") }
+        controller.refreshQuietly(); yield()
+        assertEquals("a", controller.state.value.path.relative)
+        assertEquals(NativeFilesErrorKind.PROVIDER_UNAVAILABLE, controller.state.value.errorKind)
+    }
 }

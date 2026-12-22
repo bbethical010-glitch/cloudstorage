@@ -49,9 +49,13 @@ data class AndroidUiStateV2(
     val transfers: TransferSnapshot,
     val operationError: AndroidOperationErrorV2? = null
 ) {
-    /** Dashboard skeleton is only valid while the real host/storage state is being resolved. */
+    /**
+     * Home's placeholder shows only until the host's state is known. It does not wait for storage: "checking" lasts
+     * until the whole folder is listed (seconds for thousands of items), and Home shows none of it. A folder that turns
+     * out to be missing changes the weather when that is known.
+     */
     val dashboardLoading: Boolean
-        get() = hostLifecycle == HostLifecycleUiState.INITIALIZING || storage == StorageAccessUiState.CHECKING
+        get() = hostLifecycle == HostLifecycleUiState.INITIALIZING
 }
 
 fun hostLifecycleUiState(status: NodeStatus, initialized: Boolean): HostLifecycleUiState =

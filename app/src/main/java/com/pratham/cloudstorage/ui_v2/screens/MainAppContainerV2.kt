@@ -117,13 +117,14 @@ fun MainAppContainerV2(
     }
     // Decided on the first frame from state the activity reads synchronously (folder and owner account).
     var setupActive by rememberSaveable { mutableStateOf(selectedUri == null || !hasOwnerAccount) }
-    var currentTab by remember { mutableStateOf(AppTabV2.Host) }
+    // Saved, so turning the phone keeps the screen that is open.
+    var currentTab by rememberSaveable { mutableStateOf(AppTabV2.Host) }
     val deviceOnline = rememberDeviceOnline()
     val reduceMotion = com.pratham.cloudstorage.ui_v2.components.weather.rememberReduceMotion()
-    var showQrScannerModal by remember { mutableStateOf(false) }
-    var showUsers by remember { mutableStateOf(false) }
-    var showLogs by remember { mutableStateOf(false) }
-    var pendingRemoteNodeId by remember { mutableStateOf<String?>(null) }
+    var showQrScannerModal by rememberSaveable { mutableStateOf(false) }
+    var showUsers by rememberSaveable { mutableStateOf(false) }
+    var showLogs by rememberSaveable { mutableStateOf(false) }
+    var pendingRemoteNodeId by rememberSaveable { mutableStateOf<String?>(null) }
     val joinContext = androidx.compose.ui.platform.LocalContext.current
 
     // Use a scanned or linked phone code once setup is done: this phone's own code gets a plain note instead.

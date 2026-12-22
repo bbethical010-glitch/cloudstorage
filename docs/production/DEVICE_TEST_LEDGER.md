@@ -1304,3 +1304,44 @@ Built and tested locally (app unit tests incl. `EnablitLoaderMotionTest`, `Scree
 - **DEFERRED_TESTS (phone):** Home, Files, Activity, Sharing, More, setup and a dialog in light and dark; the cloud card and
   the red buttons sink when pressed, and stay still with "Remove animations"; a folder's three-dot menu opens at its card;
   scrolling a folder with 3 000 items stays smooth; TalkBack reads "44% done" on a moving file.
+
+### 2026-12-22 (midday) — vivo I2221: new look, large folder, uploads through the live relay
+
+- **Setup:** debug APK from `main` `57e1483b` (PR #39), SHA-256 `ab084419…`, 1.18 / code 18, installed with `install -r` (data kept). Live
+  relay serving `index-Df2Ux19O.js`. Shared folder `DCIM/Camera`, 3 320 items. Phone on Wi-Fi and USB.
+- **New look: PASS.** Home, Activity, Sharing and More in dark and light, Files in dark; folder cards, tints and the "Stop sending"
+  dialog. The red button and the cloud card sink while held and do not fire when the touch is cancelled. A folder's menu opens at its
+  card and Back closes only the menu. Scrolling 3 320 items: median frame 13 ms, 95th percentile 29–40 ms, 4.5–8 % janky (debug build).
+- **Large folder listing (500 a page): PASS.** USB: first page 2.3 s, all 3 320 in 3.0 s (was ~24 s a page). Live relay, one kept-open
+  connection: first page 2.9–3.2 s, all in 6.4–8.0 s (3 runs).
+- **Uploads through the relay: PASS.** 20 MiB in 26.6 s, SHA-256 equal on the phone; badge "Uploading" throughout. Files into new nested
+  folders: 1.8–2.5 s each. Stop on the phone cancels. Delete to the Bin 0.9–1.4 s, erase 0.6 s.
+- **No crash or ANR**; exits were only the updates and the tester's force-stops. No "files" entries in the transfer journal (the direct
+  link was not exercised).
+- **Defects found (fixed the same day, see the next entry):**
+  1. Home shows grey placeholders ~6 s on a cold start and 4–5 s on every return to the app. `dashboardLoading` waits for
+     `StorageAccessUiState.CHECKING`, which lasts until the whole folder is listed, and `MainActivity.onResume` re-lists every time.
+  2. Turning the phone sideways returns to Home: `currentTab` in `MainAppContainerV2` is `remember`, not saved.
+  3. The phone's Files tab does not show files that arrive while the app is open until Refresh or returning to the app.
+- **Tester network:** from this Mac, connections to one or other of Render's two addresses timed out at times (75 s stalls with a new
+  connection per request). Not a relay fault: the kept-open runs had none.
+- **Cleanup:** test folders binned and erased (back to 3 320 items, Bin empty), theme back to Dark, session signed out, port forward
+  removed. The transfer history gained six test entries.
+- **DEFERRED_TESTS:** in a signed-in browser: live speed on Transfers, folder picker and drag, delete, preview, a 45+ file folder over
+  the direct link. Also "Remove animations", TalkBack on a moving file, Files in light, weak-signal downloads.
+
+### 2026-12-22 (afternoon) — vivo I2221: the three fixes (branch `fix/home-rotation-files-refresh`)
+
+- **Setup:** debug APK `f15c25c5…` over the previous one, same 3 320-item camera-roll folder.
+- **Home: PASS.** Cold start: the logo, then Home, about 2 s from launch, no grey placeholders (was ~6 s of them). Returning to the app:
+  none in 3 of 3 (was 4–5 s each time). Home no longer waits for the file list, and coming back re-reads it behind the shown one.
+- **Files that arrive: PASS.** With Files open and nobody touching the phone: a new folder shows in the 3 320-item list within 5–8 s, four
+  uploads into an open folder within 5 s, a browser's delete within 5 s (each includes ~2.5 s of the tester's screen reader).
+  Leaving and returning keeps the open folder.
+- **Found while testing, fixed:** with the open folder deleted from a browser, the phone said the USB drive may be unplugged. It now
+  steps up to the nearest folder that still exists.
+- **Final build `96a5cab4…`** adds one more fix: at the top of a list, an arriving file that sorts first was left hidden just above it. On
+  the phone it now shows by itself (2.7 s), and a list scrolled down does not move. `FilesArrivalTest` (opt-in) covers both.
+- **Turning the phone: DEFERRED_TESTS.** `RotationKeepsScreenTest` (opt-in, `-PgraphiteShots`) fails on the old code and passes now;
+  not yet done by hand on a phone.
+- **Cleanup:** test items erased (3 320, Bin empty), session signed out, port forward removed. No crashes.
