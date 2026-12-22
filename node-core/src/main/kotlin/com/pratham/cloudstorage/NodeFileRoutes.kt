@@ -94,12 +94,13 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
         val allItems = mutableListOf<Map<String, Any?>>()
 
         try {
-            for (entry in storage.list(folderId)) {
+            val allowed = call.pathAccess()
+            val basePath = path.trimEnd('/')
+            for (entry in folderListings.list(folderId, storage::list)) {
                 if (entry.name.startsWith(".Trash")) continue
                 if (q != null && !entry.name.contains(q, ignoreCase = true)) continue
-                val basePath = path.trimEnd('/')
                 val itemPath = "$basePath/${entry.name}"
-                if (!call.isPathAllowedForUser(itemPath)) continue
+                if (!allowed(itemPath)) continue
                 allItems.add(entryMap(entry, itemPath))
             }
 

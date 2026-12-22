@@ -82,7 +82,7 @@ Content-Length: 310
 200
 Content-Type: application/json
 Content-Length: 3019
-X-Vault-Role: OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER
+X-Vault-Role: OWNER
 {
   "items": [
     {
@@ -185,7 +185,7 @@ X-Vault-Role: OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OW
 200
 Content-Type: application/json
 Content-Length: 700
-X-Vault-Role: OWNER | OWNER | OWNER
+X-Vault-Role: OWNER
 {
   "items": [
     {
@@ -216,7 +216,7 @@ X-Vault-Role: OWNER | OWNER | OWNER
 200
 Content-Type: application/json
 Content-Length: 2412
-X-Vault-Role: MANAGER | MANAGER | MANAGER | MANAGER | MANAGER | MANAGER | MANAGER | MANAGER | MANAGER | MANAGER | MANAGER
+X-Vault-Role: MANAGER
 {
   "items": [
     {
@@ -301,7 +301,7 @@ X-Vault-Role: MANAGER | MANAGER | MANAGER | MANAGER | MANAGER | MANAGER | MANAGE
 200
 Content-Type: application/json
 Content-Length: 700
-X-Vault-Role: MANAGER | MANAGER | MANAGER
+X-Vault-Role: MANAGER
 {
   "items": [
     {
@@ -332,7 +332,7 @@ X-Vault-Role: MANAGER | MANAGER | MANAGER
 200
 Content-Type: application/json
 Content-Length: 2412
-X-Vault-Role: EDITOR | EDITOR | EDITOR | EDITOR | EDITOR | EDITOR | EDITOR | EDITOR | EDITOR | EDITOR | EDITOR
+X-Vault-Role: EDITOR
 {
   "items": [
     {
@@ -417,7 +417,7 @@ X-Vault-Role: EDITOR | EDITOR | EDITOR | EDITOR | EDITOR | EDITOR | EDITOR | EDI
 200
 Content-Type: application/json
 Content-Length: 700
-X-Vault-Role: EDITOR | EDITOR | EDITOR
+X-Vault-Role: EDITOR
 {
   "items": [
     {
@@ -448,7 +448,7 @@ X-Vault-Role: EDITOR | EDITOR | EDITOR
 200
 Content-Type: application/json
 Content-Length: 2412
-X-Vault-Role: VIEWER | VIEWER | VIEWER | VIEWER | VIEWER | VIEWER | VIEWER | VIEWER | VIEWER | VIEWER | VIEWER
+X-Vault-Role: VIEWER
 {
   "items": [
     {
@@ -533,7 +533,7 @@ X-Vault-Role: VIEWER | VIEWER | VIEWER | VIEWER | VIEWER | VIEWER | VIEWER | VIE
 200
 Content-Type: application/json
 Content-Length: 700
-X-Vault-Role: VIEWER | VIEWER | VIEWER
+X-Vault-Role: VIEWER
 {
   "items": [
     {
@@ -580,7 +580,7 @@ Content-Length: 28
 200
 Content-Type: application/json
 Content-Length: 396
-X-Vault-Role: OWNER | OWNER | OWNER
+X-Vault-Role: OWNER
 {
   "items": [
     {
@@ -602,7 +602,7 @@ X-Vault-Role: OWNER | OWNER | OWNER
 200
 Content-Type: application/json
 Content-Length: 665
-X-Vault-Role: OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER
+X-Vault-Role: OWNER
 {
   "items": [
     {
@@ -633,7 +633,7 @@ X-Vault-Role: OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OWNER | OW
 200
 Content-Type: application/json
 Content-Length: 356
-X-Vault-Role: OWNER | OWNER
+X-Vault-Role: OWNER
 {
   "items": [
     {
@@ -690,7 +690,7 @@ Content-Length: 33
 200
 Content-Type: application/json
 Content-Length: 470
-X-Vault-Role: OWNER | OWNER
+X-Vault-Role: OWNER
 {
   "items": [
     {
@@ -712,7 +712,7 @@ X-Vault-Role: OWNER | OWNER
 200
 Content-Type: application/json
 Content-Length: 1316
-X-Vault-Role: OWNER | OWNER | OWNER | OWNER
+X-Vault-Role: OWNER
 {
   "items": [
     {
@@ -768,7 +768,7 @@ Content-Length: 33
 200
 Content-Type: application/json
 Content-Length: 470
-X-Vault-Role: EDITOR | EDITOR
+X-Vault-Role: EDITOR
 {
   "items": [
     {
@@ -1657,7 +1657,7 @@ X-Vault-Role: OWNER
 200
 Content-Type: application/json
 Content-Length: 53
-X-Vault-Role: OWNER | OWNER
+X-Vault-Role: OWNER
 {
   "success": true,
   "path": "Docs/Made by owner"
@@ -1679,7 +1679,7 @@ X-Vault-Role: MANAGER
 200
 Content-Type: application/json
 Content-Length: 51
-X-Vault-Role: MANAGER | MANAGER
+X-Vault-Role: MANAGER
 {
   "success": true,
   "path": "Docs/Made by mia"
@@ -1701,7 +1701,7 @@ X-Vault-Role: EDITOR
 200
 Content-Type: application/json
 Content-Length: 50
-X-Vault-Role: EDITOR | EDITOR
+X-Vault-Role: EDITOR
 {
   "success": true,
   "path": "Docs/Made by ed"
@@ -1798,21 +1798,21 @@ Content-Length: 34
 > path=Docs&oldName=report.txt&newName=renamed.txt
 200
 Content-Length: 0
-X-Vault-Role: MANAGER | MANAGER | MANAGER | MANAGER
+X-Vault-Role: MANAGER
 
 
 ### mia: POST /api/rename
 > path=Docs&id=renamed.txt&newName=empty.txt
 500
 Content-Length: 0
-X-Vault-Role: MANAGER | MANAGER | MANAGER | MANAGER
+X-Vault-Role: MANAGER
 
 
 ### mia: POST /api/rename
 > path=Docs&oldName=none.txt&newName=x.txt
 404
 Content-Length: 0
-X-Vault-Role: MANAGER | MANAGER | MANAGER | MANAGER
+X-Vault-Role: MANAGER
 
 
 ### mia: POST /api/rename
@@ -1835,7 +1835,7 @@ Content-Length: 33
 > path=&oldName=a&newName=a%20renamed
 200
 Content-Length: 0
-X-Vault-Role: MANAGER | MANAGER | MANAGER | MANAGER
+X-Vault-Role: MANAGER
 
 
 ==================== On the drive: after folders and renames
@@ -1888,7 +1888,7 @@ notes.txt = hello notes
 200
 Content-Type: application/json
 Content-Length: 89
-X-Vault-Role: OWNER | OWNER | OWNER
+X-Vault-Role: OWNER
 {
   "success": true,
   "deleted": "notes.txt",
@@ -1900,7 +1900,7 @@ X-Vault-Role: OWNER | OWNER | OWNER
 404
 Content-Type: application/json
 Content-Length: 49
-X-Vault-Role: MANAGER | MANAGER | MANAGER
+X-Vault-Role: MANAGER
 {
   "error": "not_found",
   "path": "notes.txt"
@@ -1935,7 +1935,7 @@ Content-Length: 28
 200
 Content-Type: application/json
 Content-Length: 91
-X-Vault-Role: OWNER | OWNER | OWNER
+X-Vault-Role: OWNER
 {
   "success": true,
   "deleted": "renamed.txt",
@@ -1947,7 +1947,7 @@ X-Vault-Role: OWNER | OWNER | OWNER
 200
 Content-Type: application/json
 Content-Length: 89
-X-Vault-Role: OWNER | OWNER | OWNER
+X-Vault-Role: OWNER
 {
   "success": true,
   "deleted": "empty.txt",
@@ -1959,7 +1959,7 @@ X-Vault-Role: OWNER | OWNER | OWNER
 404
 Content-Type: application/json
 Content-Length: 48
-X-Vault-Role: OWNER | OWNER | OWNER
+X-Vault-Role: OWNER
 {
   "error": "not_found",
   "path": "gone.txt"
@@ -2001,7 +2001,7 @@ Content-Length: 34
 200
 Content-Type: application/json
 Content-Length: 92
-X-Vault-Role: MANAGER | MANAGER | MANAGER
+X-Vault-Role: MANAGER
 {
   "success": true,
   "deleted": "no extension",
@@ -2445,7 +2445,7 @@ Content-Length: 31
 ### owner: GET /api/activity
 200
 Content-Type: application/json
-Content-Length: 2648
+Content-Length: 3245
 {
   "events": [
     {
@@ -2566,9 +2566,37 @@ Content-Length: 2648
       "actor": "owner",
       "timestamp": <time>,
       "details": ""
+    },
+    {
+      "action": "download",
+      "fileName": "report.txt",
+      "actor": "vic",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "download",
+      "fileName": "report.txt",
+      "actor": "ed",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "download",
+      "fileName": "report.txt",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "download",
+      "fileName": "report.txt",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
     }
   ],
-  "count": 17
+  "count": 21
 }
 
 ### mia: GET /api/sync/folders
@@ -2599,7 +2627,7 @@ Content-Length: 31
 ### mia: GET /api/activity
 200
 Content-Type: application/json
-Content-Length: 2352
+Content-Length: 2949
 {
   "events": [
     {
@@ -2706,9 +2734,37 @@ Content-Length: 2352
       "actor": "owner",
       "timestamp": <time>,
       "details": ""
+    },
+    {
+      "action": "download",
+      "fileName": "report.txt",
+      "actor": "vic",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "download",
+      "fileName": "report.txt",
+      "actor": "ed",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "download",
+      "fileName": "report.txt",
+      "actor": "mia",
+      "timestamp": <time>,
+      "details": ""
+    },
+    {
+      "action": "download",
+      "fileName": "report.txt",
+      "actor": "owner",
+      "timestamp": <time>,
+      "details": ""
     }
   ],
-  "count": 15
+  "count": 19
 }
 
 ### ed: GET /api/sync/folders
@@ -2872,7 +2928,7 @@ X-Vault-Role: OWNER
 404
 Content-Type: application/json
 Content-Length: 31
-X-Vault-Role: OWNER | OWNER
+X-Vault-Role: OWNER
 {
   "error": "peer_not_found"
 }
@@ -2882,7 +2938,7 @@ X-Vault-Role: OWNER | OWNER
 400
 Content-Type: application/json
 Content-Length: 74
-X-Vault-Role: OWNER | OWNER
+X-Vault-Role: OWNER
 {
   "error": "missing_fields",
   "message": "Provide browserId and role"
@@ -2893,7 +2949,7 @@ X-Vault-Role: OWNER | OWNER
 400
 Content-Type: application/json
 Content-Length: 27
-X-Vault-Role: OWNER | OWNER
+X-Vault-Role: OWNER
 {
   "error": "empty_body"
 }
@@ -2903,7 +2959,7 @@ X-Vault-Role: OWNER | OWNER
 500
 Content-Type: application/json
 Content-Length: 51
-X-Vault-Role: OWNER | OWNER
+X-Vault-Role: OWNER
 {
   "success": false,
   "error": "REQUEST_FAILED"
@@ -2923,7 +2979,7 @@ Content-Length: 34
 200
 Content-Type: application/json
 Content-Length: 89
-X-Vault-Role: OWNER | OWNER | OWNER
+X-Vault-Role: OWNER
 {
   "success": true,
   "browserId": "b1",

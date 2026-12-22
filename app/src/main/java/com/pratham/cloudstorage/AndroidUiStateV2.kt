@@ -117,12 +117,13 @@ fun storageFolderLabel(lastPathSegment: String?): String {
 }
 
 /**
- * S12: progress caption for an active transfer. A percentage is shown only when the total size is
- * known; all bytes received is "awaiting completion confirmation" (not success) until the host proves it.
+ * S12: progress caption for an active transfer. A percentage is shown only when the total size is known, and it
+ * stops at 99% until the phone confirms the file is saved: never 100% or "done" early. While it saves, the caption
+ * stays at 99% rather than saying "Waiting for your phone to confirm" (owner request 2026-12-22: a moving file shows
+ * only that it is uploading).
  */
 fun transferProgressCaption(bytesTransferred: Long, totalBytes: Long): String = when {
     totalBytes < 0 -> "In progress · size unknown"
-    bytesTransferred >= totalBytes -> "Waiting for your phone to confirm"
     totalBytes == 0L -> "In progress"
     else -> "${((bytesTransferred.coerceAtLeast(0) * 100) / totalBytes).coerceIn(0, 99)}% done"
 }

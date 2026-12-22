@@ -49,6 +49,8 @@ import { storageMessage } from '../../app/lib/offline/BrowserStore';
 import type { FileNode } from '../../app/components/web/console/types';
 import { transferStore, useTransferBatches, useTransferRecords, type TransferScope, type TransferRecord } from '../lib/transferStore';
 import { useSideNavLayout } from '../lib/sideNavLayout';
+import { filesFromDrop, folderPathOf } from '../lib/folderUpload';
+import { useTransferSpeed } from '../lib/transferSpeed';
 import { weatherForConsole } from '../lib/weather';
 import { connectionHoldMs, useSteadyValue, weatherHoldMs } from '../lib/steadyState';
 import { classifyRequestFailure, plainTransportError, type RequestState } from '../lib/requestState';
@@ -119,6 +121,7 @@ export const WebConsoleV2: React.FC = () => {
   const [queueError, setQueueError] = useState<string | null>(null);
   const [isReplaying, setIsReplaying] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
 
   const [connectionStatus, setConnectionStatus] = useState<V2ConnectionStatus>('unknown');
   // What the phone card shows: a drop must last before it shows, so one slow request mid-transfer does not
@@ -144,6 +147,8 @@ export const WebConsoleV2: React.FC = () => {
   const filesSnapshot = useRef<FileNode[]>([]);
   const [currentPath, setCurrentPath] = useState<string>('/');
   const [fileRequest, setFileRequest] = useState<RequestState<FileNode[]>>({ status: 'idle', path: '/' });
+  // While a large folder's later pages arrive after its first one is on screen.
+  const [listingProgress, setListingProgress] = useState<{ loaded: number; total: number } | null>(null);
   const [operationError, setOperationError] = useState<string | null>(null);
   const listingVersion = useRef(0);
   const requestedPath = useRef('/');
@@ -152,6 +157,7 @@ export const WebConsoleV2: React.FC = () => {
   const transferSessionId = useMemo(() => crypto.randomUUID(), [session?.token, session?.nodeId]);
   const transfers = useTransferRecords();
   const transferBatches = useTransferBatches();
+  const transferSpeed = useTransferSpeed(transfers);
   const sideNav = useSideNavLayout();
   const [browserOnline, setBrowserOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   useEffect(() => {
@@ -563,10 +569,23 @@ export const WebConsoleV2: React.FC = () => {
     if (quiet && path !== requestedPath.current) return;
     const version = ++listingVersion.current;
     requestedPath.current = path;
-    if (!quiet) setFileRequest({ status: 'loading', path, data: filesSnapshot.current });
-    try {
-      const items = await listConsoleFiles(path, request);
+    if (!quiet) { setFileRequest({ status: 'loading', path, data: filesSnapshot.current }); setListingProgress(null); }
+    // A folder opening shows its first page at once and fills in as the rest arrives. A background refresh swaps the
+    // list only when complete, so a large folder never shrinks to its first page for a moment.
+    const showPage = quiet ? undefined : (soFar: readonly FileNode[], total: number) => {
       if (version !== listingVersion.current) return;
+      const partial = [...soFar];
+      setFiles(partial);
+      filesSnapshot.current = partial;
+      setCurrentPath(path);
+      setSelectedIds(new Set());
+      setFileRequest({ status: 'success', path, data: partial });
+      setListingProgress({ loaded: partial.length, total });
+    };
+    try {
+      const items = await listConsoleFiles(path, request, showPage);
+      if (version !== listingVersion.current) return;
+      setListingProgress(null);
       setFiles(items);
       filesSnapshot.current = items;
       setCurrentPath(path);
@@ -576,6 +595,7 @@ export const WebConsoleV2: React.FC = () => {
       recordTestLog('files.result', { status: items.length === 0 ? 'empty' : 'success', itemCount: items.length, quiet });
     } catch (err: any) {
       if (version !== listingVersion.current) return;
+      setListingProgress(null);
       // A failed background refresh keeps what is on screen; the next refresh or action tries again.
       if (quiet) { recordTestLog('files.refresh-failed', {}); return; }
       const failure = classifyRequestFailure(err, { connectionStatus: connectionStatusRef.current });
@@ -676,8 +696,11 @@ export const WebConsoleV2: React.FC = () => {
     const list = Array.from(selectedFiles);
     if (!canUpload || !session) { setOperationError('This session cannot upload files.'); return; }
     // S14: SecureVault uploads are encrypted in this browser (v1 format) before anything is sent.
-    let prepared: PreparedVaultUpload[] = list.map(file => ({ upload: file, displayName: file.name }));
+    // A file from an uploaded folder shows where it goes inside that folder (e.g. "Trip/day1/a.jpg").
+    let prepared: PreparedVaultUpload[] = list.map(file => ({ upload: file, displayName: folderPathOf(file) || file.name }));
+    const isFolderUpload = list.some(file => folderPathOf(file) !== '');
     if (canonicalPath(currentPath).split('/').includes('SecureVault')) {
+      if (isFolderUpload) { setOperationError('Folders can’t be sent into SecureVault. Nothing was uploaded.'); return; }
       if (!navigator.onLine) { setOperationError('Encrypted vault uploads need a live connection to the phone. Nothing was queued.'); return; }
       const key = await getVaultKey();
       if (!key) { setOperationError('Unlock the encrypted vault in Settings before uploading. Nothing was uploaded.'); return; }
@@ -689,7 +712,7 @@ export const WebConsoleV2: React.FC = () => {
         const context = await cachedOfflineContext(window.location.origin, getHeaders);
         if (!context?.permissions.includes('UPLOAD')) throw new Error('Reconnect and verify this host before queuing offline uploads. Nothing was queued.');
         await enqueue({ id: crypto.randomUUID(), type: 'upload', scope: context.scope,
-          payload: { files: list, targetPath: currentPath, isFolderUpload: false, displayName: list.map(file => file.name).join(', ') },
+          payload: { files: list, targetPath: currentPath, isFolderUpload, displayName: list.map(file => folderPathOf(file) || file.name).join(', ') },
           queuedAt: Date.now(), status: 'PENDING', attempts: 0 });
         await loadQueuedActions();
       } catch (error) { setQueueError(storageMessage(error)); }
@@ -773,11 +796,26 @@ export const WebConsoleV2: React.FC = () => {
   };
 
   // Create Folder
+  // After a change the folder refreshes in the background: a dialog closes as soon as the phone confirms the change,
+  // never waiting for the new listing (a slow listing used to leave "Deleting…" on screen for minutes).
+  const refreshInBackground = useCallback((path: string) => { void loadFiles(path, { quiet: true }); }, [loadFiles]);
+
+  // Items the phone confirmed are gone (deleted or moved away) leave this folder's view at once.
+  const removeFromView = useCallback((path: string, ids: ReadonlySet<string>) => {
+    if (ids.size === 0 || requestedPath.current !== path) return;
+    const next = filesSnapshot.current.filter(file => !ids.has(file.id));
+    filesSnapshot.current = next;
+    setFiles(next);
+    setSelectedIds(previous => new Set([...previous].filter(id => !ids.has(id))));
+    setFileRequest(previous => previous.path === path && (previous.status === 'success' || previous.status === 'empty')
+      ? { ...previous, status: next.length === 0 ? 'empty' : 'success', data: next } : previous);
+  }, []);
+
   const handleCreateFolder = async (name: string) => {
     // S14: inside SecureVault the adapter stores a fresh encrypted `.vault1` folder name.
     try { await StorageAdapter.createFolder({ name, path: currentPath }, request); }
     catch (error) { throw vaultActionError(error, 'create a folder'); }
-    await loadFiles(currentPath, { quiet: true });
+    refreshInBackground(currentPath);
   };
 
   // Rename Item
@@ -790,23 +828,33 @@ export const WebConsoleV2: React.FC = () => {
     try { await StorageAdapter.renameItem({ id: storedName, path: `/${segments.join('/')}`, newName }, request); }
     catch (error) { throw vaultActionError(error, 'rename this item'); }
     setActiveInspectorFile(null);
-    await loadFiles(currentPath, { quiet: true });
+    refreshInBackground(currentPath);
   };
 
-  // Delete Items
+  // Delete Items (to the Bin when the phone has one)
   const handleDeleteItems = async (targets: FileNode[]) => {
+    const path = currentPath;
+    const gone = new Set<string>();
     try {
-      for (const item of targets) await StorageAdapter.deleteItem({ id: item.id, path: item.path }, request);
+      for (const item of targets) {
+        await StorageAdapter.deleteItem({ id: item.id, path: item.path }, request);
+        gone.add(item.id);
+      }
       setActiveInspectorFile(null);
-    } finally { await loadFiles(currentPath, { quiet: true }); }
+    } finally {
+      removeFromView(path, gone);
+      refreshInBackground(path);
+    }
   };
 
   // Move Items
   const handleMoveItems = async (targets: FileNode[], targetFolder: string) => {
     if (targets.some(item => canonicalPath(item.path).split('/').includes('SecureVault')) ||
         canonicalPath(targetFolder).split('/').includes('SecureVault')) throw new Error('Moving encrypted vault items requires a format-aware migration and is unavailable here. Nothing was moved.');
+    const path = currentPath;
     await StorageAdapter.moveItems({ paths: targets.map(item => item.path), destination: targetFolder }, request);
-    await loadFiles(currentPath, { quiet: true });
+    if (canonicalPath(targetFolder) !== canonicalPath(path)) removeFromView(path, new Set(targets.map(item => item.id)));
+    refreshInBackground(path);
   };
 
   // Download Item (batchId: set when it is one of several downloaded together)
@@ -965,6 +1013,18 @@ export const WebConsoleV2: React.FC = () => {
           onChange={handleFileInputChange}
         />
       )}
+      {canUpload && (
+        // The folder picker: every file inside comes with its place in the folder.
+        <input
+          type="file"
+          ref={folderInputRef}
+          style={{ display: 'none' }}
+          multiple
+          data-testid="folder-input"
+          {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
+          onChange={handleFileInputChange}
+        />
+      )}
 
       {/* Side Navigation: resizable by its right edge, and hidden entirely when the person chooses */}
       {!sideNav.hidden && <SideNavV2
@@ -980,6 +1040,7 @@ export const WebConsoleV2: React.FC = () => {
         connectionStatus={steadyConnection}
         weather={consoleWeather}
         storage={storage}
+        transferSpeed={transferSpeed}
         fileCount={isLoadingFiles || fileRequestFailed || fileRequest.status === 'idle' ? undefined : files.length}
         onDisconnect={() => { void auth.disconnect(); if (inviteCode) useHostLogin(); }}
         width={sideNav.width}
@@ -1002,6 +1063,7 @@ export const WebConsoleV2: React.FC = () => {
           testLogsState={testLogsState}
           onCopyTestLogs={() => { void copyTestLogs(); }}
           onUploadClick={() => fileInputRef.current?.click()}
+          onUploadFolderClick={() => folderInputRef.current?.click()}
           onShowSidebar={sideNav.hidden ? () => sideNav.setHidden(false) : undefined}
         />
 
@@ -1038,6 +1100,7 @@ export const WebConsoleV2: React.FC = () => {
             ) : currentTab === 'transfers-activity' ? (
               <TransfersActivityPageV2
                 transfers={transfers}
+                activeSpeed={transferSpeed}
                 requestState={transferViewRequest}
                 onUploadFiles={handleUploadFiles}
                 canUpload={canUpload}
@@ -1130,6 +1193,12 @@ export const WebConsoleV2: React.FC = () => {
                     <span className="ml-2 text-xs font-body text-gs-text-2 lowercase font-medium">
                       / {files.length} items
                     </span>
+                    {listingProgress && (
+                      <span role="status" className="ml-2 inline-flex items-center gap-1.5 text-xs font-medium text-gs-text-2">
+                        <AppIcon name="loader-circle" size={14} className="animate-spin" />
+                        Loading {listingProgress.loaded.toLocaleString()} of {listingProgress.total.toLocaleString()}…
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -1151,7 +1220,10 @@ export const WebConsoleV2: React.FC = () => {
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={(e) => {
                         e.preventDefault();
-                        if (e.dataTransfer.files) handleUploadFiles(e.dataTransfer.files);
+                        // Folders are walked to every file inside them (read now: the drop's data is gone afterwards).
+                        filesFromDrop(e.dataTransfer)
+                          .then(files => { if (files.length > 0) void handleUploadFiles(files); })
+                          .catch(error => setOperationError(error instanceof Error ? error.message : 'Couldn’t read what was dropped. Nothing was sent.'));
                       }}
                       onClick={() => fileInputRef.current?.click()}
                       className="w-full border border-dashed border-gs-border bg-gs-surface/70 hover:bg-gs-primary-subtle/20 hover:border-solid transition-all duration-200 py-3.5 px-6 flex items-center justify-between cursor-pointer group"
@@ -1162,17 +1234,24 @@ export const WebConsoleV2: React.FC = () => {
                         </div>
                         <div>
                           <span className=" font-bold text-xs block">
-                            Drop files anywhere to send them to your phone
+                            Drop files or folders here to send them to your phone
                           </span>
                           <span className="text-xs text-gs-text-2 font-body">
                             A file counts as sent only once your phone confirms it’s saved.
                           </span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-4">
                         <span className=" text-xs font-semibold underline decoration-2 group-hover:text-gs-primary-text">
                           Choose files
                         </span>
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); folderInputRef.current?.click(); }}
+                          className="text-xs font-semibold underline decoration-2 hover:text-gs-primary-text"
+                        >
+                          Choose a folder
+                        </button>
                       </div>
                     </div>
                   </div>

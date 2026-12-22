@@ -164,7 +164,9 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
       const path = url.searchParams.get('path') || '/';
       if (host.state.listingMode === 'malformed') return json(route, 200, { unrelated: [] });
       if (host.state.listingMode === 'traversal') return json(route, 200, { path, files: [{ ...host.files[0], path: '../private.txt' }], total: 1, hasMore: false });
-      const files = path === '/' ? host.files : [];
+      // Like the phone: only what is directly inside the folder asked for.
+      const folder = path.replace(/^\/+|\/+$/g, '');
+      const files = host.files.filter(file => file.path.replace(/^\/+/, '').split('/').slice(0, -1).join('/') === folder);
       const offset = Number(url.searchParams.get('offset') || 0);
       const page = files.slice(offset, offset + host.state.pageSize);
       return json(route, 200, { path, files: page, offset, total: files.length, hasMore: offset + page.length < files.length });
@@ -298,6 +300,12 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
           return json(route, 409, { error: 'FINAL_INTEGRITY_FAILED' });
         }
         const path = [upload.targetPath.replace(/^\/+|\/+$/g, ''), upload.filename].filter(Boolean).join('/');
+        // Like VerifiedUploadStore: missing parent folders are made as the file is saved.
+        path.split('/').slice(0, -1).forEach((name, index, parents) => {
+          const folderPath = `/${parents.slice(0, index + 1).join('/')}`;
+          if (!host.files.some(file => file.path === folderPath)) host.files.push({ id: `folder:${folderPath}`, name, path: folderPath,
+            isDirectory: true, size: 0, lastModified: Date.now() });
+        });
         if (!host.files.some(file => file.path === `/${path}`)) host.files.push({
           id: upload.uploadId, path: `/${path}`, name: upload.filename, isDirectory: false, size: bytes.length, lastModified: Date.now(),
         });

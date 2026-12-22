@@ -25,6 +25,10 @@ class G3fWordingTest {
         TransferStatus.entries.filter { it != TransferStatus.COMPLETED }.forEach { assertNotEquals("Done", it.plainLabel(false)) }
         assertEquals("Uploading", TransferStatus.ACTIVE.plainLabel(false))
         assertEquals("Downloading", TransferStatus.ACTIVE.plainLabel(true))
+        // A moving file reads only Uploading/Downloading, through the waits between chunks and the final check.
+        listOf(TransferStatus.WAITING, TransferStatus.VERIFYING).forEach {
+            assertEquals("Uploading", it.plainLabel(false)); assertEquals("Downloading", it.plainLabel(true))
+        }
     }
 
     @Test fun roleWordsArePlain() {

@@ -9,6 +9,8 @@ interface TopBarV2Props {
   viewMode: 'grid' | 'list';
   onToggleViewMode: (mode: 'grid' | 'list') => void;
   onUploadClick?: () => void;
+  /** Opens the folder picker: a whole folder, with everything inside it. */
+  onUploadFolderClick?: () => void;
   phoneName?: string;
   batteryPct?: number;
   freeSpace?: string;
@@ -26,6 +28,7 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
   viewMode,
   onToggleViewMode,
   onUploadClick,
+  onUploadFolderClick,
   phoneName,
   batteryPct,
   freeSpace,
@@ -102,6 +105,9 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
         {/* Upload is absent from the DOM for viewers. */}
         {canUpload && (
           <Button size="sm" variant="secondary" icon="upload" onClick={onUploadClick}>Upload</Button>
+        )}
+        {canUpload && onUploadFolderClick && (
+          <Button size="sm" variant="secondary" icon="folder-input" onClick={onUploadFolderClick}>Upload folder</Button>
         )}
         <div className="flex items-center gap-2 border-l border-gs-border pl-3">
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gs-surface-2 text-gs-text">

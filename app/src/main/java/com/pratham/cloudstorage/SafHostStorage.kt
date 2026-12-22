@@ -156,7 +156,7 @@ class SafHostStorage(private val context: Context, private val rootUri: Uri) : H
         override fun exists() = file.exists()
         override fun canRead() = file.canRead()
         override fun children(): List<HostNode> = file.listFiles().map(::Node)
-        override fun child(name: String): HostNode? = file.findFile(name)?.let(::Node)
+        override fun child(name: String): HostNode? = SafChildren.find(context, file, name)?.let(::Node)
         override fun input() = resolver.openInputStream(file.uri)
         override fun output() = resolver.openOutputStream(file.uri, "w")
         override fun createFolder(name: String): HostNode? = file.createDirectory(name)?.let(::Node)

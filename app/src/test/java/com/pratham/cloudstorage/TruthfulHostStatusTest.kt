@@ -43,7 +43,8 @@ class TruthfulHostStatusTest {
 
     @Test fun `transfer progress caption never fakes a percentage or success`() {
         assertEquals("In progress · size unknown", transferProgressCaption(500, -1))
-        assertEquals("Waiting for your phone to confirm", transferProgressCaption(100, 100))
+        // All bytes in but not yet confirmed saved: still 99%, never 100% or "done".
+        assertEquals("99% done", transferProgressCaption(100, 100))
         assertEquals("50% done", transferProgressCaption(50, 100))
         assertEquals("99% done", transferProgressCaption(999, 1000))
         assertEquals("0% done", transferProgressCaption(0, 1000))

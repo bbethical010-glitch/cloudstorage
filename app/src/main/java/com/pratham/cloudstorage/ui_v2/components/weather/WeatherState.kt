@@ -45,7 +45,8 @@ fun weatherStateOf(
         else -> Unit
     }
     if (!deviceOnline) return WeatherState.Offline
-    val moving = transfers.items.any { it.status == TransferStatus.ACTIVE || it.status == TransferStatus.VERIFYING }
+    // A file is moving through the waits between its chunks too; otherwise the card flips to "on" and back each chunk.
+    val moving = transfers.items.any { it.status == TransferStatus.ACTIVE || it.status == TransferStatus.WAITING || it.status == TransferStatus.VERIFYING }
     return when (reachability) {
         HostReachability.REACHABLE -> if (moving) WeatherState.Busy else WeatherState.On
         HostReachability.LOCAL_ONLY -> WeatherState.Local

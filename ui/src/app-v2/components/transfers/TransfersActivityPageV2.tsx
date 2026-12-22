@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { filesFromDrop } from '../../lib/folderUpload';
 import { AppIcon } from '../../components/ui/AppIcon';
 import { Button } from '../../components/ui/controls';
 import { ProgressBar, StatusBadge } from '../../components/ui/feedback';
@@ -50,9 +51,9 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    if (canUpload && e.dataTransfer.files && e.dataTransfer.files.length > 0 && onUploadFiles) {
-      onUploadFiles(e.dataTransfer.files);
-    }
+    if (!canUpload || !onUploadFiles) return;
+    // Folders are walked to every file inside them (read now: the drop's data is gone once this handler returns).
+    void filesFromDrop(e.dataTransfer).then(files => { if (files.length > 0) onUploadFiles(files); }).catch(() => undefined);
   };
 
   const finished = transfers.filter((item) => !isTransferInFlight(item.status));

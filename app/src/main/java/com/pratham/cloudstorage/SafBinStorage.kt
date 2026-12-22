@@ -17,14 +17,14 @@ class SafBinStorage(private val context: Context, private val rootUri: Uri) : Bi
 
     private fun binRoot(create: Boolean): DocumentFile? {
         val root = DocumentFile.fromTreeUri(context, rootUri) ?: return null
-        root.listFiles().firstOrNull { it.isDirectory && it.name?.lowercase(java.util.Locale.ROOT) == BinStore.BIN_FOLDER }?.let { return it }
+        SafChildren.findFolderIgnoringCase(context, root, BinStore.BIN_FOLDER)?.let { return it }
         if (!create) return null
         val created = root.createDirectory(BinStore.BIN_FOLDER) ?: return null
         if (created.name != BinStore.BIN_FOLDER) { created.delete(); return null }
         return created
     }
 
-    private fun itemFolder(id: String): DocumentFile? = binRoot(false)?.listFiles()?.firstOrNull { it.isDirectory && it.name == id }
+    private fun itemFolder(id: String): DocumentFile? = binRoot(false)?.let { bin -> SafChildren.find(context, bin, id)?.takeIf { it.isDirectory } }
 
     override fun item(path: CanonicalStoragePath): BinStorage.Item? = storage.resolve(path)?.takeIf { it.exists() }?.let {
         BinStorage.Item(it.name ?: path.segments.last(), it.isDirectory, if (it.isDirectory) 0L else it.length())
@@ -44,7 +44,7 @@ class SafBinStorage(private val context: Context, private val rootUri: Uri) : Bi
 
     override fun restore(id: String, name: String, parent: CanonicalStoragePath, newName: String): Boolean {
         val folder = itemFolder(id) ?: return false
-        var item = folder.listFiles().firstOrNull { it.name == name } ?: return false
+        var item = SafChildren.find(context, folder, name) ?: return false
         // Rename inside the Bin first, so the move never lands on a taken name.
         if (newName != name) {
             val renamed = runCatching { DocumentsContract.renameDocument(resolver, item.uri, newName) }.getOrNull() ?: return false
@@ -57,7 +57,7 @@ class SafBinStorage(private val context: Context, private val rootUri: Uri) : Bi
     private fun ensureFolder(path: CanonicalStoragePath): DocumentFile? {
         var doc = DocumentFile.fromTreeUri(context, rootUri) ?: return null
         for (segment in path.segments) {
-            doc = doc.listFiles().firstOrNull { it.name == segment }?.takeIf { it.isDirectory }
+            doc = SafChildren.find(context, doc, segment)?.takeIf { it.isDirectory }
                 ?: doc.createDirectory(segment)?.takeIf { it.name == segment } ?: return null
         }
         return doc

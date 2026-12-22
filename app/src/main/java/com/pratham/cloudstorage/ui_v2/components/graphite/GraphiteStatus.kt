@@ -77,9 +77,9 @@ fun GStatus.defaultLabel(): String = when (this) {
 
 /** Maps a transfer's lifecycle onto a Graphite status. Pure, so it is unit-tested. */
 fun TransferStatus.toGStatus(isDownload: Boolean): GStatus = when (this) {
-    TransferStatus.ACTIVE -> if (isDownload) GStatus.Downloading else GStatus.Uploading
-    TransferStatus.WAITING, TransferStatus.CANCEL_REQUESTED -> GStatus.Pending
-    TransferStatus.VERIFYING -> GStatus.Syncing
+    // One steady state while a file moves (see plainLabel): waits between chunks and the final check included.
+    TransferStatus.ACTIVE, TransferStatus.WAITING, TransferStatus.VERIFYING -> if (isDownload) GStatus.Downloading else GStatus.Uploading
+    TransferStatus.CANCEL_REQUESTED -> GStatus.Pending
     TransferStatus.COMPLETED -> GStatus.Completed
     TransferStatus.FAILED, TransferStatus.INTERRUPTED -> GStatus.Failed
     TransferStatus.CANCELLED -> GStatus.Neutral

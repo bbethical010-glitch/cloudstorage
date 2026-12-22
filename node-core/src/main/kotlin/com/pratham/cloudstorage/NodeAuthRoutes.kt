@@ -70,7 +70,7 @@ fun Route.nodeAuthRoutes(
         get("/me") {
             call.authAction {
                 val session = call.authSession(prefs, now()) ?: return@authAction
-                call.response.header("X-Vault-Role", session.role)
+                call.setVaultRoleHeader(session.role)
                 call.respond(mapOf(
                     "role" to session.role, "displayName" to session.displayName, "username" to session.displayName,
                     "profileId" to StorageAccessPolicy.profileId(session),
@@ -241,7 +241,7 @@ private suspend fun ApplicationCall.authSession(prefs: KeyValueStore, now: Long,
 }
 
 private suspend fun ApplicationCall.respondSession(token: String, session: SecuritySession) {
-    response.header("X-Vault-Role", session.role)
+    setVaultRoleHeader(session.role)
     respond(mapOf("token" to token, "role" to session.role, "username" to session.displayName,
         "profileId" to session.profileId,
         "expiresAt" to session.expiresAt, "permissions" to VaultRole.fromName(session.role).permissions.map { it.name }))
