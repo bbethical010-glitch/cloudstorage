@@ -4,9 +4,16 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
-- **2026-12-24 — Desktop DT5: computers in the control service, dashboard and console, branch `feature/desktop-dt5` (owner request).** The only active desktop step. How it works, release order, limits: [DT5 notes](DESKTOP_DT5_NETWORK.md).
-  - **Now:** a computer checks in as a computer, follows a pause or a block, shows a note, and its record can be deleted; the dashboard has Phones and Computers; the console says "your cloud" and "your drive". Not pushed, nothing deployed.
-  - **Next:** the owner's go-ahead for a pull request. Then, each with approval: back up and migrate the live database (`0008`, and `0006`/`0007` if they are waiting), the API, the dashboard. In that order: the new API on the old database fails every phone's check-in.
+- **2026-12-24 — Desktop DT6: installers, downloads and new versions, branch `feature/desktop-dt6` (owner request).** The only active desktop step. How it works, release order, limits: [DT6 notes](DESKTOP_DT6_DOWNLOADS.md).
+  - **Now:** `:desktop:release` makes the installer with its checksum; a download service for R2 and a script that uploads and checks; the app says when there is a newer version, and asks for it below a minimum while the cloud stays on; About with the licences. The website's part is on `feature/website-download`. Not pushed, nothing deployed.
+  - **Next:** the owner's go-ahead for a pull request; then the release order in the notes, each step with approval. **Open in the acceptance:** a tester with a public download, and Windows (needs GitHub's jobs).
+  - **Fixed on the way:** signing in could hang on a freshly installed computer app, because the node and the relay asked for the name of the caller's address.
+  - **Evidence:** on the final code: 119 desktop JVM tests on a Mac (one more runs on Windows only), 544 app, 40 node-core, 105 relay and 135 backend tests; relay-auth 402/402; `check:gradle` (release APK and bundle, both lints), `check:artifacts`, `tokens:check`,
+    the dashboard review, `check_secrets.py`; the website's build with its own check. The packaged app was tried on a Mac in practice mode, from 1.0.0 to 1.0.1, and the download through the real page in Chrome, all against services on the same computer.
+    Not run: CI (GitHub starts no jobs), Windows, anything public, and macOS's questions about an unapproved app and about the key after an update.
+- **2026-12-24 — Desktop DT5: computers in the control service, dashboard and console, branch `feature/desktop-dt5` (owner request).** Merged in PR #53. How it works, release order, limits: [DT5 notes](DESKTOP_DT5_NETWORK.md).
+  - **Now:** a computer checks in as a computer, follows a pause or a block, shows a note, and its record can be deleted; the dashboard has Phones and Computers; the console says "your cloud" and "your drive". Nothing deployed.
+  - **Next:** each with approval: back up and migrate the live database (`0008`, and `0006`/`0007` if they are waiting), the API, the dashboard. In that order: the new API on the old database fails every phone's check-in.
   - **Fixed on the way:** `main`'s control API didn't start in Cloudflare's runtime (an exported text in its main file). Don't deploy the API from a `main` without this branch.
   - **Evidence:** on the final code: 115 desktop JVM tests on a Mac (one more runs on Windows only), 544 app, 39 node-core, 105 relay and 130 backend tests; relay-auth 402/402; `check:gradle` (release APK and bundle, both lints),
     `check:artifacts`, `tokens:check`, `check_secrets.py`. Tried in the real window against the real Workers and relay on the same Mac. Not run: CI (GitHub starts no jobs), Windows, the live backend.

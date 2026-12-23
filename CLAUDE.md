@@ -53,6 +53,7 @@ library versions as `:app`. Both use the package `com.pratham.cloudstorage`.
 | `desktop/.../secrets/` | The computer's key (Keychain, DPAPI), accounts and settings, opened once through `ComputerData` ([DT3](docs/production/DESKTOP_DT3_IDENTITY.md)). A key that can't be read is an error, never replaced |
 | `desktop/.../host/` | `ComputerNode`: the running cloud on a computer, with its own local port ([DT4](docs/production/DESKTOP_DT4_APP.md)). Never assume port 8080 there |
 | `desktop/.../host/CheckIns.kt` | The computer's check-ins with the control service, and its pause and block ([DT5](docs/production/DESKTOP_DT5_NETWORK.md)). Nothing may wait for them |
+| `desktop/.../host/Updates.kt`, `backend/src/downloads/` | New versions and the installers' download service ([DT6](docs/production/DESKTOP_DT6_DOWNLOADS.md)). The version is only in `desktop/gradle.properties`; the download address is fixed in the app |
 | `desktop/.../app/` | The app itself: `AppModel` (what clicks do), `View` (what screens show), `CloudView` (what is said about the state). From source it only practises: `:desktop:practiceRelay`, then `:desktop:run` |
 | `app/.../WebRTCPeer.kt`, `P2PClientService.kt` | Optional direct transport |
 | `app/.../SyncManager.kt` | WorkManager sync |
