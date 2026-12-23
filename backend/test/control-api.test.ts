@@ -3,41 +3,7 @@ import { describe, expect, it } from 'vitest';
 import app from '../src/api/index';
 import { nodeCanonical, relayCanonical } from '../src/api/nodeAuth';
 import { bytesToBase64Url, derToRawEcdsa, hmacSha256Hex, randomToken, sha256Hex } from '../src/shared/crypto';
-import { rawToDer } from './helpers';
-
-const apiEnv = () => ({ CONTROL_DB: env.CONTROL_DB, RELAY_HMAC_SECRET: env.RELAY_HMAC_SECRET, IP_HASH_SALT: env.IP_HASH_SALT });
-
-async function makeNode() {
-  const keys = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
-  const spki = new Uint8Array((await crypto.subtle.exportKey('spki', keys.publicKey)) as ArrayBuffer);
-  const nodeId = (await sha256Hex(spki)).toUpperCase();
-  return { keys, publicKey: bytesToBase64Url(spki), nodeId };
-}
-
-/** Mirrors what the Android app will do with its Keystore key (SHA256withECDSA → DER). */
-async function signedCheckin(node: Awaited<ReturnType<typeof makeNode>>, body: object, overrides: Partial<Record<string, string>> = {}, signedBody?: string, path = '/v1/node/checkin') {
-  const text = JSON.stringify(body);
-  const timestamp = overrides.timestamp ?? String(Date.now());
-  const nonce = overrides.nonce ?? randomToken(16);
-  const canonical = nodeCanonical(overrides.nodeId ?? node.nodeId, timestamp, nonce, await sha256Hex(signedBody ?? text));
-  const raw = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, node.keys.privateKey, new TextEncoder().encode(canonical)));
-  return app.request(
-    path,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Node-Id': overrides.nodeId ?? node.nodeId,
-        'X-Node-Public-Key': overrides.publicKey ?? node.publicKey,
-        'X-Node-Timestamp': timestamp,
-        'X-Node-Nonce': nonce,
-        'X-Node-Signature': bytesToBase64Url(rawToDer(raw)),
-      },
-      body: text,
-    },
-    apiEnv(),
-  );
-}
+import { apiEnv, makeNode, rawToDer, signedCheckin } from './helpers';
 
 const checkinBody = { appVersionName: '1.4.0', appVersionCode: 140, androidSdk: 35, manufacturer: 'OnePlus', model: 'CPH2661', notificationsEnabled: true };
 

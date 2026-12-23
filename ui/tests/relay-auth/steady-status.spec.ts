@@ -76,7 +76,7 @@ test.describe('console loading screen', () => {
     await seedConsoleSession(page);
     await page.goto(UI_REPAIR_CONSOLE);
 
-    const status = page.getByRole('status', { name: 'Loading phone storage' });
+    const status = page.getByRole('status', { name: 'Loading your files' });
     await expect(status).toBeVisible();
     await expect(status.getByRole('heading', { name: 'Opening your files…' })).toBeVisible();
     const loader = status.getByTestId('square-loader');

@@ -12,7 +12,7 @@ test.describe('Phase 7 — active-component regression and evidence matrix', () 
     const host = await installUiRepairHost(page);
     await page.goto('/');
     // S17: a short code cannot select a node; the entry takes a console link or node ID.
-    await page.getByLabel('Your link or phone code').fill('123456');
+    await page.getByLabel('Your link or code').fill('123456');
     await page.getByRole('button', { name: /^Continue$/i }).click();
     await expect(page.getByRole('heading', { name: /Open your cloud|Sign in to your cloud/i })).toBeVisible();
     await expect(page.getByRole('alert')).toContainText(/code|password|auth|supported|pair|link from the Enablit app|console link|node ID/i);

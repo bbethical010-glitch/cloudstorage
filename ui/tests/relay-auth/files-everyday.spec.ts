@@ -347,7 +347,7 @@ test('the next and previous file open without closing the details', async ({ pag
 test('sending, renaming and deleting each end with one message', async ({ page }) => {
   await open(page, everyday(), host => { host.state.uploadMode = 'accept'; host.bin = []; });
   await page.locator('input[type="file"]:not([webkitdirectory])').first().setInputFiles(['one', 'two'].map(name => ({ name: `${name}.bin`, mimeType: 'application/octet-stream', buffer: Buffer.from(name) })));
-  await expect(notices(page)).toContainText('2 files sent to your phone', { timeout: 15_000 });
+  await expect(notices(page)).toContainText('2 files sent to your drive', { timeout: 15_000 });
   await expect(notices(page).getByRole('status')).toHaveCount(1);
   await notices(page).getByRole('button', { name: 'Dismiss' }).click();
   await tick(page, 'a.txt').hover({ force: true });
@@ -425,4 +425,15 @@ test.describe('in a phone-sized window', () => {
     await files(page).getByText('b.txt', { exact: true }).tap();
     await expect(bar(page)).toContainText('2');
   });
+});
+
+test('the drive has its own name, and nothing assumes that the cloud is a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, everyday());
+  for (const place of ['Transfers', 'Bin', 'Recent', 'Favorites', 'Shared links']) {
+    await page.getByRole('button', { name: place, exact: true }).first().click();
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    if (place === 'Transfers') await expect(page.getByText('Samsung T7')).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(/\bphone\b(?! or computer)/i);
+  }
 });

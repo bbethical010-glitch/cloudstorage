@@ -103,7 +103,7 @@ export const FilePreviewV2: React.FC<FilePreviewV2Props> = ({ file, request, nod
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gs-surface-2 text-gs-text-2">
         <AppIcon name={file.isDirectory ? 'folder' : 'file-text'} size={56} />
-        <span className="font-headline text-sm font-semibold">{file.isDirectory ? 'Folder on your phone' : 'No preview for this kind of file'}</span>
+        <span className="font-headline text-sm font-semibold">{file.isDirectory ? 'Folder' : 'No preview for this kind of file'}</span>
       </div>
     );
   }

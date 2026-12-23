@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError, useApi } from '../api';
 import { ChartFrame, HBars, LineChart } from '../components/charts';
-import { Empty, ErrorNotice, LoadingRows, PageHead, Panel, Status } from '../components/ui';
+import { Empty, ErrorNotice, LoadingRows, PageHead, Panel, Segmented, Status } from '../components/ui';
 import { fmtAgo, fmtDay, fmtInt } from '../format';
 
 interface NodeRow {
@@ -13,15 +13,22 @@ interface NodeRow {
   android_sdk: number | null;
   manufacturer: string | null;
   model: string | null;
+  platform: 'android' | 'macos' | 'windows';
+  os_name: string | null;
+  os_version: string | null;
   notifications_enabled: number;
   relay_online: number | null;
   relay_state_at: number | null;
   push_enabled: number;
 }
 
+type Kind = 'phones' | 'computers';
+
 interface FleetData {
+  kind: Kind;
   nodes: NodeRow[];
-  distributions: { appVersion: { label: string; n: number }[]; androidSdk: { label: string; n: number }[]; manufacturer: { label: string; n: number }[] };
+  counts: { phones: number; computers: number };
+  distributions: { appVersion: { label: string; n: number }[]; system: { label: string; n: number }[]; manufacturer: { label: string; n: number }[] };
   dailyActive: { day: number; n: number }[];
   /** The operator's own phone, which gets service alerts. Empty when none is chosen. */
   alertNode: string;
@@ -72,65 +79,89 @@ function PushCell({ node, alerts, onChanged }: { node: NodeRow; alerts: boolean;
 }
 
 export function Fleet() {
+  const [kind, setKind] = useState<Kind>('phones');
+  const phones = kind === 'phones';
+  const Things = phones ? 'Phones' : 'Computers';
+  const things = phones ? 'phones' : 'computers';
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   useEffect(() => {
     const id = window.setTimeout(() => setDebounced(query.trim()), 250);
     return () => window.clearTimeout(id);
   }, [query]);
-  const fleet = useApi<FleetData>(`/fleet?q=${encodeURIComponent(debounced)}`);
-  const f = fleet.data;
+  const fleet = useApi<FleetData>(`/fleet?kind=${kind}&q=${encodeURIComponent(debounced)}`);
+  // While the other list loads, the last answer is still here.
+  const f = fleet.data?.kind === kind ? fleet.data : null;
+  const counts = fleet.data?.counts;
   const empty = f && f.nodes.length === 0 && !debounced;
 
   return (
     <div className="page">
-      <PageHead title="Phones" description="Storage nodes that check in with the control API. Identified only by node ID (a hash of the phone’s key)." />
+      <PageHead
+        title="Devices"
+        description="Phones and computers that check in with the control API. Identified only by node ID (a hash of the device’s key)."
+        actions={
+          <Segmented<Kind>
+            label="Kind of device"
+            value={kind}
+            onChange={(next) => {
+              setKind(next);
+              setQuery('');
+              setDebounced('');
+            }}
+            options={[
+              { value: 'phones', label: counts ? `Phones · ${fmtInt(counts.phones)}` : 'Phones' },
+              { value: 'computers', label: counts ? `Computers · ${fmtInt(counts.computers)}` : 'Computers' },
+            ]}
+          />
+        }
+      />
       <ErrorNotice error={fleet.error} onRetry={fleet.reload} />
-      {fleet.loading && !f ? (
-        <Panel title="Phones" flush>
+      {!f && !fleet.error ? (
+        <Panel title={Things} flush>
           <LoadingRows />
         </Panel>
       ) : empty ? (
-        <Panel title="No phones have checked in yet" flush>
-          <Empty title="Waiting for the first phone">
+        <Panel title={`No ${things} have checked in yet`} flush>
+          <Empty title={`Waiting for the first ${phones ? 'phone' : 'computer'}`}>
             <span>
-              Phones running the new app build check in at <span className="mono">POST /v1/node/checkin</span> when the node starts and every 6 hours, once local
+              {Things} check in at <span className="mono">POST /v1/node/checkin</span> when the node starts and every 6 hours, once local
               owner setup is done. They then appear here with:
             </span>
             <ul>
-              <li>their node ID, app version, Android version and last check-in (model and maker only if the owner allows it in Settings);</li>
-              <li>whether the relay sees them online (after the relay → control API events are wired);</li>
-              <li>version, Android release and maker mix, and daily active phones.</li>
+              <li>their node ID, app version, {phones ? 'Android version' : 'macOS or Windows version'} and last check-in{phones ? ' (model and maker only if the owner allows it in Settings)' : ''};</li>
+              <li>whether the relay sees them online;</li>
+              <li>the mix of versions, and how many are active each day.</li>
             </ul>
           </Empty>
         </Panel>
       ) : (
         f && (
           <>
-            <div className="grid-3">
+            <div className={phones ? 'grid-3' : 'grid-2'}>
               <Panel title="App version · 30 d">
                 {f.distributions.appVersion.length ? <HBars rows={f.distributions.appVersion.map((r) => ({ label: r.label, value: r.n }))} format={fmtInt} /> : <span className="muted">No data</span>}
               </Panel>
-              <Panel title="Android API level · 30 d">
-                {f.distributions.androidSdk.length ? <HBars rows={f.distributions.androidSdk.map((r) => ({ label: `API ${r.label}`, value: r.n }))} format={fmtInt} /> : <span className="muted">No data</span>}
+              <Panel title={phones ? 'Android API level · 30 d' : 'System · 30 d'}>
+                {f.distributions.system.length ? <HBars rows={f.distributions.system.map((r) => ({ label: phones ? `API ${r.label}` : r.label, value: r.n }))} format={fmtInt} /> : <span className="muted">No data</span>}
               </Panel>
-              <Panel title="Manufacturer · 30 d">
+              {phones && <Panel title="Manufacturer · 30 d">
                 {f.distributions.manufacturer.length ? <HBars rows={f.distributions.manufacturer.map((r) => ({ label: r.label, value: r.n }))} format={fmtInt} /> : <span className="muted">No data</span>}
-              </Panel>
+              </Panel>}
             </div>
-            <ChartFrame title="Active phones per day" subtitle="Distinct phones with any check-in or relay event" table={{ columns: ['Day', 'Phones'], rows: f.dailyActive.map((d) => [fmtDay(d.day), fmtInt(d.n)]) }}>
-              <LineChart label="Active phones per day" xs={f.dailyActive.map((d) => d.day)} series={[{ name: 'Active phones', color: 'var(--series-1)', values: f.dailyActive.map((d) => d.n) }]} yFormat={fmtInt} xFormat={fmtDay} area counts />
+            <ChartFrame title={`Active ${things} per day`} subtitle={`Distinct ${things} with any check-in or relay event`} table={{ columns: ['Day', Things], rows: f.dailyActive.map((d) => [fmtDay(d.day), fmtInt(d.n)]) }}>
+              <LineChart label={`Active ${things} per day`} xs={f.dailyActive.map((d) => d.day)} series={[{ name: `Active ${things}`, color: 'var(--series-1)', values: f.dailyActive.map((d) => d.n) }]} yFormat={fmtInt} xFormat={fmtDay} area counts />
             </ChartFrame>
             <Panel
               title="Registry"
               description={`${f.nodes.length} shown${f.nodes.length === 200 ? ' (first 200)' : ''}`}
               actions={
-                <input type="search" aria-label="Search phones" placeholder="Node ID, model or maker" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: 240, height: 30 }} />
+                <input type="search" aria-label={`Search ${things}`} placeholder={phones ? 'Node ID, model or maker' : 'Node ID or system'} value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: 240, height: 30 }} />
               }
               flush
             >
               {f.nodes.length === 0 ? (
-                <Empty title="No phones match that search" />
+                <Empty title={`No ${things} match that search`} />
               ) : (
                 <div className="table-wrap">
                   <table>
@@ -140,7 +171,7 @@ export function Fleet() {
                         <th>Device</th>
                         <th>App</th>
                         <th>Relay</th>
-                        <th>Push</th>
+                        {phones && <th>Push</th>}
                         <th className="num">Last check-in</th>
                       </tr>
                     </thead>
@@ -151,8 +182,8 @@ export function Fleet() {
                             {n.node_id.slice(0, 12)}…
                           </td>
                           <td>
-                            {[n.manufacturer, n.model].filter(Boolean).join(' ') || <span className="faint">unknown</span>}
-                            <span className="sub">{n.android_sdk ? `API ${n.android_sdk}` : ''}</span>
+                            {(phones ? [n.manufacturer, n.model].filter(Boolean).join(' ') : n.os_name) || <span className="faint">unknown</span>}
+                            <span className="sub">{phones ? (n.android_sdk ? `API ${n.android_sdk}` : '') : (n.os_version ?? '')}</span>
                           </td>
                           <td>
                             {n.app_version_name ?? '—'}
@@ -167,9 +198,11 @@ export function Fleet() {
                               <Status tone="neutral">Offline</Status>
                             )}
                           </td>
-                          <td>
-                            <PushCell node={n} alerts={f.alertNode === n.node_id} onChanged={fleet.reload} />
-                          </td>
+                          {phones && (
+                            <td>
+                              <PushCell node={n} alerts={f.alertNode === n.node_id} onChanged={fleet.reload} />
+                            </td>
+                          )}
                           <td className="num" title={new Date(n.last_seen_at).toString()}>
                             {fmtAgo(n.last_seen_at)}
                           </td>

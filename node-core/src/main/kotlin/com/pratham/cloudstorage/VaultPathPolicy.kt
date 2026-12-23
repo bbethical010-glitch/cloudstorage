@@ -8,7 +8,7 @@ package com.pratham.cloudstorage
 object VaultPathPolicy {
     const val VAULT_FOLDER = "SecureVault"
     const val NATIVE_WRITE_MESSAGE =
-        "SecureVault is locked on this phone. Open Enablit in your browser and unlock it to add, create or rename things inside."
+        "SecureVault is locked here. Open Enablit in your browser and unlock it to add, create or rename things inside."
     const val NATIVE_OPEN_MESSAGE =
         "This file is locked in SecureVault. Open Enablit in your browser and unlock it to see this file."
 

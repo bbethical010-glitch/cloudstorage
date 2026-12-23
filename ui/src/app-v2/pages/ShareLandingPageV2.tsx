@@ -29,7 +29,7 @@ interface ShareFolderPayload {
 }
 
 function parseListing(data: any, requestedPath: string, root: string | null): ShareFolderPayload {
-  const invalid = () => new Error("The sender's phone sent back a list we couldn't read.");
+  const invalid = () => new Error("The sender's cloud sent back a list we couldn't read.");
   if (!data || typeof data.path !== 'string' || data.path !== canonicalSharePath(data.path) ||
       !['READ_ONLY', 'READ_WRITE'].includes(data.permission) || typeof data.isDirectory !== 'boolean' || !Array.isArray(data.items)) throw invalid();
   if ((requestedPath && data.path !== requestedPath) || (root !== null && root !== '' && data.path !== root && !data.path.startsWith(`${root}/`))) throw invalid();
@@ -158,7 +158,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       }
       if (!res.ok) {
         const message = await storageIsSilent(res)
-          ? "The sender's phone storage isn't answering. That doesn't mean the folder is empty. Try again in a moment."
+          ? "The sender's drive isn't answering. That doesn't mean the folder is empty. Try again in a moment."
           : failureMessage(res.status, 'load shared files');
         const failure = classifyRequestFailure(new Error(message), { online: navigator.onLine });
         setListingState({ status: failure.status, path: pathQuery, message, errorKind: failure.kind });
@@ -172,7 +172,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       let data: ShareFolderPayload;
       try { data = parseListing(raw, pathQuery, rootPath.current); }
       catch {
-        const message = "The sender's phone sent back a list we couldn't read.";
+        const message = "The sender's cloud sent back a list we couldn't read.";
         setListingState({ status: 'error', path: pathQuery, message, errorKind: 'generic' });
         setErrorMsg(message);
         return;
@@ -184,7 +184,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       setPasswordRequired(false);
     } catch (failure) {
       if (!controller.signal.aborted) {
-        const message = "Couldn't reach the sender's phone to load these files. Try again.";
+        const message = "Couldn't reach the sender's cloud to load these files. Try again.";
         const classified = classifyRequestFailure(failure, { online: navigator.onLine });
         setListingState({ status: classified.status, path: pathQuery, message, errorKind: classified.kind });
         setErrorMsg(message);
@@ -221,7 +221,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
         if (controller.signal.aborted) return;
         if (!isShareCapability(json.accessToken) || !Number.isSafeInteger(json.expiresAt) ||
             json.expiresAt <= Date.now() || json.expiresAt > Date.now() + 15 * 60_000 + 60_000) {
-          setErrorMsg("The sender's phone didn't confirm the password. Unlock again.");
+          setErrorMsg("The sender's cloud didn't confirm the password. Unlock again.");
           return;
         }
         const grant = json.accessToken;
@@ -234,7 +234,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
         setErrorMsg(res.status === 401 ? 'Incorrect password. Please try again.' : failureMessage(res.status, 'unlock share'));
       }
     } catch {
-      if (!controller.signal.aborted) setErrorMsg("Couldn't reach the sender's phone to unlock this. Try again.");
+      if (!controller.signal.aborted) setErrorMsg("Couldn't reach the sender's cloud to unlock this. Try again.");
     } finally {
       actions.current.delete(controller);
       if (!controller.signal.aborted) setIsVerifyingPassword(false);
@@ -269,7 +269,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
         await response.body?.cancel().catch(() => {});
         throw new Error(failureMessage(response.status, 'download the shared folder'));
       }
-      if (!response.body) throw new Error("The sender's phone sent back an empty download.");
+      if (!response.body) throw new Error("The sender's cloud sent back an empty download.");
       const reader = response.body.getReader();
       const chunks: Uint8Array<ArrayBuffer>[] = [];
       let tail = new Uint8Array(0);
@@ -300,7 +300,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
     } catch (failure) {
       if (!controller.signal.aborted) setErrorMsg(failure instanceof Error && failure.name !== 'TypeError'
         ? failure.name === 'AbortError' ? 'Download cancelled.' : failure.message
-        : "Couldn't reach the sender's phone to download this folder.");
+        : "Couldn't reach the sender's cloud to download this folder.");
     } finally {
       const active = !controller.signal.aborted;
       controller.abort();
@@ -338,10 +338,10 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
         await response.body?.cancel().catch(() => {});
         throw new Error(failureMessage(response.status, 'download the shared file'));
       }
-      if (!response.body) throw new Error("The sender's phone sent back an empty download.");
+      if (!response.body) throw new Error("The sender's cloud sent back an empty download.");
       const lengthHeader = response.headers.get('Content-Length');
       const expectedLength = lengthHeader === null ? item.size : Number(lengthHeader);
-      if (!Number.isSafeInteger(expectedLength) || expectedLength < 0) throw new Error("The sender's phone sent back a size we couldn't read.");
+      if (!Number.isSafeInteger(expectedLength) || expectedLength < 0) throw new Error("The sender's cloud sent back a size we couldn't read.");
       if (!writable && expectedLength > memoryLimit) throw new Error('This browser is limited to 50 MiB shared downloads.');
       const reader = response.body.getReader();
       const chunks: Uint8Array<ArrayBuffer>[] = [];
@@ -369,7 +369,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
     } catch (failure) {
       if (!controller.signal.aborted) setErrorMsg(failure instanceof Error && failure.name !== 'TypeError'
         ? failure.name === 'AbortError' ? 'Download cancelled.' : failure.message
-        : "Couldn't reach the sender's phone to download this file.");
+        : "Couldn't reach the sender's cloud to download this file.");
     } finally {
       const active = !controller.signal.aborted;
       controller.abort();
@@ -392,7 +392,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
         </div>
         <div className="flex items-center gap-2">
           <span className="hidden sm:block text-[13px] tabular-nums text-gs-text-2">
-            {nodeId ? `Phone #${nodeId.slice(0, 8)}` : ''}
+            {nodeId ? `Cloud #${nodeId.slice(0, 8)}` : ''}
           </span>
         </div>
       </header>
@@ -411,7 +411,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
           <ErrorStateV2
             compact
             kind={listingState.errorKind}
-            title={listingState.message?.includes("storage isn't answering") ? STORAGE_SILENT_TITLE : undefined}
+            title={listingState.message?.includes("drive isn't answering") ? STORAGE_SILENT_TITLE : undefined}
             message={listingState.message || errorMsg || 'Shared files are unavailable.'}
             onRetry={() => void fetchFiles(currentPath, accessToken)}
           />
@@ -420,7 +420,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
         {listingState.status === 'loading' && !passwordRequired && (
           <LoadingSkeletonV2
             title="Loading shared files..."
-            description="Waiting for the sender’s phone."
+            description="Waiting for the sender’s cloud."
             ariaLabel="Loading shared files"
           />
         )}

@@ -8,8 +8,8 @@ import type { RequestErrorKind } from './requestState';
 export type WeatherState = 'off' | 'starting' | 'on' | 'busy' | 'waiting' | 'local' | 'nofolder' | 'offline' | 'needs';
 
 export const WEATHER_COPY: Record<WeatherState, { title: string; line: string }> = {
-  off: { title: 'Off', line: 'Your phone is not answering' },
-  starting: { title: 'Starting', line: 'Checking your phone…' },
+  off: { title: 'Off', line: 'Your cloud is not answering' },
+  starting: { title: 'Starting', line: 'Checking your cloud…' },
   on: { title: 'On', line: 'Your cloud is on' },
   busy: { title: 'Moving files', line: 'Moving files' },
   waiting: { title: 'Reconnecting', line: 'Getting back online…' },

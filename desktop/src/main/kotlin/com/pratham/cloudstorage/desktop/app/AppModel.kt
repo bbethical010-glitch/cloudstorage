@@ -17,8 +17,10 @@ import com.pratham.cloudstorage.desktop.drives.DriveInfo
 import com.pratham.cloudstorage.desktop.drives.DriveNotHostable
 import com.pratham.cloudstorage.desktop.drives.DriveState
 import com.pratham.cloudstorage.desktop.drives.EjectResult
+import com.pratham.cloudstorage.desktop.host.CheckIns
 import com.pratham.cloudstorage.desktop.host.ComputerNode
 import com.pratham.cloudstorage.desktop.host.NodeState
+import com.pratham.cloudstorage.desktop.host.Service
 import com.pratham.cloudstorage.desktop.secrets.AlreadyRunning
 import com.pratham.cloudstorage.desktop.secrets.ComputerData
 import com.pratham.cloudstorage.desktop.secrets.KeyUnavailable
@@ -77,6 +79,8 @@ class AppModel(
     private val network: () -> Boolean = ThisComputer::hasNetwork,
     /** The least time each step of waking up stays readable, and "Your cloud is on!" before Home arrives. */
     private val readMs: Long = 450, private val awakeMs: Long = 1_150, private val giveUpMs: Long = 90_000,
+    /** How often it looks whether a check-in is due, and by which clock. */
+    private val checkMs: Long = 60_000, private val clock: () -> Long = System::currentTimeMillis,
 ) : Acts {
     val view = View().apply { mac = ThisComputer.mac }
     private val scope = CoroutineScope(SupervisorJob() + ui)
@@ -85,6 +89,8 @@ class AppModel(
     private var data: ComputerData? = null
     private var node: ComputerNode? = null
     private var cloud: LocalCloud? = null
+    private var checkIns: CheckIns? = null
+    private val service = MutableStateFlow(Service.OPEN)
     private val settings: KeyValueStore? get() = data?.settings
 
     /** The person wants it on. Stays true while something it needs is missing, so that it goes on by itself. */
@@ -112,12 +118,16 @@ class AppModel(
                         DriveHosting(choice, folder, drives, files, mode.drives, mode.ejector)
                     }.also { this@AppModel.node = it }
                     if (cloud == null) cloud = LocalCloud(data, node)
+                    if (checkIns == null) checkIns = CheckIns(data, mode.control, Reports.VERSION, clock = clock) { node.state.value.power == NodeState.Power.ON }
+                    // What was known last time, before the cloud can go on.
+                    service.value = checkIns!!.service(); node.allowInternet(service.value != Service.PAUSED)
                     Triple(NodeSecurity.canServe(data.accounts), node.drive.value != null, NodeSecurity.getStoredUsername(data.accounts))
                 }
                 view.look = settings!!.getString(LOOK, null)?.let { saved -> ThemeMode.entries.firstOrNull { it.name == saved } } ?: ThemeMode.SYSTEM
                 view.atLogin = settings!!.getBoolean(LOGIN, false)
                 view.stayAwake = settings!!.getBoolean(AWAKE, false)
                 view.owner = opened.third.orEmpty()
+                view.forgotten = checkIns!!.forgotten
                 watch()
                 if (opened.first && opened.second) {
                     view.phase = Phase.OFF
@@ -157,13 +167,20 @@ class AppModel(
                     .collect { seen -> if (seen != null) driveSeen(seen.first, seen.second, seen.third) }
             }
             launch {
-                combine(node.state, connected, movingNow, node.drive.flatMapLatest { it?.state ?: flowOf(null) }) { state, net, moving, drive ->
-                    faceOf(drive, eject, net, state.tunnel == TunnelStatus.Connected, moving)
+                combine(node.state, connected, movingNow, node.drive.flatMapLatest { it?.state ?: flowOf(null) }, service) { state, net, moving, drive, service ->
+                    faceOf(drive, eject, net, state.tunnel == TunnelStatus.Connected, moving, service)
                 }.collectLatest { raw ->
                     val hold = faceHoldMs(view.face, raw); if (hold > 0) delay(hold)
                     view.face = raw
                 }
             }
+            launch { checkIns!!.state.collect { _ -> service.value = checkIns!!.service(); view.note = checkIns!!.note() } }
+            launch { service.collect { node.allowInternet(it != Service.PAUSED) } }
+            launch { while (isActive) {
+                delay(checkMs)
+                service.value = checkIns!!.service(); view.note = checkIns!!.note() // What nobody confirms any more lapses.
+                if (view.phase == Phase.ON && connected.value) checkingIn { checkInIfDue() }
+            } }
             launch { TransferManager.snapshot.sample(300).collect { show(it.items) } }
             launch { node.activity.events.collect { happened(it) } }
             launch { node.filesChanged.sample(400).collect { if (view.phase == Phase.ON) refreshFiles() } }
@@ -182,6 +199,11 @@ class AppModel(
             launch { while (isActive) { delay(LOOK_AGAIN_MS); if (view.phase == Phase.ON && view.driveHere) refreshFiles(quietly = true) } }
             launch(Dispatchers.IO) { while (isActive) { runCatching { reports.sendWaiting() }.onFailure { DebugEventLogger.failure("REPORT_WAITING", it) }; delay(15 * 60_000L) } }
         }
+    }
+
+    /** Never in the way of anything: whatever goes wrong with it is only written down. */
+    private suspend fun checkingIn(work: suspend CheckIns.() -> Unit) {
+        try { checkIns?.work() } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { DebugEventLogger.failure("CONTROL_CHECKIN", failure) }
     }
 
     private val movingNow = MutableStateFlow(false)
@@ -256,8 +278,9 @@ class AppModel(
         val slow = scope.launch { delay(SLOW_MS); (view.stage as? Stage.Waking)?.let { view.stage = it.copy(slow = true) } }
         try {
             val answer = withTimeoutOrNull(giveUpMs) {
-                combine(node.state, connected, hosting.state) { now, net, drive ->
-                    when { drive != DriveState.ONLINE -> "drive"; now.tunnel == TunnelStatus.Connected -> "on"; !net -> "network"; else -> null }
+                combine(node.state, connected, hosting.state, service) { now, net, drive, service ->
+                    // During a pause it goes on as well: files open here, and the rest comes back by itself.
+                    when { drive != DriveState.ONLINE -> "drive"; now.tunnel == TunnelStatus.Connected || service == Service.PAUSED -> "on"; !net -> "network"; else -> null }
                 }.first { it != null }
             }
             if (answer != "on") {
@@ -272,8 +295,8 @@ class AppModel(
         view.link = withContext(Dispatchers.IO) { node.link() }
         // What Home shows is read now, so that it arrives complete.
         loadPeople(); loadHome()
-        readable(linking); view.stage = Stage.Awake
-        delay(awakeMs)
+        readable(linking)
+        if (service.value == Service.OPEN) { view.stage = Stage.Awake; delay(awakeMs) } // Else Home says what is going on.
         view.page = Page.HOME; view.folder = ""; view.showMissions = justSetUp || settings?.getBoolean(MISSIONS, false) == true
         if (justSetUp) save { putBoolean(MISSIONS, true) }
         loadMissions()
@@ -281,6 +304,7 @@ class AppModel(
         view.phase = Phase.ON
         waking = null
         keepAwake()
+        scope.launch { checkingIn { checkInAtStart() } }
     }
 
     private suspend fun readable(since: Long) { val left = readMs - (now() - since); if (left > 0) delay(left) }
@@ -724,9 +748,12 @@ class AppModel(
     }
 
     override fun newLink() = carryOut("NEW_LINK", "You didn’t get a new link", "You have a new link") {
-        node!!.changeLink(); trouble = null; settle()
+        checkIns!!.changingKey(scope) { node!!.changeLink() }; trouble = null; settle()
         view.link = withContext(Dispatchers.IO) { node!!.link() }
+        if (view.phase == Phase.ON) scope.launch { checkingIn { checkInAtStart() } }
     }
+    override fun deleteRecord() = carryOut("SERVICE_FORGET", "Your record wasn’t deleted. Check your internet and try again", "Deleted") { checkIns!!.forget(); view.forgotten = true }
+    override fun shareAgain() = carryOut("SERVICE_SHARE", "This couldn’t be saved", "Thank you") { checkIns!!.startAgain(); view.forgotten = false }
     override fun removeData() {
         if (view.working) return
         view.working = true
@@ -734,9 +761,9 @@ class AppModel(
             try {
                 if (!mode.practice && view.atLogin) withContext(Dispatchers.IO) { ThisComputer.startAtLogin(false, "") }
                 wanted = false; waking?.cancel(); waking = null
-                node!!.forget()
+                checkIns!!.changingKey(scope) { node!!.forget() }
                 view.ask = null; view.restSettings = false; view.link = null; view.atLogin = false; view.stayAwake = false; view.look = ThemeMode.SYSTEM
-                view.happened = emptyList(); view.missions = emptySet(); view.owner = ""; view.driveHere = false; trouble = null; justSetUp = false
+                view.happened = emptyList(); view.missions = emptySet(); view.owner = ""; view.driveHere = false; view.forgotten = false; trouble = null; justSetUp = false
                 view.step = SetupStep.WELCOME; view.phase = Phase.SETUP; watchDrivesForSetup()
             } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { view.ask = null; say("Not everything could be removed", "FORGET", failure) } finally { view.working = false }
         }

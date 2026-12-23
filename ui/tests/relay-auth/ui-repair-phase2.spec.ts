@@ -62,7 +62,7 @@ test.describe('Phase 2 — V2 authoritative WebRTC/controller lifecycle', () => 
     await page.goto(UI_REPAIR_CONSOLE);
     await expect.poll(() => host.requests('/api/auth/me').length, { timeout: uiTimeout }).toBeGreaterThan(0);
     await expect.poll(() => host.requests('/api/files').length, { timeout: uiTimeout }).toBeGreaterThan(0);
-    await expect(page.getByText(/Connecting to your phone/)).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Connecting to your cloud/)).toBeVisible({ timeout: uiTimeout });
     await expect(page.getByText(/Connected directly/)).toHaveCount(0);
     releaseStorage();
     releaseFiles();
@@ -103,7 +103,7 @@ test.describe('Phase 2 — V2 authoritative WebRTC/controller lifecycle', () => 
     await expect(page.getByText(/Connected directly/)).toBeVisible({ timeout: uiTimeout });
 
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('p2p-connection-change', { detail: { status: 'disconnected' } })));
-    await expect(page.getByText(/Your phone is offline/)).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Your cloud is offline/)).toBeVisible({ timeout: uiTimeout });
 
     await page.route('**/api/transport-offline', route => route.abort());
     const offlineResult = await page.evaluate(async () => {
@@ -118,7 +118,7 @@ test.describe('Phase 2 — V2 authoritative WebRTC/controller lifecycle', () => 
       return browserTransportController.mode;
     });
     expect(offlineResult).toBe('offline');
-    await expect(page.getByText(/Your phone is offline/)).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Your cloud is offline/)).toBeVisible({ timeout: uiTimeout });
     expect(host.unexpected).toEqual([]);
   });
 
@@ -149,7 +149,7 @@ test.describe('Phase 2 — V2 authoritative WebRTC/controller lifecycle', () => 
     });
     expect(mode).toBe('relay');
     await expect(page.getByText(/Connected through Enablit online/)).toBeVisible({ timeout: uiTimeout });
-    await expect(page.getByText(/Connecting to your phone|Couldn’t connect|Your phone is offline/)).toHaveCount(0);
+    await expect(page.getByText(/Connecting to your cloud|Couldn’t connect|Your cloud is offline/)).toHaveCount(0);
     expect(host.unexpected).toEqual([]);
   });
 
@@ -163,12 +163,12 @@ test.describe('Phase 2 — V2 authoritative WebRTC/controller lifecycle', () => 
 
     // The node restarts while the console stays open: the relay reports the agent offline, then online.
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('agent-status', { detail: { agentOnline: false } })));
-    await expect(page.getByText(/Your phone is offline/)).toBeVisible({ timeout: uiTimeout });
+    await expect(page.getByText(/Your cloud is offline/)).toBeVisible({ timeout: uiTimeout });
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('agent-status', { detail: { agentOnline: true } })));
     // The controller is still in relay mode, so a successful request publishes nothing new; the console
     // must still return to the relay state instead of staying on "Connecting to host".
     await expect(page.getByText(/Connected through Enablit online/)).toBeVisible({ timeout: uiTimeout });
-    await expect(page.getByText(/Connecting to your phone|Your phone is offline/)).toHaveCount(0);
+    await expect(page.getByText(/Connecting to your cloud|Your cloud is offline/)).toHaveCount(0);
     expect(host.unexpected).toEqual([]);
   });
 

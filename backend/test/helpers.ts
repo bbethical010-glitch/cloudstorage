@@ -1,5 +1,7 @@
 import { env, SELF } from 'cloudflare:test';
 import { isoCBOR } from '@simplewebauthn/server/helpers';
+import app from '../src/api/index';
+import { nodeCanonical } from '../src/api/nodeAuth';
 import { bytesToBase64Url, randomToken, sha256Hex } from '../src/shared/crypto';
 
 export const ORIGIN = 'http://localhost:8787';
@@ -155,4 +157,38 @@ export async function seedSession(): Promise<string> {
     ).bind(await sha256Hex(token), 'seed', now, now + 3600_000),
   ]);
   return token;
+}
+
+export const apiEnv = () => ({ CONTROL_DB: env.CONTROL_DB, RELAY_HMAC_SECRET: env.RELAY_HMAC_SECRET, IP_HASH_SALT: env.IP_HASH_SALT });
+
+export async function makeNode() {
+  const keys = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
+  const spki = new Uint8Array((await crypto.subtle.exportKey('spki', keys.publicKey)) as ArrayBuffer);
+  const nodeId = (await sha256Hex(spki)).toUpperCase();
+  return { keys, publicKey: bytesToBase64Url(spki), nodeId };
+}
+
+/** Mirrors what the apps do with their key (SHA256withECDSA → DER). */
+export async function signedCheckin(node: Awaited<ReturnType<typeof makeNode>>, body: object, overrides: Partial<Record<string, string>> = {}, signedBody?: string, path = '/v1/node/checkin') {
+  const text = JSON.stringify(body);
+  const timestamp = overrides.timestamp ?? String(Date.now());
+  const nonce = overrides.nonce ?? randomToken(16);
+  const canonical = nodeCanonical(overrides.nodeId ?? node.nodeId, timestamp, nonce, await sha256Hex(signedBody ?? text));
+  const raw = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, node.keys.privateKey, new TextEncoder().encode(canonical)));
+  return app.request(
+    path,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Node-Id': overrides.nodeId ?? node.nodeId,
+        'X-Node-Public-Key': overrides.publicKey ?? node.publicKey,
+        'X-Node-Timestamp': timestamp,
+        'X-Node-Nonce': nonce,
+        'X-Node-Signature': bytesToBase64Url(rawToDer(raw)),
+      },
+      body: text,
+    },
+    apiEnv(),
+  );
 }

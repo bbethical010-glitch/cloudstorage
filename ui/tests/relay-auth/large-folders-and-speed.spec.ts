@@ -48,7 +48,7 @@ test('a 1,200-file folder shows 100 at a time, with every page offered before th
   await expect(page.getByRole('button', { name: 'New folder' })).toBeVisible();
   // A page that has not arrived says so, and fills in when it does.
   await bottomPager(page).getByRole('button', { name: 'Page 13' }).click();
-  await expect(status(page, /Getting this page from your phone/)).toBeVisible();
+  await expect(status(page, /Getting this page from your cloud/)).toBeVisible();
   release();
   await expect(photos(page)).toHaveText(['IMG_1198.jpg', 'IMG_1199.jpg']);
   await expect(status(page, /Loading|Getting/)).toHaveCount(0);

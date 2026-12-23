@@ -67,4 +67,4 @@ privacy page and Google Play's Data safety form have to say that people can send
 
 The Mac and Windows app reports the same way (`desktop/.../app/Reports.kt`, [DT4 notes](DESKTOP_DT4_APP.md)): every error has the link, also above an open question; a report is written down first and
 waits up to a week for internet, ten at most. Paths on a computer are taken out like the phone's. What nothing caught gives a new window with the link, or "Report and quit" when no window can be drawn.
-The service has no field for a computer's version yet; it arrives as the device's name (DT5). `ErrorsCanBeReportedTest` and `ScreensTest` in `:desktop` check the rule. Started from source, reports stay on the computer.
+A computer's report says `macos` or `windows` in `platform` ([DT5](DESKTOP_DT5_NETWORK.md)); the system's version is part of the device's name. `ErrorsCanBeReportedTest` and `ScreensTest` in `:desktop` check the rule. Started from source, reports stay on the computer.

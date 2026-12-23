@@ -2,22 +2,31 @@ export class AuthFailure extends Error {
   constructor(message: string, readonly retryable = false) { super(message); }
 }
 
+/** The same whether the cloud is off, asleep or paused: from here they look alike. */
+const UNREACHABLE = "Can't reach your cloud. It may be turned off, or its phone or computer may be asleep. Your password hasn't changed.";
+
 export async function authFetch(url: string, init: RequestInit): Promise<Response> {
   try { return await fetch(url, init); }
-  catch {
-    throw new AuthFailure('The host could not be reached. Keep the Android host online and retry; your credentials have not been reset.', true);
+  catch (failure) {
+    console.warn('Sign-in: no answer', failure instanceof Error ? failure.name : '');
+    throw new AuthFailure(UNREACHABLE, true);
   }
 }
 
 /** Gateway failures are not evidence of an incorrect password. Never echo server bodies. */
 export async function authFailure(response: Response): Promise<AuthFailure> {
-  if (response.status >= 500) return new AuthFailure(
-    `The host or relay is temporarily unavailable (HTTP ${response.status}). Keep the Android host online and retry; your credentials have not been reset.`, true);
-  if (response.status === 429) return new AuthFailure('Too many sign-in attempts. Wait a minute and retry.', true);
+  console.warn(`Sign-in: HTTP ${response.status}`);
+  if (response.status >= 500) {
+    return new AuthFailure(response.status === 500 ? "Your cloud had a problem. Your password hasn't changed. Try again in a moment." : UNREACHABLE, true);
+  }
+  if (response.status === 429) return new AuthFailure('Too many tries. Wait a minute, then try again.', true);
   let code = '';
   try { code = (await response.json()).error; } catch { /* No trusted error code. */ }
   if (['INVITE_ALREADY_USED', 'INVITE_EXPIRED', 'INVITE_NOT_FOUND', 'INVITE_INVALID_OR_USED'].includes(code)) {
-    return new AuthFailure('This invitation is used, expired, or revoked. Ask for a new invite, or choose “Sign in with host credentials” to use your existing account. Your password has not changed.');
+    return new AuthFailure("This invite was already used or has run out. Ask for a new one, or sign in with a name and password you already have. Your password hasn't changed.");
   }
-  return new AuthFailure(`Authentication failed (HTTP ${response.status}). Check your username and password.`);
+  // The operator blocked this cloud: Enablit online answers for it, so neither the password nor the cloud is to blame.
+  if (code === 'node_blocked') return new AuthFailure("This cloud can't go online right now. If it's yours, the Enablit app says why. Your password hasn't changed.", true);
+  if (response.status !== 401) return new AuthFailure("Your cloud didn't accept this. Try again in a moment. Your password hasn't changed.");
+  return new AuthFailure("Sign-in didn't work. Check your name and password, then try again.");
 }

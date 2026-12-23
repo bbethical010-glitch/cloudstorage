@@ -46,6 +46,12 @@ class ControlCheckinProtocolTest {
         assertEquals("""{"appVersionName":"1.19","appVersionCode":19,"androidSdk":35,"notificationsEnabled":true,"fcmToken":"tok:APA91b-x"}""", body)
     }
 
+    /** The backend's `computers.test.ts` sends exactly this. */
+    @Test fun aComputerSendsItsSystemAndNoAndroidVersions() {
+        val body = ControlCheckinProtocol.body(CheckinPayload("1.0.0", notificationsEnabled = false, platform = "macos", osName = "macOS", osVersion = "15.2")).toString(Charsets.UTF_8)
+        assertEquals("""{"appVersionName":"1.0.0","notificationsEnabled":false,"platform":"macos","osName":"macOS","osVersion":"15.2"}""", body)
+    }
+
     @Test fun canonicalTextMatchesTheBackend() {
         val canonical = ControlCheckinProtocol.canonical(Vector.NODE_ID, Vector.TIMESTAMP, Vector.NONCE, Vector.BODY_SHA256)
         assertEquals(

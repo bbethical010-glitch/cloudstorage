@@ -12,8 +12,8 @@ interface LoadingSkeletonV2Props {
 /** While the first folder listing loads: the square loader, then a calm line about what it is waiting for. */
 export const LoadingSkeletonV2: React.FC<LoadingSkeletonV2Props> = ({
   title = 'Opening your files…',
-  description = 'Waiting for your phone to send the list.',
-  ariaLabel = 'Loading phone storage',
+  description = 'Waiting for your cloud to send the list.',
+  ariaLabel = 'Loading your files',
 }) => (
   <div
     role="status"

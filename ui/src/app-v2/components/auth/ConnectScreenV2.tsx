@@ -9,7 +9,6 @@ export interface ConnectScreenV2Props {
   /** Kept for callers; this screen only picks the phone. Signing in happens on the next screen. */
   onConnect?: (code: string, password?: string) => Promise<void> | void;
   defaultConnectCode?: string;
-  phoneName?: string;
   storageInfo?: string;
 }
 
@@ -27,7 +26,7 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = () => {
     e.preventDefault();
     const nodeId = parseConsoleTarget(target);
     if (!nodeId) {
-      setError('That doesn’t look like a link from the Enablit app. Copy it from “Your link” on the phone’s Home screen.');
+      setError('That doesn’t look like a link from the Enablit app. Copy it from “Your link” on the app’s Home screen.');
       return;
     }
     setError(null);
@@ -41,13 +40,13 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = () => {
         <WeatherElement state="on" size={104} decorative />
         <h2 className="text-[28px] leading-[34px] font-bold text-gs-text">Open your cloud</h2>
         <p className="text-sm text-gs-text-2 leading-relaxed">
-          Paste the link from the Enablit app on your phone. Then sign in with your name and password.
+          Paste the link from your Enablit app. Then sign in with your name and password.
         </p>
       </div>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <TextField
-          label="Your link or phone code"
-          aria-label="Your link or phone code"
+          label="Your link or code"
+          aria-label="Your link or code"
           icon="link"
           value={target}
           onChange={(e) => { setTarget(e.target.value); if (error) setError(null); }}
@@ -64,9 +63,9 @@ export const ConnectScreenV2: React.FC<ConnectScreenV2Props> = () => {
         <Button type="submit" variant="primary" className="w-full" icon="arrow-right">Continue</Button>
       </form>
       <div className="flex gap-3 rounded-gs-input bg-gs-surface-2 p-3 text-left">
-        <AppIcon name="smartphone" size={20} className="mt-0.5 shrink-0 text-gs-text-2" />
+        <AppIcon name="cloud" size={20} className="mt-0.5 shrink-0 text-gs-text-2" />
         <p className="text-xs text-gs-text-2 leading-relaxed">
-          Can’t find it? Open Enablit on your phone. Your link is on the Home screen, under the weather. Your cloud needs to be on.
+          Can’t find it? Open the Enablit app on the phone or computer that has your drive. Your link is on the Home screen. Your cloud needs to be on.
         </p>
       </div>
     </EntryFrame>

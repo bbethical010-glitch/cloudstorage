@@ -1506,3 +1506,13 @@ Needs an installed build, a real drive and, for half of it, a Windows PC. The sa
 - VoiceOver and Narrator through setup, Home, Files and a question; everything with the keyboard only; "reduce motion".
 - Quit, Cmd+Q, log out and shut down while a file is moving. Dropping files and folders on the window.
 - The first packaged app reaches the live relay over TLS on its reduced runtime.
+
+### 2026-12-24 — Desktop DT5, computers in the control service (branch `feature/desktop-dt5`): DEFERRED_TESTS
+
+Needs the live backend with migration `0008`, an installed build and, for half of it, a Windows PC. The same steps passed on a Mac against local services.
+
+- A Mac and a Windows PC turn their cloud on: each shows once under Devices, Computers, with the right system and version. The phones are still under Phones.
+- Pause remote access: the computer says "Taking a short break" within 6 hours, or after off and on 10 minutes later; its link stops; files open on the computer. End it: online again within half an hour by itself.
+- Block the computer, and undo it. Send a note, and take it away.
+- "What Enablit shares": delete, and the row is gone; share again, and it is back.
+- A phone with the released app still checks in after the migration and the new API.

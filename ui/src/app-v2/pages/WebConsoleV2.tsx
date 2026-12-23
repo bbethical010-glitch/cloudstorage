@@ -66,7 +66,8 @@ import { classifyRequestFailure, plainTransportError, type RequestState } from '
 import { isTestLogsEnabled, recordTestLog, testLogReport } from '../lib/testDiagnostics';
 
 type V2ConnectionStatus = 'direct' | 'relay' | 'connecting' | 'offline' | 'failed' | 'unknown';
-type StorageInfo = { usedBytes: number; freeBytes: number; totalBytes: number };
+/** `mountPoint` is what the owner calls the drive or folder. */
+type StorageInfo = { usedBytes: number; freeBytes: number; totalBytes: number; mountPoint?: string };
 
 /** Files of one batch being read and sent at the same time: one more than the upload manager sends, so none waits on hashing. */
 const FILES_PREPARED_AT_ONCE = 4;
@@ -693,7 +694,7 @@ export const WebConsoleV2: React.FC = () => {
     await loadFiles(parentOf(item.path));
     const match = filesSnapshot.current.find(file => { try { return canonicalPath(file.path) === item.path; } catch { return false; } });
     if (match) setActiveInspectorFile(match);
-    else setOperationError('That file isn’t in its folder any more. It may have been moved or deleted on the phone.');
+    else setOperationError('That file isn’t in its folder any more. It may have been moved or deleted.');
   }, [loadFiles]);
 
   const copyTestLogs = useCallback(async () => {
@@ -752,7 +753,7 @@ export const WebConsoleV2: React.FC = () => {
 
   // Connect Handler
   const handleConnect = async (code: string, password?: string) => {
-    if (!nodeId || !password) throw new Error('Open the full link from the Enablit app on your phone, then sign in.');
+    if (!nodeId || !password) throw new Error('Open the full link from your Enablit app, then sign in.');
     await auth.login(usernameInput, password);
   };
 
@@ -847,7 +848,7 @@ export const WebConsoleV2: React.FC = () => {
     const isFolderUpload = list.some(file => folderPathOf(file) !== '');
     if (canonicalPath(currentPath).split('/').includes('SecureVault')) {
       if (isFolderUpload) { setOperationError('Folders can’t be sent into SecureVault. Nothing was uploaded.'); return; }
-      if (!navigator.onLine) { setOperationError('Encrypted vault uploads need a live connection to the phone. Nothing was queued.'); return; }
+      if (!navigator.onLine) { setOperationError('Encrypted vault uploads need a live connection to your cloud. Nothing was queued.'); return; }
       const key = await getVaultKey();
       if (!key) { setOperationError('Unlock the encrypted vault in Settings before uploading. Nothing was uploaded.'); return; }
       try { prepared = await prepareVaultUpload(list, key); }
@@ -943,10 +944,10 @@ export const WebConsoleV2: React.FC = () => {
       if (arrived > 0) refreshWhileSending(targetPath, true);
       const where = `Saved in ${folderLabel(targetPath)}.`;
       if (arrived === prepared.length) {
-        notify({ kind: 'success', title: prepared.length === 1 ? 'Sent to your phone' : `${countOf(arrived, 'file', 'files')} sent to your phone`,
+        notify({ kind: 'success', title: prepared.length === 1 ? 'Sent to your drive' : `${countOf(arrived, 'file', 'files')} sent to your drive`,
           message: prepared.length === 1 ? `“${prepared[0].displayName}”. ${where}` : where });
       } else if (arrived > 0) {
-        notify({ kind: 'info', title: `${arrived.toLocaleString()} of ${countOf(prepared.length, 'file', 'files')} sent to your phone`,
+        notify({ kind: 'info', title: `${arrived.toLocaleString()} of ${countOf(prepared.length, 'file', 'files')} sent to your drive`,
           message: `${where} The rest didn’t finish.`, actionLabel: 'See which', onAction: () => setCurrentTab('transfers-activity') });
       }
     } finally { transferStore.endBatch(batchId); }
@@ -1013,7 +1014,7 @@ export const WebConsoleV2: React.FC = () => {
       matches: work => work.action === 'delete' && work.path === itemPath,
       isDone: async () => !(await listConsoleFiles(`/${itemPath.split('/').slice(0, -1).join('/')}`, request))
         .some(file => canonicalPath(file.path) === itemPath),
-      failed: `Your phone couldn’t move ${item.name} to the Bin. It is still where it was.`,
+      failed: `Your cloud couldn’t move ${item.name} to the Bin. It is still where it was.`,
       abandoned: () => activeSession.current !== session,
     });
   };
@@ -1274,6 +1275,7 @@ export const WebConsoleV2: React.FC = () => {
     );
   }
 
+  const driveName = typeof storage.mountPoint === 'string' && storage.mountPoint.trim() ? storage.mountPoint.trim().slice(0, 80) : undefined;
   const freeSpaceText = storage.totalBytes > 0 ? `${(storage.freeBytes / 1e9).toFixed(1)} GB free` : undefined;
 
   if (auth.checking) return <CheckingSignInV2 />;
@@ -1337,7 +1339,6 @@ export const WebConsoleV2: React.FC = () => {
           }
         }}
         onUploadClick={() => { setMenuOpen(false); fileInputRef.current?.click(); }}
-        phoneName={undefined}
         connectionStatus={steadyConnection}
         weather={consoleWeather}
         storage={storage}
@@ -1358,9 +1359,7 @@ export const WebConsoleV2: React.FC = () => {
           onSearchChange={setSearchQuery}
           viewMode={viewMode}
           onToggleViewMode={setViewMode}
-          phoneName={undefined}
           freeSpace={freeSpaceText}
-          isOnline={steadyConnection === 'direct' || steadyConnection === 'relay' ? true : steadyConnection === 'offline' || steadyConnection === 'failed' ? false : undefined}
           testLogsEnabled={testLogsEnabled}
           testLogsState={testLogsState}
           onCopyTestLogs={() => { void copyTestLogs(); }}
@@ -1429,15 +1428,17 @@ export const WebConsoleV2: React.FC = () => {
                 canUpload={canUpload}
                 onCancelTransfer={(id) => {
                   transferReasons.current.set(id, 'cancelled');
-                  transferStore.update(id, { status: 'cancelling', error: 'Stopping… waiting for your phone to confirm.' });
+                  transferStore.update(id, { status: 'cancelling', error: 'Stopping… waiting for your cloud to confirm.' });
                   transferControllers.current.get(id)?.abort(new DOMException('Transfer cancelled by the user.', 'AbortError'));
-                  setOperationError('Stopping that transfer. Your phone will tidy up the part that already arrived.');
+                  setOperationError('Stopping that transfer. Your cloud will tidy up the part that already arrived.');
                 }}
                 onClearHistory={() => transferStore.clearHistory()}
                 freeSpace={freeSpaceText}
+                driveName={driveName}
               />
              ) : currentTab === 'device-settings' ? (
                <SettingsViewV2
+                driveName={driveName}
                  requestState={storageRequest}
                  onRetry={loadStorage}
                  shares={shares}
@@ -1563,10 +1564,10 @@ export const WebConsoleV2: React.FC = () => {
                         </div>
                         <div>
                           <span className="block font-headline text-[17px] font-semibold text-gs-text">
-                            Drop files or folders here to send them to your phone
+                            Drop files or folders here to send them to your drive
                           </span>
                           <span className="block text-sm text-gs-text">
-                            A file counts as sent only once your phone confirms it’s saved.
+                            A file counts as sent only once it’s safely saved there.
                           </span>
                         </div>
                       </div>
@@ -1717,7 +1718,7 @@ export const WebConsoleV2: React.FC = () => {
                     {shownPage.waiting && (
                       <p role="status" className="flex items-center justify-center gap-2 py-6 text-[15px] text-gs-text-2">
                         <AppIcon name="loader-circle" size={16} className="animate-spin" />
-                        Getting this page from your phone…
+                        Getting this page from your cloud…
                       </p>
                     )}
                     {shownPage.pages > 1 && <PagerV2 shown={shownPage} onPage={goToPage} />}

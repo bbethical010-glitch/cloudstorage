@@ -237,6 +237,19 @@ function credentialsReport(
 export const dataRoutes = new Hono<AdminApp>();
 dataRoutes.use('*', requireSession);
 
+/** Everything that checks in, and how much of it is computers. */
+async function fleetCounts(db: D1Database, now: number) {
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS total, SUM(last_seen_at >= ?1) AS active24h, SUM(last_seen_at >= ?2) AS active7d, SUM(relay_online = 1) AS onlineNow,
+              SUM(platform != 'android') AS computers FROM nodes`,
+    )
+    .bind(now - DAY, now - 7 * DAY)
+    .first<Record<'total' | 'active24h' | 'active7d' | 'onlineNow' | 'computers', number | null>>();
+  // A sum over no rows is NULL.
+  return { total: row?.total ?? 0, active24h: row?.active24h ?? 0, active7d: row?.active7d ?? 0, onlineNow: row?.onlineNow ?? 0, computers: row?.computers ?? 0 };
+}
+
 dataRoutes.get('/overview', async (c) => {
   const db = c.env.CONTROL_DB;
   const now = Date.now();
@@ -251,11 +264,8 @@ dataRoutes.get('/overview', async (c) => {
   const samples24h = samples7d.filter((s) => s.at >= now - DAY);
   const minVersion = config.min_app_version_code.value as number;
 
-  const [nodesTotal, active24h, active7d, onlineNow, belowMin, sessions, failedLogins, openReports, activeBlocks, setupConsumed, openProblems] = await Promise.all([
-    count(db, 'SELECT COUNT(*) AS n FROM nodes'),
-    count(db, 'SELECT COUNT(*) AS n FROM nodes WHERE last_seen_at >= ?1', now - DAY),
-    count(db, 'SELECT COUNT(*) AS n FROM nodes WHERE last_seen_at >= ?1', now - 7 * DAY),
-    count(db, 'SELECT COUNT(*) AS n FROM nodes WHERE relay_online = 1'),
+  const [fleet, belowMin, sessions, failedLogins, openReports, activeBlocks, setupConsumed, openProblems] = await Promise.all([
+    fleetCounts(db, now),
     minVersion > 0 ? count(db, 'SELECT COUNT(*) AS n FROM nodes WHERE app_version_code < ?1 AND last_seen_at >= ?2', minVersion, now - 7 * DAY) : Promise.resolve(0),
     count(db, 'SELECT COUNT(*) AS n FROM admin_sessions WHERE revoked_at IS NULL AND expires_at > ?1 AND last_seen_at > ?2', now, now - 30 * 60_000),
     count(db, "SELECT COUNT(*) AS n FROM admin_audit WHERE outcome != 'ok' AND action LIKE 'auth.%' AND at >= ?1", now - DAY),
@@ -296,7 +306,7 @@ dataRoutes.get('/overview', async (c) => {
   if (failedLogins >= 5) attention.push({ severity: 'warning', title: `${failedLogins} failed sign-in attempts in 24 h`, detail: 'Review the audit log.', href: '/audit' });
   if (openReports > 0) attention.push({ severity: 'warning', title: `${openReports} open abuse report${openReports === 1 ? '' : 's'}`, detail: 'Hosting rules expect timely action.', href: '/abuse' });
   if (openProblems > 0)
-    attention.push({ severity: 'warning', title: `${openProblems} problem${openProblems === 1 ? '' : 's'} reported from the app`, detail: 'Each has the recent log from the phone.', href: '/problems' });
+    attention.push({ severity: 'warning', title: `${openProblems} problem${openProblems === 1 ? '' : 's'} reported from the app`, detail: 'Each has the recent log.', href: '/problems' });
   const newestError = await db
     .prepare('SELECT source, route, message, count, last_at FROM service_errors WHERE last_at >= ?1 ORDER BY last_at DESC LIMIT 1')
     .bind(now - DAY)
@@ -329,7 +339,7 @@ dataRoutes.get('/overview', async (c) => {
       day: relayStats(samples24h),
       week: relayStats(samples7d),
     },
-    fleet: { total: nodesTotal, active24h, active7d, onlineNow, belowMinVersion: belowMin, minVersion, wired: nodesTotal > 0 },
+    fleet: { ...fleet, belowMinVersion: belowMin, minVersion, wired: fleet.total > 0 },
     push: { configured: fcmConfigured, tokens: pushTokens, sent24h: pushSent24h, failed24h: pushFailed24h },
     security: { activeSessions: sessions, failedLogins24h: failedLogins, openAbuseReports: openReports, openProblems, activeBlocks, accessEnforced },
     config: { remoteAccessEnabled: config.remote_access_enabled.value, maintenanceBanner: config.maintenance_banner.value },
@@ -396,29 +406,39 @@ dataRoutes.get('/fleet', async (c) => {
   const db = c.env.CONTROL_DB;
   const now = Date.now();
   const q = (c.req.query('q') ?? '').trim().slice(0, 64);
-  const [nodes, versions, sdks, makers, daily] = await Promise.all([
+  const computers = c.req.query('kind') === 'computers';
+  // Never from the request: one of two fixed conditions.
+  const kind = computers ? "platform != 'android'" : "platform = 'android'";
+  const month = now - 30 * DAY;
+  const top = (label: string) =>
+    db.prepare(`SELECT COALESCE(${label}, 'unknown') AS label, COUNT(*) AS n FROM nodes WHERE ${kind} AND last_seen_at >= ?1 GROUP BY 1 ORDER BY n DESC LIMIT 8`).bind(month).all<{ label: string; n: number }>();
+  const [nodes, versions, systems, makers, daily, counts] = await Promise.all([
     db
       .prepare(
-        `SELECT n.node_id, n.first_seen_at, n.last_seen_at, n.app_version_name, n.app_version_code, n.android_sdk, n.manufacturer, n.model,
+        `SELECT n.node_id, n.first_seen_at, n.last_seen_at, n.app_version_name, n.app_version_code, n.android_sdk, n.manufacturer, n.model, n.platform, n.os_name, n.os_version,
                 n.notifications_enabled, n.relay_online, n.relay_state_at, (t.node_id IS NOT NULL) AS push_enabled
          FROM nodes n LEFT JOIN push_tokens t ON t.node_id = n.node_id
-         WHERE (?1 = '' OR instr(n.node_id, upper(?1)) OR instr(lower(n.model), lower(?1)) OR instr(lower(n.manufacturer), lower(?1)))
+         WHERE n.${kind} AND (?1 = '' OR instr(n.node_id, upper(?1)) OR instr(lower(n.model), lower(?1)) OR instr(lower(n.manufacturer), lower(?1)) OR instr(lower(n.os_name), lower(?1)))
          ORDER BY n.last_seen_at DESC LIMIT 200`,
       )
       // Not LIKE: D1 refuses patterns over 50 characters, and a whole node ID has 64.
       .bind(q)
       .all(),
-    db.prepare("SELECT COALESCE(app_version_name, 'unknown') AS label, COUNT(*) AS n FROM nodes WHERE last_seen_at >= ?1 GROUP BY label ORDER BY n DESC LIMIT 8").bind(now - 30 * DAY).all<{ label: string; n: number }>(),
-    db.prepare("SELECT COALESCE(CAST(android_sdk AS TEXT), 'unknown') AS label, COUNT(*) AS n FROM nodes WHERE last_seen_at >= ?1 GROUP BY label ORDER BY n DESC LIMIT 8").bind(now - 30 * DAY).all<{ label: string; n: number }>(),
-    db.prepare("SELECT COALESCE(manufacturer, 'unknown') AS label, COUNT(*) AS n FROM nodes WHERE last_seen_at >= ?1 GROUP BY label ORDER BY n DESC LIMIT 8").bind(now - 30 * DAY).all<{ label: string; n: number }>(),
+    top('app_version_name'),
+    // Android's API level, or "Windows 11" and "macOS 15.2".
+    top(computers ? "RTRIM(os_name || CASE platform WHEN 'macos' THEN ' ' || COALESCE(os_version, '') ELSE '' END)" : 'CAST(android_sdk AS TEXT)'),
+    computers ? null : top('manufacturer'),
     db
-      .prepare("SELECT (at / 86400000) * 86400000 AS day, COUNT(DISTINCT node_id) AS n FROM node_events WHERE at >= ?1 GROUP BY day ORDER BY day")
-      .bind(now - 30 * DAY)
+      .prepare(`SELECT (e.at / 86400000) * 86400000 AS day, COUNT(DISTINCT e.node_id) AS n FROM node_events e JOIN nodes n ON n.node_id = e.node_id WHERE e.at >= ?1 AND n.${kind} GROUP BY day ORDER BY day`)
+      .bind(month)
       .all<{ day: number; n: number }>(),
+    db.prepare("SELECT SUM(platform = 'android') AS phones, SUM(platform != 'android') AS computers FROM nodes").first<{ phones: number | null; computers: number | null }>(),
   ]);
   return c.json({
+    kind: computers ? 'computers' : 'phones',
     nodes: nodes.results,
-    distributions: { appVersion: versions.results, androidSdk: sdks.results, manufacturer: makers.results },
+    counts: { phones: counts?.phones ?? 0, computers: counts?.computers ?? 0 },
+    distributions: { appVersion: versions.results, system: systems.results, manufacturer: makers?.results ?? [] },
     dailyActive: daily.results,
     alertNode: await configValue<string>(db, 'operator_alert_node'),
   });

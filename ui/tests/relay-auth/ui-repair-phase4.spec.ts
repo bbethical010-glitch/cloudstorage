@@ -10,7 +10,7 @@ test.describe('Phase 4 — truthful V2 request states', () => {
     await seedConsoleSession(page);
     await page.goto(UI_REPAIR_CONSOLE);
 
-    await expect(page.getByRole('status', { name: 'Loading phone storage' })).toBeVisible();
+    await expect(page.getByRole('status', { name: 'Loading your files' })).toBeVisible();
     await expect(page.locator('body')).not.toContainText(/Pixel 7 Pro|MB\/s|P2P-8472|Discovered Files/i);
     await expect(page.getByText(UI_REPAIR_FILE, { exact: true })).toHaveCount(0);
 
@@ -26,7 +26,7 @@ test.describe('Phase 4 — truthful V2 request states', () => {
 
     await expect(page.getByRole('heading', { name: 'No files here yet', exact: true })).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
-    await expect(page.getByText(/Loading phone storage/i)).toHaveCount(0);
+    await expect(page.getByText(/Loading your files/i)).toHaveCount(0);
   });
 
   test('timeout renders an actionable operation-specific recovery state', async ({ page }) => {

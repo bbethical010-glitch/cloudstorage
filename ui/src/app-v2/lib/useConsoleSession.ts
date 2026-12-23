@@ -57,7 +57,7 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
     });
     if (!response.ok) throw await authFailure(response);
     const data = await response.json();
-    if (!validPrincipal(data)) throw new Error("Your phone sent back a sign-in we couldn't read. Please sign in again.");
+    if (!validPrincipal(data)) throw new Error("Your cloud sent back a sign-in we couldn't read. Please sign in again.");
     if (generation.current !== mine || route.current !== context) return;
     const verified = { nodeId, context, token, role: data.role, permissions: data.permissions };
     sessionStorage.setItem('node_session_token', token);
@@ -135,7 +135,7 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
   }, [checkAuthStatus, clear]);
 
   const login = useCallback(async (username: string, password: string) => {
-    if (!nodeId) throw new Error('Open the full link from the Enablit app on your phone.');
+    if (!nodeId) throw new Error('Open the full link from your Enablit app.');
     if (!username.trim() || !password) throw new Error('Enter your username and password.');
     if (inviteCode && !/^[A-Za-z0-9_-]{32}$/.test(inviteCode)) throw new Error("This invite link isn't complete. Open the whole link you were sent.");
     if (loginPending.current) return;
@@ -153,11 +153,11 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
       });
       if (response.status === 423) {
         if (route.current === context) setOwnerSetupRequired(true);
-        throw new Error('Finish setting up on your phone first.');
+        throw new Error('Finish setting up in the Enablit app first.');
       }
       if (!response.ok) throw await authFailure(response);
       const data = await response.json();
-      if (typeof data.token !== 'string' || !data.token || data.token.length > 4096) throw new Error("Your phone didn't confirm the sign-in. Try again.");
+      if (typeof data.token !== 'string' || !data.token || data.token.length > 4096) throw new Error("Your cloud didn't confirm the sign-in. Try again.");
       if (generation.current === mine && route.current === context) {
         sessionStorage.setItem('node_session_token', data.token);
         sessionStorage.setItem('node_session_context', context);
@@ -208,7 +208,7 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
         headers: { Authorization: `Bearer ${captured.token}`, 'X-Node-Id': captured.nodeId }, signal: AbortSignal.timeout(15_000) });
       if (!response.ok) throw new Error('Unconfirmed remote logout');
     } catch {
-      if (route.current === captured.context && !current.current) setError("You're signed out here, but your phone didn't confirm it. To end every sign-in, reset the password on the phone.");
+      if (route.current === captured.context && !current.current) setError("You're signed out here, but your cloud didn't confirm it. To end every sign-in, change your password in the Enablit app.");
     }
   }, [session, clear]);
 

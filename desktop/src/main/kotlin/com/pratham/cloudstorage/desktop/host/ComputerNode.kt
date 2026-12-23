@@ -103,7 +103,7 @@ class ComputerNode(
     @Volatile private var opened: Drive? = null
     @Volatile private var run: Run? = null
 
-    private class Run(val scope: CoroutineScope, val engine: ApplicationEngine, val host: NodeHost) {
+    private class Run(val scope: CoroutineScope, val engine: ApplicationEngine, val host: NodeHost, val id: String, val port: Int) {
         @Volatile var tunnel: RelayTunnelClient? = null
         /** Used and all of the drive's space, as last seen. */
         @Volatile var space = 0L to 0L
@@ -206,6 +206,25 @@ class ComputerNode(
         try { change() } finally { cloud.host.folderListings.changeFinished(); changes.update { it + 1 } }
     }
 
+    @Volatile private var internet = true
+    /**
+     * The operator's pause ([CheckIns]). Only the way to the internet closes and opens: the cloud itself, transfers on
+     * this computer and the owner's choice to have it on stay as they are.
+     */
+    suspend fun allowInternet(allowed: Boolean) = turns.withLock {
+        if (internet == allowed) return@withLock
+        internet = allowed
+        val now = run ?: return@withLock
+        withContext(Dispatchers.IO) {
+            if (allowed) goOnline(now) else {
+                now.tunnel?.also { now.tunnel = null }?.stop()
+                pings.value = null
+                states.update { if (it.power == NodeState.Power.ON) it.copy(tunnel = TunnelStatus.Offline) else it }
+            }
+        }
+        DebugEventLogger.log("COMPUTER_NODE_INTERNET allowed=$allowed")
+    }
+
     /** On, or [NodeState.failure] says why not. */
     suspend fun start() = turns.withLock { startNow() }
     suspend fun stop() = turns.withLock { stopNow() }
@@ -239,12 +258,13 @@ class ComputerNode(
             try {
                 val host = host(hosting, scope, id)
                 val engine = listen(host)
-                val fresh = Run(scope, engine, host)
-                run = fresh
                 val port = engine.resolvedConnectors().first().port
+                val fresh = Run(scope, engine, host, id, port)
+                run = fresh
                 states.value = NodeState(NodeState.Power.ON, localPort = port)
                 DebugEventLogger.log("COMPUTER_NODE_ON")
-                goOnline(fresh, id, port)
+                if (internet) goOnline(fresh)
+                scope.launch { while (isActive) { delay(HEARTBEAT_MS); tellRelay(fresh) } }
             } catch (failure: Throwable) { scope.cancel(); throw failure }
         } catch (failure: Throwable) {
             withContext(NonCancellable) { stopNow() }
@@ -288,22 +308,20 @@ class ComputerNode(
         return engine
     }
 
-    private fun goOnline(run: Run, id: String, port: Int) {
-        val client = RelayTunnelClient(
-            RelayTunnelHost(data.accounts, data.signer::signChallenge, data.cache.toFile(), elapsedMs = { System.nanoTime() / 1_000_000 }, openPeers = { null }, onPing = { pings.value = it }, localPort = port),
-            relayBaseUrl, id,
+    private fun goOnline(run: Run) {
+        var client: RelayTunnelClient? = null
+        client = RelayTunnelClient(
+            RelayTunnelHost(data.accounts, data.signer::signChallenge, data.cache.toFile(), elapsedMs = { System.nanoTime() / 1_000_000 }, openPeers = { null }, onPing = { pings.value = it }, localPort = run.port),
+            relayBaseUrl, run.id,
             onStatusChange = { status ->
                 // A tunnel that is being closed still reports; by then this is not its cloud any more.
-                if (this.run === run) {
+                if (this.run === run && run.tunnel === client) {
                     states.update { if (it.power == NodeState.Power.ON) it.copy(tunnel = status) else it }
                     if (status != TunnelStatus.Connected) pings.value = null
                 }
             })
         run.tunnel = client
         client.start()
-        run.scope.launch {
-            while (isActive) { delay(HEARTBEAT_MS); tellRelay(run) }
-        }
     }
 
     /** Space on the drive and whether the cloud is listed, as the phone reports them. */

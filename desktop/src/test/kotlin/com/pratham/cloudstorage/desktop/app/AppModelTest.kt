@@ -3,6 +3,7 @@ package com.pratham.cloudstorage.desktop.app
 import com.google.gson.JsonParser
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.desktop.ControlService
 import com.pratham.cloudstorage.desktop.LocalRelay
 import com.pratham.cloudstorage.desktop.drives.EjectResult
 import com.pratham.cloudstorage.desktop.secrets.KeyUnavailable
@@ -37,6 +38,8 @@ class AppModelTest {
     private val stick get() = File(temporary.root, "practice/drives/Stick")
     private val away get() = File(temporary.root, "in a pocket")
     @Volatile private var network = true
+    /** How much later it is for the check-ins. */
+    @Volatile private var later = 0L
     private var copied: String? = null; private var hidden = 0; private var ended = 0
     private val window = object : WindowSide {
         override val canHide = true
@@ -50,16 +53,16 @@ class AppModelTest {
     @After fun tidy() { closing.asReversed().forEach { it() }; ui.shutdown() }
 
     private fun relay() = LocalRelay(temporary.root).also { closing += it::close }.url
-    private fun model(relay: String, secret: SecretSlot? = null, ejector: EjectResult = EjectResult.SAFE_TO_UNPLUG, giveUp: Long = 60_000): AppModel {
+    private fun model(relay: String, secret: SecretSlot? = null, ejector: EjectResult = EjectResult.SAFE_TO_UNPLUG, giveUp: Long = 60_000, control: String? = null): AppModel {
         stick.mkdirs().let { File(stick, "Photos").mkdirs(); File(stick, "Photos/beach.jpg").writeText("sun"); File(stick, "note.txt").writeText("hello") }
         val usual = AppMode.practice(File(temporary.root, "practice"), relay)
-        val mode = AppMode(true, usual.folder, secret?.let { { _: Path -> it } } ?: usual.key, relay, usual.drives, { ejector }, null)
-        return AppModel(mode, window, ui.asCoroutineDispatcher(), { network }, readMs = 0, awakeMs = 50, giveUpMs = giveUp).also { closing += it::shutDown; it.on { open() } }
+        val mode = AppMode(true, usual.folder, secret?.let { { _: Path -> it } } ?: usual.key, relay, usual.drives, { ejector }, null, control)
+        return AppModel(mode, window, ui.asCoroutineDispatcher(), { network }, readMs = 0, awakeMs = 50, giveUpMs = giveUp, checkMs = 100, clock = { System.currentTimeMillis() + later }).also { closing += it::shutDown; it.on { open() } }
     }
     private fun <T> AppModel.on(work: AppModel.() -> T): T = ui.submit<T> { work() }.get()
     private fun AppModel.waitFor(what: String, seconds: Long = 40, done: View.() -> Boolean) {
         val until = System.nanoTime() + seconds * 1_000_000_000
-        while (!on { view.done() }) { check(System.nanoTime() < until) { "Waited $seconds s for $what; phase ${view.phase}, stage ${view.stage}, face ${view.face}, ask ${view.ask}, toast ${view.toast}" }; Thread.sleep(25) }
+        while (!on { view.done() }) { check(System.nanoTime() < until) { "Waited $seconds s for $what; phase ${view.phase}, stage ${view.stage}, face ${view.face}, ask ${view.ask}, toast ${view.toast}. The log ends:\n${DebugEventLogger.events.value.takeLast(12).joinToString("\n")}" }; Thread.sleep(25) }
     }
     private fun AppModel.setUp() {
         waitFor("the welcome") { phase == Phase.SETUP }; on { step(SetupStep.DRIVE) }
@@ -149,6 +152,59 @@ class AppModelTest {
         val app = model("http://127.0.0.1:1", giveUp = 1_500); app.setUp(); app.on { turnOn() }
         app.waitFor("the storm") { stage == Stage.DidNotWork }
         app.on { turnOn(); turnOff() }; assertEquals(Stage.Ready, app.view.stage); Thread.sleep(2_500); assertEquals(Stage.Ready, app.view.stage)
+    }
+
+    @Test fun `a break for everyone, a note and a block are said, and end by themselves`() {
+        val service = ControlService().also { closing += it::close }; val relay = relay()
+        val app = model(relay, control = service.url); app.setUp(); Thread.sleep(400); assertEquals(0, service.sent.size) // Not before the cloud is on.
+        app.goOn(); app.waitFor("the check-in") { service.sent.size == 1 }; val link = app.view.link!!
+        assertEquals(link.substringAfter("/node/"), service.sent.single().nodeId); assertEquals(200, signIn(link, "maya", PASSWORD))
+
+        service.remoteAccess = false; service.note = "Back at five."; later += 7 * 3_600_000; app.waitFor("the break") { face == Face.PAUSED && note == "Back at five." }
+        assertNotEquals(200, signIn(link, "maya", PASSWORD)) // The way in is really closed.
+        assertEquals(listOf("Photos"), app.view.homeFolders.orNull?.map { it.name }) // The files still open here.
+        app.on { turnOff(); assertEquals(Stage.Resting, view.stage) }; app.on { turnOn() }; app.waitFor("Home during the break") { phase == Phase.ON && face == Face.PAUSED }
+
+        service.remoteAccess = true; service.note = ""; later += 31 * 60_000; app.waitFor("the end of it") { face == Face.ON && note == null }; assertEquals(200, signIn(link, "maya", PASSWORD))
+
+        service.blocked = true; later += 7 * 3_600_000; app.waitFor("the block") { face == Face.BLOCKED }
+        service.blocked = false; later += 31 * 60_000; app.waitFor("the end of the block") { face == Face.ON }
+
+        // A break that the service stops confirming doesn't last for ever.
+        service.remoteAccess = false; later += 7 * 3_600_000; app.waitFor("another break") { face == Face.PAUSED }
+        service.close(); later += 25 * 3_600_000; app.waitFor("it to lapse") { face == Face.ON }
+    }
+
+    @Test fun `the record can be deleted, and goes with a new link and with everything else`() {
+        val service = ControlService().also { closing += it::close }
+        val app = model(relay(), control = service.url); app.setUp(); app.goOn(); app.waitFor("the check-in") { service.sent.size == 1 }; val first = service.sent.single().nodeId
+        app.on { ask(Ask.Shares); deleteRecord() }; app.waitFor("it to be deleted") { forgotten && ask == null }; assertEquals("/v1/node/forget" to first, service.sent.last().let { it.path to it.nodeId })
+        later += 24 * 3_600_000; Thread.sleep(500); assertEquals(2, service.sent.size)
+        app.on { shareAgain() }; app.waitFor("sharing") { !forgotten && service.sent.size == 3 }
+
+        app.on { newLink() }; app.waitFor("the new link") { !working && service.sent.size == 5 }
+        val (goodbye, hello) = service.sent.takeLast(2).sortedBy { it.path != "/v1/node/forget" }
+        assertEquals("/v1/node/forget" to first, goodbye.path to goodbye.nodeId); assertEquals("/v1/node/checkin", hello.path); assertNotEquals(first, hello.nodeId); assertTrue(app.view.link!!.endsWith(hello.nodeId))
+
+        service.up = false; app.on { ask(Ask.Shares); deleteRecord() }; app.waitFor("why not") { toast?.problem != null }; assertFalse(app.view.forgotten); service.up = true // Never said to be deleted when it wasn't.
+        app.on { removeData() }; app.waitFor("the start") { phase == Phase.SETUP }; app.waitFor("the last goodbye") { service.sent.last().let { it.path == "/v1/node/forget" && it.nodeId == hello.nodeId } }
+        val said = service.sent.size; later += 24 * 3_600_000; Thread.sleep(500); assertEquals(said, service.sent.size) // And nothing brings it back.
+    }
+
+    @Test fun `a block or a note doesn't outlive the record it came with`() {
+        val service = ControlService().also { closing += it::close }; service.blocked = true; service.note = "Hello."
+        val app = model(relay(), control = service.url); app.setUp(); app.goOn(); app.waitFor("the block") { face == Face.BLOCKED && note == "Hello." }
+        app.on { deleteRecord() }; app.waitFor("the note to go") { forgotten && note == null }; assertEquals(Face.BLOCKED, app.view.face) // The relay still refuses it.
+        service.blocked = false; later += 25 * 3_600_000; app.waitFor("the block to lapse") { face == Face.ON }
+
+        service.blocked = true; app.on { shareAgain() }; app.waitFor("the block again") { face == Face.BLOCKED && note == "Hello." }
+        app.on { deleteRecord() }; app.waitFor("it to be deleted") { forgotten }
+        app.on { newLink() }; app.waitFor("the new link without the block") { !working && face == Face.ON }
+    }
+
+    @Test fun `nothing waits for a service that is away`() {
+        val app = model(relay(), control = "http://127.0.0.1:1"); app.setUp(); app.goOn(); Thread.sleep(500); assertEquals(Face.ON, app.view.face); assertNull(app.view.toast)
+        app.on { newLink() }; app.waitFor("a new link") { !working && toast?.text == "You have a new link" }
     }
 
     @Test fun `a refused key is asked for again`() {

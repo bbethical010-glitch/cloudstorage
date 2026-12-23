@@ -87,7 +87,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     await page.goto('/');
     await expect(authenticationHeading(page)).toBeVisible();
     // S17: a short code cannot select a node; the entry takes a console link or node ID.
-    await page.getByLabel('Your link or phone code').fill('123456');
+    await page.getByLabel('Your link or code').fill('123456');
     await page.getByRole('button', { name: /^Continue$/i }).click();
 
     // A code may select a node or be rejected as unsupported; neither outcome
@@ -409,7 +409,7 @@ test.describe('UI repair — production console entry and authoritative API outc
     await expect(page.locator('main').getByText('SecureVault', { exact: true })).toHaveCount(0);
 
     await page.getByRole('button', { name: `Folder actions for ${UI_REPAIR_FOLDER}` }).click();
-    await expect(inspector(page).getByText('Folder on phone')).toBeVisible();
+    await expect(inspector(page).getByText('Folder', { exact: true }).first()).toBeVisible();
     await inspector(page).getByRole('button', { name: 'Rename', exact: true }).click();
     await page.getByRole('textbox', { name: /New Name/i }).fill('renamed-folder');
     await page.getByRole('button', { name: /Save new name$/i }).click();

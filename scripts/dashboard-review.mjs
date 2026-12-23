@@ -36,7 +36,7 @@ const overview = {
   relay: { status: 'degraded', latest: { at: now - 4 * 60_000, ok: true, httpStatus: 200, latencyMs: 188, coldStart: false, ready: true,
     degradedReasons: ['turn_unconfigured'], connectedNodes: 14, connectedBrowsers: 9, pendingRequests: 2, activeStreams: 3, error: null, trigger: 'cron' },
     probeIntervalMinutes: 5, lastCronProbeAt: now - 4 * 60_000, day: stats(1), week: stats(7) },
-  fleet: { total: 61, active24h: 23, active7d: 47, onlineNow: 14, belowMinVersion: 3, minVersion: 118, wired: true },
+  fleet: { total: 61, active24h: 23, active7d: 47, onlineNow: 14, computers: 12, belowMinVersion: 3, minVersion: 118, wired: true },
   push: { configured: true, tokens: 52, sent24h: 37, failed24h: 2 },
   security: { activeSessions: 2, failedLogins24h: 1, openAbuseReports: 2, openProblems: 3, activeBlocks: 4, accessEnforced: true },
   config: { remoteAccessEnabled: true, maintenanceBanner: '' },
@@ -61,11 +61,14 @@ const relaySeries = (range) => {
 const node = (i, extra = {}) => ({ node_id: `n_${(0x5a3f00 + i * 7919).toString(16)}`, first_seen_at: now - (40 - i) * D, last_seen_at: now - i * 37 * 60_000,
   app_version_name: i % 5 === 0 ? '1.17' : '1.18', app_version_code: i % 5 === 0 ? 117 : 118, android_sdk: [34, 35, 33, 36][i % 4],
   manufacturer: ['OnePlus', 'vivo', 'Samsung', 'Google'][i % 4], model: ['CPH2449', 'V2309', 'SM-S921B', 'Pixel 8'][i % 4],
-  notifications_enabled: i % 6 === 0 ? 0 : 1, relay_online: i % 3 === 0 ? 0 : 1, relay_state_at: now - i * 20 * 60_000, push_enabled: i % 6 === 0 ? 0 : 1, ...extra });
-const fleet = { nodes: Array.from({ length: 9 }, (_, i) => node(i)),
-  distributions: { appVersion: [{ label: '1.18', n: 49 }, { label: '1.17', n: 9 }, { label: '1.16', n: 3 }], androidSdk: [{ label: '35', n: 22 }, { label: '34', n: 19 }, { label: '36', n: 12 }, { label: '33', n: 8 }],
+  notifications_enabled: i % 6 === 0 ? 0 : 1, relay_online: i % 3 === 0 ? 0 : 1, relay_state_at: now - i * 20 * 60_000, push_enabled: i % 6 === 0 ? 0 : 1, platform: 'android', os_name: null, os_version: null, ...extra });
+const fleet = { kind: 'phones', counts: { phones: 49, computers: 12 }, nodes: Array.from({ length: 9 }, (_, i) => node(i)),
+  distributions: { appVersion: [{ label: '1.18', n: 49 }, { label: '1.17', n: 9 }, { label: '1.16', n: 3 }], system: [{ label: '35', n: 22 }, { label: '34', n: 19 }, { label: '36', n: 12 }, { label: '33', n: 8 }],
     manufacturer: [{ label: 'Samsung', n: 21 }, { label: 'OnePlus', n: 14 }, { label: 'vivo', n: 13 }, { label: 'Google', n: 9 }, { label: 'Other', n: 4 }] },
   dailyActive: Array.from({ length: 30 }, (_, i) => ({ day: now - (30 - i) * D, n: 14 + Math.round(9 * Math.abs(Math.sin(i / 4))) })), alertNode: node(1).node_id };
+const computers = { ...fleet, kind: 'computers', alertNode: '', nodes: Array.from({ length: 6 }, (_, i) => node(20 + i, { app_version_name: i % 3 ? '1.0.1' : '1.0.0', app_version_code: null, android_sdk: null, manufacturer: null, model: null, push_enabled: 0, notifications_enabled: 0,
+    platform: i % 2 ? 'windows' : 'macos', os_name: i % 2 ? 'Windows 11' : 'macOS', os_version: i % 2 ? '10.0' : '15.2' })),
+  distributions: { appVersion: [{ label: '1.0.1', n: 8 }, { label: '1.0.0', n: 4 }], system: [{ label: 'Windows 11', n: 6 }, { label: 'macOS 15.2', n: 4 }, { label: 'Windows 10', n: 2 }], manufacturer: [] } };
 const cached = (data, ago = 6 * 60_000) => ({ data, fetchedAt: now - ago, error: null, configured: true });
 const iso = (ms) => new Date(ms).toISOString();
 const project = { repo: 'bbethical010-glitch/cloudstorage',
@@ -94,7 +97,7 @@ const responses = {
   '/notification-templates': { templates: [{ id: 't1', name: 'Maintenance', title: 'Scheduled maintenance', body: 'The online service restarts briefly tonight.', channel: 'announcements' }] },
   '/notifications/recipients': { phones: fleet.nodes.slice(0, 5).map(({ node_id, app_version_name, android_sdk, manufacturer, model, last_seen_at }) => ({ node_id, app_version_name, android_sdk, manufacturer, model, last_seen_at })) },
   '/config': { items: [
-    { key: 'remote_access_enabled', label: 'Remote access', description: 'Lets browsers reach phones through the relay.', public: true, sensitive: true, consumedBy: 'app 1.18+', defaultValue: true, value: true, updatedAt: now - 3 * D, updatedBy: 'MacBook passkey' },
+    { key: 'remote_access_enabled', label: 'Remote access', description: 'Lets browsers reach phones and computers through the relay.', public: true, sensitive: true, consumedBy: 'app 1.18+', defaultValue: true, value: true, updatedAt: now - 3 * D, updatedBy: 'MacBook passkey' },
     { key: 'maintenance_banner', label: 'Maintenance banner', description: 'Shown at the top of the web console when set.', public: true, sensitive: false, consumedBy: 'web console', defaultValue: '', value: '', updatedAt: null, updatedBy: null },
     { key: 'operator_alert_node', label: 'Phone for service alerts', description: 'Your own phone. It gets a notification when the relay or the control API goes down or comes back.', public: false, sensitive: true, consumedBy: 'control backend', defaultValue: '', value: 'C0FFEE' + 'A1'.repeat(29), updatedAt: now - D, updatedBy: 'MacBook passkey' },
     { key: 'min_version_code', label: 'Minimum app version', description: 'Older apps are asked to update.', public: true, sensitive: false, consumedBy: 'app', defaultValue: 100, value: 118, updatedAt: now - 9 * D, updatedBy: 'MacBook passkey' }] },
@@ -102,12 +105,12 @@ const responses = {
     { id: 'r1', created_at: now - 5 * H, link: 'https://easy-storage-relay.onrender.com/#/share/xxxx', category: 'phishing', details: 'Login page imitating a bank.', contact: null, status: 'open', resolved_at: null, resolved_by: null, resolution: null },
     { id: 'r2', created_at: now - 20 * H, link: 'https://easy-storage-relay.onrender.com/#/share/yyyy', category: 'copyright', details: null, contact: 'rights@example.com', status: 'open', resolved_at: null, resolved_by: null, resolution: null }] },
   '/problems': { problems: [
-    { kind: 'crash', title: 'Enablit closed unexpectedly', code: 'java.lang.IllegalStateException at com.pratham.cloudstorage.TransferManager.save', count: 4, notes: 1, first_at: now - 3 * D, last_at: now - 2 * H, versions: '1.18,1.17', screens: 'Activity' },
-    { kind: 'error', title: "Couldn't move your files", code: 'FILES_MOVE NativeFileProblem', count: 11, notes: 2, first_at: now - 2 * D, last_at: now - 30 * 60_000, versions: '1.18', screens: 'Files' },
+    { kind: 'crash', title: 'Enablit closed unexpectedly', code: 'java.lang.IllegalStateException at com.pratham.cloudstorage.TransferManager.save', count: 4, notes: 1, first_at: now - 3 * D, last_at: now - 2 * H, versions: '1.18,1.17', screens: 'Activity', platforms: 'android' },
+    { kind: 'error', title: "Couldn't move your files", code: 'FILES_MOVE NativeFileProblem', count: 11, notes: 2, first_at: now - 2 * D, last_at: now - 30 * 60_000, versions: '1.18,1.0.0', screens: 'Files,files', platforms: 'android,macos' },
     { kind: 'manual', title: 'Written by hand', code: 'MANUAL', count: 1, notes: 1, first_at: now - D, last_at: now - D, versions: '1.18', screens: 'More' }] },
   '/problems/reports': { reports: [
     { id: '1a2b3c4d'.repeat(4), received_at: now - 2 * H, happened_at: now - 2 * H, screen: 'Activity', note: 'It closed while I was sending holiday photos.', app_version_name: '1.18', app_version_code: 18, android_sdk: 35, device: 'vivo V2238', resolved_at: null, resolved_by: null },
-    { id: '5e6f7a8b'.repeat(4), received_at: now - 5 * H, happened_at: now - 6 * H, screen: 'Activity', note: null, app_version_name: '1.17', app_version_code: 17, android_sdk: 34, device: null, resolved_at: null, resolved_by: null }] },
+    { id: '5e6f7a8b'.repeat(4), received_at: now - 5 * H, happened_at: now - 6 * H, screen: 'Activity', note: null, app_version_name: '1.0.0', app_version_code: null, android_sdk: null, platform: 'macos', device: null, resolved_at: null, resolved_by: null }] },
   ['/problems/reports/' + '1a2b3c4d'.repeat(4)]: { report: { id: '1a2b3c4d'.repeat(4), kind: 'crash', title: 'Enablit closed unexpectedly', code: 'java.lang.IllegalStateException', screen: 'Activity', status: 'open', received_at: now - 2 * H, happened_at: now - 2 * H, note: 'It closed while I was sending holiday photos.', app_version_name: '1.18', app_version_code: 18, android_sdk: 35, device: 'vivo V2238', logs: '09:14:02 APP_START\n09:14:05 TUNNEL_STATUS Connected\n09:15:40 SCREEN Activity\n09:15:41 CRASH java.lang.IllegalStateException' } },
   '/blocklist': { entries: [{ id: 1, kind: 'share', value: 'zz-share-token', reason: 'Phishing (report r0)', created_at: now - 3 * D, created_by: 'MacBook passkey', removed_at: null, removed_by: null },
     { id: 2, kind: 'node', value: 'n_badbad', reason: 'Malware distribution', created_at: now - 12 * D, created_by: 'MacBook passkey', removed_at: null, removed_by: null }] },
@@ -165,7 +168,7 @@ const AUDIT_FN = `(${String(function audit(label) {
 const { chromium } = createRequire(join(root, 'ui/package.json'))('playwright');
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
 const findings = [];
-const pages = [['signin', '/'], ['overview', '/'], ['relay', '/relay'], ['phones', '/fleet'], ['delivery', '/project'], ['notifications', '/notifications'],
+const pages = [['signin', '/'], ['overview', '/'], ['relay', '/relay'], ['phones', '/fleet'], ['computers', '/fleet'], ['delivery', '/project'], ['notifications', '/notifications'],
   ['config', '/config'], ['abuse', '/abuse'], ['problems', '/problems'], ['credentials', '/credentials'], ['security', '/security'], ['audit', '/audit']];
 for (const theme of ['light', 'dark']) {
   for (const [name, path] of pages) {
@@ -177,12 +180,13 @@ for (const theme of ['light', 'dark']) {
       const p = url.pathname.replace(/^\/api/, '');
       if (p === '/auth/state') return route.fulfill({ json: auth(name !== 'signin') });
       if (p.startsWith('/relay')) return route.fulfill({ json: relaySeries(url.searchParams.get('range') || '24h') });
-      const body = responses[p] ?? (p.startsWith('/notifications/c') ? { deliveries: [] } : null);
+      const body = (p === '/fleet' && url.searchParams.get('kind') === 'computers' ? computers : responses[p]) ?? (p.startsWith('/notifications/c') ? { deliveries: [] } : null);
       return body ? route.fulfill({ json: body }) : route.fulfill({ status: 404, json: { error: 'not_found' } });
     });
     await page.goto(base + path);
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(300);
+    if (name === 'computers') { await page.getByRole('button', { name: /^Computers/ }).click(); await page.getByText('Windows 11').first().waitFor(); }
     if (name === 'problems') {
       await page.getByRole('button', { name: 'Open', exact: true }).nth(1).click();
       await page.getByRole('button', { name: 'Show log' }).first().click();

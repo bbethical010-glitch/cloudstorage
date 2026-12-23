@@ -27,9 +27,9 @@ interface LibraryViewV2Props {
 const COPY = {
   recent: {
     title: 'Recent',
-    description: 'The newest files on your drive, wherever they are. Your phone checks for new files every few seconds when you open this page.',
+    description: 'The newest files on your drive, wherever they are. Your cloud looks for new files every few seconds when you open this page.',
     emptyTitle: 'No files yet',
-    emptyText: 'Files you add from here, or on the phone, show up here newest first.',
+    emptyText: 'Files you add, from here or anywhere else, show up here newest first.',
     emptyIcon: 'clock' as const,
   },
   favorites: {

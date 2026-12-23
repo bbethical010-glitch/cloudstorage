@@ -9,7 +9,7 @@ import type { ShareRecord } from '../../lib/shareApi';
 import { ShareLinksListV2 } from '../shared/ShareLinksListV2';
 
 interface SettingsViewV2Props {
-  phoneName?: string;
+  driveName?: string;
   transportMode?: string;
   isNodePublic?: boolean;
   onTogglePublic?: () => void;
@@ -24,7 +24,7 @@ interface SettingsViewV2Props {
 }
 
 export const SettingsViewV2: React.FC<SettingsViewV2Props> = ({
-  phoneName,
+  driveName,
   transportMode,
   isNodePublic,
   onTogglePublic,
@@ -38,7 +38,6 @@ export const SettingsViewV2: React.FC<SettingsViewV2Props> = ({
   onRevokeShare,
 }) => {
   const { canTogglePublic, role, canViewSharedLinks: canManageShares } = usePermissions();
-  const displayPhoneName = phoneName?.trim() || 'Not shared';
   const displayTransportMode = transportMode?.trim() || 'Unknown';
   const publicAccessStatus = typeof isNodePublic === 'boolean'
     ? (isNodePublic ? 'Enabled' : 'Disabled')
@@ -66,13 +65,15 @@ export const SettingsViewV2: React.FC<SettingsViewV2Props> = ({
       <AppearanceSettingV2 />
 
       <Card className="flex flex-col divide-y divide-gs-border">
-        <div className="flex items-center justify-between gap-4 pb-3">
-          <div><div className={rowLabel}>Phone</div><div className={rowHint}>The phone this cloud lives on</div></div>
-          <span className="text-sm text-gs-text">{displayPhoneName}</span>
-        </div>
+        {driveName && (
+          <div className="flex items-center justify-between gap-4 pb-3">
+            <div><div className={rowLabel}>Drive</div><div className={rowHint}>Where your files are kept</div></div>
+            <span className="min-w-0 truncate text-sm text-gs-text">{driveName}</span>
+          </div>
+        )}
         {transportMode && (
           <div className="flex items-center justify-between gap-4 py-3">
-            <div><div className={rowLabel}>Connection</div><div className={rowHint}>How this browser reaches your phone</div></div>
+            <div><div className={rowLabel}>Connection</div><div className={rowHint}>How this browser reaches your cloud</div></div>
             <span className="text-sm text-gs-text">{displayTransportMode}</span>
           </div>
         )}
@@ -90,7 +91,7 @@ export const SettingsViewV2: React.FC<SettingsViewV2Props> = ({
         )}
         {onResetPassword && (
           <div className="flex items-center justify-between gap-4 py-3">
-            <div><div className={rowLabel}>Password</div><div className={rowHint}>Signs everyone out and asks for a new one on the phone</div></div>
+            <div><div className={rowLabel}>Password</div><div className={rowHint}>Signs everyone out and asks for a new one in the Enablit app</div></div>
             <Button size="sm" variant="quiet-destructive" onClick={onResetPassword}>Reset password</Button>
           </div>
         )}

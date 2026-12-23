@@ -230,8 +230,8 @@ class UploadManager {
     if (!contextResponse.ok) {
       // 404/406/410 come from a phone app older than this page (seen with an 11 Dec build: HTTP 406).
       throw new Error([404, 406, 410].includes(contextResponse.status)
-        ? `The Enablit app on your phone is older than this page, so it can’t take uploads from it. Update the app on your phone, then try again. (Error ${contextResponse.status})`
-        : `Your phone couldn’t get ready for this upload (error ${contextResponse.status}). Try again.`);
+        ? `The Enablit app your cloud runs on is older than this page, so it can’t take uploads from it. Update the app, then try again. (Error ${contextResponse.status})`
+        : `Your cloud couldn’t get ready for this upload (error ${contextResponse.status}). Try again.`);
     }
     const context = await contextResponse.json() as UploadContext;
     const nodeId = headers['X-Node-Id'] || headers['x-node-id'];
@@ -259,20 +259,20 @@ class UploadManager {
         response = await send(statusUrl, { method: 'GET', headers });
       } catch (error) {
         if (signal?.aborted) throw error;
-        throw new UploadAmbiguousError('The phone is still saving the file, but its status could not be read. Inspect the destination before retrying.');
+        throw new UploadAmbiguousError('Your cloud is still saving the file, but its status could not be read. Inspect the destination before retrying.');
       }
       if (response.ok) {
         const row = await response.json();
         if (row.state === 'COMPLETED') return row;
         if (row.state !== 'VERIFYING' && row.state !== 'PUBLISHING') {
-          throw new UploadAmbiguousError(`The phone did not confirm the saved file (${row.state}${row.error ? ` · ${row.error}` : ''}). Inspect the destination before retrying.`);
+          throw new UploadAmbiguousError(`Your cloud did not confirm the saved file (${row.state}${row.error ? ` · ${row.error}` : ''}). Inspect the destination before retrying.`);
         }
       } else if (response.status !== 504) {
-        throw new UploadAmbiguousError(`The phone's save status could not be read (HTTP ${response.status}). Inspect the destination before retrying.`);
+        throw new UploadAmbiguousError(`The save status could not be read (HTTP ${response.status}). Inspect the destination before retrying.`);
       }
       await new Promise<void>(resolve => setTimeout(resolve, this.completionPollMs));
     }
-    throw new UploadAmbiguousError('The phone did not confirm the saved file within 10 minutes. Inspect the destination before retrying.');
+    throw new UploadAmbiguousError('Your cloud did not confirm the saved file within 10 minutes. Inspect the destination before retrying.');
   }
 
   private async uploadFileViaV1(batch: UploadBatch, context: { headers: Record<string, string>; context: UploadContext }, file: File, source: { path: string; size: number; sha256: string }, onProgress: (bytes: number) => void): Promise<void> {

@@ -56,8 +56,8 @@ export const BinViewV2: React.FC<BinViewV2Props> = ({ state, busyIds, emptying, 
         <div className="max-w-2xl">
           <h1 id="bin-title" className="text-[40px] leading-[44px] font-bold text-gs-text">Bin</h1>
           <p className="mt-1.5 text-[15px] leading-[22px] text-gs-text-2">
-            Deleted files and folders wait here for {ready ? state.retentionDays : 30} days, then your phone erases them.
-            They still use space on your phone until then.
+            Deleted files and folders wait here for {ready ? state.retentionDays : 30} days, then they’re erased.
+            They still use space on your drive until then.
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
@@ -95,7 +95,7 @@ export const BinViewV2: React.FC<BinViewV2Props> = ({ state, busyIds, emptying, 
                           `Deleted ${new Date(item.deletedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}${item.deletedBy ? ` by ${item.deletedBy}` : ''}`,
                           daysLeft(item.expiresAt)].join(' · ')}
                       </span>
-                      {busy && <span role="status" className="block font-body text-[13px] text-gs-text">Your phone is working on this…</span>}
+                      {busy && <span role="status" className="block font-body text-[13px] text-gs-text">Your cloud is working on this…</span>}
                     </span>
                   </div>
                   <div className="flex shrink-0 gap-2">

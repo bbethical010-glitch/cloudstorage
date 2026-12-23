@@ -13,12 +13,12 @@ test('unconfigured owner is established on Android, never through browser signup
     return route.fulfill({ status: 403, json: { error: 'LOCAL_OWNER_SETUP_REQUIRED' } });
   });
   await page.goto(`/#/console/${nodeId}`);
-  await expect(page.getByRole('heading', { name: 'Finish setting up on your phone' })).toBeVisible();
-  await expect(page.getByText(/Open Enablit on your phone/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Finish setting up first' })).toBeVisible();
+  await expect(page.getByText(/Open the Enablit app on the phone or computer/)).toBeVisible();
   await expect(page.getByPlaceholder('Password', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Set Password' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Check again' }).click();
-  await expect(page.getByRole('heading', { name: 'Finish setting up on your phone' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Finish setting up first' })).toBeVisible();
   expect(signupRequests).toEqual([]);
 });
 
@@ -79,6 +79,6 @@ test('a reset detected during credential login returns to local setup without re
   await page.getByPlaceholder('Username', { exact: true }).fill('owner');
   await page.getByPlaceholder('Password', { exact: true }).fill('synthetic owner password');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Finish setting up on your phone' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Finish setting up first' })).toBeVisible();
   await expect(page.getByPlaceholder('Password', { exact: true })).toHaveCount(0);
 });

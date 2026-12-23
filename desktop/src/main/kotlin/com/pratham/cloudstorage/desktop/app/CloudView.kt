@@ -2,6 +2,7 @@ package com.pratham.cloudstorage.desktop.app
 
 import com.pratham.cloudstorage.desktop.drives.DriveState
 import com.pratham.cloudstorage.desktop.drives.EjectResult
+import com.pratham.cloudstorage.desktop.host.Service
 
 /*
  * What the window shows, decided here and nowhere else, from what is really going on. Pure: `CloudViewTest` goes
@@ -28,8 +29,10 @@ sealed interface Stage {
 }
 
 /** The weather card on Home while the cloud is on. */
-enum class Face { ON, MOVING, RECONNECTING, NO_INTERNET, DRIVE_AWAY, FOLDER_GONE, REMOVED, ALMOST_REMOVED, NOT_ALLOWED;
-    val driveHere: Boolean get() = this in setOf(ON, MOVING, RECONNECTING, NO_INTERNET)
+enum class Face { ON, MOVING, RECONNECTING, NO_INTERNET, DRIVE_AWAY, FOLDER_GONE, REMOVED, ALMOST_REMOVED, NOT_ALLOWED,
+    /** Decided by the operator of the service: a break for everyone, or this computer in particular. */
+    PAUSED, BLOCKED;
+    val driveHere: Boolean get() = this in setOf(ON, MOVING, RECONNECTING, NO_INTERNET, PAUSED, BLOCKED)
     val linkWorks: Boolean get() = this == ON || this == MOVING
 }
 
@@ -49,12 +52,14 @@ fun restingStage(drive: DriveState?, eject: EjectResult?, trouble: Trouble?, wai
 }
 
 /** [network] is whether this computer has any connection at all: without that, the way to the internet can only be guessed at. */
-fun faceOf(drive: DriveState?, eject: EjectResult?, network: Boolean, reachable: Boolean, moving: Boolean): Face = when {
+fun faceOf(drive: DriveState?, eject: EjectResult?, network: Boolean, reachable: Boolean, moving: Boolean, service: Service = Service.OPEN): Face = when {
     drive == DriveState.NOT_ALLOWED -> Face.NOT_ALLOWED
     drive == DriveState.EJECTED -> if (eject == EjectResult.RELEASED) Face.ALMOST_REMOVED else Face.REMOVED
     drive == DriveState.UNPLUGGED -> Face.DRIVE_AWAY
     drive == DriveState.FOLDER_MISSING -> Face.FOLDER_GONE
+    service == Service.BLOCKED -> Face.BLOCKED
     !network -> Face.NO_INTERNET
+    service == Service.PAUSED -> Face.PAUSED
     !reachable -> Face.RECONNECTING
     moving -> Face.MOVING
     else -> Face.ON

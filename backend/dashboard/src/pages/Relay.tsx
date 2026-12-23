@@ -107,7 +107,7 @@ export function Relay() {
             )}
             <dt>Connected now</dt>
             <dd className="num">
-              {fmtInt(latest.connectedNodes)} phones · {fmtInt(latest.connectedBrowsers)} browsers
+              {fmtInt(latest.connectedNodes)} phones and computers · {fmtInt(latest.connectedBrowsers)} browsers
             </dd>
             <dt>In flight</dt>
             <dd className="num">

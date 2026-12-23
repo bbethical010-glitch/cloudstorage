@@ -34,7 +34,7 @@ export const isShareNodeId = (value: string) => /^[A-Fa-f0-9]{64}$/.test(value);
 
 export function canonicalSharePath(value: unknown): string {
   if (typeof value !== 'string' || value.length > 4096 || /[\u0000-\u001f\u007f-\u009f]/.test(value)) {
-    throw new ShareApiError('Your phone sent a share link this page can’t read. Refresh to try again.');
+    throw new ShareApiError('Your cloud sent a share link this page can’t read. Refresh to try again.');
   }
   const normalized = value.replace(/\\/g, '/');
   if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(normalized.replace(/^\/+/, ''))) throw new ShareApiError('Invalid share scope.');
@@ -45,7 +45,7 @@ export function canonicalSharePath(value: unknown): string {
 
 /** Validate the complete server capability URL; never synthesize or repair it. */
 export function validateShareUrl(value: unknown, nodeId: string, origin = window.location.origin): string {
-  const invalid = () => new ShareApiError('Your phone didn’t send back a working link. No link was made. Try again.');
+  const invalid = () => new ShareApiError('Your cloud didn’t send back a working link. No link was made. Try again.');
   if (typeof value !== 'string' || value.length > 2048 || !isShareNodeId(nodeId)) throw invalid();
   let url: URL;
   try { url = new URL(value); } catch { throw invalid(); }
@@ -62,7 +62,7 @@ export function validateShareUrl(value: unknown, nodeId: string, origin = window
 
 /** POST NodeShareRoutes' contract and accept only confirmed URL/scope/protection. */
 export async function createShare(params: CreateShareParams, context: ShareApiContext): Promise<string> {
-  if (!isShareNodeId(context.nodeId)) throw new ShareApiError('Connect to your phone before sharing.');
+  if (!isShareNodeId(context.nodeId)) throw new ShareApiError('Connect to your cloud before sharing.');
   const path = canonicalSharePath(params.folderPath);
   const permission = params.role === 'VIEWER' ? 'READ_ONLY' : params.role === 'EDITOR' ? 'READ_WRITE' : null;
   if (!permission) throw new ShareApiError('Public shares support read-only or read-and-upload permission.');
@@ -82,7 +82,7 @@ export async function createShare(params: CreateShareParams, context: ShareApiCo
         ...(passwordProtected ? { password: params.password } : {}) }),
     });
   } catch {
-    throw new ShareApiError('Couldn’t reach your phone, so no link was made. Try again.');
+    throw new ShareApiError('Couldn’t reach your cloud, so no link was made. Try again.');
   }
   if (!response.ok) {
     if (response.status === 401) throw new ShareApiError('Your sign-in ended. Sign in again, then share.');
@@ -90,25 +90,25 @@ export async function createShare(params: CreateShareParams, context: ShareApiCo
     throw new ShareApiError(`Couldn’t make that link (error ${response.status}). No link was made. Try again.`);
   }
   let data: any;
-  try { data = await response.json(); } catch { throw new ShareApiError('Your phone didn’t send back a working link. No link was made. Try again.'); }
-  if (!data || typeof data !== 'object' || !isShareCapability(data.token)) throw new ShareApiError('Your phone didn’t send back a working link. No link was made. Try again.');
+  try { data = await response.json(); } catch { throw new ShareApiError('Your cloud didn’t send back a working link. No link was made. Try again.'); }
+  if (!data || typeof data !== 'object' || !isShareCapability(data.token)) throw new ShareApiError('Your cloud didn’t send back a working link. No link was made. Try again.');
   const link = validateShareUrl(data.shareUrl, context.nodeId, context.shareOrigin);
-  if (new URL(link).hash.split('?')[0] !== `#/share/${data.token}`) throw new ShareApiError('Your phone didn’t send back a working link. No link was made. Try again.');
+  if (new URL(link).hash.split('?')[0] !== `#/share/${data.token}`) throw new ShareApiError('Your cloud didn’t send back a working link. No link was made. Try again.');
   if (canonicalSharePath(data.path) !== path || typeof data.isDirectory !== 'boolean' ||
       (params.isDirectory !== undefined && data.isDirectory !== params.isDirectory) ||
       data.permission !== permission || data.passwordProtected !== passwordProtected) {
-    throw new ShareApiError('Your phone didn’t confirm the link’s settings, so it wasn’t made. Try again.');
+    throw new ShareApiError('Your cloud didn’t confirm the link’s settings, so it wasn’t made. Try again.');
   }
   if (!Number.isSafeInteger(data.createdAt) || data.createdAt < 0 || !Number.isSafeInteger(data.expiresAt) ||
       data.expiresAt <= Date.now() || data.expiresAt - data.createdAt !== expiresInHours * 3_600_000) {
-    throw new ShareApiError('Your phone didn’t confirm when the link runs out, so it wasn’t made. Try again.');
+    throw new ShareApiError('Your cloud didn’t confirm when the link runs out, so it wasn’t made. Try again.');
   }
   if (context.signal?.aborted) throw new ShareApiError('Share creation was interrupted. No link was confirmed.');
   return link;
 }
 
 function validateShareRecord(value: unknown, context: ShareApiContext): ShareRecord {
-  if (!value || typeof value !== 'object') throw new ShareApiError('Your phone sent a share link this page can’t read. Refresh to try again.');
+  if (!value || typeof value !== 'object') throw new ShareApiError('Your cloud sent a share link this page can’t read. Refresh to try again.');
   const record = value as Partial<ShareRecord>;
   if (!isShareCapability(record.token) || typeof record.isDirectory !== 'boolean' ||
       !['READ_ONLY', 'READ_WRITE'].includes(record.permission || '') || typeof record.passwordProtected !== 'boolean' ||
@@ -116,14 +116,14 @@ function validateShareRecord(value: unknown, context: ShareApiContext): ShareRec
        !Number.isSafeInteger(record.createdAt) || !Number.isSafeInteger(record.expiresAt) ||
        record.createdAt < 0 || record.expiresAt <= Date.now() || record.expiresAt <= record.createdAt ||
        record.expiresAt - record.createdAt > 720 * 3_600_000 || typeof record.path !== 'string') {
-      throw new ShareApiError('Your phone sent a share link this page can’t read. Refresh to try again.');
+      throw new ShareApiError('Your cloud sent a share link this page can’t read. Refresh to try again.');
   }
   const createdAt = record.createdAt;
   const expiresAt = record.expiresAt;
   const path = canonicalSharePath(record.path);
   const shareUrl = validateShareUrl(record.shareUrl, context.nodeId, context.shareOrigin);
   if (new URL(shareUrl).hash.split('?')[0] !== `#/share/${record.token}`) {
-    throw new ShareApiError('Your phone sent a share link this page can’t read. Refresh to try again.');
+    throw new ShareApiError('Your cloud sent a share link this page can’t read. Refresh to try again.');
   }
   return {
     token: record.token,
@@ -142,7 +142,7 @@ export async function listShares(context: ShareApiContext): Promise<ShareRecord[
   try {
     response = await context.request('/api/shares', { method: 'GET', signal: context.signal });
   } catch {
-    throw new ShareApiError('Couldn’t reach your phone to load your share links. Try again.');
+    throw new ShareApiError('Couldn’t reach your cloud to load your share links. Try again.');
   }
   if (!response.ok) {
     if (response.status === 401) throw new ShareApiError('Your sign-in ended. Sign in again to see your share links.');
@@ -150,8 +150,8 @@ export async function listShares(context: ShareApiContext): Promise<ShareRecord[
     throw new ShareApiError(`Couldn’t load your share links (error ${response.status}). Try again.`);
   }
   let data: any;
-  try { data = await response.json(); } catch { throw new ShareApiError('Your phone sent a list of links this page can’t read. Refresh to try again.'); }
-  if (!data || !Array.isArray(data.shares)) throw new ShareApiError('Your phone sent a list of links this page can’t read. Refresh to try again.');
+  try { data = await response.json(); } catch { throw new ShareApiError('Your cloud sent a list of links this page can’t read. Refresh to try again.'); }
+  if (!data || !Array.isArray(data.shares)) throw new ShareApiError('Your cloud sent a list of links this page can’t read. Refresh to try again.');
   return data.shares.map((record: unknown) => validateShareRecord(record, context));
 }
 
@@ -163,7 +163,7 @@ export async function revokeShare(token: string, context: ShareApiContext): Prom
       method: 'DELETE', signal: context.signal,
     });
   } catch {
-    throw new ShareApiError('Couldn’t reach your phone to stop that link. Try again.');
+    throw new ShareApiError('Couldn’t reach your cloud to stop that link. Try again.');
   }
   if (response.ok) return;
   if (response.status === 404 || response.status === 410) throw new ShareApiError('That link already ran out or was stopped.');

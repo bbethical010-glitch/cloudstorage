@@ -38,7 +38,7 @@ export class BinError extends Error {
 }
 
 const ID = /^[a-f0-9]{32}$/;
-const bad = () => new BinError('Your phone sent a Bin list this page can’t read. Refresh to try again.', 'failed');
+const bad = () => new BinError('Your cloud sent a Bin list this page can’t read. Refresh to try again.', 'failed');
 
 function parseItem(value: unknown): BinItem {
   if (!value || typeof value !== 'object') throw bad();
@@ -69,11 +69,11 @@ function parseWork(value: unknown): BinWork | null {
 async function failure(response: Pick<Response, 'status' | 'json'>, action: string): Promise<BinError> {
   const body = await response.json().catch(() => null) as { error?: string } | null;
   if (response.status === 404 && body?.error === 'UNKNOWN_API_ROUTE') {
-    return new BinError('Update the Enablit app on your phone to use the Bin. Until then, deleting erases straight away.', 'unsupported');
+    return new BinError('Update the Enablit app your cloud runs on to use the Bin. Until then, deleting erases straight away.', 'unsupported');
   }
   if (response.status === 403) return new BinError('Only people who can delete files have a Bin.', 'not-allowed');
   if (response.status === 404) return new BinError('That item isn’t in the Bin any more. Refresh to see what’s left.', 'gone');
-  if (response.status === 503) return new BinError(`Your phone couldn’t ${action} just now. Nothing was changed. Try again.`, 'failed');
+  if (response.status === 503) return new BinError(`Your cloud couldn’t ${action} just now. Nothing was changed. Try again.`, 'failed');
   return new BinError(`Couldn’t ${action} (error ${response.status}). Try again.`, 'failed');
 }
 
@@ -92,7 +92,7 @@ const POLL_MS = 2_000;
 const SLOWEST_POLL_MS = 8_000;
 const WAIT_MS = 30 * 60_000;
 /** An older phone app can't say whether it is still busy, so this page gives up on it sooner. */
-const WAIT_OLDER_PHONE_MS = 5 * 60_000;
+const WAIT_OLDER_APP_MS = 5 * 60_000;
 
 interface Follow {
   /** The id from a 202 answer; null when the connection gave up waiting (504) and nobody knows how the work went. */
@@ -112,9 +112,9 @@ export async function followBinWork(request: Request, follow: Follow): Promise<s
   let older = false;
   for (let turn = 0; ; turn++) {
     await new Promise<void>(resolve => setTimeout(resolve, Math.min(SLOWEST_POLL_MS, POLL_MS + turn * 250)));
-    if (follow.abandoned?.()) throw new BinError('You signed out before your phone finished.', 'failed');
-    if (Date.now() - started > (older ? WAIT_OLDER_PHONE_MS : WAIT_MS)) {
-      throw new BinError('Your phone is taking very long over this. Refresh in a while to see whether it finished.', 'failed');
+    if (follow.abandoned?.()) throw new BinError('You signed out before your cloud finished.', 'failed');
+    if (Date.now() - started > (older ? WAIT_OLDER_APP_MS : WAIT_MS)) {
+      throw new BinError('Your cloud is taking very long over this. Refresh in a while to see whether it finished.', 'failed');
     }
     let list: BinList | null = null;
     try { list = await fetchBin(request); }
@@ -150,7 +150,7 @@ export async function restoreBinItem(request: Request, item: Pick<BinItem, 'id' 
   const working = await unfinished(response);
   if (working !== undefined) {
     return canonicalPath(await followBinWork(request, { id: working, matches: work => work.action === 'restore' && work.binId === id,
-      isDone: list => Boolean(list) && !list!.items.some(entry => entry.id === id), failed: 'Your phone couldn’t put that back. It is still in the Bin.' })
+      isDone: list => Boolean(list) && !list!.items.some(entry => entry.id === id), failed: 'Your cloud couldn’t put that back. It is still in the Bin.' })
       ?? item.originalPath);
   }
   if (!response.ok) throw await failure(response, 'put that back');
@@ -165,7 +165,7 @@ export async function eraseBinItem(request: Request, id: string): Promise<void> 
   const working = await unfinished(response);
   if (working !== undefined) {
     await followBinWork(request, { id: working, matches: work => work.action === 'erase' && work.binId === id,
-      isDone: list => Boolean(list) && !list!.items.some(entry => entry.id === id), failed: 'Your phone couldn’t erase that. It is still in the Bin.' });
+      isDone: list => Boolean(list) && !list!.items.some(entry => entry.id === id), failed: 'Your cloud couldn’t erase that. It is still in the Bin.' });
     return;
   }
   if (!response.ok) throw await failure(response, 'erase that');
@@ -177,7 +177,7 @@ export async function emptyBin(request: Request): Promise<number | null> {
   const working = await unfinished(response);
   if (working !== undefined) {
     const erased = await followBinWork(request, { id: working, matches: work => work.action === 'empty',
-      isDone: list => list?.items.length === 0, failed: 'Your phone couldn’t empty the Bin. Refresh to see what’s left.' });
+      isDone: list => list?.items.length === 0, failed: 'Your cloud couldn’t empty the Bin. Refresh to see what’s left.' });
     return erased !== null && /^\d+$/.test(erased) ? Number(erased) : null;
   }
   if (!response.ok) throw await failure(response, 'empty the Bin');

@@ -19,7 +19,6 @@ interface SideNavV2Props {
     freeBytes: number;
     totalBytes: number;
   };
-  phoneName?: string;
   connectionStatus?: 'direct' | 'relay' | 'connecting' | 'offline' | 'failed' | 'unknown';
   /** The console's weather (G2). Defaults to the state implied by the connection alone. */
   weather?: WeatherState;
@@ -43,7 +42,6 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
   fileCount,
   transferSpeed,
   storage,
-  phoneName,
   connectionStatus = 'unknown',
   weather,
   onDisconnect,
@@ -116,15 +114,15 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
   const usedPct = measuredStorage ? Math.min(100, Math.round((storage!.usedBytes / storage!.totalBytes) * 100)) : null;
   const connectionLabel = connectionStatus === 'direct' ? 'Connected directly'
     : connectionStatus === 'relay' ? 'Connected through Enablit online'
-      : connectionStatus === 'connecting' ? 'Connecting to your phone…'
-        : connectionStatus === 'offline' ? 'Your phone is offline'
-          : connectionStatus === 'failed' ? 'Couldn’t connect' : 'Checking your phone…';
-  const connectionDescription = connectionStatus === 'direct' ? 'Files go straight between this computer and your phone.'
-    : connectionStatus === 'relay' ? 'You’re signed in and your phone is answering.'
-      : connectionStatus === 'connecting' ? 'Waiting for your phone to answer.'
-        : connectionStatus === 'offline' ? 'Turn your phone’s cloud on, or check its internet.'
+      : connectionStatus === 'connecting' ? 'Connecting to your cloud…'
+        : connectionStatus === 'offline' ? 'Your cloud is offline'
+          : connectionStatus === 'failed' ? 'Couldn’t connect' : 'Checking your cloud…';
+  const connectionDescription = connectionStatus === 'direct' ? 'Files go straight between this computer and your cloud.'
+    : connectionStatus === 'relay' ? 'You’re signed in and your cloud is answering.'
+      : connectionStatus === 'connecting' ? 'Waiting for your cloud to answer.'
+        : connectionStatus === 'offline' ? 'Turn it on in the Enablit app, or check its internet.'
           : connectionStatus === 'failed' ? 'Try again in a moment.'
-            : 'Waiting to hear from your phone.';
+            : 'Waiting to hear from your cloud.';
 
   const tabs: Array<{ id: NavTabV2; label: string; icon: IconName; aria?: string }> = [
     { id: 'my-files', label: 'All files', icon: 'folder' },
@@ -214,14 +212,14 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
           <div className="flex items-center justify-between font-headline text-sm font-semibold text-gs-text">
             <span className="flex items-center gap-2">
               <AppIcon name="hard-drive" size={18} />
-              Phone storage
+              Your drive
             </span>
             <span className="tabular-nums">{usedPct === null ? '—' : `${usedPct}%`}</span>
           </div>
           {usedPct === null ? (
             <div className="h-3 w-full rounded-[4px] border-2 border-gs-outline bg-gs-surface" />
           ) : (
-            <div className="h-3 w-full overflow-hidden rounded-[4px] border-2 border-gs-outline bg-gs-surface" role="progressbar" aria-valuenow={usedPct} aria-valuemin={0} aria-valuemax={100} aria-label="Phone storage used">
+            <div className="h-3 w-full overflow-hidden rounded-[4px] border-2 border-gs-outline bg-gs-surface" role="progressbar" aria-valuenow={usedPct} aria-valuemin={0} aria-valuemax={100} aria-label="Space used on your drive">
               <div className={`h-full bg-gs-info transition-all duration-300 ${usedPct > 0 && usedPct < 100 ? 'border-r-2 border-gs-outline' : ''}`} style={{ width: `${usedPct}%` }} />
             </div>
           )}
@@ -235,7 +233,7 @@ export const SideNavV2: React.FC<SideNavV2Props> = ({
           <div className="min-w-0">
             <span className="block font-headline text-[15px] leading-5 font-semibold text-gs-text">{connectionLabel}</span>
             <p className="text-[13px] leading-[18px] text-gs-text-2">
-              {connectionDescription}{phoneName ? ` Phone: ${phoneName}.` : ''}
+              {connectionDescription}
             </p>
           </div>
         </div>

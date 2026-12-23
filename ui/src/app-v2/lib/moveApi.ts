@@ -40,8 +40,8 @@ function refusal(status: number, error?: string): Error {
   if (status === 404) return new Error('The folder you chose, or one of these items, isn’t there any more. Nothing was moved. Refresh and try again.');
   const drive = driveProblem(error);
   if (drive) return new Error(drive.message);
-  if (error === 'STORAGE_NOT_ANSWERING') return new Error('Your phone’s storage isn’t answering. Try again in a moment.');
-  if (status === 502 || status === 503) return new Error('Your phone isn’t answering right now. Check the folder before trying again.');
+  if (error === 'STORAGE_NOT_ANSWERING') return new Error('Your drive isn’t answering. Try again in a moment.');
+  if (status === 502 || status === 503) return new Error('Your cloud isn’t answering right now. Check the folder before trying again.');
   return new Error(`Couldn’t move that (error ${status}). Check the folder before trying again.`);
 }
 
@@ -53,12 +53,12 @@ async function follow(request: Request, matches: (work: BinWork) => boolean, aba
   let unknown = 0;
   for (let turn = 0; Date.now() - started < 30 * 60_000; turn++) {
     await pause(Math.min(8_000, 1_500 + turn * 250));
-    if (abandoned()) throw new Error('You signed out before your phone finished.');
+    if (abandoned()) throw new Error('You signed out before your cloud finished.');
     let work: BinWork | undefined;
     try { work = (await fetchBin(request)).working?.filter(matches).at(-1); }
     catch (error) { if (!(error instanceof BinError) || error.kind === 'failed') continue; }
     if (work?.state === 'RUNNING') continue;
-    if (work?.state === 'FAILED') throw new Error('Your phone couldn’t finish moving these. Refresh to see what moved.');
+    if (work?.state === 'FAILED') throw new Error('Your cloud couldn’t finish moving these. Refresh to see what moved.');
     if (work) { try { return JSON.parse(work.result ?? ''); } catch { return null; } }
     // An older app can't say how a move is going. It gets a little longer, then the drive itself is looked at.
     if (++unknown >= 5) return null;
@@ -93,7 +93,7 @@ export async function moveItems(request: Request, paths: readonly string[], dest
       const still = outcome ? new Set(outcome.stayed.map(item => item.path)) : await remaining();
       for (const path of batch) if (!still.has(path)) result.moved.add(path);
       if (outcome) result.stayed.push(...outcome.stayed.map(item => ({ name: nameOf(item.path), reason: REASONS[item.reason] ?? REASONS.MOVE_FAILED })));
-      else result.stayed.push(...batch.filter(path => still.has(path)).map(path => ({ name: nameOf(path), reason: 'your phone didn’t move it. That folder may already have something with this name' })));
+      else result.stayed.push(...batch.filter(path => still.has(path)).map(path => ({ name: nameOf(path), reason: 'it wasn’t moved. That folder may already have something with this name' })));
     } catch (error) {
       // What moved before the trouble has moved: say so rather than report a failure for all of it.
       if (result.moved.size === 0) throw error;

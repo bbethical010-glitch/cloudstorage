@@ -12,7 +12,7 @@ const statusOf = (value: unknown) => (value === 'resolved' ? 'resolved' : 'open'
 problemRoutes.get('/problems', async (c) => {
   const rows = await c.env.CONTROL_DB.prepare(
     `SELECT kind, title, code, COUNT(*) AS count, SUM(note IS NOT NULL) AS notes, MAX(received_at) AS last_at, MIN(received_at) AS first_at,
-            GROUP_CONCAT(DISTINCT app_version_name) AS versions, GROUP_CONCAT(DISTINCT screen) AS screens
+            GROUP_CONCAT(DISTINCT app_version_name) AS versions, GROUP_CONCAT(DISTINCT screen) AS screens, GROUP_CONCAT(DISTINCT COALESCE(platform, 'android')) AS platforms
      FROM problem_reports WHERE status = ?1 GROUP BY kind, title, code ORDER BY last_at DESC LIMIT 200`,
   )
     .bind(statusOf(c.req.query('status')))
@@ -23,7 +23,7 @@ problemRoutes.get('/problems', async (c) => {
 /** The newest reports of one problem, without their logs. */
 problemRoutes.get('/problems/reports', async (c) => {
   const rows = await c.env.CONTROL_DB.prepare(
-    `SELECT id, received_at, happened_at, screen, note, app_version_name, app_version_code, android_sdk, device, resolved_at, resolved_by
+    `SELECT id, received_at, happened_at, screen, note, app_version_name, app_version_code, android_sdk, platform, device, resolved_at, resolved_by
      FROM problem_reports WHERE status = ?1 AND kind = ?2 AND title = ?3 AND code = ?4 ORDER BY received_at DESC LIMIT 50`,
   )
     .bind(statusOf(c.req.query('status')), c.req.query('kind') ?? '', c.req.query('title') ?? '', c.req.query('code') ?? '')
