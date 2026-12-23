@@ -2,7 +2,7 @@ package com.pratham.cloudstorage.desktop
 
 import com.pratham.cloudstorage.desktop.drives.DriveInfo
 import com.pratham.cloudstorage.desktop.drives.Drives
-import com.pratham.cloudstorage.desktop.secrets.KeySpike
+import com.pratham.cloudstorage.desktop.secrets.KeyCheck
 import kotlin.system.exitProcess
 
 /**
@@ -30,8 +30,8 @@ private fun probe(println: (String) -> Unit): Int {
         println("drives=${list.size}")
         list.forEach { println("  ${describe(it)}") }
     }.onFailure { println("drives=FAILED ${it.javaClass.simpleName}: ${it.message}") }
-    val key = KeySpike.run()
-    println("keyStore=${key.store} ok=${key.ok} ms=${key.millis} nodeId=${key.nodeId?.let { "${it.take(6)}…(${it.length} hex)" }} detail=${key.detail}")
+    val key = KeyCheck.run()
+    println("keyStore ok=${key.ok} ms=${key.millis} nodeId=${key.nodeId?.let { "${it.take(6)}…(${it.length} hex)" }} detail=${key.detail}")
     return if (drives.isSuccess && key.ok) 0 else 1
 }
 
