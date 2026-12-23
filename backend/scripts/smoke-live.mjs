@@ -57,6 +57,7 @@ const checks = {
   'app settings are served': async () => {
     const body = await (await ask(`${API}/v1/public/config`)).json();
     expect(Number.isInteger(body.min_app_version_code) && typeof body.remote_access_enabled === 'boolean', 'settings are missing');
+    expect(['macos', 'windows'].every((system) => typeof body[`desktop_latest_${system}`] === 'string' && typeof body[`desktop_min_${system}`] === 'string'), 'the versions for computers are missing');
   },
   'control API refuses unsigned requests': async () => {
     const res = await ask(`${API}/v1/node/checkin`, { method: 'POST', body: '{}' });
