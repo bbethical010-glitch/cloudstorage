@@ -14,7 +14,7 @@ interface TransfersActivityPageV2Props {
   onUploadFiles?: (files: FileList | File[]) => void;
   onCancelTransfer?: (id: string) => void;
   onClearHistory?: () => void;
-  phoneName?: string;
+  driveName?: string;
   activeSpeed?: string;
   /** Files were picked or dropped and more of them are still to start. */
   hasOpenBatch?: boolean;
@@ -29,7 +29,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
   onUploadFiles,
   onCancelTransfer,
   onClearHistory,
-  phoneName,
+  driveName,
   activeSpeed,
   hasOpenBatch = false,
   freeSpace,
@@ -72,7 +72,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
         <div className="flex flex-col gap-1">
           <h1 className="text-[40px] leading-[44px] font-bold text-gs-text">Transfers</h1>
           <p className="text-[15px] leading-[22px] text-gs-text-2 max-w-xl">
-            Files moving between this computer and your phone. A file only counts as sent once your phone confirms it’s saved.
+            Files moving between this computer and your drive. A file only counts as sent once it’s safely saved there.
           </p>
         </div>
         {/* Absent for viewers. */}
@@ -107,8 +107,8 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
           <dd className="text-sm">{transferSnapshotReady ? `${activeTransfers.length} moving now` : 'Not known yet'}</dd>
         </div>
         <div className="rounded-gs-card border-2 border-gs-outline bg-gs-surface px-[18px] py-4 text-gs-text">
-          <dt className="font-headline text-[15px] font-medium">Your phone</dt>
-          <dd className="truncate font-headline text-[34px] leading-[42px] font-bold tracking-[-0.02em]">{phoneName || 'Your phone'}</dd>
+          <dt className="font-headline text-[15px] font-medium">Your drive</dt>
+          <dd className="truncate font-headline text-[34px] leading-[42px] font-bold tracking-[-0.02em]">{driveName || '—'}</dd>
           <dd className="text-sm">{freeSpace || 'Free space not measured yet'}</dd>
         </div>
       </dl>

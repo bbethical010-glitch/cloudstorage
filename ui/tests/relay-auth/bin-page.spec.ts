@@ -86,7 +86,7 @@ test('an older phone app without a Bin: the dialog warns it erases, and the Bin 
   await expect(page.getByRole('button', { name: 'Delete permanently' })).toBeVisible();
   await page.getByRole('button', { name: 'Close delete dialog' }).click();
   await nav(page).getByRole('button', { name: 'Bin', exact: true }).click();
-  await expect(page.getByText('Update the Enablit app on your phone to use the Bin.')).toBeVisible();
+  await expect(page.getByText('Update the Enablit app your cloud runs on to use the Bin.')).toBeVisible();
 });
 
 test('a viewer has no Bin and the console never asks the phone for it', async ({ page }) => {

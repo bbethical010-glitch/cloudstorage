@@ -18,7 +18,7 @@ export class LibraryError extends Error {
   constructor(message: string, readonly status?: number) { super(message); }
 }
 
-const bad = () => new LibraryError('Your phone sent a list this page can’t read. Refresh to try again.');
+const bad = () => new LibraryError('Your cloud sent a list this page can’t read. Refresh to try again.');
 
 function parseItem(value: unknown, favorites: boolean): LibraryItem {
   if (!value || typeof value !== 'object') throw bad();
@@ -40,8 +40,8 @@ function parseItem(value: unknown, favorites: boolean): LibraryItem {
 
 async function readList(request: Request, url: string, favorites: boolean): Promise<LibraryItem[]> {
   const response = await request(url);
-  if (response.status === 404) throw new LibraryError('Update the Enablit app on your phone to use this page.', 404);
-  if (response.status === 503) throw new LibraryError('Your phone is still getting your files ready. Try again in a minute.', 503);
+  if (response.status === 404) throw new LibraryError('Update the Enablit app your cloud runs on to use this page.', 404);
+  if (response.status === 503) throw new LibraryError('Your cloud is still getting your files ready. Try again in a minute.', 503);
   if (!response.ok) throw new LibraryError(`Couldn’t load this list (error ${response.status}). Try again.`, response.status);
   const data = await response.json() as { items?: unknown };
   if (!Array.isArray(data?.items) || data.items.length > 500) throw bad();
@@ -62,7 +62,7 @@ async function setFavorite(request: Request, path: string, favorite: boolean): P
     // An older phone app has no favorites route at all; tell that apart from an item that is gone.
     const body = await response.json().catch(() => null) as { error?: string } | null;
     throw new LibraryError(body?.error === 'UNKNOWN_API_ROUTE' || !favorite
-      ? 'Update the Enablit app on your phone to use favorites.'
+      ? 'Update the Enablit app your cloud runs on to use favorites.'
       : 'That item isn’t on your drive any more.', 404);
   }
   if (response.status === 409) throw new LibraryError('You have the most favorites allowed (500). Remove some first.', 409);

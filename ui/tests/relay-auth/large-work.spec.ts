@@ -55,7 +55,7 @@ test('a long delete that fails says so and shows the folder again', async ({ pag
   await deleteFolder(page);
   await expect(working(page)).toBeVisible({ timeout: 4_000 });
   host.finishWork(false);
-  await expect(page.getByText(`Your phone couldn’t move ${UI_REPAIR_FOLDER} to the Bin. It is still where it was.`)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(`Your cloud couldn’t move ${UI_REPAIR_FOLDER} to the Bin. It is still where it was.`)).toBeVisible({ timeout: 10_000 });
   await expect(folder(page).first()).toBeVisible();
   await expect(working(page)).toHaveCount(0);
 });
@@ -75,7 +75,7 @@ test('what is put back shows in the open folder without Refresh, also after long
   await nav(page).getByRole('button', { name: 'Bin', exact: true }).click();
   host.state.longWork = 'accepted';
   await page.getByRole('button', { name: `Put back ${UI_REPAIR_FOLDER}` }).click();
-  await expect(page.getByText('Your phone is working on this…')).toBeVisible();
+  await expect(page.getByText('Your cloud is working on this…')).toBeVisible();
   await expect(page.getByRole('button', { name: `Erase ${UI_REPAIR_FOLDER}` })).toBeDisabled();
   await nav(page).getByRole('button', { name: 'All files', exact: true }).click();
   host.finishWork(true);
@@ -91,7 +91,7 @@ test('erasing a large folder does not hold the page', async ({ page }) => {
   await page.getByRole('button', { name: `Erase ${UI_REPAIR_FOLDER}` }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Erase', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 4_000 });
-  await expect(page.getByText('Your phone is working on this…')).toBeVisible();
+  await expect(page.getByText('Your cloud is working on this…')).toBeVisible();
   host.finishWork(true);
   await expect(page.getByRole('heading', { name: 'The Bin is empty' })).toBeVisible({ timeout: 10_000 });
 });
@@ -233,7 +233,7 @@ test('a delete the phone cannot check says nothing was deleted and keeps the fol
   host.state.mutationStatus = 503;
   host.state.mutationError = 'STORAGE_NOT_ANSWERING';
   await deleteFolder(page);
-  await expect(page.getByText('Your phone’s storage isn’t answering, so nothing was deleted. Try again in a moment.').first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Your drive isn’t answering, so nothing was deleted. Try again in a moment.').first()).toBeVisible({ timeout: 10_000 });
   await expect(working(page)).toHaveCount(0);
   await expect(folder(page).first()).toBeVisible();
 });

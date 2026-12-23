@@ -18,9 +18,9 @@ export const OwnerSetupRequiredV2: React.FC<{ onCheckAgain: () => void }> = ({ o
   <EntryFrame>
     <div className="flex flex-col items-center gap-3 text-center">
       <WeatherElement state="off" size={120} />
-      <h2 className="text-[28px] leading-[34px] font-bold text-gs-text">Finish setting up on your phone</h2>
+      <h2 className="text-[28px] leading-[34px] font-bold text-gs-text">Finish setting up first</h2>
       <p className="text-sm text-gs-text-2 leading-relaxed">
-        Open Enablit on your phone, choose a folder and set your name and password. Then come back here.
+        Open the Enablit app on the phone or computer your drive is connected to, and set your name and password. Then come back here.
       </p>
     </div>
     <Button variant="primary" onClick={onCheckAgain} icon="refresh-cw" className="w-full">Check again</Button>
@@ -58,7 +58,7 @@ export const SignInV2: React.FC<SignInV2Props> = ({
       <p className="text-sm text-gs-text-2 leading-relaxed">
         {inviteCode
           ? 'This invite needs the owner’s name and password. If you have your own sign-in, use your own link instead.'
-          : 'Use the name and password you set on your phone, or the ones the owner gave you.'}
+          : 'Use the name and password you set in the Enablit app, or the ones the owner gave you.'}
       </p>
     </div>
 
@@ -101,7 +101,7 @@ export const SignInV2: React.FC<SignInV2Props> = ({
     {inviteCode && (
       <Button variant="tertiary" onClick={onDropInvite} className="w-full">Sign in without the invite</Button>
     )}
-    <p className="text-xs text-gs-text-2 text-center">Forgot your password? Reset it in the Enablit app on your phone (More, then Your password).</p>
+    <p className="text-xs text-gs-text-2 text-center">Forgot your password? Open the Enablit app where your cloud runs, then More.</p>
   </EntryFrame>
 );
 

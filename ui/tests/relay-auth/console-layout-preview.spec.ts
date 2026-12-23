@@ -75,7 +75,7 @@ async function watchConsole(page: Page) {
     new MutationObserver(() => {
       const dock = document.querySelector('button[aria-label$="Open transfers"]')?.getAttribute('aria-label');
       if (dock && seen.dock[seen.dock.length - 1] !== dock) seen.dock.push(dock);
-      if (document.querySelector('[aria-label="Loading phone storage"]')) seen.loadingScreen++;
+      if (document.querySelector('[aria-label="Loading your files"]')) seen.loadingScreen++;
     }).observe(document.body, { subtree: true, childList: true, attributes: true });
   });
   return () => page.evaluate(() => (window as unknown as { __seen: { dock: string[]; loadingScreen: number } }).__seen);

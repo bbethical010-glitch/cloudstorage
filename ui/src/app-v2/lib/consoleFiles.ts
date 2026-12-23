@@ -12,7 +12,7 @@ export const LISTING_MAX_ITEMS = 200_000;
 
 /** The phone's storage gave no usable answer about a folder. Never shown as an empty folder. */
 export const STORAGE_SILENT_TITLE = "Can't show this folder right now";
-export const STORAGE_SILENT = "Your phone's storage isn't answering. That doesn't mean the folder is empty. Try again in a moment.";
+export const STORAGE_SILENT = "Your drive isn't answering. That doesn't mean the folder is empty. Try again in a moment.";
 
 /** A clearer title than the usual one for what a message says about the storage. */
 export const storageTitle = (message?: string | null): string | undefined =>

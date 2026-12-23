@@ -12,7 +12,7 @@ const cases: Array<[number, string | undefined, string, RegExp]> = [
   [504, undefined, 'timed-out', /did not answer in time/],
   [409, 'UPLOAD_CONFLICT', 'conflict', /already exists/],
   [413, 'REQUEST_BODY_TOO_LARGE', 'too-large', /larger than/],
-  [503, 'UPLOAD_STORAGE_UNAVAILABLE', 'storage-disconnected', /storage folder could not be written/],
+  [503, 'UPLOAD_STORAGE_UNAVAILABLE', 'storage-disconnected', /drive could not be written to/],
   [429, 'UPLOAD_CAPACITY_REACHED', 'busy', /busy/],
   [401, undefined, 'authentication-expired', /session expired/i],
   [403, 'UPLOAD_AUTHORITY_CHANGED', 'permission-denied', /permission/],

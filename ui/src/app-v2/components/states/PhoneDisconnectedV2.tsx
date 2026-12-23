@@ -37,14 +37,14 @@ export const PhoneDisconnectedV2: React.FC<PhoneDisconnectedV2Props> = ({ onRetr
       <div className="w-full max-w-xl rounded-gs-dialog gs-lift-lg border-2 border-gs-outline bg-gs-surface p-6 sm:p-8 flex flex-col gap-5">
         <div className="flex flex-col items-center gap-2 text-center">
           <WeatherElement state="waiting" size={120} />
-          <h1 className="text-[28px] leading-[34px] font-bold text-gs-text">Can’t reach your phone</h1>
-          <p className="text-sm text-gs-text-2 leading-relaxed">Your files are safe on it. Check these, and Enablit will keep trying.</p>
+          <h1 className="text-[28px] leading-[34px] font-bold text-gs-text">Can’t reach your cloud</h1>
+          <p className="text-sm text-gs-text-2 leading-relaxed">Your files are safe on your drive. Check these, and Enablit will keep trying.</p>
         </div>
         <ol className="flex flex-col gap-2">
           {[
-            ['power', 'Your phone’s cloud is on (the weather on its Home screen).'],
-            ['wifi-off', 'Your phone has internet.'],
-            ['hard-drive', 'If your files are on a USB drive, it’s plugged in.'],
+            ['power', 'Your cloud is on. The Enablit app’s Home screen says so.'],
+            ['wifi-off', 'The phone or computer it runs on is awake and has internet.'],
+            ['hard-drive', 'Your drive is plugged in.'],
           ].map(([icon, text]) => (
             <li key={text} className="flex items-center gap-3 rounded-gs-input bg-gs-surface-2 p-3 text-sm text-gs-text">
               <AppIcon name={icon as 'power'} size={18} className="shrink-0 text-gs-text-2" />

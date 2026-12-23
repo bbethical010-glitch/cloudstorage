@@ -25,7 +25,7 @@ export async function prepareVaultUpload(files: readonly File[], key: CryptoKey)
   for (const file of files) {
     const storedName = await encryptFilename(key, file.name);
     if (new TextEncoder().encode(storedName).byteLength > VAULT_MAX_STORED_NAME_BYTES) {
-      throw new Error(`"${file.name}" has a name too long to encrypt within the phone's 255-byte limit. Shorten it and try again. Nothing was uploaded.`);
+      throw new Error(`"${file.name}" has a name too long to encrypt within your drive's 255-byte limit. Shorten it and try again. Nothing was uploaded.`);
     }
     const encrypted = await encryptVaultFile(key, file);
     prepared.push({ upload: new File([encrypted], storedName, { type: 'application/octet-stream' }), displayName: file.name });

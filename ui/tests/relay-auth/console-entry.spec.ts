@@ -22,7 +22,7 @@ test('a pasted console link opens that node sign-in on this site and never authe
   let filesRequested = false;
   await page.route('**/api/files*', route => { filesRequested = true; return route.fulfill({ status: 401, json: { error: 'AUTH_FAILED' } }); });
   await page.goto('/');
-  await page.getByLabel('Your link or phone code').fill(`https://elsewhere.example/node/${id}`);
+  await page.getByLabel('Your link or code').fill(`https://elsewhere.example/node/${id}`);
   await page.getByRole('button', { name: /^Continue$/i }).click();
   await expect(page).toHaveURL(new RegExp(`^http://127\\.0\\.0\\.1:4175/#/console/${id.toUpperCase()}$`));
   await expect(page.getByRole('heading', { name: 'Sign in to your cloud' })).toBeVisible();

@@ -10,7 +10,7 @@ test.describe('Phase 1 — truthful V2 state and telemetry', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Open your cloud', exact: true })).toBeVisible();
     // S17: the entry is a console link / node ID field (the old 6-digit code could not work); it starts empty.
-    await expect(page.getByLabel('Your link or phone code')).toHaveValue('');
+    await expect(page.getByLabel('Your link or code')).toHaveValue('');
     await expect(page.locator('input[inputmode="numeric"]')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText(fakeStateText);
     // G4: the entry screen makes no connection or security claim at all (it used to say "unavailable").
@@ -24,7 +24,7 @@ test.describe('Phase 1 — truthful V2 state and telemetry', () => {
     await expect(page.getByText(UI_REPAIR_FILE, { exact: true }).first()).toBeVisible();
     await expect(page.locator('body')).not.toContainText(fakeStateText);
     await expect(page.getByText(/GB Free|Not measured yet|GB used/i).first()).toBeVisible();
-    await expect(page.getByText(/Connected through Enablit online|Checking your phone/i)).toBeVisible();
+    await expect(page.getByText(/Connected through Enablit online|Checking your cloud/i)).toBeVisible();
     expect(host.unexpected).toEqual([]);
   });
 

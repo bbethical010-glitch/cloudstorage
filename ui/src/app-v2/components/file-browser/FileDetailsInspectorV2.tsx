@@ -83,7 +83,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
           <FileTile name={file.name} isDirectory={file.isDirectory} />
           <div className="min-w-0 flex-1">
             <h2 className="text-xl leading-6 font-bold text-gs-text">File details</h2>
-            <span className="text-[13px] text-gs-text-2">From your phone</span>
+            <span className="text-[13px] text-gs-text-2">From your drive</span>
           </div>
           {(onPrevious || onNext) && (
             <span className="flex">
@@ -98,7 +98,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
           {preview ?? (
             <div className={`flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-gs-card border-2 border-gs-outline text-gs-text ${look.tint}`}>
               <AppIcon name={look.icon} size={60} />
-              <span className="font-headline text-sm font-semibold">{file.isDirectory ? 'Folder on phone' : `${fileLabel(file.name)} file`}</span>
+              <span className="font-headline text-sm font-semibold">{file.isDirectory ? 'Folder' : `${fileLabel(file.name)} file`}</span>
             </div>
           )}
 

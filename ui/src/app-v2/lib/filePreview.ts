@@ -58,10 +58,10 @@ type ConsoleRequest = (path: string, init?: RequestInit) => Promise<Response>;
 /** A short-lived address (≤ 1 h, tied to this sign-in and this one file) that a <video> or <audio> can stream with seeking. */
 export async function mediaStreamUrl(path: string, nodeId: string, request: ConsoleRequest, signal?: AbortSignal): Promise<string> {
   const response = await request(`/api/media/token?path=${encodeURIComponent(path)}`, { signal });
-  if (!response.ok) throw new Error(`Your phone didn't allow a preview of this file (HTTP ${response.status}).`);
+  if (!response.ok) throw new Error(`Your cloud didn't allow a preview of this file (HTTP ${response.status}).`);
   const payload: unknown = await response.json().catch(() => null);
   const token = payload && typeof payload === 'object' ? (payload as { token?: unknown }).token : undefined;
-  if (typeof token !== 'string' || !token.trim()) throw new Error("Your phone didn't send back a preview address.");
+  if (typeof token !== 'string' || !token.trim()) throw new Error("Your cloud didn't send back a preview address.");
   // The phone matches the token to the exact path string it was issued for.
   const query = new URLSearchParams({ path, token: token.trim(), nodeId });
   return `/api/file-content?${query.toString()}`;

@@ -70,14 +70,14 @@ test('An older phone app without favorites says to update it', async ({ page }) 
   await seedConsoleSession(page);
   await page.goto(UI_REPAIR_CONSOLE);
   await nav(page).getByRole('button', { name: 'Favorites', exact: true }).click();
-  await expect(page.getByText('Update the Enablit app on your phone to use this page.')).toBeVisible();
+  await expect(page.getByText('Update the Enablit app your cloud runs on to use this page.')).toBeVisible();
   await nav(page).getByRole('button', { name: 'Recent', exact: true }).click();
-  await expect(page.getByText('Update the Enablit app on your phone to use this page.')).toBeVisible();
+  await expect(page.getByText('Update the Enablit app your cloud runs on to use this page.')).toBeVisible();
 
   await nav(page).getByRole('button', { name: 'All files', exact: true }).click();
   await filesSection(page).getByText(UI_REPAIR_FILE, { exact: true }).click();
   await page.getByRole('button', { name: 'Add to favorites' }).click();
-  await expect(page.getByText('Update the Enablit app on your phone to use favorites.')).toBeVisible();
+  await expect(page.getByText('Update the Enablit app your cloud runs on to use favorites.')).toBeVisible();
 });
 
 test('Recent says so while the phone is still indexing', async ({ page }) => {
@@ -86,7 +86,7 @@ test('Recent says so while the phone is still indexing', async ({ page }) => {
   await seedConsoleSession(page);
   await page.goto(UI_REPAIR_CONSOLE);
   await nav(page).getByRole('button', { name: 'Recent', exact: true }).click();
-  await expect(page.getByText('Your phone is still getting your files ready. Try again in a minute.')).toBeVisible();
+  await expect(page.getByText('Your cloud is still getting your files ready. Try again in a minute.')).toBeVisible();
 });
 
 test('Shared links lists links with copy and stop for the owner', async ({ page }) => {

@@ -11,10 +11,8 @@ interface TopBarV2Props {
   onUploadClick?: () => void;
   /** Opens the folder picker: a whole folder, with everything inside it. */
   onUploadFolderClick?: () => void;
-  phoneName?: string;
   batteryPct?: number;
   freeSpace?: string;
-  isOnline?: boolean;
   testLogsEnabled?: boolean;
   testLogsState?: 'idle' | 'copied' | 'error';
   onCopyTestLogs?: () => void;
@@ -31,10 +29,8 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
   onToggleViewMode,
   onUploadClick,
   onUploadFolderClick,
-  phoneName,
   batteryPct,
   freeSpace,
-  isOnline,
   testLogsEnabled = false,
   testLogsState = 'idle',
   onCopyTestLogs,
@@ -93,12 +89,6 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
       </div>
 
       <div className="w-full md:w-auto flex items-center justify-end gap-2 md:gap-3 flex-wrap">
-        {phoneName && isOnline !== undefined && (
-          <span className="hidden xl:inline-flex items-center gap-1.5 rounded-gs-button bg-gs-surface-2 px-2.5 py-1.5 text-xs font-medium text-gs-text">
-            <AppIcon name={isOnline ? 'circle-check' : 'cloud-off'} size={14} className={isOnline ? 'text-gs-success' : 'text-gs-text-2'} />
-            {phoneName} · {isOnline ? 'On' : 'Offline'}
-          </span>
-        )}
         {(batteryPct !== undefined || freeSpace !== undefined) && (
           <span className="hidden lg:inline-flex items-center gap-2 rounded-gs-button bg-gs-surface-2 px-2.5 py-1.5 text-xs tabular-nums text-gs-text-2">
             {batteryPct !== undefined && <><AppIcon name="battery-warning" size={14} /><span>{batteryPct}%</span></>}
@@ -141,7 +131,6 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
           </span>
           <span className="flex flex-col text-left">
             <span aria-label="Your role" className="font-headline text-sm font-semibold leading-none text-gs-text">{roleLabel(role)}</span>
-            {phoneName && <span className="text-xs leading-tight text-gs-text-2">{phoneName}</span>}
           </span>
         </div>
       </div>

@@ -62,6 +62,22 @@ function violations(file) {
   return out;
 }
 
+// The cloud may run on a phone or on a computer, and the page can't tell which: say "your cloud" for what answers,
+// "your drive" for where the files are, and name both where a person has to go there.
+const SHARED = join(root, 'ui/src/app/lib');
+const BOTH = /phone or computer|runs on a phone/gi;
+function phoneOnly(file) {
+  let comment = false;
+  return readFileSync(file, 'utf8').split('\n').flatMap((line, i) => {
+    const text = line.trim();
+    if (/^(\{?\/\*)/.test(text)) comment = true;
+    const skip = comment || text.startsWith('//') || text.startsWith('import ');
+    if (text.includes('*/')) comment = false;
+    const said = line.replace(BOTH, '').replace(/\s\/\/ .*$/, '').replace(/[\w]+(-[\w]+)+/g, '');
+    return !skip && /\b(phones?|Android)\b/i.test(said) ? [`${i + 1}: says "phone" or "Android", but a computer can run the cloud too`] : [];
+  });
+}
+
 const files = walk(SRC).filter((f) => !SKIP.has(relative(SRC, f)));
 const problems = [];
 for (const file of files) {
@@ -69,6 +85,7 @@ for (const file of files) {
   if (EXEMPT.has(name)) continue;
   for (const v of violations(file)) problems.push(`${name}:${v}`);
 }
+for (const file of [...files, ...walk(SHARED)]) for (const v of phoneOnly(file)) problems.push(`${relative(join(root, 'ui/src'), file)}:${v}`);
 for (const name of EXEMPT) {
   const path = join(SRC, name);
   if (!existsSync(path) || violations(path).length === 0) problems.push(`${name}: remove it from EXEMPT (clean or deleted)`);

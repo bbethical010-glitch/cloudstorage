@@ -42,7 +42,7 @@ function failureMessage(error: unknown, fallback: string): string {
 
 /** Map a production request failure to a user-actionable state without inventing success. */
 export function classifyRequestFailure(error: unknown, context: FailureContext = {}): ClassifiedRequestFailure {
-  const message = failureMessage(error, "Your phone couldn't finish this. Try again.");
+  const message = failureMessage(error, "Your cloud couldn't finish this. Try again.");
   const lower = message.toLowerCase();
   const online = context.online ?? (typeof navigator === 'undefined' ? true : navigator.onLine);
 
@@ -78,7 +78,7 @@ export function classifyRequestFailure(error: unknown, context: FailureContext =
   if (lower.includes('storage') && (lower.includes('disconnected') || lower.includes('unavailable') || lower.includes('revoked'))) {
     return { status: 'error', kind: 'storage-disconnected', message };
   }
-  if (lower.includes("storage isn't answering")) {
+  if (lower.includes("drive isn't answering")) {
     return { status: 'error', kind: 'storage-disconnected', message };
   }
   if (lower.includes('unsupported') || lower.includes('not integrated')) {
@@ -92,7 +92,7 @@ export function classifyRequestFailure(error: unknown, context: FailureContext =
   }
   if (context.connectionStatus === 'offline' || context.connectionStatus === 'failed' ||
       lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('network error')) {
-    return { status: 'disconnected', kind: 'phone-unavailable', message: "Can't reach your phone. Make sure its cloud is on and online, then try again." };
+    return { status: 'disconnected', kind: 'phone-unavailable', message: "Can't reach your cloud. Make sure it's on and online, then try again." };
   }
   return { status: 'error', kind: 'generic', message };
 }
@@ -104,10 +104,10 @@ export function classifyRequestFailure(error: unknown, context: FailureContext =
  */
 export function plainTransportError(message: string): string {
   if (/unexpected token|not valid json|json\.parse|unexpected end of json/i.test(message)) {
-    return "Can't reach your phone right now. If Enablit online is waking up, this takes up to a minute. Try again.";
+    return "Can't reach your cloud right now. If Enablit online is waking up, this takes up to a minute. Try again.";
   }
   if (/failed to fetch|networkerror|network error|load failed/i.test(message)) {
-    return "Can't reach your phone. Check this computer's internet, then try again.";
+    return "Can't reach your cloud. Check this computer's internet, then try again.";
   }
   return message;
 }

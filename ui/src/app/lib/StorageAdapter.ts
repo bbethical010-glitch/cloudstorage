@@ -13,7 +13,7 @@ export function getAuthToken(): string {
 
 /** The connection stopped waiting for a change the phone may still be making. It is not known to have failed. */
 export class StillWorkingError extends Error {
-  constructor() { super('Your phone is still working on this. Refresh in a while to see whether it finished.'); }
+  constructor() { super('Your cloud is still working on this. Refresh in a while to see whether it finished.'); }
 }
 
 async function readMutationResponse(response: Response): Promise<unknown> {
@@ -144,10 +144,10 @@ export const StorageAdapter = {
       const res = await apiFetch(fullEndpoint, { method: "DELETE" });
       if (res.status === 503) {
         const body = await res.json().catch(() => null);
-        if (body?.error === "BIN_UNAVAILABLE") throw new Error("Your phone couldn’t move that to the Bin, so nothing was deleted. Try again.");
+        if (body?.error === "BIN_UNAVAILABLE") throw new Error("Your cloud couldn’t move that to the Bin, so nothing was deleted. Try again.");
         const drive = driveProblem(body?.error);
         if (drive) throw new Error(`${drive.message} Nothing was deleted.`);
-        if (body?.error === "STORAGE_NOT_ANSWERING") throw new Error("Your phone’s storage isn’t answering, so nothing was deleted. Try again in a moment.");
+        if (body?.error === "STORAGE_NOT_ANSWERING") throw new Error("Your drive isn’t answering, so nothing was deleted. Try again in a moment.");
       }
       if (res.status === 403) throw new Error("You’re not allowed to delete that. Nothing was changed.");
       if (res.status === 504) throw new StillWorkingError();

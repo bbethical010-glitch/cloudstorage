@@ -195,7 +195,7 @@ export async function installUiRepairHost(page: Page): Promise<UiRepairHost> {
       return json(route, 200, { path, files: page, offset, total: files.length, hasMore: offset + page.length < files.length });
     }
     if (url.pathname === '/api/storage') {
-      return json(route, 200, { usedBytes: 4, freeBytes: 1020, totalBytes: 1024, ...(host.state.thumbnails ? { thumbnails: true } : {}) });
+      return json(route, 200, { usedBytes: 4, freeBytes: 1020, totalBytes: 1024, mountPoint: 'Samsung T7', ...(host.state.thumbnails ? { thumbnails: true } : {}) });
     }
     // Favorites and Recent, shaped like NodeLibraryRoutes on the phone.
     const relative = (path: string) => path.replace(/^\/+/, '');

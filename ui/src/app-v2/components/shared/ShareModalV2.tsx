@@ -190,7 +190,7 @@ const ShareModalSession: React.FC<ShareModalV2Props & { item: FileNode }> = ({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[13px] text-gs-text-2">{generatedLink ? 'Link ready' : 'Your phone confirms the link when you create it'}</p>
+          <p className="text-[13px] text-gs-text-2">{generatedLink ? 'Link ready' : 'Your cloud confirms the link when you create it'}</p>
           <div className="ml-auto flex items-center gap-3 pr-[3px]">
             <Button onClick={onClose}>Close</Button>
             <Button variant="primary" icon="link" onClick={handleGenerate} aria-label="Create link" disabled={isGenerating}>{isGenerating ? 'Creating…' : 'Create link'}</Button>

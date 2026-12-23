@@ -17,12 +17,12 @@ export interface ProblemCopy { level: CopyLevel; title: string; why: string; fix
 
 /** Approved wording for each request error. Typed as a Record, so a new kind does not compile until it has words. */
 export const WEB_PROBLEMS: Record<RequestErrorKind, ProblemCopy> = {
-  "authentication-expired": { level: "stop", title: "Please sign in again", why: "For your safety, sign-ins end after a while, or when the phone's password changes.", fix: "SIGN_IN_AGAIN", weather: null },
-  "phone-unavailable": { level: "nudge", title: "Can't reach your phone", why: "Make sure its cloud is on and online. Your files are safe on it.", fix: "TRY_AGAIN", weather: "waiting" },
-  "storage-disconnected": { level: "stop", title: "Your phone can't find its folder", why: "The USB drive may be unplugged, or Android took back access. Fix it on the phone, then try again.", fix: "TRY_AGAIN", weather: "nofolder" },
+  "authentication-expired": { level: "stop", title: "Please sign in again", why: "For your safety, sign-ins end after a while, or when the password changes.", fix: "SIGN_IN_AGAIN", weather: null },
+  "phone-unavailable": { level: "nudge", title: "Can't reach your cloud", why: "Make sure it's on and online. Your files are safe on your drive.", fix: "TRY_AGAIN", weather: "waiting" },
+  "storage-disconnected": { level: "stop", title: "Your cloud can't find your drive", why: "It may be unplugged, or Enablit may not be allowed to use it any more. The Enablit app shows how to fix it.", fix: "TRY_AGAIN", weather: "nofolder" },
   "permission-denied": { level: "nudge", title: "You can't do that here", why: "Your role doesn't allow it. Ask the owner if you need more.", fix: null, weather: null },
-  "timed-out": { level: "nudge", title: "That took too long", why: "Your phone may be busy or on a slow connection. Nothing was saved, so try again.", fix: "TRY_AGAIN", weather: "waiting" },
-  "needs-review": { level: "nudge", title: "Not sure that finished", why: "Check the file on your phone before trying again, so nothing ends up twice.", fix: null, weather: "needs" },
+  "timed-out": { level: "nudge", title: "That took too long", why: "Your cloud may be busy or on a slow connection. Nothing was saved, so try again.", fix: "TRY_AGAIN", weather: "waiting" },
+  "needs-review": { level: "nudge", title: "Not sure that finished", why: "Check the file on your drive before trying again, so nothing ends up twice.", fix: null, weather: "needs" },
   "unsupported": { level: "inline", title: "Not available here yet", why: "This can't be done from a browser yet.", fix: null, weather: null },
   "conflict": { level: "inline", title: "That name is taken", why: "Something with that name is already here.", fix: "PICK_ANOTHER_NAME", weather: null },
   "too-large": { level: "inline", title: "That file is too big", why: "Files this large can't be sent this way. Try a smaller one.", fix: null, weather: null },

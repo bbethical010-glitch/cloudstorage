@@ -87,7 +87,7 @@ async function captureContext(baseUrl: string, getHeaders: () => Record<string, 
   const nodeId = headers.get('X-Node-Id')?.toUpperCase();
   if (!nodeId) throw new Error('Select an explicit node before queuing work.');
   const response = await fetch(`${origin}${endpoint}`, { headers: Object.fromEntries(headers), signal, cache: 'no-store', credentials: 'omit' });
-  if (!response.ok) throw new Error(`Your phone couldn’t get ready for offline changes (error ${response.status}). Sign in again, then try again.`);
+  if (!response.ok) throw new Error(`Your cloud couldn’t get ready for offline changes (error ${response.status}). Sign in again, then try again.`);
   const data = await response.json();
   const scope = { origin, nodeId, profileId: data.profileId, sessionHash: data.sessionHash, storageId: data.storageId };
   if (data.version !== 1 || data.nodeId !== nodeId || !validScope(scope) || data.sessionHash !== await tokenDigest(token) ||
