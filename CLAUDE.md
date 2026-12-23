@@ -46,6 +46,7 @@ library versions as `:app`. Both use the package `com.pratham.cloudstorage`.
 | `app/.../Saf*Storage.kt`, `node-core/.../HostStorage.kt`, `AuthorizedStorageOperations.kt` | All file I/O: SAF/DocumentFile on the phone, behind the `HostStorage` port |
 | `node-core/.../RelayTunnelClient.kt` | Outbound WebSocket tunnel to the relay |
 | `desktop/.../drives/` | The computer's side of storage: the chosen external drive, by volume identity ([DT2](docs/production/DESKTOP_DT2_DRIVE_STORAGE.md)). All file access goes through `HostedDrive.place()` and `DriveStorage.locate()` |
+| `desktop/.../secrets/` | The computer's key (Keychain, DPAPI), accounts and settings, opened once through `ComputerData` ([DT3](docs/production/DESKTOP_DT3_IDENTITY.md)). A key that can't be read is an error, never replaced |
 | `app/.../WebRTCPeer.kt`, `P2PClientService.kt` | Optional direct transport |
 | `app/.../SyncManager.kt` | WorkManager sync |
 | `app/.../ui_v2/`, `Native*Screen.kt` | Native Compose UI |

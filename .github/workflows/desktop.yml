@@ -5,9 +5,9 @@ name: Desktop (DT0)
 on:
   push:
     branches: [ "main" ]
-    paths: [ "desktop/**", "node-core/**", ".github/workflows/desktop.yml", "settings.gradle.kts", "build.gradle.kts" ]
+    paths: [ "desktop/**", "node-core/**", "relay/**", ".github/workflows/desktop.yml", "settings.gradle.kts", "build.gradle.kts" ]
   pull_request:
-    paths: [ "desktop/**", "node-core/**", ".github/workflows/desktop.yml", "settings.gradle.kts", "build.gradle.kts" ]
+    paths: [ "desktop/**", "node-core/**", "relay/**", ".github/workflows/desktop.yml", "settings.gradle.kts", "build.gradle.kts" ]
   workflow_dispatch:
 
 permissions:
@@ -80,9 +80,69 @@ jobs:
           "Installed at $($exe.FullName)"
           $out = Join-Path $env:RUNNER_TEMP 'probe.txt'
           $p = Start-Process -FilePath $exe.FullName -ArgumentList "--probe-out=$out" -PassThru
+          $null = $p.Handle # Without it the exit code can stay empty.
           if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error 'The probe did not finish in 2 minutes'; exit 1 }
           Get-Content $out
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+
+      # The key's owner can read it, another account on the same computer can't (DT3). Both checks work on a copy that
+      # everyone may read, so it is the encryption that stops the other account, not the file's permissions.
+      - name: A second computer account can't read the key (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          app=desktop/build/compose/binaries/main/app/Enablit.app/Contents/MacOS/Enablit
+          data="$RUNNER_TEMP/second-account"; copy=/Users/Shared/enablit-key; item=(-s Enablit -a second-account-check)
+          soon() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          first=$(soon 60 "$app" --key-keep="$data"); again=$(soon 60 "$app" --key-keep="$data")
+          [ -n "$first" ] && [ "$first" = "$again" ] || { echo "the owner can't read the key: '$first' '$again'"; exit 1; }
+          sudo sysadminctl -addUser enablit-other -password "$(openssl rand -hex 16)" 2>/dev/null
+          mkdir "$copy"; cp "$(security default-keychain | tr -d ' "')" "$copy/copy.keychain-db"; sudo chown -R enablit-other "$copy"
+          other() { (cd / && soon 30 sudo -H -u enablit-other "$@"); }
+          other security find-generic-password "${item[@]}" "$copy/copy.keychain-db" >/dev/null || { echo "the copy doesn't hold the key"; exit 1; }
+          status=0; answer=$(other security find-generic-password "${item[@]}" -w "$copy/copy.keychain-db" 2>&1 >/dev/null) || status=$?
+          echo "the other account: status $status, $answer"
+          # 36: may not ask the person (errSecInteractionNotAllowed); 51: wrong password (errSecAuthFailed). Not found, a timeout or success is a failure.
+          case $status in 36|51) ;; *) echo "expected a refusal"; exit 1;; esac
+          soon 60 "$app" --key-drop="$data"
+          if security find-generic-password "${item[@]}" >/dev/null 2>&1; then echo "the key is still there after forgetting"; exit 1; fi
+
+      - name: A second computer account can't read the key (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Get-ChildItem "$env:ProgramFiles\Enablit", "$env:LOCALAPPDATA\Enablit" -Filter Enablit.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+          $data = Join-Path $env:RUNNER_TEMP 'second-account'; $shared = 'C:\Users\Public\enablit-key'
+          function Enablit($argument) { $p = Start-Process $exe -ArgumentList $argument -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "$argument did not finish" }; if ($p.ExitCode -ne 0) { throw "$argument failed: $($p.ExitCode)" } }
+          Enablit "--key-keep=$data"
+          New-Item -ItemType Directory $shared | Out-Null
+          Copy-Item "$data\second-account-check.protected" "$shared\key"
+          # "own" shows that the account's own encryption works, so a refusal of the key is about whose key it is.
+          @'
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.Security
+          $purpose = [Text.Encoding]::UTF8.GetBytes('Enablit node key')
+          $own = try { $p = [Security.Cryptography.ProtectedData]::Protect([byte[]](1,2,3), $null, 'CurrentUser'); [Security.Cryptography.ProtectedData]::Unprotect($p, $null, 'CurrentUser').Length } catch { 'failed' }
+          $file = [IO.File]::ReadAllBytes('C:\Users\Public\enablit-key\key')
+          $key = try { [Security.Cryptography.ProtectedData]::Unprotect($file, $purpose, 'CurrentUser') | Out-Null; 'opened' } catch { 'refused' }
+          "own=$own bytes=$($file.Length) key=$key"
+          '@ | Set-Content "$shared\check.ps1"
+          icacls $shared /grant '*S-1-5-32-545:(OI)(CI)RX' /T | Out-Null
+          $mine = powershell -NoProfile -ExecutionPolicy Bypass -File "$shared\check.ps1"
+          $size = (Get-Item "$shared\key").Length
+          if ($size -lt 100 -or $mine -ne "own=3 bytes=$size key=opened") { throw "the owner's account: $mine" }
+          $password = ConvertTo-SecureString ([Guid]::NewGuid().ToString() + 'aA1!') -AsPlainText -Force
+          New-LocalUser enablit-other -Password $password | Out-Null
+          Add-LocalGroupMember -SID 'S-1-5-32-545' -Member enablit-other -ErrorAction SilentlyContinue
+          $credential = New-Object Management.Automation.PSCredential("$env:COMPUTERNAME\enablit-other", $password)
+          $p = Start-Process powershell -Credential $credential -LoadUserProfile -WorkingDirectory C:\ -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP\other.txt" -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$shared\check.ps1"
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'the other account did not answer' }
+          $theirs = (Get-Content "$env:RUNNER_TEMP\other.txt" -Raw).Trim()
+          "owner: $mine"; "other account: $theirs"
+          if ($theirs -ne "own=3 bytes=$size key=refused") { throw 'the other account' }
+          Enablit "--key-drop=$data"
+          if (Test-Path "$data\second-account-check.protected") { throw 'the key is still there after forgetting' }
 
       - name: Installer size and checksum
         shell: bash

@@ -1,6 +1,6 @@
 package com.pratham.cloudstorage.desktop.drives
 
-import com.pratham.cloudstorage.desktop.secrets.KeySpike
+import com.pratham.cloudstorage.NodeSigner
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -85,7 +85,7 @@ class DrivesTest {
 
     @Test
     fun nodeIdMatchesThePhoneFormat() {
-        val id = KeySpike.nodeIdOf(ByteArray(91) { it.toByte() })
+        val id = NodeSigner.deriveNodeId(ByteArray(91) { it.toByte() })
         assertTrue(Regex("[0-9A-F]{64}").matches(id), id)
     }
 }

@@ -12,10 +12,8 @@ dependencies {
     implementation(project(":node-core"))
     implementation(compose.desktop.currentOs)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.7.3")
-    // Win32 volume calls (drive letters, volume GUIDs, drive types).
+    // Win32 volume calls (drive letters, volume GUIDs, drive types), DPAPI and the macOS Keychain.
     implementation("net.java.dev.jna:jna-platform:5.14.0")
-    // macOS Keychain / Windows Credential Manager (DPAPI-protected) for the key-storage spike.
-    implementation("com.github.javakeyring:java-keyring:1.0.4")
 
     testImplementation(kotlin("test-junit"))
     testImplementation(testFixtures(project(":node-core")))
@@ -28,6 +26,14 @@ kotlin {
 
 // The drive tests run on real volumes in CI; its log is all there is to see why one failed.
 tasks.withType<Test>().configureEach { testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }
+
+// The real relay for RealRelayTest, as a program of its own: it uses another Ktor version than the node.
+tasks.named<Test>("test") {
+    val relay = project(":relay").layout.buildDirectory.dir("install/relay/lib")
+    dependsOn(":relay:installDist")
+    inputs.dir(relay)
+    systemProperty("enablit.relay.lib", relay.get().asFile.path)
+}
 
 compose.desktop {
     application {
