@@ -7,13 +7,19 @@ The cloud behind the screens is built and tested. The screens are drawn and **wa
   `docs/design/redesign/v2/desktop-versions.html`, https://claude.ai/artifact/ERgG6C5vzxTfaAbREy7NV9. A: panels on a board. B: the plugged-in drives lead. C: one table of everything.
   The other screens are drawn again in the chosen version and approved before any are built.
 - **The owner's answer to those: too much information, intimidating for a new person (2026-12-23). The app is for a general audience and must be very simple to use, setup included.**
-  Redrawn whole, clickable: `docs/design/redesign/v2/desktop-simple.html`, https://claude.ai/artifact/2r7HkzGHiPpi7Y5KodPnSR. Waits for approval. Its rules:
-  - one thing and one main button per screen; Home says only whether the drive is online, with "Open on my phone" and "Share with someone";
-  - setup is three steps: plug in, name and password, scan with the phone;
-  - three menu items (Home, People, More). Activity, Bin, settings and the log are behind More;
-  - everyday words: "Safely remove", "Deleted files", "What happened"; no format, speed, ping or role names. A limit shows only where it matters (files under 4 GB);
-  - an error is the same screen with what happened, one thing to do and "Report this problem".
-  - Not drawn, same pattern: a lost key, damaged settings, opened twice, quitting while a file moves, changing the password.
+  First redrawn very sparsely: `docs/design/redesign/v2/desktop-simple.html`.
+- **The owner's answer to that: now too empty. The balance to aim for is the web console's, as inspiration and not a copy (2026-12-23).**
+  Redrawn whole, clickable: `docs/design/redesign/v2/desktop-balanced.html`, https://claude.ai/artifact/MewKx3DTaHfGyofq7r7YnY. Waits for approval. Its rules:
+  - a sidebar with five pages (Home, People, Activity, Bin, Settings; the same words as the console) and whether the drive is online;
+  - Home has three parts: the drive with its space, "Open it on your phone" (code always visible) beside "Share it", and the drive's folders. Files that are moving take the folders' place.
+    An empty drive on day one shows where to drop files; Home never relies on activity or people to look right;
+  - the other pages: a title, one sentence, then full-width rows. Pages fill the window with familiar things (files, folders, people), not with facts about the system;
+  - setup is three steps, listed on the left, with the one thing to do on the right;
+  - everyday words; no format, speed, ping, charts or role names. A limit shows only where it matters (files under 4 GB);
+  - a problem turns the top of Home into one large message: what happened, the one thing to do, "Report this problem".
+  - **Sharing gives each person their own name and password** (`NodeSecurity.createProfile`, already there). An invite link asks the guest for the *owner's* name and password (`redeemInvite`), so the computer app doesn't offer it.
+  - Needs small work in the node first: number of files per folder from the search index, and whether a person has signed in yet.
+  - Not drawn, same pattern: damaged settings, opened twice.
 - Asked with it: opening at sign-in and staying awake are both **off** until the person switches them on.
 
 ## The running cloud (`desktop/.../host/ComputerNode.kt`)
