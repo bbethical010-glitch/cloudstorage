@@ -45,7 +45,8 @@ object FakeAndroidKeyStore {
         private lateinit var spec: KeyGenParameterSpec
         override fun initialize(keysize: Int, random: SecureRandom?) = Unit
         override fun initialize(params: AlgorithmParameterSpec, random: SecureRandom?) { spec = params as KeyGenParameterSpec }
-        override fun generateKeyPair(): KeyPair = KeyPairGenerator.getInstance("EC", "SunEC").apply { initialize(spec.algorithmParameterSpec) }
+        // Not "SunEC" by name: Robolectric puts Conscrypt first on Linux (GitHub), and SunEC cannot start behind it.
+        override fun generateKeyPair(): KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(spec.algorithmParameterSpec) }
             .generateKeyPair().also { keys[spec.keystoreAlias] = it }
     }
 

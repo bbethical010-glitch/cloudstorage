@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // shares, roles, routes and the relay tunnel. Pure JVM: no android.* (NodeCoreBoundaryTest). See DESKTOP_PLAN.md §3.
 plugins {
     id("org.jetbrains.kotlin.jvm")
+    `java-test-fixtures` // The storage rules every host must keep, run by :app over SAF and by :desktop over a drive.
 }
 
 // Keep these equal to app/build.gradle.kts: this code runs inside the phone app, so a newer version here would
@@ -19,6 +20,8 @@ dependencies {
     api("com.google.code.gson:gson:2.10.1")
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
     api("org.apache.commons:commons-compress:1.26.1")
+
+    testFixturesImplementation(kotlin("test-junit"))
 
     testImplementation(kotlin("test-junit"))
     testImplementation("io.ktor:ktor-server-test-host:$ktorVersion")

@@ -204,6 +204,30 @@ test('a folder the phone cannot read is said to be unreadable, never empty', asy
   await expect(alert).toHaveCount(0);
 });
 
+test('a drive pulled out of the computer is said to be unplugged, and its files come back with it', async ({ page }) => {
+  const host = await open(page);
+  host.state.filesStatus = 503;
+  host.state.filesError = 'DRIVE_UNPLUGGED';
+  await page.reload();
+  const alert = page.getByRole('alert').filter({ hasText: "The drive isn't plugged in" });
+  await expect(alert).toContainText('Plug it back in, then try again.');
+  await expect(alert).toHaveAttribute('data-request-error-kind', 'storage-disconnected');
+  await expect(page.getByText(/HTTP 503|DRIVE_UNPLUGGED|This folder is empty/)).toHaveCount(0);
+  host.state.filesStatus = 200;
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect(files(page).getByText(UI_REPAIR_FILE, { exact: true })).toBeVisible();
+  await expect(alert).toHaveCount(0);
+});
+
+test('a delete on a drive that was pulled out says nothing was deleted', async ({ page }) => {
+  const host = await open(page);
+  host.state.mutationStatus = 503;
+  host.state.mutationError = 'DRIVE_UNPLUGGED';
+  await deleteFolder(page);
+  await expect(page.getByText(/Plug it back in, then try again\. Nothing was deleted\./).first()).toBeVisible({ timeout: 10_000 });
+  await expect(folder(page).first()).toBeVisible();
+});
+
 test('a delete the phone cannot check says nothing was deleted and keeps the folder', async ({ page }) => {
   const host = await open(page);
   host.state.mutationStatus = 503;

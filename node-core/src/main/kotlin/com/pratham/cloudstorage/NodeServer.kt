@@ -112,7 +112,7 @@ fun Application.nodeServer(host: NodeHost) {
             call.respond(HttpStatusCode.OK)
         }
 
-        nodeAuthorization(host.authStore, rootAvailable = host.storage::available) { request ->
+        nodeAuthorization(host.authStore, rootAvailable = host.storage::available, unavailableCode = { host.storage.unavailableCode }) { request ->
             val path = request.request.queryParameters["path"] ?: request.request.queryParameters["relativePath"]
             val capability = request.request.queryParameters["token"]?.let { host.mediaTokens[it] }
             if (path != null && capability?.isValid(host.authStore, path) == true) {

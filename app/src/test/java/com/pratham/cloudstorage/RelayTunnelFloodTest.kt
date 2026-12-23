@@ -19,7 +19,6 @@ import java.nio.ByteBuffer
 import java.time.Duration
 import java.util.Collections
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 import io.ktor.client.plugins.websocket.WebSockets as ClientWebSockets
 import io.ktor.server.websocket.WebSockets as ServerWebSockets
 
@@ -110,13 +109,7 @@ class RelayTunnelFloodTest {
         val client = HttpClient(OkHttp) {
             install(ClientWebSockets) { maxFrameSize = 8L * 1024 * 1024 }
             engine {
-                config {
-                    pingInterval(15, TimeUnit.SECONDS)
-                    retryOnConnectionFailure(true)
-                    connectTimeout(RelayConnectionPolicy.NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                    readTimeout(RelayConnectionPolicy.NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                    writeTimeout(RelayConnectionPolicy.NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                }
+                config { RelayConnectionPolicy.configure(this) }
             }
             expectSuccess = false
         }

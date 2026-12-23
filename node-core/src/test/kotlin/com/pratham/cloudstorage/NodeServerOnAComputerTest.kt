@@ -38,6 +38,10 @@ class NodeServerOnAComputerTest {
 
     private class Folder(private val root: File) : HostStorage, OfflineStorage, BinStorage {
         var pluggedIn = true
+        var refusal: StorageRefusal? = null
+        var whyUnavailable: String? = null
+        override fun refusal(path: CanonicalStoragePath, size: Long) = refusal
+        override val unavailableCode get() = whyUnavailable ?: super<HostStorage>.unavailableCode
         private fun file(path: CanonicalStoragePath) = path.segments.fold(root) { parent, name -> File(parent, name) }
         override val rootId = "volume-1"
         override fun available() = pluggedIn
@@ -148,6 +152,30 @@ class NodeServerOnAComputerTest {
             val page = client.get(path)
             assertEquals("<html>console</html>" to "no-cache", page.bodyAsText() to page.headers[HttpHeaders.CacheControl], path)
         }
+    }
+
+    /** Said before the file is sent, with a reason the console can explain. */
+    @Test fun aFileTheDriveCanNeverHoldIsRefusedAtTheStart() = computer { token ->
+        suspend fun start() = client.post("/api/uploads/v1/init") {
+            header("X-Session-Token", token)
+            setBody("""{"version":1,"filename":"film.mkv","targetPath":"","totalSize":1,"totalChunks":1,"chunkSize":1,"sha256":"${"a".repeat(64)}","fingerprint":"${"b".repeat(64)}"}""")
+        }
+        for ((reason, status) in mapOf(StorageRefusal.FILE_TOO_BIG_FOR_DRIVE to 413, StorageRefusal.DRIVE_FULL to 507,
+            StorageRefusal.NAME_NOT_ALLOWED_ON_DRIVE to 422, StorageRefusal.NAME_DIFFERS_ONLY_IN_CASE to 409)) {
+            storage.refusal = reason
+            val answer = start()
+            assertEquals(status to reason.name, answer.status.value to answer.json()["error"].asString)
+        }
+        storage.refusal = null
+        assertEquals(HttpStatusCode.OK, start().status, "a refused file leaves nothing behind that blocks it later")
+    }
+
+    @Test fun theStorageSaysWhyItIsNotThere() = computer { token ->
+        storage.pluggedIn = false
+        suspend fun why() = client.get("/api/files") { header("X-Session-Token", token) }.let { it.status to it.json()["error"].asString }
+        assertEquals(HttpStatusCode.ServiceUnavailable to "STORAGE_ROOT_CHANGED", why())
+        storage.whyUnavailable = "DRIVE_UNPLUGGED"
+        assertEquals(HttpStatusCode.ServiceUnavailable to "DRIVE_UNPLUGGED", why())
     }
 
     @Test fun signInBrowseDownloadDeleteAndUndo() = computer { token ->

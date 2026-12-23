@@ -55,6 +55,8 @@ interface HostStorage {
     val rootId: String
     /** False once the owner chose another folder, access was withdrawn, or the drive is gone. */
     fun available(): Boolean
+    /** What a signed-in person is told while [available] is false, as an error code. */
+    val unavailableCode: String get() = "STORAGE_ROOT_CHANGED"
     fun root(): HostNode?
     /** The folder at [path] for [list], or null when nothing is there. */
     fun folderId(path: String): String?

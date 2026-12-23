@@ -197,7 +197,8 @@ object NodeRequestPaths {
 }
 
 /** Mounted once before every retained route, shared by HTTP and forwarded transport requests. */
-fun Route.nodeAuthorization(prefs: KeyValueStore, rootAvailable: () -> Boolean = { true }, preview: (ApplicationCall) -> StoragePrincipal? = { null }) {
+fun Route.nodeAuthorization(prefs: KeyValueStore, rootAvailable: () -> Boolean = { true },
+    unavailableCode: () -> String = { "STORAGE_ROOT_CHANGED" }, preview: (ApplicationCall) -> StoragePrincipal? = { null }) {
     intercept(ApplicationCallPipeline.Call) {
         val path = call.request.path()
         if (path != "/api" && !path.startsWith("/api/") && path !in setOf("/audit", "/audit/export", "/analytics/summary")) return@intercept
@@ -205,7 +206,7 @@ fun Route.nodeAuthorization(prefs: KeyValueStore, rootAvailable: () -> Boolean =
         val rule = NodeRoutePolicy.rule(call.request.httpMethod.value, path)
         if (rule == null) { call.respond(HttpStatusCode.NotFound, mapOf("error" to "UNKNOWN_API_ROUTE")); finish(); return@intercept }
         if (rule.public) return@intercept
-        if (!rootAvailable()) { call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "STORAGE_ROOT_CHANGED")); finish(); return@intercept }
+        if (!rootAvailable()) { call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to unavailableCode())); finish(); return@intercept }
         val status = NodeSecurity.sessionStatus(prefs, call.nodeSessionToken())
         val session = (status as? NodeSecurity.SessionStatus.Valid)?.record
         val principal = session?.let(::StoragePrincipal) ?: if (path == "/api/file-content") preview(call) else null

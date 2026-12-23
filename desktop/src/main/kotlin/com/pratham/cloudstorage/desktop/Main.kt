@@ -98,7 +98,7 @@ private fun SpikeScreen() {
 
         Section("Drives (${drives.size})") {
             LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(drives, key = { it.id }) { d ->
+                items(drives, key = { it.id + it.mountPoint }) { d ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(if (d.external) "EXTERNAL" else "INTERNAL", color = if (d.external) Yellow else Text2, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
                         Column(Modifier.weight(1f)) {
