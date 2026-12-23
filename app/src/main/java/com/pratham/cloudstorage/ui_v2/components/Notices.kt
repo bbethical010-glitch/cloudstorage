@@ -1,10 +1,19 @@
 package com.pratham.cloudstorage.ui_v2.components
 
-import com.pratham.cloudstorage.AppProblem
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,14 +23,26 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.FilesNotice
 import com.pratham.cloudstorage.TransferItem
 import com.pratham.cloudstorage.TransferSnapshot
 import com.pratham.cloudstorage.TransferStatus
+import com.pratham.cloudstorage.ui_v2.components.graphite.GLift
 import com.pratham.cloudstorage.ui_v2.components.graphite.GToast
 import com.pratham.cloudstorage.ui_v2.components.graphite.GToastKind
+import com.pratham.cloudstorage.ui_v2.components.graphite.hardShadow
+import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteStroke
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -81,33 +102,68 @@ internal class TransferBatches(private val since: Long) {
     }
 }
 
-/** Short messages over the bottom of the screen: how a file action ended, and each batch of files that arrived or left. */
+/**
+ * Short messages over the bottom of the screen: what is being done now ([doing]), how a file action ended, and each batch
+ * of files that arrived or left. An error keeps its place when the next action works, so it can still be read and reported.
+ */
 @Composable
-internal fun NoticesV2(files: FilesNotice?, transfers: TransferSnapshot, onOpenTransfers: () -> Unit, modifier: Modifier = Modifier) {
-    var shown by remember { mutableStateOf<AppNotice?>(null) }
+internal fun NoticesV2(files: FilesNotice?, transfers: TransferSnapshot, onOpenTransfers: () -> Unit, modifier: Modifier = Modifier, doing: String? = null) {
+    var good by remember { mutableStateOf<AppNotice?>(null) }
+    var bad by remember { mutableStateOf<AppNotice?>(null) }
+    fun show(notice: AppNotice) { if (notice.done) good = notice else { bad = notice; good = null } }
     // Saved, so turning the phone doesn't say it again.
     var lastSeen by rememberSaveable { mutableStateOf(files?.id ?: 0L) }
     LaunchedEffect(files?.id) {
         val notice = files ?: return@LaunchedEffect
-        if (notice.id != lastSeen) { lastSeen = notice.id; shown = AppNotice(notice.done, notice.title, notice.detail, code = notice.code) }
+        if (notice.id != lastSeen) { lastSeen = notice.id; show(AppNotice(notice.done, notice.title, notice.detail, code = notice.code)) }
     }
     val latest by rememberUpdatedState(transfers)
     LaunchedEffect(Unit) {
         val batches = TransferBatches(System.currentTimeMillis())
         // Between two files of one batch nothing may be running for a moment, so the end is waited for.
-        snapshotFlow { latest }.collectLatest { if (!batches.take(it)) { delay(BATCH_END_MS); batches.summary()?.let { notice -> shown = notice } } }
+        snapshotFlow { latest }.collectLatest { if (!batches.take(it)) { delay(BATCH_END_MS); batches.summary()?.let { notice -> show(notice) } } }
     }
-    val notice = shown ?: return
+    // Most changes are done before anyone could read what they are.
+    var slow by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(doing) { if (doing != null) delay(DOING_AFTER_MS); slow = doing }
     // An error stays long enough to read it and decide to report it.
-    LaunchedEffect(notice) { delay(if (notice.done) 5_000 else ERROR_SHOWN_MS); shown = null }
-    Box(modifier.padding(12.dp).clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Dismiss") { shown = null }) {
+    LaunchedEffect(good) { if (good != null) { delay(5_000); good = null } }
+    LaunchedEffect(bad) { if (bad != null) { delay(ERROR_SHOWN_MS); bad = null } }
+    if (good == null && bad == null && slow == null) return
+    Column(modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        bad?.let { NoticeCard(it, { bad = null }, onOpenTransfers) }
+        val now = slow
+        if (now != null) DoingCard(now) else good?.let { NoticeCard(it, { good = null }, onOpenTransfers) }
+    }
+}
+
+@Composable
+private fun NoticeCard(notice: AppNotice, onDismiss: () -> Unit, onOpenTransfers: () -> Unit) {
+    Box(Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Dismiss", onClick = onDismiss)) {
         GToast(if (notice.done) GToastKind.Success else GToastKind.Error, notice.title,
             // Files that didn't finish are reported from Activity, where "See" leads.
             problem = notice.problem(),
             message = notice.detail,
-            actionLabel = "See".takeIf { notice.aboutTransfers }, onAction = { shown = null; onOpenTransfers() })
+            actionLabel = "See".takeIf { notice.aboutTransfers }, onAction = { onDismiss(); onOpenTransfers() })
     }
 }
 
+/** What the app is doing with the drive right now. */
+@Composable
+private fun DoingCard(text: String) {
+    val c = GraphiteTheme.colors
+    val shape = RoundedCornerShape(GraphiteRadius.Card)
+    Row(
+        Modifier.fillMaxWidth().hardShadow(c.hardShadow, GLift.Card, GraphiteRadius.Card).clip(shape).background(c.surface)
+            .border(GraphiteStroke.Emphasis, c.outline, shape).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically
+    ) {
+        CircularProgressIndicator(Modifier.size(20.dp), color = c.primary, trackColor = c.surface2, strokeWidth = 2.dp)
+        Text(text, style = EnablitTypographyV2.titleSmall, color = c.text)
+    }
+}
+
+private const val DOING_AFTER_MS = 300L
 private const val BATCH_END_MS = 3_000L
 private const val ERROR_SHOWN_MS = 20_000L

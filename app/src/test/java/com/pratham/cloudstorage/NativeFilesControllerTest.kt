@@ -282,4 +282,126 @@ class NativeFilesControllerTest {
         assertFalse(controller.state.value.notice!!.done)
         assertNotNull("the list stays", controller.state.value.folder)
     }
+
+    /** A drive that answers slowly: the next read waits until [release]. */
+    private class Slow(private val provider: TestNativeDocuments) {
+        val entered = CountDownLatch(1); private val gate = CountDownLatch(1)
+        init { provider.afterQuery = { entered.countDown(); check(gate.await(5, TimeUnit.SECONDS)) } }
+        fun release() { provider.afterQuery = null; gate.countDown() }
+    }
+    private fun binned(provider: TestNativeDocuments) = NativeFileRepository(provider, moveToBin = { path -> provider.rows.remove(path.relative) }) {}
+    private suspend fun NativeFilesController.settled(check: (NativeFilesState) -> Boolean = { true }) =
+        withTimeout(5000) { state.first { it.folder != null && !it.loading && !it.working && check(it) } }
+    private fun NativeFilesController.entry(name: String) = state.value.folder!!.entries.single { it.document.name == name }
+
+    @Test fun whatIsAskedForDuringASlowChangeHappensAfterItAndIsNeverDropped() = runBlocking {
+        val provider = TestNativeDocuments(); listOf("a", "b", "c").forEach { provider.add(it) }
+        val controller = NativeFilesController(this, { binned(provider) })
+        controller.refresh(); controller.settled()
+        val slow = Slow(provider)
+        controller.rename(controller.entry("a").document, "z"); yield()
+        assertTrue(slow.entered.await(5, TimeUnit.SECONDS))
+        assertEquals("Renaming…", controller.state.value.doing)
+        controller.delete(controller.entry("b").document)
+        controller.delete(controller.entry("b").document) // asked twice: still one thing to do
+        controller.create("new")
+        assertEquals("nothing overlaps", listOf("a", "b", "c"), names(controller))
+        slow.release()
+        controller.settled { it.notice?.title == "Folder created" }
+        assertEquals(listOf("new", "c", "z"), names(controller))
+        assertEquals(setOf("", "z", "c", "new"), provider.rows.keys.toSet())
+        assertNull(controller.state.value.doing)
+        assertEquals("three things were done and said", 3L, controller.state.value.notice!!.id)
+    }
+
+    @Test fun anItemCanBeRenamedAgainOrDeletedWhileItIsBeingRenamed() = runBlocking {
+        val provider = TestNativeDocuments(); provider.add("a"); provider.add("b")
+        val controller = NativeFilesController(this, { binned(provider) })
+        controller.refresh(); controller.settled()
+        val slow = Slow(provider)
+        controller.rename(controller.entry("a").document, "z"); yield()
+        assertTrue(slow.entered.await(5, TimeUnit.SECONDS))
+        controller.rename(controller.entry("a").document, "y")
+        controller.delete(controller.entry("a").document)
+        slow.release()
+        controller.settled { it.notice?.title == "Moved to the Bin" }
+        assertEquals(listOf("rename:a", "rename:z"), provider.writes)
+        assertEquals(listOf("b"), names(controller))
+        assertEquals(setOf("", "b"), provider.rows.keys.toSet())
+    }
+
+    @Test fun aChangeThatFailsStillLetsTheNextOneRun() = runBlocking {
+        val provider = TestNativeDocuments(); listOf("a", "b", "taken").forEach { provider.add(it) }
+        val controller = NativeFilesController(this, { binned(provider) })
+        controller.refresh(); controller.settled()
+        val said = mutableListOf<FilesNotice>()
+        val slow = Slow(provider)
+        controller.rename(controller.entry("a").document, "taken"); yield()
+        assertTrue(slow.entered.await(5, TimeUnit.SECONDS))
+        controller.delete(controller.entry("b").document)
+        val hearing = launch(Dispatchers.Unconfined) { controller.state.collect { state -> state.notice?.let { if (it !in said) said += it } } }
+        slow.release()
+        controller.settled { it.notice?.title == "Moved to the Bin" }
+        hearing.cancel()
+        assertEquals(listOf("Couldn't rename it", "Moved to the Bin"), said.map { it.title })
+        assertEquals(listOf("a", "taken"), names(controller))
+    }
+
+    @Test fun aFolderTappedDuringAChangeOpensAfterItUnderItsNewName() = runBlocking {
+        val provider = TestNativeDocuments(); provider.add("folder", true); provider.add("folder/inside")
+        val controller = NativeFilesController(this, { binned(provider) })
+        controller.refresh(); controller.settled()
+        val slow = Slow(provider)
+        controller.rename(controller.entry("folder").document, "renamed"); yield()
+        assertTrue(slow.entered.await(5, TimeUnit.SECONDS))
+        controller.navigate(controller.entry("folder"))
+        // The test drive keeps the paths of what is inside: give it the ones a real drive would have.
+        provider.rows["renamed/inside"] = provider.rows.remove("folder/inside")!!
+        slow.release()
+        controller.settled { it.path.relative == "renamed" }
+        assertEquals(listOf("inside"), names(controller)); assertNull(controller.state.value.error)
+    }
+
+    @Test fun aReadingFromBeforeAChangeNeverBringsTheDeletedItemBack() = runBlocking {
+        val provider = TestNativeDocuments(); provider.add("a"); provider.add("b")
+        val controller = NativeFilesController(this, { binned(provider) })
+        controller.refresh(); controller.settled()
+        val slow = Slow(provider)
+        controller.refreshQuietly(); yield()
+        assertTrue(slow.entered.await(5, TimeUnit.SECONDS))
+        provider.afterQuery = null // only the reading that already began is slow
+        val lists = mutableListOf<List<String>?>()
+        controller.delete(controller.entry("a").document)
+        controller.settled { it.notice != null }
+        val watching = launch(Dispatchers.Unconfined) { controller.state.collect { lists += it.folder?.entries?.map { entry -> entry.document.name } } }
+        slow.release()
+        repeat(20) { delay(10) }
+        watching.cancel()
+        assertEquals(setOf(listOf("b")), lists.toSet())
+    }
+
+    @Test fun aRenamedItemAndANewFolderAreInTheListAtOnce() = runBlocking {
+        val provider = TestNativeDocuments(); provider.add("a"); provider.add("c")
+        val controller = NativeFilesController(this, { binned(provider) })
+        controller.refresh(); controller.settled()
+        val seen = mutableListOf<Pair<String, List<String>>>()
+        val watching = launch(Dispatchers.Unconfined) { controller.state.collect { state -> state.notice?.let { seen += it.title to names(controller)!! } } }
+        controller.rename(controller.entry("a").document, "d"); controller.settled { it.notice?.title == "Renamed" }
+        controller.create("new"); controller.settled { it.notice?.title == "Folder created" }
+        watching.cancel()
+        assertEquals("Renamed" to listOf("c", "d"), seen.first())
+        assertEquals("Folder created" to listOf("new", "c", "d"), seen.first { it.first == "Folder created" })
+    }
+
+    @Test fun aChangeThatCannotStartSaysSo() = runBlocking {
+        val provider = TestNativeDocuments(); val a = provider.add("a")
+        val controller = NativeFilesController(this, { binned(provider) }, Dispatchers.Unconfined)
+        controller.delete(a) // the folder was never read
+        val notice = controller.state.value.notice!!
+        assertFalse(notice.done); assertEquals("FILES_DELETE NOT_READY", notice.code)
+        controller.refresh(); yield()
+        controller.delete(a.copy(id = "gone meanwhile"))
+        assertEquals("It isn't in this folder any more.", controller.state.value.notice!!.detail)
+        assertTrue(provider.rows.containsKey("a"))
+    }
 }

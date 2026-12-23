@@ -16,7 +16,17 @@ data class NativeDocument(
 )
 
 data class NativeFileEntry(val path: CanonicalStoragePath, val document: NativeDocument)
-data class NativeFolder(val path: CanonicalStoragePath, val document: NativeDocument, val entries: List<NativeFileEntry>)
+data class NativeFolder(val path: CanonicalStoragePath, val document: NativeDocument, val entries: List<NativeFileEntry>) {
+    /** This folder after a change here: without the entries at [gone], and with [added] in its place. */
+    fun changed(gone: Set<String>, added: NativeFileEntry?): NativeFolder =
+        if (gone.isEmpty() && added == null) this
+        else copy(entries = (entries.filterNot { it.path.relative in gone || it.path == added?.path } + listOfNotNull(added)).sortedWith(ORDER))
+
+    companion object {
+        /** Folders first, then by name. */
+        val ORDER = compareBy<NativeFileEntry> { !it.document.directory }.thenBy { it.document.name.lowercase() }.thenBy { it.document.name }
+    }
+}
 
 /** Stable classification for truthful Android file-browser state rendering. */
 enum class NativeFilesErrorKind {
@@ -59,6 +69,9 @@ class NativeFileRepository(
         private const val MAX_DEPTH = 64
     }
 
+    /** The folders this instance has listed. */
+    private val listed = java.util.concurrent.ConcurrentHashMap<String, NativeDocument>()
+
     fun checkCurrent() = checkAccess(false)
 
     private fun allowed(path: CanonicalStoragePath) {
@@ -96,6 +109,17 @@ class NativeFileRepository(
         return current
     }
 
+    /**
+     * The folder at [path]. One listed here before is asked about alone: finding it from the top reads every folder on
+     * the way, which takes seconds when one of them holds thousands of files.
+     */
+    private fun folder(path: CanonicalStoragePath): NativeDocument {
+        allowed(path)
+        val known = listed[path.relative] ?: return resolve(path)
+        val now = try { read { documents.reread(known) } } catch (error: java.io.IOException) { null } catch (error: IllegalArgumentException) { null }
+        return now?.takeIf { it.id == known.id && it.name == known.name && it.directory } ?: resolve(path)
+    }
+
     fun list(path: CanonicalStoragePath): NativeFolder {
         val directory = resolve(path)
         val entries = children(directory).map { NativeFileEntry(path.child(it.name), it) }
@@ -103,16 +127,24 @@ class NativeFileRepository(
             // SecureVault is turned off for now (2026-12-22): a SecureVault folder an older app made stays on the drive,
             // untouched, but is not listed. Its guards (VaultPathPolicy) still apply if it is reached directly.
             .filterNot { it.document.directory && it.path.relative == VaultPathPolicy.VAULT_FOLDER }
-            .sortedWith(compareBy<NativeFileEntry> { !it.document.directory }.thenBy { it.document.name.lowercase() }.thenBy { it.document.name })
+            .sortedWith(NativeFolder.ORDER)
         checkAccess(false)
+        listed[path.relative] = directory
         return NativeFolder(path, directory, entries)
     }
 
-    private fun current(entry: NativeFileEntry): NativeDocument {
-        if (entry.path.segments.isEmpty()) throw NativeFileProblem("The selected root cannot be renamed or deleted.")
-        val actual = resolve(entry.path)
+    /** [entry] as it is now, found in [siblings]: its folder, freshly read. */
+    private fun current(entry: NativeFileEntry, siblings: List<NativeDocument>): NativeDocument {
+        allowed(entry.path)
+        val actual = siblings.singleOrNull { it.name == entry.path.segments.last() }
+            ?: throw NativeFileProblem("File or folder is no longer available. Refresh or go Up.")
         if (actual != entry.document) throw NativeFileProblem("The selected item changed. Refresh and select it again.")
         return actual
+    }
+
+    private fun parent(entry: NativeFileEntry): CanonicalStoragePath {
+        if (entry.path.segments.isEmpty()) throw NativeFileProblem("The selected root cannot be renamed or deleted.")
+        return CanonicalStoragePath.parse(entry.path.segments.dropLast(1).joinToString("/"))
     }
 
     private fun name(parent: CanonicalStoragePath, value: String): CanonicalStoragePath {
@@ -135,15 +167,17 @@ class NativeFileRepository(
         }
     }
 
-    fun createFolder(parent: CanonicalStoragePath, value: String) {
+    /** The new folder. */
+    fun createFolder(parent: CanonicalStoragePath, value: String): NativeFileEntry {
         val path = name(parent, value)
-        val directory = resolve(parent)
+        val directory = folder(parent)
         if (!directory.canCreate) throw NativeFileProblem("This provider does not allow creating folders here.")
         if (children(directory).any { it.name == value }) throw NativeFileProblem("A file or folder with that name already exists.")
-        mutate {
+        return mutate {
             val created = documents.createDirectory(directory, value)
-            if (created.name != value || !created.directory || resolve(path).id != created.id)
+            if (created.name != value || !created.directory || documents.reread(created).id != created.id)
                 throw NativeFileProblem("The provider changed the folder name or could not verify creation.")
+            NativeFileEntry(path, created)
         }
     }
 
@@ -158,20 +192,22 @@ class NativeFileRepository(
         }
     }
 
-    fun rename(entry: NativeFileEntry, value: String) {
-        val parent = CanonicalStoragePath.parse(entry.path.segments.dropLast(1).joinToString("/"))
+    /** The item under its new name. */
+    fun rename(entry: NativeFileEntry, value: String): NativeFileEntry {
+        val parent = parent(entry)
         val destination = name(parent, value)
-        val actual = current(entry)
+        val siblings = children(folder(parent))
+        val actual = current(entry, siblings)
         if (!actual.canRename) throw NativeFileProblem("The provider does not support renaming this item.")
-        if (value == actual.name) return
+        if (value == actual.name) return entry
+        if (siblings.any { it.name == value }) throw NativeFileProblem("A file or folder with that name already exists.")
         tree(entry, mutableSetOf(), mutableListOf())
-        val directory = resolve(parent)
-        if (children(directory).any { it.name == value }) throw NativeFileProblem("A file or folder with that name already exists.")
-        current(entry)
-        mutate {
+        if (read { documents.reread(actual) } != actual) throw NativeFileProblem("The selected item changed. Refresh and select it again.")
+        return mutate {
             val renamed = documents.rename(actual, value)
-            if (renamed.name != value || resolve(destination).id != renamed.id)
+            if (renamed.name != value || documents.reread(renamed).id != renamed.id)
                 throw NativeFileProblem("The provider did not confirm the requested name.")
+            NativeFileEntry(destination, renamed)
         }
     }
 
@@ -180,7 +216,10 @@ class NativeFileRepository(
         moveToBin?.let { bin -> moveSelectionToBin(entries, bin); return }
         val plan = mutableListOf<NativeFileEntry>()
         val seen = mutableSetOf<String>()
-        entries.forEach { current(it); tree(it, seen, plan) }
+        entries.groupBy(::parent).forEach { (parent, inside) ->
+            val siblings = children(folder(parent))
+            inside.forEach { current(it, siblings); tree(it, seen, plan) }
+        }
         if (plan.any { !it.document.canDelete }) throw NativeFileProblem("The provider does not support deleting every selected item.")
         var confirmed = 0
         try {
@@ -202,19 +241,21 @@ class NativeFileRepository(
         }
     }
 
-    /** Moves each selected item (not ones inside another selected folder) to the Bin and checks it left its folder. */
+    /** Moves each selected item (not ones inside another selected folder) to the Bin and checks that they left their folder, reading it once before and once after. */
     private fun moveSelectionToBin(entries: List<NativeFileEntry>, bin: (CanonicalStoragePath) -> Unit) {
         val selected = entries.distinctBy { it.path }
         val tops = selected.filter { entry -> selected.none { other -> other !== entry && other.path != entry.path && entry.path.isWithin(other.path) } }
         var moved = 0
         try {
-            for (entry in tops) {
-                val actual = current(entry)
-                if (!actual.canDelete) throw NativeFileProblem("The provider does not support deleting this item.")
-                mutate { bin(entry.path) }
-                val parent = resolve(CanonicalStoragePath.parse(entry.path.segments.dropLast(1).joinToString("/")))
-                if (children(parent).any { it.id == actual.id }) throw NativeFileProblem("The provider still reports a deleted item.")
-                moved++
+            for ((parent, inside) in tops.groupBy(::parent)) {
+                val directory = folder(parent)
+                val siblings = children(directory)
+                val actual = inside.map { current(it, siblings) }
+                if (actual.any { !it.canDelete }) throw NativeFileProblem("The provider does not support deleting this item.")
+                for (entry in inside) { mutate { bin(entry.path) }; moved++ }
+                val ids = actual.mapTo(HashSet()) { it.id }
+                val left = children(directory).count { it.id in ids }
+                if (left > 0) { moved -= left; throw NativeFileProblem("The provider still reports a deleted item.") }
             }
         } catch (error: Exception) {
             throw NativeFileProblem("Moving to the Bin stopped: $moved item(s) moved. Refresh the folder before trying again.", cause = error)

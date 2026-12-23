@@ -53,6 +53,8 @@ class DiagnosticLogBuffer(
 ) {
     private val state = MutableStateFlow<List<String>>(emptyList())
     private var sequence = 0L
+    /** The last line while it is a run of the same event, see [appendRun]. */
+    private var run: Run? = null
     val events = state.asStateFlow()
 
     init { require(maxEvents > 0 && maxBytes >= 1024) }
@@ -62,17 +64,45 @@ class DiagnosticLogBuffer(
         // Sanitize before truncation so a cut secret cannot evade redaction.
         val safe = DiagnosticRedactor.text(event).take(768)
         val line = "[${clock()}] #${++sequence} $safe"
-        val retained = (state.value + line).takeLast(maxEvents).toMutableList()
+        run = null
+        keep(state.value + line)
+        return line
+    }
+
+    private class Run(val event: String, val start: String, var last: Instant) { var count = 1; var longestGap = 0L }
+
+    /**
+     * For something that happens every few seconds: as long as nothing else is logged in between, it stays one line,
+     * with how often it came, until when, and the longest wait between two. Otherwise it would push everything else out.
+     */
+    @Synchronized
+    fun appendRun(event: String): String {
+        val now = clock()
+        val current = run?.takeIf { it.event == event && state.value.isNotEmpty() }
+        if (current == null) {
+            val line = append(event)
+            run = Run(event, line, now)
+            return line
+        }
+        current.count++
+        current.longestGap = maxOf(current.longestGap, java.time.Duration.between(current.last, now).toMillis())
+        current.last = now
+        val line = "${current.start} times=${current.count} until=$now longestGapMs=${current.longestGap}"
+        keep(state.value.dropLast(1) + line)
+        return line
+    }
+
+    private fun keep(lines: List<String>) {
+        val retained = lines.takeLast(maxEvents).toMutableList()
         var bytes = retained.sumOf { it.toByteArray(Charsets.UTF_8).size + 1 }
         while (bytes > maxBytes && retained.isNotEmpty()) {
             bytes -= retained.removeAt(0).toByteArray(Charsets.UTF_8).size + 1
         }
         state.value = retained.toList()
-        return line
     }
 
     @Synchronized
-    fun clear() { state.value = emptyList() }
+    fun clear() { state.value = emptyList(); run = null }
 }
 
 object DiagnosticReport {
