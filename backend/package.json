@@ -14,6 +14,8 @@
     "check": "npm run typecheck && npm test && npm run build:dashboard",
     "db:migrate:local": "wrangler d1 migrations apply CONTROL_DB --local -c wrangler.admin.jsonc --persist-to .wrangler/state",
     "db:migrate:remote": "wrangler d1 migrations apply CONTROL_DB --remote -c wrangler.admin.jsonc",
+    "db:backup": "node --disable-warning=ExperimentalWarning scripts/backup.mjs",
+    "smoke:live": "node scripts/smoke-live.mjs",
     "deploy:admin": "npm run build:dashboard && wrangler deploy -c wrangler.admin.jsonc",
     "deploy:api": "wrangler deploy -c wrangler.api.jsonc"
   },

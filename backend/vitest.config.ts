@@ -28,6 +28,10 @@ export default defineConfig(async () => {
             RP_ID: 'localhost',
             RP_ORIGIN: 'http://localhost:8787',
             API_BASE_URL: '',
+            // The deployed Worker sits behind Cloudflare Access; the tests must not need a local .dev.vars to switch it off.
+            ACCESS_REQUIRED: 'false',
+            ACCESS_TEAM_DOMAIN: '',
+            ACCESS_AUD: '',
             FCM_SERVICE_ACCOUNT: TEST_SERVICE_ACCOUNT,
             PLAY_PACKAGE_NAME: 'com.example.app',
           },

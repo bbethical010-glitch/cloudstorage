@@ -26,10 +26,11 @@
   // Private link to the control API Worker (a Worker can't fetch another Worker's workers.dev URL).
   "services": [{ "binding": "CONTROL_API", "service": "easy-storage-control-api" }],
   "triggers": {
-    // Every 5 minutes: relay probe (only when the configured interval is due) and housekeeping.
+    // Every 5 minutes: relay probe (only when the configured interval is due) and alerts to the operator.
+    // Two minutes later, with its own request budget: notifications to phones and housekeeping (SEND_CRON in src/jobs/pushAlerts.ts must match).
     // Every 15 minutes, on its own so it has its own request budget: Google Play releases (PLAY_CRON in
     // src/jobs/playSync.ts must match). Does nothing without the PLAY_SERVICE_ACCOUNT secret.
-    "crons": ["*/5 * * * *", "3,18,33,48 * * * *"]
+    "crons": ["*/5 * * * *", "2,7,12,17,22,27,32,37,42,47,52,57 * * * *", "3,18,33,48 * * * *"]
   },
   "version_metadata": { "binding": "VERSION" },
   "observability": { "enabled": true },

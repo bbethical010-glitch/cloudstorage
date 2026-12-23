@@ -3,19 +3,26 @@ package com.pratham.cloudstorage.ui_v2.screens
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.ControlPlane
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
+import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
 import com.pratham.cloudstorage.ui_v2.components.graphite.GSwitchRow
 import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
@@ -32,6 +39,52 @@ fun ControlPrivacyCardV2() {
     val share = remember { mutableStateOf(ControlPlane.shareDeviceDetails(context)) }
     val flow = remember { ControlPlane.stateFlow(context) }
     val state by flow.collectAsState()
+    val scope = rememberCoroutineScope()
+    var forgotten by remember { mutableStateOf(ControlPlane.forgotten(context)) }
+    var asking by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    if (asking) {
+        GDialog(
+            title = "Delete this phone's record?",
+            message = "This deletes what the check-ins stored: this phone's code, app and Android version, push token and history. " +
+                "The phone stops checking in, so you will no longer be told when your cloud stops. While your cloud is on, " +
+                "Enablit still uses the phone's code to find it. Your files, people and links stay as they are.",
+            confirmLabel = "Delete",
+            confirmLoading = deleting,
+            destructive = true,
+            onDismiss = { asking = false },
+            onConfirm = {
+                deleting = true
+                scope.launch {
+                    val deleted = ControlPlane.forget(context)
+                    deleting = false
+                    asking = false
+                    failed = !deleted
+                    forgotten = ControlPlane.forgotten(context)
+                    share.value = ControlPlane.shareDeviceDetails(context)
+                }
+            }
+        )
+    }
+    if (forgotten) {
+        Column {
+            Text("This phone's record was deleted", style = EnablitTypographyV2.titleSmall, color = c.text)
+            Text(
+                "What the check-ins stored is gone, and this phone no longer checks in. While your cloud is on, Enablit still uses " +
+                    "the phone's code to find it. Opening the app still asks " +
+                    "whether your version is supported, without saying anything about you or this phone. Turn check-ins on again " +
+                    "to be told when your cloud stops.",
+                style = EnablitTypographyV2.bodySmall,
+                color = c.text2
+            )
+            GButton("Turn check-ins on", {
+                forgotten = false
+                scope.launch { ControlPlane.startCheckInsAgain(context) }
+            }, style = GButtonStyle.Secondary, modifier = Modifier.padding(top = 8.dp))
+        }
+        return
+    }
     Column {
         Text("What Enablit shares", style = EnablitTypographyV2.titleSmall, color = c.text)
         Text(
@@ -63,5 +116,9 @@ fun ControlPrivacyCardV2() {
             style = EnablitTypographyV2.bodySmall,
             color = c.text2
         )
+        GButton("Delete this phone's record", { failed = false; asking = true }, style = GButtonStyle.QuietDestructive, modifier = Modifier.padding(top = 8.dp))
+        if (failed) {
+            Text("It couldn't be deleted now. Check your internet and try again.", style = EnablitTypographyV2.bodySmall, color = c.text2)
+        }
     }
 }

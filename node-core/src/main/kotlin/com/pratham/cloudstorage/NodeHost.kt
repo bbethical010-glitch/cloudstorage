@@ -251,40 +251,35 @@ class NodeActivityLog {
     }
 }
 
-/** At most ten sign-in attempts a minute from one address. */
-class SignInLimiter {
-    private val authAttempts = ConcurrentHashMap<String, ArrayDeque<Long>>()
+/**
+ * At most ten sign-in attempts a minute from one address, and thirty from all of them together: whoever guesses from many
+ * addresses is slowed down too. The address comes from the relay, which writes it itself; the server is only reachable
+ * through it and over loopback.
+ */
+class SignInLimiter(private val now: () -> Long = System::currentTimeMillis) {
+    /** When each address tried in the last minute, oldest first. */
+    private val attempts = LinkedHashMap<String, ArrayDeque<Long>>()
 
     fun allows(call: ApplicationCall): Boolean {
-        val forwarded = call.request.headers["X-Forwarded-For"]
-        val ip = if (!forwarded.isNullOrBlank()) {
-            forwarded.split(",").first().trim()
-        } else {
-            call.request.local.remoteHost
-        }
-        val clientIp = ip.ifBlank { "unknown" }
-        val now = System.currentTimeMillis()
+        val forwarded = call.request.headers["X-Forwarded-For"]?.split(",")?.first()?.trim()
+        return allows(forwarded?.takeIf { it.isNotEmpty() } ?: call.request.local.remoteHost)
+    }
 
-        authAttempts.entries.removeIf { entry ->
-            val attempts = entry.value
-            synchronized(attempts) {
-                while (attempts.isNotEmpty() && now - attempts.first() > 60_000) {
-                    attempts.removeFirst()
-                }
-                attempts.isEmpty()
-            }
+    @Synchronized fun allows(address: String): Boolean {
+        val time = now()
+        attempts.values.removeAll { times ->
+            while (times.isNotEmpty() && time - times.first() > WINDOW_MS) times.removeFirst()
+            times.isEmpty()
         }
+        // Refused attempts are not counted, so there are never more than thirty entries.
+        if ((attempts[address]?.size ?: 0) >= PER_ADDRESS || attempts.values.sumOf { it.size } >= TOGETHER) return false
+        attempts.getOrPut(address) { ArrayDeque() }.addLast(time)
+        return true
+    }
 
-        val attempts = authAttempts.getOrPut(clientIp) { ArrayDeque() }
-        synchronized(attempts) {
-            while (attempts.isNotEmpty() && now - attempts.first() > 60_000) {
-                attempts.removeFirst()
-            }
-            if (attempts.size >= 10) {
-                return false
-            }
-            attempts.addLast(now)
-            return true
-        }
+    companion object {
+        const val PER_ADDRESS = 10
+        const val TOGETHER = 30
+        private const val WINDOW_MS = 60_000L
     }
 }

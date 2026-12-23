@@ -1458,3 +1458,7 @@ the times in the entry above (needs a sign-in the owner agrees to):
   after 31 s (the app's own limit was 45 s, shared with the wait for a waking relay). This Wi-Fi loses new connections (17 of 80 from the Mac; 13 of those 17 worked on the next try).
   Reaching the address now has its own limit of 8 s; answers keep 45 s. APK `9d63a635`: four starts got online in 6, 12, 13 and 24 s; the slowest lost two connections, 8.0 s each in the app's log.
 - **DEFERRED_TESTS:** the in-app viewer, folder path, sorting and success messages in the Files tab (its first page is the owner's camera roll), the console by hand, any USB drive.
+
+### 2026-12-23 — Production checklist (branch `feat/production-checklist`): DEFERRED_TESTS
+
+Deleting a phone's record, the policy links, service alerts and the sign-in limit: listed in [PRODUCTION_CHECKLIST.md](PRODUCTION_CHECKLIST.md).

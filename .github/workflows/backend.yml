@@ -1,0 +1,41 @@
+name: Backend and secrets
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Tests only. It has no Cloudflare access and deploys nothing.
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No keys or signing files in the repository
+        run: python3 scripts/check_secrets.py
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm --prefix backend ci
+
+      - name: Typecheck, tests and dashboard build
+        run: npm --prefix backend run check
+
+      - name: Back up an empty database and restore it
+        run: |
+          npm --prefix backend run db:migrate:local
+          npm --prefix backend run db:backup -- --local
+
+      - name: Audit high-severity dependencies
+        run: npm --prefix backend audit --audit-level=high

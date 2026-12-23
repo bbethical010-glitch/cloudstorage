@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { randomToken } from '../shared/crypto';
-import { parseServiceAccount, sendPush, serviceAccountProblem, type PushMessage, type ServiceAccount } from '../shared/fcm';
+import { parseServiceAccount, serviceAccountProblem, type PushMessage, type ServiceAccount } from '../shared/fcm';
 import { audit, rateLimit } from '../shared/store';
-import { sendToNode } from '../jobs/pushAlerts';
+import { sendToMany, sendToNode } from '../jobs/pushAlerts';
 import { actorOf, apiError, readJson, requireSession, requireStepUp, type AdminApp } from './context';
 
 /**
@@ -14,6 +14,8 @@ import { actorOf, apiError, readJson, requireSession, requireStepUp, type AdminA
  * timestamp so the dashboard and the cron never send the same notification twice.
  */
 export const BATCH_SIZE = 20;
+/** Smaller in the scheduled job, which shares its 50 requests with the offline alerts. */
+export const CRON_BATCH_SIZE = 15;
 const CLAIM_MS = 60_000;
 export const TITLE_MAX = 65;
 export const BODY_MAX = 240;
@@ -236,23 +238,19 @@ export async function processCampaign(
     .all<{ node_id: string }>();
 
   const message = campaignMessage(row);
-  for (const { node_id } of claimed.results) {
-    const tokenRow = await db.prepare('SELECT token FROM push_tokens WHERE node_id = ?1').bind(node_id).first<{ token: string }>();
-    if (!tokenRow) {
-      await db.prepare("UPDATE notification_deliveries SET status = 'skipped', error = 'no_token', at = ?3 WHERE campaign_id = ?1 AND node_id = ?2").bind(id, node_id, now).run();
-      continue;
-    }
-    const result = await sendPush(sa, tokenRow.token, message, fetcher, now);
-    const status = result.ok ? 'sent' : result.unregistered ? 'token_removed' : 'failed';
-    const statements = [
-      db
-        .prepare('UPDATE notification_deliveries SET status = ?3, error = ?4, at = ?5 WHERE campaign_id = ?1 AND node_id = ?2')
-        .bind(id, node_id, status, result.ok ? null : result.error.slice(0, 120), now),
-    ];
-    if (!result.ok && result.unregistered) {
-      statements.push(db.prepare('DELETE FROM push_tokens WHERE node_id = ?1 AND token = ?2').bind(node_id, tokenRow.token));
-    }
-    await db.batch(statements);
+  const note = (nodeId: string, status: string, error: string | null) =>
+    db
+      .prepare('UPDATE notification_deliveries SET status = ?3, error = ?4, at = ?5 WHERE campaign_id = ?1 AND node_id = ?2')
+      .bind(id, nodeId, status, error, now);
+  const ids = claimed.results.map((r) => r.node_id);
+  if (ids.length) {
+    const phones = (
+      await db.prepare('SELECT node_id, token FROM push_tokens WHERE node_id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(ids)).all<{ node_id: string; token: string }>()
+    ).results;
+    const withToken = new Set(phones.map((p) => p.node_id));
+    const without = ids.filter((nodeId) => !withToken.has(nodeId));
+    if (without.length) await db.batch(without.map((nodeId) => note(nodeId, 'skipped', 'no_token')));
+    await sendToMany(db, sa, phones, message, note, fetcher, now);
   }
   await refreshCounts(db, id, now);
   return present((await loadCampaign(db, id))!);
@@ -266,11 +264,11 @@ export async function runCampaigns(db: D1Database, rawServiceAccount: string | u
     .prepare(
       `SELECT id FROM notification_campaigns
        WHERE status = 'sending' OR (status = 'scheduled' AND scheduled_for <= ?1)
-       ORDER BY created_at LIMIT 2`,
+       ORDER BY created_at LIMIT 1`,
     )
     .bind(now)
     .all<{ id: string }>();
-  for (const { id } of rows.results) await processCampaign(db, sa, id, fetcher, now);
+  for (const { id } of rows.results) await processCampaign(db, sa, id, fetcher, now, CRON_BATCH_SIZE);
 }
 
 // ── Routes ──────────────────────────────────────────────────────────────────

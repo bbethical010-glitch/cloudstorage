@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { CONFIG_DEFINITIONS, ConfigError, definitionFor, readConfig } from '../shared/config';
+import { CONFIG_DEFINITIONS, ConfigError, configValue, definitionFor, readConfig } from '../shared/config';
 import { audit, rateLimit } from '../shared/store';
 import { probeIsDue, probeRelay } from '../jobs/relayProbe';
 import { actorOf, apiError, readJson, requireSession, requireStepUp, type AdminApp, type AdminContext } from './context';
@@ -294,6 +294,14 @@ dataRoutes.get('/overview', async (c) => {
     attention.push({ severity: 'info', title: 'Add this computer’s fingerprint', detail: 'Sign in with Touch ID or Windows Hello instead of scanning a QR code with your phone.', href: '/security' });
   if (failedLogins >= 5) attention.push({ severity: 'warning', title: `${failedLogins} failed sign-in attempts in 24 h`, detail: 'Review the audit log.', href: '/audit' });
   if (openReports > 0) attention.push({ severity: 'warning', title: `${openReports} open abuse report${openReports === 1 ? '' : 's'}`, detail: 'Hosting rules expect timely action.', href: '/abuse' });
+  const newestError = await db
+    .prepare('SELECT source, route, message, count, last_at FROM service_errors WHERE last_at >= ?1 ORDER BY last_at DESC LIMIT 1')
+    .bind(now - DAY)
+    .first<{ source: string; route: string; message: string; count: number; last_at: number }>();
+  if (newestError)
+    attention.push({ severity: 'warning', title: 'The backend ran into errors in the last 24 h', detail: `${newestError.source} ${newestError.route}: ${newestError.message} (${newestError.count}×)`, href: '/project' });
+  if (fcmConfigured && pushTokens > 0 && !config.operator_alert_node.value)
+    attention.push({ severity: 'info', title: 'Choose a phone for service alerts', detail: 'Get a notification when the relay or the backend goes down.', href: '/fleet' });
   const [playMeta, playReleases] = await Promise.all([readMeta(db), readReleases(db)]);
   const everyoneCanGet = newestLive(playReleases)?.version_code ?? null;
   // A halted release, or a mistyped minimum: those phones are locked out with nothing to update to.
@@ -385,17 +393,17 @@ dataRoutes.get('/fleet', async (c) => {
   const db = c.env.CONTROL_DB;
   const now = Date.now();
   const q = (c.req.query('q') ?? '').trim().slice(0, 64);
-  const like = `%${q.replace(/[%_]/g, '')}%`;
   const [nodes, versions, sdks, makers, daily] = await Promise.all([
     db
       .prepare(
         `SELECT n.node_id, n.first_seen_at, n.last_seen_at, n.app_version_name, n.app_version_code, n.android_sdk, n.manufacturer, n.model,
                 n.notifications_enabled, n.relay_online, n.relay_state_at, (t.node_id IS NOT NULL) AS push_enabled
          FROM nodes n LEFT JOIN push_tokens t ON t.node_id = n.node_id
-         WHERE (?1 = '' OR n.node_id LIKE ?2 OR n.model LIKE ?2 OR n.manufacturer LIKE ?2)
+         WHERE (?1 = '' OR instr(n.node_id, upper(?1)) OR instr(lower(n.model), lower(?1)) OR instr(lower(n.manufacturer), lower(?1)))
          ORDER BY n.last_seen_at DESC LIMIT 200`,
       )
-      .bind(q, like)
+      // Not LIKE: D1 refuses patterns over 50 characters, and a whole node ID has 64.
+      .bind(q)
       .all(),
     db.prepare("SELECT COALESCE(app_version_name, 'unknown') AS label, COUNT(*) AS n FROM nodes WHERE last_seen_at >= ?1 GROUP BY label ORDER BY n DESC LIMIT 8").bind(now - 30 * DAY).all<{ label: string; n: number }>(),
     db.prepare("SELECT COALESCE(CAST(android_sdk AS TEXT), 'unknown') AS label, COUNT(*) AS n FROM nodes WHERE last_seen_at >= ?1 GROUP BY label ORDER BY n DESC LIMIT 8").bind(now - 30 * DAY).all<{ label: string; n: number }>(),
@@ -409,6 +417,7 @@ dataRoutes.get('/fleet', async (c) => {
     nodes: nodes.results,
     distributions: { appVersion: versions.results, androidSdk: sdks.results, manufacturer: makers.results },
     dailyActive: daily.results,
+    alertNode: await configValue<string>(db, 'operator_alert_node'),
   });
 });
 

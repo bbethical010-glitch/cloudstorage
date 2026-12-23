@@ -23,9 +23,11 @@ interface FleetData {
   nodes: NodeRow[];
   distributions: { appVersion: { label: string; n: number }[]; androidSdk: { label: string; n: number }[]; manufacturer: { label: string; n: number }[] };
   dailyActive: { day: number; n: number }[];
+  /** The operator's own phone, which gets service alerts. Empty when none is chosen. */
+  alertNode: string;
 }
 
-function PushCell({ node }: { node: NodeRow }) {
+function PushCell({ node, alerts, onChanged }: { node: NodeRow; alerts: boolean; onChanged: () => void }) {
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | string>('idle');
   if (!node.push_enabled) return <span className="faint">{node.notifications_enabled ? 'No token yet' : 'Off'}</span>;
   const send = async () => {
@@ -37,6 +39,16 @@ function PushCell({ node }: { node: NodeRow }) {
       setState(e instanceof ApiError ? e.message : 'Failed');
     }
   };
+  const useForAlerts = async (on: boolean) => {
+    setState('sending');
+    try {
+      await api('/config/operator_alert_node', { method: 'PUT', body: { value: on ? node.node_id : '' } });
+      setState('idle');
+      onChanged();
+    } catch (e) {
+      setState(e instanceof ApiError ? e.message : 'Failed');
+    }
+  };
   return (
     <div className="stack" style={{ gap: 4 }}>
       <div className="inline">
@@ -44,7 +56,11 @@ function PushCell({ node }: { node: NodeRow }) {
         <button type="button" className="btn small" disabled={state === 'sending'} onClick={() => void send()}>
           {state === 'sending' ? 'Sending…' : 'Send test'}
         </button>
+        <button type="button" className="btn small" disabled={state === 'sending'} aria-pressed={alerts} onClick={() => void useForAlerts(!alerts)}>
+          {alerts ? 'Stop service alerts' : 'Send service alerts here'}
+        </button>
       </div>
+      {alerts && <span className="sub">Gets service alerts</span>}
       {state === 'sent' && <span className="sub">Sent. Check the phone.</span>}
       {state !== 'idle' && state !== 'sending' && state !== 'sent' && (
         <span className="sub" role="alert">
@@ -152,7 +168,7 @@ export function Fleet() {
                             )}
                           </td>
                           <td>
-                            <PushCell node={n} />
+                            <PushCell node={n} alerts={f.alertNode === n.node_id} onChanged={fleet.reload} />
                           </td>
                           <td className="num" title={new Date(n.last_seen_at).toString()}>
                             {fmtAgo(n.last_seen_at)}

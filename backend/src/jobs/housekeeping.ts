@@ -16,6 +16,7 @@ export async function runHousekeeping(db: D1Database, now = Date.now()): Promise
     db.prepare('DELETE FROM push_log WHERE at < ?1').bind(now - 90 * DAY),
     db.prepare('DELETE FROM notification_deliveries WHERE at < ?1').bind(now - 90 * DAY),
     db.prepare("DELETE FROM notification_campaigns WHERE status IN ('sent', 'cancelled') AND created_at < ?1").bind(now - 365 * DAY),
+    db.prepare('DELETE FROM service_errors WHERE last_at < ?1').bind(now - 30 * DAY),
     db.prepare('DELETE FROM push_tokens WHERE node_id NOT IN (SELECT node_id FROM nodes)'),
   ]);
 }

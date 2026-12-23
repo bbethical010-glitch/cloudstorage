@@ -3,6 +3,7 @@ import { api, ApiError, useApi } from '../api';
 import { IconAlert, IconCheck } from '../components/icons';
 import { Dialog, ErrorNotice, LoadingRows, PageHead, Panel, Switch } from '../components/ui';
 import { fmtAgo } from '../format';
+import { Link } from '../router';
 import { PlayReleases } from './PlayReleases';
 
 interface ConfigItem {
@@ -80,6 +81,22 @@ function Row({ item, onSaved }: { item: ConfigItem; onSaved: () => void }) {
           </option>
         ))}
       </select>
+    );
+  } else if (item.key === 'operator_alert_node') {
+    const node = String(item.value ?? '');
+    control = node ? (
+      <div className="inline" style={{ justifyContent: 'space-between' }}>
+        <span className="mono" title={node}>
+          {node.slice(0, 12)}…
+        </span>
+        <button type="button" className="btn small" disabled={saving} onClick={() => void save('')}>
+          Turn off
+        </button>
+      </div>
+    ) : (
+      <Link to="/fleet" className="btn small">
+        Choose a phone
+      </Link>
     );
   } else if (item.key === 'maintenance_banner') {
     control = (

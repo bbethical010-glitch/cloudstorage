@@ -1,15 +1,19 @@
 import { Hono } from 'hono';
+import { routePath } from 'hono/route';
 import { hashIp } from '../shared/crypto';
 import type { AdminEnv } from '../shared/env';
 import { clientIp } from '../shared/store';
 import { probeIsDue, probeRelay } from '../jobs/relayProbe';
 import { runHousekeeping } from '../jobs/housekeeping';
-import { runOfflineAlerts } from '../jobs/pushAlerts';
+import { runOfflineAlerts, SEND_CRON } from '../jobs/pushAlerts';
+import { beat, runOperatorAlerts } from '../jobs/operatorAlerts';
 import { PLAY_CRON, runPlaySync } from '../jobs/playSync';
+import { recordServiceError } from '../shared/serviceErrors';
 import { parseServiceAccount, serviceAccountProblem } from '../shared/fcm';
 import { checkAccess } from './access';
 import { authRoutes } from './auth';
 import { apiError, type AdminApp } from './context';
+import { controlApiAnswers } from './integrations';
 import { dataRoutes } from './routes';
 import { notificationRoutes, runCampaigns } from './notifications';
 import { playRoutes } from './play';
@@ -82,29 +86,45 @@ app.all('*', async (c) => {
   return withSecurityHeaders(res, type.includes('text/html'));
 });
 
-app.onError((error, c) => {
-  console.error('admin error', error instanceof Error ? error.message : 'unknown');
+app.onError(async (error, c) => {
+  await recordServiceError(c.env.CONTROL_DB, 'admin', `${c.req.method} ${routePath(c, -1)}`, error);
   return withSecurityHeaders(c.json({ error: 'internal_error' }, 500), true);
 });
 
+async function job(env: AdminEnv, name: string, run: () => Promise<unknown>): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    await recordServiceError(env.CONTROL_DB, 'job', name, error);
+  }
+}
+
 export default {
   fetch: app.fetch,
-  async scheduled(controller: ScheduledController, env: AdminEnv, ctx: ExecutionContext) {
+  async scheduled(controller: ScheduledController, env: AdminEnv) {
     const now = controller.scheduledTime || Date.now();
     if (controller.cron === PLAY_CRON) {
-      const result = await runPlaySync(env, fetch, now);
-      if (result.status !== 'off') console.log(`PLAY_SYNC ${JSON.stringify(result)}`);
+      await job(env, 'play_sync', async () => {
+        const result = await runPlaySync(env, fetch, now);
+        if (result.status !== 'off') console.log(`PLAY_SYNC ${JSON.stringify(result)}`);
+      });
+      return;
+    }
+    if (controller.cron === SEND_CRON) {
+      await job(env, 'offline_alerts', () => runOfflineAlerts(env.CONTROL_DB, env.FCM_SERVICE_ACCOUNT, fetch, now));
+      await job(env, 'campaigns', () => runCampaigns(env.CONTROL_DB, env.FCM_SERVICE_ACCOUNT, fetch, now));
+      // Hourly retention pass.
+      if (new Date(now).getUTCMinutes() < 5) await job(env, 'housekeeping', () => runHousekeeping(env.CONTROL_DB, now));
       return;
     }
     // Operational status of the push key in Workers Logs (never the key itself).
     const fcmProblem = serviceAccountProblem(env.FCM_SERVICE_ACCOUNT);
     console.log(fcmProblem ? `FCM_KEY_STATUS problem: ${fcmProblem.split('.')[0]}` : `FCM_KEY_STATUS ok project=${parseServiceAccount(env.FCM_SERVICE_ACCOUNT)!.project_id}`);
-    const due = await probeIsDue(env.CONTROL_DB, now);
-    if (due.due) await probeRelay(env.CONTROL_DB, env.RELAY_BASE_URL, 'cron', fetch, now);
-    ctx.waitUntil(
-      runOfflineAlerts(env.CONTROL_DB, env.FCM_SERVICE_ACCOUNT, fetch, now).then(() => runCampaigns(env.CONTROL_DB, env.FCM_SERVICE_ACCOUNT, fetch, now)),
-    );
-    // Hourly retention pass.
-    if (new Date(now).getUTCMinutes() < 5) ctx.waitUntil(runHousekeeping(env.CONTROL_DB, now));
+    // Each job on its own: one that fails is noted and the others still run.
+    await job(env, 'heartbeat', () => beat(env.CONTROL_DB, now));
+    await job(env, 'relay_probe', async () => {
+      if ((await probeIsDue(env.CONTROL_DB, now)).due) await probeRelay(env.CONTROL_DB, env.RELAY_BASE_URL, 'cron', fetch, now);
+    });
+    await job(env, 'operator_alerts', () => runOperatorAlerts(env.CONTROL_DB, env.FCM_SERVICE_ACCOUNT, () => controlApiAnswers(env), fetch, now));
   },
 } satisfies ExportedHandler<AdminEnv>;
