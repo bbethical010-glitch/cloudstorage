@@ -28,7 +28,10 @@ The cloud behind the screens is built and tested. The screens are drawn and **wa
   - the QR code opens only from "Show code" (and "Show me" in Getting started);
   - on/off, Copy link and Safely remove are in the corner of every page;
   - Home: weather, drive, your link (Copy link, Show code, Invite someone), your files, recent activity. "Getting started" takes the lower part on day one;
+    recent activity is kept in memory only, so with none yet (after a restart) the files take the full width;
+  - the switch shows what the person chose, so it stays on while the drive is unplugged. Files says it can't open the drive, never that it is empty;
   - setup as on the phone: welcome, drive, name and password, turn it on, "Waking up…", your link.
+  - Left out of the phone's More page until the owner says otherwise: Connect another phone, guests seeing the Public folder, phone performance.
   - More work than the version before: a Files page in the app itself (folders, search, add, rename, share, Bin), Getting started, and stopping a file that is moving.
 - Asked with it: opening at sign-in and staying awake are both **off** until the person switches them on.
 
