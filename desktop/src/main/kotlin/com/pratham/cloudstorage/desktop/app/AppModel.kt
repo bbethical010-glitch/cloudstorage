@@ -174,11 +174,11 @@ class AppModel(
                     view.face = raw
                 }
             }
-            launch { checkIns!!.state.collect { service.value = checkIns!!.service(); view.note = it.maintenanceBanner.trim().ifEmpty { null } } }
+            launch { checkIns!!.state.collect { _ -> service.value = checkIns!!.service(); view.note = checkIns!!.note() } }
             launch { service.collect { node.allowInternet(it != Service.PAUSED) } }
             launch { while (isActive) {
                 delay(checkMs)
-                service.value = checkIns!!.service() // A pause nobody confirms any more lapses.
+                service.value = checkIns!!.service(); view.note = checkIns!!.note() // What nobody confirms any more lapses.
                 if (view.phase == Phase.ON && connected.value) checkingIn { checkInIfDue() }
             } }
             launch { TransferManager.snapshot.sample(300).collect { show(it.items) } }

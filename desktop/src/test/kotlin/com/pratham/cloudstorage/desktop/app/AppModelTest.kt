@@ -191,6 +191,17 @@ class AppModelTest {
         val said = service.sent.size; later += 24 * 3_600_000; Thread.sleep(500); assertEquals(said, service.sent.size) // And nothing brings it back.
     }
 
+    @Test fun `a block or a note doesn't outlive the record it came with`() {
+        val service = ControlService().also { closing += it::close }; service.blocked = true; service.note = "Hello."
+        val app = model(relay(), control = service.url); app.setUp(); app.goOn(); app.waitFor("the block") { face == Face.BLOCKED && note == "Hello." }
+        app.on { deleteRecord() }; app.waitFor("the note to go") { forgotten && note == null }; assertEquals(Face.BLOCKED, app.view.face) // The relay still refuses it.
+        service.blocked = false; later += 25 * 3_600_000; app.waitFor("the block to lapse") { face == Face.ON }
+
+        service.blocked = true; app.on { shareAgain() }; app.waitFor("the block again") { face == Face.BLOCKED && note == "Hello." }
+        app.on { deleteRecord() }; app.waitFor("it to be deleted") { forgotten }
+        app.on { newLink() }; app.waitFor("the new link without the block") { !working && face == Face.ON }
+    }
+
     @Test fun `nothing waits for a service that is away`() {
         val app = model(relay(), control = "http://127.0.0.1:1"); app.setUp(); app.goOn(); Thread.sleep(500); assertEquals(Face.ON, app.view.face); assertNull(app.view.toast)
         app.on { newLink() }; app.waitFor("a new link") { !working && toast?.text == "You have a new link" }

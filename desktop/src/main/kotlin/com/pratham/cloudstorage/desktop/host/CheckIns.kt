@@ -56,7 +56,13 @@ class CheckIns(
     /** One at a time: a check-in still on its way could otherwise bring back what [forget] just deleted. */
     private val requests = Mutex()
 
-    fun service(): Service = states.value.let { when { it.blocked -> Service.BLOCKED; !ControlPolicy.remoteAccessAllowed(it, clock()) -> Service.PAUSED; else -> Service.OPEN } }
+    /** A block or a note that nobody confirms any more lapses like a pause does. The relay is what enforces a block, so this only ends what is said about it. */
+    private fun confirmed(state: ControlState) = clock() - state.lastCheckinAt <= ControlPolicy.PAUSE_TTL_MS
+
+    fun service(): Service = states.value.let { when { it.blocked && confirmed(it) -> Service.BLOCKED; !ControlPolicy.remoteAccessAllowed(it, clock()) -> Service.PAUSED; else -> Service.OPEN } }
+
+    /** The operator's note, if there is one. */
+    fun note(): String? = states.value.takeIf { !forgotten && confirmed(it) }?.maintenanceBanner?.trim()?.ifEmpty { null }
 
     /** The owner had this computer's record deleted. No check-ins until they want them again. */
     val forgotten: Boolean get() = data.settings.getBoolean(FORGOTTEN, false)
