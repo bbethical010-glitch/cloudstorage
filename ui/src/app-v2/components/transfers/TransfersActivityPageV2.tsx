@@ -108,7 +108,8 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
         </div>
         <div className="rounded-gs-card border-2 border-gs-outline bg-gs-surface px-[18px] py-4 text-gs-text">
           <dt className="font-headline text-[15px] font-medium">Your drive</dt>
-          <dd className="truncate font-headline text-[34px] leading-[42px] font-bold tracking-[-0.02em]">{driveName || '—'}</dd>
+          {/* A name, not a number: smaller, and on two lines when it needs them. */}
+          <dd title={driveName} className="line-clamp-2 break-words font-headline text-[22px] leading-[28px] font-bold tracking-[-0.01em] sm:min-h-[42px] sm:pt-1.5">{driveName || '—'}</dd>
           <dd className="text-sm">{freeSpace || 'Free space not measured yet'}</dd>
         </div>
       </dl>

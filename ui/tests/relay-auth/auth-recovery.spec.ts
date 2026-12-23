@@ -61,6 +61,16 @@ for (const status of [500, 504]) {
   });
 }
 
+test('a cloud the operator blocked is said to be offline for that reason, never a wrong password', async ({ page }) => {
+  await installUiRepairHost(page);
+  await page.route('**/api/auth/**', route => route.fulfill({ status: 403, json: { error: 'node_blocked' } }));
+  await page.goto(UI_REPAIR_CONSOLE);
+  await expect(page.getByRole('alert')).toContainText("This cloud can't go online right now.");
+  await login(page);
+  await expect(page.getByRole('alert')).toContainText("Your password hasn't changed.");
+  await expect(page.getByRole('alert')).not.toContainText(/Check your name|HTTP|blocked/);
+});
+
 test('validation 504 retains only the candidate and retries validation without spending another invite', async ({ page }) => {
   const host = await installUiRepairHost(page);
   host.state.inviteAllowed = true;
