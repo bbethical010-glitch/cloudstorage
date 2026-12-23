@@ -9,6 +9,7 @@ const cases: Array<[number, string | undefined, string, RegExp]> = [
   [503, 'node_disconnected', 'phone-unavailable', /went offline.*NODE_DISCONNECTED/],
   [502, 'STREAM_REGISTRATION_LOST', 'phone-unavailable', /went offline/],
   [504, 'NODE_UNREACHABLE', 'phone-unavailable', /went offline/],
+  [404, 'NODE_NOT_FOUND', 'phone-unavailable', /went offline/],
   [504, undefined, 'timed-out', /did not answer in time/],
   [409, 'UPLOAD_CONFLICT', 'conflict', /already exists/],
   [413, 'REQUEST_BODY_TOO_LARGE', 'too-large', /larger than/],

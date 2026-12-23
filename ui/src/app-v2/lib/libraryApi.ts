@@ -1,4 +1,5 @@
 import { canonicalPath } from '../../app/lib/offline/OfflineContext';
+import { NODE_NOT_FOUND } from '../../app/lib/upload/uploadErrors';
 
 /** A favorite or recent file as the phone reports it. Paths are storage-relative without a leading slash. */
 export interface LibraryItem {
@@ -41,6 +42,9 @@ function parseItem(value: unknown, favorites: boolean): LibraryItem {
 async function readList(request: Request, url: string, favorites: boolean): Promise<LibraryItem[]> {
   const response = await request(url);
   if (response.status === 404) throw new LibraryError('Update the Enablit app your cloud runs on to use this page.', 404);
+  if (response.status === 503 && (await response.json().catch(() => null))?.error === NODE_NOT_FOUND) {
+    throw new LibraryError('Can’t reach your cloud right now. If it’s on, it connects again by itself within two minutes. Try again then.', 503);
+  }
   if (response.status === 503) throw new LibraryError('Your cloud is still getting your files ready. Try again in a minute.', 503);
   if (!response.ok) throw new LibraryError(`Couldn’t load this list (error ${response.status}). Try again.`, response.status);
   const data = await response.json() as { items?: unknown };

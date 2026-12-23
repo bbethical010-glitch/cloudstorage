@@ -63,7 +63,7 @@ export function classifyRequestFailure(error: unknown, context: FailureContext =
     return { status: 'error', kind: 'busy', message };
   }
   // Plain 503s stay with the wording heuristics below (e.g. the storage endpoint's 503 means storage).
-  if (/\b(NODE_DISCONNECTED|NODE_UNREACHABLE|STREAM_REGISTRATION_LOST)\b/.test(message) || /http\s*502\b/i.test(message) || lower.includes('went offline')) {
+  if (/\b(NODE_NOT_FOUND|NODE_DISCONNECTED|NODE_UNREACHABLE|STREAM_REGISTRATION_LOST)\b/.test(message) || /http\s*502\b/i.test(message) || lower.includes('went offline')) {
     return { status: 'disconnected', kind: 'phone-unavailable', message };
   }
   if (lower.includes('session expired') || lower.includes('session revoked') || lower.includes('sign-in ended') || /http\s*(401|410)\b/i.test(message)) {

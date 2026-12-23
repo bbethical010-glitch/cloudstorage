@@ -927,6 +927,10 @@ export const WebConsoleV2: React.FC = () => {
               refreshWhileSending(targetPath);
             },
             onError: fail,
+            onWaiting: () => {
+              if (activeSession.current !== session) return;
+              notify({ kind: 'info', title: 'Waiting for your cloud', message: 'It’s connecting again. Your upload starts by itself, usually within two minutes.' });
+            },
           }, getHeaders(), (path, init) => request(path, { ...init, signal: controller.signal }), shared);
         } catch (error) { fail(error instanceof Error ? error : new Error('Upload failed.')); }
         finally {
