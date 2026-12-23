@@ -29,6 +29,7 @@ export default defineConfig(async () => {
             RP_ORIGIN: 'http://localhost:8787',
             API_BASE_URL: '',
             FCM_SERVICE_ACCOUNT: TEST_SERVICE_ACCOUNT,
+            PLAY_PACKAGE_NAME: 'com.example.app',
           },
         },
       }),

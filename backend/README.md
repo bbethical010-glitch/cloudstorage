@@ -7,7 +7,7 @@ Two Workers share one D1 database:
 
 | Worker | Config | What it serves | Who reaches it |
 |---|---|---|---|
-| `easy-storage-control-admin` | `wrangler.admin.jsonc` | The admin dashboard and `/api/*` admin API, the relay probe (cron) | You only: Cloudflare Access + passkey |
+| `easy-storage-control-admin` | `wrangler.admin.jsonc` | The admin dashboard and `/api/*` admin API, the relay probe and the Google Play sync (cron) | You only: Cloudflare Access + passkey |
 | `easy-storage-control-api` | `wrangler.api.jsonc` | `POST /v1/node/checkin` (signed by the phone), `POST /v1/relay/events` and `GET /v1/relay/blocklist` (HMAC from the relay), `GET /v1/public/config`, `POST /v1/public/abuse-reports` | Phones, the relay, the website |
 
 The split keeps every admin route off the public hostname, so Access can lock the whole admin Worker.
@@ -127,3 +127,5 @@ Passkeys are bound to the hostname (`RP_ID`). After moving the admin Worker to a
   - Also send `X-Relay-Timestamp` and `X-Relay-Nonce`.
   - The secret goes into Render env, which is a Render deploy and so needs approval.
 - **FCM:** build step 4 of the plan.
+- **Google Play sync:** `src/jobs/playSync.ts`, on its own 15-minute cron. Off without `PLAY_SERVICE_ACCOUNT`; steps in
+  [PLAY_SYNC_SETUP.md](../docs/production/PLAY_SYNC_SETUP.md).

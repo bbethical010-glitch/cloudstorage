@@ -5,6 +5,8 @@ IP_HASH_SALT=replace-with-a-long-random-value
 RELAY_HMAC_SECRET=replace-with-a-long-random-value
 # Optional integrations
 # GITHUB_TOKEN=
+# FCM_SERVICE_ACCOUNT=
+# PLAY_SERVICE_ACCOUNT=
 # RENDER_API_KEY=
 # RENDER_SERVICE_ID=
 

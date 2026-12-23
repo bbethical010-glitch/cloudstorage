@@ -27,7 +27,9 @@
   "services": [{ "binding": "CONTROL_API", "service": "easy-storage-control-api" }],
   "triggers": {
     // Every 5 minutes: relay probe (only when the configured interval is due) and housekeeping.
-    "crons": ["*/5 * * * *"]
+    // Every 15 minutes, on its own so it has its own request budget: Google Play releases (PLAY_CRON in
+    // src/jobs/playSync.ts must match). Does nothing without the PLAY_SERVICE_ACCOUNT secret.
+    "crons": ["*/5 * * * *", "3,18,33,48 * * * *"]
   },
   "version_metadata": { "binding": "VERSION" },
   "observability": { "enabled": true },
@@ -37,6 +39,7 @@
     "RELAY_BASE_URL": "https://easy-storage-relay.onrender.com",
     "API_BASE_URL": "https://easy-storage-control-api.pratham07work.workers.dev",
     "GITHUB_REPO": "bbethical010-glitch/cloudstorage",
+    "PLAY_PACKAGE_NAME": "com.pratham.cloudstorage",
     "ACCESS_REQUIRED": "true",
     "ACCESS_TEAM_DOMAIN": "raspy-wave-1d91.cloudflareaccess.com",
     "ACCESS_AUD": "3dfe20e858b474f36886d8669a43bded4304db99d6da19ab2ae7b33b22c9e253"

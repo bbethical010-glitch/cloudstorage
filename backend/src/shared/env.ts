@@ -23,6 +23,10 @@ export interface AdminEnv extends SharedEnv {
   GITHUB_TOKEN?: string;
   /** Secret, optional. FCM service account JSON (only the FCM role) for push notifications. */
   FCM_SERVICE_ACCOUNT?: string;
+  /** Secret, optional. Google service account JSON that may read this app's releases in Play Console. Off without it. */
+  PLAY_SERVICE_ACCOUNT?: string;
+  /** The app's package name on Google Play. */
+  PLAY_PACKAGE_NAME: string;
   /** Secret, optional. Render API key + service ID for deploy history. */
   RENDER_API_KEY?: string;
   RENDER_SERVICE_ID?: string;

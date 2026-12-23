@@ -5,12 +5,14 @@ import { clientIp } from '../shared/store';
 import { probeIsDue, probeRelay } from '../jobs/relayProbe';
 import { runHousekeeping } from '../jobs/housekeeping';
 import { runOfflineAlerts } from '../jobs/pushAlerts';
+import { PLAY_CRON, runPlaySync } from '../jobs/playSync';
 import { parseServiceAccount, serviceAccountProblem } from '../shared/fcm';
 import { checkAccess } from './access';
 import { authRoutes } from './auth';
 import { apiError, type AdminApp } from './context';
 import { dataRoutes } from './routes';
 import { notificationRoutes, runCampaigns } from './notifications';
+import { playRoutes } from './play';
 import { loadSession, readSessionToken } from './session';
 
 export const SECURITY_HEADERS: Record<string, string> = {
@@ -68,6 +70,7 @@ app.use('/api/*', async (c, next) => {
 
 app.route('/api/auth', authRoutes);
 app.route('/api', notificationRoutes);
+app.route('/api', playRoutes);
 app.route('/api', dataRoutes);
 app.all('/api/*', (c) => apiError(c, 404, 'not_found'));
 
@@ -88,6 +91,11 @@ export default {
   fetch: app.fetch,
   async scheduled(controller: ScheduledController, env: AdminEnv, ctx: ExecutionContext) {
     const now = controller.scheduledTime || Date.now();
+    if (controller.cron === PLAY_CRON) {
+      const result = await runPlaySync(env, fetch, now);
+      if (result.status !== 'off') console.log(`PLAY_SYNC ${JSON.stringify(result)}`);
+      return;
+    }
     // Operational status of the push key in Workers Logs (never the key itself).
     const fcmProblem = serviceAccountProblem(env.FCM_SERVICE_ACCOUNT);
     console.log(fcmProblem ? `FCM_KEY_STATUS problem: ${fcmProblem.split('.')[0]}` : `FCM_KEY_STATUS ok project=${parseServiceAccount(env.FCM_SERVICE_ACCOUNT)!.project_id}`);

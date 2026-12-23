@@ -3,6 +3,7 @@ import { api, ApiError, useApi } from '../api';
 import { IconAlert, IconCheck } from '../components/icons';
 import { Dialog, ErrorNotice, LoadingRows, PageHead, Panel, Switch } from '../components/ui';
 import { fmtAgo } from '../format';
+import { PlayReleases } from './PlayReleases';
 
 interface ConfigItem {
   key: string;
@@ -165,7 +166,8 @@ export function Config() {
     <div className="page">
       <PageHead title="Remote config" description="Settings served to phones, the web console and the website from the control API. Every change is audited." />
       <ErrorNotice error={config.error} onRetry={config.reload} />
-      <Panel flush>{config.data ? config.data.items.map((item) => <Row key={item.key} item={item} onSaved={config.reload} />) : <LoadingRows />}</Panel>
+      <PlayReleases onMinimumChanged={config.reload} />
+      <Panel title="Settings" flush>{config.data ? config.data.items.map((item) => <Row key={item.key} item={item} onSaved={config.reload} />) : <LoadingRows />}</Panel>
       <p className="faint" style={{ fontSize: 12 }}>
         Public values are served at <span className="mono">GET /v1/public/config</span> on the control API and cached for 60 seconds.
       </p>
