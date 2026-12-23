@@ -3,6 +3,10 @@
 The cloud behind the screens is built and tested. The screens are drawn and **wait for the owner's approval**; none is written in Compose yet.
 
 - Mock-up: `docs/design/redesign/v2/desktop.html` (launch config `design-mockups`), shared privately as https://claude.ai/artifact/QpAxH6oJVDdpkdSij3Noao
+- **The owner's answer (2026-12-23): changes to the overall look, with more detail and a different layout.** Three versions of Home to choose from:
+  `docs/design/redesign/v2/desktop-versions.html`, https://claude.ai/artifact/ERgG6C5vzxTfaAbREy7NV9. A: panels on a board. B: the plugged-in drives lead. C: one table of everything.
+  The other screens are drawn again in the chosen version and approved before any are built.
+- New in them, small work in the node first: speed over the last minutes, totals per day, whose file is moving, sizes in the activity list, sizes by type and folder from the search index.
 - Asked with it: opening at sign-in and staying awake are both **off** until the person switches them on.
 
 ## The running cloud (`desktop/.../host/ComputerNode.kt`)

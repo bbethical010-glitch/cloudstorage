@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enablit desktop: three versions</title>
+<meta name="claude:search" content="Three versions of the Home window of the Enablit desktop app, to compare: Overview, a board of coloured panels; Drives, three columns led by the plugged-in drives; and Live, one table of everything that moves. Each shows light and dark, files moving, idle, a drive that was pulled out and off, with a picker to switch between them.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* From design/tokens/graphite-signal.json */
+:root,[data-look=light]{color-scheme:light;--primary:#C9362B;--primary-hover:#AA2D24;--primary-pressed:#91261F;--primary-subtle:#F8E8E6;--primary-text:#AA2D24;--on-primary:#FFFFFF;--secondary:#D7A928;--secondary-hover:#BD921E;--on-secondary:#222629;--folder-ink:#9A7712;--bg:#F0F0ED;--surface:#FFFFFF;--surface-2:#E8E9E6;--surface-3:#DEDFDC;--surface-raised:#FFFFFF;--text:#222629;--text-2:#596163;--text-3:#656D6E;--text-disabled:#AEB2B0;--border:#D4D6D3;--border-strong:#B8BCB8;--divider:#E3E4E1;--control-border:#8A9190;--overlay:#17191973;--focus:#315F9E;--success:#12703F;--success-bg:#E6F5EC;--warning:#8A5A08;--warning-bg:#FFF4D8;--error:#B92B2B;--error-fill:#D93636;--error-fill-hover:#B92B2B;--error-bg:#FCE8E8;--on-error:#FFFFFF;--info:#315F9E;--info-bg:#E8F0FA;--neutral:#5C6465;--ft-pdf:#C9362B;--ft-image:#315F9E;--ft-video:#7552A3;--ft-audio:#16834A;--ft-archive:#A66C0B;--ft-document:#526B8A;--ft-code:#52636D;--ft-folder:#D7A928;--scrim-shadow:#17191924;--outline:#222629;--hard-shadow:#222629;--tint-red:#F6DEDB;--tint-mustard:#F8E9BD;--tint-blue:#D9E5F4;--tint-green:#D5EBDD;--tint-violet:#E6DDF1;--cloud:#FFFFFF;}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--primary:#F06457;--primary-hover:#F47A6F;--primary-pressed:#DE5348;--primary-subtle:#3A2424;--primary-text:#F06457;--on-primary:#151719;--secondary:#E9BE4C;--secondary-hover:#F2CF72;--on-secondary:#151719;--folder-ink:#E9BE4C;--bg:#151719;--surface:#222629;--surface-2:#2B3033;--surface-3:#343A3D;--surface-raised:#2B3033;--text:#F0F0ED;--text-2:#B7BDBA;--text-3:#89918E;--text-disabled:#626967;--border:#41474A;--border-strong:#5A6265;--divider:#343A3D;--control-border:#808A8D;--overlay:#000000A6;--focus:#83ABDF;--success:#4ADE80;--success-bg:#193729;--warning:#FBBF24;--warning-bg:#3C321B;--error:#FF6B6B;--error-fill:#FF6B6B;--error-fill-hover:#FF8A8A;--error-bg:#402426;--on-error:#151719;--info:#83ABDF;--info-bg:#1E3045;--neutral:#A0A8A6;--ft-pdf:#F06457;--ft-image:#83ABDF;--ft-video:#B39AE8;--ft-audio:#4ADE80;--ft-archive:#E9BE4C;--ft-document:#9AB3D1;--ft-code:#A5B7C1;--ft-folder:#E9BE4C;--scrim-shadow:#00000080;--outline:#8F999B;--hard-shadow:#566063;--tint-red:#4A2B2A;--tint-mustard:#453A1E;--tint-blue:#22374F;--tint-green:#1C3D2D;--tint-violet:#362F4A;--cloud:#B7BDBA;}}
+:root[data-theme=dark],[data-look=dark]{color-scheme:dark;--primary:#F06457;--primary-hover:#F47A6F;--primary-pressed:#DE5348;--primary-subtle:#3A2424;--primary-text:#F06457;--on-primary:#151719;--secondary:#E9BE4C;--secondary-hover:#F2CF72;--on-secondary:#151719;--folder-ink:#E9BE4C;--bg:#151719;--surface:#222629;--surface-2:#2B3033;--surface-3:#343A3D;--surface-raised:#2B3033;--text:#F0F0ED;--text-2:#B7BDBA;--text-3:#89918E;--text-disabled:#626967;--border:#41474A;--border-strong:#5A6265;--divider:#343A3D;--control-border:#808A8D;--overlay:#000000A6;--focus:#83ABDF;--success:#4ADE80;--success-bg:#193729;--warning:#FBBF24;--warning-bg:#3C321B;--error:#FF6B6B;--error-fill:#FF6B6B;--error-fill-hover:#FF8A8A;--error-bg:#402426;--on-error:#151719;--info:#83ABDF;--info-bg:#1E3045;--neutral:#A0A8A6;--ft-pdf:#F06457;--ft-image:#83ABDF;--ft-video:#B39AE8;--ft-audio:#4ADE80;--ft-archive:#E9BE4C;--ft-document:#9AB3D1;--ft-code:#A5B7C1;--ft-folder:#E9BE4C;--scrim-shadow:#00000080;--outline:#8F999B;--hard-shadow:#566063;--tint-red:#4A2B2A;--tint-mustard:#453A1E;--tint-blue:#22374F;--tint-green:#1C3D2D;--tint-violet:#362F4A;--cloud:#B7BDBA;}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:130px}
+body{margin:0;font:16px/1.55 Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);overflow-x:clip}
+h1,h2,h3,h4,button,.g{font-family:"Space Grotesk",Inter,sans-serif}
+h1,h2,h3,h4,p{margin:0}
+.page{max-width:1240px;margin:0 auto;padding:32px 20px 80px}
+.page>header h1{font-size:clamp(30px,5vw,46px);line-height:1.05;font-weight:700}
+.page>header p{max-width:68ch;margin-top:12px;color:var(--text-2)}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:12px 0;margin-top:20px;border-bottom:2px solid var(--outline)}
+.bar a{color:var(--text);font:600 16px "Space Grotesk";text-decoration:none;padding:9px 2px}
+.bar a:hover{text-decoration:underline}
+.bar label{font-size:15px;color:var(--text-2);display:flex;gap:8px;align-items:center}
+.bar select{font:500 16px Inter;min-height:44px;padding:0 10px;border:2px solid var(--outline);border-radius:6px;background:var(--surface);color:var(--text)}
+.push{margin-inline-start:auto}
+section{padding-top:44px}
+section>h2{font-size:32px;line-height:1.1}
+section>p{color:var(--text-2);max-width:74ch;margin:6px 0 18px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:24px}
+.pair h3{font-size:17px;margin-bottom:8px}
+@media(max-width:760px){.pair{grid-template-columns:minmax(0,1fr)}.push{margin-inline-start:0}}
+
+/* ---- The app window, 1200 x 760 ---- */
+.win{width:1200px;height:760px;border:2px solid var(--outline);border-radius:10px;overflow:hidden;background:var(--bg);color:var(--text);display:flex;flex-direction:column;font-size:14.5px;line-height:1.42}
+.tb{height:36px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--surface-2);border-bottom:2px solid var(--outline);font:500 13px Inter;color:var(--text-2);position:relative}
+.tb i{position:absolute;inset-inline-start:14px;display:flex;gap:8px}.tb u{width:12px;height:12px;border-radius:50%;border:1px solid var(--control-border);background:var(--surface-3)}
+.r{display:flex;gap:10px;align-items:center}.c{display:flex;flex-direction:column}.sp{flex:1}
+.s{color:var(--text-2)}.x{font-size:13px}.n{font:500 13px "IBM Plex Mono",monospace;white-space:nowrap}
+.win h3{font-size:18px;font-weight:600;line-height:1.2}.win h4{font-size:15.5px;font-weight:600;line-height:1.25}
+.card{border:2px solid var(--outline);border-radius:6px;background:var(--surface);padding:14px 16px}
+.b{font:600 14.5px "Space Grotesk";border:2px solid var(--outline);border-radius:6px;padding:6px 12px;background:var(--surface);color:var(--text);white-space:nowrap;display:inline-flex;gap:7px;align-items:center;cursor:pointer}
+.b:hover{background:var(--surface-2)}.b.p{background:var(--primary);color:var(--on-primary);box-shadow:3px 3px 0 var(--hard-shadow)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.lnk{color:var(--info);text-decoration:underline;font-size:13.5px;cursor:pointer}
+.wx svg{width:100%;height:100%;display:block;overflow:visible}.wx svg *{transform-box:view-box}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--control-border);flex:none}.dot.ok{background:var(--success)}.dot.no{background:var(--error)}
+.tile{width:34px;height:34px;flex:none;border-radius:6px;border:2px solid var(--outline);display:grid;place-items:center;background:var(--tint-mustard)}
+.t-r{background:var(--tint-red)}.t-b{background:var(--tint-blue)}.t-g{background:var(--tint-green)}.t-v{background:var(--tint-violet)}
+.m{height:9px;border:1.5px solid var(--outline);border-radius:5px;background:var(--surface-2);overflow:hidden}.m span{display:block;height:100%;background:var(--primary)}.m.o span{background:var(--info)}
+.stack{display:flex;height:26px;border:2px solid var(--outline);border-radius:6px;overflow:hidden;background:var(--surface-2)}.stack span+span{border-inline-start:2px solid var(--surface)}
+.key{width:12px;height:12px;border-radius:3px;flex:none}
+.qr{background:#fff;border:2px solid var(--outline);border-radius:6px;padding:6px;flex:none}.qr svg{display:block;width:100%}
+.in{font:400 12.5px "IBM Plex Mono",monospace;border:2px solid var(--outline);border-radius:6px;background:var(--surface);padding:6px 10px;overflow:hidden;white-space:nowrap}
+.av{width:30px;height:30px;border-radius:50%;border:2px solid var(--outline);display:grid;place-items:center;font:600 13px "Space Grotesk";flex:none}
+.rows>*{padding:8px 0}.rows>*+*{border-top:1px solid var(--divider)}
+.hush{opacity:.45}
+
+/* A: Overview */
+.a-top{display:flex;align-items:center;gap:4px;padding:10px 18px;border-bottom:2px solid var(--outline);background:var(--surface)}
+.a-top .g{font-weight:600;padding:7px 13px;border-radius:6px;border:2px solid transparent}
+.a-top .on{background:var(--secondary);color:var(--on-secondary);border-color:var(--outline)}
+.a-grid{flex:1;min-height:0;display:grid;grid-template-columns:1.12fr 1fr .86fr;grid-template-rows:286px minmax(0,1fr);gap:14px;padding:16px 18px 20px}
+.a-sky{background:var(--tint-blue);position:relative;overflow:hidden;box-shadow:5px 5px 0 var(--hard-shadow);padding:20px;display:flex;flex-direction:column}
+.a-sky.warn{background:var(--tint-red)}.a-sky.off{background:var(--surface-3)}
+.a-sky .wx{position:absolute;width:210px;height:210px;inset-inline-end:2px;top:6px}
+.a-sky h2{font-size:31px;line-height:1.05;max-width:8em}
+/* B: Drives */
+.b-cols{flex:1;min-height:0;display:grid;grid-template-columns:262px minmax(0,1fr) 300px}
+.b-cols>*{padding:18px;overflow:hidden}
+.b-l{background:var(--surface-2);border-inline-end:2px solid var(--outline);display:flex;flex-direction:column;gap:9px}
+.b-r{background:var(--surface);border-inline-start:2px solid var(--outline);display:flex;flex-direction:column;gap:13px}
+.dv{border:2px solid var(--outline);border-radius:6px;background:var(--surface);padding:11px 12px}
+.dv.on{background:var(--secondary);color:var(--on-secondary);box-shadow:3px 3px 0 var(--hard-shadow)}.dv.on .s{color:inherit}
+.b-nav{margin-top:auto;border-top:2px solid var(--outline);padding-top:10px}
+.b-nav div{padding:7px 8px;font-weight:600;border-radius:6px;display:flex;gap:10px;align-items:center}
+/* C: Live */
+.c-head{display:flex;align-items:center;gap:16px;padding:12px 22px;background:var(--surface);border-bottom:2px solid var(--outline)}
+.c-head .wx{width:86px;height:86px;flex:none}.c-head h2{font-size:27px;line-height:1.1}
+.c-figs{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:2px solid var(--outline);background:var(--surface)}
+.c-figs>div{padding:11px 18px}.c-figs>div+div{border-inline-start:2px solid var(--outline)}.c-figs b{font:600 23px/1.15 "Space Grotesk";display:block}
+.c-body{flex:1;min-height:0;display:flex}
+.c-rail{width:92px;flex:none;background:var(--surface-2);border-inline-end:2px solid var(--outline);padding:12px 8px;display:flex;flex-direction:column;gap:6px}
+.c-rail div{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0;border-radius:6px;border:2px solid transparent;font:600 13px "Space Grotesk"}
+.c-rail .on{background:var(--secondary);color:var(--on-secondary);border-color:var(--outline)}
+.c-main{flex:1;padding:14px 20px;overflow:hidden}
+.c-main table{width:100%;border-collapse:collapse}.c-main th{font:600 13px "Space Grotesk";text-align:start;color:var(--text-2);padding:7px 8px;border-bottom:2px solid var(--outline)}
+.c-main td{padding:7px 8px;border-bottom:1px solid var(--divider);white-space:nowrap}.c-main tr.go{background:var(--surface)}
+.c-main .e,.c-main th.e{text-align:end}
+.seg{display:inline-flex;border:2px solid var(--outline);border-radius:6px;overflow:hidden;font:600 13.5px "Space Grotesk";background:var(--surface)}.seg span{padding:5px 12px}.seg span+span{border-inline-start:2px solid var(--outline)}.seg .on{background:var(--secondary);color:var(--on-secondary)}
+.c-side{width:250px;flex:none;border-inline-start:2px solid var(--outline);background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+  <h1>Three versions of the desktop app</h1>
+  <p>Same features and Graphite colours, arranged three ways with more detail than before. Pick the one you like, or mix parts of them. Names, sizes and links are samples.</p>
+</header>
+<nav class="bar" aria-label="Versions"><a href="#overview">A. Overview</a><a href="#drives">B. Drives</a><a href="#live">C. Live</a>
+  <label class="push" for="state">What's happening <select id="state"><option value="busy">Files moving</option><option value="on">Online, nothing moving</option><option value="unplugged">Drive pulled out</option><option value="off">Off</option></select></label>
+  <label for="look">Look <select id="look"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+</nav>
+<section id="overview"><h2>A. Overview</h2><p>Coloured panels, everything on one board. Big weather and one clear sentence, then the drive, what's moving, who is in and your link. The menu runs along the top.</p><div data-v="A"></div><div class="pair" data-p="A"></div></section>
+<section id="drives"><h2>B. Drives</h2><p>Your drives lead. Everything plugged in is on the left, the drive that is online fills the middle with its folders and newest files, and the way in is on the right. Best if people own several drives.</p><div data-v="B"></div><div class="pair" data-p="B"></div></section>
+<section id="live"><h2>C. Live</h2><p>One table of everything that moves and happens, with speeds and people. The main figures stay on top. The densest of the three, best for someone who leaves it open all day.</p><div data-v="C"></div><div class="pair" data-p="C"></div></section>
+</div>
+<script src="element.js"></script>
+<script>
+{
+const I=(d,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ic={
+ home:'<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>',people:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/>',
+ act:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',bin:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 15H6L5 6M10 11v6M14 11v6"/>',
+ set:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',drive:'<path d="M22 12H2M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6zM6 16h.01M10 16h.01"/>',
+ usb:'<path d="M8 2h8v6H8zM6 8h12v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/>',folder:'<path d="M3 5h6l2 3h10v11H3z"/>',eject:'<path d="M12 4 3 15h18zM3 20h18"/>',
+ copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H3V3h12v2"/>',open:'<path d="M14 3h7v7M21 3l-9 9M19 14v7H3V5h7"/>',up:'<path d="M12 19V5M5 12l7-7 7 7"/>',down:'<path d="M12 5v14M5 12l7 7 7-7"/>',
+ film:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M16 4v16"/>',pic:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',doc:'<path d="M14 2H5v20h14V7zM14 2v5h5M9 13h6M9 17h6"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',warn:'<path d="M12 3 2 20h20zM12 10v4M12 17h.01"/>',link:'<path d="M10 14a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l1-1"/>'};
+const sky=(s)=>{let v=EnablitElement.svg('weather',s).replace(/<path [^>]*fill="#1A1A1A"[^>]*translate\(5 5\)"\/>/g,'');
+ for(const [a,b] of [['#1A1A1A','outline'],['#FFCC00','secondary'],['#E63B2E','primary'],['#0055FF','info'],['#D6E3FF','tint-blue'],['#F5F0E8','surface-2'],['#8A8A8A','text-3'],['#FFFFFF','cloud'],['#FFDAD6','tint-red'],['#FFF1B8','tint-mustard']])v=v.replaceAll(a,`var(--${b})`);
+ return v;};
+// A stand-in that looks like a QR code; it can't be scanned.
+const qr=(w)=>{let r='',n=25,x=7;const eye=(i,j)=>[[0,0],[18,0],[0,18]].some(([a,b])=>i>=a-1&&i<a+8&&j>=b-1&&j<b+8);
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){x=(x*1103+12345)%65536;if(!eye(i,j)&&x%100<48)r+=`<rect x="${i}" y="${j}" width="1.02" height="1.02"/>`}
+ for(const [a,b] of [[0,0],[18,0],[0,18]])r+=`<path fill-rule="evenodd" d="M${a} ${b}h7v7h-7zM${a+1} ${b+1}v5h5v-5zM${a+2} ${b+2}h3v3h-3z"/>`;
+ return `<div class="qr" style="width:${w}px"><svg viewBox="0 0 25 25" fill="#222629" role="img" aria-label="QR code of your link">${r}</svg></div>`};
+const wx=(s)=>`<div class="wx">${sky(s)}</div>`;
+const report='<span class="lnk">Report this problem</span>';
+const LINK='easy-storage-relay.onrender.com/node/9C4E71B0…';
+const S={
+ busy:{el:'busy',dot:'ok',t:'Samsung T7 is online',s:'2 files arriving, 1 on its way out',b:'Turn off'},
+ on:{el:'on',dot:'ok',t:'Samsung T7 is online',s:'Open it from any browser, anywhere',b:'Turn off'},
+ unplugged:{el:'nofolder',dot:'no',t:'Samsung T7 is unplugged',s:'Plug it back in. It comes online by itself.',b:'Turn off'},
+ off:{el:'off',dot:'',t:'Your cloud is off',s:'Turn it on to open your drive from anywhere',b:'Turn on'}};
+const power=(k)=>`<button class="b ${k==='off'?'p':''}">${S[k].b}</button>`;
+const TYPES=[['Videos',412,'video'],['Photos',214,'image'],['Archives',61,'archive'],['Music',46,'audio'],['Documents',38,'document'],['Other',9,'code']];
+const stack=`<div class="stack" role="img" aria-label="780 GB used of 2 TB">${TYPES.map(([,g,c])=>`<span style="width:${g/20}%;background:var(--ft-${c})"></span>`).join('')}</div>`;
+const legend=(cols)=>`<div style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:5px 18px">${TYPES.map(([n,g,c])=>`<div class="r x" style="gap:7px"><span class="key" style="background:var(--ft-${c})"></span><span class="sp">${n}</span><span class="n">${g} GB</span></div>`).join('')}</div>`;
+const MOVE=[['Holiday film.mp4','You',0,64,'1.2 of 1.9 GB','5.1 MB/s','2 min left','film','t-v'],['Beach 015.jpg','Asha',0,31,'2.6 of 8.4 MB','2.3 MB/s','3 s left','pic','t-b'],['Trip photos.zip','Dev',1,41,'262 of 640 MB','3.2 MB/s','2 min left','doc','']];
+const PEOPLE=[['You','Owner','2 browsers','t-r'],['Asha','Contributor','1 browser','t-b'],['Dev','Viewer','1 browser','t-g']];
+const EVENTS=[['Added Beach 014.jpg','Asha','8.1 MB','12:41','up','t-r'],['Downloaded Tax 2025.pdf','You','1.2 MB','12:39','down','t-b'],['Signed in from a browser','Dev','','12:38','user','t-g'],['Deleted Old notes.txt','You','4 KB','11:02','bin',''],["A sign-in didn't work",'Wrong password','','10:55','warn','t-r'],['Added Beach 013.jpg','Asha','7.7 MB','10:31','up','t-r'],['Made a share link','You','','10:20','link','t-v'],['Added Budget.xlsx','You','212 KB','09:48','up','t-r'],['Downloaded Beach 011.jpg','Dev','7.9 MB','09:30','down','t-b']];
+const mover=([f,w,o,p,z,v,t,i,c])=>`<div class="r"><div class="tile ${c}">${I(ic[i],18)}</div><div class="sp"><div class="r"><b class="g sp" style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f}</b><span class="n">${v}</span></div><div class="m ${o?'o':''}" style="margin:5px 0 4px"><span style="width:${p}%"></span></div><div class="r x s"><span class="sp">${o?'To':'From'} ${w} · ${z}</span><span>${t}</span></div></div></div>`;
+// Arriving in red above, leaving in blue below, over the last five minutes.
+const IN=[0,0,1.2,3.8,4.4,4.1,0.4,0,0,2.2,5.2,5.9,5.4,6.8,7.1,6.2,7.4],OUT=[0,1.9,2.6,2.4,0.3,0,0,0,1.1,2.8,3.3,3,3.4,2.9,3.1,3.3,3.2];
+const chart=(h)=>{const L=(a,f)=>a.map((v,i)=>`${i*25},${f(v)}`).join(' '),mid=h*.62,u=v=>mid-v*(mid-6)/8,d=v=>mid+v*(h-mid-4)/4;
+ return `<svg viewBox="0 0 400 ${h}" width="100%" height="${h}" preserveAspectRatio="none" role="img" aria-label="Speed over the last five minutes"><polygon points="0,${mid} ${L(IN,u)} 400,${mid}" fill="var(--tint-red)"/><polygon points="0,${mid} ${L(OUT,d)} 400,${mid}" fill="var(--tint-blue)"/><polyline points="${L(IN,u)}" fill="none" stroke="var(--primary)" stroke-width="2.5" vector-effect="non-scaling-stroke"/><polyline points="${L(OUT,d)}" fill="none" stroke="var(--info)" stroke-width="2.5" vector-effect="non-scaling-stroke"/><line x1="0" x2="400" y1="${mid}" y2="${mid}" stroke="var(--outline)" vector-effect="non-scaling-stroke"/></svg>`};
+const person=([n,r,b,c],live)=>`<div class="r"><span class="av ${c}">${n[0]}</span><div class="sp"><b class="g" style="font-weight:600">${n}</b><div class="x s">${r}</div></div>${live?`<span class="x s">${b}</span>`:''}</div>`;
+const event=([t,w,z,h,i,c])=>`<div class="r"><div class="tile ${c}" style="width:28px;height:28px">${I(ic[i],15)}</div><span class="sp">${t}</span><span class="x s">${w}</span><span class="n s">${h}</span></div>`;
+const idle='<p class="s">Nothing moving right now. Files show up here while they move.</p>';
+const live=k=>k==='busy'||k==='on';
+
+const A=(k)=>{const s=S[k],gone=k==='unplugged';return `<div class="a-top"><b class="g" style="font-size:20px;font-weight:700;padding-inline-start:0;margin-inline-end:18px">Enablit</b>${['Home','People','Activity','Bin','Settings'].map((n,i)=>`<span class="g ${i?'':'on'}">${n}</span>`).join('')}<span class="sp"></span><button class="b">${I(ic.link,16)}Invite someone</button></div>
+<div class="a-grid">
+<div class="card a-sky ${gone?'warn':k==='off'?'off':''}">${wx(s.el)}<h2>${s.t}</h2><p style="margin-top:8px;max-width:11.5em">${s.s}</p><span class="sp"></span>${live(k)?'<div class="x" style="margin-bottom:10px">Online for 3 h 12 min · answers in 84 ms</div>':gone?`<div style="margin-bottom:10px">${report}</div>`:''}<div class="r">${power(k)}${live(k)?`<button class="b">${I(ic.open,16)}Open in browser</button>`:''}</div></div>
+<div class="card c" style="gap:11px"><div class="r"><div class="tile">${I(ic.drive,19)}</div><div class="sp"><h3>Samsung T7</h3><div class="x s">${gone?'Not plugged in':'USB · exFAT · whole drive'}</div></div>${gone?'':`<button class="b">${I(ic.eject,16)}Eject</button>`}</div><div class="${gone?'hush':''} c" style="gap:11px"><div class="r" style="align-items:baseline"><b class="g" style="font-size:27px;line-height:1">1.22 TB</b><span class="s">free of 2 TB</span></div>${stack}${legend(2)}</div><span class="sp"></span><span class="lnk">Use another drive</span></div>
+<div class="card c" style="gap:10px"><h3>Your link</h3>${k==='off'?'<p class="s">It works while your cloud is on, and stays the same.</p>':`<div class="r" style="align-items:flex-start">${qr(118)}<p class="x s">Scan it with a phone, or send the link. A name and password are still needed.</p></div>`}<div class="in">${LINK}</div><div class="r"><button class="b ${k==='off'?'':'p'}">${I(ic.copy,16)}Copy link</button><button class="b">Share links · 4</button></div></div>
+<div class="card c" style="gap:4px"><div class="r"><h3 class="sp">Moving now</h3>${k==='busy'?'<span class="n">3 files</span>':''}</div>${k==='busy'?`<div class="rows">${MOVE.map(mover).join('')}</div>`:`${idle}<h3 style="margin-top:8px">Latest</h3><div class="rows">${EVENTS.slice(0,4).map(event).join('')}</div>`}</div>
+<div class="card c" style="gap:8px"><div class="r"><h3 class="sp">Speed</h3><span class="x s">Last 5 minutes</span></div>${k==='busy'?`${chart(118)}<div class="r x"><span class="key" style="background:var(--primary)"></span>Arriving<span class="n">7.4 MB/s</span><span class="sp"></span><span class="key" style="background:var(--info)"></span>Leaving<span class="n">3.2 MB/s</span></div>`:'<p class="s">0 MB/s</p>'}<div class="r" style="border-top:1px solid var(--divider);padding-top:10px;margin-top:2px"><div class="sp"><b class="g" style="font-size:20px">14.6 GB</b><div class="x s">arrived today</div></div><div class="sp"><b class="g" style="font-size:20px">3.9 GB</b><div class="x s">left today</div></div></div></div>
+<div class="card c" style="gap:2px"><div class="r"><h3 class="sp">Signed in</h3><span class="lnk">Manage</span></div><div class="rows">${PEOPLE.map(p=>person(p,1)).join('')}</div><div class="r" style="border-top:2px solid var(--outline);padding-top:12px;margin-top:6px"><div class="tile t-v">${I(ic.link,17)}</div><div class="sp"><b class="g" style="font-weight:600">1 invite link open</b><div class="x s">For a Viewer · 23 hours left</div></div></div></div></div>`};
+
+const FOLD=[['Movies',398,'312 files','12:20'],['Photos',231,'41,207 files','12:41'],['Work',84,'9,310 files','09:48'],['Music',46,'6,118 files','3 Nov'],['Backups',21,'14 files','28 Oct']];
+const ssd=(gone)=>`<svg viewBox="0 0 230 120" width="200" height="104" aria-hidden="true" class="${gone?'hush':''}"><rect x="8" y="10" width="170" height="104" rx="12" fill="var(--hard-shadow)"/><rect x="3" y="5" width="170" height="104" rx="12" fill="var(--tint-blue)" stroke="var(--outline)" stroke-width="3"/><rect x="18" y="20" width="96" height="13" rx="3" fill="var(--surface)" stroke="var(--outline)" stroke-width="2"/><circle cx="154" cy="90" r="6" fill="var(--${gone?'surface-3':'success'})" stroke="var(--outline)" stroke-width="2"/><path d="${gone?'M192 57h30':'M173 57h50'}" stroke="var(--outline)" stroke-width="7" stroke-linecap="round"/><path d="M20 90h70M20 78h44" stroke="var(--outline)" stroke-width="2" stroke-linecap="round" opacity=".5"/></svg>`;
+const B=(k)=>{const s=S[k],gone=k==='unplugged';return `<div class="b-cols"><div class="b-l"><b class="g" style="font-size:21px;font-weight:700;margin-bottom:4px">Enablit</b><h4>Your drives</h4>
+<div class="dv on"><div class="r">${I(ic.drive,19)}<b class="g sp" style="font-weight:600">Samsung T7</b><span class="dot ${s.dot}" style="border:1.5px solid var(--on-secondary)"></span></div><div class="x s" style="margin-top:3px">${gone?'Not plugged in':k==='off'?'Off · 1.22 TB free':'Online · 1.22 TB free'}</div></div>
+<div class="dv"><div class="r">${I(ic.usb,19)}<b class="g sp" style="font-weight:600">SANDISK</b></div><div class="x s" style="margin:3px 0 7px">Pen drive · 41 of 64 GB free<br>Files under 4 GB only</div><span class="lnk">Put this one online instead</span></div>
+<div class="dv"><div class="r">${I(ic.drive,19)}<b class="g sp" style="font-weight:600">Camera card</b></div><div class="x s" style="margin:3px 0 7px">SD card · 12 of 128 GB free</div><span class="lnk">Put this one online instead</span></div>
+<span class="lnk">Use a folder on this computer</span>
+<div class="b-nav">${[['people','People'],['act','Activity'],['bin','Bin'],['set','Settings']].map(([i,n])=>`<div class="g">${I(ic[i],18)}${n}</div>`).join('')}</div></div>
+<div class="c" style="gap:14px"><div class="r" style="gap:20px">${ssd(gone)}<div class="sp"><h2 style="font-size:29px;line-height:1.1">Samsung T7</h2><p class="s" style="margin:3px 0 10px">${gone?'Not plugged in. It comes online by itself when it is back.':'USB · exFAT · plugged in since 09:31'}</p><div class="r">${gone?`<button class="b">Use another drive</button>${report}`:`<button class="b">${I(ic.eject,16)}Eject</button><button class="b">Only one folder on it</button>`}</div></div><div style="text-align:end"><b class="g" style="font-size:27px;line-height:1">1.22 TB</b><div class="s">free of 2 TB</div></div></div>
+<div class="c ${gone?'hush':''}" style="gap:10px">${stack}${legend(3)}</div>
+<div class="card" style="padding:4px 16px"><div class="rows">${FOLD.map(([n,g,f,w])=>`<div class="r"><span style="color:var(--folder-ink)">${I(ic.folder,20)}</span><b class="g" style="font-weight:600;width:92px">${n}</b><div class="sp"><div class="m" style="border-width:1px;height:8px"><span style="width:${g/3.98}%;background:var(--secondary)"></span></div></div><span class="n" style="width:62px;text-align:end">${g} GB</span><span class="x s" style="width:86px;text-align:end">${f}</span><span class="x s" style="width:86px;text-align:end">${w}</span></div>`).join('')}</div></div>
+<div class="card c" style="gap:2px"><div class="r"><h3 class="sp">${k==='busy'?'Moving now':'Newest on this drive'}</h3>${k==='busy'?'<span class="lnk">1 more</span>':''}</div><div class="rows">${k==='busy'?MOVE.slice(0,2).map(mover).join(''):EVENTS.filter(e=>e[4]==='up').map(event).join('')}</div></div></div>
+<div class="b-r"><div class="r" style="gap:8px"><div style="width:84px;height:84px;flex:none">${wx(s.el)}</div><div class="sp"><h3>${{busy:'Online',on:'Online',unplugged:'Waiting',off:'Off'}[k]}</h3><div class="x s">${live(k)?'3 h 12 min · 84 ms':gone?'For the drive':'Not reachable'}</div></div>${power(k)}</div>
+<h3>Way in</h3>${k==='off'?'<p class="s">Your link works while your cloud is on. It stays the same.</p>':`<div class="r" style="justify-content:center">${qr(152)}</div>`}<div class="in">${LINK}</div><div class="r"><button class="b ${k==='off'?'':'p'}">${I(ic.copy,16)}Copy link</button><button class="b">${I(ic.open,16)}Open</button></div>
+<div class="r" style="margin-top:4px"><h3 class="sp">Signed in</h3><button class="b" style="padding:3px 10px">Invite</button></div><div class="rows">${PEOPLE.map(p=>person(p,1)).join('')}</div></div></div>`};
+
+const C=(k)=>{const s=S[k],gone=k==='unplugged',f=(b,t,p='')=>`<div><b>${b}</b><span class="x s">${p}${t}</span></div>`;return `<div class="c-head">${wx(s.el)}<div class="sp"><h2>${s.t}</h2><p class="s">${s.s}${live(k)?' · online for 3 h 12 min':''}</p>${gone?report:''}</div>${k==='off'?'':`<button class="b p">${I(ic.copy,16)}Copy link</button><button class="b">QR code</button>`}${gone||k==='off'?'':`<button class="b">${I(ic.eject,16)}Eject</button>`}${power(k)}</div>
+<div class="c-figs">${f(k==='busy'?'7.4 MB/s':'0 MB/s','arriving','<span class="key" style="display:inline-block;background:var(--primary);margin-inline-end:6px"></span>')}${f(k==='busy'?'3.2 MB/s':'0 MB/s','leaving','<span class="key" style="display:inline-block;background:var(--info);margin-inline-end:6px"></span>')}${f('18.5 GB','moved today')}${f(live(k)?'3 people':'Nobody','signed in now')}${f(gone?'–':'1.22 TB',gone?'drive not plugged in':'free of 2 TB')}</div>
+<div class="c-body"><div class="c-rail">${[['act','Live'],['people','People'],['link','Links'],['bin','Bin'],['set','Settings']].map(([i,n],j)=>`<div class="${j?'':'on'}">${I(ic[i],21)}${n}</div>`).join('')}</div>
+<div class="c-main"><div class="r" style="margin-bottom:6px"><h3 class="sp">Today</h3><div class="seg"><span class="on">All</span><span>Arriving</span><span>Leaving</span><span>Sign-ins</span></div></div><table><thead><tr><th>What</th><th>Who</th><th class="e">Size</th><th style="width:150px">Progress</th><th class="e">Speed</th><th class="e">When</th></tr></thead><tbody>${k==='busy'?MOVE.map(([n,w,o,p,z,v,t,i,c])=>`<tr class="go"><td><div class="r"><span class="tile ${c}" style="width:28px;height:28px">${I(ic[o?'down':'up'],15)}</span><b class="g" style="font-weight:600">${n}</b></div></td><td>${w}</td><td class="e n">${z.split('of ')[1]}</td><td><div class="r"><div class="m ${o?'o':''} sp"><span style="width:${p}%"></span></div><span class="n">${p}%</span></div></td><td class="e n">${v}</td><td class="e x s">${t}</td></tr>`).join(''):''}${EVENTS.slice(0,k==='busy'?7:9).map(([t,w,z,h,i,c])=>`<tr><td><div class="r"><span class="tile ${c}" style="width:28px;height:28px">${I(ic[i],15)}</span>${t}</div></td><td class="s">${w}</td><td class="e n s">${z}</td><td class="x s">${z?'Done':''}</td><td></td><td class="e n s">${h}</td></tr>`).join('')}</tbody></table></div>
+<div class="c-side"><h3>Speed</h3>${k==='busy'?chart(88):'<p class="s x">Nothing moving</p>'}<h3 style="margin-top:4px">On the drive</h3><div class="c ${gone?'hush':''}" style="gap:10px">${stack}${legend(1)}</div><h3 style="margin-top:4px">People</h3><div class="c" style="gap:9px">${PEOPLE.map(p=>person(p,live(k))).join('')}</div></div></div>`};
+
+const V={A,B,C},win=(v,k,look)=>`<div class="win" data-look="${look}"><div class="tb"><i><u></u><u></u><u></u></i>Enablit</div>${V[v](k)}</div>`;
+const st=document.getElementById('state'),lk=document.getElementById('look');
+const fit=()=>{for(const w of document.querySelectorAll('.win'))w.style.zoom=Math.min(1,w.parentElement.clientWidth/1200)};
+const draw=()=>{for(const d of document.querySelectorAll('[data-v]'))d.innerHTML=win(d.dataset.v,st.value,lk.value);fit()};
+for(const d of document.querySelectorAll('[data-p]'))d.innerHTML=`<div><h3>Dark</h3><div>${win(d.dataset.p,'busy','dark')}</div></div><div><h3>Drive pulled out</h3><div>${win(d.dataset.p,'unplugged','light')}</div></div>`;
+st.addEventListener('change',draw);lk.addEventListener('change',draw);
+document.querySelector('.page').addEventListener('click',e=>{const w=e.target.closest('button')?.textContent.trim();if(!e.target.closest('[data-v]'))return;if(w==='Turn off')st.value='off';else if(w==='Turn on')st.value='on';else return;draw()});
+const seen=new ResizeObserver(fit);seen.observe(document.querySelector('.page'));draw();
+}
+</script>
+</body>
+</html>
