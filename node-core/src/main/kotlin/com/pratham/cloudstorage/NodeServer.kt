@@ -39,9 +39,7 @@ fun Application.nodeServer(host: NodeHost) {
     install(CORS) {
         allowHost("easy-storage-relay.onrender.com", schemes = listOf("https"))
         allowHost("appassets.androidplatform.net", schemes = listOf("https"))
-        allowHost("127.0.0.1:8080", schemes = listOf("http"))
-        allowHost("localhost:8080", schemes = listOf("http"))
-        allowHost("127.0.0.1", schemes = listOf("http"))
+        host.localPages.forEach { allowHost(it, schemes = listOf("http")) }
         allowHeader(HttpHeaders.ContentType)
         allowHeader("X-Session-Token")
         allowHeader("X-Share-Access")
@@ -206,7 +204,7 @@ private fun Route.nodeSharedRoutes(host: NodeHost) = with(host) {
         verifiedUploads,
         nodeId = nodeId,
         storageId = { offlineHash("${nodeId()}\n${owner()}\n${storage.rootId}".toByteArray()) },
-        rootAvailable = storage::available, fileMutex = fileMutex)
+        rootAvailable = storage::available, fileMutex = fileMutex, onUploaded = onUploaded)
     nodeOfflineRoutes(authStore, offlineStorage,
         nodeId = nodeId,
         rootAvailable = storage::available, fileMutex = fileMutex)

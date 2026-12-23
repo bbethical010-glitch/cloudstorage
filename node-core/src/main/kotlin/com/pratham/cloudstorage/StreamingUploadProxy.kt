@@ -62,9 +62,10 @@ class StreamingUploadProxySession(
             "WARN" -> NodeLog.w(STREAMING_PROXY_TAG, message)
             else -> NodeLog.i(STREAMING_PROXY_TAG, message)
         }
-    }
+    },
+    port: Int = DEFAULT_PORT
 ) {
-    private val targetUrl = LocalForwardingPolicy.url(path, query)
+    private val targetUrl = LocalForwardingPolicy.url(path, query, port)
     private val forwardedHeaders = LocalForwardingPolicy.headers(headers)
     private val writeLock = Any()
     private var bytesReceived = 0L

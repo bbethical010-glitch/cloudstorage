@@ -1,0 +1,186 @@
+package com.pratham.cloudstorage.desktop.app
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.desktop.drives.DriveInfo
+import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
+import java.nio.file.Path
+
+enum class Phase {
+    /** Reading what Enablit keeps on this computer. */
+    OPENING,
+    /** That could not be read: nothing works until it can. */
+    BROKEN, SETUP, OFF, ON
+}
+enum class Page { HOME, FILES, ACTIVITY, SHARING, MORE, BIN }
+enum class SetupStep { WELCOME, DRIVE, FOLDER, ACCOUNT }
+
+/** The drive as its card shows it. */
+data class DriveCard(val name: String, val free: Long? = null, val total: Long? = null, val canRemove: Boolean = false, val smallFilesOnly: Boolean = false, val folder: Boolean = false)
+data class HomeFolder(val name: String, val files: Int?)
+data class Moving(val id: String, val name: String, val percent: Int?, val leaving: Boolean, val left: String, val canStop: Boolean)
+data class NotFinished(val id: String, val name: String, val leaving: Boolean)
+data class Happened(val icon: ImageVector, val tint: Int, val text: String, val at: Long)
+data class Person(val id: String, val name: String, val right: Int, val you: Boolean, val signedIn: Boolean)
+/** Something that is loading, here, or didn't come. */
+sealed interface Loaded<out T> {
+    object Loading : Loaded<Nothing>
+    data class Here<T>(val value: T) : Loaded<T>
+    data class Failed(val problem: AppProblem) : Loaded<Nothing>
+}
+val <T> Loaded<T>.orNull: T? get() = (this as? Loaded.Here)?.value
+
+enum class Kind { ALL, PHOTOS, DOCUMENTS }
+enum class Mission { OPEN, SEND, SHARE }
+
+sealed interface Ask {
+    object How : Ask
+    object TurnOffMoving : Ask
+    object QuitMoving : Ask
+    object FirstClose : Ask
+    object Code : Ask
+    object FirstCode : Ask
+    object SendHelp : Ask
+    object PhoneIsIn : Ask
+    data class FileMenu(val file: CloudFile) : Ask
+    data class Rename(val file: CloudFile) : Ask
+    object NewFolder : Ask
+    data class ShareFile(val file: CloudFile) : Ask
+    data class StopFile(val item: Moving) : Ask
+    object Invite : Ask
+    data class Invited(val name: String, val password: String) : Ask
+    data class InviteCode(val name: String, val password: String) : Ask
+    data class ChangePerson(val person: Person) : Ask
+    data class RemovePerson(val person: Person) : Ask
+    /** [ours]: Enablit itself is still finishing something, rather than another program. */
+    data class DriveBusy(val ours: Boolean) : Ask
+    object AnotherDrive : Ask
+    object PickDrive : Ask
+    data class EmptyBin(val count: Int) : Ask
+    object Password : Ask
+    object Look : Ask
+    object Advanced : Ask
+    object NewLink : Ask
+    object RemoveData : Ask
+    object Log : Ask
+    data class Report(val problem: AppProblem) : Ask
+    data class ReportText(val problem: AppProblem, val text: String) : Ask
+    data class ReportDone(val outcome: Reports.Outcome, val reference: String) : Ask
+}
+
+/** Said at the bottom of the window for a moment. With a [problem] it stays longer and can be reported. */
+data class Toast(val text: String, val problem: AppProblem? = null)
+
+/** Everything on the screen. [AppModel] writes it; screens only read it and call [Acts]. */
+class View {
+    var phase by mutableStateOf(Phase.OPENING)
+    var broken by mutableStateOf<AppProblem?>(null)
+    var brokenText by mutableStateOf("" to "")
+    var stage by mutableStateOf<Stage>(Stage.Resting)
+    var face by mutableStateOf(Face.ON)
+    var page by mutableStateOf(Page.HOME)
+    /** Settings is open over the start screen. */
+    var restSettings by mutableStateOf(false)
+    var ask by mutableStateOf<Ask?>(null)
+    /** The question that is open is being carried out. */
+    var working by mutableStateOf(false)
+    /** What is wrong with what was typed. */
+    var askProblem by mutableStateOf<String?>(null)
+    var toast by mutableStateOf<Toast?>(null)
+
+    var owner by mutableStateOf("")
+    var link by mutableStateOf<String?>(null)
+    var drive by mutableStateOf(DriveCard(""))
+    var ejecting by mutableStateOf(false)
+    var driveHere by mutableStateOf(false)
+
+    var step by mutableStateOf(SetupStep.WELCOME)
+    var found by mutableStateOf<List<DriveInfo>>(emptyList())
+    var pickedDrive by mutableStateOf<String?>(null)
+    var setupProblem by mutableStateOf<String?>(null)
+
+    var homeFolders by mutableStateOf<Loaded<List<HomeFolder>>>(Loaded.Loading)
+    var moving by mutableStateOf<List<Moving>>(emptyList())
+    var notFinished by mutableStateOf<List<NotFinished>>(emptyList())
+    var happened by mutableStateOf<List<Happened>>(emptyList())
+    var missions by mutableStateOf<Set<Mission>>(emptySet())
+    var showMissions by mutableStateOf(false)
+
+    var folder by mutableStateOf("")
+    var files by mutableStateOf<Loaded<Listing>>(Loaded.Loading)
+    var words by mutableStateOf("")
+    var kind by mutableStateOf(Kind.ALL)
+    var counts by mutableStateOf<(String) -> Int?>({ null })
+    var bin by mutableStateOf<Loaded<List<BinnedFile>>>(Loaded.Loading)
+    var people by mutableStateOf<List<Person>>(emptyList())
+    var shared by mutableStateOf<Loaded<List<SharedFile>>>(Loaded.Loading)
+
+    var look by mutableStateOf(ThemeMode.SYSTEM)
+    var atLogin by mutableStateOf(false)
+    var stayAwake by mutableStateOf(false)
+    var mac by mutableStateOf(true)
+}
+
+/** Everything a person can do in the window. */
+interface Acts {
+    fun turnOn() {}
+    fun turnOff(sure: Boolean = false) {}
+    fun go(page: Page) {}
+    fun openSettings(open: Boolean) {}
+    fun ask(what: Ask?) {}
+    fun problem(problem: AppProblem) = ask(Ask.Report(problem))
+    fun copyLink() {}
+    fun copy(text: String, said: String) {}
+    fun removeDrive() {}
+    fun retryOpening() {}
+    fun allowInSystem() {}
+
+    fun step(step: SetupStep) {}
+    fun pick(driveId: String) {}
+    fun useDrive() {}
+    fun pickFolder() {}
+    fun setUp(name: String, password: String) {}
+    fun hideMissions() {}
+    fun showMissions() {}
+
+    fun openFolder(path: String) {}
+    fun search(words: String) {}
+    fun filter(kind: Kind) {}
+    fun more() {}
+    fun reload() {}
+    fun pickFiles() {}
+    fun addFiles(files: List<Path>) {}
+    fun openFile(file: CloudFile) {}
+    fun showInFolder(file: CloudFile) {}
+    fun rename(file: CloudFile, name: String) {}
+    fun makeFolder(name: String) {}
+    fun toBin(file: CloudFile) {}
+    fun share(file: CloudFile, hours: Int) {}
+    fun stopSharing(file: SharedFile) {}
+    fun putBack(file: BinnedFile) {}
+    fun emptyBin() {}
+    fun stopMoving(id: String) {}
+    fun forgetNotFinished(id: String) {}
+
+    fun invite(name: String, right: Int) {}
+    fun changeRight(person: Person, right: Int) {}
+    fun removePerson(person: Person) {}
+    fun changePassword(now: String, next: String) {}
+    fun chooseLook(mode: ThemeMode) {}
+    fun setAtLogin(on: Boolean) {}
+    fun setStayAwake(on: Boolean) {}
+    fun newLink() {}
+    fun removeData() {}
+    fun help() {}
+    fun privacy() {}
+    fun previewReport(problem: AppProblem, note: String, withComputer: Boolean) {}
+    fun sendReport(problem: AppProblem, note: String, withComputer: Boolean) {}
+    fun closeWindow() {}
+    fun quit(sure: Boolean = false) {}
+}
+
+/** Screens drawn without an app behind them. */
+object NoActs : Acts

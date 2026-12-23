@@ -60,6 +60,8 @@ enum class DriveState {
     UNPLUGGED,
     /** The drive is here, the chosen folder isn't. */
     FOLDER_MISSING,
+    /** The drive is here, but the system doesn't let Enablit read it: on a Mac, the answer to its question was "Don't Allow". */
+    NOT_ALLOWED,
     /** Finishing up before the drive is let go. */
     EJECTING,
     /** Let go on the owner's request. Stays so until the drive was taken out and put back. */
@@ -162,13 +164,16 @@ class HostedDrive(
         val real = try { folder.toRealPath() } catch (gone: java.nio.file.NoSuchFileException) { null }
         if (real == null || !sameSpelling(real, folder) || !Files.isDirectory(real)) null to DriveState.FOLDER_MISSING
         else {
+            // Opened to ask: macOS lets a folder's name and size be read even where it keeps its content back.
+            Files.newDirectoryStream(real).close()
             val stamp = stamps.of(real)
             val again = lister.look().drives.any { it.id == choice.driveId && it.mountPoint == drive.mountPoint }
             if (again && stamps.of(real) == stamp) Place(real, stamp, drive) to DriveState.ONLINE else null to DriveState.UNPLUGGED
         }
     } catch (failure: Exception) {
         NodeLog.w("Drive", "The drive could not be opened (${failure::class.simpleName})")
-        null to DriveState.UNPLUGGED
+        val denied = failure is java.nio.file.AccessDeniedException || (failure as? java.nio.file.FileSystemException)?.reason == "Operation not permitted"
+        null to if (denied) DriveState.NOT_ALLOWED else DriveState.UNPLUGGED
     }
 
     private fun find(look: DriveLook): DriveInfo? {

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enablit desktop, the balanced version</title>
+<meta name="claude:search" content="Clickable mock-up of the Enablit desktop app that is easy but not empty, inspired by the web console. A sidebar with five pages, and a Home with the drive on top, a code to open it on a phone, sharing, and the folders on the drive. Shows setup, everyday screens, an empty drive on day one, and problems, in light and dark.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* From design/tokens/graphite-signal.json */
+:root,[data-look=light]{color-scheme:light;--primary:#C9362B;--primary-hover:#AA2D24;--primary-pressed:#91261F;--primary-subtle:#F8E8E6;--primary-text:#AA2D24;--on-primary:#FFFFFF;--secondary:#D7A928;--secondary-hover:#BD921E;--on-secondary:#222629;--folder-ink:#9A7712;--bg:#F0F0ED;--surface:#FFFFFF;--surface-2:#E8E9E6;--surface-3:#DEDFDC;--surface-raised:#FFFFFF;--text:#222629;--text-2:#596163;--text-3:#656D6E;--text-disabled:#AEB2B0;--border:#D4D6D3;--border-strong:#B8BCB8;--divider:#E3E4E1;--control-border:#8A9190;--overlay:#17191973;--focus:#315F9E;--success:#12703F;--success-bg:#E6F5EC;--warning:#8A5A08;--warning-bg:#FFF4D8;--error:#B92B2B;--error-fill:#D93636;--error-fill-hover:#B92B2B;--error-bg:#FCE8E8;--on-error:#FFFFFF;--info:#315F9E;--info-bg:#E8F0FA;--neutral:#5C6465;--ft-pdf:#C9362B;--ft-image:#315F9E;--ft-video:#7552A3;--ft-audio:#16834A;--ft-archive:#A66C0B;--ft-document:#526B8A;--ft-code:#52636D;--ft-folder:#D7A928;--scrim-shadow:#17191924;--outline:#222629;--hard-shadow:#222629;--tint-red:#F6DEDB;--tint-mustard:#F8E9BD;--tint-blue:#D9E5F4;--tint-green:#D5EBDD;--tint-violet:#E6DDF1;--cloud:#FFFFFF;}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--primary:#F06457;--primary-hover:#F47A6F;--primary-pressed:#DE5348;--primary-subtle:#3A2424;--primary-text:#F06457;--on-primary:#151719;--secondary:#E9BE4C;--secondary-hover:#F2CF72;--on-secondary:#151719;--folder-ink:#E9BE4C;--bg:#151719;--surface:#222629;--surface-2:#2B3033;--surface-3:#343A3D;--surface-raised:#2B3033;--text:#F0F0ED;--text-2:#B7BDBA;--text-3:#89918E;--text-disabled:#626967;--border:#41474A;--border-strong:#5A6265;--divider:#343A3D;--control-border:#808A8D;--overlay:#000000A6;--focus:#83ABDF;--success:#4ADE80;--success-bg:#193729;--warning:#FBBF24;--warning-bg:#3C321B;--error:#FF6B6B;--error-fill:#FF6B6B;--error-fill-hover:#FF8A8A;--error-bg:#402426;--on-error:#151719;--info:#83ABDF;--info-bg:#1E3045;--neutral:#A0A8A6;--ft-pdf:#F06457;--ft-image:#83ABDF;--ft-video:#B39AE8;--ft-audio:#4ADE80;--ft-archive:#E9BE4C;--ft-document:#9AB3D1;--ft-code:#A5B7C1;--ft-folder:#E9BE4C;--scrim-shadow:#00000080;--outline:#8F999B;--hard-shadow:#566063;--tint-red:#4A2B2A;--tint-mustard:#453A1E;--tint-blue:#22374F;--tint-green:#1C3D2D;--tint-violet:#362F4A;--cloud:#B7BDBA;}}
+:root[data-theme=dark],[data-look=dark]{color-scheme:dark;--primary:#F06457;--primary-hover:#F47A6F;--primary-pressed:#DE5348;--primary-subtle:#3A2424;--primary-text:#F06457;--on-primary:#151719;--secondary:#E9BE4C;--secondary-hover:#F2CF72;--on-secondary:#151719;--folder-ink:#E9BE4C;--bg:#151719;--surface:#222629;--surface-2:#2B3033;--surface-3:#343A3D;--surface-raised:#2B3033;--text:#F0F0ED;--text-2:#B7BDBA;--text-3:#89918E;--text-disabled:#626967;--border:#41474A;--border-strong:#5A6265;--divider:#343A3D;--control-border:#808A8D;--overlay:#000000A6;--focus:#83ABDF;--success:#4ADE80;--success-bg:#193729;--warning:#FBBF24;--warning-bg:#3C321B;--error:#FF6B6B;--error-fill:#FF6B6B;--error-fill-hover:#FF8A8A;--error-bg:#402426;--on-error:#151719;--info:#83ABDF;--info-bg:#1E3045;--neutral:#A0A8A6;--ft-pdf:#F06457;--ft-image:#83ABDF;--ft-video:#B39AE8;--ft-audio:#4ADE80;--ft-archive:#E9BE4C;--ft-document:#9AB3D1;--ft-code:#A5B7C1;--ft-folder:#E9BE4C;--scrim-shadow:#00000080;--outline:#8F999B;--hard-shadow:#566063;--tint-red:#4A2B2A;--tint-mustard:#453A1E;--tint-blue:#22374F;--tint-green:#1C3D2D;--tint-violet:#362F4A;--cloud:#B7BDBA;}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;font:16px/1.5 Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);overflow-x:clip}
+h1,h2,h3,h4,button,.g{font-family:"Space Grotesk",Inter,sans-serif}
+h1,h2,h3,h4,p{margin:0}
+.page{max-width:1240px;margin:0 auto;padding:32px 20px 80px}
+.page>header h1{font-size:clamp(30px,5vw,46px);line-height:1.05;font-weight:700}
+.page>header p{max-width:66ch;margin-top:12px;color:var(--text-2)}
+.try{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;max-width:1080px;margin:24px auto 12px}
+.try label{font-size:15px;color:var(--text-2);display:flex;gap:8px;align-items:center}
+.try select{font:500 16px Inter;min-height:44px;max-width:100%;padding:0 10px;border:2px solid var(--outline);border-radius:6px;background:var(--surface);color:var(--text)}
+#live{max-width:1080px;margin:0 auto}
+section{padding-top:52px}
+section>h2{font-size:30px;line-height:1.1}
+section>p{color:var(--text-2);max-width:70ch;margin-top:6px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 24px;margin-top:20px}
+figure{margin:0}figcaption{font:600 17px "Space Grotesk";margin-bottom:8px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+/* ---- The app window, 1080 x 700 ---- */
+.win{width:1080px;height:700px;border:2px solid var(--outline);border-radius:10px;overflow:hidden;background:var(--bg);color:var(--text);display:flex;flex-direction:column;font-size:16px;line-height:1.45;position:relative}
+.tb{height:34px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--surface-2);border-bottom:2px solid var(--outline);font:500 13px Inter;color:var(--text-2);position:relative}
+.tb i{position:absolute;inset-inline-start:14px;display:flex;gap:8px}.tb u{width:12px;height:12px;border-radius:50%;border:1px solid var(--control-border);background:var(--surface-3)}
+.body{flex:1;min-height:0;display:flex}
+.side{width:218px;flex:none;background:var(--surface);border-right:2px solid var(--outline);padding:20px 14px 14px;display:flex;flex-direction:column;gap:5px}
+.logo{display:flex;align-items:center;gap:9px;font:700 23px "Space Grotesk";padding:0 8px 14px}.logo .wx{width:34px;height:34px}
+.side button{display:flex;gap:12px;align-items:center;font-weight:600;font-size:16.5px;padding:9px 12px;border-radius:6px;border:2px solid transparent;background:none;color:var(--text);cursor:pointer;text-align:start}
+.side button:hover{background:var(--surface-2)}.side .on,.side .on:hover{background:var(--secondary);color:var(--on-secondary);border-color:var(--outline)}
+.stat{margin-top:auto;border-radius:6px;background:var(--surface-2);padding:11px 13px;font-size:14px;color:var(--text-2)}.stat b{display:flex;gap:8px;align-items:center;font:600 15.5px "Space Grotesk";color:var(--text)}
+.dot{width:11px;height:11px;border-radius:50%;background:var(--success);flex:none}.dot.no{background:var(--text-3)}.dot.bad{background:var(--error-fill)}
+.main{flex:1;padding:24px 28px;display:flex;flex-direction:column;gap:18px}
+.win h2{font-size:31px;line-height:1.12;font-weight:700;text-wrap:balance}
+.win h3{font-size:19px;font-weight:600;line-height:1.25}
+.s{color:var(--text-2)}.x{font-size:14.5px}
+.r{display:flex;gap:12px;align-items:center}.sp{flex:1}.top{align-items:flex-end}
+.b{font-weight:600;font-size:16px;border:2px solid var(--outline);border-radius:6px;padding:8px 16px;background:var(--surface);color:var(--text);cursor:pointer;white-space:nowrap;display:inline-flex;gap:9px;align-items:center}
+.b:hover{background:var(--surface-2)}
+.b.p{background:var(--primary);color:var(--on-primary);box-shadow:3px 3px 0 var(--hard-shadow)}.b.p:active{transform:translate(3px,3px);box-shadow:none}
+.b.big{font-size:18.5px;padding:11px 26px}
+.b.t{border-color:transparent;background:none;color:var(--info);text-decoration:underline;padding:6px 6px;font:500 15.5px Inter}
+.b.t.ink{color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wx{width:150px;height:150px;flex:none}.wx svg{width:100%;height:100%;display:block;overflow:visible}.wx svg *{transform-box:view-box}
+.card{border:2px solid var(--outline);border-radius:8px;background:var(--surface);padding:18px 20px}
+.band{background:var(--tint-blue);box-shadow:4px 4px 0 var(--hard-shadow);display:flex;align-items:center;gap:20px;padding:16px 24px}
+.band .wx{width:132px;height:132px}
+.band.tall{flex:1;gap:44px;padding:20px 48px}.band.tall .wx{width:210px;height:210px}.band.tall h2{font-size:36px}.band.tall p{font-size:18px;max-width:25em}
+.bad{background:var(--tint-red)}.calm{background:var(--surface-3)}
+.fill{height:14px;border:2px solid var(--outline);border-radius:7px;background:var(--surface);overflow:hidden}.fill span{display:block;height:100%;background:var(--secondary);border-right:2px solid var(--outline)}.fill.go span{background:var(--primary)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 14px;padding-top:9px}
+.fold{position:relative;border:2px solid var(--outline);border-radius:0 6px 6px 6px;padding:13px 15px;text-align:start;cursor:pointer;color:var(--text);font:400 14.5px Inter;background:var(--c)}
+.fold::before{content:"";position:absolute;left:-2px;top:-11px;width:64px;height:11px;border:2px solid var(--outline);border-bottom:0;border-radius:5px 5px 0 0;background:var(--c)}
+.fold b{display:block;font:600 17.5px "Space Grotesk";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fold:hover{filter:brightness(.97)}
+.dim{opacity:.45;pointer-events:none}
+.drop{border:2px dashed var(--outline);border-radius:8px;background:var(--surface);padding:22px 24px;display:flex;gap:18px;align-items:center}
+.tile{width:42px;height:42px;flex:none;border-radius:6px;border:2px solid var(--outline);display:grid;place-items:center;background:var(--tint-mustard);color:var(--text)}
+.t-r{background:var(--tint-red)}.t-b{background:var(--tint-blue)}.t-g{background:var(--tint-green)}.t-v{background:var(--tint-violet)}
+.av{width:38px;height:38px;border-radius:50%;border:2px solid var(--outline);display:grid;place-items:center;font:600 16px "Space Grotesk";flex:none}
+.avs{display:flex}.avs .av+.av{margin-left:-9px}
+.rows{border:2px solid var(--outline);border-radius:8px;background:var(--surface);overflow:hidden}
+.rows>*{display:flex;gap:14px;align-items:center;padding:11px 18px;width:100%;min-height:63px}.rows>*+*{border-top:1px solid var(--divider)}
+.rows>button{font:inherit;background:none;border:0;color:inherit;text-align:start;cursor:pointer}.rows>*+button{border-top:1px solid var(--divider)}.rows>button:hover{background:var(--surface-2)}
+.rows b{font:600 17px "Space Grotesk"}
+.rows .sel,.rows .sel:hover{background:var(--tint-mustard)}
+.radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--control-border);flex:none;background:var(--surface)}.sel .radio{border:6px solid var(--outline)}
+.roomy .rows>*{min-height:86px}
+.go2{color:var(--text-2);font-size:20px}
+.field{text-align:start;font:600 16px "Space Grotesk";display:flex;flex-direction:column;gap:6px}
+.in{font:400 17.5px Inter;border:2px solid var(--outline);border-radius:6px;background:var(--surface);padding:11px 14px;display:flex;color:var(--text)}
+.qr{background:#fff;border:2px solid var(--outline);border-radius:6px;padding:8px;flex:none}.qr svg{display:block;width:100%}
+.sw{width:50px;height:29px;border-radius:15px;border:2px solid var(--outline);background:var(--surface-3);flex:none;position:relative}.sw::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:var(--text)}
+.sw.y{background:var(--secondary)}.sw.y::after{left:24px;background:var(--on-secondary)}
+/* Setup: what comes next on the left, the one thing to do now on the right. */
+.steps{width:400px;flex:none;background:var(--tint-blue);border-right:2px solid var(--outline);padding:30px 34px;display:flex;flex-direction:column;gap:20px}
+.steps .pic{margin:auto auto 6px;display:grid;place-items:center}
+.st{display:flex;gap:14px;align-items:center;font:600 18px "Space Grotesk";color:var(--text-2)}.st span{width:36px;height:36px;border-radius:50%;border:2px solid var(--outline);display:grid;place-items:center;flex:none;background:var(--surface);color:var(--text)}
+.st.now{color:var(--text)}.st.now span{background:var(--secondary);color:var(--on-secondary)}.st.ok span{background:var(--tint-green)}
+.task{flex:1;padding:34px 56px;display:flex;flex-direction:column;justify-content:center;gap:18px}.task>p{font-size:17.5px;max-width:28em}.task h2{font-size:36px}
+.veil{position:absolute;inset:34px 0 0;background:var(--overlay);display:grid;place-items:center}
+.dlg{width:480px;background:var(--surface-raised);border:2px solid var(--outline);border-radius:8px;box-shadow:5px 5px 0 var(--hard-shadow);padding:24px 26px;display:flex;flex-direction:column;gap:14px}
+.dlg h2{font-size:25px}.dlg .end{justify-content:flex-end;margin-top:4px}
+.say{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:var(--bg);border-radius:6px;padding:10px 18px;font-weight:500;white-space:nowrap}
+.desk{display:flex;justify-content:center;gap:36px;flex-wrap:wrap;padding:30px 20px;border:2px solid var(--outline);border-radius:10px;background:var(--surface-3)}
+.menu{width:260px;background:var(--surface-raised);color:var(--text);border:2px solid var(--outline);border-radius:8px;padding:8px}.menu div{padding:9px 12px}.menu hr{border:0;border-top:1px solid var(--divider);margin:5px 0}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+  <h1>Enablit desktop, the balanced version</h1>
+  <p>Easy to use, but no longer empty. Your drive comes first, then the two things people do most, then their own folders. Click through the window below like a new user. Names, sizes and codes are samples.</p>
+</header>
+<div class="try">
+  <button class="b" id="again">Start again</button>
+  <label for="jump">Jump to <select id="jump"></select></label>
+  <label for="look">Look <select id="look"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+</div>
+<div class="fit" id="live"></div>
+<div id="rest"></div>
+</div>
+<script src="element.js"></script>
+<script>
+{
+const I=(d,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ic={
+ home:'<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>',people:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/>',
+ act:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',bin:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 15H6L5 6M10 11v6M14 11v6"/>',
+ set:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',drive:'<path d="M22 12H2M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6zM6 16h.01M10 16h.01"/>',
+ usb:'<path d="M8 2h8v6H8zM6 8h12v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/>',folder:'<path d="M3 5h6l2 3h10v11H3z"/>',eject:'<path d="M12 4 3 15h18zM3 20h18"/>',
+ copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H3V3h12v2"/>',open:'<path d="M14 3h7v7M21 3l-9 9M19 14v7H3V5h7"/>',up:'<path d="M12 19V5M5 12l7-7 7 7"/>',down:'<path d="M12 5v14M5 12l7 7 7-7"/>',
+ film:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M16 4v16"/>',pic:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',doc:'<path d="M14 2H5v20h14V7zM14 2v5h5M9 13h6M9 17h6"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',warn:'<path d="M12 3 2 20h20zM12 10v4M12 17h.01"/>',link:'<path d="M10 14a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l1-1"/>'};
+const sky=(s)=>{let v=EnablitElement.svg('weather',s).replace(/<path [^>]*fill="#1A1A1A"[^>]*translate\(5 5\)"\/>/g,'');
+ for(const [a,b] of [['#1A1A1A','outline'],['#FFCC00','secondary'],['#E63B2E','primary'],['#0055FF','info'],['#D6E3FF','tint-blue'],['#F5F0E8','surface-2'],['#8A8A8A','text-3'],['#FFFFFF','cloud'],['#FFDAD6','tint-red'],['#FFF1B8','tint-mustard']])v=v.replaceAll(a,`var(--${b})`);
+ return v;};
+// A stand-in that looks like a QR code; it can't be scanned.
+const qr=(w)=>{let r='',n=25,x=7;const eye=(i,j)=>[[0,0],[18,0],[0,18]].some(([a,b])=>i>=a-1&&i<a+8&&j>=b-1&&j<b+8);
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){x=(x*1103+12345)%65536;if(!eye(i,j)&&x%100<48)r+=`<rect x="${i}" y="${j}" width="1.02" height="1.02"/>`}
+ for(const [a,b] of [[0,0],[18,0],[0,18]])r+=`<path fill-rule="evenodd" d="M${a} ${b}h7v7h-7zM${a+1} ${b+1}v5h5v-5zM${a+2} ${b+2}h3v3h-3z"/>`;
+ return `<div class="qr" style="width:${w}px"><svg viewBox="0 0 25 25" fill="#222629" role="img" aria-label="QR code of your link">${r}</svg></div>`};
+ic.help='<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8M12 17h.01"/>';ic.ok='<path d="m5 12 5 5 9-10"/>';
+ic.phone='<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>';
+const wx=s=>`<div class="wx">${sky(s)}</div>`;
+const btn=(t,go,c='',say='')=>`<button class="b ${c}" ${go?`data-go="${go}"`:''} ${say?`data-say="${say}"`:''}>${t}</button>`;
+const report=btn('Report this problem','report','t');
+const av=(n,c)=>`<span class="av ${c}">${n[0]}</span>`;
+
+// The frame around every page: five places to go, and always whether the drive is online.
+const side=(t,dot='',txt='Online',on='on')=>`<nav class="side"><div class="logo">${wx(on)}Enablit</div>${[['home','Home','home'],['people','People','people'],['activity','Activity','act'],['bin','Bin','bin'],['settings','Settings','set']].map(([g,n,i])=>`<button data-go="${g}" class="${g===t?'on':''}">${I(ic[i])}${n}</button>`).join('')}<div class="stat"><b><span class="dot ${dot}"></span>${txt}</b>Samsung T7</div></nav>`;
+const app=(s,h)=>`<div class="body">${s}<div class="main">${h}</div></div>`;
+const head=(t,p,act='')=>`<div class="r top"><div class="sp"><h2>${t}</h2><p class="s" style="margin-top:4px">${p}</p></div>${act}</div>`;
+const see=btn('See my files','','','Opens your drive in Finder');
+
+// Home
+const band=(t,used,free)=>`<div class="card band">${wx(t==='busy'?'busy':'on')}<div class="sp"><h2>Your drive is online</h2><p class="s">Open it on any phone or computer, anywhere.</p><div class="r x" style="margin-top:14px"><b class="g sp" style="font-size:16px">Samsung T7</b><span>${free} free</span></div><div class="fill" style="margin-top:5px"><span style="width:${used}%"></span></div></div><div style="display:flex;flex-direction:column;gap:10px;align-items:stretch">${see}${btn(`${I(ic.eject,17)}Safely remove`,'removed')}</div></div>`;
+const phone=`<div class="card r" style="gap:20px">${qr(136)}<div class="sp"><h3>Open it on your phone</h3><p class="s x" style="margin:6px 0 12px">Point your phone’s camera at the code, then sign in as <b style="color:var(--text)">maya</b>.</p>${btn(`${I(ic.copy,17)}Copy the link`,'','','Link copied')}</div></div>`;
+const share=alone=>`<div class="card" style="display:flex;flex-direction:column;gap:8px"><h3>Share it</h3><p class="s x">${alone?'Only you can open your drive. Invite family or friends, and choose what they can do.':'You, Asha and Dev can open your drive.'}</p><div class="avs">${av('Maya','t-r')}${alone?'':av('Asha','t-b')+av('Dev','t-g')}</div><div style="margin-top:auto">${btn('Share with someone','share','p')}</div></div>`;
+const tints=['mustard','blue','red','green','violet'];
+const fold=([n,c],i)=>`<button class="fold" style="--c:var(--tint-${tints[i%5]})" data-say="Opens ${n} in Finder"><b>${n}</b>${c}</button>`;
+const FOLDERS=[['Movies','312 files'],['Photos','4,120 files'],['Work','831 files'],['Music','618 files'],['Backups','14 files'],['School','96 files'],['Recipes','43 files'],['Trips','207 files']];
+const folders=(dim='')=>`<div><h3>On your drive</h3><div class="tiles ${dim}">${FOLDERS.map(fold).join('')}</div></div>`;
+const empty=`<div class="sp" style="display:flex;flex-direction:column;gap:10px"><h3>On your drive</h3><div class="drop sp"><div class="tile" style="width:60px;height:60px">${I(ic.up,30)}</div><div class="sp"><h3>Nothing here yet</h3><p class="s" style="margin-top:3px">Drop files here, or send them from your phone. They’re saved on your drive.</p></div>${btn('Choose files','','','Opens a window to pick files')}</div></div>`;
+const mv=(i,c,n,p,l,who)=>`<div><span class="tile ${c}">${I(ic[i],21)}</span><div class="sp"><div class="r"><b class="sp">${n}</b><span class="s x">${l}</span></div><div class="fill go" style="margin-top:6px"><span style="width:${p}%;${who?'background:var(--info)':''}"></span></div></div></div>`;
+const moving=`<div><div class="r" style="margin-bottom:10px"><h3 class="sp">Moving now</h3><span class="s x">Keep your drive plugged in</span></div><div class="rows">${mv('film','t-v','Holiday film.mp4',64,'Coming in · 2 minutes left')}${mv('doc','t-b','Tax 2025.pdf',38,'Going out · a few seconds left',1)}</div></div>`;
+const home=(third,t='on',used=39,free='1.2 TB',alone)=>app(side('home','','Online',t),band(t,used,free)+`<div class="two">${phone}${share(alone)}</div>`+third);
+// When it isn't online, one large panel says what happened and the one thing to do.
+const stop=(el,c,t,p,acts,dot,txt,below=folders())=>app(side('home',dot,txt,el),`<div class="card band tall ${c}">${wx(el)}<div class="sp"><h2>${t}</h2><p class="s" style="margin-top:8px">${p}</p><div class="r" style="margin-top:20px">${acts}</div></div></div>${below}`);
+const online=home(folders());
+
+// Setup
+const usb=ok=>`<svg width="270" height="130" viewBox="0 0 250 120" aria-hidden="true"><path d="M0 60h${ok?86:66}" stroke="var(--outline)" stroke-width="7" stroke-linecap="round"/><rect x="${ok?78:52}" y="44" width="30" height="32" rx="4" fill="var(--secondary)" stroke="var(--outline)" stroke-width="3"/><rect x="112" y="16" width="134" height="92" rx="12" fill="var(--hard-shadow)"/><rect x="107" y="11" width="134" height="92" rx="12" fill="var(--surface)" stroke="var(--outline)" stroke-width="3"/><circle cx="222" cy="84" r="7" fill="var(--${ok?'success':'surface-3'})" stroke="var(--outline)" stroke-width="2.5"/><path d="M124 32h58" stroke="var(--outline)" stroke-width="3" stroke-linecap="round" opacity=".55"/></svg>`;
+const setup=(n,pic,h)=>`<div class="body"><div class="steps"><div class="logo" style="padding:0 0 8px;font-size:26px">Enablit</div>${['Plug in your drive','Choose a name and password','Open it on your phone'].map((t,i)=>`<div class="st ${i+1===n?'now':i+1<n?'ok':''}"><span>${i+1<n?I(ic.ok,20):i+1}</span>${t}</div>`).join('')}<div class="pic">${pic}</div></div><div class="task">${h}</div></div>`;
+const big=(t,go)=>`<div class="r">${btn(t,go,'p big')}</div>`;
+const pick=(o,on)=>`<div class="rows">${o.map(([t,s],i)=>`<button class="${i===on?'sel':''}"><span class="radio"></span><span class="sp"><b>${t}</b>${s?`<br><span class="s x">${s}</span>`:''}</span></button>`).join('')}</div>`;
+
+const dlg=(t,p,x,acts,under=online)=>under+`<div class="veil"><div class="dlg" role="dialog" aria-label="${t}"><h2>${t}</h2>${p?`<p class="s">${p}</p>`:''}${x||''}<div class="r end">${acts}</div></div></div>`;
+const row=(lead,t,s,end)=>`<div>${lead}<span class="sp"><b>${t}</b>${s?`<br><span class="s x">${s}</span>`:''}</span>${end}</div>`;
+const tile=(i,c='')=>`<span class="tile ${c}">${I(ic[i],21)}</span>`;
+const set=(t,s,go,end='<span class="go2">›</span>')=>`<button ${go?`data-go="${go}"`:''}><span class="sp"><b>${t}</b>${s?`<br><span class="s x">${s}</span>`:''}</span>${end}</button>`;
+const group=(t,h)=>`<div><h3 style="margin-bottom:9px">${t}</h3><div class="rows">${h}</div></div>`;
+const RIGHTS=[['Look and download'],['Add files too'],['Change and delete too']];
+const people=app(side('people'),head('People','Who can open your drive, and what they can do.',btn('Share with someone','share','p'))
+ +`<div class="rows">${row(av('Maya','t-r'),'Maya','You','')}${row(av('Asha','t-b'),'Asha','Can look, download and add files',btn('Change','person'))}${row(av('Dev','t-g'),'Dev','Can look and download',btn('Change','person'))}${row(av('Priya','t-v'),'Priya','Can look and download · Hasn’t signed in yet',btn('Change','person'))}</div>`
+ +group('Files you shared with a link',row(tile('film','t-v'),'Holiday film.mp4','Anyone with the link can open it · 6 days left',btn('Stop','','','Sharing stopped'))+row(tile('folder'),'Trips','Anyone with the link can open it · 1 day left',btn('Stop','','','Sharing stopped'))));
+const settings=app(side('settings'),head('Settings','Everything works without changing anything here.')
+ +`<div class="two roomy" style="gap:26px 18px">${group('This computer',`<button data-sw><span class="sp"><b>Start with my computer</b><br><span class="s x">So your drive is online by itself</span></span><span class="sw"></span></button><button data-sw><span class="sp"><b>Keep my computer awake</b><br><span class="s x">Your drive is offline while it sleeps</span></span><span class="sw"></span></button>`)}${group('Your drive',set('Take it offline','Nobody can open it until you turn it on','off')+set('Use another drive','You choose which one is online','another'))}${group('You',set('Change my password','Your other devices sign in again','password')+set('Light or dark','Same as my computer',''))}${group('Help',set('Report a problem','Tell us what went wrong','report')+set('More','New link, technical log, remove Enablit','extra'))}</div>`);
+
+// Every screen: what it is called, and what is in the window.
+const W={
+ plug:['Setup: plug it in',()=>setup(1,usb(0),`<h2>Plug in your drive</h2><p class="s">A USB stick, hard drive or memory card. Enablit lets you open it from anywhere.</p><div class="drop"><div class="tile">${I(ic.usb,22)}</div><div><h3>Waiting for your drive…</h3><p class="s x">We’ll find it by ourselves.</p></div></div><div>${btn('I don’t have a drive','folder','t')}</div>`)],
+ found:['Setup: found it',()=>setup(1,usb(1),`<h2>Found your drive</h2><div class="rows"><div class="sel">${tile('drive')}<span class="sp"><b>Samsung T7</b><br><span class="s x">1.2 TB free</span></span>${I(ic.ok,24)}</div></div><p class="s">Your files stay on the drive. Only people you allow can open them.</p>${big('Use this drive','name')}<p class="s x" style="font-size:14.5px">Your computer may ask for permission. Choose Allow.</p>`)],
+ several:['Setup: more than one drive',()=>setup(1,usb(1),`<h2>Which drive?</h2><p class="s">This one goes online. You can change it later.</p>${pick([['Samsung T7','1.2 TB free'],['SANDISK','41 GB free. Files must be smaller than 4 GB.'],['Camera card','12 GB free']],0)}${big('Use this drive','name')}`)],
+ folder:['Setup: no drive',()=>setup(1,usb(0),`<h2>Use a folder instead</h2><p class="s">Pick a folder on this computer. You can switch to a drive later.</p><div class="drop"><div class="tile">${I(ic.folder,22)}</div><div class="sp"><h3>No folder picked yet</h3><p class="s x">Only this folder goes online, nothing else.</p></div></div><div class="r">${btn('Pick a folder','name','p big')}${btn('Back','plug','t')}</div>`)],
+ name:['Setup: name and password',()=>setup(2,usb(1),`<h2>Choose a name and password</h2><p class="s">You’ll use them to open your drive on other devices.</p><div class="field">Name<div class="in">maya</div></div><div class="field">Password<div class="in"><span class="sp">sunny-beach-42</span><span class="s x" style="text-decoration:underline">Hide</span></div><span class="x" style="font-family:Inter;font-weight:400;color:var(--success)">Good password.</span></div>${big('Next','scan')}`)],
+ scan:['Setup: open it on your phone',()=>setup(3,`<div class="wx" style="width:190px;height:190px">${sky('on')}</div>`,`<h2>Your drive is online. Try it on your phone.</h2><div class="r" style="gap:26px">${qr(200)}<div style="font-size:17.5px;display:flex;flex-direction:column;gap:12px"><p>Point your phone’s camera at this code and tap the link.</p><p>Then sign in as <b>maya</b>.</p><p class="s x">No app needed.</p></div></div>${big('Done','first')}`)],
+ first:['Home on day one, with an empty drive',()=>home(empty,'on',1,'1.9 TB',true)],
+ home:['Home',()=>online],
+ moving:['Home while files are moving',()=>home(moving,'busy')],
+ share:['Share: who is it?',()=>dlg('Share with someone','',`<div class="field">Their name<div class="in">Priya</div></div><h3 style="font-size:16px;margin-bottom:-6px">What can they do?</h3>${pick(RIGHTS,0)}`,btn('Cancel','home')+btn('Next','sent','p'))],
+ sent:['Share: send it',()=>dlg('Send this to Priya','Priya opens the link and signs in with this name and password.',`<div class="r" style="gap:20px">${qr(150)}<div class="sp" style="display:flex;flex-direction:column;gap:10px"><div><span class="s x">Name</span><br><b class="g">Priya</b></div><div><span class="s x">Password</span><br><b class="g">blue-river-58</b></div></div></div><p class="s x">Your own password stays private.</p>`,btn('Done','people')+btn(`${I(ic.copy,17)}Copy as a message`,'','p','Copied. Paste it into any chat.'))],
+ people:['People',()=>people],
+ person:['Change what someone can do',()=>dlg('What can Asha do?','',pick(RIGHTS,1),btn('Stop sharing with Asha','people','t')+'<span class="sp"></span>'+btn('Cancel','people')+btn('Save','people','p'),people)],
+ activity:['Activity',()=>app(side('activity'),head('Activity','What people did on your drive since Enablit last started.')+`<div class="rows">${[['up','t-r','Asha added Beach 014.jpg','12:41'],['down','t-b','You downloaded Tax 2025.pdf','12:39'],['user','t-g','Dev signed in','12:38'],['bin','','You moved Old notes.txt to the Bin','11:02'],['up','t-r','Asha added Beach 013.jpg','10:31'],['folder','t-v','You made the folder Recipes','10:20'],['up','t-r','You added Budget.xlsx','09:48'],['down','t-b','Dev downloaded Beach 011.jpg','09:30']].map(([i,c,t,h])=>row(tile(i,c),t,'',`<span class="s">${h}</span>`)).join('')}</div>`)],
+ bin:['Bin',()=>app(side('bin'),head('Bin','Deleted files wait here for 30 days, then they’re gone for good.',btn('Empty the Bin','empty'))+`<div class="rows">${[['doc','t-b','Old notes.txt','From Work · 30 days left'],['pic','t-g','Blurry.jpg','From Photos · 29 days left'],['folder','','Drafts','From School · 24 days left'],['film','t-v','Test clip.mov','From Movies · 21 days left'],['pic','t-g','Screenshot 12.png','From Photos · 16 days left'],['doc','t-b','Shopping list.txt','From Recipes · 9 days left'],['folder','','Old backup','From Backups · 3 days left']].map(([i,c,t,s])=>row(tile(i,c),t,s,btn('Put back','','','Put back where it was'))).join('')}</div>`)],
+ settings:['Settings',()=>settings],
+ off:['Turned off',()=>stop('off','calm','Your drive is offline','Nobody can open it right now, not even you from your phone. Your files are still here.',btn('Go online','home','p big')+see,'no','Offline')],
+ removed:['Safely removed',()=>stop('waiting','calm','You can unplug it now','Plug it in again and it goes back online by itself.',btn('Use another drive','another'),'no','Safely removed',folders('dim'))],
+ pulled:['Drive pulled out',()=>stop('nofolder','bad','Your drive isn’t plugged in','Plug it back in and it goes online by itself. A file that was moving may need to be sent again.',btn('Use another drive','another')+report,'bad','Not plugged in',folders('dim'))],
+ nonet:['No internet',()=>stop('offline','calm','No internet','Your drive goes back online when your internet does. You can still use it on this computer.',see+report,'bad','No internet')],
+ denied:['No permission',()=>stop('needs','bad','Enablit needs your permission','Your Mac isn’t letting it use your drive. Turn on “Removable Volumes” for Enablit.',btn('Open Mac settings','home','p big')+report,'bad','Needs permission',folders('dim'))],
+ windows:['Safely removed, when Windows needs one more step',()=>stop('waiting','calm','One more step','Everything is saved. Click the USB icon next to the clock, choose Samsung T7, then unplug it.','','no','Almost done',folders('dim'))],
+ key:['Can’t start',()=>`<div class="body"><div class="main"><div class="card band tall bad">${wx('needs')}<div class="sp"><h2>Enablit needs its key</h2><p class="s" style="margin-top:8px">Your Mac keeps it safe and is asking if Enablit may use it. Try again and choose Always Allow. Your files are fine.</p><div class="r" style="margin-top:20px">${btn('Try again','home','p big')}${report}</div></div></div></div></div>`],
+ busyrm:['Can’t remove it yet',()=>dlg('Your drive is still in use','Another program has a file open on it. Close that program, then try again.','',report+'<span class="sp"></span>'+btn('Not now','home')+btn('Try again','removed','p'))],
+ report:['Report a problem',()=>dlg('What went wrong?','',`<div class="in" style="height:110px"><span class="s">Tell us in your own words, or leave it empty</span></div><p class="s x">We also get a technical log. It never has your file names, passwords or links. <span style="text-decoration:underline">See what’s sent</span></p>`,btn('Cancel','home')+btn('Send','home','p'))],
+ another:['Use another drive',()=>dlg('Use another drive?','Links to files on Samsung T7 will stop working, even if you come back to it. Your files stay on it.','',btn('Keep this one','home')+btn('Use another','several','p'))],
+ empty:['Empty the Bin',()=>dlg('Empty the Bin?','7 items will be gone for good. You can’t get them back.','',btn('Keep them','bin')+btn('Empty the Bin','bin','p'),W.bin[1]())],
+ password:['Change my password',()=>dlg('Change your password','Your phone and other browsers will ask for the new one.',`<div class="field">Password now<div class="in s">••••••••••</div></div><div class="field">New password<div class="in">&nbsp;</div></div>`,btn('Cancel','settings')+btn('Change it','settings','p'),settings)],
+ extra:['More settings',()=>dlg('More settings','',`<div class="rows">${set('Get a new link','The old one stops working','')}${set('Technical log','For our support team','')}${set('Remove Enablit’s data','Your files stay on the drive','')}</div>`,btn('Close','settings'),settings)],
+ close:['Closing the window the first time',()=>dlg('Your drive stays online','Enablit keeps running in the menu bar at the top of your screen.','',btn('Quit instead','quit')+btn('OK','home','p'))],
+ quit:['Quitting while a file is moving',()=>dlg('A file is still moving','If you quit now, Holiday film.mp4 stops at 64% and your drive goes offline.','',btn('Quit anyway','')+btn('Keep going','moving','p'),W.moving[1]())]
+};
+const win=(k,look='light')=>`<div class="win" data-k="${k}" data-look="${look}"><div class="tb"><i><u></u><u></u><u></u></i>Enablit</div>${W[k][1]()}</div>`;
+const menu=l=>`<div class="menu" data-look="${l}"><div class="r" style="gap:9px"><span class="dot"></span><b class="g" style="font-weight:600">Your drive is online</b></div><hr><div>Copy the link</div><div>Safely remove</div><hr><div>Open Enablit</div><div>Quit</div></div>`;
+const sec=(t,p,ks)=>`<section><h2>${t}</h2><p>${p}</p><div class="grid">${ks.map((k,i)=>`<figure><figcaption>${W[k][0].replace(/^(Setup|Share): (.)/,(_,a,b)=>b.toUpperCase())}</figcaption><div class="fit">${win(k,(i+(i>>1))%2?'dark':'light')}</div></figure>`).join('')}</div>${t==='Every day'?`<figure style="margin-top:26px"><figcaption>The menu bar menu</figcaption><div class="desk">${menu('light')}${menu('dark')}</div></figure>`:''}</section>`;
+document.getElementById('rest').innerHTML=[
+ sec('Every day','Home has three parts: your drive, the two things people do most, and your folders. It looks right on the first day too, before there are any files or people.',['home','moving','first','off','share','sent']),
+ sec('The other pages','The same idea on each: a title, one sentence, and a list you already understand.',['people','activity','bin','settings','person','removed']),
+ sec('Getting started','Still three steps. The left side shows where you are, the right side has the one thing to do.',['plug','found','name','scan','several','folder']),
+ sec('When something goes wrong','The top of Home turns into one large message with what to do. Every error can be reported.',['pulled','nonet','denied','key','busyrm','report']),
+ sec('Rarely seen','Small questions before something that can’t be undone.',['another','empty','password','extra','close','quit','windows'])
+].join('');
+const live=document.getElementById('live'),jp=document.getElementById('jump'),lk=document.getElementById('look');let timer;
+jp.innerHTML=Object.entries(W).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+const fit=()=>{for(const w of document.querySelectorAll('.win'))w.style.zoom=Math.min(1,w.parentElement.clientWidth/1080)};
+const show=k=>{clearTimeout(timer);jp.value=k;live.innerHTML=win(k,lk.value);fit();if(k==='plug')timer=setTimeout(()=>show('found'),3500)};
+const say=t=>{live.querySelector('.say')?.remove();const d=document.createElement('div');d.className='say';d.setAttribute('role','status');d.textContent=t;live.firstChild.append(d);setTimeout(()=>d.remove(),1800)};
+live.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.go)show(b.dataset.go);else if(b.dataset.say)say(b.dataset.say);else if('sw' in b.dataset)b.querySelector('.sw').classList.toggle('y');else if(b.querySelector('.radio')){for(const x of b.parentElement.children)x.classList.toggle('sel',x===b)}});
+jp.addEventListener('change',()=>show(jp.value));lk.addEventListener('change',()=>show(jp.value));document.getElementById('again').addEventListener('click',()=>show('plug'));
+new ResizeObserver(fit).observe(document.querySelector('.page'));show('home');
+}
+</script>
+</body>
+</html>

@@ -85,12 +85,14 @@ class RelayControlRequests(
             }
         } catch (_: TimeoutCancellationException) {
             currentCoroutineContext().ensureActive()
+            DebugEventLogger.log("LOCAL_SERVER_TIMEOUT seconds=${timeoutMillis / 1000} method=${request.method}")
             failure(request, 504, "LOCAL_NODE_TIMEOUT")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: IllegalArgumentException) {
             failure(request, 400, "FORWARDING_POLICY_DENIED")
-        } catch (_: Exception) {
+        } catch (failed: Exception) {
+            DebugEventLogger.failure("LOCAL_SERVER_UNREACHABLE", failed)
             failure(request, 502, "LOCAL_NODE_UNREACHABLE")
         }
     }

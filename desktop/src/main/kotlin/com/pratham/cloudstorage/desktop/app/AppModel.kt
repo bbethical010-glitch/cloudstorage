@@ -1,0 +1,815 @@
+package com.pratham.cloudstorage.desktop.app
+
+import com.pratham.cloudstorage.ActivityEvent
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.CanonicalStoragePath
+import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.KeyValueStore
+import com.pratham.cloudstorage.NodeSecurity
+import com.pratham.cloudstorage.StorageRefusal
+import com.pratham.cloudstorage.TransferManager
+import com.pratham.cloudstorage.TransferStatus
+import com.pratham.cloudstorage.TunnelStatus
+import com.pratham.cloudstorage.UploadRefused
+import com.pratham.cloudstorage.desktop.drives.DriveChoice
+import com.pratham.cloudstorage.desktop.drives.DriveHosting
+import com.pratham.cloudstorage.desktop.drives.DriveInfo
+import com.pratham.cloudstorage.desktop.drives.DriveNotHostable
+import com.pratham.cloudstorage.desktop.drives.DriveState
+import com.pratham.cloudstorage.desktop.drives.EjectResult
+import com.pratham.cloudstorage.desktop.host.ComputerNode
+import com.pratham.cloudstorage.desktop.host.NodeState
+import com.pratham.cloudstorage.desktop.secrets.AlreadyRunning
+import com.pratham.cloudstorage.desktop.secrets.ComputerData
+import com.pratham.cloudstorage.desktop.secrets.KeyUnavailable
+import com.pratham.cloudstorage.desktop.secrets.StoreDamaged
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.theme.FileTypeClass
+import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
+import com.pratham.cloudstorage.ui_v2.theme.fileTypeClassOf
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
+import java.security.SecureRandom
+
+/** What the window itself does for the model: it has the system's file window and clipboard. */
+interface WindowSide {
+    /** Only where something of the app stays to be seen and to quit it with. */
+    val canHide: Boolean
+    fun pickFiles(done: (List<Path>) -> Unit)
+    fun pickFolder(done: (Path?) -> Unit)
+    fun copy(text: String)
+    fun hide()
+    fun end()
+}
+
+/**
+ * The app behind the window: it turns the cloud on and off, watches the drive, and keeps [view] true. Everything that
+ * may wait runs off the window's thread; [view] is written on it. Every failure ends in the log and in something on the
+ * screen that can be reported.
+ */
+@OptIn(ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
+class AppModel(
+    private val mode: AppMode,
+    private val window: WindowSide,
+    ui: CoroutineDispatcher = Dispatchers.Main,
+    private val network: () -> Boolean = ThisComputer::hasNetwork,
+    /** The least time each step of waking up stays readable, and "Your cloud is on!" before Home arrives. */
+    private val readMs: Long = 450, private val awakeMs: Long = 1_150, private val giveUpMs: Long = 90_000,
+) : Acts {
+    val view = View().apply { mac = ThisComputer.mac }
+    private val scope = CoroutineScope(SupervisorJob() + ui)
+    private val reports = Reports(mode.folder.resolve("reports"), mode.reportsTo)
+
+    private var data: ComputerData? = null
+    private var node: ComputerNode? = null
+    private var cloud: LocalCloud? = null
+    private val settings: KeyValueStore? get() = data?.settings
+
+    /** The person wants it on. Stays true while something it needs is missing, so that it goes on by itself. */
+    private var wanted = false
+    private var waking: Job? = null
+    private var turningOff: Job? = null
+    private var trouble: Trouble? = null
+    private var waitingForInternet = false
+    private var justSetUp = false
+    private var eject: EjectResult? = null
+    private val connected = MutableStateFlow(true)
+    private var looking: Job? = null
+
+    // ---- Opening ----
+
+    fun open(atLogin: Boolean = false) {
+        view.phase = Phase.OPENING
+        scope.launch {
+            try {
+                val opened = withContext(Dispatchers.IO) {
+                    // One place for everything that can be damaged or taken: the data, the accounts, the chosen drive.
+                    val data = this@AppModel.data ?: ComputerData.open(mode.folder, mode.key).also { this@AppModel.data = it }
+                    data.accounts; data.settings
+                    val node = node ?: ComputerNode(data, scope, mode.relay) { choice, folder, drives, files ->
+                        DriveHosting(choice, folder, drives, files, mode.drives, mode.ejector)
+                    }.also { this@AppModel.node = it }
+                    if (cloud == null) cloud = LocalCloud(data, node)
+                    Triple(NodeSecurity.canServe(data.accounts), node.drive.value != null, NodeSecurity.getStoredUsername(data.accounts))
+                }
+                view.look = settings!!.getString(LOOK, null)?.let { saved -> ThemeMode.entries.firstOrNull { it.name == saved } } ?: ThemeMode.SYSTEM
+                view.atLogin = settings!!.getBoolean(LOGIN, false)
+                view.stayAwake = settings!!.getBoolean(AWAKE, false)
+                view.owner = opened.third.orEmpty()
+                watch()
+                if (opened.first && opened.second) {
+                    view.phase = Phase.OFF
+                    if (atLogin) { wanted = true; turnOn() } else rest()
+                } else {
+                    view.step = if (opened.second) SetupStep.ACCOUNT else SetupStep.WELCOME
+                    view.phase = Phase.SETUP
+                    watchDrivesForSetup()
+                }
+            } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { broken(failure) }
+        }
+    }
+
+    private fun broken(failure: Exception) {
+        DebugEventLogger.failure("APP_OPEN", failure)
+        view.brokenText = when (failure) {
+            is AlreadyRunning -> "Enablit is already open" to "Look for its window, or for the small cloud in the menu bar."
+            is StoreDamaged -> "Enablit can’t read its settings" to "Your files on the drive are fine. Restart your computer and try again. If it stays like this, send us a report."
+            else -> "Enablit couldn’t open" to "Your files on the drive are fine. Try again, and send us a report if it doesn’t help."
+        }
+        view.broken = problem("Enablit couldn't open", "APP_OPEN ${failure::class.simpleName}")
+        view.phase = Phase.BROKEN
+    }
+    override fun retryOpening() = open()
+
+    /** Follows the cloud, the drive and the internet for as long as the app runs. */
+    private fun watch() {
+        if (looking != null) return
+        val node = node!!
+        looking = scope.launch {
+            launch {
+                while (isActive) { connected.value = withContext(Dispatchers.IO) { network() }; delay(NETWORK_MS) }
+            }
+            launch { connected.collectLatest { if (it && wanted && waitingForInternet) turnOn() else settle() } }
+            launch {
+                node.drive.flatMapLatest { hosting -> hosting?.let { h -> combine(h.state, h.looked) { state, looks -> Triple(h, state, looks) } } ?: flowOf(null) }
+                    .collect { seen -> if (seen != null) driveSeen(seen.first, seen.second, seen.third) }
+            }
+            launch {
+                combine(node.state, connected, movingNow, node.drive.flatMapLatest { it?.state ?: flowOf(null) }) { state, net, moving, drive ->
+                    faceOf(drive, eject, net, state.tunnel == TunnelStatus.Connected, moving)
+                }.collectLatest { raw ->
+                    val hold = faceHoldMs(view.face, raw); if (hold > 0) delay(hold)
+                    view.face = raw
+                }
+            }
+            launch { TransferManager.snapshot.sample(300).collect { show(it.items) } }
+            launch { node.activity.events.collect { happened(it) } }
+            launch { node.filesChanged.sample(400).collect { if (view.phase == Phase.ON) refreshFiles() } }
+            launch {
+                // Search and the numbers of files follow soon after a change, but reading a large drive again takes a
+                // small part of the time at most.
+                var took = 0L
+                node.filesChanged.collectLatest { change ->
+                    if (change == 0L) return@collectLatest
+                    delay((took * 10).coerceIn(2_000, 5 * 60_000L))
+                    val from = now(); node.drive.value?.search?.buildIndex(); took = now() - from
+                }
+            }
+            launch { node.drive.flatMapLatest { it?.search?.builtAt ?: flowOf(0L) }.collect { countsChanged() } }
+            // Something the owner did in Finder: the pages look again now and then while they are open.
+            launch { while (isActive) { delay(LOOK_AGAIN_MS); if (view.phase == Phase.ON && view.driveHere) refreshFiles(quietly = true) } }
+            launch(Dispatchers.IO) { while (isActive) { runCatching { reports.sendWaiting() }.onFailure { DebugEventLogger.failure("REPORT_WAITING", it) }; delay(15 * 60_000L) } }
+        }
+    }
+
+    private val movingNow = MutableStateFlow(false)
+
+    private fun driveSeen(hosting: DriveHosting, state: DriveState, looks: Int) {
+        val here = state == DriveState.ONLINE
+        val was = view.driveHere
+        if (state == DriveState.ONLINE) eject = null
+        view.ejecting = state == DriveState.EJECTING
+        view.driveHere = here
+        val seen = hosting.lastSeen
+        view.drive = DriveCard(hosting.choice.name.ifEmpty { seen?.name ?: "Your drive" }, view.drive.free, view.drive.total, seen?.external == true, seen?.maxFileBytes != null, hosting.choice.folder.isNotEmpty())
+        if (here && !was) { measure(hosting); if (view.phase == Phase.ON) refreshFiles(); if (wanted && view.phase == Phase.OFF && waking == null) turnOn() }
+        if (!here && view.phase == Phase.ON) { view.files = Loaded.Loading; if (view.ask is Ask.FileMenu || view.ask is Ask.ShareFile || view.ask is Ask.Rename || view.ask is Ask.NewFolder) view.ask = null }
+        // Nothing is known about the drive before the first look.
+        if (looks > 0) settle()
+    }
+
+    private fun measure(hosting: DriveHosting? = node?.drive?.value) {
+        hosting ?: return
+        scope.launch {
+            val space = withContext(Dispatchers.IO) { runCatching { hosting.storage.availableBytes() to hosting.storage.totalBytes() }.onFailure { DebugEventLogger.failure("DRIVE_SPACE", it) }.getOrNull() } ?: return@launch
+            if (space.first != null) view.drive = view.drive.copy(free = space.first, total = space.second)
+        }
+    }
+
+    // ---- On and off ----
+
+    /** The start screen says how things are, unless the cloud is on or waking up. */
+    private fun settle() { if (view.phase == Phase.OFF && waking?.isActive != true) rest() }
+    private fun rest() {
+        val hosting = node?.drive?.value
+        val state = hosting?.state?.value.takeIf { (hosting?.looked?.value ?: 0) > 0 }
+        view.stage = restingStage(state, eject, trouble, waitingForInternet, justSetUp)
+    }
+
+    override fun turnOn() {
+        val node = node ?: return
+        if (waking?.isActive == true || view.phase != Phase.OFF) return
+        wanted = true; trouble = null; waitingForInternet = false
+        view.restSettings = false; view.ask = null
+        // At once, before anything is asked of the system: the person pressed a button.
+        view.stage = Stage.Waking(0)
+        waking = scope.launch {
+            try { wakeUp(node) } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) {
+                DebugEventLogger.failure("TURN_ON", failure); giveUp(Trouble.FAILED)
+            }
+        }
+    }
+
+    private suspend fun wakeUp(node: ComputerNode) {
+        turningOff?.join()
+        val hosting = node.drive.value ?: return setUpAgain()
+        val since = now()
+        // Only right after the start of the app: it has not looked for the drive yet.
+        withTimeoutOrNull(FIRST_LOOK_MS) { hosting.looked.first { it > 0 } }
+        if (hosting.state.value != DriveState.ONLINE) { waking = null; rest(); return }
+        connected.value = withContext(Dispatchers.IO) { network() }
+        if (!connected.value) { waking = null; waitingForInternet = true; return rest() }
+        node.start()
+        val state = node.state.value
+        if (state.power != NodeState.Power.ON) {
+            val why = state.failure
+            return when {
+                why is KeyUnavailable -> giveUp(if (why.reason == KeyUnavailable.Reason.REFUSED) Trouble.KEY else Trouble.KEY_GONE)
+                why is com.pratham.cloudstorage.desktop.host.SetupUnfinished -> setUpAgain()
+                else -> giveUp(Trouble.FAILED)
+            }
+        }
+        readable(since); view.stage = Stage.Waking(1)
+        val connecting = now()
+        val slow = scope.launch { delay(SLOW_MS); (view.stage as? Stage.Waking)?.let { view.stage = it.copy(slow = true) } }
+        try {
+            val answer = withTimeoutOrNull(giveUpMs) {
+                combine(node.state, connected, hosting.state) { now, net, drive ->
+                    when { drive != DriveState.ONLINE -> "drive"; now.tunnel == TunnelStatus.Connected -> "on"; !net -> "network"; else -> null }
+                }.first { it != null }
+            }
+            if (answer != "on") {
+                node.stop()
+                waking = null
+                if (answer == "network") waitingForInternet = true else if (answer == null) { DebugEventLogger.log("TURN_ON_TIMEOUT"); return giveUp(Trouble.FAILED) }
+                return rest()
+            }
+        } finally { slow.cancel() }
+        readable(connecting); view.stage = Stage.Waking(2)
+        val linking = now()
+        view.link = withContext(Dispatchers.IO) { node.link() }
+        // What Home shows is read now, so that it arrives complete.
+        loadPeople(); loadHome()
+        readable(linking); view.stage = Stage.Awake
+        delay(awakeMs)
+        view.page = Page.HOME; view.folder = ""; view.showMissions = justSetUp || settings?.getBoolean(MISSIONS, false) == true
+        if (justSetUp) save { putBoolean(MISSIONS, true) }
+        loadMissions()
+        justSetUp = false
+        view.phase = Phase.ON
+        waking = null
+        keepAwake()
+    }
+
+    private suspend fun readable(since: Long) { val left = readMs - (now() - since); if (left > 0) delay(left) }
+    private fun now() = System.nanoTime() / 1_000_000
+
+    private fun giveUp(why: Trouble) { trouble = why; wanted = false; waking = null; rest() }
+    private fun setUpAgain() { wanted = false; waking = null; view.step = SetupStep.WELCOME; view.phase = Phase.SETUP; watchDrivesForSetup() }
+
+    override fun turnOff(sure: Boolean) {
+        val node = node ?: return
+        if (view.phase == Phase.ON && !sure && view.moving.isNotEmpty()) { view.ask = Ask.TurnOffMoving; return }
+        wanted = false; waitingForInternet = false; trouble = null
+        waking?.cancel(); waking = null
+        view.ask = null; view.restSettings = false
+        rest(); view.phase = Phase.OFF
+        turningOff = scope.launch {
+            try { node.stop() } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say("Your cloud didn’t turn off properly", "TURN_OFF", failure) }
+            keepAwake()
+        }
+    }
+
+    // ---- The drive ----
+
+    override fun removeDrive() {
+        val node = node ?: return
+        val hosting = node.drive.value ?: return
+        if (view.ejecting) return
+        view.ask = null; view.ejecting = true
+        scope.launch {
+            try {
+                val result = hosting.eject()
+                DebugEventLogger.log("DRIVE_EJECT result=$result")
+                when (result) {
+                    EjectResult.SAFE_TO_UNPLUG, EjectResult.RELEASED -> { eject = result; view.face = faceOf(DriveState.EJECTED, result, true, true, false); view.restSettings = false; settle() }
+                    EjectResult.IN_USE -> view.ask = Ask.DriveBusy(ours = false)
+                    EjectResult.STILL_WORKING -> view.ask = Ask.DriveBusy(ours = true)
+                    EjectResult.NOT_EJECTABLE -> settle() // It left by itself meanwhile, and the screen says so.
+                }
+            } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say("Your drive couldn’t be removed safely", "DRIVE_EJECT", failure) }
+            finally { view.ejecting = false }
+        }
+    }
+
+    override fun allowInSystem() = system("PRIVACY_SETTINGS", "Your system settings didn’t open") { ThisComputer.openPrivacySettings() }
+
+    // ---- Setup, and another drive later ----
+
+    private var finding: Job? = null
+    private fun watchDrivesForSetup() {
+        finding?.cancel()
+        finding = scope.launch {
+            var seen: String? = null
+            while (isActive) {
+                try {
+                    withContext(Dispatchers.IO) { val now = mode.drives.fingerprint(); if (now == seen) null else { seen = now; mode.drives.look().drives } }?.let { drives ->
+                        val current = node?.drive?.value?.choice?.takeIf { view.phase != Phase.SETUP && it.folder.isEmpty() }?.driveId
+                        view.found = drives.filter { it.external && it.recognisable && it.id != current }
+                        if (view.found.none { it.id == view.pickedDrive }) view.pickedDrive = view.found.firstOrNull()?.id
+                    }
+                } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { DebugEventLogger.failure("LOOK_FOR_DRIVES", failure) }
+                delay(1_500)
+            }
+        }
+    }
+
+    override fun step(step: SetupStep) { view.setupProblem = null; view.step = step }
+    override fun pick(driveId: String) { view.pickedDrive = driveId }
+
+    override fun useDrive() {
+        val drive = view.found.firstOrNull { it.id == view.pickedDrive } ?: return
+        use { DriveChoice.of(drive) }
+    }
+
+    override fun pickFolder() = window.pickFolder { folder ->
+        if (folder != null) use {
+            val real = folder.toRealPath()
+            val on = mode.drives.look().drives.filter { real.startsWith(java.nio.file.Paths.get(it.mountPoint).toRealPath()) }.maxByOrNull { it.mountPoint.length }
+                ?: throw DriveNotHostable(DriveNotHostable.Reason.NOT_ON_DRIVE)
+            DriveChoice.of(on, real)
+        }
+    }
+
+    private fun use(choice: () -> DriveChoice) {
+        val node = node ?: return
+        if (view.working) return
+        view.working = true; view.setupProblem = null
+        scope.launch {
+            try {
+                node.choose(withContext(Dispatchers.IO) { choice() })
+                eject = null; trouble = null
+                view.drive = DriveCard(node.drive.value!!.choice.name); view.homeFolders = Loaded.Loading
+                if (view.phase == Phase.SETUP) { finding?.cancel(); view.step = SetupStep.ACCOUNT; if (NodeSecurity.canServe(data!!.accounts)) setUpDone() }
+                else { finding?.cancel(); view.ask = null; view.folder = ""; if (view.phase == Phase.ON) refreshFiles() else settle() }
+            } catch (stopped: CancellationException) { throw stopped } catch (refused: DriveNotHostable) {
+                DebugEventLogger.log("DRIVE_REFUSED ${refused.reason}")
+                view.setupProblem = when (refused.reason) {
+                    DriveNotHostable.Reason.NO_IDENTITY -> "Enablit can’t tell this drive from others, so it can’t keep it online safely. Try another drive."
+                    DriveNotHostable.Reason.WHOLE_SYSTEM_DISK -> "That’s your whole computer. Pick one folder in it."
+                    DriveNotHostable.Reason.SYSTEM_FOLDER -> "Your computer needs that folder for itself. Pick another one."
+                    DriveNotHostable.Reason.NOT_ON_DRIVE -> "That folder can’t go online. Pick another one."
+                }
+            } catch (failure: Exception) { say("That drive couldn’t be used", "DRIVE_CHOOSE", failure) } finally { view.working = false }
+        }
+    }
+
+    override fun setUp(name: String, password: String) {
+        val data = data ?: return
+        if (view.working) return
+        view.working = true; view.setupProblem = null
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { NodeSecurity.establishLocalOwner(data.accounts, name.trim(), password) }
+                view.owner = NodeSecurity.getStoredUsername(data.accounts).orEmpty()
+                setUpDone()
+            } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say("Your name and password couldn’t be saved", "SETUP_ACCOUNT", failure) }
+            finally { view.working = false }
+        }
+    }
+    private fun setUpDone() { justSetUp = true; view.phase = Phase.OFF; rest() }
+
+    // ---- Pages ----
+
+    override fun go(page: Page) {
+        view.ask = null; view.page = page
+        when (page) {
+            Page.HOME -> loadHomeNow()
+            Page.FILES -> openFolder("")
+            Page.BIN -> loadBin()
+            Page.SHARING -> { loadPeople(); loadShared() }
+            Page.ACTIVITY, Page.MORE -> Unit
+        }
+    }
+    override fun openSettings(open: Boolean) { view.ask = null; view.restSettings = open }
+    override fun ask(what: Ask?) {
+        view.askProblem = null
+        if (what == Ask.PickDrive) { view.setupProblem = null; view.found = emptyList(); watchDrivesForSetup() } else if (view.ask == Ask.PickDrive) finding?.cancel()
+        if (what is Ask.Report) DebugEventLogger.log("REPORT_ASKED code=${what.problem.code}")
+        view.ask = what
+    }
+
+    private fun refreshFiles(quietly: Boolean = false) {
+        measure()
+        when (view.page) {
+            Page.HOME -> loadHomeNow()
+            Page.FILES -> loadFiles(quietly = true)
+            Page.BIN -> loadBin()
+            Page.SHARING -> if (!quietly) loadShared()
+            else -> Unit
+        }
+    }
+
+    private fun loadHomeNow() { scope.launch { loadHome() } }
+    private suspend fun loadHome() {
+        val cloud = cloud ?: return
+        if (!view.driveHere) return
+        view.homeFolders = loaded("HOME_FILES", view.homeFolders) { cloud.files("", PAGE).files.filter { it.isFolder && !it.name.startsWith(".") }.map { HomeFolder(it.name, null) } }
+        countsChanged()
+    }
+    private fun countsChanged() {
+        val search = node?.drive?.value?.search
+        view.counts = { path -> search?.filesIn(path) }
+    }
+
+    private var listing: Job? = null
+    private var limit = PAGE
+    override fun openFolder(path: String) { view.page = Page.FILES; view.folder = path; view.words = ""; view.kind = Kind.ALL; limit = PAGE; view.files = Loaded.Loading; loadFiles() }
+    override fun search(words: String) { view.words = words; limit = PAGE; loadFiles(quietly = true, after = 200) }
+    override fun filter(kind: Kind) { view.kind = kind; limit = PAGE; view.files = Loaded.Loading; loadFiles() }
+    override fun more() { limit = (limit + PAGE).coerceAtMost(MOST); loadFiles(quietly = true) }
+    override fun reload() { view.files = Loaded.Loading; loadFiles() }
+
+    private fun loadFiles(quietly: Boolean = false, after: Long = 0) {
+        val cloud = cloud ?: return
+        listing?.cancel()
+        if (!view.driveHere) return
+        val folder = view.folder; val words = view.words; val kind = view.kind
+        listing = scope.launch {
+            if (after > 0) delay(after)
+            val got = loaded("FILES", view.files.takeIf { quietly }) {
+                if (words.isBlank() && kind == Kind.ALL) cloud.files(folder, limit).let { all -> all.copy(files = all.files.filter { !it.name.startsWith(".") }) }
+                else {
+                    // Folders are found by name among those that are on the screen; files on the whole drive.
+                    val folders = if (kind == Kind.ALL) cloud.files(folder, MOST).files.filter { it.isFolder && !it.name.startsWith(".") && it.name.contains(words.trim(), true) } else emptyList()
+                    val files = try { cloud.search(words, ENDINGS[kind].orEmpty(), limit) } catch (notYet: CloudSaidNo) { if (notYet.reason == "SEARCH_INDEX_UNAVAILABLE") throw SearchNotReady() else throw notYet }
+                    Listing(folders + files.files, folders.size + files.total)
+                }
+            }
+            view.files = got
+        }
+    }
+
+    private fun loadBin() { val cloud = cloud ?: return; if (view.driveHere) scope.launch { view.bin = loaded("BIN", view.bin) { cloud.bin().sortedByDescending { it.expiresAt } } } }
+    private fun loadShared() { val cloud = cloud ?: return; if (view.driveHere) scope.launch { view.shared = loaded("SHARED", view.shared) { cloud.shared().sortedBy { it.expiresAt } } } }
+
+    /** What was there stays if a second look fails because the drive or the cloud is just leaving. */
+    private suspend fun <T> loaded(what: String, before: Loaded<T>?, read: suspend () -> T): Loaded<T> = try { Loaded.Here(read()) }
+        catch (stopped: CancellationException) { throw stopped } catch (wait: SearchNotReady) { Loaded.Loading } catch (failure: Exception) {
+            DebugEventLogger.failure("LOAD_$what", failure)
+            if (before is Loaded.Here && (failure as? CloudSaidNo)?.status in setOf(null, 503)) before
+            else if (!view.driveHere || view.phase != Phase.ON) Loaded.Loading
+            else Loaded.Failed(problem("Couldn't show $what", "LOAD_$what ${reason(failure)}"))
+        }
+    private class SearchNotReady : IOException()
+
+    override fun openFile(file: CloudFile) = onThisComputer(file, "FILE_OPEN", "This file didn’t open") { ThisComputer.open(it) }
+    override fun showInFolder(file: CloudFile) = onThisComputer(file, "FILE_SHOW", "The folder didn’t open") { ThisComputer.show(it) }
+    private fun onThisComputer(file: CloudFile, code: String, failed: String, act: (Path) -> Unit) {
+        val storage = node?.drive?.value?.storage ?: return
+        view.ask = null
+        system(code, failed) { act(storage.onThisComputer(CanonicalStoragePath.parse(file.path)) ?: throw java.nio.file.NoSuchFileException("")) }
+    }
+    private fun system(code: String, failed: String, act: () -> Unit) {
+        scope.launch { try { withContext(Dispatchers.IO) { act() } } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say(failed, code, failure) } }
+    }
+
+    /** Runs a question that was answered: it closes when done, and otherwise says what is wrong. */
+    private fun carryOut(code: String, failed: String, done: String? = null, then: Ask? = null, act: suspend () -> Unit) {
+        if (view.working) return
+        view.working = true; view.askProblem = null
+        val asked = view.ask
+        scope.launch {
+            try { act(); if (view.ask === asked) view.ask = then; if (done != null) view.toast = Toast(done) }
+            catch (stopped: CancellationException) { throw stopped }
+            catch (typed: Typed) { view.askProblem = typed.message }
+            catch (failure: Exception) { if (view.ask === asked) view.ask = null; say(failed, code, failure) }
+            finally { view.working = false }
+        }
+    }
+    /** Not an error: something typed that can't be taken, said where it was typed. */
+    private class Typed(message: String) : Exception(message)
+
+    private fun checkName(name: String, folder: String) {
+        if (name.isBlank()) throw Typed("Type a name first.")
+        if (name.any { it in "/\\:*?\"<>|" } || name.trim('.').isEmpty() || name.startsWith(".")) throw Typed("A name can’t start with a dot or have / \\ : * ? \" < > | in it.")
+        val storage = node?.drive?.value?.storage ?: return
+        val path = runCatching { CanonicalStoragePath.parse(folder).child(name) }.getOrElse { throw Typed("Your drive can’t hold that name.") }
+        if (storage.entry(path) != null) throw Typed("There already is something with this name.")
+        when (storage.refusal(path, 0)) {
+            StorageRefusal.NAME_NOT_ALLOWED_ON_DRIVE -> throw Typed("Your drive can’t hold that name.")
+            StorageRefusal.NAME_DIFFERS_ONLY_IN_CASE -> throw Typed("There already is something with this name.")
+            else -> Unit
+        }
+    }
+
+    override fun rename(file: CloudFile, name: String) = carryOut("FILE_RENAME", "The name didn’t change") {
+        if (name.trim() == file.name) return@carryOut
+        withContext(Dispatchers.IO) { checkName(name.trim(), LocalCloud.parentOf(file.path)) }
+        cloud!!.rename(file, name.trim())
+        if (file.path == view.folder) openFolder(LocalCloud.parentOf(file.path))
+    }
+    override fun makeFolder(name: String) { val folder = view.folder; carryOut("FOLDER_MAKE", "The folder wasn’t made") {
+        withContext(Dispatchers.IO) { checkName(name.trim(), folder) }
+        cloud!!.makeFolder(folder, name.trim())
+    } }
+    override fun toBin(file: CloudFile) = carryOut("FILE_DELETE", "This wasn’t moved to the Bin", "Moved to the Bin") { cloud!!.moveToBin(file); if (file.path == view.folder) openFolder(LocalCloud.parentOf(file.path)) }
+    override fun share(file: CloudFile, hours: Int) = carryOut("SHARE_MAKE", "The link wasn’t made", "Link copied. Send it to anyone.") {
+        val made = cloud!!.share(file.path, hours)
+        window.copy(made.link); did(Mission.SHARE)
+    }
+    override fun stopSharing(file: SharedFile) { scope.launch {
+        try { cloud!!.stopSharing(file.token); view.toast = Toast("Sharing stopped") } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say("Sharing didn’t stop", "SHARE_STOP", failure) }
+        loadShared()
+    } }
+    override fun putBack(file: BinnedFile) { scope.launch {
+        try { cloud!!.putBack(file.id); view.toast = Toast("Put back where it was") } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say("This wasn’t put back", "BIN_RESTORE", failure) }
+        loadBin()
+    } }
+    override fun emptyBin() = carryOut("BIN_EMPTY", "The Bin wasn’t emptied", "The Bin is empty") { cloud!!.emptyBin(); loadBin() }
+
+    override fun pickFiles() = window.pickFiles { addFiles(it) }
+    override fun addFiles(files: List<Path>) {
+        val node = node ?: return
+        if (files.isEmpty() || !view.driveHere || view.phase != Phase.ON) return
+        val folder = if (view.page == Page.FILES) view.folder else ""
+        scope.launch {
+            val refused = mutableListOf<Pair<String, StorageRefusal>>(); var failed: Exception? = null; var added = 0
+            for ((file, into) in withContext(Dispatchers.IO) { everyFile(files, folder) }) {
+                try {
+                    val name = withContext(Dispatchers.IO) { ensureFolder(into); node.add(file, CanonicalStoragePath.parse(into)) }
+                    added++; node.activity.emit("upload", name, view.owner)
+                } catch (stopped: CancellationException) { if (!isActive) throw stopped }
+                catch (no: UploadRefused) { DebugEventLogger.log("ADD_REFUSED ${no.reason}"); refused += file.fileName.toString() to no.reason }
+                catch (failure: Exception) { DebugEventLogger.failure("ADD_FILE", failure); failed = failure; if (!view.driveHere || view.phase != Phase.ON) break }
+            }
+            if (added > 0) did(Mission.SEND)
+            when {
+                failed != null -> say(if (added == 0) "Your files weren’t added" else "Some files weren’t added", "ADD_FILE", failed)
+                refused.isNotEmpty() -> view.toast = Toast(refusedWords(refused), problem("A file couldn't be added", "ADD_REFUSED ${refused.first().second}"))
+            }
+        }
+    }
+    private fun refusedWords(refused: List<Pair<String, StorageRefusal>>): String {
+        val what = if (refused.size == 1) "“${refused[0].first.take(40)}”" else "${refused.size} files"
+        return when (refused[0].second) {
+            StorageRefusal.FILE_TOO_BIG_FOR_DRIVE -> "$what can’t go on this drive: files must be smaller than 4 GB."
+            StorageRefusal.DRIVE_FULL -> "Not enough space on your drive for $what."
+            else -> "$what can’t be added: your drive can’t hold the name."
+        }
+    }
+    /** Dropped folders bring what is in them. Links are left out: they could lead anywhere. */
+    private fun everyFile(files: List<Path>, folder: String): List<Pair<Path, String>> = files.flatMap { top ->
+        if (Files.isRegularFile(top, LinkOption.NOFOLLOW_LINKS)) listOf(top to folder)
+        else if (Files.isDirectory(top, LinkOption.NOFOLLOW_LINKS)) Files.walk(top).use { all -> all.filter { Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) && !it.fileName.toString().startsWith(".") }.toList() }
+            .map { it to (listOf(folder, top.fileName.toString()) + top.relativize(it.parent).map(Path::toString)).filter(String::isNotEmpty).joinToString("/") }
+        else emptyList()
+    }
+    private fun ensureFolder(folder: String) {
+        val storage = node?.drive?.value?.storage ?: return
+        var path = CanonicalStoragePath.parse("")
+        for (name in CanonicalStoragePath.parse(folder).segments) { path = path.child(name); if (storage.entry(path) == null && !storage.mkdir(path) && storage.entry(path) == null) throw IOException("The folder could not be made") }
+    }
+
+    // ---- What moves and what happened ----
+
+    private fun show(items: List<com.pratham.cloudstorage.TransferItem>) {
+        val at = System.currentTimeMillis()
+        view.moving = items.filter { !it.status.terminal }.sortedByDescending { it.lastUpdateMs }.map {
+            Moving(it.id, it.filename, it.percent, it.isDownload, when (it.status) {
+                TransferStatus.WAITING -> "Waiting"; TransferStatus.VERIFYING -> "Almost done"; TransferStatus.CANCEL_REQUESTED -> "Stopping"
+                else -> Words.left(it.totalBytes - it.bytesTransferred, it.recentSpeed(at))
+            }, it.canCancel && it.status != TransferStatus.CANCEL_REQUESTED)
+        }
+        movingNow.value = view.moving.isNotEmpty()
+        view.notFinished = items.filter { it.status in setOf(TransferStatus.FAILED, TransferStatus.INTERRUPTED, TransferStatus.NEEDS_REVIEW, TransferStatus.PAUSED) && !it.isDownload && it.id !in dismissed }
+            .sortedByDescending { it.lastUpdateMs }.take(3).map { NotFinished(it.id, it.filename, it.isDownload) }
+        keepAwake()
+    }
+    private val dismissed = HashSet<String>()
+    override fun forgetNotFinished(id: String) { dismissed += id; view.notFinished = view.notFinished.filter { it.id != id } }
+    override fun stopMoving(id: String) { view.ask = null; scope.launch(Dispatchers.IO) { TransferManager.requestCancellation(id) } }
+
+    private fun happened(event: ActivityEvent) {
+        val you = event.actor.equals(view.owner, ignoreCase = true)
+        if (event.action == "login" || event.action == "invite_redeemed") {
+            if (you) { did(Mission.OPEN); if (view.ask == Ask.FirstCode) view.ask = Ask.PhoneIsIn }
+            else save { putString(SEEN, (seen() + event.actor.lowercase()).joinToString("\n")) }
+            loadPeople()
+        }
+        if (event.action == "upload") did(Mission.SEND)
+        if (event.action == "delete" || event.action.startsWith("bin_")) if (view.page == Page.BIN) loadBin()
+        view.happened = node!!.activity.history.getAll().mapNotNull { said(it) }
+    }
+
+    private fun said(event: ActivityEvent): Happened? {
+        val who = if (event.actor.equals(view.owner, ignoreCase = true)) "You" else event.actor
+        val what = event.fileName.substringAfterLast('/')
+        val (icon, tint, text) = when (event.action) {
+            "upload" -> Triple(Lucide.ArrowUp, 2, "$who added $what")
+            "download" -> Triple(Lucide.ArrowDown, 1, "$who downloaded $what")
+            "login" -> Triple(Lucide.User, 3, "$who signed in")
+            "invite_redeemed" -> Triple(Lucide.User, 3, "$who joined")
+            "delete" -> Triple(Lucide.Trash2, 0, "$who deleted $what")
+            "bulk_delete" -> Triple(Lucide.Trash2, 0, "$who deleted $what")
+            "rename" -> Triple(Lucide.Pencil, 1, "$who renamed $what")
+            "create_folder" -> Triple(Lucide.Folder, 4, "$who made the folder $what")
+            "bulk_move" -> Triple(Lucide.Folder, 4, "$who moved $what")
+            "bin_restore" -> Triple(Lucide.Trash2, 0, "$who put back $what")
+            "bin_empty" -> Triple(Lucide.Trash2, 0, "$who emptied the Bin")
+            "invite_created" -> Triple(Lucide.Link, 2, "$who made an invitation")
+            else -> return null
+        }
+        return Happened(icon, tint, text, event.timestamp)
+    }
+
+    private fun loadMissions() { view.missions = settings?.getString(DONE, null).orEmpty().split("\n").mapNotNull { saved -> Mission.entries.firstOrNull { it.name == saved } }.toSet() }
+    private fun did(mission: Mission) {
+        if (mission in view.missions) return
+        view.missions = view.missions + mission
+        save { putString(DONE, view.missions.joinToString("\n") { it.name }) }
+    }
+    override fun hideMissions() { view.showMissions = false; save { putBoolean(MISSIONS, false) } }
+    override fun showMissions() { view.missions = emptySet(); view.showMissions = true; save { putBoolean(MISSIONS, true).putString(DONE, "") }; go(Page.HOME) }
+
+    // ---- People ----
+
+    private fun seen(): Set<String> = settings?.getString(SEEN, null).orEmpty().split("\n").filter { it.isNotEmpty() }.toSet()
+    private fun loadPeople() {
+        val data = data ?: return
+        scope.launch {
+            try {
+                val profiles = withContext(Dispatchers.IO) { NodeSecurity.listProfiles(data.accounts) }
+                view.people = profiles.filter { it.isOwner || it.canLogin }.sortedWith(compareBy({ !it.isOwner }, { it.createdAt }))
+                    .map { Person(it.profileId, it.displayName, ROLES.indexOf(it.role).coerceAtLeast(0), it.isOwner, it.isOwner || it.displayName.lowercase() in seen()) }
+            } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say("The people couldn’t be shown", "PEOPLE_LOAD", failure) }
+        }
+    }
+
+    private suspend fun accounts(change: (KeyValueStore) -> Unit) { val data = data!!; withContext(Dispatchers.IO) { change(data.accounts) }; loadPeople() }
+
+    override fun invite(name: String, right: Int) {
+        val wanted = name.trim()
+        val random = SecureRandom()
+        val password = Words.password(random::nextInt)
+        if (view.working) return
+        view.working = true; view.askProblem = null
+        scope.launch {
+            try {
+                when {
+                    wanted.isEmpty() -> view.askProblem = "Type a name first."
+                    wanted.length > 64 || wanted.any { it.isISOControl() } -> view.askProblem = "That name is too long."
+                    view.people.any { it.name.equals(wanted, ignoreCase = true) } || wanted.equals(view.owner, true) -> view.askProblem = "Someone with this name can already open your drive."
+                    else -> { accounts { NodeSecurity.createProfile(it, wanted, ROLES[right], password) }; save { putString(SEEN, (seen() - wanted.lowercase()).joinToString("\n")) }
+                        did(Mission.SHARE); view.ask = Ask.Invited(wanted, password) }
+                }
+            } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { view.ask = null; say("$wanted wasn’t invited", "PERSON_ADD", failure) } finally { view.working = false }
+        }
+    }
+    override fun changeRight(person: Person, right: Int) = carryOut("PERSON_CHANGE", "This didn’t change", "Saved") { accounts { NodeSecurity.updateProfile(it, person.id, role = ROLES[right]) } }
+    override fun removePerson(person: Person) = carryOut("PERSON_REMOVE", "${person.name} wasn’t removed", "${person.name} can’t open your drive any more") { accounts { NodeSecurity.deleteProfile(it, person.id) } }
+
+    override fun changePassword(now: String, next: String) = carryOut("PASSWORD_CHANGE", "Your password didn’t change", "Your password is changed") {
+        if (next.length < 8) throw Typed("The new password needs at least 8 characters.")
+        if (!node!!.changePassword(now, next)) throw Typed("The password now isn’t right.")
+        loadPeople()
+    }
+
+    // ---- Settings ----
+
+    private fun save(change: KeyValueStore.Editor.() -> Unit) {
+        val store = settings ?: return
+        if (!store.edit().apply(change).commit()) say("This couldn’t be saved", "SETTINGS_SAVE", IOException("commit"))
+    }
+    override fun chooseLook(mode: ThemeMode) { view.look = mode; save { putString(LOOK, mode.name) } }
+    override fun setAtLogin(on: Boolean) {
+        view.atLogin = on
+        scope.launch {
+            try {
+                if (!mode.practice) withContext(Dispatchers.IO) { ThisComputer.startAtLogin(on, System.getProperty("jpackage.app-path")) }
+                save { putBoolean(LOGIN, on) }
+            } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { view.atLogin = !on; say("Your computer didn’t take this change", "START_AT_LOGIN", failure) }
+        }
+    }
+    override fun setStayAwake(on: Boolean) { view.stayAwake = on; save { putBoolean(AWAKE, on) }; keepAwake() }
+    private var awakeAsked = false
+    /** While the cloud is on, if the person wants that; and always while a file is moving. */
+    private fun keepAwake() {
+        val want = view.phase == Phase.ON && (view.stayAwake || view.moving.isNotEmpty())
+        if (want == awakeAsked || mode.practice) return
+        awakeAsked = want
+        scope.launch(Dispatchers.IO) { runCatching { ThisComputer.stayAwake(want) }.onFailure { DebugEventLogger.failure("STAY_AWAKE", it) } }
+    }
+
+    override fun newLink() = carryOut("NEW_LINK", "You didn’t get a new link", "You have a new link") {
+        node!!.changeLink(); trouble = null; settle()
+        view.link = withContext(Dispatchers.IO) { node!!.link() }
+    }
+    override fun removeData() {
+        if (view.working) return
+        view.working = true
+        scope.launch {
+            try {
+                if (!mode.practice && view.atLogin) withContext(Dispatchers.IO) { ThisComputer.startAtLogin(false, "") }
+                wanted = false; waking?.cancel(); waking = null
+                node!!.forget()
+                view.ask = null; view.restSettings = false; view.link = null; view.atLogin = false; view.stayAwake = false; view.look = ThemeMode.SYSTEM
+                view.happened = emptyList(); view.missions = emptySet(); view.owner = ""; view.driveHere = false; trouble = null; justSetUp = false
+                view.step = SetupStep.WELCOME; view.phase = Phase.SETUP; watchDrivesForSetup()
+            } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { view.ask = null; say("Not everything could be removed", "FORGET", failure) } finally { view.working = false }
+        }
+    }
+
+    override fun copyLink() { view.link?.let { copy(it, "Link copied") } }
+    override fun copy(text: String, said: String) { window.copy(text); view.toast = Toast(said) }
+    override fun help() = system("HELP", "The help page didn’t open") { ThisComputer.browse(HELP) }
+    override fun privacy() = system("PRIVACY", "The page didn’t open") { ThisComputer.browse(PRIVACY) }
+
+    // ---- Reports ----
+
+    private fun page() = when (view.phase) { Phase.ON -> view.page.name.lowercase(); Phase.SETUP -> "setup ${view.step.name.lowercase()}"; Phase.OFF -> if (view.restSettings) "settings" else "start"; else -> view.phase.name.lowercase() }
+    private fun problem(title: String, code: String) = AppProblem(title, code, happenedAt = System.currentTimeMillis(), screen = page())
+    private fun reason(failure: Exception) = (failure as? CloudSaidNo)?.reason ?: failure::class.simpleName.orEmpty()
+    private fun say(text: String, code: String, failure: Exception) {
+        DebugEventLogger.failure(code, failure)
+        view.toast = Toast(text, problem(text.replace("’", "'").replace(Regex("^.* wasn't (invited|removed)$"), "A person wasn't $1"), "$code ${reason(failure)}"))
+    }
+    override fun previewReport(problem: AppProblem, note: String, withComputer: Boolean) { view.ask = Ask.ReportText(problem, reports.compose(problem, note, withComputer, page()).readable()) }
+    /** When the window can't be drawn. Not on the window's thread. */
+    fun reportNow(problem: AppProblem) { runCatching { reports.send(reports.compose(problem, "", true, page())) }.onFailure { DebugEventLogger.failure("REPORT", it) } }
+    override fun sendReport(problem: AppProblem, note: String, withComputer: Boolean) {
+        if (view.working) return
+        view.working = true
+        scope.launch {
+            val report = reports.compose(problem, note, withComputer, page())
+            val outcome = withContext(Dispatchers.IO) { runCatching { reports.send(report) }.onFailure { DebugEventLogger.failure("REPORT", it) }.getOrDefault(Reports.Outcome.FAILED) }
+            view.working = false; view.ask = Ask.ReportDone(outcome, report.reference)
+        }
+    }
+
+    // ---- The window and the end ----
+
+    override fun closeWindow() {
+        val on = view.phase == Phase.ON || view.phase == Phase.OFF && (view.stage is Stage.Waking || wanted)
+        if (!on || !window.canHide) return quit()
+        if (view.ask == Ask.FirstClose) { save { putBoolean(CLOSED, true) }; view.ask = null; return window.hide() }
+        if (settings?.getBoolean(CLOSED, false) == true) return window.hide()
+        view.ask = Ask.FirstClose
+    }
+    override fun quit(sure: Boolean) {
+        if (!sure && view.phase == Phase.ON && view.moving.isNotEmpty()) { view.ask = Ask.QuitMoving; return }
+        window.end()
+    }
+
+    private var over = false
+    /** Ends the cloud cleanly. Waits for it, so only when the app is closing. */
+    @Synchronized fun shutDown() {
+        if (over) return
+        over = true
+        waking?.cancel(); wanted = false
+        runCatching { cloud?.signOut() }.onFailure { DebugEventLogger.failure("SIGN_OUT", it) }
+        runCatching { node?.stopAndWait() }.onFailure { DebugEventLogger.failure("STOP", it) }
+        runCatching { if (awakeAsked) ThisComputer.stayAwake(false) }.onFailure { DebugEventLogger.failure("STAY_AWAKE", it) }
+        scope.cancel()
+        runCatching { data?.close() }.onFailure { DebugEventLogger.failure("DATA_CLOSE", it) }
+    }
+
+    companion object {
+        val ROLES = listOf("VIEWER", "EDITOR", "MANAGER")
+        private const val LOOK = "desktop_look"; private const val LOGIN = "desktop_at_login"; private const val AWAKE = "desktop_stay_awake"
+        private const val MISSIONS = "desktop_missions"; private const val DONE = "desktop_missions_done"; private const val SEEN = "desktop_seen_people"; private const val CLOSED = "desktop_closed_once"
+        private const val NETWORK_MS = 3_000L; private const val LOOK_AGAIN_MS = 10_000L
+        private const val FIRST_LOOK_MS = 8_000L; private const val SLOW_MS = 9_000L
+        private const val PAGE = 200; private const val MOST = 500
+        const val HELP = "https://enablit.pages.dev/support/"
+        const val PRIVACY = "https://enablit.pages.dev/privacy/"
+
+        private val ENDINGS: Map<Kind, List<String>> = run {
+            val known = ("jpg jpeg png gif webp heic heif bmp svg tif tiff avif dng raw pdf doc docx odt rtf txt md pages xls xlsx ods csv ppt pptx odp key numbers epub").split(" ")
+            fun of(vararg kinds: FileTypeClass) = known.filter { fileTypeClassOf(false, null, "x.$it") in kinds }
+            mapOf(Kind.PHOTOS to of(FileTypeClass.IMAGE), Kind.DOCUMENTS to of(FileTypeClass.DOCUMENT, FileTypeClass.PDF))
+        }
+    }
+}

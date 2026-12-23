@@ -1473,6 +1473,15 @@ Automated tests pull disk images; these need hardware and a person (macOS and Wi
 - A drive that has gone to sleep stays online. The computer sleeps and wakes with the drive in, and with the drive taken out meanwhile.
 - A file over 4 GB to a FAT32 drive is refused at once, with the reason, in the console.
 
+### 2026-12-23 — Desktop DT4, the app: DEFERRED_TESTS
+
+These need the packaged app, a real drive and a person:
+
+- macOS: answer "Don't Allow" when it asks about the drive. Enablit says it isn't allowed, not that the drive is unplugged; allowed later in System Settings, it goes online without a restart of the computer.
+- Close the lid for some minutes while hosting, open it: online again by itself, with the same link. Also with a file on its way.
+- A real Windows PC: host a pen drive, eject it from Enablit, take it out, put it back in.
+- The packaged app reaches the relay over https on both systems.
+
 ### 2026-12-23 — Desktop DT3, the computer's key and accounts: DEFERRED_TESTS
 
 These need the packaged app and a person (macOS and Windows):
@@ -1485,3 +1494,15 @@ These need the packaged app and a person (macOS and Windows):
 ### 2026-12-23 — Problem reports (branch `feat/report-problems`): DEFERRED_TESTS
 
 Reporting from each screen, without internet, after a crash and after pulling a drive: listed in [PROBLEM_REPORTS.md](PROBLEM_REPORTS.md).
+
+### 2026-12-23 — Desktop DT4, the app (branch `feature/desktop-dt4`): DEFERRED_TESTS
+
+Needs an installed build, a real drive and, for half of it, a Windows PC. The same steps passed on a Mac with folders standing in for drives.
+
+- Setup to a link opened on a phone, with a USB stick, in under 2 minutes; macOS's question about the drive answered with Allow and with Don't Allow.
+- Pull the stick while the cloud is on, and during an upload; put it back. Safely remove, then unplug. Windows: "one more step" when it can only be let go.
+- Close the window and use the cloud from a phone for an hour (macOS may slow down apps without a window); the menu bar or tray menu: every item, light and dark.
+- Start with the computer: log out and in, with and without the drive. Keep awake on: the computer stays up; off: it sleeps and comes back online.
+- VoiceOver and Narrator through setup, Home, Files and a question; everything with the keyboard only; "reduce motion".
+- Quit, Cmd+Q, log out and shut down while a file is moving. Dropping files and folders on the window.
+- The first packaged app reaches the live relay over TLS on its reduced runtime.

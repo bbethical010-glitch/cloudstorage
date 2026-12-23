@@ -135,7 +135,7 @@ class DriveStorage(
 
     override val rootId: String get() = drive.choice.rootId
     override fun available(): Boolean = drive.accepting()
-    override val unavailableCode: String get() = if (drive.state.value == DriveState.FOLDER_MISSING) super<HostStorage>.unavailableCode else DRIVE_UNPLUGGED
+    override val unavailableCode: String get() = if (drive.state.value == DriveState.FOLDER_MISSING || drive.state.value == DriveState.NOT_ALLOWED) super<HostStorage>.unavailableCode else DRIVE_UNPLUGGED
     override fun root(): HostNode? = if (drive.accepting()) Node(emptyList()) else null
 
     /** Relative to the drive, so it stays true when the drive comes back elsewhere, and says nothing about this computer. */
@@ -378,6 +378,9 @@ class DriveStorage(
             catch (failure: IOException) { NodeLog.w("Drive", "An unfinished file stays for now (${failure::class.simpleName})") }
         }
     }
+
+    /** The file itself, for opening it on this computer or showing it in its folder. Null when it isn't there. */
+    fun onThisComputer(path: CanonicalStoragePath): Path? = locate(path.segments)
 
     override fun mkdir(path: CanonicalStoragePath): Boolean = mkdir(path) {}
     override fun mkdir(path: CanonicalStoragePath, beforeMutation: () -> Unit): Boolean {

@@ -50,6 +50,8 @@ class NodeHost(
     val running: () -> Boolean,
     /** Opens a file of the built-in web console; throws when there is none by that name. */
     val consoleAsset: (path: String) -> InputStream,
+    /** Pages of this device itself that may call from another address than the server's own. Its own always may. */
+    val localPages: List<String> = listOf("127.0.0.1:8080", "localhost:8080", "127.0.0.1"),
     /** The owner changed whether the cloud is listed as public; tell the relay. */
     val publicAccessChanged: (Boolean) -> Unit,
     val peers: MutableStateFlow<List<PeerInfo>>,
@@ -60,6 +62,8 @@ class NodeHost(
     val fileMutex: Mutex,
     /** Files may have changed through this node (an upload finished, a rename, a delete); called after each such request. */
     val filesChanged: () -> Unit = {},
+    /** Somebody's upload has arrived completely. */
+    val onUploaded: (path: String, actor: String) -> Unit = { _, _ -> },
     /** How long a request waits for a move into or out of the Bin before it is answered "still working". */
     binAnswerWithinMs: Long = 5_000,
 ) {

@@ -1,0 +1,206 @@
+package com.pratham.cloudstorage.desktop.app
+
+import com.google.gson.JsonParser
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.desktop.LocalRelay
+import com.pratham.cloudstorage.desktop.drives.EjectResult
+import com.pratham.cloudstorage.desktop.secrets.KeyUnavailable
+import com.pratham.cloudstorage.desktop.secrets.SecretSlot
+import com.pratham.cloudstorage.desktop.secrets.TestSecret
+import kotlinx.coroutines.asCoroutineDispatcher
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.Executors
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** What a person does in the window, against the real cloud and the real relay; a folder stands in for the drive. */
+class AppModelTest {
+    @get:Rule val temporary = TemporaryFolder()
+    private val ui = Executors.newSingleThreadExecutor()
+    private val closing = mutableListOf<() -> Unit>()
+    private val stick get() = File(temporary.root, "practice/drives/Stick")
+    private val away get() = File(temporary.root, "in a pocket")
+    @Volatile private var network = true
+    private var copied: String? = null; private var hidden = 0; private var ended = 0
+    private val window = object : WindowSide {
+        override val canHide = true
+        override fun pickFiles(done: (List<Path>) -> Unit) = done(emptyList())
+        override fun pickFolder(done: (Path?) -> Unit) = done(null)
+        override fun copy(text: String) { copied = text }
+        override fun hide() { hidden++ }
+        override fun end() { ended++ }
+    }
+
+    @After fun tidy() { closing.asReversed().forEach { it() }; ui.shutdown() }
+
+    private fun relay() = LocalRelay(temporary.root).also { closing += it::close }.url
+    private fun model(relay: String, secret: SecretSlot? = null, ejector: EjectResult = EjectResult.SAFE_TO_UNPLUG, giveUp: Long = 60_000): AppModel {
+        stick.mkdirs().let { File(stick, "Photos").mkdirs(); File(stick, "Photos/beach.jpg").writeText("sun"); File(stick, "note.txt").writeText("hello") }
+        val usual = AppMode.practice(File(temporary.root, "practice"), relay)
+        val mode = AppMode(true, usual.folder, secret?.let { { _: Path -> it } } ?: usual.key, relay, usual.drives, { ejector }, null)
+        return AppModel(mode, window, ui.asCoroutineDispatcher(), { network }, readMs = 0, awakeMs = 50, giveUpMs = giveUp).also { closing += it::shutDown; it.on { open() } }
+    }
+    private fun <T> AppModel.on(work: AppModel.() -> T): T = ui.submit<T> { work() }.get()
+    private fun AppModel.waitFor(what: String, seconds: Long = 40, done: View.() -> Boolean) {
+        val until = System.nanoTime() + seconds * 1_000_000_000
+        while (!on { view.done() }) { check(System.nanoTime() < until) { "Waited $seconds s for $what; phase ${view.phase}, stage ${view.stage}, face ${view.face}, ask ${view.ask}, toast ${view.toast}" }; Thread.sleep(25) }
+    }
+    private fun AppModel.setUp() {
+        waitFor("the welcome") { phase == Phase.SETUP }; on { step(SetupStep.DRIVE) }
+        waitFor("the drive") { found.isNotEmpty() }; on { useDrive() }
+        waitFor("the name") { step == SetupStep.ACCOUNT }; on { setUp("Maya", PASSWORD) }
+        waitFor("the start screen") { phase == Phase.OFF }
+    }
+    private fun AppModel.goOn() { on { turnOn(); assertEquals(Stage.Waking(0), view.stage) }; waitFor("the cloud") { phase == Phase.ON } }
+
+    /** As the page at the relay does it, saying where it comes from. */
+    private fun signIn(link: String, name: String, password: String): Int {
+        val base = link.substringBefore("/node/")
+        return http.send(HttpRequest.newBuilder(URI("$base/api/auth/login")).header("Origin", base).header("X-Node-Id", link.substringAfter("/node/")).header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString("""{"username":"$name","password":"$password"}""")).build(), HttpResponse.BodyHandlers.ofString()).statusCode()
+    }
+    private val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
+
+    @Test fun `from plugging in to sharing, unplugging and off again`() {
+        val app = model(relay()); app.setUp()
+        assertEquals(Stage.Ready, app.view.stage)
+        app.goOn()
+        assertTrue(app.view.showMissions); assertEquals(listOf("Photos"), app.view.homeFolders.orNull?.map { it.name }); assertEquals("maya", app.view.owner)
+        app.waitFor("the number of files") { counts("Photos") == 1 }
+
+        // The phone opens the link while its code is on the screen.
+        val link = app.view.link!!; app.on { ask(Ask.FirstCode) }
+        assertEquals(200, signIn(link, "maya", PASSWORD))
+        app.waitFor("the phone") { ask == Ask.PhoneIsIn && Mission.OPEN in missions }
+
+        // Files.
+        app.on { go(Page.FILES) }; app.waitFor("the files") { files.orNull?.files?.map { it.name } == listOf("Photos", "note.txt") }
+        app.on { makeFolder("Work") }; app.waitFor("the new folder") { files.orNull?.files.orEmpty().any { it.name == "Work" } }; assertTrue(File(stick, "Work").isDirectory)
+        app.on { ask(Ask.NewFolder); makeFolder("Work") }; app.waitFor("no second one") { askProblem != null }; app.on { ask(null) }
+        val note = app.view.files.orNull!!.files.first { it.name == "note.txt" }
+        app.on { rename(note, "letter.txt") }; app.waitFor("the new name") { files.orNull?.files.orEmpty().any { it.name == "letter.txt" } }
+        val film = File(temporary.root, "Film.mp4").apply { writeBytes(ByteArray(300_000) { it.toByte() }) }; val trip = File(temporary.root, "Trip").apply { File(this, "Day 1").mkdirs(); File(this, "Day 1/a.txt").writeText("a") }
+        app.on { addFiles(listOf(film.toPath(), trip.toPath())) }
+        app.waitFor("the added files") { files.orNull?.files.orEmpty().map { it.name }.containsAll(listOf("Film.mp4", "Trip")) && Mission.SEND in missions }
+        assertTrue(film.readBytes().contentEquals(File(stick, "Film.mp4").readBytes())); assertEquals("a", File(stick, "Trip/Day 1/a.txt").readText())
+        assertEquals(1, app.view.happened.count { it.text == "You added Film.mp4" }) // Said once.
+        app.on { addFiles(listOf(film.toPath())) }; app.waitFor("both") { files.orNull?.files.orEmpty().any { it.name == "Film (2).mp4" } }; assertEquals(300_000, File(stick, "Film.mp4").length())
+        app.waitFor("the search") { counts("Trip") == 1 }
+        app.on { search("bea") }; app.waitFor("what was looked for") { files.orNull?.files?.map { it.path } == listOf("Photos/beach.jpg") }
+        app.on { filter(Kind.PHOTOS); search("") }; app.waitFor("the photos") { files.orNull?.files?.map { it.name } == listOf("beach.jpg") }
+
+        // The Bin, and back.
+        app.on { openFolder("Photos") }; app.waitFor("the folder") { files.orNull?.files?.size == 1 }
+        app.on { toBin(view.files.orNull!!.files.single()) }; app.waitFor("the empty folder") { files.orNull?.files?.isEmpty() == true }
+        app.on { go(Page.BIN) }; app.waitFor("the Bin") { bin.orNull?.singleOrNull()?.from == "Photos" }
+        app.on { putBack(view.bin.orNull!!.single()) }; app.waitFor("it to be back") { bin.orNull?.isEmpty() == true }; assertEquals("sun", File(stick, "Photos/beach.jpg").readText())
+
+        // A link to one file, that opens far away and stops.
+        app.on { go(Page.SHARING); share(note.copy(name = "letter.txt", path = "letter.txt"), 24) }; app.waitFor("the link") { shared.orNull?.size == 1 || toast?.text?.startsWith("Link copied") == true }
+        assertTrue(assertNotNull(copied).startsWith(link.substringBefore("/node/")), copied)
+        app.on { go(Page.SHARING) }; app.waitFor("the list of links") { shared.orNull?.size == 1 }; app.on { stopSharing(view.shared.orNull!!.single()) }; app.waitFor("no links") { shared.orNull?.isEmpty() == true }
+
+        // Someone else.
+        app.on { ask(Ask.Invite); invite("maya", 0) }; app.waitFor("no second Maya") { askProblem != null }
+        app.on { invite("Priya", 1) }; app.waitFor("the invitation") { ask is Ask.Invited }
+        val invited = app.view.ask as Ask.Invited
+        app.waitFor("Priya in the list") { people.any { it.name == "Priya" && !it.signedIn && it.right == 1 } }
+        assertEquals(200, signIn(link, "Priya", invited.password)); app.waitFor("Priya to be in") { people.single { !it.you }.signedIn }
+        app.on { changeRight(view.people.single { !it.you }, 0) }; app.waitFor("less") { people.single { !it.you }.right == 0 }
+        app.on { removePerson(view.people.single { !it.you }) }; app.waitFor("Priya to be gone") { people.size == 1 }; assertEquals(401, signIn(link, "Priya", invited.password))
+
+        // Pulled out, and back.
+        app.on { go(Page.HOME) }; Files.move(stick.toPath(), away.toPath()); app.waitFor("the drive to be missed") { face == Face.DRIVE_AWAY && !driveHere }
+        Files.move(away.toPath(), stick.toPath()); app.waitFor("it to be back") { face == Face.ON && driveHere }
+        // Safely removed: it can be unplugged, and off it says the same.
+        app.on { removeDrive() }; app.waitFor("it to be let go") { face == Face.REMOVED }
+        app.on { turnOff() }; assertEquals(Phase.OFF to Stage.DriveRemoved, app.view.phase to app.view.stage)
+        Files.move(stick.toPath(), away.toPath()); Thread.sleep(3_000); assertEquals(Stage.DriveRemoved, app.view.stage); Files.move(away.toPath(), stick.toPath()); app.waitFor("rest") { stage == Stage.Resting }
+        assertFalse(app.view.phase == Phase.ON) // Coming back never turns on what was turned off.
+        app.goOn(); assertEquals(link, app.view.link)
+    }
+
+    @Test fun `without internet it waits and goes on by itself`() {
+        network = false
+        val app = model(relay()); app.setUp(); app.on { turnOn() }
+        app.waitFor("the fog") { phase == Phase.OFF && stage == Stage.NoInternet }
+        network = true; app.waitFor("the cloud") { phase == Phase.ON }
+        app.on { turnOff() }; network = false; app.waitFor("rest") { stage == Stage.Resting }; app.on { turnOn() }; app.waitFor("the fog again") { stage == Stage.NoInternet }
+        app.on { turnOff() }; assertEquals(Stage.Resting, app.view.stage); network = true; Thread.sleep(4_000); assertEquals(Phase.OFF, app.view.phase)
+    }
+
+    @Test fun `a relay that never answers ends in something to try again and report`() {
+        val app = model("http://127.0.0.1:1", giveUp = 1_500); app.setUp(); app.on { turnOn() }
+        app.waitFor("the storm") { stage == Stage.DidNotWork }
+        app.on { turnOn(); turnOff() }; assertEquals(Stage.Ready, app.view.stage); Thread.sleep(2_500); assertEquals(Stage.Ready, app.view.stage)
+    }
+
+    @Test fun `a refused key is asked for again`() {
+        val good = TestSecret(); var refuse = true
+        val app = model(relay(), object : SecretSlot by good { override fun read() = if (refuse) throw KeyUnavailable(KeyUnavailable.Reason.REFUSED, "no") else good.read() })
+        app.setUp(); app.on { turnOn() }; app.waitFor("the key") { stage == Stage.NeedsKey(false) }
+        refuse = false; app.goOn()
+    }
+
+    @Test fun `on Windows the last step is still the owner's`() {
+        val app = model(relay(), ejector = EjectResult.RELEASED); app.setUp(); app.goOn(); app.on { removeDrive() }
+        app.waitFor("one more step") { face == Face.ALMOST_REMOVED }; app.on { turnOff() }; assertEquals(Stage.AlmostRemoved, app.view.stage)
+    }
+
+    @Test fun `a drive in use stays online`() {
+        val app = model(relay(), ejector = EjectResult.IN_USE); app.setUp(); app.goOn(); app.on { removeDrive() }
+        app.waitFor("why not") { ask == Ask.DriveBusy(ours = false) }; app.waitFor("it to stay") { face == Face.ON && driveHere }
+    }
+
+    @Test fun `password, link, closing and forgetting`() {
+        val app = model(relay()); app.setUp(); app.goOn(); val link = app.view.link!!
+        app.on { ask(Ask.Password); changePassword("wrong", "another password") }; app.waitFor("no") { askProblem != null }
+        app.on { changePassword(PASSWORD, "another password") }; app.waitFor("the new password") { ask == null && !working }
+        app.waitFor("to be reachable") { face == Face.ON }; app.waitFor("sign-in") { signIn(link, "maya", "another password") == 200 }; assertEquals(401, signIn(link, "maya", PASSWORD))
+        app.on { go(Page.FILES) }; app.waitFor("the window's own session to start again") { files.orNull?.files?.isNotEmpty() == true }
+        app.on { ask(Ask.NewLink); newLink() }; app.waitFor("the new link") { this.link != link && ask == null }
+
+        app.on { closeWindow() }; assertEquals(Ask.FirstClose, app.view.ask); app.on { closeWindow() }; app.on { closeWindow() }; assertEquals(2, hidden); assertEquals(0, ended)
+        app.on { ask(Ask.RemoveData); removeData() }; app.waitFor("the welcome") { phase == Phase.SETUP && step == SetupStep.WELCOME }
+        assertTrue(File(stick, "note.txt").exists()); assertNull(app.view.link)
+        app.on { closeWindow() }; assertEquals(1, ended)
+        app.setUp(); app.goOn(); assertNotEquals(link, app.view.link)
+    }
+
+    @Test fun `damaged settings show a page that can be reported, and nothing is overwritten`() {
+        val first = model("http://127.0.0.1:1"); first.setUp(); first.shutDown()
+        val settings = Files.walk(File(temporary.root, "practice/data").toPath()).use { all -> all.filter { it.toString().endsWith(".json") }.toList() }
+        assertTrue(settings.isNotEmpty()); settings.forEach { Files.write(it, "{ broken".toByteArray()) }
+        val app = model("http://127.0.0.1:1"); app.waitFor("the page") { phase == Phase.BROKEN && broken != null }
+        settings.forEach { assertEquals("{ broken", String(Files.readAllBytes(it))) }
+        val second = model("http://127.0.0.1:1"); second.waitFor("the page") { phase == Phase.BROKEN }
+    }
+
+    @Test fun `a report is written down here only, without paths or names of files`() {
+        val app = model("http://127.0.0.1:1"); app.setUp()
+        DebugEventLogger.log("TEST opened /Users/maya/Secret plan.txt")
+        app.on { ask(Ask.Report(AppProblem("Couldn't open", "FILE_OPEN"))); sendReport((view.ask as Ask.Report).problem, "It failed for C:\\Users\\maya\\tax.pdf", withComputer = false) }
+        app.waitFor("thanks") { ask is Ask.ReportDone }; assertEquals(Reports.Outcome.SAVED, assertIs<Ask.ReportDone>(app.view.ask).outcome)
+        val text = File(temporary.root, "practice/data/reports").listFiles()!!.single().readText(); val report = JsonParser.parseString(text).asJsonObject
+        assertTrue(report["id"].asString.matches(Regex("[0-9a-f]{32}"))); assertEquals("error", report["kind"].asString); assertFalse(report.has("device"))
+        assertFalse("Secret" in text || "tax.pdf" in text || "maya" in text, text)
+    }
+
+    private companion object { const val PASSWORD = "sunny-beach-42" }
+}

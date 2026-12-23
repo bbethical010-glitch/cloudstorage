@@ -36,6 +36,15 @@ class DiagnosticReportTest {
         assertTrue(report.contains("https://relay.example"))
     }
 
+    @Test fun `paths of a computer are left out, with spaces and all`() {
+        listOf("open /Users/maya/My files/Secret plan.txt", "stat \"/Volumes/Samsung T7/Secret plan.txt\" failed", "C:\\Users\\maya\\Secret plan.txt",
+            "\\\\server\\share\\Secret plan.txt", "/private/var/folders/Secret plan.txt", "/home/maya/Secret plan.txt").forEach {
+            val shown = DiagnosticRedactor.text(it)
+            assertFalse(shown, shown.contains("Secret") || shown.contains("maya") || shown.contains("Samsung") || shown.contains("plan"))
+        }
+        assertEquals("GET /api/files took 12 ms", DiagnosticRedactor.text("GET /api/files took 12 ms"))
+    }
+
     @Test fun `malformed endpoints never echo the input`() {
         listOf("password=secret", "https://user:secret@", "not a url", "content://private/path").forEach {
             assertEquals("[invalid endpoint]", DiagnosticRedactor.endpoint(it))

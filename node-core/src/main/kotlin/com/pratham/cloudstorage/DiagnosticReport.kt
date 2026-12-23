@@ -19,6 +19,8 @@ object DiagnosticRedactor {
     private val sensitiveHeaders = Regex("(?im)(^|\\s)(?:cookie|set-cookie|authorization)\\s*:[^\\r\\n]*")
     private val identities = Regex("(?i)\\b[a-f0-9]{64}\\b")
     private val privatePaths = Regex("(?:/storage/|/sdcard/|/data/|/mnt/)[^\\s\"']*")
+    /** A computer's paths name the person and their files, and have spaces in them: everything up to a quote or the line's end goes. */
+    private val computerPaths = Regex("(?:/Users/|/Volumes/|/private/|/home/|\\b[A-Za-z]:\\\\|\\\\\\\\)[^\"'\\r\\n]*")
 
     fun endpoint(value: String): String = runCatching {
         val uri = URI(value)
@@ -37,6 +39,7 @@ object DiagnosticRedactor {
         safe = bearer.replace(safe, "Bearer [redacted]")
         safe = credentials.replace(safe) { "${it.groupValues[1]}[redacted]" }
         safe = identities.replace(safe, "[node ID]")
+        safe = computerPaths.replace(safe, "[private path]")
         safe = privatePaths.replace(safe, "[private path]")
         return safe.replace(Regex("[\\p{Cc}\\p{Cf}]+"), " ")
     }

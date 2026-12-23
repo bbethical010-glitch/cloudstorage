@@ -5,7 +5,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -28,6 +30,13 @@ class DriveHosting(
     val storage = DriveStorage(drive, dataFolder)
     val search = DriveSearch(storage, scope)
     val state: StateFlow<DriveState> = drive.state
+    val choice: DriveChoice get() = drive.choice
+    /** The drive as last seen, also after it left: its size and whether it can be taken out. */
+    @Volatile var lastSeen: DriveInfo? = null
+        private set
+    /** Counts the looks taken, so that "not plugged in" can be told from "not looked yet". */
+    private val looks = MutableStateFlow(0)
+    val looked: StateFlow<Int> = looks.asStateFlow()
 
     private var seen: String? = null
     private var lookAgain = true
@@ -55,6 +64,8 @@ class DriveHosting(
         quietLooks = 0
         val look = lister.look()
         drive.refresh(look)
+        drive.place(fresh = false)?.let { lastSeen = it.drive }
+        looks.value++
         seen = now
         lookAgain = look.unanswered.isNotEmpty() && drive.needsLook
         if (was != DriveState.ONLINE && state.value == DriveState.ONLINE) scope.launch(Dispatchers.IO) {

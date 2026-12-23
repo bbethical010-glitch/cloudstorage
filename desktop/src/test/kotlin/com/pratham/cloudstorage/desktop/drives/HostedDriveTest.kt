@@ -137,4 +137,16 @@ class HostedDriveTest {
         override fun commit() = true
         override fun apply() = Unit
     }
+
+    @Test fun aFolderTheSystemKeepsBackIsNotCalledUnplugged() {
+        org.junit.Assume.assumeFalse("folder permissions work differently on Windows", DriveNames.onWindows)
+        val drive = TestDrive(temporary.newFolder())
+        try {
+            assertTrue(drive.mount.setReadable(false))
+            drive.check(); assertEquals(DriveState.NOT_ALLOWED, drive.hosting.state.value); assertFalse(drive.storage.available())
+            // Allowed in the system's settings meanwhile: no restart needed.
+            assertTrue(drive.mount.setReadable(true))
+            drive.check(); repeat(20) { drive.check() }; assertEquals(DriveState.ONLINE, drive.hosting.state.value)
+        } finally { drive.mount.setReadable(true); drive.scope.cancel() }
+    }
 }

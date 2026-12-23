@@ -18,6 +18,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -36,8 +39,24 @@ class DriveSearch(
     private val maxFiles: Int = 300_000,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : HostSearch {
-    private class Index(val files: List<IndexEntry>, val builtAt: Long, val complete: Boolean)
-    @Volatile private var index: Index? = null
+    private class Index(val files: List<IndexEntry>, val builtAt: Long, val complete: Boolean) {
+        /** Files in each folder, those in the folders inside it too. */
+        val perFolder: Map<String, Int> by lazy {
+            val counts = HashMap<String, Int>()
+            for (file in files) {
+                var end = file.path.lastIndexOf('/')
+                while (end > 0) { counts.merge(file.path.substring(0, end), 1, Int::plus); end = file.path.lastIndexOf('/', end - 1) }
+            }
+            counts
+        }
+    }
+    private val built = MutableStateFlow<Index?>(null)
+    private var index: Index? by built::value
+    /** Changes when the list was read again. */
+    val builtAt: Flow<Long> = built.map { it?.builtAt ?: 0L }
+
+    /** How many files are in [folder] and the folders inside it; null while that isn't known. */
+    fun filesIn(folder: String): Int? = index?.takeIf { it.complete }?.let { it.perFolder[folder.trim('/')] ?: 0 }
     private var build: Job? = null
 
     /** False when the drive holds more files than are kept, or part of it could not be read. */

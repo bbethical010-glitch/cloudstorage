@@ -22,7 +22,7 @@ class ForgetIncomplete(val problems: List<Throwable>) : IOException("Not everyth
 
 /**
  * Everything Enablit keeps on this computer, for the signed-in computer account only: accounts, settings, share links,
- * unfinished uploads and the node's key. Never the files on the owner's drive. Reading the key may put a question on
+ * unfinished uploads, notes about drives and the node's key. Never the files on the owner's drive. Reading the key may put a question on
  * the screen (macOS), so not from the window's own thread.
  */
 class ComputerData private constructor(
@@ -43,6 +43,10 @@ class ComputerData private constructor(
     val uploads: Path get() = work("uploads")
     /** Uploads on their way through the tunnel. */
     val cache: Path get() = work("cache")
+    /** The list of recent transfers. */
+    val transfers: Path get() = work("transfers")
+    /** What Enablit notes about each drive it had online: the Bin's index, unfinished files. */
+    val driveNotes: Path get() = work("drives")
     private fun work(name: String) = folder.resolve(name).also(PrivateFiles::folder)
 
     /**
@@ -65,7 +69,7 @@ class ComputerData private constructor(
         part { vault.delete() }
         part { accountsFile.clear(); NodeSecurity.resetLocalOwner(accountsFile) }
         part { PrivateFiles.removeLeftovers(folder) }
-        for (name in listOf("uploads", "cache")) part { deleteTree(folder.resolve(name)) }
+        for (name in listOf("uploads", "cache", "transfers", "drives")) part { deleteTree(folder.resolve(name)) }
         if (problems.isNotEmpty()) throw ForgetIncomplete(problems.distinctBy { it.message })
     }
 

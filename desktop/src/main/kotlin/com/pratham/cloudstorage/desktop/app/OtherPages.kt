@@ -1,0 +1,118 @@
+package com.pratham.cloudstorage.desktop.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.ProblemKind
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
+import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
+
+@Composable
+fun ActivityPage(view: View, acts: Acts) = PageBody {
+    val c = GraphiteTheme.colors
+    PageHead("Activity", "What’s moving now, and what happened since Enablit last started.")
+    if (view.notFinished.isNotEmpty()) Column {
+        PartHead("Needs a look")
+        Rows(view.notFinished.map { item -> { ListRow {
+            Tile(Lucide.TriangleAlert, c.tintRed); TwoLines("${item.name} didn’t finish", "Send it again from where you sent it. It carries on where it stopped.")
+            ReportLink(acts, AppProblem("A file didn't finish", "TRANSFER_NOT_FINISHED", screen = "activity")); IconBtn(Lucide.X, "Hide ${item.name}", { acts.forgetNotFinished(item.id) })
+        } } })
+    }
+    if (view.moving.isNotEmpty()) Column { PartHead("Moving now"); Rows(view.moving.map { item -> { MovingRow(item) { acts.ask(Ask.StopFile(item)) } } }) }
+    if (view.happened.isNotEmpty()) Column { PartHead("Earlier"); Rows(view.happened.map { { EventRow(it) } }) }
+    if (view.notFinished.isEmpty() && view.moving.isEmpty() && view.happened.isEmpty()) Nothing(Lucide.ArrowUpDown, "Nothing yet", "Files people add, download or delete show up here.")
+}
+
+private val CAN = listOf("Can look and download", "Can look, download and add files", "Can look, download, add, change and delete")
+
+@Composable
+fun SharingPage(view: View, acts: Acts) = PageBody {
+    val c = GraphiteTheme.colors; val shared = view.shared
+    PageHead("Sharing", "Who can open your drive, and what they can do.")
+    LinkCard(view, acts)
+    Column {
+        PartHead("People")
+        Rows(view.people.mapIndexed { n, person -> { ListRow(57.dp) {
+            Avatar(person.name, c.tint(n + 2)); TwoLines(person.name, if (person.you) "You" else CAN[person.right] + if (person.signedIn) "" else " · Hasn’t signed in yet")
+            if (!person.you) Btn("Change", { acts.ask(Ask.ChangePerson(person)) })
+        } } })
+        if (view.people.size == 1) Say("Invite someone and they get a name and password of their own.", 14.5f, Modifier.padding(top = 8.dp))
+    }
+    if (shared is Loaded.Failed) CouldNotShow("Your shared files didn’t come up", shared.problem, acts) { acts.go(Page.SHARING) }
+    val files = shared.orNull.orEmpty()
+    if (files.isNotEmpty()) Column {
+        PartHead("Files you shared with a link")
+        Rows(files.map { file -> { ListRow(57.dp) {
+            FileTile(file.path.substringAfterLast('/'), file.isFolder); TwoLines(file.path.trimEnd('/').substringAfterLast('/'), "Anyone with the link can open it · ${Words.until(file.expiresAt)}")
+            Btn("Stop", { acts.stopSharing(file) })
+        } } })
+    }
+}
+
+@Composable
+private fun Go(title: String, line: String?, icon: androidx.compose.ui.graphics.vector.ImageVector = Lucide.ChevronRight, min: Int = 72, onClick: () -> Unit) = ListRow(min.dp, onClick = onClick) { TwoLines(title, line); Ic(icon, 20.dp, quiet) }
+@Composable
+private fun Switch(title: String, line: String, on: Boolean, onChange: (Boolean) -> Unit) = Box(Modifier.semantics(mergeDescendants = true) { stateDescription = if (on) "On" else "Off" }) {
+    ListRow(72.dp, role = Role.Switch, onClick = { onChange(!on) }) { TwoLines(title, line); SwitchArt(on) }
+}
+@Composable
+private fun Group(title: String, modifier: Modifier, rows: List<@Composable () -> Unit>) = Column(modifier, Arrangement.spacedBy(8.dp)) { Head(title, 19f); Rows(rows) }
+@Composable
+private fun Pair(left: @Composable (Modifier) -> Unit, right: @Composable (Modifier) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { left(Modifier.weight(1f)); right(Modifier.weight(1f)) }
+
+private fun manual() = AppProblem("Reported by the owner", "MANUAL", ProblemKind.MANUAL)
+
+@Composable
+private fun KeepRunning(view: View, acts: Acts, modifier: Modifier) = Group("Keep it running", modifier, listOf(
+    { Switch("Start with my computer", "So your cloud is on by itself", view.atLogin, acts::setAtLogin) }, { Switch("Keep my computer awake", "Your drive is offline while it sleeps", view.stayAwake, acts::setStayAwake) }))
+@Composable
+private fun You(view: View, acts: Acts, modifier: Modifier) = Group("You", modifier, listOf(
+    { Go("Change my password", "Your other devices sign in again") { acts.ask(Ask.Password) } },
+    { Go("Light or dark", when (view.look) { ThemeMode.SYSTEM -> "Same as my computer"; ThemeMode.LIGHT -> "Always light"; ThemeMode.DARK -> "Always dark" }) { acts.ask(Ask.Look) } }))
+@Composable
+private fun Help(acts: Acts, modifier: Modifier) = Group("Help", modifier, listOf(
+    { Go("Report a problem", "Tell us what went wrong") { acts.problem(manual()) } }, { Go("Get help", "Questions and answers, in your browser") { acts.help() } }))
+@Composable
+private fun AdvancedRow(acts: Acts, min: Int = 63) = Go("Advanced", "New link, log, privacy, remove Enablit", min = min) { acts.ask(Ask.Advanced) }
+
+@Composable
+fun MorePage(view: View, acts: Acts) = PageBody {
+    PageHead("More", "Everything works without changing anything here.")
+    Pair({ KeepRunning(view, acts, it) }) { Group("Your drive", it, listOf(
+        { Go("Use another drive", "You choose which one is online") { acts.ask(Ask.AnotherDrive) } }, { Go("Bin", "Deleted files, kept for 30 days") { acts.go(Page.BIN) } })) }
+    Pair({ You(view, acts, it) }) { Help(acts, it) }
+    Pair({ Rows(listOf { Go("Show me around", "Play “Getting started” again", min = 63) { acts.showMissions() } }, it) }) { Rows(listOf { AdvancedRow(acts) }, it) }
+}
+
+/** Reached from the start screen, while the cloud is off. */
+@Composable
+fun RestSettings(view: View, acts: Acts) {
+    val c = GraphiteTheme.colors
+    Box(Modifier.fillMaxSize().background(c.bg), Alignment.TopCenter) { Box(Modifier.widthIn(max = 880.dp)) { PageBody {
+        PageHead("Settings", "Your cloud is off. Your files and people come back when you turn it on.", { acts.openSettings(false) })
+        val drive = mutableListOf<@Composable () -> Unit>()
+        if (view.drive.canRemove || !view.driveHere && !view.drive.folder) drive += {
+            if (view.driveHere) ListRow(72.dp, onClick = acts::removeDrive) { TwoLines("Safely remove", if (view.ejecting) "Just a moment…" else "So you can unplug ${view.drive.name}"); Ic(ComputerIcons.Eject, 20.dp) }
+            else ListRow(72.dp, fade = true) { TwoLines("Safely remove", "Your drive isn’t plugged in") }
+        }
+        drive += { Go("Use another drive", "You choose which one is online") { acts.ask(Ask.AnotherDrive) } }
+        Pair({ Group("Your drive", it, drive) }) { KeepRunning(view, acts, it) }
+        Pair({ You(view, acts, it) }) { Help(acts, it) }
+        Rows(listOf { AdvancedRow(acts) })
+    } } }
+}

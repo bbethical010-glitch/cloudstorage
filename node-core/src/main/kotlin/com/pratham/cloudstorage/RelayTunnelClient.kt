@@ -75,7 +75,9 @@ class RelayTunnelHost(
     val elapsedMs: () -> Long,
     /** Direct connections for one relay session, sending their signals through the relay; null when not offered. */
     val openPeers: (sendSignal: suspend (String) -> Unit) -> PeerSignaling?,
-    val onPing: (Long?) -> Unit = {}
+    val onPing: (Long?) -> Unit = {},
+    /** Where this device's own [nodeServer] listens. Requests carry sign-ins and files, so never a port that something else may hold. */
+    val localPort: Int = DEFAULT_PORT
 )
 
 class RelayTunnelClient(
@@ -199,7 +201,7 @@ class RelayTunnelClient(
                             delay(10_000)
                             if (!challengeReceived) DebugEventLogger.log("WEBSOCKET_WAITING_FOR_CHALLENGE elapsedMs=${host.elapsedMs() - socketOpenedAt} frames=$frameCount")
                         }
-                        val controlRequests = RelayControlRequests(this, localNodeClient) { response ->
+                        val controlRequests = RelayControlRequests(this, localNodeClient, port = host.localPort) { response ->
                             sendTextSafely(relayGson.toJson(response))
                         }
 
@@ -409,7 +411,7 @@ class RelayTunnelClient(
         val query = envelope.query.orEmpty()
         val method = envelope.method ?: HttpMethod.Post.value
         val headers = try {
-            LocalForwardingPolicy.url(targetPath, query)
+            LocalForwardingPolicy.url(targetPath, query, host.localPort)
             LocalForwardingPolicy.headers(envelope.headers.orEmpty())
         } catch (error: IllegalArgumentException) {
             val legacy = error.message == "UPLOAD_CONTRACT_V1_REQUIRED"
@@ -476,7 +478,8 @@ class RelayTunnelClient(
                         outgoing.send(binaryWrapper(packet))
                     }
                 }
-            }
+            },
+            port = host.localPort
         )
     }
 
@@ -510,7 +513,7 @@ class RelayTunnelClient(
     private suspend fun forwardStreamingToLocalNode(request: RelayEnvelope, credit: DownloadCredit?, onFrame: suspend (Frame) -> Unit) {
         val targetPath = request.path?.takeIf { it.isNotBlank() } ?: "/"
         try {
-            val targetUrl = LocalForwardingPolicy.url(targetPath, request.query.orEmpty())
+            val targetUrl = LocalForwardingPolicy.url(targetPath, request.query.orEmpty(), host.localPort)
             val requestId = try { UUID.fromString(request.requestId) } catch (e: Exception) { null }
             
             localNodeClient.prepareRequest(targetUrl) {
