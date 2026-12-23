@@ -307,7 +307,7 @@ class RelayTunnelClient(
                                                             break
                                                         }
                                                         try {
-                                                            DebugEventLogger.log("HEARTBEAT_SENT")
+                                                            DebugEventLogger.logRun("HEARTBEAT_SENT")
                                                             outgoing.send(Frame.Text("""{"type":"heartbeat"}"""))
                                                         } catch (_: Exception) {
                                                             break

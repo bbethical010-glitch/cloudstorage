@@ -10,6 +10,8 @@ internal class TestNativeDocuments : NativeDocuments {
     val rows = linkedMapOf("" to root)
     val writes = mutableListOf<String>()
     var afterQuery: (() -> Unit)? = null
+    /** The path of every folder read, in order. */
+    val listed = mutableListOf<String>()
     var queryFailure = false
     var deleteFailure: String? = null
     var adjustedName = false
@@ -21,6 +23,7 @@ internal class TestNativeDocuments : NativeDocuments {
     override fun children(directory: NativeDocument): List<NativeDocument> {
         if (queryFailure) throw IOException("Synthetic provider failure")
         val parent = path(directory)
+        listed += parent
         val result = rows.filter { (key, _) -> key.isNotEmpty() && key.substringBeforeLast('/', "") == parent }.values.toList()
         afterQuery?.invoke()
         return result
@@ -43,7 +46,9 @@ internal class TestNativeDocuments : NativeDocuments {
         rows.remove(path(document))
     }
     override fun readUri(document: NativeDocument) = "content://test/tree/root/document/${document.id}"
-    override fun reread(document: NativeDocument) = rows.values.singleOrNull { it.id == document.id } ?: throw IOException("Gone")
+    /** Runs before a question about one document. */
+    var onReread: (() -> Unit)? = null
+    override fun reread(document: NativeDocument) = onReread?.invoke().let { rows.values.singleOrNull { it.id == document.id } ?: throw IOException("Gone") }
 }
 
 class NativeFileRepositoryTest {
@@ -200,6 +205,7 @@ class NativeFileRepositoryTest {
             val repo = NativeFileRepository(provider) {}
             val entry = repo.list(root).entries.single()
             provider.afterQuery = { if (provider.writes.isNotEmpty()) throw SecurityException("Provider revoked permission after write") }
+            provider.onReread = provider.afterQuery
             val error = failure { if (rename) repo.rename(entry, "new") else repo.createFolder(root, "new") }
             assertTrue("Post-write readback failure must disclose possibly changed files", error is NativeFileProblem && error.message!!.contains("may have changed"))
             assertEquals(1, provider.writes.size)
@@ -228,5 +234,35 @@ class NativeFileRepositoryTest {
         val repository = NativeFileRepository(documents, moveToBin = { /* the provider ignores the move */ }) {}
         val error = failure { repository.delete(repository.list(root).entries) }
         assertEquals("Moving to the Bin stopped: 0 item(s) moved. Refresh the folder before trying again.", error.message)
+    }
+
+    /** A folder "big" of thousands holds the open folder: changing something in there must not read "big" again. */
+    @Test fun changesInAFolderNeverReadTheBigFolderAboveIt() {
+        val provider = TestNativeDocuments(); provider.add("big", true); repeat(3_000) { provider.add("big/photo$it.jpg") }
+        provider.add("big/trip", true); listOf("a", "b", "c").forEach { provider.add("big/trip/$it") }; provider.add("big/trip/album", true)
+        val trip = CanonicalStoragePath.parse("big/trip")
+        val repo = NativeFileRepository(provider, moveToBin = { path -> provider.rows.keys.removeAll { it == path.relative || it.startsWith(path.relative + "/") } }) {}
+        fun entry(name: String) = repo.list(trip).entries.single { it.document.name == name }
+        fun readings(block: () -> Unit): List<String> { provider.listed.clear(); block(); return provider.listed.toList() }
+
+        val a = entry("a")
+        assertEquals(listOf("big/trip"), readings { assertEquals("big/trip/z", repo.rename(a, "z").path.relative) })
+        val album = entry("album")
+        assertEquals("a folder is also looked through once for what must not change", listOf("big/trip", "big/trip/album"), readings { repo.rename(album, "old album") })
+        assertEquals(listOf("big/trip"), readings { assertEquals("new", repo.createFolder(trip, "new").document.name) })
+        val both = repo.list(trip).entries.filter { it.document.name in setOf("b", "c") }
+        assertEquals("once before and once after, for any number of items", listOf("big/trip", "big/trip"), readings { repo.delete(both) })
+        assertEquals(listOf("new", "old album", "z"), repo.list(trip).entries.map { it.document.name })
+    }
+
+    @Test fun aFolderReplacedByAnotherOfTheSameNameIsNotWrittenToByItsOldIdentity() {
+        val provider = TestNativeDocuments(); val old = provider.add("folder", true); provider.add("folder/file")
+        val repo = NativeFileRepository(provider) {}
+        val entry = repo.list(root.child("folder")).entries.single()
+        provider.rows["folder"] = old.copy(id = "replacement"); provider.rows["folder/file"] = entry.document.copy(id = "another file")
+        failure { repo.rename(entry, "new") }; failure { repo.delete(listOf(entry)) }
+        assertTrue(provider.writes.isEmpty())
+        repo.createFolder(root.child("folder"), "made")
+        assertTrue("made in the folder that is there now", provider.rows.containsKey("folder/made"))
     }
 }

@@ -369,7 +369,7 @@ fun MainAppContainerV2(
 
         // Over setup too, which can also have something to say.
         com.pratham.cloudstorage.ui_v2.components.NoticesV2(
-            files = filesState.notice, transfers = transferSnapshot, onOpenTransfers = { viewing = null; viewingPath = null; currentTab = AppTabV2.Transfers },
+            files = filesState.notice, doing = filesState.doing, transfers = transferSnapshot, onOpenTransfers = { viewing = null; viewingPath = null; currentTab = AppTabV2.Transfers },
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 72.dp)
         )
 

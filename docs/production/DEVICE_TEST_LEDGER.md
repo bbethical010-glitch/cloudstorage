@@ -1516,3 +1516,39 @@ Needs the live backend with migration `0008`, an installed build and, for half o
 - Block the computer, and undo it. Send a note, and take it away.
 - "What Enablit shares": delete, and the row is gone; share again, and it is back.
 - A phone with the released app still checks in after the migration and the new API.
+
+### 2026-12-24 (01:05-01:55) — vivo I2221, USB: problem reports, the Files tab and viewer, deleting the phone's record, console, sign-in limit
+
+- **Setup:** `main` at `518c66c8`. The live backend does not have the report route yet (404), so a temporary build talked to the real control API run on the Mac (`wrangler dev`, migrations
+  0001-0008) over `adb reverse`. The build differed in three things only: the backend's address, a Files tab that can open nothing but the test folder, and a crash on command. Not committed.
+  Afterwards the unchanged APK `9078515c…` was put on the phone (hash checked).
+- **PASS, problem reports:** sent and found in the database by reference: a folder that can't be opened, a damaged photo and a damaged PDF in the viewer, a missing drive (simulated), a rename onto
+  a taken name, one written by hand, a failed record deletion, a crash. About 2 s each; app, phone, screen and platform right.
+  - Service unreachable: "saved"; two waiting reports went out by themselves with the cloud off and the app's process gone, 79 s after the service was back at the latest.
+  - Crash: asked at the next start, once; the code names the function that threw; the exception's message (a made-up file name) is not in it.
+  - Searched all reports for the owner's sign-in name, password, session token, phone code, folder and file names, `content://`: none.
+- **PASS, app:** viewer with sound, wide and upright photo, video (plays), PDF, text; next and previous; small pictures in the list; path, four sort orders, filters, tiles and list, place kept after the viewer,
+  scroll handle, "open in another app", "Folder created", delete to the Bin. The privacy, terms and help pages open.
+- **PASS, "Delete this phone's record":** gone from the database, still gone after a restart, back after "Turn check-ins on". The phone checks in with migration 0008 and the new API (local, not live).
+- **PASS, console** (over the cable, signed in by session token): drag across files, Shift, photo, video and PDF pictures, 30 MB upload and a move with their messages, 130 files in name order over two pages (turn 0.1 s),
+  Back, phone width (a 390 px window on the Mac). **Live relay:** 30 MB up in 99 s, down in 25 s, same bytes; the first request took 67 s on a Wi-Fi that is known to lose connections.
+- **PASS, sign-in limit:** ten wrong tries answered 401, the eleventh 429; the right sign-in is refused straight after and works a minute later.
+- **DEFECT 1: changes in the Files tab are slow in a big drive, and a second one is lost.** Renaming a folder one level below a folder of 3 303 items took 8.6 s with nothing on screen. A delete confirmed during
+  that time was dropped without a word (two of two tries). Cause, from the code: `NativeFileRepository.rename` walks down from the top folder four times, reading all its items each time; `NativeFilesController.action`
+  returns silently while `working`, and no screen shows `working`.
+- **DEFECT 2: heartbeats fill the log that goes with a report.** `RelayTunnelClient` logs `HEARTBEAT_SENT` every 5 s and the log keeps 200 lines: 126 of 177 lines in one report. After about 17 quiet minutes
+  nothing else is left, so a later report shows little of what led to the problem.
+- **Both FIXED the same day and re-checked on the I2221** (02:15-02:30).
+  - Files: a change asks about the open folder directly and reads it once (deleting: once before, once after), never the folders above it. A change asked for while another runs waits its turn, also one on the
+    item being renamed; a folder tapped meanwhile opens afterwards. "Renaming…", "Moving to the Bin…" or "Making the folder…" shows after 0.3 s, and an earlier error stays readable next to it. A change that cannot
+    start says so, with the report link. Deleting was already quick inside the Bin code (`SafChildren` asks for one name).
+  - Log: heartbeats in a row are one line, with how many, until when and the longest wait between two.
+  - Evidence: unit tests 814 (app 554, node-core 39, relay 105, desktop 116), none failed, one desktop test skipped; 75 screen tests; `:app:lintDebug`. A 3 000-item folder above the open one is never read
+    (`changesInAFolderNeverReadTheBigFolderAboveIt`).
+  - PASS on the phone, one level below the same 3 303 items: a rename (twice) and a delete show their result about 0.5 s after the tap (a rename took 8.6 s). With a rename held for 8 s by a temporary build,
+    "Renaming…" shows; deleting another folder, and the very folder being renamed, both happened afterwards (it is in the Bin under its new name). The web side may show the old names for up to 8 s (`FolderListingCache`).
+  - PASS, log, with the final APK `4277b1f0…` (hash checked): 51 heartbeats on one line, longest wait 5.07 s, 45 lines in all after 5 minutes with the cloud on.
+  - PASS: a check-in with the live service, no error. Test folder and its Bin items erased, main count 3 303, signed out, cloud on.
+- **Cleanup:** test folder and its Bin items erased, main count 3 303 before and after, test sessions signed out, no report waiting, the phone-model setting and tile view as before, ports closed, local database deleted.
+- **DEFERRED_TESTS:** the same reports against the live backend and on the dashboard; real flight mode; TalkBack; errors on People, Sharing, Activity and in setup; turning the phone with a file open; a real USB or SD drive
+  (pull it out with a folder open); phone alerts; Google Play updates; several downloads at once on weak mobile data.

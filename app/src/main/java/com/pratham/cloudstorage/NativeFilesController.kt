@@ -18,6 +18,8 @@ data class NativeFilesState(
     val folder: NativeFolder? = null,
     val loading: Boolean = false,
     val working: Boolean = false,
+    /** What is being done while [working], for a message on screen. */
+    val doing: String? = null,
     val selected: Set<String> = emptySet(),
     val error: String? = null,
     val errorKind: NativeFilesErrorKind? = null,
@@ -85,14 +87,18 @@ class NativeFilesController(
         quietJob?.cancel()
         currentRepository = null
         visited.clear()
+        waiting.clear()
+        wanted = null
+        running = null
         val message = if (wasWorking)
             "Storage or owner changed. A provider operation already sent may have taken effect in the previous folder." else null
         _state.value = NativeFilesState(message = message, notice = message?.let { FilesNotice(++notices, false, "Check the previous folder", it, "FILES_ROOT_CHANGED") })
         refresh()
     }
 
+    /** While a change runs, the folder opens after it. */
     fun refresh(path: CanonicalStoragePath = state.value.path) {
-        if (state.value.working) return
+        if (state.value.working) { wanted = path; return }
         val request = ++revision
         loadJob?.cancel()
         quietJob?.cancel()
@@ -214,20 +220,20 @@ class NativeFilesController(
     }
 
     fun navigate(entry: NativeFileEntry) {
-        if (!state.value.working && entry.document.directory && entry in state.value.folder?.entries.orEmpty()) refresh(entry.path)
+        if (entry.document.directory && entry in state.value.folder?.entries.orEmpty()) refresh(entry.path)
     }
     fun up() {
         if (state.value.selected.isNotEmpty()) clearSelection()
         else if (state.value.path.segments.isNotEmpty()) refresh(CanonicalStoragePath.parse(state.value.path.segments.dropLast(1).joinToString("/")))
     }
     fun select(entry: NativeFileEntry) {
-        if (state.value.working || entry !in state.value.folder?.entries.orEmpty()) return
+        if (entry !in state.value.folder?.entries.orEmpty()) return
         val selected = state.value.selected
         _state.value = if (entry.path.relative in selected) state.value.copy(selected = selected - entry.path.relative)
         else if (selected.size < NativeFileRepository.MAX_SELECTION) state.value.copy(selected = selected + entry.path.relative)
         else state.value.copy(error = "Select at most 100 items at a time.")
     }
-    fun clearSelection() { if (!state.value.working) _state.value = state.value.copy(selected = emptySet()) }
+    fun clearSelection() { _state.value = state.value.copy(selected = emptySet()) }
     fun reportFailure(message: String) {
         _state.value = state.value.copy(error = message, errorKind = NativeFilesErrorKind.OPERATION_FAILED)
     }
@@ -237,28 +243,81 @@ class NativeFilesController(
         _state.value = state.value.copy(notice = FilesNotice(++notices, done, title, detail, code))
     }
 
-    /** [gone] leaves the list as soon as the action worked; the folder is then read again behind the list. */
-    private fun action(code: String, success: String, detail: String, failed: String, gone: Set<String> = emptySet(), operation: (NativeFileRepository) -> Unit) {
-        val repo = currentRepository ?: return
-        if (state.value.loading || state.value.working) return
+    /**
+     * One change to the drive. [doing] shows while it runs. [about] leaves the list as soon as it worked, and what
+     * [operation] gives back takes its place; the folder is then read again behind the list.
+     */
+    private data class Change(val code: String, val doing: String, val success: String, val detail: String, val failed: String, val about: List<NativeFileEntry>,
+                              val operation: (NativeFileRepository, List<NativeFileEntry>) -> NativeFileEntry?) {
+        val gone get() = about.mapTo(HashSet()) { it.path.relative }
+        /** The same change, now that [old] became [new]: someone may delete an item while it is still being renamed. */
+        fun following(old: NativeFileEntry, new: NativeFileEntry) = copy(about = about.map { if (it.path == old.path) new else it })
+    }
+
+    /** Changes asked for while another one runs. Each was confirmed by the person, so they run one after the other and none is dropped. */
+    private val waiting = ArrayDeque<Change>()
+    /** The folder asked for while a change runs. It opens once all changes are done. */
+    private var wanted: CanonicalStoragePath? = null
+    private var running: Change? = null
+
+    private fun action(change: Change) {
+        if (state.value.working) { waiting.addLast(change); return }
+        val repo = currentRepository
+        if (repo == null || state.value.loading) { notReady(change.code, change.failed); return }
+        run(change, repo)
+    }
+
+    /** Whatever was asked for did not happen, and the person hears it. */
+    private fun notReady(code: String, failed: String) {
+        DebugEventLogger.log("FILES_$code NOT_READY")
+        val gone = state.value.folder != null && !state.value.loading && currentRepository != null
+        tell(false, failed, if (gone) "It isn't in this folder any more." else "Your folder was still being read. Try again in a moment.", "FILES_$code NOT_READY")
+    }
+
+    /** True for an item already on its way to the Bin: asking again for it changes nothing. */
+    private fun leaving(entry: NativeFileEntry) = (waiting + listOfNotNull(running)).any { it.doing == DELETING && entry.path.relative in it.gone }
+
+    /** Where [path] is after [change], or null when it went to the Bin. */
+    private fun after(change: Change, added: NativeFileEntry?, path: CanonicalStoragePath?): CanonicalStoragePath? {
+        val old = change.gone.map(CanonicalStoragePath::parse).firstOrNull { path != null && path.isWithin(it) } ?: return path
+        return added?.let { CanonicalStoragePath.parse((it.path.segments + path!!.segments.drop(old.segments.size)).joinToString("/")) }
+    }
+
+    private fun run(change: Change, repo: NativeFileRepository) {
         val request = revision
-        _state.value = state.value.copy(working = true, error = null, message = null)
+        running = change
+        // What is being read now is from before this change, and would bring back what it takes away.
+        quietJob?.cancel()
+        quietJob = null
+        _state.value = state.value.copy(working = true, doing = change.doing, error = null, message = null)
         scope.launch {
-            var problem: Failure? = Failure("Operation interrupted. Refresh the original folder before retrying.", NativeFilesErrorKind.OPERATION_FAILED, "FILES_$code INTERRUPTED")
-            try { withContext(io) { operation(repo) }; problem = null }
+            var problem: Failure? = Failure("Operation interrupted. Refresh the original folder before retrying.", NativeFilesErrorKind.OPERATION_FAILED, "FILES_${change.code} INTERRUPTED")
+            var added: NativeFileEntry? = null
+            try { added = withContext(io) { change.operation(repo, change.about) }; problem = null }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) { problem = error(code, failure) }
+            catch (failure: Exception) { problem = error(change.code, failure) }
             finally {
                 if (request == revision) {
                     val now = state.value
+                    running = null
+                    if (problem == null) {
+                        wanted = after(change, added, wanted)
+                        val new = added; val old = change.about.singleOrNull()
+                        if (new != null && old != null) waiting.replaceAll { it.following(old, new) }
+                    }
+                    val folder = if (problem == null) now.folder?.changed(change.gone, added)?.also(::remember) else now.folder
                     _state.value = now.copy(
-                        working = false, message = problem?.message ?: success, selected = emptySet(),
-                        folder = if (problem == null && gone.isNotEmpty()) now.folder?.let { folder ->
-                            folder.copy(entries = folder.entries.filterNot { it.path.relative in gone })
-                        } else now.folder,
-                        notice = if (problem == null) FilesNotice(++notices, true, success, detail) else FilesNotice(++notices, false, failed, problem.message, problem.code)
+                        working = false, doing = null, message = problem?.message ?: change.success, selected = now.selected - change.gone, folder = folder,
+                        notice = if (problem == null) FilesNotice(++notices, true, change.success, change.detail)
+                            else FilesNotice(++notices, false, change.failed, problem.message, problem.code)
                     )
-                    refreshQuietly()
+                    val next = waiting.removeFirstOrNull()
+                    val path = wanted
+                    when {
+                        next != null -> run(next, currentRepository ?: repo)
+                        path != null && path != now.path -> { wanted = null; refresh(path) }
+                        else -> { wanted = null; refreshQuietly() }
+                    }
                 }
             }
         }
@@ -267,28 +326,30 @@ class NativeFilesController(
     fun create(name: String) {
         val path = state.value.path
         if (VaultPathPolicy.isInVault(path)) { reportFailure(VaultPathPolicy.NATIVE_WRITE_MESSAGE); return }
-        action("CREATE", "Folder created", "“$name”", "Couldn't create the folder") { it.createFolder(path, name) }
+        action(Change("CREATE", "Making the folder…", "Folder created", "“$name”", "Couldn't create the folder", emptyList()) { repo, _ -> repo.createFolder(path, name) })
     }
     fun rename(entry: NativeFileEntry, name: String) {
         if (VaultPathPolicy.isInVault(entry.path)) { reportFailure(VaultPathPolicy.NATIVE_WRITE_MESSAGE); return }
-        if (entry in state.value.folder?.entries.orEmpty()) action("RENAME", "Renamed", "“${entry.document.name}” is now “$name”.", "Couldn't rename it") { it.rename(entry, name) }
+        if (entry !in state.value.folder?.entries.orEmpty()) { notReady("RENAME", RENAME_FAILED); return }
+        action(Change("RENAME", "Renaming…", "Renamed", "“${entry.document.name}” is now “$name”.", RENAME_FAILED, listOf(entry)) { repo, about -> repo.rename(about.single(), name) })
     }
     fun rename(document: NativeDocument, name: String) {
-        val entry = state.value.folder?.entries.orEmpty().firstOrNull { it.document.id == document.id } ?: return
-        rename(entry, name)
+        val entry = state.value.folder?.entries.orEmpty().firstOrNull { it.document.id == document.id }
+        if (entry == null) notReady("RENAME", RENAME_FAILED) else rename(entry, name)
     }
     fun delete(document: NativeDocument) {
-        val entry = state.value.folder?.entries.orEmpty().firstOrNull { it.document.id == document.id } ?: return
-        action("DELETE", "Moved to the Bin", "“${entry.document.name}”, kept there for 30 days.", "Couldn't delete it", setOf(entry.path.relative)) { it.delete(listOf(entry)) }
+        val entry = state.value.folder?.entries.orEmpty().firstOrNull { it.document.id == document.id } ?: run { notReady("DELETE", "Couldn't delete it"); return }
+        if (leaving(entry)) return
+        action(Change("DELETE", DELETING, "Moved to the Bin", "“${entry.document.name}”, kept there for 30 days.", "Couldn't delete it", listOf(entry)) { repo, about -> repo.delete(about); null })
     }
     fun deleteSelected() {
-        val entries = state.value.folder?.entries.orEmpty().filter { it.path.relative in state.value.selected }
-        if (entries.isNotEmpty()) action("DELETE", "Moved to the Bin", "${entries.size} items, kept there for 30 days.", "Couldn't delete them all", entries.mapTo(HashSet()) { it.path.relative }) { it.delete(entries) }
+        val entries = state.value.folder?.entries.orEmpty().filter { it.path.relative in state.value.selected && !leaving(it) }
+        if (entries.isNotEmpty()) action(Change("DELETE", DELETING, "Moved to the Bin", "${entries.size} items, kept there for 30 days.", "Couldn't delete them all", entries) { repo, about -> repo.delete(about); null })
     }
     fun open(entry: NativeFileEntry, launch: (String, String) -> Unit) {
         if (VaultPathPolicy.isEncryptedItem(entry.path, entry.document.name)) { reportFailure(VaultPathPolicy.NATIVE_OPEN_MESSAGE); return }
         val repo = currentRepository ?: return
-        if (state.value.working || state.value.loading || entry !in state.value.folder?.entries.orEmpty()) return
+        if (state.value.loading || entry !in state.value.folder?.entries.orEmpty()) return
         val request = revision
         scope.launch {
             try {
@@ -299,5 +360,9 @@ class NativeFilesController(
         }
     }
 
-    private companion object { const val MAX_REMEMBERED = 15_000 }
+    private companion object {
+        const val MAX_REMEMBERED = 15_000
+        const val RENAME_FAILED = "Couldn't rename it"
+        const val DELETING = "Moving to the Bin…"
+    }
 }

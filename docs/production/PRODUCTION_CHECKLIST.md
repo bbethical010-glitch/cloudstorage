@@ -55,6 +55,8 @@ Also: one test failed now and then on GitHub's slower machines (`RelayControlReq
 
 ## DEFERRED_TESTS (needs a phone, and the backend released first)
 
+2026-12-24, vivo I2221: deleting the record (against the API run on a Mac), the three links and the sign-in limit passed. Alerts and the live backend are still to do.
+
 - More → Privacy: delete the record, see it gone on the dashboard, stay gone after restarting the cloud, turn check-ins on again. The three links open.
 - Alerts: choose the phone, get one when the relay is down and one when it is back.
 - Uploads through the live relay after it is deployed; a wrong password 11 times in a minute is refused, and the right one works a minute later.

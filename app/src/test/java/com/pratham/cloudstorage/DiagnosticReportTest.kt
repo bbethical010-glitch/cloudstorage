@@ -64,6 +64,24 @@ class DiagnosticReportTest {
         assertTrue(buffer.events.value.isEmpty())
     }
 
+    @Test fun `heartbeats for a whole night leave the rest of the log in place`() {
+        var now = Instant.EPOCH
+        val buffer = DiagnosticLogBuffer(clock = { now })
+        repeat(20) { buffer.append("event=$it") }
+        repeat(6_000) { now = now.plusSeconds(if (it == 3_000) 65 else 5); buffer.appendRun("HEARTBEAT_SENT") }
+        val quiet = buffer.events.value
+        assertEquals(21, quiet.size)
+        assertTrue(quiet.first().contains("event=0"))
+        assertTrue(quiet.last(), quiet.last().contains("#21 HEARTBEAT_SENT times=6000 until=1970-01-01T08:21:00Z longestGapMs=65000"))
+        buffer.append("TUNNEL_CLOSED")
+        buffer.appendRun("HEARTBEAT_SENT"); buffer.appendRun("OTHER_BEAT")
+        assertEquals(listOf("TUNNEL_CLOSED", "HEARTBEAT_SENT", "OTHER_BEAT"), buffer.events.value.takeLast(3).map { it.substringAfterLast(' ') })
+        buffer.clear()
+        buffer.appendRun("OTHER_BEAT")
+        assertEquals("a cleared log starts a new line", 1, buffer.events.value.size)
+        assertFalse(buffer.events.value.single().contains("times="))
+    }
+
     @Test fun `concurrent writers retain distinct events and immutable export snapshot`() {
         val buffer = DiagnosticLogBuffer(maxEvents = 500)
         val pool = Executors.newFixedThreadPool(4)

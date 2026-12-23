@@ -135,6 +135,22 @@ class ProblemReportShots(private val mode: ThemeMode) {
         assertEquals("FILES_DELETE PROVIDER_UNAVAILABLE", (ProblemReporter.stage.value as ProblemReporter.Stage.Writing).problem.code)
     }
 
+    @Test fun aChangeUnderWayKeepsAnEarlierErrorInView() {
+        val notice = androidx.compose.runtime.mutableStateOf<FilesNotice?>(null)
+        val doing = androidx.compose.runtime.mutableStateOf<String?>(null)
+        show { NoticesV2(notice.value, TransferSnapshot(), {}, doing = doing.value) }
+        compose.waitForIdle()
+        notice.value = FilesNotice(1, false, "Couldn't rename it", "A file or folder with that name already exists.", "FILES_RENAME OPERATION_FAILED")
+        doing.value = "Moving to the Bin…"
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Moving to the Bin…")).fetchSemanticsNodes().isNotEmpty() }
+        picture("doing")
+        notice.value = FilesNotice(2, true, "Moved to the Bin", "“notes.txt”, kept there for 30 days.")
+        doing.value = null
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Moved to the Bin")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Couldn't rename it").assertExists()
+        compose.onNodeWithText(REPORT_LABEL).assertExists()
+    }
+
     @Test fun activity() {
         show {
             TransfersScreenV2(TransferSnapshot(listOf(

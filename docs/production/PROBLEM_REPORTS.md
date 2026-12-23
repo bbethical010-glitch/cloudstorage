@@ -51,15 +51,18 @@ privacy page and Google Play's Data safety form have to say that people can send
 
 ## Limits
 
+- What happens every few seconds goes through `DebugEventLogger.logRun`, which keeps repeats in a row on one line. With `log`, the 5-second heartbeat filled the 200 lines in about 17 minutes (found on 2026-12-24).
 - An app that closes before it can start its screen can't ask. Google Play's own crash list (Android vitals) covers that once the app is on Play.
 - Crashes in native code and "app isn't responding" leave no record here.
 - The web console has no such link yet; its errors still say to copy the details.
 
-## DEFERRED_TESTS (needs a phone, and the backend released)
+## DEFERRED_TESTS
 
-- Report an error from Files, Sharing, Activity, People, setup and the file viewer; find each on the dashboard by its reference.
-- In flight mode: "saved", then sent by itself after reconnecting, also with the app closed.
-- A crash (test build): the question at the next start, once; the report names the place in the code.
+Passed on the vivo I2221 on 2026-12-24 against the real API run on a Mac (details in [DEVICE_TEST_LEDGER.md](DEVICE_TEST_LEDGER.md)): Files, viewer, missing drive, rename, by hand, service unreachable with the app
+closed, crash. Still to do:
+
+- The same against the live backend, each found on the dashboard by its reference.
+- Errors on Sharing, Activity, People and in setup. Real flight mode.
 - Pull a USB drive out while a folder is open, and report it: the log says what the drive answered.
 - With TalkBack: the sheet, the tick box and the result are read out.
 
