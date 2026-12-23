@@ -5,8 +5,8 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 ## Resume pointer
 
 - **2026-12-24 — Desktop DT6: installers, downloads and new versions, branch `feature/desktop-dt6` (owner request).** The only active desktop step. How it works, release order, limits: [DT6 notes](DESKTOP_DT6_DOWNLOADS.md).
-  - **Now:** `:desktop:release` makes the installer with its checksum; a download service for R2 and a script that uploads and checks; the app says when there is a newer version, and asks for it below a minimum while the cloud stays on; About with the licences. The website's part is on `feature/website-download`. Not pushed, nothing deployed.
-  - **Next:** the owner's go-ahead for a pull request; then the release order in the notes, each step with approval. **Open in the acceptance:** a tester with a public download, and Windows (needs GitHub's jobs).
+  - **Now:** `:desktop:release` makes the installer with its checksum; a download service for R2 and a script that uploads and checks; the app says when there is a newer version, and asks for it below a minimum while the cloud stays on; About with the licences. The website's part is on the local branch `feature/website-download`, not pushed. Nothing is deployed.
+  - **Next:** merge the pull request; then the release order in the notes, each step with approval. **Open in the acceptance:** a tester with a public download, and Windows (needs GitHub's jobs).
   - **Fixed on the way:** signing in could hang on a freshly installed computer app, because the node and the relay asked for the name of the caller's address.
   - **Evidence:** on the final code: 119 desktop JVM tests on a Mac (one more runs on Windows only), 544 app, 40 node-core, 105 relay and 135 backend tests; relay-auth 402/402; `check:gradle` (release APK and bundle, both lints), `check:artifacts`, `tokens:check`,
     the dashboard review, `check_secrets.py`; the website's build with its own check. The packaged app was tried on a Mac in practice mode, from 1.0.0 to 1.0.1, and the download through the real page in Chrome, all against services on the same computer.
