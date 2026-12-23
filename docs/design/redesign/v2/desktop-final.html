@@ -133,6 +133,8 @@ button.hero{cursor:pointer}button.hero:active{transform:translate(4px,4px);box-s
 .seg3 .full::after{transform:none}.seg3 .run::after{animation:run 1s ease-out forwards}@keyframes run{to{transform:scaleX(.85)}}
 .led.blink{animation:led .8s ease-in-out infinite alternate}@keyframes led{to{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.stage{transition:none}.seg3 .run::after{animation:none;transform:scaleX(.85)}.led.blink{animation:none}}
+.stage .cog{position:absolute;top:16px;right:20px;z-index:2;font-size:15px}
+.alone .main{max-width:880px;margin:0 auto}
 .arr .lk{opacity:.55;transform:translateY(8px) scale(.98)}.arr .low,.arr .dock{opacity:0}
 </style>
 </head>
@@ -218,6 +220,7 @@ const steps4=done=>{const m=[['Turn on your cloud'],['Open it on your phone or l
 ic.power='<path d="M12 3v9M6.3 7.5a8 8 0 1 0 11.4 0"/>';
 const ground=(plug,led)=>`<svg class="ground" viewBox="0 0 1080 130" aria-hidden="true"><rect x="-4" y="88" width="1090" height="60" fill="var(--surface)" stroke="var(--outline)" stroke-width="2"/><path d="M0 74H${plug?442:322}" stroke="var(--outline)" stroke-width="6" fill="none"/><rect x="${plug?438:318}" y="61" width="26" height="26" rx="4" fill="var(--secondary)" stroke="var(--outline)" stroke-width="2.5"/>${plug?`<rect x="464" y="30" width="152" height="57" rx="9" fill="var(--surface-raised)" stroke="var(--outline)" stroke-width="2.5"/><path d="M480 46h54" stroke="var(--outline)" stroke-width="2.5" stroke-linecap="round" opacity=".5"/><circle class="led ${led==='secondary'?'blink':''}" cx="596" cy="70" r="6" fill="var(--${led})" stroke="var(--outline)" stroke-width="2"/>`:`<rect x="464" y="30" width="152" height="57" rx="9" fill="none" stroke="var(--outline)" stroke-width="2.5" stroke-dasharray="7 7" opacity=".6"/>`}</svg>`;
 const stage=(tone,el,h,p,act='',plug=1,led='surface-3',tap='')=>`<div class="body stage ${tone}"><div class="mid">${tap?`<button class="wxb" data-go="${tap}" aria-label="Turn on your cloud">${wx(el)}</button>`:wx(el)}<div class="txt" aria-live="polite"><h2>${h}</h2><p class="s">${p}</p>${act}</div></div>${ground(plug,led)}</div>`;
+const off=(...a)=>stage(...a).replace(/<\/div>$/,btn('Settings','offset','t cog')+'</div>');
 const startb=(t='Turn on my cloud')=>`<button class="b p start" data-go="waking">${I(ic.power,22)}${t}</button>`;
 const WAKE=['Opening your drive','Connecting to the internet','Getting your link'];
 const waking=n=>stage('dawn','starting','Waking up…',WAKE[n],`<div class="seg3" role="img" aria-label="Step ${n+1} of 3">${WAKE.map((_,i)=>`<i class="${i<n?'full':i===n?'run':''}"></i>`).join('')}</div>`,1,'secondary');
@@ -255,6 +258,12 @@ const more=app(side('more'),head('More','Everything works without changing anyth
  group('You',set('Change my password','Your other devices sign in again','password')+set('Light or dark','Same as my computer','look'))}${
  group('Help',set('Report a problem','Tell us what went wrong','report')+set('Get help','Questions and answers, in your browser','','<span class="go2">›</span>','Opens the help page in your browser'))}</div>
  <div class="two"><div class="rows">${set('Show me around','Play “Getting started” again','first')}</div><div class="rows">${set('Advanced','New link, technical log, privacy, remove Enablit','extra')}</div></div>`);
+const settings=gone=>`<div class="body alone"><div class="main">${head('Settings','Your cloud is off. Your files and people come back when you turn it on.','','home')}<div class="two six" style="gap:18px">${
+ group('Your drive',(gone?`<div style="opacity:.6"><span class="sp"><b>Safely remove</b><br><span class="s x">Your drive isn’t plugged in</span></span></div>`:set('Safely remove','So you can unplug Samsung T7','offremoved',I(ic.eject,20)))+set('Use another drive','You choose which one is online','another'))}${
+ group('Keep it running',swi('Start with my computer','So your cloud is on by itself')+swi('Keep my computer awake','Your drive is offline while it sleeps'))}${
+ group('You',set('Change my password','Your other devices sign in again','password')+set('Light or dark','Same as my computer','look'))}${
+ group('Help',set('Report a problem','Tell us what went wrong','report')+set('Get help','Questions and answers, in your browser','','<span class="go2">›</span>','Opens the help page in your browser'))}</div>
+ <div class="rows">${set('Advanced','New link, technical log, privacy, remove Enablit','extra')}</div></div></div>`;
 const BIN=[['doc','t-b','Old notes.txt','From Work · 30 days left'],['pic','t-g','Blurry.jpg','From Photos · 29 days left'],['folder','','Drafts','From School · 24 days left'],['film','t-v','Test clip.mov','From Movies · 21 days left'],['pic','t-g','Screenshot 12.png','From Photos · 16 days left'],['doc','t-b','Shopping list.txt','From Recipes · 9 days left'],['folder','','Old backup','From Backups · 3 days left']];
 const binp=app(side('files'),head('Bin','Deleted files wait here for 30 days, then they’re gone for good.',btn('Empty the Bin','empty'),'files')+`<div class="rows">${BIN.map(([i,c,t,s])=>row(tile(i,c),t,s,btn('Put back','','','Put back where it was'))).join('')}</div>`);
 
@@ -276,12 +285,15 @@ const W={
  home:['Home',()=>online],
  quiet:['Home when nothing happened yet',()=>home(sun,{},drive(),link(),quiet)],
  moving:['Home while files are moving',()=>home(sun.replace(wx('on'),wx('busy')).replace('Open your drive on any phone or computer.','2 files are on their way.'),{el:'busy'},drive(),link(),low('',1))],
- off:['Start: your cloud is resting',()=>stage('night','off','Your cloud is resting','Turn it on to open Samsung T7 from anywhere.',startb(),1,'surface-3','waking')],
+ off:['Start: your cloud is resting',()=>off('night','off','Your cloud is resting','Turn it on to open Samsung T7 from anywhere.',startb(),1,'surface-3','waking')],
  offmoving:['Turning it off while a file is moving',()=>dlg('A file is still moving','If you turn your cloud off now, Holiday film.mp4 stops at 64%.','',btn('Turn off anyway','off')+btn('Keep going','moving','p'),W.moving[1]())],
- offgone:['Start: the drive isn’t there',()=>stage('night','off','Your drive isn’t plugged in','Plug in Samsung T7 to turn on your cloud.',two2(btn('Use another drive','another'),report),0)],
- offnonet:['Start: no internet',()=>stage('fog','offline','Waiting for internet','Your cloud turns on by itself when your internet is back.',two2(btn('Stop waiting','off'),report))],
- startfail:['Start: it didn’t work',()=>stage('storm','needs','That didn’t work','Your cloud couldn’t turn on. Your files are fine.',two2(btn('Try again','waking','p big'),report))],
- startdenied:['Start: no permission',()=>stage('storm','needs','Needs your help','Your Mac isn’t letting Enablit use the drive. Allow “Removable Volumes”.',two2(btn('Open settings','waking','p big'),report))],
+ offgone:['Start: the drive isn’t there',()=>off('night','off','Your drive isn’t plugged in','Plug in Samsung T7 to turn on your cloud.',two2(btn('Use another drive','another'),report),0)],
+ offremoved:['Start: safely removed',()=>off('night','off','You can unplug it now','Plug it in again to turn on your cloud.',two2(btn('Use another drive','another'),''),0)],
+ offset:['Start: Settings',()=>settings(0)],
+ offsetgone:['Start: Settings, drive not plugged in',()=>settings(1)],
+ offnonet:['Start: no internet',()=>off('fog','offline','Waiting for internet','Your cloud turns on by itself when your internet is back.',two2(btn('Stop waiting','off'),report))],
+ startfail:['Start: it didn’t work',()=>off('storm','needs','That didn’t work','Your cloud couldn’t turn on. Your files are fine.',two2(btn('Try again','waking','p big'),report))],
+ startdenied:['Start: no permission',()=>off('storm','needs','Needs your help','Your Mac isn’t letting Enablit use the drive. Allow “Removable Volumes”.',two2(btn('Open settings','waking','p big'),report))],
  code:['Show code',()=>dlg('Open it on your phone','Point your phone’s camera at the code, tap the link and sign in as maya.',`<div style="display:grid;place-items:center">${qr(220)}</div>`,copy('')+btn('Done','home','p'))],
  firstcode:['Getting started: open it',()=>dlg('This is your link','Open it on your laptop, or point your phone’s camera at the code. We’ll wait right here.',`<div style="display:grid;place-items:center">${qr(200)}</div>`,copy('')+btn('Done','joined','p'),W.first[1]())],
  addhelp:['Getting started: send yourself a file',()=>dlg('Send yourself a file','Open your link on your phone or laptop and add any file. It lands here, on your drive.','',copy('')+btn('Got it','first','p'),W.first[1]())],
@@ -307,7 +319,7 @@ const W={
  nonet:['No internet',()=>home(trouble('offline','calm','Waiting for internet','Your cloud comes back when your internet does. Your files still open on this computer.',report),{txt:'No internet',dot:'bad',el:'offline'},drive(),link('Works once you’re back online'))],
  denied:['No permission',()=>home(trouble('needs','bad','Needs your help','Your Mac isn’t letting Enablit use the drive. Allow “Removable Volumes”.',btn('Open settings','on','p')+report),{txt:'Needs help',dot:'bad',el:'needs'},drive('Plugged in, not allowed yet',39,'<span class="s x">Your files are safe on the drive</span>','dim'),link(back),low('dim'))],
  failed:['A file didn’t finish',()=>activity(`<div><div class="r hd"><h3>Needs a look</h3></div><div class="rows"><div><span class="tile t-r">${I(ic.warn,21)}</span><span class="sp"><b>Trip photos.zip didn’t finish</b><br><span class="s x">Send it again from your phone. It carries on where it stopped.</span></span>${report}</div></div></div>`)],
- key:['Start: the key',()=>stage('storm','needs','Enablit needs its key','Your Mac is asking if Enablit may use it. Try again and choose Always Allow. Your files are fine.',two2(btn('Try again','waking','p big'),report))],
+ key:['Start: the key',()=>off('storm','needs','Enablit needs its key','Your Mac is asking if Enablit may use it. Try again and choose Always Allow. Your files are fine.',two2(btn('Try again','waking','p big'),report))],
  busyrm:['Can’t remove it yet',()=>dlg('Your drive is still in use','Another program has a file open on it. Close that program, then try again.','',report+gap+btn('Not now','home')+btn('Try again','removed','p'))],
  report:['Report a problem',()=>dlg('What went wrong?','',`<div class="in" style="height:110px"><span class="s">Tell us in your own words, or leave it empty</span></div><p class="s x">We also get a technical log. It never has your file names, passwords or links. <span style="text-decoration:underline">See what’s sent</span></p>`,btn('Cancel','home')+btn('Send','home','p'))],
  windows:['Safely removed, when Windows needs one more step',()=>home(trouble('waiting','calm','One more step','Everything is saved. Click the USB icon next to the clock, choose Samsung T7, then unplug it.',''),{txt:'Almost done',dot:'no',el:'waiting',away:'Removed'},drive('Everything is saved',39,'<span class="s x">Waiting for you to unplug it</span>','dim'),link(back),low('dim'))],
@@ -324,8 +336,8 @@ const win=(k,look='light')=>`<div class="win" data-k="${k}" data-look="${look}">
 const menu=(l,on)=>`<div class="menu" data-look="${l}"><div class="r" style="gap:9px"><span class="dot ${on?'':'no'}"></span><b class="g" style="font-weight:600">Your cloud is ${on?'on':'off'}</b></div><hr>${on?'<div>Copy link</div><div>Show code</div>':'<div>Turn on</div>'}<div>Safely remove</div><hr><div>Open Enablit</div>${on?'<div>Turn off</div>':'<div>Report a problem</div>'}<div>Quit</div></div>`;
 const sec=(t,p,ks)=>`<section><h2>${t}</h2><p>${p}</p><div class="grid">${ks.map((k,i)=>`<figure><figcaption>${W[k][0].replace(/^(Setup|Start|Invite|Getting started): (.)/,(_,a,b)=>b.toUpperCase())}</figcaption><div class="fit">${win(k,(i+(i>>1))%2?'dark':'light')}</div></figure>`).join('')}</div>${t==='Rarely seen'?`<figure style="margin-top:26px"><figcaption>The menu bar menu, on and off</figcaption><div class="desk">${menu('light',1)}${menu('dark',0)}</div></figure>`:''}</section>`;
 document.getElementById('rest').innerHTML=[
- sec('Starting your cloud','Until your cloud is on, the window holds one thing: turning it on. The sky goes from night to dawn to day. Then the weather moves to its place and the rest of the app arrives around it. Play it in the window above.',['off','waking','slow','awake','arriving']),
- sec('When it can’t start','The same calm screen says what is wrong and what to do.',['offgone','offnonet','startfail','startdenied','key','offmoving']),
+ sec('Starting your cloud','Until your cloud is on, the window holds one thing, turning it on, and a small Settings link in the corner. The sky goes from night to dawn to day. Then the weather moves to its place and the rest of the app arrives around it. Play it in the window above.',['off','offset','waking','slow','awake','arriving']),
+ sec('When it can’t start','The same calm screen says what is wrong and what to do.',['offgone','offremoved','offnonet','startfail','startdenied','key','offmoving']),
  sec('Home','In the phone’s order: the weather, your link, your files and what happened. On day one, “Getting started” helps you try things.',['home','moving','first','quiet','code','joined']),
  sec('Files, Activity, Sharing and More','The same places as on the phone. Your link, the on/off switch and Safely remove stay in the corner of every page.',['files','activity','sharing','more','folder','bin','filesempty','filemenu','filesgone']),
  sec('Sharing with someone','Two steps. Each person gets their own name and password.',['share','sent','sentcode','person','sharefile','remove']),
@@ -337,18 +349,23 @@ const live=document.getElementById('live'),jp=document.getElementById('jump'),lk
 jp.innerHTML=Object.entries(W).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
 const fit=()=>{for(const w of document.querySelectorAll('.win'))w.style.zoom=Math.min(1,w.parentElement.clientWidth/1080)};
 // What the cloud is doing stays the same on every page until something really changes it.
-const STAGES=['off','ready','slow','awake','offgone','offnonet','startfail','startdenied','key'];
+const STAGES=['off','offremoved','ready','slow','awake','offgone','offnonet','startfail','startdenied','key'];
 const STATES=['home','first','quiet','moving','pulled','removed','nonet','denied','windows',...STAGES],GONE=['pulled','removed','denied','windows'];
-let now='off',run=0;
+let now='off',run=0,inSet=false; // inSet: Settings is open while the cloud is off
+const UNPLUGGED=['offgone','offremoved'],setPage=()=>UNPLUGGED.includes(now)?'offsetgone':'offset';
 const quietMotion=matchMedia('(prefers-reduced-motion:reduce)');
 const part=html=>{const t=document.createElement('div');t.innerHTML=html;return t.querySelector('.body')},dom=k=>part(win(k,lk.value));
 const wait=ms=>new Promise(d=>setTimeout(d,ms));
-const show=k=>{clearTimeout(timer);run++;
- if(k==='on'){if(now==='offgone')k='off';else if(STAGES.includes(now))return start();else k='home'}
+const show=(k,jumped)=>{clearTimeout(timer);run++;
+ if(k==='more'&&!jumped&&STAGES.includes(now))k='offset';
+ if(jumped&&k.startsWith('offset')){now=k==='offset'?'off':'offgone'}
+ if(k==='offset')k=setPage();
+ if(k==='on'){k=STAGES.includes(now)?'off':'home'}
  if(k==='waking')return start();
  if(STATES.includes(k))now=k;else if(GONE.includes(now)&&['files','folder','filemenu','sharefile'].includes(k))k='filesgone';
  jp.value=k;live.innerHTML=win(k,lk.value);
- if(!STATES.includes(k)&&!live.querySelector('.steps')){const a=live.querySelector('.side'),nb=dom(now),b=nb.querySelector('.side');
+ const veil=live.querySelector('.veil');if(k.startsWith('offset'))inSet=true;else if(!veil||jumped)inSet=false;
+ if(!STATES.includes(k)&&!live.querySelector('.steps')){const a=live.querySelector('.side'),nb=dom(inSet?setPage():now),b=nb.querySelector('.side');
   if(a&&!b){if(live.querySelector('.veil'))live.querySelector('.body').replaceWith(nb);else now='home'}
   else if(a&&b){if(a.querySelector('.on')?.dataset.go==='home'&&!['addhelp','firstcode','joined','quit','offmoving','arriving'].includes(k))live.querySelector('.body').replaceWith(nb);else{a.querySelector('.dock').replaceWith(b.querySelector('.dock'));a.querySelector('.logo').replaceWith(b.querySelector('.logo'))}}}
  fit();if(k==='plug')timer=setTimeout(()=>show('found'),3500)};
@@ -368,6 +385,7 @@ const step=(html,el)=>{const d=part(html);d.dataset.el=el;return d};
 async function start(){const id=++run,to=now==='ready'?'first':'home',ok=()=>id===run;
  let st=live.querySelector('.stage');live.querySelector('.veil')?.remove();
  if(!st){live.innerHTML=win('off',lk.value);fit();st=live.querySelector('.stage')}
+ st.querySelector('.cog')?.remove();inSet=false;
  const b=st.querySelector('.wxb');if(b)b.replaceWith(b.querySelector('.wx'));
  jp.value='waking';
  for(let n=0;n<3;n++){swapStage(st,step(waking(n),'starting'));await wait(1050);if(!ok())return}
@@ -376,7 +394,7 @@ async function start(){const id=++run,to=now==='ready'?'first':'home',ok=()=>id=
 // In the order they matter: the menu, the weather and drive, the link, the files, what happened, and the corner with the essentials.
 const parts=b=>[[...b.querySelectorAll('.hero')],[...b.querySelectorAll('.side')],[...b.querySelectorAll('.side>button')],[...b.querySelectorAll('.drv')],[...b.querySelectorAll('.lk')],[...b.querySelectorAll('.main .hd')],[...b.querySelectorAll('.fold,.low .rows,.go4')],[...b.querySelectorAll('.dock')]];
 const between=(a,b)=>{const p=a.getBoundingClientRect(),q=b.getBoundingClientRect(),z=p.width/a.offsetWidth||1;return `translate(${(q.left-p.left)/z}px,${(q.top-p.top)/z}px) scale(${q.width/p.width})`};
-function arrive(st,to){now=to;jp.value=to;const body=dom(to),w=live.querySelector('.win');st.classList.add('over');w.insertBefore(body,st);
+function arrive(st,to){now=to;jp.value=to;inSet=false;const body=dom(to),w=live.querySelector('.win');st.classList.add('over');w.insertBefore(body,st);
  if(quietMotion.matches){st.remove();body.animate([{opacity:0},{opacity:1}],{duration:250});return}
  const sun=st.querySelector('.wx'),spot=body.querySelector('.hero .wx'),path=between(sun,spot);
  sun.style.transformOrigin='0 0';sun.animate([{transform:'none'},{transform:path}],{duration:900,easing:'cubic-bezier(.5,0,.15,1)',fill:'forwards'});
@@ -388,13 +406,14 @@ function arrive(st,to){now=to;jp.value=to;const body=dom(to),w=live.querySelecto
  parts(body).forEach((g,i)=>g.forEach((el,n)=>el.animate(i===1?[{opacity:0,transform:'translateX(-60px)'},{opacity:1,transform:'none'}]:i===2?[{opacity:0,transform:'translateX(-14px)'},{opacity:1,transform:'none'}]:[{opacity:0,transform:'translateY(26px) scale(.94)'},{opacity:1,transform:'none'}],{duration:i===1?480:560,delay:at[i]+n*(i===6?60:40),easing:i===1||i===2?SOFT:POP,fill:'backwards'})));
  const id=run;setTimeout(()=>{if(id===run)st.remove()},905)}
 // Turning off is the same journey back, but quicker.
-function leave(){const id=++run,to=['pulled','removed'].includes(now)?'offgone':now==='denied'?'startdenied':'off',body=live.querySelector('.body'),w=live.querySelector('.win');live.querySelector('.veil')?.remove();now=to;jp.value=to;
+function leave(){const id=++run,to=now==='removed'?'offremoved':now==='pulled'?'offgone':now==='denied'?'startdenied':'off',body=live.querySelector('.body'),w=live.querySelector('.win');live.querySelector('.veil')?.remove();now=to;jp.value=to;inSet=false;
  const spot=body.querySelector('.hero .wx'),st=dom(to);
  if(quietMotion.matches){body.replaceWith(st);return}
  st.classList.add('over');w.append(st);const moon=st.querySelector('.wx'),sky=getComputedStyle(st).backgroundColor;
  st.style.transition='none';st.animate([{backgroundColor:'transparent'},{backgroundColor:sky}],{duration:600,delay:120,fill:'backwards'});
  if(spot){moon.style.transformOrigin='0 0';moon.animate([{transform:between(moon,spot)},{transform:'none'}],{duration:760,easing:SOFT,delay:80,fill:'backwards'});spot.style.opacity=0}
  for(const x of st.querySelector('.txt').children)x.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:420,delay:480,easing:SOFT,fill:'backwards'});
+ st.querySelector('.cog')?.animate([{opacity:0},{opacity:1}],{duration:400,delay:760,fill:'backwards'});
  st.querySelector('.ground').animate([{transform:'translateY(140px)'},{transform:'none'}],{duration:560,delay:260,easing:SOFT,fill:'backwards'});
  const gone=spot?parts(body).reverse():[[...body.children]];gone.forEach((g,i)=>g.forEach(el=>el.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(14px) scale(.97)'}],{duration:220,delay:i*22,easing:'ease-in',fill:'forwards'})));
  setTimeout(()=>{if(id!==run)return;body.remove();st.classList.remove('over');st.style.transition=''},900)}
@@ -402,9 +421,9 @@ const say=t=>{live.querySelector('.say')?.remove();const d=document.createElemen
 live.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const g=b.dataset.go;
  if(g==='off'&&now==='moving'&&!live.querySelector('.veil'))show('offmoving');
  else if(g==='off'&&live.querySelector('.side'))leave();
- else if(g)show(g==='home'?now:g);else if(b.dataset.say)say(b.dataset.say);else if(b.closest('.seg')){for(const x of b.parentElement.children)x.classList.toggle('on',x===b)}else if('sw' in b.dataset)b.querySelector('.sw').classList.toggle('y');else if(b.querySelector('.radio')){for(const x of b.parentElement.children)x.classList.toggle('sel',x===b)}});
+ else if(g)show(g==='home'?(inSet&&live.querySelector('.veil')?'offset':now):g);else if(b.dataset.say)say(b.dataset.say);else if(b.closest('.seg')){for(const x of b.parentElement.children)x.classList.toggle('on',x===b)}else if('sw' in b.dataset)b.querySelector('.sw').classList.toggle('y');else if(b.querySelector('.radio')){for(const x of b.parentElement.children)x.classList.toggle('sel',x===b)}});
 document.getElementById('play').addEventListener('click',()=>{show('off');const id=run;setTimeout(()=>{if(id===run)start()},700)});
-jp.addEventListener('change',()=>show(jp.value));lk.addEventListener('change',()=>show(jp.value));document.getElementById('again').addEventListener('click',()=>show('welcome'));
+jp.addEventListener('change',()=>show(jp.value,1));lk.addEventListener('change',()=>show(jp.value,1));document.getElementById('again').addEventListener('click',()=>show('welcome'));
 new ResizeObserver(fit).observe(document.querySelector('.page'));show('off');
 }
 </script>
