@@ -162,6 +162,7 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.26.1")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation(testFixtures(project(":node-core")))
     testImplementation("io.ktor:ktor-server-test-host:2.2.4")
     testImplementation(platform("androidx.compose:compose-bom:2023.10.00"))
     testImplementation("androidx.compose.ui:ui-test-junit4")

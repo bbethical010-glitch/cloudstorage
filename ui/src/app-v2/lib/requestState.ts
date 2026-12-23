@@ -1,3 +1,5 @@
+import { driveProblemIn } from '../../app/lib/driveProblems';
+
 export type RequestStatus = 'idle' | 'loading' | 'success' | 'empty' | 'error' | 'offline' | 'expired' | 'disconnected';
 
 export type RequestErrorKind =
@@ -43,6 +45,9 @@ export function classifyRequestFailure(error: unknown, context: FailureContext =
   const message = failureMessage(error, "Your phone couldn't finish this. Try again.");
   const lower = message.toLowerCase();
   const online = context.online ?? (typeof navigator === 'undefined' ? true : navigator.onLine);
+
+  const drive = driveProblemIn(message);
+  if (drive) return { status: 'error', kind: drive.kind, message };
 
   // Exact phone/relay codes first (see app/lib/upload/uploadErrors.ts): they are more precise than wording.
   if (/\bUPLOAD_CONFLICT\b/.test(message) || /http\s*409\b/i.test(message)) {

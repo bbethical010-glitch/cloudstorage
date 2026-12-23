@@ -1,6 +1,6 @@
 # Enablit for Mac and Windows: plan
 
-Status (2026-12-19): **DT0** done except an SD card, a hand-pulled drive and a real Windows PC ([spike notes](DESKTOP_DT0_SPIKES.md)). **DT1** started by the owner: built in two parts (shared module and ports, then every route and the server itself); the phone smoke test is still to do ([DT1 notes](DESKTOP_DT1_NODE_CORE.md)).
+Status (2026-12-23): **DT0** done except an SD card, a hand-pulled drive and a real Windows PC ([spike notes](DESKTOP_DT0_SPIKES.md)). **DT1** started by the owner: built in two parts (shared module and ports, then every route and the server itself); merged and run on a phone on 2026-12-20 ([DT1 notes](DESKTOP_DT1_NODE_CORE.md)). **DT2** built, not done until it passes on the Windows CI runner; hardware tests deferred ([DT2 notes](DESKTOP_DT2_DRIVE_STORAGE.md)).
 
 ## 0. Core strategy
 
