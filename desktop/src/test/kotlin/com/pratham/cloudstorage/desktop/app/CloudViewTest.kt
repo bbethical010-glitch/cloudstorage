@@ -2,6 +2,7 @@ package com.pratham.cloudstorage.desktop.app
 
 import com.pratham.cloudstorage.desktop.drives.DriveState
 import com.pratham.cloudstorage.desktop.drives.EjectResult
+import com.pratham.cloudstorage.desktop.host.Service
 import org.junit.Test
 import java.io.File
 import java.time.ZoneId
@@ -12,7 +13,7 @@ import kotlin.test.assertTrue
 
 class CloudViewTest {
     private fun rest(drive: DriveState? = DriveState.ONLINE, eject: EjectResult? = null, trouble: Trouble? = null, waiting: Boolean = false, fresh: Boolean = false) = restingStage(drive, eject, trouble, waiting, fresh)
-    private fun face(drive: DriveState? = DriveState.ONLINE, eject: EjectResult? = null, network: Boolean = true, reachable: Boolean = true, moving: Boolean = false) = faceOf(drive, eject, network, reachable, moving)
+    private fun face(drive: DriveState? = DriveState.ONLINE, eject: EjectResult? = null, network: Boolean = true, reachable: Boolean = true, moving: Boolean = false, service: Service = Service.OPEN) = faceOf(drive, eject, network, reachable, moving, service)
 
     @Test fun `the start screen offers to turn it on only when that can work`() {
         assertEquals(Stage.Ready, rest(fresh = true)); assertEquals(Stage.Resting, rest())
@@ -37,6 +38,13 @@ class CloudViewTest {
         assertEquals(Face.ON, face(DriveState.EJECTING)) // Until it is let go of.
     }
 
+    @Test fun `a pause and a block say so, but the drive still comes first`() {
+        assertEquals(Face.PAUSED, face(reachable = false, moving = true, service = Service.PAUSED)); assertEquals(Face.BLOCKED, face(service = Service.BLOCKED)) // The connection stays, but nobody gets through.
+        assertEquals(Face.NO_INTERNET, face(network = false, reachable = false, service = Service.PAUSED))
+        for (service in Service.entries) { assertEquals(Face.DRIVE_AWAY, face(DriveState.UNPLUGGED, service = service)); assertEquals(Face.REMOVED, face(DriveState.EJECTED, EjectResult.SAFE_TO_UNPLUG, service = service)) }
+        for (face in listOf(Face.PAUSED, Face.BLOCKED)) { assertTrue(face.driveHere && !face.linkWorks); assertEquals(0, faceHoldMs(Face.MOVING, face)) }
+    }
+
     @Test fun `a short drop is not shown, a pulled drive is at once`() {
         assertTrue(faceHoldMs(Face.ON, Face.RECONNECTING) >= 5_000); assertTrue(faceHoldMs(Face.MOVING, Face.NO_INTERNET) >= 5_000); assertTrue(faceHoldMs(Face.MOVING, Face.ON) >= 3_000)
         for (now in listOf(Face.DRIVE_AWAY, Face.REMOVED, Face.NOT_ALLOWED, Face.MOVING)) assertEquals(0, faceHoldMs(Face.ON, now))
@@ -59,6 +67,8 @@ class CloudViewTest {
             assertTrue(mode.practice); assertNull(mode.reportsTo); assertTrue(mode.folder.startsWith(base.toPath())); assertTrue(mode.relay.startsWith("http://127.0.0.1"))
             assertEquals(EjectResult.SAFE_TO_UNPLUG, mode.ejector.eject(FolderDrives(File(base, "drives").apply { File(this, "Stick").mkdirs() }).look().drives.single()))
             assertFailsWith<IllegalArgumentException> { AppMode.practice(base, "https://easy-storage-relay.onrender.com") }
+            assertFailsWith<IllegalArgumentException> { AppMode.practice(base, control = "https://easy-storage-control-api.pratham07work.workers.dev") }
+            assertNull(AppMode.practice(base, control = null).control)
             assertTrue(AppMode.current().practice)
         } finally { base.deleteRecursively() }
     }

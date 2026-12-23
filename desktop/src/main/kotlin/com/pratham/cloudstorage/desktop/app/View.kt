@@ -63,6 +63,8 @@ sealed interface Ask {
     object Password : Ask
     object Look : Ask
     object Advanced : Ask
+    /** What the check-ins tell us, and deleting it. */
+    object Shares : Ask
     object NewLink : Ask
     object RemoveData : Ask
     object Log : Ask
@@ -81,6 +83,10 @@ class View {
     var brokenText by mutableStateOf("" to "")
     var stage by mutableStateOf<Stage>(Stage.Resting)
     var face by mutableStateOf(Face.ON)
+    /** Something the operator wants everyone to know. */
+    var note by mutableStateOf<String?>(null)
+    /** The owner had this computer's record deleted. */
+    var forgotten by mutableStateOf(false)
     var page by mutableStateOf(Page.HOME)
     /** Settings is open over the start screen. */
     var restSettings by mutableStateOf(false)
@@ -174,6 +180,8 @@ interface Acts {
     fun setStayAwake(on: Boolean) {}
     fun newLink() {}
     fun removeData() {}
+    fun deleteRecord() {}
+    fun shareAgain() {}
     fun help() {}
     fun privacy() {}
     fun previewReport(problem: AppProblem, note: String, withComputer: Boolean) {}

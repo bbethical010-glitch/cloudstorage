@@ -37,10 +37,15 @@ import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 
 /** In the phone's order: the weather is the switch, then the drive, your link, your files and what happened. */
 @Composable
-fun HomePage(view: View, acts: Acts) = PageBody(least = 640.dp) {
+fun HomePage(view: View, acts: Acts) = PageBody(least = if (view.note == null) 640.dp else 735.dp) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(18.dp)) {
         Hero(view, acts, Modifier.weight(1.42f).fillMaxHeight().part(Part.HERO))
         TheDrive(view, acts, Modifier.weight(1f).fillMaxHeight().part(Part.DRIVE))
+    }
+    view.note?.let { note ->
+        Card(Modifier.fillMaxWidth(), pad = PaddingValues(20.dp, 14.dp)) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tile(Lucide.Megaphone); Column(Modifier.weight(1f)) { Head("A note from Enablit", 17f); Say(note, 15f) }
+        } }
     }
     LinkCard(view, acts, Modifier.part(Part.LINK))
     val low = Modifier.fillMaxWidth().weight(1f, fill = false).height(305.dp)
@@ -69,7 +74,7 @@ private fun Hero(view: View, acts: Acts, modifier: Modifier) {
     val face = view.face; val good = face == Face.ON || face == Face.MOVING
     val source = remember { MutableInteractionSource() }; val pressed by source.collectIsPressedAsState()
     val shape = RoundedCornerShape(8.dp)
-    val fill = when (face) { Face.ON, Face.MOVING -> c.tintBlue; Face.DRIVE_AWAY, Face.FOLDER_GONE, Face.NOT_ALLOWED -> c.tintRed; else -> c.surface3 }
+    val fill = when (face) { Face.ON, Face.MOVING -> c.tintBlue; Face.DRIVE_AWAY, Face.FOLDER_GONE, Face.NOT_ALLOWED, Face.BLOCKED -> c.tintRed; else -> c.surface3 }
     val computer = if (view.mac) "Your Mac" else "Windows"
     val (title, line) = when (face) {
         Face.ON -> "Your cloud is on" to "Open your drive on any phone or computer."
@@ -81,6 +86,8 @@ private fun Hero(view: View, acts: Acts, modifier: Modifier) {
         Face.REMOVED -> "You can unplug it now" to "Plug it in again and your cloud comes back by itself."
         Face.ALMOST_REMOVED -> "One more step" to "Everything is saved. Click the USB icon next to the clock, choose ${view.drive.name}, then unplug it."
         Face.NOT_ALLOWED -> "Needs your help" to "$computer isn’t letting Enablit use the drive." + if (view.mac) " Allow “Removable Volumes”." else " Allow it in your settings."
+        Face.PAUSED -> "Taking a short break" to "We’re fixing something at Enablit. Your cloud comes back by itself. Your files still open on this computer."
+        Face.BLOCKED -> "This computer can’t go online" to "Enablit has stopped it. Your files are safe on your drive. If you think this is a mistake, tell us."
     }
     Row(modifier.heightIn(min = 180.dp).then(if (good) Modifier.focusLine(source, 8.dp).lifted(4.dp, 8.dp, pressed) else Modifier.lifted(4.dp, 8.dp)).clip(shape).background(fill).border(outlined(), shape)
         .then(if (good) Modifier.press(source) { acts.turnOff() } else Modifier).padding(22.dp, 16.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
@@ -89,7 +96,7 @@ private fun Hero(view: View, acts: Acts, modifier: Modifier) {
             Head(title, 27f, Modifier.padding(bottom = 4.dp), FontWeight.Bold, line = 1.15f)
             Say(line, 16f)
             if (good) Say("Click here to turn it off", 14.5f, Modifier.padding(top = 9.dp), c.text, FontWeight.Medium, underline = true)
-            else if (face != Face.ALMOST_REMOVED) Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            else if (face != Face.ALMOST_REMOVED && face != Face.PAUSED) Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 if (face == Face.NOT_ALLOWED) Btn("Open settings", acts::allowInSystem, kind = BtnKind.PRIMARY)
                 if (face == Face.REMOVED) Btn("Use another drive", { acts.ask(Ask.AnotherDrive) })
                 else ReportLink(acts, AppProblem(title.replace("’", "'"), "HOME_$face", screen = "home"))

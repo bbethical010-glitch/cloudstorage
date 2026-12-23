@@ -9,7 +9,7 @@ import java.util.Base64
 /**
  * Check-in with the control backend (Cloudflare Workers, `backend/` in this repo).
  *
- * The phone sends a small signed report and receives the operator's remote config:
+ * The phone or computer sends a small signed report and receives the operator's remote config:
  * minimum app version, the remote-access kill switch, a maintenance notice and whether
  * this node is blocked. No file names, paths, contents, tokens or passwords are sent.
  *
@@ -18,16 +18,21 @@ import java.util.Base64
  * `android-contract.test.ts` pin both sides to the same bytes.
  */
 
-/** Body of `POST /v1/node/checkin`. Field names are the backend's. */
+/** Body of `POST /v1/node/checkin`. Field names are the backend's. What is null is left out of the JSON. */
 data class CheckinPayload(
     val appVersionName: String,
-    val appVersionCode: Int,
-    val androidSdk: Int,
+    /** Android's own version numbers. A computer has none, and is never measured against the phones' minimum. */
+    val appVersionCode: Int? = null,
+    val androidSdk: Int? = null,
     val manufacturer: String? = null,
     val model: String? = null,
     val notificationsEnabled: Boolean,
-    /** FCM token, only while notifications are allowed. Null is omitted from the JSON. */
-    val fcmToken: String? = null
+    /** FCM token, only while notifications are allowed. */
+    val fcmToken: String? = null,
+    /** Only from a computer: `macos` or `windows`, and the system's own name and version. */
+    val platform: String? = null,
+    val osName: String? = null,
+    val osVersion: String? = null
 )
 
 @Suppress("PropertyName")
@@ -59,7 +64,7 @@ object ControlCheckinProtocol {
     /** The exact bytes that are hashed, signed and sent. Serialized once so nothing re-encodes them. */
     fun body(payload: CheckinPayload): ByteArray = gson.toJson(payload).toByteArray(Charsets.UTF_8)
 
-    /** Asks the service to delete what it keeps about this phone. Must equal FORGET_BODY in backend/src/api/index.ts. */
+    /** Asks the service to delete what it keeps about this phone or computer. Must equal FORGET_BODY in backend/src/api/index.ts. */
     val FORGET_BODY: ByteArray = """{"forget":true}""".toByteArray(Charsets.UTF_8)
 
     fun sha256Hex(bytes: ByteArray): String =

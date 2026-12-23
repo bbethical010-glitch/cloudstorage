@@ -149,13 +149,17 @@ fun Asked(view: View, acts: Acts) {
 
         Ask.Password -> { var now by remember { mutableStateOf("") }; var next by remember { mutableStateOf("") }; val go = { if (!busy && now.isNotEmpty() && next.isNotEmpty()) acts.changePassword(now, next) }
             Question("Change your password", "Your phone and other browsers will ask for the new one.", acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes(if (busy) "Changing…" else "Change it", !busy && now.isNotEmpty() && next.isNotEmpty(), go) }) {
-                Field("Password now", now, { now = it }, first(), hidden = true, limit = 1024); Field("New password", next, { next = it }, Modifier.fillMaxWidth(), hidden = true, limit = 1024, onEnter = go); Say("At least 8 characters.", 14.5f) } }
+                Field("Password now", now, { now = it }, first(), hidden = true, limit = 1024); Field("New password", next, { next = it }, Modifier.fillMaxWidth(), hidden = true, limit = 1024, onEnter = go); Say("At least 8 characters. Forgot the one you have now? Choose Advanced, then Remove Enablit’s data, and set it up again. Your files stay on the drive.", 14.5f) } }
         Ask.Look -> Question("Light or dark", acts = acts, end = { Yes("Done", onClick = no) }) { val modes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
             Pick(listOf("Same as my computer", "Always light", "Always dark"), modes.indexOf(view.look)) { acts.chooseLook(modes[it]) } }
         Ask.Advanced -> Question("Advanced", acts = acts, end = { Btn("Close", no) }) { Rows(listOf(
             Triple("Get a new link", "The old one stops working") { acts.ask(Ask.NewLink) }, Triple("Technical log", "For our support team") { acts.ask(Ask.Log) },
+            Triple("What Enablit shares", "And how to delete it") { acts.ask(Ask.Shares) },
             Triple("Privacy and terms", "Opens in your browser") { acts.privacy() }, Triple("Remove Enablit’s data", "Your files stay on the drive") { acts.ask(Ask.RemoveData) },
         ).map { (title, line, go) -> { ListRow(onClick = go) { TwoLines(title, line); Ic(Lucide.ChevronRight, 20.dp, quiet) } } }) }
+        Ask.Shares -> if (view.forgotten) Question("Your record is deleted", "This computer doesn’t check in any more. While your cloud is on, Enablit still uses the code in your link to find it.", acts, end = { Btn("Share again", acts::shareAgain, enabled = !busy); Yes("Close", onClick = no) })
+            else Question("What Enablit shares", "Every few hours this computer tells us the code in your link, its Enablit version and its ${if (view.mac) "macOS" else "Windows"} version. That way we know what is in use, and can leave you a note.", acts, end = { Btn(if (busy) "Deleting…" else "Delete and stop", acts::deleteRecord, enabled = !busy); Yes("Close", onClick = no) }) {
+                Say("It never has your name, your password or anything about your files.", 15f) }
         Ask.NewLink -> Question("Get a new link?", "Your link so far stops working, and so do links to files. Phones and browsers need the new one. Names and passwords stay the same.", acts, end = { Btn("Cancel", no); Yes(if (busy) "Just a moment…" else "Get a new link", !busy, acts::newLink) })
         Ask.RemoveData -> Question("Remove Enablit’s data?", "Your name, password, link and the people you invited are forgotten on this computer. You can’t get them back. Your files stay on the drive.", acts, end = { Btn("Cancel", no); Yes(if (busy) "Removing…" else "Remove", !busy, acts::removeData) })
         Ask.Log -> { val text = remember { DebugEventLogger.events.value.joinToString("\n") }

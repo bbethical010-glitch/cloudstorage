@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.DiagnosticRedactor
+import com.pratham.cloudstorage.desktop.host.ComputerSystem
 import com.pratham.cloudstorage.desktop.secrets.PrivateFiles
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -18,12 +19,14 @@ import java.util.UUID
 internal data class ComputerReport(
     val id: String, val kind: String, val title: String, val code: String, val screen: String, val happenedAt: Long,
     val note: String?, val appVersionName: String, val device: String?, val logs: String,
+    /** Which app it is about. Always sent: which computer exactly ([device]) is the person's choice. */
+    val platform: String?,
 ) {
     val reference: String get() = id.take(8)
     fun json(): String = gson.toJson(this)
     fun readable(): String = buildString {
         appendLine(title); appendLine("Reference: $reference"); appendLine("Code: $code ($kind)"); appendLine("Page: $screen")
-        appendLine("Time: ${Instant.ofEpochMilli(happenedAt)}"); appendLine("Enablit: $appVersionName")
+        appendLine("Time: ${Instant.ofEpochMilli(happenedAt)}"); appendLine("Enablit: $appVersionName" + when (platform) { "macos" -> " for Mac"; "windows" -> " for Windows"; else -> "" })
         if (device != null) appendLine("Computer: $device")
         if (note != null) appendLine("Your words: $note")
         appendLine(); append(logs)
@@ -48,7 +51,7 @@ class Reports(private val folder: Path, private val sendTo: String?) {
             id = UUID.randomUUID().toString().replace("-", ""), kind = problem.kind.name.lowercase(), title = problem.title.take(120),
             code = DiagnosticRedactor.text(problem.code).take(200), screen = (problem.screen ?: page).take(40), happenedAt = problem.happenedAt ?: System.currentTimeMillis(),
             note = note.lines().joinToString("\n") { DiagnosticRedactor.text(it) }.trim().take(NOTE_LIMIT).ifEmpty { null },
-            appVersionName = VERSION, device = if (withComputer) SYSTEM.take(100) else null, logs = kept.joinToString("\n"),
+            appVersionName = VERSION, device = if (withComputer) SYSTEM.take(100) else null, logs = kept.joinToString("\n"), platform = ComputerSystem.here?.platform,
         )
     }
 

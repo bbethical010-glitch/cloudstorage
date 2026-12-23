@@ -61,6 +61,8 @@ fun lookOf(face: Face): FaceLook = when (face) {
     Face.REMOVED -> FaceLook(WeatherState.Waiting, "Removed", 1, "Removed")
     Face.ALMOST_REMOVED -> FaceLook(WeatherState.Waiting, "Almost done", 1, "Removed")
     Face.NOT_ALLOWED -> FaceLook(WeatherState.Needs, "Needs help", 2)
+    Face.PAUSED -> FaceLook(WeatherState.Local, "Short break", 1)
+    Face.BLOCKED -> FaceLook(WeatherState.Needs, "Not online", 2)
 }
 
 /** The phone's five places, and under them the things people need at any moment. */
@@ -153,7 +155,7 @@ fun shown(link: String?): String = link.orEmpty().removePrefix("https://").remov
 @Composable
 fun LinkCard(view: View, acts: Acts, modifier: Modifier = Modifier) {
     val works = view.face.linkWorks
-    val says = when { works -> "Works in any browser"; view.face == Face.NO_INTERNET || view.face == Face.RECONNECTING -> "Works once you’re back online"; else -> "Works again once your drive is back" }
+    val says = when { works -> "Works in any browser"; view.face == Face.NO_INTERNET || view.face == Face.RECONNECTING -> "Works once you’re back online"; view.face == Face.PAUSED -> "Works again after the break"; view.face == Face.BLOCKED -> "Doesn’t work now"; else -> "Works again once your drive is back" }
     Card(modifier.fillMaxWidth(), pad = PaddingValues(20.dp, 14.dp, 20.dp, 18.dp), gap = 8.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) { Head("Your link", 19f, Modifier.weight(1f)); Say(says, 14.5f) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

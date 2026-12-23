@@ -68,7 +68,7 @@ class ScreensTest {
         "waking" to off(Stage.Waking(1)), "waking-slow" to off(Stage.Waking(1, true)), "awake" to off(Stage.Awake),
         "off-settings" to off(Stage.Resting) { restSettings = true }, "off-settings-gone" to off(Stage.DriveAway) { restSettings = true; driveHere = false },
         "home" to view(), "home-first" to view { showMissions = true; happened = emptyList() }, "home-quiet" to view { happened = emptyList() }, "home-moving" to view { face = Face.MOVING; moving = this@ScreensTest.moving },
-        "home-empty" to view { homeFolders = Loaded.Here(emptyList()); happened = emptyList() }, "home-error" to view { homeFolders = Loaded.Failed(problem) },
+        "home-empty" to view { homeFolders = Loaded.Here(emptyList()); happened = emptyList() }, "home-note" to view { note = "Enablit online restarts tonight at 02:00 UTC, for about five minutes." }, "home-error" to view { homeFolders = Loaded.Failed(problem) },
         *Face.entries.filter { it != Face.ON && it != Face.MOVING }.map { "home-${it.name.lowercase()}" to face(it) }.toTypedArray(),
         "files" to view { page = Page.FILES }, "files-inside" to view { page = Page.FILES; folder = "Movies"; files = Loaded.Here(Listing(this@ScreensTest.files, 700)) }, "files-empty" to view { page = Page.FILES; files = Loaded.Here(Listing(emptyList(), 0)) },
         "files-gone" to face(Face.DRIVE_AWAY).apply { page = Page.FILES }, "files-removed" to face(Face.REMOVED).apply { page = Page.FILES }, "files-nothing" to view { page = Page.FILES; words = "zzz"; files = Loaded.Here(Listing(emptyList(), 0)) }, "files-error" to view { page = Page.FILES; files = Loaded.Failed(problem) },
@@ -77,7 +77,7 @@ class ScreensTest {
         "toast" to view { toast = Toast("The name didn’t change", problem) },
         "ask-how" to asked(Ask.How), "ask-code" to asked(Ask.Code), "ask-joined" to asked(Ask.PhoneIsIn), "ask-file" to asked(Ask.FileMenu(files[0]), Page.FILES), "ask-share" to asked(Ask.ShareFile(files[0]), Page.FILES), "ask-invite" to asked(Ask.Invite),
         "ask-invited" to asked(Ask.Invited("Priya", "blue-river-lamp-581")), "ask-person" to asked(Ask.ChangePerson(Person("2", "Asha", 1, false, true)), Page.SHARING), "ask-busy" to asked(Ask.DriveBusy(false)), "ask-pick" to asked(Ask.PickDrive),
-        "ask-password" to asked(Ask.Password, Page.MORE).apply { askProblem = "The password now isn’t right." }, "ask-look" to asked(Ask.Look, Page.MORE), "ask-advanced" to asked(Ask.Advanced, Page.MORE), "ask-report" to asked(Ask.Report(problem)),
+        "ask-password" to asked(Ask.Password, Page.MORE).apply { askProblem = "The password now isn’t right." }, "ask-look" to asked(Ask.Look, Page.MORE), "ask-advanced" to asked(Ask.Advanced, Page.MORE), "ask-shares" to asked(Ask.Shares, Page.MORE), "ask-shares-not" to asked(Ask.Shares, Page.MORE).apply { forgotten = true }, "ask-report" to asked(Ask.Report(problem)),
         "ask-log" to asked(Ask.Log), "ask-off" to asked(Ask.TurnOffMoving).apply { moving = this@ScreensTest.moving }, "ask-close" to asked(Ask.FirstClose), "ask-rename" to asked(Ask.Rename(files[0])), "ask-empty" to asked(Ask.EmptyBin(7), Page.BIN),
         "ask-data" to asked(Ask.RemoveData), "ask-sent" to asked(Ask.ReportDone(Reports.Outcome.SENT, "1a2b3c4d")),
     )
@@ -144,6 +144,18 @@ class ScreensTest {
         view.ask = Ask.Look; mainClock.advanceTimeBy(600)
         onNodeWithText("Report this problem").performClick(); mainClock.advanceTimeBy(100)
         assertEquals(problem, reported)
+    }
+
+    /** The message lies above the question, but must not catch the clicks that are meant for it. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `a question can be answered while a message shows`() = runDesktopComposeUiTest(1080, 666) {
+        val view = view { ask = Ask.Advanced }; var asked: Ask? = null
+        val acts = object : Acts by NoActs { override fun ask(what: Ask?) { asked = what } }
+        setContent { CompositionLocalProvider(LocalReduceMotion provides true) { EnablitApp(view, acts) } }
+        waitForIdle(); mainClock.autoAdvance = false
+        view.toast = Toast("Deleted"); mainClock.advanceTimeBy(600)
+        onNodeWithText("What Enablit shares").performClick(); mainClock.advanceTimeBy(100)
+        assertEquals<Ask?>(Ask.Shares, asked); assertTrue(view.toast != null)
     }
 
     @Test fun `the way in and out at fixed moments`() {

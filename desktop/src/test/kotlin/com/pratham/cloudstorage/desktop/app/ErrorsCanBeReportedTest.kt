@@ -19,7 +19,7 @@ class ErrorsCanBeReportedTest {
             Regex("Toast\\((\"[^\"]*\"|\\w+)\\)").findAll(file.readText()).map { it.groupValues[1] } + Regex("carryOut\\(\"\\w+\", \"[^\"]*\", (\"[^\"]*(?:\\\$\\{[^}]*}[^\"]*)?\")").findAll(file.readText()).map { it.groupValues[1] }
         }.toSet()
         val good = setOf("done", "said", "\"Sharing stopped\"", "\"Put back where it was\"", "\"Moved to the Bin\"", "\"Link copied. Send it to anyone.\"", "\"The Bin is empty\"", "\"Saved\"",
-            "\"\${person.name} can’t open your drive any more\"", "\"Your password is changed\"", "\"You have a new link\"")
+            "\"\${person.name} can’t open your drive any more\"", "\"Your password is changed\"", "\"You have a new link\"", "\"Deleted\"", "\"Thank you\"")
         assertTrue((said - good).isEmpty(), "If this is good news, add it to the list; otherwise use say(...): ${said - good}")
         assertTrue("\"Sharing stopped\"" in said, "this test can't read the toasts any more")
     }
