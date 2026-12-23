@@ -34,6 +34,7 @@ import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberWindowState
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.NodeLog
 import com.pratham.cloudstorage.ProblemKind
 import com.pratham.cloudstorage.ui_v2.components.weather.LocalReduceMotion
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
@@ -93,6 +94,10 @@ private class TheWindow : WindowSide {
 fun runEnablit(atLogin: Boolean) {
     System.setProperty("apple.awt.application.name", "Enablit")
     System.setProperty("apple.awt.enableTemplateImages", "true")
+    // What the shared node code has to say goes into the log that a report carries.
+    NodeLog.sink = NodeLog.Sink { level, tag, message, error ->
+        if (level >= NodeLog.Level.WARN) DebugEventLogger.log("$tag: $message" + (error?.let { " (${it::class.simpleName})" } ?: ""))
+    }
     val window = TheWindow()
     // Before anything can fail, so that a failure can still be reported.
     val model = AppModel(AppMode.current(), window)
@@ -155,15 +160,20 @@ private class LastCatch(private val side: TheWindow, private val model: AppModel
     /** Changes when the window has to be made again. */
     var window by mutableStateOf(0); private set
     private var last = 0L; private var close = 0; private var asked = false
+    /** One broken window can fail many times before the new one is there. Those are one failure. */
+    private var given: java.awt.Window? = null
 
-    override fun exceptionHandler(window: java.awt.Window) = WindowExceptionHandler { failure -> happened(failure, inWindow = true) }
+    override fun exceptionHandler(window: java.awt.Window) = WindowExceptionHandler { failure ->
+        if (window === given) DebugEventLogger.failure("APP_CRASH_AGAIN", failure) else { given = window; happened(failure, inWindow = true) }
+    }
 
     fun happened(failure: Throwable, inWindow: Boolean = false) {
         DebugEventLogger.failure("APP_CRASH", failure)
         SwingUtilities.invokeLater {
-            val now = System.nanoTime(); close = if (now - last < 10_000_000_000) close + 1 else 1; last = now
+            val now = System.nanoTime()
+            if (inWindow) { close = if (now - last < 10_000_000_000) close + 1 else 1; last = now }
             val problem = AppProblem("Something went wrong", "CRASH ${failure::class.simpleName}", ProblemKind.CRASH, System.currentTimeMillis())
-            if (inWindow && close > 3) lastWord(problem)
+            if (inWindow && close > 2) lastWord(problem)
             else { model.view.toast = Toast(problem.title, problem); if (inWindow) { model.view.ask = null; window++ } }
         }
     }

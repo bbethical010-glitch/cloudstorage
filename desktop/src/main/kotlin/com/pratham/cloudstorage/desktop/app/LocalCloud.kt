@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.desktop.app
 
+import com.pratham.cloudstorage.DebugEventLogger
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.pratham.cloudstorage.NodeSecurity
@@ -93,7 +94,7 @@ class LocalCloud(private val data: ComputerData, private val node: ComputerNode)
             if (body != null) connection.outputStream.use { it.write(body.first) }
             val status = connection.responseCode
             val text = (if (status < 400) connection.inputStream else connection.errorStream)?.use { String(it.readBytes()) }.orEmpty()
-            val answer = runCatching { JsonParser.parseString(text).asJsonObject }.getOrNull()
+            val answer = runCatching { JsonParser.parseString(text).asJsonObject }.onFailure { if (text.isNotBlank()) DebugEventLogger.failure("LOCAL_ANSWER $status", it) }.getOrNull()
             if (status >= 400) throw CloudSaidNo(status, answer?.get("error")?.takeIf { it.isJsonPrimitive }?.asString ?: "HTTP_$status")
             return answer ?: JsonObject()
         } finally { connection.disconnect() }

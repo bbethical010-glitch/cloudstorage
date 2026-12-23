@@ -1,5 +1,8 @@
 package com.pratham.cloudstorage.desktop.app
 
+import kotlin.test.assertEquals
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -127,6 +130,20 @@ class ScreensTest {
             if (all.getValue(name).ask != null) assertTrue(roots.size > 1, "$name shows no question")
         }
         assertTrue(unnamed.isEmpty(), unnamed.joinToString("\n"))
+    }
+
+    /** An open question takes the clicks of the whole window; the way to report must still be on top. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `a problem can be reported while a question is open`() = runDesktopComposeUiTest(1080, 666) {
+        val view = view { ask = Ask.Password }; var reported: AppProblem? = null
+        val acts = object : Acts by NoActs { override fun problem(problem: AppProblem) { reported = problem } }
+        setContent { CompositionLocalProvider(LocalReduceMotion provides true) { EnablitApp(view, acts) } }
+        waitForIdle(); mainClock.autoAdvance = false // Or the message has gone by itself before the click.
+        view.toast = Toast("The name didn’t change", problem); mainClock.advanceTimeBy(600)
+        // Another question on top of the first, then the click where a person would see it.
+        view.ask = Ask.Look; mainClock.advanceTimeBy(600)
+        onNodeWithText("Report this problem").performClick(); mainClock.advanceTimeBy(100)
+        assertEquals(problem, reported)
     }
 
     @Test fun `the way in and out at fixed moments`() {

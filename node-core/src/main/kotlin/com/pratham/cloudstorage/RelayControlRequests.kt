@@ -85,14 +85,14 @@ class RelayControlRequests(
             }
         } catch (_: TimeoutCancellationException) {
             currentCoroutineContext().ensureActive()
-            NodeLog.w("RelayTunnel", "This device's own server did not answer in ${timeoutMillis / 1000} s (${request.method})")
+            DebugEventLogger.log("LOCAL_SERVER_TIMEOUT seconds=${timeoutMillis / 1000} method=${request.method}")
             failure(request, 504, "LOCAL_NODE_TIMEOUT")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: IllegalArgumentException) {
             failure(request, 400, "FORWARDING_POLICY_DENIED")
         } catch (failed: Exception) {
-            NodeLog.w("RelayTunnel", "This device's own server could not be reached (${failed::class.simpleName})")
+            DebugEventLogger.failure("LOCAL_SERVER_UNREACHABLE", failed)
             failure(request, 502, "LOCAL_NODE_UNREACHABLE")
         }
     }

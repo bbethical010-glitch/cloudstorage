@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.desktop.app
 
+import androidx.compose.runtime.key
+import androidx.compose.ui.window.Popup
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -8,7 +10,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -70,18 +71,20 @@ fun EnablitApp(view: View, acts: Acts, journey: Journey? = null) = EnablitDeskto
                     else if (view.phase == Phase.OFF || way.way == Way.ARRIVING && way.ms < Journey.FLIES_MS) StartScreen(view, acts)
                 }
             }
-            Said(view, acts)
+            if (view.ask == null) Said(view, acts, Modifier.align(Alignment.BottomCenter))
         }
         Asked(view, acts)
+        // Above an open question too: what went wrong must be possible to report there. A new question comes on top, so this one does again.
+        if (view.ask != null && view.toast != null) key(view.ask) { Popup(Alignment.BottomCenter) { EnablitDesktopTheme(view.look) { Said(view, acts) } } }
     }
 }
 
 @Composable
-private fun BoxScope.Said(view: View, acts: Acts) {
+private fun Said(view: View, acts: Acts, modifier: Modifier = Modifier) {
     val c = GraphiteTheme.colors
     val toast = view.toast ?: return
     LaunchedEffect(toast) { delay(if (toast.problem == null) 2_400 else 15_000); if (view.toast === toast) view.toast = null }
-    Row(Modifier.align(Alignment.BottomCenter).padding(24.dp, 22.dp).rises(toast, 14f, 260).clip(RoundedCornerShape(6.dp)).background(c.text).padding(20.dp, 11.dp).semantics { liveRegion = LiveRegionMode.Polite },
+    Row(modifier.padding(24.dp, 22.dp).rises(toast, 14f, 260).clip(RoundedCornerShape(6.dp)).background(c.text).padding(20.dp, 11.dp).semantics { liveRegion = LiveRegionMode.Polite },
         Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Say(toast.text, 16f, Modifier.widthIn(max = 560.dp), c.bg, FontWeight.Medium)
         toast.problem?.let { problem ->

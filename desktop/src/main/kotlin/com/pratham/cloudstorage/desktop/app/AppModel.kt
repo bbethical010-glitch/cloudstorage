@@ -203,7 +203,7 @@ class AppModel(
     private fun measure(hosting: DriveHosting? = node?.drive?.value) {
         hosting ?: return
         scope.launch {
-            val space = withContext(Dispatchers.IO) { runCatching { hosting.storage.availableBytes() to hosting.storage.totalBytes() }.getOrNull() } ?: return@launch
+            val space = withContext(Dispatchers.IO) { runCatching { hosting.storage.availableBytes() to hosting.storage.totalBytes() }.onFailure { DebugEventLogger.failure("DRIVE_SPACE", it) }.getOrNull() } ?: return@launch
             if (space.first != null) view.drive = view.drive.copy(free = space.first, total = space.second)
         }
     }
@@ -791,9 +791,9 @@ class AppModel(
         waking?.cancel(); wanted = false
         runCatching { cloud?.signOut() }.onFailure { DebugEventLogger.failure("SIGN_OUT", it) }
         runCatching { node?.stopAndWait() }.onFailure { DebugEventLogger.failure("STOP", it) }
-        runCatching { if (awakeAsked) ThisComputer.stayAwake(false) }
+        runCatching { if (awakeAsked) ThisComputer.stayAwake(false) }.onFailure { DebugEventLogger.failure("STAY_AWAKE", it) }
         scope.cancel()
-        runCatching { data?.close() }
+        runCatching { data?.close() }.onFailure { DebugEventLogger.failure("DATA_CLOSE", it) }
     }
 
     companion object {

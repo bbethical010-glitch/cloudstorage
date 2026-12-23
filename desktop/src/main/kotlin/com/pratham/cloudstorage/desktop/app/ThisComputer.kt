@@ -29,7 +29,7 @@ object ThisComputer {
         NetworkInterface.getNetworkInterfaces()?.asSequence().orEmpty().any { net ->
             net.isUp && !net.isLoopback && net.inetAddresses.asSequence().any { !it.isLinkLocalAddress && !it.isLoopbackAddress && (it is Inet4Address || !it.isSiteLocalAddress) }
         }
-    } catch (unknown: Exception) { true }
+    } catch (unknown: Exception) { DebugEventLogger.failure("ASK_NETWORK", unknown); true }
 
     fun open(file: Path) = Desktop.getDesktop().open(file.toFile())
     fun browse(address: String) = Desktop.getDesktop().browse(URI(address))

@@ -26,12 +26,18 @@ class ErrorsCanBeReportedTest {
 
     /** Every place that catches a failure logs it, or passes it on to something that does. */
     @Test fun `no failure is swallowed`() {
-        val model = text("AppModel.kt").lines()
-        val silent = model.withIndex().filter { (_, line) -> Regex("catch \\(\\w+: (Exception|Throwable|IOException)\\)").containsMatchIn(line) }.filter { (n, _) ->
-            val near = model.subList(n, minOf(n + 3, model.size)).joinToString("\n")
-            listOf("say(", "broken(", "DebugEventLogger.").none { it in near }
-        }.map { "AppModel.kt:${it.index + 1}" }
-        assertTrue(silent.isEmpty(), "$silent")
+        val known = setOf(
+            "Reports.kt: } catch (_: IOException) { Answer.LATER }", // Its answer is logged where it is used.
+            "AppModel.kt: val path = runCatching { CanonicalStoragePath", // A name to type again.
+        )
+        val silent = app.walkTopDown().filter { it.extension == "kt" }.flatMap { file ->
+            val lines = file.readLines()
+            lines.withIndex().filter { (_, line) -> Regex("catch \\(\\w+: (Exception|Throwable|IOException|LinkageError)\\)|runCatching").containsMatchIn(line) }.filter { (n, _) ->
+                val near = lines.subList(n, minOf(n + 3, lines.size)).joinToString("\n").let { it.substring(maxOf(it.indexOf("runCatching"), 0)) }
+                listOf("say(", "broken(", "DebugEventLogger.").none { it in near }
+            }.map { "${file.name}: ${it.value.trim()}" }
+        }.filter { found -> known.none { found.startsWith(it) } }.toList()
+        assertTrue(silent.isEmpty(), silent.joinToString("\n"))
     }
 
     /** Red text said by hand is only for what someone just typed or picked; everything else needs a report. */
