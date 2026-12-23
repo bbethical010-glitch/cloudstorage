@@ -1287,7 +1287,7 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
         }
         .associate { (key, value) -> key to value }
         .plus("X-Forwarded-For" to RelayWebSafety.callerAddress(
-            request.local.remoteHost, request.headers["CF-Connecting-IP"], onRender = config.onRender
+            request.local.remoteAddress, request.headers["CF-Connecting-IP"], onRender = config.onRender
         ))
 
     val relayRequest = RelayEnvelope(

@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.desktop.drives.DriveInfo
+import com.pratham.cloudstorage.desktop.host.NewVersion
 import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
 import java.nio.file.Path
 
@@ -68,6 +69,10 @@ sealed interface Ask {
     object NewLink : Ask
     object RemoveData : Ask
     object Log : Ask
+    object About : Ask
+    object Licences : Ask
+    /** The download page is open in the browser; the rest happens outside this window. */
+    object Updating : Ask
     data class Report(val problem: AppProblem) : Ask
     data class ReportText(val problem: AppProblem, val text: String) : Ask
     data class ReportDone(val outcome: Reports.Outcome, val reference: String) : Ask
@@ -75,6 +80,9 @@ sealed interface Ask {
 
 /** Said at the bottom of the window for a moment. With a [problem] it stays longer and can be reported. */
 data class Toast(val text: String, val problem: AppProblem? = null)
+
+/** [newest]: null when that isn't known. */
+data class About(val version: String, val ready: NewVersion? = null, val newest: Boolean? = null)
 
 /** Everything on the screen. [AppModel] writes it; screens only read it and call [Acts]. */
 class View {
@@ -85,6 +93,10 @@ class View {
     var face by mutableStateOf(Face.ON)
     /** Something the operator wants everyone to know. */
     var note by mutableStateOf<String?>(null)
+    /** A newer Enablit to tell about. When it is needed, nothing else is shown. */
+    var update by mutableStateOf<NewVersion?>(null)
+    /** For "About Enablit": also what the person said "Later" to. */
+    var about by mutableStateOf(About(""))
     /** The owner had this computer's record deleted. */
     var forgotten by mutableStateOf(false)
     var page by mutableStateOf(Page.HOME)
@@ -182,6 +194,8 @@ interface Acts {
     fun removeData() {}
     fun deleteRecord() {}
     fun shareAgain() {}
+    fun getUpdate() {}
+    fun laterUpdate() {}
     fun help() {}
     fun privacy() {}
     fun previewReport(problem: AppProblem, note: String, withComputer: Boolean) {}

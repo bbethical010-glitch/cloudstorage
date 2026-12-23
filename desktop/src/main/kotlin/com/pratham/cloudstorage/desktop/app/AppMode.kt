@@ -19,7 +19,8 @@ import java.nio.file.Path
 /**
  * What this run of the app may touch. Only the installed app uses the owner's data folder, their Keychain, the live
  * relay, real drives and the reports service. Started any other way (Gradle, an editor), it is for practice: a folder
- * under `build/`, a key in a file there, a relay on this computer, and folders that stand in for drives.
+ * under `build/`, a key in a file there, a relay on this computer, and folders that stand in for drives. The installed app
+ * does that too when it is started with `--practice=<folder>`.
  */
 class AppMode(
     val practice: Boolean,
@@ -34,9 +35,12 @@ class AppMode(
     val control: String? = null,
 ) {
     companion object {
-        private const val SERVICE = "https://easy-storage-control-api.pratham07work.workers.dev"
+        internal const val SERVICE = "https://easy-storage-control-api.pratham07work.workers.dev"
 
-        fun current(): AppMode = if (installed()) live() else practice(File(System.getProperty("enablit.practice") ?: "build/practice").absoluteFile)
+        fun current(): AppMode {
+            val practice = System.getProperty("enablit.practice")
+            return if (practice == null && installed()) live() else practice(File(practice ?: "build/practice").absoluteFile)
+        }
 
         /** jpackage's own launcher sets this; nothing else does. */
         private fun installed() = System.getProperty("jpackage.app-path") != null

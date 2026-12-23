@@ -110,6 +110,15 @@ function Row({ item, onSaved }: { item: ConfigItem; onSaved: () => void }) {
         </div>
       </>
     );
+  } else if (item.key.startsWith('desktop_')) {
+    control = (
+      <div className="inline">
+        <input type="text" className="mono" aria-label={item.label} maxLength={13} placeholder="1.2.0" value={String(draft ?? '')} onChange={(e) => setDraft(e.target.value)} />
+        <button type="button" className="btn primary" disabled={!dirty || saving} onClick={() => void save(String(draft).trim())}>
+          Save
+        </button>
+      </div>
+    );
   } else {
     control = (
       <div className="inline">

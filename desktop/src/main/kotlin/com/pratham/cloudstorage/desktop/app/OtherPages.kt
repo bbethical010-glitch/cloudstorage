@@ -88,7 +88,7 @@ private fun You(view: View, acts: Acts, modifier: Modifier) = Group("You", modif
 private fun Help(acts: Acts, modifier: Modifier) = Group("Help", modifier, listOf(
     { Go("Report a problem", "Tell us what went wrong") { acts.problem(manual()) } }, { Go("Get help", "Questions and answers, in your browser") { acts.help() } }))
 @Composable
-private fun AdvancedRow(acts: Acts, min: Int = 63) = Go("Advanced", "New link, log, privacy, remove Enablit", min = min) { acts.ask(Ask.Advanced) }
+private fun AdvancedRow(acts: Acts, min: Int = 63) = Go("Advanced", "New link, log, privacy, about Enablit", min = min) { acts.ask(Ask.Advanced) }
 
 @Composable
 fun MorePage(view: View, acts: Acts) = PageBody {

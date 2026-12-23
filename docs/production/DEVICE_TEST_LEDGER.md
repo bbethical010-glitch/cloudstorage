@@ -1516,3 +1516,13 @@ Needs the live backend with migration `0008`, an installed build and, for half o
 - Block the computer, and undo it. Send a note, and take it away.
 - "What Enablit shares": delete, and the row is gone; share again, and it is back.
 - A phone with the released app still checks in after the migration and the new API.
+
+### 2026-12-24 — Desktop DT6, installers and new versions (branch `feature/desktop-dt6`): DEFERRED_TESTS
+
+Needs the published download, a person who hasn't seen Enablit before and, for half of it, a Windows PC. The same steps passed on a Mac with local services, apart from the system's own questions.
+
+- Download from the website in Safari, Chrome and Edge; check the checksum with the page's line; install only by the page's steps. Note every question of macOS and Windows that the page doesn't mention, or words differently.
+- Windows: the `.msi` installs, makes a Start menu entry and a desktop icon with Enablit's picture, updates in place, and uninstalls. Browser and SmartScreen warnings are as on the page.
+- Update from one version to the next while Enablit runs, and after quitting it: same name, link, people and files. macOS asks for the key once; "Always Allow" settles it.
+- Raise "Newest" on the dashboard: the card shows within 6 hours, or after a restart. Raise the minimum: the update screen shows and the cloud goes on. Take both back: it ends by itself.
+- "Get it" opens the download page.

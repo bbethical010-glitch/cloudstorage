@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.ui_v2.components.weather.WeatherState
 import com.pratham.cloudstorage.ui_v2.components.weather.rememberReduceMotion
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
@@ -58,7 +59,8 @@ fun EnablitApp(view: View, acts: Acts, journey: Journey? = null) = EnablitDeskto
     }
     CompositionLocalProvider(LocalJourney provides way) {
         Box(Modifier.fillMaxSize().background(c.bg)) {
-            when (view.phase) {
+            if (view.update?.needed == true && view.phase in setOf(Phase.SETUP, Phase.OFF, Phase.ON)) UpdateNeeded(view, acts)
+            else when (view.phase) {
                 Phase.OPENING -> Unit
                 Phase.BROKEN -> Broken(view, acts)
                 Phase.SETUP -> SetupScreen(view, acts)
@@ -91,6 +93,24 @@ private fun Said(view: View, acts: Acts, modifier: Modifier = Modifier) {
         toast.problem?.let { problem ->
             Say("Report this problem", 15.5f, Modifier.clickable(role = Role.Button) { view.toast = null; acts.problem(problem) }, c.bg, FontWeight.Medium, underline = true)
             androidx.compose.material3.Icon(Lucide.X, "Close", Modifier.clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { view.toast = null }, c.bg)
+        }
+    }
+}
+
+/** This version may not be used any more. The cloud stays as it is meanwhile, so what is on can still be turned off, and the drive taken out. */
+@Composable
+private fun UpdateNeeded(view: View, acts: Acts) {
+    val c = GraphiteTheme.colors
+    val on = view.phase == Phase.ON
+    Column(Modifier.fillMaxSize().background(c.tintMustard).padding(40.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+        Weather(WeatherState.Starting, 200.dp)
+        Head("Time for a new Enablit", 38f, weight = FontWeight.Bold, line = 1.12f, align = TextAlign.Center)
+        Say("This version can’t be used any more. Get the new one to go on. " + if (on) "Your cloud stays on until then, and your files are fine." else "Your files are fine.", 18f, Modifier.widthIn(max = 560.dp), align = TextAlign.Center)
+        Btn("Get the new version", acts::getUpdate, Modifier.padding(top = 10.dp), BtnKind.PRIMARY, Lucide.Download, big = true)
+        Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            if (on) Btn("Turn off", { acts.turnOff() })
+            if (view.phase != Phase.SETUP && view.drive.canRemove && view.driveHere) Btn(if (view.ejecting) "Just a moment…" else "Safely remove", acts::removeDrive, enabled = !view.ejecting)
+            Btn("Quit", { acts.quit() }); ReportLink(acts, AppProblem("Enablit asks for an update", "UPDATE_NEEDED", screen = "update"))
         }
     }
 }

@@ -144,7 +144,7 @@ describe('relay ingest', () => {
 describe('public endpoints', () => {
   it('serves only public config keys', async () => {
     const json = (await (await app.request('/v1/public/config', {}, apiEnv())).json()) as Record<string, unknown>;
-    expect(Object.keys(json).sort()).toEqual(['maintenance_banner', 'min_app_version_code', 'remote_access_enabled']);
+    expect(Object.keys(json).sort()).toEqual(['desktop_latest_macos', 'desktop_latest_windows', 'desktop_min_macos', 'desktop_min_windows', 'maintenance_banner', 'min_app_version_code', 'remote_access_enabled']);
   });
 
   it('accepts a valid abuse report and rate-limits floods', async () => {
