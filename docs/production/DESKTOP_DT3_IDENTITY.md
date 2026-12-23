@@ -19,10 +19,12 @@ Data folder: `~/Library/Application Support/Enablit`, `%LOCALAPPDATA%\Enablit Da
   (`KeyUnavailable`), because a new key is a new address and every link and phone would lose this computer. The address is noted in the settings, so
   a key that disappears is noticed. The way back is the owner's decision: `newAddress()`.
 - **The key is read once** and kept in memory. macOS could otherwise ask at every signature.
-- **Accounts** use `NodeSecurity` unchanged: the same KDF, parameters and salts as the phone. Enablit's store and link files keep their phone names.
+- **Accounts** use `NodeSecurity` unchanged: the same KDF, parameters and salts as the phone. The two stores have the same names as on the phone.
 - **A damaged store stays as it is** and is reported (`StoreDamaged`), never read as "no account yet". `commit()` returns true only when it is on the disk.
 - **Forget this computer** stops hosting first, then deletes the key, accounts, sessions, links, settings and unfinished uploads, never files on the
   drive. If a part fails the rest still goes and `ForgetIncomplete` says so.
+- **What a crash leaves behind** (`.*.new` files, which may hold accounts) is deleted at the next start and when forgetting. Deleting never goes into a
+  link or a Windows junction.
 
 ## Decisions
 
@@ -38,7 +40,7 @@ Data folder: `~/Library/Application Support/Enablit`, `%LOCALAPPDATA%\Enablit Da
   the same address after closing and opening; another after `newAddress()`. No file in the data folder holds the private key in any form.
 - `ComputerDataTest`, `FileStoreTest`: refused, missing, damaged and swapped keys, a crash between two saves, damaged stores, failed saves.
 - `desktop.yml`: on both systems the installed app makes a key, and a second computer account gets a copy of it that it may read as a file. The
-  owner's account must open it and the second must not.
+  owner's account must open it and the second must be refused by the encryption: a missing file, a missing item or a timeout counts as a failure.
 
 ## For DT4
 

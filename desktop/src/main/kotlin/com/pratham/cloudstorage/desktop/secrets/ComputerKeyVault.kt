@@ -51,9 +51,10 @@ class ComputerKeyVault(private val slot: SecretSlot, private val settings: () ->
 
     /** The key first: if that fails, this is still the same computer with the same address. */
     @Synchronized override fun delete() {
+        val noted = settings() // Damaged settings have to stop this before the key is gone.
         slot.delete()
         loaded = null
-        if (!settings().edit().remove(ADDRESS).commit()) throw IOException("The old address could not be removed")
+        if (!noted.edit().remove(ADDRESS).commit()) throw IOException("The old address could not be removed")
     }
 
     private fun load(): NodeKey? {

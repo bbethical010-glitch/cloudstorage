@@ -38,6 +38,9 @@ internal object PrivateFiles {
         }
     }
 
+    /** What [write] left in [folder] when Enablit was killed halfway: it may hold accounts. */
+    fun removeLeftovers(folder: Path) = Files.newDirectoryStream(folder, ".*.new").use { it.forEach(Files::delete) }
+
     /** On Windows a virus scanner or backup may hold a file for a moment. */
     private fun patiently(move: () -> Unit) {
         repeat(5) { attempt ->

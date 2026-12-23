@@ -7,12 +7,12 @@ import com.pratham.cloudstorage.NodeSigner
 import java.io.Closeable
 import java.io.IOException
 import java.nio.channels.FileChannel
-import java.nio.channels.OverlappingFileLockException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.BasicFileAttributes
 
 /** Enablit already runs in this computer account. Two of them would undo each other's changes and share one address. */
 class AlreadyRunning : IOException("Enablit is already running")
@@ -64,23 +64,31 @@ class ComputerData private constructor(
         part { settingsFile.clear() }
         part { vault.delete() }
         part { accountsFile.clear(); NodeSecurity.resetLocalOwner(accountsFile) }
+        part { PrivateFiles.removeLeftovers(folder) }
         for (name in listOf("uploads", "cache")) part { deleteTree(folder.resolve(name)) }
         if (problems.isNotEmpty()) throw ForgetIncomplete(problems.distinctBy { it.message })
     }
 
-    override fun close() = lock.close()
+    override fun close() = synchronized(openHere) { lock.close(); openHere.remove(folder); Unit }
 
     companion object {
         /** Opens the data of this computer account, or throws [AlreadyRunning]. */
         fun open(folder: Path = defaultFolder(), key: (Path) -> SecretSlot = { systemSecret("node-key", it) }): ComputerData {
             PrivateFiles.folder(folder)
-            val lock = FileChannel.open(folder.resolve("in-use"), StandardOpenOption.CREATE, StandardOpenOption.WRITE)
-            try {
-                val held = try { lock.tryLock() } catch (_: OverlappingFileLockException) { null }
-                if (held == null) throw AlreadyRunning()
-                return ComputerData(folder, lock, key(folder))
-            } catch (error: Throwable) { lock.close(); throw error }
+            val here = folder.toRealPath()
+            synchronized(openHere) {
+                // Before touching the lock file: on macOS, closing it a second time in this process would free the lock.
+                if (here in openHere) throw AlreadyRunning()
+                val lock = FileChannel.open(here.resolve("in-use"), StandardOpenOption.CREATE, StandardOpenOption.WRITE)
+                try {
+                    lock.tryLock() ?: throw AlreadyRunning()
+                    PrivateFiles.removeLeftovers(here)
+                    return ComputerData(here, lock, key(here)).also { openHere.add(here) }
+                } catch (error: Throwable) { lock.close(); throw error }
+            }
         }
+
+        private val openHere = HashSet<Path>()
 
         /** Not `%LOCALAPPDATA%\Enablit`: the Windows installer may put the program itself there. */
         fun defaultFolder(): Path {
@@ -90,10 +98,11 @@ class ComputerData private constructor(
             else home.resolve("Library").resolve("Application Support").resolve("Enablit")
         }
 
-        /** Doesn't follow links, so it can't leave Enablit's own folder. */
+        /** Doesn't follow links, so it can't leave Enablit's own folder. Java calls a Windows junction a folder, but also "other". */
         private fun deleteTree(path: Path) {
             if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return
-            if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) Files.newDirectoryStream(path).use { it.forEach(::deleteTree) }
+            val kind = Files.readAttributes(path, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+            if (kind.isDirectory && !kind.isOther) Files.newDirectoryStream(path).use { it.forEach(::deleteTree) }
             Files.delete(path)
         }
     }

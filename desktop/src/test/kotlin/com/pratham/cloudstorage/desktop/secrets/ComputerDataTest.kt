@@ -96,7 +96,12 @@ class ComputerDataTest {
             NodeSecurity.establishLocalOwner(d.accounts, "owner", PASSWORD)
             DriveChoice("test-drive", "", "Drive").save(d.settings)
             Files.write(d.uploads.resolve("part"), ByteArray(9))
-            runCatching { Files.createSymbolicLink(d.cache.resolve("link"), drive) } // Windows may not allow links.
+            // A way out of Enablit's folder and onto the drive: a link, or on Windows a junction, which needs no special rights.
+            if (System.getProperty("os.name").startsWith("Windows")) {
+                assertEquals(0, ProcessBuilder("cmd", "/c", "mklink", "/J", "${d.cache.resolve("link")}", "$drive").redirectErrorStream(true).start().run { inputStream.readBytes(); waitFor() })
+            } else Files.createSymbolicLink(d.cache.resolve("link"), drive)
+            assertTrue(Files.exists(d.cache.resolve("link").resolve("photo.jpg")))
+            Files.write(folder.resolve(".NodeAuthSettings.json123.new"), "owner".toByteArray())
             val address = d.signer.identity().nodeId
             assertFailsWith<IllegalStateException> { d.forget { error("could not stop") } }
             assertTrue(NodeSecurity.hasAccount(d.accounts))
@@ -130,6 +135,8 @@ class ComputerDataTest {
         data { d ->
             assertFailsWith<StoreDamaged> { d.accounts }; assertFailsWith<StoreDamaged> { d.settings }
             assertFailsWith<StoreDamaged> { d.signer.identity() }
+            // The key must outlive a new address that can't be noted.
+            assertFailsWith<StoreDamaged> { d.newAddress {} }; assertTrue(secret.stored != null)
         }
         files.zip(good).forEach { (file, bytes) -> Files.write(file, bytes) }
         assertEquals(first, address()); assertTrue(data { NodeSecurity.hasAccount(it.accounts) })
@@ -139,8 +146,29 @@ class ComputerDataTest {
     }
 
     @Test fun enablitRunsOnceAtATime() {
-        data { assertFailsWith<AlreadyRunning> { ComputerData.open(folder) { secret } } }
+        data {
+            repeat(2) { assertFailsWith<AlreadyRunning> { ComputerData.open(folder) { secret } } }
+            // Still locked for another program after the refused tries: this one says "free" only if it gets the lock.
+            assertEquals("held", otherProgram())
+        }
+        assertEquals("free", otherProgram())
         address()
+    }
+
+    private fun otherProgram(): String {
+        val source = temporary.root.toPath().resolve("Lock.java")
+        Files.write(source, """class Lock { public static void main(String[] a) throws Exception {
+            var c = java.nio.channels.FileChannel.open(java.nio.file.Path.of(a[0]), java.nio.file.StandardOpenOption.WRITE);
+            System.out.print(c.tryLock() == null ? "held" : "free"); } }""".toByteArray())
+        val java = java.io.File(System.getProperty("java.home"), "bin/java").path
+        return ProcessBuilder(java, "$source", "${folder.resolve("in-use")}").redirectError(ProcessBuilder.Redirect.DISCARD).start().run { String(inputStream.readBytes()).also { waitFor() } }
+    }
+
+    @Test fun whatACrashLeftBehindIsRemovedAtTheNextStart() {
+        address()
+        val left = folder.resolve(".NodeAuthSettings.json123.new").also { Files.write(it, "owner".toByteArray()) }
+        address()
+        assertFalse(Files.exists(left))
     }
 
     private companion object { const val PASSWORD = "correct horse battery" }
