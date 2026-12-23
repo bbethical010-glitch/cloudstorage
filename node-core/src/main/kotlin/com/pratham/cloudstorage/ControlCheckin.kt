@@ -74,6 +74,15 @@ object ControlCheckinProtocol {
     } catch (_: IllegalStateException) {
         null
     }
+
+    /** `GET /v1/public/config`: the settings on their own, not wrapped like a check-in response. */
+    fun parsePublicConfig(text: String?): PublicControlConfig? = try {
+        if (text.isNullOrBlank()) null else gson.fromJson(text, PublicControlConfig::class.java)
+    } catch (_: JsonSyntaxException) {
+        null
+    } catch (_: IllegalStateException) {
+        null
+    }
 }
 
 /** What the app currently believes the operator has configured. Persisted across restarts. */
@@ -92,6 +101,10 @@ object ControlPolicy {
     const val PAUSE_TTL_MS = 24L * 60L * 60L * 1000L
     /** Node starts don't check in more often than this (the backend allows 30 per hour). */
     const val MIN_START_INTERVAL_MS = 10L * 60L * 1000L
+    /** Opening the app doesn't ask for the oldest supported version more often than this. */
+    const val VERSION_CHECK_INTERVAL_MS = 60_000L
+    /** While an update is required it asks more often, so lowering the minimum lets people back in quickly. */
+    const val VERSION_CHECK_BLOCKED_INTERVAL_MS = 15_000L
 
     /**
      * Next state after an attempt. Fails open: only a successful response changes the operator
@@ -117,8 +130,23 @@ object ControlPolicy {
     fun remoteAccessAllowed(state: ControlState, now: Long): Boolean =
         state.remoteAccessEnabled || now - state.lastCheckinAt > PAUSE_TTL_MS
 
+    /**
+     * Next state after asking only for the public settings. It changes the minimum version and nothing else:
+     * the pause depends on when a signed check-in last confirmed it, and the check-in times throttle the next one.
+     * A failed request, an unreadable answer or a missing field leaves the minimum as it was.
+     */
+    fun afterPublicConfig(current: ControlState, httpStatus: Int?, config: PublicControlConfig?): ControlState {
+        val minimum = config?.min_app_version_code ?: return current
+        if (httpStatus == null || httpStatus !in 200..299) return current
+        return current.copy(minAppVersionCode = minimum.coerceAtLeast(0L))
+    }
+
     fun updateRequired(state: ControlState, versionCode: Long): Boolean =
         state.minAppVersionCode > 0 && versionCode < state.minAppVersionCode
+
+    /** [lastAskedAt] and [now] come from the same clock; null means not asked since the app started. */
+    fun shouldCheckVersion(lastAskedAt: Long?, now: Long, updateRequired: Boolean): Boolean =
+        lastAskedAt == null || now - lastAskedAt >= if (updateRequired) VERSION_CHECK_BLOCKED_INTERVAL_MS else VERSION_CHECK_INTERVAL_MS
 
     fun shouldCheckIn(state: ControlState, now: Long, minIntervalMs: Long): Boolean =
         now - state.lastAttemptAt >= minIntervalMs

@@ -59,7 +59,7 @@ class GraphiteG3Shots {
             OperationErrorCardV2(AndroidOperationErrorV2(AndroidOperationV2.HOST_START, "no internet: network is unreachable"), onRetry = {}, onDismiss = {})
             ProblemCard(AndroidErrorKind.RELAY_UNREACHABLE.problem(), details = "Error · connection_failure")
             ProblemCard(NoticeKind.BATTERY.problem())
-            ProblemCard(NoticeKind.UPDATE_REQUIRED.problem(), details = "Version 1.18 is older than the oldest supported version.")
+            ProblemCard(NoticeKind.UPDATE_REQUIRED.problem())
         }
     }
 

@@ -27,6 +27,7 @@ class FixCallbacks(
     val onChooseFolder: (() -> Unit)? = null,
     val onRestartCloud: (() -> Unit)? = null,
     val onOpenAdvancedSettings: (() -> Unit)? = null,
+    val onUpdateApp: (() -> Unit)? = null,
 )
 
 /** The real action behind each fix, or null when this screen cannot perform it. */
@@ -43,6 +44,7 @@ fun FixAction.handler(context: Context, callbacks: FixCallbacks, copyDetails: ((
     FixAction.RESTART_CLOUD -> callbacks.onRestartCloud
     FixAction.CHECK_ADDRESS -> callbacks.onOpenAdvancedSettings
     FixAction.COPY_DETAILS -> copyDetails
+    FixAction.UPDATE_APP -> callbacks.onUpdateApp
     FixAction.PICK_ANOTHER_NAME -> null // inline: the name field itself says what to do
 }
 

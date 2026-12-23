@@ -107,7 +107,8 @@ fun MainAppContainerV2(
     onOpenNotificationSettings: () -> Unit,
     onSetOwnerPassword: (String, String) -> Unit,
     onRetryOperation: () -> Unit = {},
-    onDismissOperation: () -> Unit = {}
+    onDismissOperation: () -> Unit = {},
+    updateOffer: UpdateOfferV2? = null
 ) {
     // G3e: the mission tour replaces the old walkthrough. Missions tick on real events (cloud on, a browser
     // sign-in, an upload, a share link); people who finished the old tour get a one-time offer instead.
@@ -242,7 +243,8 @@ fun MainAppContainerV2(
                                     onOpenSettings = { currentTab = AppTabV2.Settings },
                                     tour = tour.takeIf { !setupActive && selectedUri != null && hasOwnerAccount },
                                     onConnectPhone = { currentTab = AppTabV2.Remote },
-                                    onResetPassword = onResetPassword
+                                    onResetPassword = onResetPassword,
+                                    updateOffer = updateOffer
                                 )
 
                                 screen.tab == AppTabV2.Files -> FilesScreenV2(

@@ -14,7 +14,8 @@
     "OPEN_BATTERY": "Open battery settings",
     "SHOW_AUTOLAUNCH": "Show me how",
     "ALLOW_NOTIFICATIONS": "Allow notifications",
-    "PICK_ANOTHER_NAME": "Pick another name"
+    "PICK_ANOTHER_NAME": "Pick another name",
+    "UPDATE_APP": "Update Enablit"
   },
   "androidKinds": {
     "NO_INTERNET": {
@@ -140,9 +141,16 @@
     "UPDATE_REQUIRED": {
       "level": "stop",
       "title": "Time for a quick update",
-      "why": "This version is too old to connect. Updating takes a minute.",
-      "fix": null,
+      "why": "This version of Enablit is too old to keep using. Your files stay where they are. Your cloud switches off for a moment while Enablit updates.",
+      "fix": "UPDATE_APP",
       "weather": "Needs"
+    },
+    "UPDATE_AVAILABLE": {
+      "level": "nudge",
+      "title": "A new version is ready",
+      "why": "Your cloud switches off for a moment while Enablit updates.",
+      "fix": "UPDATE_APP",
+      "weather": null
     },
     "MAINTENANCE": {
       "level": "quiet",
