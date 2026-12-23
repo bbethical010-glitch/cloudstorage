@@ -31,6 +31,13 @@ The cloud behind the screens is built and tested. The screens are drawn and **wa
     recent activity is kept in memory only, so with none yet (after a restart) the files take the full width;
   - the switch shows what the person chose, so it stays on while the drive is unplugged. Files says it can't open the drive, never that it is empty;
   - setup as on the phone: welcome, drive, name and password, turn it on, "Waking up…", your link.
+  - The start (owner, 2026-12-23: "until the cloud isn't started, there should be no element visible on the screen"):
+    - while the cloud is off, the window holds only the start screen: the weather, one sentence, "Turn on my cloud" and the drive. No menu, link or files;
+    - turning on goes night, dawn (three real steps), day. The weather then moves to its card and the menu, drive, link, files, activity and corner controls arrive in turn, in about two seconds;
+    - turning off plays it back in under a second. If a file is moving, it asks first;
+    - a problem before the start uses the same screen, with one action and "Report this problem". A problem after the start keeps Home;
+    - while off, Safely remove is in the menu bar menu;
+    - with "reduce motion" on, it is a short fade. In the app, each step must follow what really happened, never a timer;
   - Left out of the phone's More page until the owner says otherwise: Connect another phone, guests seeing the Public folder, phone performance.
   - More work than the version before: a Files page in the app itself (folders, search, add, rename, share, Bin), Getting started, and stopping a file that is moving.
 - Asked with it: opening at sign-in and staying awake are both **off** until the person switches them on.
