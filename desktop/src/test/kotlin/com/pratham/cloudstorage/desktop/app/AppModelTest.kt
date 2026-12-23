@@ -4,6 +4,8 @@ import com.google.gson.JsonParser
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.desktop.ControlService
+import com.pratham.cloudstorage.desktop.host.NewVersion
+import com.pratham.cloudstorage.desktop.host.Version
 import com.pratham.cloudstorage.desktop.LocalRelay
 import com.pratham.cloudstorage.desktop.drives.EjectResult
 import com.pratham.cloudstorage.desktop.secrets.KeyUnavailable
@@ -53,11 +55,11 @@ class AppModelTest {
     @After fun tidy() { closing.asReversed().forEach { it() }; ui.shutdown() }
 
     private fun relay() = LocalRelay(temporary.root).also { closing += it::close }.url
-    private fun model(relay: String, secret: SecretSlot? = null, ejector: EjectResult = EjectResult.SAFE_TO_UNPLUG, giveUp: Long = 60_000, control: String? = null): AppModel {
+    private fun model(relay: String, secret: SecretSlot? = null, ejector: EjectResult = EjectResult.SAFE_TO_UNPLUG, giveUp: Long = 60_000, control: String? = null, version: String = "from source"): AppModel {
         stick.mkdirs().let { File(stick, "Photos").mkdirs(); File(stick, "Photos/beach.jpg").writeText("sun"); File(stick, "note.txt").writeText("hello") }
         val usual = AppMode.practice(File(temporary.root, "practice"), relay)
         val mode = AppMode(true, usual.folder, secret?.let { { _: Path -> it } } ?: usual.key, relay, usual.drives, { ejector }, null, control)
-        return AppModel(mode, window, ui.asCoroutineDispatcher(), { network }, readMs = 0, awakeMs = 50, giveUpMs = giveUp, checkMs = 100, clock = { System.currentTimeMillis() + later }).also { closing += it::shutDown; it.on { open() } }
+        return AppModel(mode, window, ui.asCoroutineDispatcher(), { network }, readMs = 0, awakeMs = 50, giveUpMs = giveUp, checkMs = 100, version = version, clock = { System.currentTimeMillis() + later }).also { closing += it::shutDown; it.on { open() } }
     }
     private fun <T> AppModel.on(work: AppModel.() -> T): T = ui.submit<T> { work() }.get()
     private fun AppModel.waitFor(what: String, seconds: Long = 40, done: View.() -> Boolean) {
@@ -197,9 +199,35 @@ class AppModelTest {
         app.on { deleteRecord() }; app.waitFor("the note to go") { forgotten && note == null }; assertEquals(Face.BLOCKED, app.view.face) // The relay still refuses it.
         service.blocked = false; later += 25 * 3_600_000; app.waitFor("the block to lapse") { face == Face.ON }
 
-        service.blocked = true; app.on { shareAgain() }; app.waitFor("the block again") { face == Face.BLOCKED && note == "Hello." }
+        service.blocked = true; app.on { shareAgain() }; app.waitFor("the block again, and the button") { face == Face.BLOCKED && note == "Hello." && !working }
         app.on { deleteRecord() }; app.waitFor("it to be deleted") { forgotten }
         app.on { newLink() }; app.waitFor("the new link without the block") { !working && face == Face.ON }
+    }
+
+    @Test fun `a newer version is said, later means later, and a needed one leaves nothing else but a way out`() {
+        val service = ControlService().also { closing += it::close }; val relay = relay()
+        fun say(newest: String, oldest: String) { service.versions = """{"desktop_latest_macos":"$newest","desktop_min_macos":"$oldest","desktop_latest_windows":"$newest","desktop_min_windows":"$oldest"}""" }
+        val app = model(relay, control = service.url, version = "1.9.0"); app.waitFor("that this is the newest") { about.newest == true || service.asked.isNotEmpty() && about.version == "1.9.0" }
+        app.setUp(); assertNull(app.view.update); assertEquals(listOf("GET /v1/public/config []"), service.asked.distinct()); assertEquals(0, service.sent.size) // Before the cloud was ever on.
+
+        say("1.10.0", ""); later += 7 * 3_600_000; app.waitFor("the news") { update == NewVersion(Version(1, 10, 0), false) }
+        app.on { laterUpdate() }; app.waitFor("Later") { update == null }; assertEquals("1.10.0", app.view.about.ready.toString().substringAfter("version=").substringBefore(","))
+        later += 7 * 3_600_000; Thread.sleep(300); assertNull(app.view.update)
+        say("1.10.1", ""); later += 7 * 3_600_000; app.waitFor("the next one") { update?.version == Version(1, 10, 1) }
+
+        app.goOn(); say("1.10.1", "1.10.0"); later += 7 * 3_600_000; app.waitFor("that it is needed") { update?.needed == true }
+        app.on { laterUpdate() }; Thread.sleep(300); assertTrue(app.view.update!!.needed)
+        assertEquals(Phase.ON, app.view.phase); assertEquals(200, signIn(app.view.link!!, "maya", PASSWORD)) // The cloud goes on.
+        // What can't be read, or isn't there, changes nothing; a withdrawn minimum lets people in again within a minute or two.
+        for (wrong in listOf("<html>", "[]", """{"desktop_latest_macos":5}""", """{"desktop_latest_macos":"https://example.com","desktop_min_macos":""}""")) { service.versions = wrong; later += 61_000; Thread.sleep(250); assertTrue(app.view.update!!.needed, wrong) }
+        service.up = false; later += 61_000; Thread.sleep(250); assertTrue(app.view.update!!.needed); service.up = true
+        say("1.10.1", ""); later += 31 * 60_000; app.waitFor("the end of it") { update?.needed == false }
+        say("1.8.0", "1.8.0"); later += 7 * 3_600_000; app.waitFor("nothing newer") { update == null && about.newest == true }
+    }
+
+    @Test fun `a copy started from source is never told to update`() {
+        val service = ControlService().also { closing += it::close }; service.versions = """{"desktop_latest_macos":"9.0.0","desktop_min_macos":"9.0.0","desktop_latest_windows":"9.0.0","desktop_min_windows":"9.0.0"}"""
+        val app = model(relay(), control = service.url); app.setUp(); Thread.sleep(500); assertNull(app.view.update); assertEquals(0, service.asked.size)
     }
 
     @Test fun `nothing waits for a service that is away`() {

@@ -19,6 +19,8 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.desktop.drives.DriveInfo
+import com.pratham.cloudstorage.desktop.host.NewVersion
+import com.pratham.cloudstorage.desktop.host.Version
 import com.pratham.cloudstorage.ui_v2.components.weather.LocalReduceMotion
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
@@ -74,7 +76,10 @@ class ScreensTest {
         "files-gone" to face(Face.DRIVE_AWAY).apply { page = Page.FILES }, "files-removed" to face(Face.REMOVED).apply { page = Page.FILES }, "files-nothing" to view { page = Page.FILES; words = "zzz"; files = Loaded.Here(Listing(emptyList(), 0)) }, "files-error" to view { page = Page.FILES; files = Loaded.Failed(problem) },
         "bin" to view { page = Page.BIN }, "activity" to view { page = Page.ACTIVITY; moving = this@ScreensTest.moving; notFinished = listOf(NotFinished("9", "Trip photos.zip", false)) }, "sharing" to view { page = Page.SHARING }, "more" to view { page = Page.MORE },
         "broken" to view(Phase.BROKEN) { broken = problem; brokenText = "Enablit can’t read its settings" to "Your files on the drive are fine. Restart your computer and try again." },
-        "toast" to view { toast = Toast("The name didn’t change", problem) },
+        "update" to view { update = new }, "update-note" to view { update = new; note = "Enablit online restarts tonight at 02:00 UTC, for about five minutes." }, "update-first" to view { update = new; showMissions = true; happened = emptyList() },
+        "update-off" to off(Stage.Resting) { update = new }, "update-away" to off(Stage.DriveAway) { update = new }, "update-needed" to view { update = needed }, "update-needed-off" to off(Stage.Resting) { update = needed }, "update-needed-setup" to setup(SetupStep.WELCOME) { update = needed },
+        "update-get" to asked(Ask.Updating), "ask-about" to asked(Ask.About, Page.MORE).apply { about = About("1.0.0", newest = true) }, "ask-about-new" to asked(Ask.About, Page.MORE).apply { about = About("1.0.0", new, false) },
+        "ask-licences" to asked(Ask.Licences, Page.MORE), "toast" to view { toast = Toast("The name didn’t change", problem) },
         "ask-how" to asked(Ask.How), "ask-code" to asked(Ask.Code), "ask-joined" to asked(Ask.PhoneIsIn), "ask-file" to asked(Ask.FileMenu(files[0]), Page.FILES), "ask-share" to asked(Ask.ShareFile(files[0]), Page.FILES), "ask-invite" to asked(Ask.Invite),
         "ask-invited" to asked(Ask.Invited("Priya", "blue-river-lamp-581")), "ask-person" to asked(Ask.ChangePerson(Person("2", "Asha", 1, false, true)), Page.SHARING), "ask-busy" to asked(Ask.DriveBusy(false)), "ask-pick" to asked(Ask.PickDrive),
         "ask-password" to asked(Ask.Password, Page.MORE).apply { askProblem = "The password now isn’t right." }, "ask-look" to asked(Ask.Look, Page.MORE), "ask-advanced" to asked(Ask.Advanced, Page.MORE), "ask-shares" to asked(Ask.Shares, Page.MORE), "ask-shares-not" to asked(Ask.Shares, Page.MORE).apply { forgotten = true }, "ask-report" to asked(Ask.Report(problem)),
@@ -82,6 +87,7 @@ class ScreensTest {
         "ask-data" to asked(Ask.RemoveData), "ask-sent" to asked(Ask.ReportDone(Reports.Outcome.SENT, "1a2b3c4d")),
     )
     private fun drive0() = drive
+    private val new = NewVersion(Version(1, 0, 1), false); private val needed = NewVersion(Version(1, 0, 1), true)
 
     private fun draw(name: String, view: View, journey: Journey? = null, width: Int = 1080, height: Int = 666) = onWindowThread {
         val scene = ImageComposeScene(width, height, Density(1f)) { CompositionLocalProvider(LocalReduceMotion provides true) { EnablitApp(view, NoActs, journey) } }

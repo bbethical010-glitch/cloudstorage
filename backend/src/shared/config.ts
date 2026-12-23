@@ -28,6 +28,47 @@ function int(min: number, max: number) {
 
 export class ConfigError extends Error {}
 
+/** The Mac and Windows app's versions are three plain numbers (desktop/gradle.properties); its installers need them so. */
+export const DESKTOP_VERSION = /^[1-9]\d{0,2}\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,4})$/;
+
+/** Below 0: [a] is older than [b]. By number, so that 1.10.0 comes after 1.9.0. */
+export function compareVersions(a: string, b: string): number {
+  const [left, right] = [a, b].map((v) => v.split('.').map(Number));
+  for (let i = 0; i < 3; i++) if (left[i] !== right[i]) return left[i] - right[i];
+  return 0;
+}
+
+function version(value: unknown): string {
+  if (typeof value !== 'string') throw new ConfigError('must be text');
+  const trimmed = value.trim();
+  if (trimmed && !DESKTOP_VERSION.test(trimmed)) throw new ConfigError('must be three numbers like 1.2.0, or empty');
+  return trimmed;
+}
+
+const latest = <K extends string>(key: K, system: string) =>
+  ({
+    key,
+    label: `Newest ${system} app`,
+    description: `Computers with an older version say that a new one is ready and open the download page. Set it only once the installer is published and checked. Empty says nothing.`,
+    defaultValue: '',
+    public: true,
+    sensitive: true,
+    consumedBy: 'computer app (not released)',
+    parse: version,
+  }) satisfies ConfigDefinition<string>;
+
+const oldest = <K extends string>(key: K, system: string) =>
+  ({
+    key,
+    label: `Oldest ${system} app that may be used`,
+    description: `Older versions ask for the update before anything else. Their cloud stays on meanwhile. For versions that must not be used any more; it can't be newer than the newest one. Empty turns the check off.`,
+    defaultValue: '',
+    public: true,
+    sensitive: true,
+    consumedBy: 'computer app (not released)',
+    parse: version,
+  }) satisfies ConfigDefinition<string>;
+
 export const CONFIG_DEFINITIONS = [
   {
     key: 'min_app_version_code',
@@ -39,6 +80,10 @@ export const CONFIG_DEFINITIONS = [
     consumedBy: 'Android app',
     parse: int(0, 2_000_000_000),
   } satisfies ConfigDefinition<number>,
+  latest('desktop_latest_macos', 'Mac'),
+  oldest('desktop_min_macos', 'Mac'),
+  latest('desktop_latest_windows', 'Windows'),
+  oldest('desktop_min_windows', 'Windows'),
   {
     key: 'remote_access_enabled',
     label: 'Remote access (kill switch)',
@@ -129,6 +174,21 @@ export type ConfigKey = (typeof CONFIG_DEFINITIONS)[number]['key'];
 
 export function definitionFor(key: string): ConfigDefinition<unknown> | undefined {
   return CONFIG_DEFINITIONS.find((d) => d.key === key) as ConfigDefinition<unknown> | undefined;
+}
+
+/** What one setting can't know by itself: nobody may be told to get a version that isn't there. */
+export function checkTogether(key: string, value: unknown, current: Record<string, unknown>): void {
+  const next: Record<string, unknown> = { ...current, [key]: value };
+  for (const system of ['macos', 'windows']) {
+    if (key !== `desktop_latest_${system}` && key !== `desktop_min_${system}`) continue;
+    const newest = String(next[`desktop_latest_${system}`]);
+    const minimum = String(next[`desktop_min_${system}`]);
+    if (minimum && (!newest || compareVersions(minimum, newest) > 0)) {
+      throw new ConfigError(
+        key.startsWith('desktop_min') ? `can't be newer than the newest version (${newest || 'not set'})` : `can't be older than the oldest version that may be used (${minimum})`,
+      );
+    }
+  }
 }
 
 export async function readConfig(db: D1Database): Promise<Record<string, { value: unknown; updatedAt: number | null; updatedBy: string | null }>> {

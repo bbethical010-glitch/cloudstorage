@@ -22,6 +22,13 @@ class NodeCoreBoundaryTest {
         assertEquals(emptyList(), found)
     }
 
+    /** `remoteHost` asks the name service who is calling and holds up the server until it answers, or doesn't (12-24). */
+    @Test fun nobodyLooksUpTheNameOfACaller() {
+        val found = listOf(File("src/main"), File("../relay/src/main/kotlin")).flatMap { it.walkTopDown().filter { file -> file.extension == "kt" }.toList() }.also { assertTrue(it.size > 40) }
+            .flatMap { file -> code(file.readText()).mapIndexedNotNull { i, line -> if (Regex("\\b(remoteHost|canonicalHostName)\\b").containsMatchIn(line)) "${file.name}:${i + 1} ${line.trim()}" else null } }
+        assertEquals(emptyList(), found, "Use remoteAddress")
+    }
+
     @Test fun theCheckSeesImportsAndFullNames() {
         assertTrue(code("import android.net.Uri").any(android::containsMatchIn))
         assertTrue(code("val t = android.os.SystemClock.elapsedRealtime()").any(android::containsMatchIn))

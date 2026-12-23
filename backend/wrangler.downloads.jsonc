@@ -1,0 +1,13 @@
+{
+  // Hands out the Mac and Windows installers (docs/production/DESKTOP_DT6_DOWNLOADS.md). Nothing else: no database,
+  // no secrets, no way to write. A Worker of its own, so that the control API never depends on the bucket.
+  // Before the first deploy: switch R2 on in the Cloudflare dashboard, then `npx wrangler r2 bucket create enablit-installers`.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "enablit-downloads",
+  "main": "src/downloads/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "r2_buckets": [{ "binding": "INSTALLERS", "bucket_name": "enablit-installers" }],
+  "observability": { "enabled": true }
+}

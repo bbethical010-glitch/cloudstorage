@@ -122,7 +122,7 @@ fun runEnablit(atLogin: Boolean) {
                     Item("Copy link", onClick = model::copyLink); Item("Show code", onClick = { window.show(); model.ask(Ask.Code) })
                 }
                 Phase.OFF -> { Item(if (view.stage is Stage.Waking) "Waking up…" else "Your cloud is off", enabled = false, onClick = {}); Separator()
-                    if (view.stage is Stage.Waking) Item("Stop", onClick = { model.turnOff() }) else Item("Turn on", onClick = { window.show(); model.turnOn() }) }
+                    if (view.stage is Stage.Waking) Item("Stop", onClick = { model.turnOff() }) else if (view.update?.needed != true) Item("Turn on", onClick = { window.show(); model.turnOn() }) }
                 else -> Unit
             }
             if ((view.phase == Phase.ON || view.phase == Phase.OFF) && view.drive.canRemove && view.driveHere) Item("Safely remove", onClick = { window.show(); model.removeDrive() })

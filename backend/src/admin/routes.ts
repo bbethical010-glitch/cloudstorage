@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { CONFIG_DEFINITIONS, ConfigError, configValue, definitionFor, readConfig } from '../shared/config';
+import { checkTogether, CONFIG_DEFINITIONS, ConfigError, configValue, definitionFor, readConfig } from '../shared/config';
 import { audit, rateLimit } from '../shared/store';
 import { probeIsDue, probeRelay } from '../jobs/relayProbe';
 import { actorOf, apiError, readJson, requireSession, requireStepUp, type AdminApp, type AdminContext } from './context';
@@ -492,13 +492,15 @@ dataRoutes.put('/config/:key', requireStepUp, async (c) => {
   if (!def) return apiError(c, 404, 'unknown_key');
   const body = await readJson<{ value?: unknown }>(c);
   if (!body || !('value' in body)) return apiError(c, 400, 'invalid_request');
+  const current = await readConfig(c.env.CONTROL_DB);
   let value: unknown;
   try {
     value = def.parse(body.value);
+    checkTogether(def.key, value, Object.fromEntries(Object.entries(current).map(([key, entry]) => [key, entry.value])));
   } catch (error) {
     return apiError(c, 400, 'invalid_value', error instanceof ConfigError ? `${def.label} ${error.message}.` : 'Invalid value.');
   }
-  const before = (await readConfig(c.env.CONTROL_DB))[def.key].value;
+  const before = current[def.key].value;
   const now = Date.now();
   await c.env.CONTROL_DB.prepare(
     'INSERT INTO config (key, value, updated_at, updated_by) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(key) DO UPDATE SET value = ?2, updated_at = ?3, updated_by = ?4',

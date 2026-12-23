@@ -20,6 +20,8 @@ export default defineConfig(async () => {
         main: './src/admin/index.ts',
         wrangler: { configPath: './wrangler.admin.jsonc' },
         miniflare: {
+          // Only the downloads Worker has it (wrangler.downloads.jsonc).
+          r2Buckets: ['INSTALLERS'],
           bindings: {
             TEST_MIGRATIONS: migrations,
             IP_HASH_SALT: 'test-salt',

@@ -37,7 +37,7 @@ import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 
 /** In the phone's order: the weather is the switch, then the drive, your link, your files and what happened. */
 @Composable
-fun HomePage(view: View, acts: Acts) = PageBody(least = if (view.note == null) 640.dp else 735.dp) {
+fun HomePage(view: View, acts: Acts) = PageBody(least = 640.dp + 95.dp * listOfNotNull(view.note, view.update).size) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(18.dp)) {
         Hero(view, acts, Modifier.weight(1.42f).fillMaxHeight().part(Part.HERO))
         TheDrive(view, acts, Modifier.weight(1f).fillMaxHeight().part(Part.DRIVE))
@@ -45,6 +45,12 @@ fun HomePage(view: View, acts: Acts) = PageBody(least = if (view.note == null) 6
     view.note?.let { note ->
         Card(Modifier.fillMaxWidth(), pad = PaddingValues(20.dp, 14.dp)) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Tile(Lucide.Megaphone); Column(Modifier.weight(1f)) { Head("A note from Enablit", 17f); Say(note, 15f) }
+        } }
+    }
+    view.update?.let { new ->
+        Card(Modifier.fillMaxWidth(), pad = PaddingValues(20.dp, 14.dp)) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tile(Lucide.Sparkles); Column(Modifier.weight(1f)) { Head("A new version of Enablit is ready", 17f); Say("Version ${new.version}. It takes a few minutes, and your files stay where they are.", 15f) }
+            Btn("Later", acts::laterUpdate, kind = BtnKind.LINK); Btn("Get it", acts::getUpdate, icon = Lucide.Download)
         } }
     }
     LinkCard(view, acts, Modifier.part(Part.LINK))

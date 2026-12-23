@@ -18,8 +18,16 @@ internal class ControlService : AutoCloseable {
     @Volatile var note = ""
     @Volatile var blocked = false
     @Volatile var up = true
+    /** What `GET /v1/public/config` says about versions, and how often it was asked. */
+    @Volatile var versions = """{"desktop_latest_macos":"","desktop_min_macos":"","desktop_latest_windows":"","desktop_min_windows":""}"""
+    val asked = CopyOnWriteArrayList<String>()
 
     private val server = HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0).apply {
+        createContext("/v1/public/config") { exchange -> exchange.use {
+            // Nothing about the computer may come along.
+            asked += "${it.requestMethod} ${it.requestURI} " + it.requestHeaders.keys.filter { name -> name.startsWith("X-", ignoreCase = true) || name.equals("Cookie", ignoreCase = true) }
+            val answer = versions.toByteArray(); it.sendResponseHeaders(if (up) 200 else 500, answer.size.toLong()); it.responseBody.write(answer)
+        } }
         createContext("/") { exchange -> exchange.use {
             val body = it.requestBody.readBytes(); val path = it.requestURI.path
             fun header(name: String) = it.requestHeaders.getFirst("X-Node-$name").orEmpty()

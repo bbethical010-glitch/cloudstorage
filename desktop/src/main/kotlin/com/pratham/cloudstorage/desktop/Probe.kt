@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.desktop
 
+import com.pratham.cloudstorage.desktop.app.AppMode
 import com.pratham.cloudstorage.desktop.drives.DriveInfo
 import com.pratham.cloudstorage.desktop.drives.Drives
 import com.pratham.cloudstorage.desktop.host.NodeCheck
@@ -35,8 +36,21 @@ private fun probe(println: (String) -> Unit): Int {
     println("keyStore ok=${key.ok} ms=${key.millis} nodeId=${key.nodeId?.let { "${it.take(6)}…(${it.length} hex)" }} detail=${key.detail}")
     val node = runCatching { NodeCheck.run() }
     println("node " + node.fold({ "ok=true $it" }, { "ok=false ${generateSequence(it) { e -> e.cause }.take(6).joinToString(" < ") { e -> "${e.javaClass.name}: ${e.message}" }}" }))
-    return if (drives.isSuccess && key.ok && node.isSuccess) 0 else 1
+    val secure = secureConnection()
+    println("secureConnection $secure")
+    return if (drives.isSuccess && key.ok && node.isSuccess && !secure.startsWith("ok=false")) 0 else 1
 }
+
+/**
+ * Whether the bundled runtime can make a secure connection: without its certificates or ciphers the app would reach nothing.
+ * Asks for the public settings, which registers nothing. Any answer will do, and no internet is not the app's fault.
+ */
+private fun secureConnection(): String = try {
+    val connection = java.net.URL("${AppMode.SERVICE}/v1/public/config").openConnection() as javax.net.ssl.HttpsURLConnection
+    connection.connectTimeout = 15_000; connection.readTimeout = 15_000; connection.setRequestProperty("User-Agent", "Enablit desktop")
+    try { "ok=true status=${connection.responseCode} ${connection.cipherSuite}" } finally { connection.disconnect() }
+} catch (failure: javax.net.ssl.SSLException) { "ok=false ${failure.javaClass.simpleName}: ${failure.message}" }
+catch (failure: java.io.IOException) { "ok=unknown ${failure.javaClass.simpleName}" }
 
 internal fun describe(d: DriveInfo): String =
     "[${if (d.external) "external" else "internal"}] \"${d.name}\" at ${d.mountPoint} · ${d.fileSystem}" +

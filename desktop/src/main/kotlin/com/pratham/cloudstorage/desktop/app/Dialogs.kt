@@ -156,10 +156,18 @@ fun Asked(view: View, acts: Acts) {
             Triple("Get a new link", "The old one stops working") { acts.ask(Ask.NewLink) }, Triple("Technical log", "For our support team") { acts.ask(Ask.Log) },
             Triple("What Enablit shares", "And how to delete it") { acts.ask(Ask.Shares) },
             Triple("Privacy and terms", "Opens in your browser") { acts.privacy() }, Triple("Remove Enablit’s data", "Your files stay on the drive") { acts.ask(Ask.RemoveData) },
+            Triple("About Enablit", if (view.about.ready != null) "A new version is ready" else "Version ${view.about.version}") { acts.ask(Ask.About) },
         ).map { (title, line, go) -> { ListRow(onClick = go) { TwoLines(title, line); Ic(Lucide.ChevronRight, 20.dp, quiet) } } }) }
-        Ask.Shares -> if (view.forgotten) Question("Your record is deleted", "This computer doesn’t check in any more. While your cloud is on, Enablit still uses the code in your link to find it.", acts, end = { Btn("Share again", acts::shareAgain, enabled = !busy); Yes("Close", onClick = no) })
+        Ask.About -> view.about.let { about -> Question("About Enablit", "This is version ${about.version}." + (about.ready?.let { " Version ${it.version} is ready." } ?: if (about.newest == true) " It is the newest one." else ""), acts,
+            end = { Btn("Close", no); if (about.ready != null) Yes("Get it", onClick = acts::getUpdate) }) {
+            Rows(listOf { ListRow(onClick = { acts.ask(Ask.Licences) }) { TwoLines("Made with the work of others", "Whose, and on which terms"); Ic(Lucide.ChevronRight, 20.dp, quiet) } }) } }
+        Ask.Licences -> { val text = remember { AppModel::class.java.getResource("/licences.txt")?.readText().orEmpty() }
+            Question("Made with the work of others", acts = acts, close = { acts.ask(Ask.About) }, wide = true, end = { Btn("Copy", { acts.copy(text, "Copied") }, icon = Lucide.Copy); Yes("Close", onClick = no) }) { LogText(text) } }
+        Ask.Updating -> Question("Get the new version", "The page in your browser shows how. When your download is there, quit Enablit here first. Your cloud is off until you open the new one.", acts,
+            end = { Btn("Not now", no); Yes("Quit Enablit") { acts.quit() } })
+        Ask.Shares -> if (view.forgotten) Question("Your record is deleted", "This computer doesn’t check in any more. While your cloud is on, Enablit still uses the code in your link to find it, and looks for new versions.", acts, end = { Btn("Share again", acts::shareAgain, enabled = !busy); Yes("Close", onClick = no) })
             else Question("What Enablit shares", "Every few hours this computer tells us the code in your link, its Enablit version and its ${if (view.mac) "macOS" else "Windows"} version. That way we know what is in use, and can leave you a note.", acts, end = { Btn(if (busy) "Deleting…" else "Delete and stop", acts::deleteRecord, enabled = !busy); Yes("Close", onClick = no) }) {
-                Say("It never has your name, your password or anything about your files.", 15f) }
+                Say("It never has your name, your password or anything about your files. Enablit also looks for new versions, which says nothing about this computer.", 15f) }
         Ask.NewLink -> Question("Get a new link?", "Your link so far stops working, and so do links to files. Phones and browsers need the new one. Names and passwords stay the same.", acts, end = { Btn("Cancel", no); Yes(if (busy) "Just a moment…" else "Get a new link", !busy, acts::newLink) })
         Ask.RemoveData -> Question("Remove Enablit’s data?", "Your name, password, link and the people you invited are forgotten on this computer. You can’t get them back. Your files stay on the drive.", acts, end = { Btn("Cancel", no); Yes(if (busy) "Removing…" else "Remove", !busy, acts::removeData) })
         Ask.Log -> { val text = remember { DebugEventLogger.events.value.joinToString("\n") }

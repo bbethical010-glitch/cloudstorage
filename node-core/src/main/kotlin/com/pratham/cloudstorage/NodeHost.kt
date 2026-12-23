@@ -266,7 +266,7 @@ class SignInLimiter(private val now: () -> Long = System::currentTimeMillis) {
 
     fun allows(call: ApplicationCall): Boolean {
         val forwarded = call.request.headers["X-Forwarded-For"]?.split(",")?.first()?.trim()
-        return allows(forwarded?.takeIf { it.isNotEmpty() } ?: call.request.local.remoteHost)
+        return allows(forwarded?.takeIf { it.isNotEmpty() } ?: call.request.local.remoteAddress)
     }
 
     @Synchronized fun allows(address: String): Boolean {

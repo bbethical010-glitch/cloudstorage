@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import app from '../src/api/index';
-import { call, makeNode, seedSession, signedCheckin } from './helpers';
+import { apiEnv, call, makeNode, seedSession, signedCheckin } from './helpers';
 
 const db = env.CONTROL_DB;
 const phoneBody = { appVersionName: '1.18', appVersionCode: 18, androidSdk: 35, notificationsEnabled: true, fcmToken: `token-${'x'.repeat(40)}` };
@@ -48,6 +48,25 @@ describe('computers beside phones', () => {
     const now = Date.now();
     await db.prepare("INSERT INTO play_releases (version_code, name, state, first_seen_at) VALUES (200, '2.0', 'live', ?1)").bind(now).run();
     expect((await call('/api/play', { session })).json.releases[0].olderPhones).toBe(1);
+  });
+
+  it('hear about versions of their own system, and never about one that isn’t out', async () => {
+    const session = await seedSession();
+    const set = (key: string, value: unknown) => call(`/api/config/${key}`, { method: 'PUT', body: { value }, session });
+    const told = async () => (await (await app.request('/v1/public/config', {}, apiEnv())).json()) as Record<string, unknown>;
+    expect(await told()).toMatchObject({ desktop_latest_macos: '', desktop_min_macos: '', desktop_latest_windows: '', desktop_min_windows: '' });
+
+    expect((await set('desktop_min_macos', '1.0.0')).status).toBe(400); // There is nothing to update to yet.
+    expect((await set('desktop_latest_macos', ' 1.10.0 ')).status).toBe(200);
+    expect((await set('desktop_min_macos', '1.9.0')).status).toBe(200); // By number: 1.9 is older than 1.10.
+    expect((await set('desktop_min_macos', '1.10.1')).json.message).toContain('newer than the newest version (1.10.0)');
+    expect((await set('desktop_latest_macos', '1.8.0')).status).toBe(400);
+    expect((await set('desktop_latest_macos', '')).status).toBe(400);
+    expect((await set('desktop_min_windows', '1.0.0')).status).toBe(400); // The Mac's version says nothing about Windows.
+    for (const wrong of ['1.2', '1.2.3.4', 'v1.2.3', '0.9.0', '1.02.0', '1.2.3-beta', 'https://example.com', 2, null]) expect((await set('desktop_latest_windows', wrong)).status, String(wrong)).toBe(400);
+    expect(await told()).toMatchObject({ desktop_latest_macos: '1.10.0', desktop_min_macos: '1.9.0', desktop_latest_windows: '', desktop_min_windows: '' });
+    expect((await set('desktop_min_macos', '')).status).toBe(200);
+    expect((await set('desktop_latest_macos', '')).status).toBe(200);
   });
 
   it('have a list of their own on the dashboard', async () => {

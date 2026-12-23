@@ -17,7 +17,10 @@
     "db:backup": "node --disable-warning=ExperimentalWarning scripts/backup.mjs",
     "smoke:live": "node scripts/smoke-live.mjs",
     "deploy:admin": "npm run build:dashboard && wrangler deploy -c wrangler.admin.jsonc",
-    "deploy:api": "wrangler deploy -c wrangler.api.jsonc"
+    "deploy:api": "wrangler deploy -c wrangler.api.jsonc",
+    "dev:downloads": "wrangler dev -c wrangler.downloads.jsonc --port 8790 --persist-to .wrangler/state",
+    "deploy:downloads": "wrangler deploy -c wrangler.downloads.jsonc",
+    "publish:desktop": "node scripts/publish-desktop.mjs"
   },
   "dependencies": {
     "@simplewebauthn/server": "^14.2.0",
