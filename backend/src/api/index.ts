@@ -13,7 +13,7 @@ import { CLOCK_SKEW_MS, verifyNodeRequest, verifyRelayRequest } from './nodeAuth
 type ApiApp = { Bindings: ApiEnv };
 const MAX_BODY = 16 * 1024;
 /** Must equal ControlCheckinProtocol.FORGET_BODY in the app. */
-export const FORGET_BODY = '{"forget":true}';
+const FORGET_BODY = '{"forget":true}';
 
 export const app = new Hono<ApiApp>();
 
