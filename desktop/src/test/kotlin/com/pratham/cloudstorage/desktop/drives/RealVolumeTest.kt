@@ -77,7 +77,8 @@ class RealVolumeTest {
     }
 
     private inner class WindowsDisk(private val fileSystem: String) : Volume {
-        private val disk = File(temporary.root, "pen.vhdx")
+        // The long path: under a short one (RUNNER~1) diskpart says an attached disk is "already detached".
+        private val disk = File(temporary.root.canonicalFile, "pen.vhdx")
         private var formatted = false
         private fun diskpart(vararg lines: String) {
             val script = File(temporary.root, "diskpart.txt").apply { writeText((listOf("select vdisk file=\"${disk.path}\"") + lines).joinToString("\r\n")) }
