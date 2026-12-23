@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const problems = [];
 const must = ['index.html', '404.html', '.nojekyll', 'favicon.svg', 'robots.txt', '.well-known/assetlinks.json',
-  'stencil/index.html', 'privacy/index.html', 'terms/index.html', 'conditions/index.html', 'deletion/index.html', 'support/index.html', 'join/index.html'];
+  'stencil/index.html', 'download/index.html', 'privacy/index.html', 'terms/index.html', 'conditions/index.html', 'deletion/index.html', 'support/index.html', 'join/index.html'];
 for (const f of must) if (!existsSync(join(dist, f))) problems.push(`missing ${f}`);
 
 try {
@@ -25,6 +25,15 @@ for (const file of walk(dist)) {
     for (const m of text.matchAll(/<(?:script|link|img|iframe)[^>]+(?:src|href)="(https?:)?\/\/([^"/]+)/g)) problems.push(`${rel}: loads from ${m[2]}`);
   }
   if (file.endsWith('.css')) for (const m of text.matchAll(/url\(\s*["']?https?:\/\/([^"')/]+)/g)) problems.push(`${rel}: CSS loads from ${m[1]}`);
+}
+
+// A release that is offered has an https address, a name that says its version, and a whole checksum.
+const releases = readFileSync(join(dist, '..', 'src/releases.ts'), 'utf8');
+for (const [, system, body] of releases.matchAll(/^  (macos|windows): \{(.*?)\}/gms)) {
+  const value = (name) => new RegExp(`${name}: '([^']*)'`).exec(body)?.[1] ?? '';
+  const [version, file, sha256] = ['version', 'file', 'sha256'].map(value);
+  if (file !== `Enablit-${version}-${system === 'macos' ? 'mac-arm64.dmg' : 'windows-x64.msi'}` || !/^[0-9a-f]{64}$/.test(sha256)) problems.push(`releases.ts: ${system} isn't a whole release`);
+  else if (!readFileSync(join(dist, 'download/index.html'), 'utf8').includes(sha256)) problems.push(`download/index.html: no checksum for ${system}`);
 }
 
 if (problems.length) { console.error(`dist check failed:\n  ${problems.join('\n  ')}`); process.exit(1); }

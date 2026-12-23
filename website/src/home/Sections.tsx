@@ -9,9 +9,10 @@ import { Reveal } from '../components/Reveal';
 import { AppleIcon, PlayIcon, WindowsIcon } from '../components/StoreIcons';
 import { WeatherElement } from '../components/Weather';
 import { Wordmark } from '../components/Wordmark';
-import { APP, STORES } from '../config';
+import { APP, STORES, type StoreStatus } from '../config';
 import { EASE_OUT } from '../lib/hooks';
 import { link } from '../lib/paths';
+import { RELEASES } from '../releases';
 
 function SectionHead({ eyebrow, title, lede, center = false }: { eyebrow: string; title: ReactNode; lede?: ReactNode; center?: boolean }) {
   return (
@@ -320,15 +321,17 @@ export function PrivacySection() {
 
 /* ---------- Download ---------- */
 
+const COMPUTERS = RELEASES.macos || RELEASES.windows;
+
 function StoreCard({ Icon, name, detail, status, href, primary = false }: {
-  Icon: (p: { className?: string }) => ReactNode; name: string; detail: string; status: 'live' | 'soon'; href: string; primary?: boolean;
+  Icon: (p: { className?: string }) => ReactNode; name: string; detail: string; status: StoreStatus; href: string; primary?: boolean;
 }) {
-  const live = status === 'live' && href;
+  const live = status !== 'soon' && href;
   const body = (
     <>
       <div className="flex items-start justify-between gap-3">
         <span className={`grid size-12 place-items-center rounded-lg ${primary ? 'bg-gs-surface' : 'bg-gs-surface-2'}`}><Icon className="size-6" /></span>
-        <span className={`rounded-full px-2.5 py-1 font-mono text-[11px] font-medium ${live ? 'bg-gs-success-bg text-gs-success' : 'bg-gs-warning-bg text-gs-warning'}`}>{live ? 'Available' : 'Coming soon'}</span>
+        <span className={`rounded-full px-2.5 py-1 font-mono text-[11px] font-medium ${live ? 'bg-gs-success-bg text-gs-success' : 'bg-gs-warning-bg text-gs-warning'}`}>{!live ? 'Coming soon' : status === 'beta' ? 'Beta' : 'Available'}</span>
       </div>
       <h3 className="mt-6 text-[22px] font-semibold tracking-[-0.02em]">{name}</h3>
       <p className="mt-1 text-[14.5px] text-gs-text-2">{detail}</p>
@@ -348,11 +351,11 @@ export function DownloadSection() {
     <section id="download" className="en-section" aria-labelledby="download-title">
       <Wrap>
         <SectionHead center eyebrow="Download" title={<span id="download-title">Get Enablit.</span>}
-          lede="The app runs on the Android phone your drive plugs into. Desktop apps for Windows and Mac are on the way; until then, any browser opens your drive." />
+          lede={`${COMPUTERS ? 'Install it where your drive is plugged in: an Android phone, or your own computer.' : 'The app runs on the Android phone your drive plugs into. Desktop apps for Windows and Mac are on the way; until then, any browser opens your drive.'}`} />
         <div className="mt-14 grid gap-4 md:grid-cols-3">
           <Reveal><StoreCard Icon={(p) => <PlayIcon {...p} />} name="Android" detail={`Google Play · ${APP.minAndroid} and up · version ${APP.version}`} status={STORES.googlePlay.status} href={STORES.googlePlay.href} primary /></Reveal>
-          <Reveal delay={0.08}><StoreCard Icon={(p) => <WindowsIcon {...p} />} name="Windows" detail="Desktop app for Windows 10 and 11" status={STORES.windows.status} href={STORES.windows.href} /></Reveal>
-          <Reveal delay={0.16}><StoreCard Icon={(p) => <AppleIcon {...p} />} name="macOS" detail="Desktop app for Mac" status={STORES.macos.status} href={STORES.macos.href} /></Reveal>
+          <Reveal delay={0.08}><StoreCard Icon={(p) => <WindowsIcon {...p} />} name="Windows" detail="Windows 10 and 11, 64-bit" status={RELEASES.windows ? 'beta' : 'soon'} href={link('/download/#windows')} /></Reveal>
+          <Reveal delay={0.16}><StoreCard Icon={(p) => <AppleIcon {...p} />} name="Mac" detail="Apple chip, M1 or newer" status={RELEASES.macos ? 'beta' : 'soon'} href={link('/download/#mac')} /></Reveal>
         </div>
         <Reveal delay={0.1} className="mt-4">
           <div className="en-card flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center">
@@ -418,7 +421,7 @@ const FAQ = [
   { q: 'Is Enablit free?', a: 'Yes. No subscription, no ads and no in-app purchases. Your space is whatever your drive holds.' },
   { q: 'Does the phone have to stay on?', a: 'Yes. The phone is the server for your drive, so it needs to be on, online and plugged in with its cloud turned on. A spare phone on a charger next to the drive is ideal.' },
   { q: 'What if the drive gets unplugged?', a: "Your files stay safe on the drive. Enablit shows \u201cCan't find your folder\u201d and asks you to plug the drive back in; browsers can't open it until you do." },
-  { q: 'Can I use it from an iPhone or a Mac?', a: 'Yes, through the browser. The app runs on the Android phone the drive is plugged into, and you open the drive from any device with a browser. Desktop apps for Windows and Mac are coming.' },
+  { q: 'Can I use it from an iPhone or a Mac?', a: 'Yes, through the browser. The app runs on the Android phone the drive is plugged into, and you open the drive from any device with a browser. ' + (COMPUTERS ? 'A Mac or Windows computer can also put a drive online itself, with the beta app.' : 'Desktop apps for Windows and Mac are coming.') },
   { q: 'How fast is it?', a: "It depends mostly on the phone's internet upload speed and the drive. After a quiet spell, the first connection can take up to a minute while Enablit's online service wakes up." },
   { q: 'Can other people see my files?', a: 'Only people you invite or send a share link to. Each invite has its own sign-in and its own permissions, and you can remove it at any time.' },
   { q: 'What happens if I forget my password?', a: "Set a new one on the phone with \u201cReset your password\u201d. We can't recover it for you, because we never have it." },

@@ -9,23 +9,25 @@ export function DeletionPage() {
     <LegalLayout
       eyebrow="Data deletion"
       title="Delete what's yours, any time."
-      intro={<p>Enablit has no account with us, so there's no account to close. Your files and settings live on your phone, and you delete them there. The little the phone sends online deletes itself, or we delete it on request.</p>}
+      intro={<p>Enablit has no account with us, so there's no account to close. Your files and settings live on your phone or computer, and you delete them there. The little the app sends online deletes itself, or we delete it on request.</p>}
       sections={[
         { id: 'files', title: 'Deleting files', body: (
           <>
             <ul>
               <li><strong>From the app or a browser:</strong> delete a file or folder and it moves to the <strong>Bin</strong>, where it waits 30 days so a mistake can be undone (<strong>Put back</strong>).</li>
               <li><strong>To delete for good straight away:</strong> open the Bin and choose <strong>Erase</strong> on an item, or <strong>Empty Bin</strong> for everything in it.</li>
-              <li><strong>Outside Enablit:</strong> files are ordinary files in the folder you chose, so you can also delete them with Android's Files app or on the USB drive.</li>
+              <li><strong>Outside Enablit:</strong> files are ordinary files in the folder you chose, so you can also delete them with Android's Files app, or on a computer in Finder or File Explorer.</li>
             </ul>
           </>
         ) },
         { id: 'signins', title: 'Signing everyone out', body: <p>On the phone, open More, then <strong>Reset your password</strong>. This turns your cloud off, signs everyone out and cancels every invite; then you set a new name and password. Share links can be stopped one by one under Sharing.</p> },
         { id: 'everything', title: 'Deleting everything on the phone', body: <p>Uninstall Enablit. Android then deletes all of the app's own data: sign-ins, invites, share links, activity and the phone's identity key. Your files stay in the folder you chose until you delete them, because they're your files, not the app's.</p> },
+        { id: 'computer', title: 'Deleting everything on a computer', body: <p>In Enablit for Mac or Windows, open More, then Advanced, then <strong>Remove Enablit's data</strong>. That forgets your name, password, link and the people you invited, and deletes the computer's record online if there is internet. Then quit Enablit and move it to the Trash (Mac) or uninstall it in Settings, Apps (Windows). Your files stay on the drive.</p> },
         { id: 'online', title: 'Deleting what is online', body: (
           <>
             <ul>
-              <li>The phone's check-in record is deleted automatically 12 months after its last check-in, and its history after 90 days.</li>
+              <li>The check-in record of a phone or computer is deleted automatically 12 months after its last check-in, and its history after 90 days.</li>
+              <li>On a computer: More, then Advanced, then <strong>What Enablit shares</strong>, then <strong>Delete and stop</strong>.</li>
               <li>The push token is removed when you turn notifications off.</li>
               <li>To have the record deleted now, email <Mail /> with your phone code (in the app: More, then Connect another phone, then Show my phone's code). We'll delete it within 30 days and confirm. If the app is still installed, it will create a new record at its next check-in, so uninstall first.</li>
             </ul>
@@ -41,7 +43,7 @@ export function SupportPage() {
     <LegalLayout
       eyebrow="Support"
       title="Help with Enablit."
-      intro={<p>Most problems come down to the phone being asleep or offline. Start here, and write to us if you're stuck.</p>}
+      intro={<p>Most problems come down to the phone or computer being asleep or offline. Start here, and write to us if you're stuck.</p>}
       sections={[
         { id: 'link', title: "My link doesn't open", body: (
           <ul>
@@ -58,8 +60,16 @@ export function SupportPage() {
           </ul>
         ) },
         { id: 'usb', title: "My USB drive doesn't show up", body: <p>Plug it in and wait for Android's notice that it's connected. Then on Home choose <strong>Change</strong> next to Your folder and pick a folder on the drive in the system picker.</p> },
+        { id: 'computer', title: 'Enablit on a Mac or Windows computer', body: (
+          <ul>
+            <li><strong>Your computer won't open it:</strong> follow the steps on the <a href={link('/download/')}>download page</a>. The beta has no certificate from Apple or Microsoft yet, so the computer asks if you trust it.</li>
+            <li><strong>The cloud goes offline when the computer sleeps:</strong> in Enablit, open More and turn on the switch that keeps the computer awake. Closing a laptop's lid still puts it to sleep.</li>
+            <li><strong>The drive doesn't show up:</strong> check that Finder or File Explorer can open it, then choose Change next to the drive.</li>
+            <li><strong>Updating:</strong> quit Enablit first, then install the new version.</li>
+          </ul>
+        ) },
         { id: 'invite', title: 'An invite opens in the browser instead of the app', body: <p>On the phone, open Android Settings, then Apps, Enablit, Open by default, and turn on "Open supported links". You can also scan the code or paste it into the app.</p> },
-        { id: 'contact', title: 'Contact us', body: <p>Email <Mail /> with what you tried and what you saw. Include your app version (shown in More) and your phone model. Please don't send your password; we'll never ask for it.</p> },
+        { id: 'contact', title: 'Contact us', body: <p>Email <Mail /> with what you tried and what you saw. Include your app version (shown in More) and your phone model or computer. Please don't send your password; we'll never ask for it.</p> },
         { id: 'security', title: 'Reporting a security problem', body: <p>Email <Mail /> with "Security" in the subject and the steps to reproduce it. Please give us a reasonable time to fix it before sharing details publicly. We'll reply within 48 hours.</p> },
       ]}
     />

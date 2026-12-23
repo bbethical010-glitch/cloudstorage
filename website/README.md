@@ -26,7 +26,8 @@ Everything the site states about stores, contact and legal details is in `src/co
 - `CONTACT.email`, `CONTACT.publisher`, `CONTACT.jurisdiction`: placeholders today. Fill them in and set
   `CONTACT.placeholder` to `false`, which removes the "Draft" notice from the legal pages.
 - `STORES.googlePlay.status`: set to `'live'` once the Play listing is public; the buttons then link to it.
-- `STORES.windows` / `STORES.macos`: add the real download URL and set `'live'` only for a signed, published build.
+- Windows and Mac: `src/releases.ts`. `null` means "Coming soon". Fill in a release only when its installer is online and checked
+  (docs/production/DESKTOP_DT6_DOWNLOADS.md); the home page, the FAQ and `/download/` then change by themselves.
 - `LEGAL.updated`: the date shown on the legal pages; change it whenever their text changes.
 - `.well-known/assetlinks.json` still holds the **debug** signing fingerprint (copied from `github-pages/`).
   Replace it with the release SHA-256 before Play launch, or App Links will not verify for release installs.
@@ -35,7 +36,8 @@ Everything the site states about stores, contact and legal details is in `src/co
 
 Play Console and the app may already point at these, so they keep the same paths:
 `/privacy/`, `/terms/` (Terms of Service), `/deletion/`, `/support/`, `/join` (App Links fallback) and
-`/.well-known/assetlinks.json`. New: `/conditions/` (Terms & Conditions) and `404.html`.
+`/.well-known/assetlinks.json`. New: `/conditions/` (Terms & Conditions), `404.html`, and `/download/`, which Enablit for Mac and Windows opens when there is a
+newer version: **never move it.**
 
 ## Publishing
 

@@ -1,6 +1,7 @@
 import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 import { Footer } from './components/Footer';
 import { Nav } from './components/Nav';
+import { DownloadPage } from './home/DownloadPage';
 import { Hero } from './home/Hero';
 import { StencilHero } from './home/StencilHero';
 import { About, DownloadSection, Faq, Features, FinalCta, GetStarted, HowItWorks, PrivacySection } from './home/Sections';
@@ -9,9 +10,10 @@ import { DeletionPage, JoinPage, NotFoundPage, SupportPage } from './legal/HelpP
 import { PrivacyPage } from './legal/PrivacyPage';
 import { ConditionsPage, TermsOfServicePage } from './legal/TermsPages';
 
-export type Page = 'index' | 'stencil' | 'privacy' | 'terms' | 'conditions' | 'deletion' | 'support' | 'join' | '404';
+export type Page = 'index' | 'stencil' | 'download' | 'privacy' | 'terms' | 'conditions' | 'deletion' | 'support' | 'join' | '404';
 
 const PAGES: Record<Exclude<Page, 'index' | 'stencil'>, () => JSX.Element> = {
+  download: DownloadPage,
   privacy: PrivacyPage,
   terms: TermsOfServicePage,
   conditions: ConditionsPage,

@@ -1,4 +1,5 @@
 import { link } from './lib/paths';
+import { RELEASES } from './releases';
 /**
  * Every fact the website states about the product, its stores and its owner lives here, so a launch is a one-line
  * change and nothing on the site can drift from the truth. Anything marked TODO must be filled in before the site is
@@ -7,7 +8,7 @@ import { link } from './lib/paths';
 
 export const SITE = {
   name: 'Enablit',
-  tagline: 'Put your SSD, hard drive, pen drive or SD card online, with a phone you already have.',
+  tagline: `Put your SSD, hard drive, pen drive or SD card online, with a phone ${RELEASES.macos || RELEASES.windows ? 'or computer ' : ''}you already have.`,
   /** Where the site is published: Cloudflare Pages until Enablit has its own domain. */
   origin: 'https://enablit.pages.dev',
   /** Shown in page footers and legal pages. */
@@ -22,7 +23,7 @@ export const APP = {
   packageId: 'com.pratham.cloudstorage',
 };
 
-export type StoreStatus = 'live' | 'soon';
+export type StoreStatus = 'live' | 'beta' | 'soon';
 
 export const STORES = {
   /** The listing returns 404 until it is published; flip to 'live' then. */
@@ -30,9 +31,7 @@ export const STORES = {
     status: 'soon' as StoreStatus,
     href: 'https://play.google.com/store/apps/details?id=com.pratham.cloudstorage',
   },
-  /** No desktop builds exist yet (src-tauri is not built). No URLs until a real, signed build is published. */
-  windows: { status: 'soon' as StoreStatus, href: '' },
-  macos: { status: 'soon' as StoreStatus, href: '' },
+  /** Windows and Mac: src/releases.ts. */
 };
 
 export const CONTACT = {
@@ -51,12 +50,13 @@ export const SERVICES = {
   relayHost: 'Render',
   controlHost: 'Cloudflare',
   turnHost: 'Microsoft Azure',
+  siteHost: 'Cloudflare Pages',
   push: 'Google Firebase Cloud Messaging',
 };
 
 /** Legal pages: paths stay the same as the old github-pages site, which Play Console may already list. */
 export const LEGAL = {
-  updated: 'December 16, 2026',
+  updated: 'December 24, 2026',
   links: [
     { label: 'Privacy Policy', href: link('/privacy/') },
     { label: 'Terms of Service', href: link('/terms/') },
