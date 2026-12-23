@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.pratham.cloudstorage.AndroidErrorKind
+import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.AndroidOperationErrorV2
 import com.pratham.cloudstorage.AndroidOperationV2
 import com.pratham.cloudstorage.ui_v2.components.ProblemCard
@@ -57,9 +58,9 @@ class GraphiteG3Shots {
         Column(Modifier.fillMaxWidth().background(GraphiteTheme.colors.bg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OperationErrorCardV2(AndroidOperationErrorV2(AndroidOperationV2.UPLOAD, "java.io.IOException: EIO (synthetic)"), onRetry = {}, onDismiss = {})
             OperationErrorCardV2(AndroidOperationErrorV2(AndroidOperationV2.HOST_START, "no internet: network is unreachable"), onRetry = {}, onDismiss = {})
-            ProblemCard(AndroidErrorKind.RELAY_UNREACHABLE.problem(), details = "Error · connection_failure")
-            ProblemCard(NoticeKind.BATTERY.problem())
-            ProblemCard(NoticeKind.UPDATE_REQUIRED.problem())
+            ProblemCard(AndroidErrorKind.RELAY_UNREACHABLE.problem(), AppProblem("Waking up", "TEST"), details = "Error · connection_failure")
+            ProblemCard(NoticeKind.BATTERY.problem(), null)
+            ProblemCard(NoticeKind.UPDATE_REQUIRED.problem(), null)
         }
     }
 

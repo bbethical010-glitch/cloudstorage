@@ -73,10 +73,12 @@ export async function runOperatorAlerts(
         `SELECT (SELECT COUNT(*) FROM abuse_reports WHERE status = 'open' AND created_at > ?1) AS reports,
                 (SELECT COUNT(*) FROM admin_audit WHERE outcome != 'ok' AND action LIKE 'auth.%' AND at > ?2) AS signins,
                 (SELECT COUNT(*) FROM service_errors WHERE last_at > ?3) AS errors,
-                (SELECT source || ' ' || route FROM service_errors WHERE last_at > ?3 ORDER BY last_at DESC LIMIT 1) AS latest_error`,
+                (SELECT source || ' ' || route FROM service_errors WHERE last_at > ?3 ORDER BY last_at DESC LIMIT 1) AS latest_error,
+                (SELECT COUNT(*) FROM problem_reports WHERE status = 'open' AND received_at > ?1) AS problems,
+                (SELECT title FROM problem_reports WHERE status = 'open' AND received_at > ?1 ORDER BY received_at DESC LIMIT 1) AS latest_problem`,
       )
       .bind(now - HOUR, now - HOUR, now - HOUR)
-      .first<{ reports: number; signins: number; errors: number; latest_error: string | null }>(),
+      .first<{ reports: number; signins: number; errors: number; latest_error: string | null; problems: number; latest_problem: string | null }>(),
   ]);
   const next: AlertState = { down: [...state.down], sent: { ...state.sent }, apiFailures: reachable ? 0 : state.apiFailures + 1 };
 
@@ -107,6 +109,7 @@ export async function runOperatorAlerts(
   );
   event('abuse', (counts?.reports ?? 0) > 0, 'New abuse report', `${plural(counts?.reports ?? 0, 'report', 'reports')} in the last hour. Open the dashboard to review.`);
   event('signins', (counts?.signins ?? 0) >= 5, 'Failed dashboard sign-ins', `${counts?.signins} failed attempts in the last hour. Check the audit log.`);
+  event('problems', (counts?.problems ?? 0) > 0, 'People reported a problem', `${plural(counts?.problems ?? 0, 'report', 'reports')} in the last hour. Latest: ${counts?.latest_problem}.`);
   event('errors', (counts?.errors ?? 0) > 0, 'The backend ran into errors', `Latest: ${counts?.latest_error}. See the dashboard overview.`);
 
   const sent: string[] = [];

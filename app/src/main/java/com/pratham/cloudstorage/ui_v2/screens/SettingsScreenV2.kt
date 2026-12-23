@@ -1,9 +1,10 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.ui_v2.components.ProblemText
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -82,11 +83,13 @@ fun SettingsScreenV2(
     var addressInput by remember(relayBaseUrl) { mutableStateOf(relayBaseUrl) }
     var advancedOpen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    var noBrowserFor by remember { mutableStateOf<String?>(null) }
     fun openPage(page: String) {
+        noBrowserFor = null
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://enablit.pages.dev/$page/")))
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, "No browser found. The page is enablit.pages.dev/$page", Toast.LENGTH_LONG).show()
+            noBrowserFor = page
         }
     }
 
@@ -165,12 +168,14 @@ fun SettingsScreenV2(
             NavRow(Lucide.ShieldCheck, "Privacy policy", "Opens in your browser") { openPage("privacy") }
             GDivider()
             NavRow(Lucide.FileText, "Terms of use", "Opens in your browser") { openPage("terms") }
+            noBrowserFor?.takeIf { it != "support" }?.let { NoBrowser(it) }
         }
 
         Section("Help") {
             NavRow(Lucide.CircleHelp, "Get help", "Questions and answers, in your browser") { openPage("support") }
+            noBrowserFor?.takeIf { it == "support" }?.let { NoBrowser(it) }
             GDivider()
-            NavRow(Lucide.Bug, "Report a problem", "Copy a report of what happened. Passwords and file names are never included.", onViewLogs)
+            NavRow(Lucide.Bug, "Report a problem", "Tell us what went wrong. Passwords and file names are never included.", onViewLogs)
             GDivider()
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = if (advancedOpen) "hide advanced" else "show advanced") { advancedOpen = !advancedOpen },
@@ -237,3 +242,7 @@ private fun NavRow(icon: ImageVector, title: String, line: String, onClick: () -
         Icon(Lucide.ChevronRight, contentDescription = null, tint = c.text2)
     }
 }
+
+@Composable
+private fun NoBrowser(page: String) =
+    ProblemText("No browser found on this phone. The page is enablit.pages.dev/$page", AppProblem("No browser found", "NO_BROWSER"), Modifier.padding(vertical = 8.dp))

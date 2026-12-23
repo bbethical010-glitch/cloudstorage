@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.components.graphite
 
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.ui_v2.components.ReportProblemLink
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -206,13 +208,15 @@ enum class GErrorLevel { Quiet, Nudge, Stop }
 /**
  * Error card (P5): what happened (title), why (one line), one fix the app can really perform. When the app is
  * fixing it itself ([selfFixing]) it shows progress instead of a button. Technical details stay behind
- * "Details for support".
+ * "Details for support". [problem] has no default on purpose: every error can be reported (docs/production/PROBLEM_REPORTS.md),
+ * and only a card that is a tip or a notice passes null.
  */
 @Composable
 fun GErrorCard(
     level: GErrorLevel,
     title: String,
     why: String,
+    problem: AppProblem?,
     modifier: Modifier = Modifier,
     fixLabel: String? = null,
     onFix: (() -> Unit)? = null,
@@ -296,5 +300,6 @@ fun GErrorCard(
                 }
             }
         }
+        if (problem != null) ReportProblemLink(problem)
     }
 }

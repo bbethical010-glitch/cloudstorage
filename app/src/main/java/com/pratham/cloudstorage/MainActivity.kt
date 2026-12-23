@@ -124,7 +124,6 @@ class MainActivity : ComponentActivity() {
             tempCameraUri = null
             pendingCameraAction = null
             reportOperationFailure(AndroidOperationV2.QR_SCAN, "Camera permission is required to scan a document.")
-            Toast.makeText(this, "Allow camera access to scan", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -138,8 +137,8 @@ class MainActivity : ComponentActivity() {
                             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                         )
                     }.onFailure {
-                        DebugEventLogger.failure("STORAGE_GRANT", it)
-                        Toast.makeText(this@MainActivity, "Cannot authorize root directory.", Toast.LENGTH_LONG).show()
+                        reportOperationFailure(AndroidOperationV2.STORAGE_CHOICE, "Storage folder unavailable: its permission could not be kept.",
+                            why = "Android didn't let Enablit use this folder. Choose it again, or another one on the drive.", error = it)
                         return@let
                     }
 
@@ -167,20 +166,16 @@ class MainActivity : ComponentActivity() {
                 val rootUri = selectedUriState.value
                 if (rootUri != null) {
                     val root = DocumentFile.fromTreeUri(this, rootUri)
-                    val newFile = root?.createFile("image/jpeg", "Scan_${System.currentTimeMillis()}.jpg")
-                    if (newFile != null) {
-                        contentResolver.openInputStream(uri)?.use { input ->
-                            contentResolver.openOutputStream(newFile.uri)?.use { output ->
-                                input.copyTo(output)
-                            }
+                    val newFile = checkNotNull(root?.createFile("image/jpeg", "Scan_${System.currentTimeMillis()}.jpg")) { "no new document" }
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        contentResolver.openOutputStream(newFile.uri)?.use { output ->
+                            input.copyTo(output)
                         }
-                        Toast.makeText(this, "Document saved to node", Toast.LENGTH_SHORT).show()
                     }
+                    Toast.makeText(this, "Saved to your folder", Toast.LENGTH_SHORT).show()
                 }
             } catch (error: Exception) {
-                DebugEventLogger.failure("DOCUMENT_SCAN_SAVE", error)
-                reportOperationFailure(AndroidOperationV2.QR_SCAN, "The captured document could not be saved.")
-                Toast.makeText(this, "Could not save the document", Toast.LENGTH_LONG).show()
+                reportOperationFailure(AndroidOperationV2.UPLOAD, "The captured document could not be saved.", error = error)
             } finally {
                 contentResolver.delete(uri, null, null)
             }
@@ -196,8 +191,8 @@ class MainActivity : ComponentActivity() {
         val contents = result.contents ?: return@registerForActivityResult
         val target = JoinLinkContract.parseQr(contents, appLinkHost())
         if (target == null) {
-            reportOperationFailure(AndroidOperationV2.QR_SCAN, "This QR code is invalid or unsupported.")
-            Toast.makeText(this, "That isn't an Enablit phone code. Scan the code from the other phone's Enablit.", Toast.LENGTH_LONG).show()
+            reportOperationFailure(AndroidOperationV2.QR_SCAN, "This QR code is invalid or unsupported.",
+                why = "Scan the code that Enablit shows on the other phone.")
         } else {
             showJoinTarget(target)
         }
@@ -352,7 +347,8 @@ class MainActivity : ComponentActivity() {
                             // S17: copy the console link the browser accepts, not a bare id.
                             val link = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrlState.value, shareCodeState.value)
                             if (link != null) copyToClipboard(link, "Console link copied")
-                            else Toast.makeText(this, "Start the node and set a relay address first.", Toast.LENGTH_SHORT).show()
+                            else reportOperationFailure(AndroidOperationV2.INVITE, "No link: phone code or address missing.",
+                                why = "Your link isn't ready yet. Turn your cloud on, then try again.")
                         },
                         onShareInvite = { role, hours -> shareInviteForRole(role, hours) },
                         onScanQr = { scanQRCode() },
@@ -397,8 +393,8 @@ class MainActivity : ComponentActivity() {
                                     Toast.makeText(this@MainActivity, "Password set successfully", Toast.LENGTH_SHORT).show()
                                 }
                                 .onFailure {
-                                    reportOperationFailure(AndroidOperationV2.OWNER_SETUP, it.message ?: "Could not set the local owner")
-                                    Toast.makeText(this@MainActivity, it.message ?: "Could not set password", Toast.LENGTH_LONG).show()
+                                    reportOperationFailure(AndroidOperationV2.OWNER_SETUP, it.message ?: "Could not set the local owner",
+                                        why = it.message.takeIf { _ -> it is IllegalArgumentException }, error = it)
                                 }
                         },
                         onRetryOperation = { retryOperation() },
@@ -423,6 +419,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+                com.pratham.cloudstorage.ui_v2.components.ProblemReportHost()
             }
         }
     }
@@ -436,12 +433,11 @@ class MainActivity : ComponentActivity() {
                         .collect { status ->
                             if (status == TunnelStatus.Error && isNodeRunningState.value) {
                                 val message = if (RelayDiagnostics.state.value.lastExceptionMessage == "missing_agent_challenge") {
-                                    "Relay authentication did not complete. Open Settings → View logs for diagnostics."
+                                    "Relay authentication did not complete."
                                 } else {
-                                    "Relay connection failed. Open Settings → View logs to copy or download diagnostics."
+                                    "Relay connection failed."
                                 }
                                 reportOperationFailure(AndroidOperationV2.RELAY_ENDPOINT, message)
-                                Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
                             }
                             tunnelStatusState.value = status.name
                         }
@@ -452,7 +448,8 @@ class MainActivity : ComponentActivity() {
                         showNodeStatus(status)
                         when (status) {
                             NodeStatus.ACTIVE -> {
-                                operationErrorState.value = null
+                                // Only what running puts right: this also arrives when the app opens on a cloud that is on already.
+                                if (operationErrorState.value?.operation in CLEARED_BY_RUNNING) operationErrorState.value = null
                                 preferences.edit().putBoolean("node_was_running", true).apply()
                             }
                             NodeStatus.STOPPED -> {
@@ -550,6 +547,7 @@ class MainActivity : ComponentActivity() {
                 it.uri == uri && it.isReadPermission && it.isWritePermission
             }
         } catch (e: Exception) {
+            DebugEventLogger.failure("STORAGE_GRANT_CHECK", e)
             false
         }
     }
@@ -572,8 +570,7 @@ class MainActivity : ComponentActivity() {
     private fun connectRemoteClient(nodeId: String, relayUrl: String, username: String, password: String) {
         val config = runCatching { RemoteClientContract.create(nodeId, relayUrl, username, password) }
             .getOrElse {
-                reportOperationFailure(AndroidOperationV2.REMOTE_CONNECTION, it.message ?: "Remote connection details are invalid")
-                Toast.makeText(this, it.message ?: "Remote connection details are invalid", Toast.LENGTH_LONG).show()
+                reportOperationFailure(AndroidOperationV2.REMOTE_CONNECTION, it.message ?: "Remote connection details are invalid", error = it)
                 return
             }
         val intent = Intent(this, P2PClientService::class.java).apply {
@@ -586,8 +583,7 @@ class MainActivity : ComponentActivity() {
         runCatching { ContextCompat.startForegroundService(this, intent) }
             .onSuccess { operationErrorState.value = null }
             .onFailure {
-                reportOperationFailure(AndroidOperationV2.REMOTE_CONNECTION, "Could not start remote client service")
-                Toast.makeText(this, "Could not start remote client service", Toast.LENGTH_LONG).show()
+                reportOperationFailure(AndroidOperationV2.REMOTE_CONNECTION, "Could not start remote client service", error = it)
             }
     }
 
@@ -600,7 +596,6 @@ class MainActivity : ComponentActivity() {
         remoteClientService?.refreshRemoteFiles()
             ?: run {
                 reportOperationFailure(AndroidOperationV2.REMOTE_CONNECTION, "Remote client service is unavailable")
-                Toast.makeText(this, "Remote client service is unavailable", Toast.LENGTH_LONG).show()
             }
     }
 
@@ -616,8 +611,8 @@ class MainActivity : ComponentActivity() {
         if (raw.isBlank()) return
         val target = JoinLinkContract.parseUri(raw, appLinkHost())
         if (target == null) {
-            reportOperationFailure(AndroidOperationV2.QR_SCAN, "This join link is invalid or unsupported.")
-            Toast.makeText(this, "That link isn't a working Enablit phone link.", Toast.LENGTH_LONG).show()
+            reportOperationFailure(AndroidOperationV2.QR_SCAN, "This join link is invalid or unsupported.",
+                why = "That link doesn't lead to an Enablit phone. Ask for a new one.")
         } else {
             showJoinTarget(target)
             // A singleTop activity may receive the same VIEW intent again from
@@ -666,19 +661,17 @@ class MainActivity : ComponentActivity() {
     private fun toggleNode() {
         DebugEventLogger.log("UI_NODE_TOGGLE requested=${if (isNodeRunningState.value) "stop" else "start"}")
         if (isNodeStartingState.value) {
-            Toast.makeText(this, "Node state is changing; wait for it to finish", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "One moment, your cloud is still turning on or off", Toast.LENGTH_SHORT).show()
             return
         }
         if (shareCodeState.value.isBlank()) {
             DebugEventLogger.log("UI_NODE_START_BLOCKED identity_unavailable")
             reportOperationFailure(AndroidOperationV2.HOST_START, "Secure node identity is unavailable. Restart the app and try again.")
-            Toast.makeText(this, "Secure node identity is unavailable", Toast.LENGTH_LONG).show()
             return
         }
         if (selectedUriState.value == null) {
             DebugEventLogger.log("UI_NODE_START_BLOCKED no_storage_selected")
             reportOperationFailure(AndroidOperationV2.HOST_START, "Choose a storage folder before starting the local host.")
-            Toast.makeText(this, "Please select a storage folder first", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -694,7 +687,6 @@ class MainActivity : ComponentActivity() {
             if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
                 DebugEventLogger.log("UI_NODE_START_BLOCKED notifications_disabled")
                 reportOperationFailure(AndroidOperationV2.HOST_START, "Enable notifications before starting the local host.")
-                Toast.makeText(this, "Enable notifications before starting the node", Toast.LENGTH_LONG).show()
                 openNotificationSettings()
                 return
             }
@@ -702,14 +694,13 @@ class MainActivity : ComponentActivity() {
                 DebugEventLogger.log("UI_NODE_START_BLOCKED owner_not_ready")
                 reportOperationFailure(AndroidOperationV2.OWNER_SETUP, "Establish the local owner before starting the host.")
                 ownerSetupRequiredState.value = true
-                Toast.makeText(this, "Establish the owner locally before starting the node", Toast.LENGTH_LONG).show()
                 return
             }
             val uri = selectedUriState.value
             if (uri == null || !isUriPermissionValid(uri)) {
                 DebugEventLogger.log("UI_NODE_START_BLOCKED storage_grant_revoked")
                 storageGrantValidState.value = false
-                Toast.makeText(this, "Storage folder permission has been revoked. Please select the folder again.", Toast.LENGTH_LONG).show()
+                reportOperationFailure(AndroidOperationV2.HOST_START, "Storage folder access was revoked.")
                 selectedUriState.value = null
                 preferences.edit().remove(PREF_SELECTED_URI).apply()
                 return
@@ -726,10 +717,8 @@ class MainActivity : ComponentActivity() {
                 DebugEventLogger.log("UI_START_FOREGROUND_SERVICE")
                 ContextCompat.startForegroundService(this, startIntent)
             } catch (error: Exception) {
-                DebugEventLogger.failure("UI_START_FOREGROUND_SERVICE", error)
                 showNodeStatus(UploadNotificationManager.nodeStatus.value)
-                reportOperationFailure(AndroidOperationV2.HOST_START, "Could not start the local host. Check logs and retry.")
-                Toast.makeText(this, "Could not start node. Open Settings → View logs for diagnostics.", Toast.LENGTH_LONG).show()
+                reportOperationFailure(AndroidOperationV2.HOST_START, "Could not start the local host.", error = error)
                 return
             }
         }
@@ -746,7 +735,7 @@ class MainActivity : ComponentActivity() {
             ServerService.createInvite(role, this, expiryHours)
         } catch (error: RuntimeException) {
             // e.g. owner setup incomplete, too many active invitations, or a role invites cannot grant.
-            reportOperationFailure(AndroidOperationV2.INVITE, error.message ?: "Could not create the invitation.")
+            reportOperationFailure(AndroidOperationV2.INVITE, error.message ?: "Could not create the invitation.", error = error)
             return
         }
         val inviteUrl = NodeUrlBuilder.buildRoleInviteUrl(relayBaseUrlState.value, shareCodeState.value, invite.code)
@@ -782,7 +771,6 @@ class MainActivity : ComponentActivity() {
         val sanitized = sanitizeUrl(url)
         if (sanitized.isBlank() || !isAllowedRelayBaseUrl(sanitized)) {
             reportOperationFailure(AndroidOperationV2.RELAY_ENDPOINT, "Use HTTPS for a relay endpoint; HTTP is limited to local development.")
-            Toast.makeText(this, "Use HTTPS for a relay endpoint; HTTP is limited to local development", Toast.LENGTH_LONG).show()
             return
         }
         relayBaseUrlState.value = sanitized
@@ -809,7 +797,6 @@ class MainActivity : ComponentActivity() {
 
         if (tempCameraUri == null) {
             reportOperationFailure(AndroidOperationV2.QR_SCAN, "The camera could not prepare a temporary image.")
-            Toast.makeText(this, "Could not prepare the camera", Toast.LENGTH_LONG).show()
             return
         }
 
@@ -822,7 +809,6 @@ class MainActivity : ComponentActivity() {
             tempCameraUri?.let { contentResolver.delete(it, null, null) }
             tempCameraUri = null
             reportOperationFailure(AndroidOperationV2.QR_SCAN, "Camera access was denied. Allow permission and try again.")
-            Toast.makeText(this, "Camera access was denied", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -855,8 +841,9 @@ class MainActivity : ComponentActivity() {
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     clipData = android.content.ClipData.newRawUri("Selected file", target)
                 })
-            } catch (_: Exception) {
-                filesViewModel.controller.tell(false, "Can't open this file", "No app on this phone opens this type of file.")
+            } catch (error: Exception) {
+                DebugEventLogger.failure("OPEN_ELSEWHERE", error)
+                filesViewModel.controller.tell(false, "Can't open this file", "No app on this phone opens this type of file.", "OPEN_ELSEWHERE ${error.javaClass.simpleName}")
             }
         }
     }
@@ -872,7 +859,7 @@ class MainActivity : ComponentActivity() {
                 }
                 startActivity(fallback)
             } catch (e2: Exception) {
-                e2.printStackTrace()
+                settingsDidNotOpen(e2)
             }
         }
     }
@@ -885,8 +872,13 @@ class MainActivity : ComponentActivity() {
             }
             startActivity(intent)
         } catch (e: Exception) {
-            e.printStackTrace()
+            settingsDidNotOpen(e)
         }
+    }
+
+    private fun settingsDidNotOpen(error: Exception) {
+        DebugEventLogger.failure("OPEN_SETTINGS", error)
+        filesViewModel.controller.tell(false, "Can't open the phone's settings", "Open them yourself: Settings, Apps, Enablit.", "OPEN_SETTINGS ${error.javaClass.simpleName}")
     }
 
     private fun resetNodePassword() {
@@ -912,8 +904,8 @@ class MainActivity : ComponentActivity() {
             .onFailure {
                 ownerSetupRequiredState.value = !NodeSecurity.canServe(prefs)
                 hasAccountState.value = NodeSecurity.hasAccount(prefs)
-                reportOperationFailure(AndroidOperationV2.PASSWORD_RESET, "Owner reset could not be saved. Keep the host stopped and retry local recovery.")
-                Toast.makeText(this, "Couldn't reset your password. Keep your cloud off and try again.", Toast.LENGTH_LONG).show()
+                reportOperationFailure(AndroidOperationV2.PASSWORD_RESET, "Owner reset could not be saved.",
+                    why = "Keep your cloud off and try again.", error = it)
             }
     }
 
@@ -935,8 +927,13 @@ class MainActivity : ComponentActivity() {
         Toast.makeText(this, "Memory Mode: $mode", Toast.LENGTH_SHORT).show()
     }
 
-    private fun reportOperationFailure(operation: AndroidOperationV2, message: String) {
-        operationErrorState.value = AndroidOperationErrorV2(operation, message)
+    /**
+     * The one way this activity says that something went wrong: the card it shows can be reported, a toast cannot
+     * (docs/production/PROBLEM_REPORTS.md). [message] is for support, [why] is for the person.
+     */
+    private fun reportOperationFailure(operation: AndroidOperationV2, message: String, why: String? = null, error: Throwable? = null) {
+        if (error != null) DebugEventLogger.failure("OPERATION_$operation", error)
+        operationErrorState.value = AndroidOperationErrorV2(operation, message, why = why, cause = error?.javaClass?.simpleName)
     }
 
     private fun retryOperation() {
@@ -948,6 +945,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private val CLEARED_BY_RUNNING = setOf(AndroidOperationV2.HOST_START, AndroidOperationV2.HOST_STOP, AndroidOperationV2.OWNER_SETUP, AndroidOperationV2.RELAY_ENDPOINT)
         internal const val PREFS_NAME = "cloud_storage_app"
         internal const val PREF_SELECTED_URI = "selected_uri"
         private const val PREF_SHARE_CODE = "share_code"

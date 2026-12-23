@@ -4,6 +4,7 @@ import { StepUpDialog, type AuthState } from './auth';
 import {
   IconBell,
   IconBranch,
+  IconBug,
   IconFlag,
   IconKey,
   IconList,
@@ -28,6 +29,7 @@ import { Credentials } from './pages/Credentials';
 import { Security } from './pages/Security';
 import { Audit } from './pages/Audit';
 import { Notifications } from './pages/Notifications';
+import { Problems } from './pages/Problems';
 import { Skeleton } from './components/ui';
 
 interface Route {
@@ -43,6 +45,7 @@ const ROUTES: Route[] = [
   { path: '/relay', label: 'Relay', icon: IconRelay, page: Relay, group: 'Monitor' },
   { path: '/fleet', label: 'Phones', icon: IconPhone, page: Fleet, group: 'Monitor' },
   { path: '/project', label: 'Delivery', icon: IconBranch, page: Project, group: 'Monitor' },
+  { path: '/problems', label: 'Problem reports', icon: IconBug, page: Problems, group: 'Operate' },
   { path: '/notifications', label: 'Notifications', icon: IconBell, page: Notifications, group: 'Operate' },
   { path: '/config', label: 'Remote config', icon: IconSliders, page: Config, group: 'Operate' },
   { path: '/abuse', label: 'Abuse & blocks', icon: IconFlag, page: Abuse, group: 'Operate' },
@@ -77,8 +80,8 @@ function Shell({ auth, refreshAuth }: { auth: AuthState; refreshAuth: () => void
   const [theme, setTheme] = useTheme();
   const now = useNow();
   const route = ROUTES.find((r) => r.path === path) ?? ROUTES[0];
-  const overview = useApi<{ security: { openAbuseReports: number } }>('/overview', 120_000);
-  const openReports = overview.data?.security.openAbuseReports ?? 0;
+  const overview = useApi<{ security: { openAbuseReports: number; openProblems: number } }>('/overview', 120_000);
+  const waiting: Record<string, number> = { '/abuse': overview.data?.security.openAbuseReports ?? 0, '/problems': overview.data?.security.openProblems ?? 0 };
   const Page = route.page;
 
   useEffect(() => {
@@ -117,9 +120,9 @@ function Shell({ auth, refreshAuth }: { auth: AuthState; refreshAuth: () => void
                 <Link to={r.path} aria-current={r === route ? 'page' : undefined}>
                   <Icon />
                   {r.label}
-                  {r.path === '/abuse' && openReports > 0 && (
-                    <span className="nav-count" aria-label={`${openReports} open`}>
-                      {openReports}
+                  {waiting[r.path] > 0 && (
+                    <span className="nav-count" aria-label={`${waiting[r.path]} open`}>
+                      {waiting[r.path]}
                     </span>
                   )}
                 </Link>

@@ -14,10 +14,13 @@ import java.time.Instant
  * - On Android 11+, the system's recent process-exit reasons are read, which also covers native crashes
  *   (e.g. the 2026-12-10 WebRTC teardown SIGILL), ANRs and low-memory kills that no JVM handler sees.
  *
- * Both appear in the copyable Diagnostics report; nothing leaves the phone unless the tester shares it.
+ * Both appear in the Diagnostics report. After a crash the app offers once to report it ([unseen]), with what was logged
+ * before it; nothing leaves the phone unless the person sends or shares it.
  */
 internal object CrashRecorder {
     private const val FILE_NAME = "last_crash.txt"
+    private const val EVENTS_FILE_NAME = "last_crash_events.txt"
+    private const val SEEN = "crash_seen_at"
     private const val MAX_EXITS = 5
     @Volatile private var installed = false
 
@@ -27,6 +30,7 @@ internal object CrashRecorder {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching { File(directory, FILE_NAME).writeText(record(thread.name, error, Instant.now())) }
+            runCatching { File(directory, EVENTS_FILE_NAME).writeText(DebugEventLogger.events.value.joinToString("\n")) }
             previous?.uncaughtException(thread, error)
         }
     }
@@ -37,6 +41,44 @@ internal object CrashRecorder {
 
     fun lastCrash(context: Context): String? =
         runCatching { File(context.filesDir, FILE_NAME).takeIf { it.isFile }?.readText()?.take(4096) }.getOrNull()
+
+    private fun prefs(context: Context) = context.getSharedPreferences("problem_reports", Context.MODE_PRIVATE)
+
+    /**
+     * The app stopped by itself since the person was last told: a crash of ours, a native one, or Android closing it
+     * because it hung. Null when there is nothing new, and on the first start with this check, so that an old crash
+     * is not brought up.
+     */
+    fun unseen(context: Context, now: Long = System.currentTimeMillis()): AppProblem? {
+        if (!prefs(context).contains(SEEN)) { markSeen(context, now); return null }
+        val seen = prefs(context).getLong(SEEN, now)
+        val file = File(context.filesDir, FILE_NAME).takeIf { it.isFile && it.lastModified() > seen }
+        if (file != null) {
+            val events = runCatching { File(context.filesDir, EVENTS_FILE_NAME).readLines() }.getOrDefault(emptyList())
+            return AppProblem("Enablit closed unexpectedly", crashCode(lastCrash(context).orEmpty()), ProblemKind.CRASH, file.lastModified(), events, lastScreen(events))
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val exit = runCatching {
+            (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager)
+                .getHistoricalProcessExitReasons(context.packageName, 0, MAX_EXITS).firstOrNull { it.reason in 4..6 && it.timestamp > seen }
+        }.getOrNull() ?: return null
+        val title = if (exit.reason == 6) "Enablit stopped responding" else "Enablit closed unexpectedly"
+        return AppProblem(title, reasonName(exit.reason), ProblemKind.CRASH, exit.timestamp, screen = "Unknown")
+    }
+
+    fun markSeen(context: Context, now: Long = System.currentTimeMillis()) { prefs(context).edit().putLong(SEEN, now).apply() }
+
+    /** The innermost exception and the first place in our own code, without line numbers: the same in every version. */
+    fun crashCode(record: String): String {
+        val causes = Regex("cause\\[\\d+]=(\\S+) at=(.*)").findAll(record).map { it.groupValues[1] to it.groupValues[2].split(" <- ") }.toList()
+        val error = causes.lastOrNull()?.first ?: return "CRASH"
+        val frames = causes.asReversed().flatMap { it.second }
+        val place = (frames.firstOrNull { "com.pratham." in it } ?: frames.firstOrNull())?.substringBeforeLast(':')
+        return if (place.isNullOrBlank()) error else "$error at $place"
+    }
+
+    fun lastScreen(events: List<String>): String =
+        events.asReversed().firstNotNullOfOrNull { Regex(" SCREEN (.+)$").find(it)?.groupValues?.get(1) } ?: "Unknown"
 
     fun recentExits(context: Context): List<String> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return listOf("Exit history needs Android 11 or newer.")

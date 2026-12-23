@@ -14,6 +14,7 @@ import { checkAccess } from './access';
 import { authRoutes } from './auth';
 import { apiError, type AdminApp } from './context';
 import { controlApiAnswers } from './integrations';
+import { problemRoutes } from './problems';
 import { dataRoutes } from './routes';
 import { notificationRoutes, runCampaigns } from './notifications';
 import { playRoutes } from './play';
@@ -75,6 +76,7 @@ app.use('/api/*', async (c, next) => {
 app.route('/api/auth', authRoutes);
 app.route('/api', notificationRoutes);
 app.route('/api', playRoutes);
+app.route('/api', problemRoutes);
 app.route('/api', dataRoutes);
 app.all('/api/*', (c) => apiError(c, 404, 'not_found'));
 

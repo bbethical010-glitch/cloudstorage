@@ -6,6 +6,7 @@ import type { ApiEnv } from '../shared/env';
 import { recordServiceError } from '../shared/serviceErrors';
 import { HEARTBEAT_STALE_MS, lastBeat } from '../jobs/operatorAlerts';
 import { clientIp, consumeNonce, rateLimit } from '../shared/store';
+import { problemReportStatement, REPORT_MAX_BODY, REPORTS_PER_DAY, REPORTS_PER_HOUR } from './problemReports';
 import { CLOCK_SKEW_MS, verifyNodeRequest, verifyRelayRequest } from './nodeAuth';
 
 type ApiApp = { Bindings: ApiEnv };
@@ -26,10 +27,10 @@ function err(c: Context<ApiApp>, status: 400 | 401 | 403 | 404 | 409 | 413 | 429
   return c.json({ error }, status);
 }
 
-async function readBody(c: Context<ApiApp>): Promise<string | null> {
-  if (Number(c.req.header('Content-Length') ?? '0') > MAX_BODY) return null;
+async function readBody(c: Context<ApiApp>, max = MAX_BODY): Promise<string | null> {
+  if (Number(c.req.header('Content-Length') ?? '0') > max) return null;
   const text = await c.req.text();
-  return text.length > MAX_BODY ? null : text;
+  return text.length > max ? null : text;
 }
 
 function corsPublic(c: Context<ApiApp>) {
@@ -100,6 +101,26 @@ app.post('/v1/public/abuse-reports', async (c) => {
     .bind(id, Date.now(), link, category, details || null, contact || null, ipHash)
     .run();
   return c.json({ ok: true, reference: id }, 201);
+});
+
+// ── Problem reports from the app ───────────────────────────────────────────
+app.post('/v1/public/problem-reports', async (c) => {
+  const db = c.env.CONTROL_DB;
+  const ipHash = await hashIp(clientIp(c.req.raw), c.env.IP_HASH_SALT);
+  if (!(await rateLimit(db, `problem:${ipHash ?? 'unknown'}`, REPORTS_PER_HOUR, 60 * 60 * 1000))) return err(c, 429, 'rate_limited');
+  const text = await readBody(c, REPORT_MAX_BODY);
+  if (text === null) return err(c, 413, 'too_large');
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return err(c, 400, 'invalid_json');
+  }
+  const insert = body && typeof body === 'object' ? problemReportStatement(db, body as Record<string, unknown>, Date.now()) : null;
+  if (!insert) return err(c, 400, 'invalid_report');
+  if (!(await rateLimit(db, 'problem-all', REPORTS_PER_DAY, 24 * 60 * 60 * 1000))) return err(c, 429, 'rate_limited');
+  await insert.run();
+  return c.json({ ok: true }, 201);
 });
 
 // ── Phones: signed check-in ────────────────────────────────────────────────

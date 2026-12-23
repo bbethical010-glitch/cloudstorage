@@ -11,13 +11,13 @@ enum class AndroidErrorKind(val title: String, val guidance: String) {
     RELAY_UNREACHABLE("Relay not reachable", "The relay did not accept the connection. It may be starting up (this can take up to a minute); the node keeps retrying."),
     RELAY_CONNECTION_DROPPED("Connection to the relay dropped", "The node is reconnecting. If this happens after you leave the app or the screen turns off, set this app’s battery use to Unrestricted and plug the phone in: otherwise the phone may pause the app and cut remote access."),
     RELAY_TIMEOUT("Relay did not respond in time", "The network may be slow. The node keeps retrying."),
-    RELAY_REJECTED("Relay refused this phone", "The relay did not accept this node's sign-in. Open Settings → View logs for details, or restart the node."),
+    RELAY_REJECTED("Relay refused this phone", "The relay did not accept this node's sign-in. Restart the node, or report the problem."),
     STORAGE_ACCESS_LOST("Storage folder unavailable", "Choose the storage folder again so the app can read and write it."),
     PERMISSION_DENIED("Permission needed", "Grant the requested permission in Android settings, then try again."),
     STORAGE_FULL("Phone storage is full", "Free up space on the phone, then try again."),
     ALREADY_EXISTS("Already exists", "Something with that name is already there. Rename it or pick another location."),
     INVALID_INPUT("Check what you entered", "Correct the highlighted value, then try again."),
-    UNKNOWN("Something went wrong", "Try again. If it keeps failing, open Settings → View logs and share the diagnostics."),
+    UNKNOWN("Something went wrong", "Try again. If it keeps failing, report the problem."),
 }
 
 object AndroidErrorCatalog {

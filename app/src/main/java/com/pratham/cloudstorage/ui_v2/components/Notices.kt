@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.components
 
+import com.pratham.cloudstorage.AppProblem
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -24,7 +25,10 @@ import com.pratham.cloudstorage.ui_v2.components.graphite.GToastKind
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
-internal data class AppNotice(val done: Boolean, val title: String, val detail: String?, val aboutTransfers: Boolean = false)
+internal data class AppNotice(val done: Boolean, val title: String, val detail: String?, val aboutTransfers: Boolean = false, val code: String? = null) {
+    /** What a report says about it: never [detail], which may name a file. */
+    fun problem(): AppProblem? = if (done || aboutTransfers) null else AppProblem(title, code ?: "FILES")
+}
 
 /**
  * Turns transfers ending one by one into one message per batch: "12 files arrived". Only what ends while the app is open
@@ -85,7 +89,7 @@ internal fun NoticesV2(files: FilesNotice?, transfers: TransferSnapshot, onOpenT
     var lastSeen by rememberSaveable { mutableStateOf(files?.id ?: 0L) }
     LaunchedEffect(files?.id) {
         val notice = files ?: return@LaunchedEffect
-        if (notice.id != lastSeen) { lastSeen = notice.id; shown = AppNotice(notice.done, notice.title, notice.detail) }
+        if (notice.id != lastSeen) { lastSeen = notice.id; shown = AppNotice(notice.done, notice.title, notice.detail, code = notice.code) }
     }
     val latest by rememberUpdatedState(transfers)
     LaunchedEffect(Unit) {
@@ -94,11 +98,16 @@ internal fun NoticesV2(files: FilesNotice?, transfers: TransferSnapshot, onOpenT
         snapshotFlow { latest }.collectLatest { if (!batches.take(it)) { delay(BATCH_END_MS); batches.summary()?.let { notice -> shown = notice } } }
     }
     val notice = shown ?: return
-    LaunchedEffect(notice) { delay(if (notice.done) 5_000 else 10_000); shown = null }
+    // An error stays long enough to read it and decide to report it.
+    LaunchedEffect(notice) { delay(if (notice.done) 5_000 else ERROR_SHOWN_MS); shown = null }
     Box(modifier.padding(12.dp).clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Dismiss") { shown = null }) {
-        GToast(if (notice.done) GToastKind.Success else GToastKind.Error, notice.title, message = notice.detail,
+        GToast(if (notice.done) GToastKind.Success else GToastKind.Error, notice.title,
+            // Files that didn't finish are reported from Activity, where "See" leads.
+            problem = notice.problem(),
+            message = notice.detail,
             actionLabel = "See".takeIf { notice.aboutTransfers }, onAction = { shown = null; onOpenTransfers() })
     }
 }
 
 private const val BATCH_END_MS = 3_000L
+private const val ERROR_SHOWN_MS = 20_000L

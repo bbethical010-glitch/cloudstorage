@@ -42,8 +42,9 @@ interface NativeDocuments {
 
 class NativeFileProblem(
     message: String,
-    val kind: NativeFilesErrorKind = NativeFilesErrorKind.OPERATION_FAILED
-) : IOException(message)
+    val kind: NativeFilesErrorKind = NativeFilesErrorKind.OPERATION_FAILED,
+    cause: Throwable? = null
+) : IOException(message, cause)
 
 /** Local owner only; each instance is bound to one root/owner incarnation by [checkAccess]. */
 class NativeFileRepository(
@@ -129,8 +130,8 @@ class NativeFileRepository(
         checkAccess(true)
         return try {
             block().also { checkAccess(true) }
-        } catch (_: Exception) {
-            throw NativeFileProblem("The provider did not confirm the operation. It may have changed files; refresh the original folder before retrying.")
+        } catch (error: Exception) {
+            throw NativeFileProblem("The provider did not confirm the operation. It may have changed files; refresh the original folder before retrying.", cause = error)
         }
     }
 
@@ -196,8 +197,8 @@ class NativeFileRepository(
                     throw NativeFileProblem("The provider still reports a deleted item.")
                 confirmed++
             }
-        } catch (_: Exception) {
-            throw NativeFileProblem("Deletion stopped: $confirmed item(s) confirmed removed. Other changes may be unconfirmed. Refresh the original folder before retrying.")
+        } catch (error: Exception) {
+            throw NativeFileProblem("Deletion stopped: $confirmed item(s) confirmed removed. Other changes may be unconfirmed. Refresh the original folder before retrying.", cause = error)
         }
     }
 
@@ -215,8 +216,8 @@ class NativeFileRepository(
                 if (children(parent).any { it.id == actual.id }) throw NativeFileProblem("The provider still reports a deleted item.")
                 moved++
             }
-        } catch (_: Exception) {
-            throw NativeFileProblem("Moving to the Bin stopped: $moved item(s) moved. Refresh the folder before trying again.")
+        } catch (error: Exception) {
+            throw NativeFileProblem("Moving to the Bin stopped: $moved item(s) moved. Refresh the folder before trying again.", cause = error)
         }
     }
 

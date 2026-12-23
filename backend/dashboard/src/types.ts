@@ -38,7 +38,7 @@ export interface Overview {
   };
   fleet: { total: number; active24h: number; active7d: number; onlineNow: number; belowMinVersion: number; minVersion: number; wired: boolean };
   push: { configured: boolean; tokens: number; sent24h: number; failed24h: number };
-  security: { activeSessions: number; failedLogins24h: number; openAbuseReports: number; activeBlocks: number; accessEnforced: boolean };
+  security: { activeSessions: number; failedLogins24h: number; openAbuseReports: number; openProblems: number; activeBlocks: number; accessEnforced: boolean };
   config: { remoteAccessEnabled: boolean; maintenanceBanner: string };
   controlApi: { reachable: boolean; error: string | null; configured: boolean };
   /** From the relay's own `relay_turn_configured` at the newest probe; null before any probe with metrics. */

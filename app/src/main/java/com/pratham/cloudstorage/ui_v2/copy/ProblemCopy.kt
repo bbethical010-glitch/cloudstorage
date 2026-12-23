@@ -43,7 +43,7 @@ fun AndroidErrorKind.problem(): ProblemCopy = when (this) {
     AndroidErrorKind.STORAGE_FULL -> ProblemCopy(CopyLevel.Nudge, "Your phone is full", "There's no room left for new files.", FixAction.SEE_SPACE, WeatherState.Needs)
     AndroidErrorKind.ALREADY_EXISTS -> ProblemCopy(CopyLevel.Inline, "That name is taken", "There's already something with that name here.", FixAction.PICK_ANOTHER_NAME, null)
     AndroidErrorKind.INVALID_INPUT -> ProblemCopy(CopyLevel.Inline, "Check what you entered", "Fix the highlighted field, then try again.", null, null)
-    AndroidErrorKind.UNKNOWN -> ProblemCopy(CopyLevel.Nudge, "That didn't work", "Try again. If it keeps happening, copy the details for support.", FixAction.TRY_AGAIN, WeatherState.Needs)
+    AndroidErrorKind.UNKNOWN -> ProblemCopy(CopyLevel.Nudge, "That didn't work", "Try again. If it keeps happening, report it to us.", FixAction.TRY_AGAIN, WeatherState.Needs)
 }
 
 /** What the person was doing, for errors whose cause is unknown. */
@@ -59,6 +59,7 @@ fun AndroidOperationV2.failureTitle(): String = when (this) {
     AndroidOperationV2.RELAY_ENDPOINT -> "Couldn't save that address"
     AndroidOperationV2.PASSWORD_RESET -> "Couldn't change your password"
     AndroidOperationV2.INVITE -> "Couldn't make the invite"
+    AndroidOperationV2.STORAGE_CHOICE -> "Couldn't use that folder"
 }
 
 /** Notices from the control plane and setup gaps. */

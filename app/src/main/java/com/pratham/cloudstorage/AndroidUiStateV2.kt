@@ -32,13 +32,18 @@ enum class AndroidOperationV2 {
     REMOTE_CONNECTION,
     RELAY_ENDPOINT,
     PASSWORD_RESET,
-    INVITE
+    INVITE,
+    STORAGE_CHOICE
 }
 
 data class AndroidOperationErrorV2(
     val operation: AndroidOperationV2,
     val message: String,
-    val kind: AndroidErrorKind = AndroidErrorCatalog.classify(operation, message)
+    val kind: AndroidErrorKind = AndroidErrorCatalog.classify(operation, message),
+    /** Says more than the general words for [kind], when the app knows more. */
+    val why: String? = null,
+    /** Class of the exception behind it, for a report. */
+    val cause: String? = null
 )
 
 data class AndroidUiStateV2(

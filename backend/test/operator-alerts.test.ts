@@ -90,7 +90,9 @@ describe('alerts to the operator', () => {
       ]);
     await happen(T0);
     await recordServiceError(db, 'api', 'POST /v1/x', new TypeError('boom'), T0);
-    expect((await run(T0 + 1)).sent).toEqual(['abuse', 'signins', 'errors']);
+    await db.prepare("INSERT INTO problem_reports (id, received_at, happened_at, kind, title, code, screen, logs) VALUES ('p', ?1, ?1, 'error', 'x', 'x', 'Files', '')").bind(T0).run();
+    expect([...(await run(T0 + 1)).sent].sort()).toEqual(['abuse', 'errors', 'problems', 'signins']);
+    expect(titles).toContain('People reported a problem');
     expect((await run(T0 + 5 * MIN)).sent).toEqual([]);
     await happen(T0 + REPEAT_MS);
     expect((await run(T0 + REPEAT_MS + 1)).sent).toEqual(['abuse', 'signins']);
@@ -182,6 +184,7 @@ describe('requests in one scheduled run', () => {
     await db.batch([
       db.prepare("INSERT INTO abuse_reports (id, created_at, link, category) VALUES ('r', ?1, 'https://x.test', 'malware')").bind(T0),
       ...Array.from({ length: 5 }, () => db.prepare("INSERT INTO admin_audit (at, action, outcome) VALUES (?1, 'auth.login', 'failed')").bind(T0)),
+      db.prepare("INSERT INTO problem_reports (id, received_at, happened_at, kind, title, code, screen, logs) VALUES ('p', ?1, ?1, 'error', 'x', 'x', 'Files', '')").bind(T0),
     ]);
     await recordServiceError(db, 'job', 'x', new Error('x'), T0);
     await run(T0 - 5 * MIN, false);

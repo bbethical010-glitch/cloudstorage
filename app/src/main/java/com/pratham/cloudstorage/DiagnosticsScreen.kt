@@ -110,7 +110,8 @@ class DiagnosticsViewModel(application: Application, private val savedState: Sav
     }
 }
 
-internal fun captureDiagnosticReport(context: Context): String {
+/** [device] adds the maker and model; [events] is the part of the log to include. */
+internal fun captureDiagnosticReport(context: Context, device: Boolean = true, events: List<String> = DebugEventLogger.events.value): String {
     val prefs = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
     val root = prefs.getString(MainActivity.PREF_SELECTED_URI, null)
     val grant = runCatching {
@@ -131,10 +132,10 @@ internal fun captureDiagnosticReport(context: Context): String {
             "${transports.ifBlank { "other" }} validated=${caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)} metered=${manager.isActiveNetworkMetered}"
         }
     }.getOrDefault("network snapshot unavailable")
-    return DiagnosticReport.create(listOf(
+    return DiagnosticReport.create(listOfNotNull(
         "App" to "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.BUILD_TYPE}",
         "Android" to "${Build.VERSION.RELEASE} API ${Build.VERSION.SDK_INT}",
-        "Device" to "${Build.MANUFACTURER} ${Build.MODEL}",
+        if (device) "Device" to "${Build.MANUFACTURER} ${Build.MODEL}" else null,
         "Process log started (UTC)" to DebugEventLogger.processStartedAt,
         "Network" to network,
         "Configured relay origin" to DiagnosticRedactor.endpoint(prefs.getString(MainActivity.PREF_RELAY_BASE_URL, BuildConfig.RELAY_BASE_URL).orEmpty()),
@@ -143,7 +144,7 @@ internal fun captureDiagnosticReport(context: Context): String {
         "Owner ready" to runCatching { NodeSecurity.canServe(context.nodeAuthStore()) }.getOrDefault(false).toString(),
         "Storage selected" to (root != null).toString(),
         "Storage read/write grant" to grant.toString()
-    ), RelayDiagnostics.state.value, DebugEventLogger.events.value,
+    ), RelayDiagnostics.state.value, events,
         crashes = listOfNotNull(CrashRecorder.lastCrash(context)) + CrashRecorder.recentExits(context))
 }
 
@@ -158,7 +159,7 @@ fun DiagnosticsScreen(onBack: () -> Unit, model: DiagnosticsViewModel = viewMode
     BackHandler(onBack = onBack)
     DiagnosticsContent(events, status.name, message, busy || choosingFile, onBack, model::copy, {
         try { launcher.launch(model.prepareDownload()) } catch (error: Exception) { model.pickerFailed(error) }
-    }, model::clear)
+    }, model::clear, onSend = { ProblemReporter.ask(AppProblem("Written by hand", "MANUAL", ProblemKind.MANUAL)) })
 }
 
 /**
@@ -168,7 +169,7 @@ fun DiagnosticsScreen(onBack: () -> Unit, model: DiagnosticsViewModel = viewMode
 @Composable
 internal fun DiagnosticsContent(
     events: List<String>, status: String, message: String, busy: Boolean,
-    onBack: () -> Unit, onCopy: () -> Unit, onDownload: () -> Unit, onClear: () -> Unit
+    onBack: () -> Unit, onCopy: () -> Unit, onDownload: () -> Unit, onClear: () -> Unit, onSend: () -> Unit
 ) {
     val c = com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme.colors
     val type = com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
@@ -185,8 +186,8 @@ internal fun DiagnosticsContent(
                 Text("Report a problem", style = type.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
             }
             Text(
-                "Make the problem happen again, then copy this report and send it with your message. Passwords, " +
-                    "sign-in details and file names are never included.",
+                "Make the problem happen again, then send a report. Every error in the app also has its own “Report this " +
+                    "problem”. Passwords, sign-in details and file names are never included.",
                 style = type.bodyMedium,
                 color = c.text2
             )
@@ -195,8 +196,12 @@ internal fun DiagnosticsContent(
             com.pratham.cloudstorage.ui_v2.components.graphite.GCard {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     com.pratham.cloudstorage.ui_v2.components.graphite.GButton(
-                        "Copy logs", onCopy,
+                        "Send a report", onSend,
                         style = com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle.Primary,
+                        icon = com.pratham.cloudstorage.ui_v2.icons.Lucide.Bug, fullWidth = true
+                    )
+                    com.pratham.cloudstorage.ui_v2.components.graphite.GButton(
+                        "Copy logs", onCopy,
                         icon = com.pratham.cloudstorage.ui_v2.icons.Lucide.Copy, fullWidth = true
                     )
                     com.pratham.cloudstorage.ui_v2.components.graphite.GButton(
@@ -217,7 +222,7 @@ internal fun DiagnosticsContent(
         item {
             Text("What happened recently", style = type.titleSmall, color = c.text, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
             Text(
-                "Newest first, ${events.size} of 200. This list resets when the app closes, so copy it first. Connection: $status",
+                "Newest first, ${events.size} of 200. This list resets when the app closes, so send or copy it first. Connection: $status",
                 style = type.bodySmall,
                 color = c.text2
             )

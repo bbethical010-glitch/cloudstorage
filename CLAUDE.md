@@ -8,6 +8,10 @@ portable SSDs, hard drives and SD cards reachable from anywhere in the world thr
 Share links are a feature, not the point. Plan, design and word everything for a plugged-in drive as the
 host storage, including hot-plug, eject, changing mount points, stable drive identity and filesystem limits.
 
+**Core strategy: every error can be reported.** If any error occurs on any screen of the app, the person can report it right there, and
+the report reaches our backend with the recent log. Never show an error without it, and never swallow a failure without logging it. How:
+[docs/production/PROBLEM_REPORTS.md](docs/production/PROBLEM_REPORTS.md); `ErrorsCanBeReportedTest` checks it.
+
 A self-hosted personal-cloud app. An Android phone runs a storage node: a foreground
 service with an embedded Ktor server over SAF storage. Browsers reach it through a public
 relay (Render) over an outbound WebSocket tunnel. A React web console is served by both

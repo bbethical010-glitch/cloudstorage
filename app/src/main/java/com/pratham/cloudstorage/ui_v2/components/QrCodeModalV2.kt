@@ -25,6 +25,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
 import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
@@ -46,6 +48,7 @@ fun generateQrBitmap(content: String, size: Int = 512): Bitmap? {
         }
         bitmap
     } catch (e: Exception) {
+        DebugEventLogger.failure("QR_DRAW", e)
         null
     }
 }
@@ -85,6 +88,8 @@ fun QrCodeModalV2(
             ) {
                 Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "QR code for your phone", modifier = Modifier.size(190.dp))
             }
+        } else if (!qrContent.isNullOrBlank()) {
+            ProblemText("The picture couldn't be drawn. Copy the code instead.", AppProblem("Couldn't draw the QR code", "QR_DRAW"))
         } else {
             Text("No code yet. Turn your cloud on to get one.", style = EnablitTypographyV2.bodyMedium, color = c.text)
         }

@@ -121,6 +121,13 @@ class GraphiteA11yAudit {
         "another_phone" to {
             RemoteScreenV2(RemoteClientSnapshot(error = "HTTP 401 unauthorized"), onConnectRemote = { _, _, _, _ -> }, onDisconnectRemote = {}, onRefreshFiles = {}, onBack = {})
         },
+        "problem_report" to {
+            androidx.compose.foundation.layout.Column {
+                com.pratham.cloudstorage.ui_v2.components.ProblemReportSheet(com.pratham.cloudstorage.ProblemReporter.Stage.Writing(com.pratham.cloudstorage.AppProblem("Couldn't delete it", "TEST"), "0".repeat(32)))
+            }
+        },
+        "report_page" to { com.pratham.cloudstorage.DiagnosticsContent(listOf("12:01:03 APP_START"), "CONNECTED", "", false, {}, {}, {}, {}, {}) },
+        "storage_gone" to { com.pratham.cloudstorage.ui_v2.screens.StorageDisconnectedScreenV2({}, {}) },
         "pairing" to { QrScannerPairingScreenV2(onScanQr = {}, onManualConnect = {}, onClose = {}) },
     )
 

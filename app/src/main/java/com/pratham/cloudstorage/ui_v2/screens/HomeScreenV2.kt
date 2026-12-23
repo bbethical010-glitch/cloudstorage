@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.ui_v2.components.ReportProblemLink
 import com.pratham.cloudstorage.ui_v2.components.weather.SteadyStatus
 import com.pratham.cloudstorage.ui_v2.components.weather.rememberSteady
 import android.content.ActivityNotFoundException
@@ -156,6 +158,12 @@ fun HomeScreenV2(
             isNodeStarting = isNodeStarting,
             onToggle = onToggleNode
         )
+
+        // The weather itself says what is wrong here, so it is reported from here. Before a folder is chosen it is no error,
+        // and the other states pass by themselves or have a card.
+        if (folderUri != null && (shownWeather == WeatherState.NoFolder || shownWeather == WeatherState.Needs)) {
+            ReportProblemLink(AppProblem(shownWeather.line, if (shownWeather == WeatherState.NoFolder) "STORAGE_GONE" else "CLOUD_NOT_RUNNING"))
+        }
 
         // Problems right under the weather ("One quick fix below"); each hides itself when not needed.
         ControlNoticeCardV2()

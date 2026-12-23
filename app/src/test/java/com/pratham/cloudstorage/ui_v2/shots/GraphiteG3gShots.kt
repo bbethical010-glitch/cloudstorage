@@ -34,7 +34,7 @@ class GraphiteG3gShots {
         }
         shot("report") {
             DiagnosticsContent(listOf("12:01:03 APP_START", "12:01:05 TUNNEL_STATUS Connected"), "CONNECTED", "Logs copied. Paste them into your support message.",
-                false, {}, {}, {}, {})
+                false, {}, {}, {}, {}, {})
         }
         shot("skeleton") { DashboardSkeletonV2() }
     }

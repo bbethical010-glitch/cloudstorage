@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.AppProblem
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.pratham.cloudstorage.AndroidErrorKind
@@ -18,15 +19,19 @@ fun OperationErrorCardV2(
     error: AndroidOperationErrorV2,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onChooseFolder: (() -> Unit)? = null
 ) {
     val copy = error.kind.problem()
+    val title = if (error.kind == AndroidErrorKind.UNKNOWN || error.why != null) error.operation.failureTitle() else copy.title
     ProblemCard(
         copy = copy,
+        problem = AppProblem(title, listOfNotNull(error.operation, error.kind, error.cause).joinToString(" ")),
         modifier = modifier,
-        title = if (error.kind == AndroidErrorKind.UNKNOWN) error.operation.failureTitle() else copy.title,
+        title = title,
+        why = error.why ?: copy.why,
         details = error.message,
-        callbacks = FixCallbacks(onRetry = onRetry),
+        callbacks = FixCallbacks(onRetry = onRetry, onChooseFolder = onChooseFolder),
         secondaryLabel = "Dismiss",
         onSecondary = onDismiss,
     )

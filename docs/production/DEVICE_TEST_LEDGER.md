@@ -1481,3 +1481,7 @@ These need the packaged app and a person (macOS and Windows):
 - Windows: the address stays after an update, a restart and a password change by the user. After a password reset by an administrator the key may be lost: Enablit says so and offers a new address.
 - Two people signed in on one computer at the same time, each with their own Enablit.
 - A Mac moved to a new one with Migration Assistant: the address moves too. The old one must be off, or forget Enablit.
+
+### 2026-12-23 — Problem reports (branch `feat/report-problems`): DEFERRED_TESTS
+
+Reporting from each screen, without internet, after a crash and after pulling a drive: listed in [PROBLEM_REPORTS.md](PROBLEM_REPORTS.md).

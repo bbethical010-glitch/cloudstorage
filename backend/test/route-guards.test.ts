@@ -11,12 +11,12 @@ const endpoints = (app: { routes: { method: string; path: string }[] }) =>
 const concrete = (path: string) => path.replace(/:[A-Za-z]+/g, 'x1');
 
 const OPEN_ADMIN = ['GET /api/auth/state', 'POST /api/auth/login/options', 'POST /api/auth/login/verify', 'POST /api/auth/setup/options', 'POST /api/auth/setup/verify'];
-const OPEN_API = ['GET /v1/health', 'GET /v1/health/jobs', 'GET /v1/public/config', 'POST /v1/public/abuse-reports'];
+const OPEN_API = ['GET /v1/health', 'GET /v1/health/jobs', 'GET /v1/public/config', 'POST /v1/public/abuse-reports', 'POST /v1/public/problem-reports'];
 /** Changes a signed-in operator may make without a fresh passkey confirmation. */
 const NO_CONFIRMATION = [
   'POST /api/abuse/:id/resolve', 'POST /api/auth/logout', 'POST /api/auth/sessions/:id/revoke', 'POST /api/auth/stepup/options', 'POST /api/auth/stepup/verify',
   'POST /api/credentials/:name/rotated', 'POST /api/notification-templates', 'POST /api/notifications/:id/cancel', 'POST /api/notifications/:id/process',
-  'POST /api/notifications/audience', 'POST /api/play/check', 'POST /api/relay/probe', 'DELETE /api/notification-templates/:id',
+  'POST /api/notifications/audience', 'POST /api/problems/resolve', 'POST /api/play/check', 'POST /api/relay/probe', 'DELETE /api/notification-templates/:id',
 ];
 
 describe('every endpoint has a guard', () => {

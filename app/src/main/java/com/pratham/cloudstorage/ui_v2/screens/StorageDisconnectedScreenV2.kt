@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.ui_v2.components.ReportProblemLink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,10 +62,12 @@ fun StorageDisconnectedScreenV2(
         Spacer(Modifier.height(12.dp))
         GButton(copy.fix?.label ?: "Choose folder again", onSelectFolder, style = GButtonStyle.Primary, icon = Lucide.FolderOpen, fullWidth = true)
         GButton("Try again", onRetry, style = GButtonStyle.Secondary, icon = Lucide.RefreshCw, fullWidth = true)
+        ReportProblemLink(AppProblem(copy.title, "STORAGE_GONE"))
         Spacer(Modifier.height(8.dp))
         GErrorCard(
             level = GErrorLevel.Quiet,
             title = "Tip",
+            problem = null,
             why = "Keep a USB drive plugged in while your cloud is on, so your laptop can always open your files.",
             supportDetails = "Last place: $lastKnownLocation",
             modifier = Modifier.fillMaxWidth()

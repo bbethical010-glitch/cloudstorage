@@ -43,7 +43,7 @@ npm --prefix backend run db:backup
 ```
 
 It exports the live database (reading only), restores the copy into an empty database, compares tables, indexes and row counts, and fails loudly if anything is missing.
-Copies are kept in `backend/backups/`, the newest 12. They hold push tokens and abuse reports: git ignores the folder, and it must not be shared. Run it before
+Copies are kept in `backend/backups/`, the newest 12. They hold push tokens, abuse reports and problem reports with notes and logs: git ignores the folder, and it must not be shared. Run it before
 every migration and about once a week.
 
 **Going back a few minutes or days** (Cloudflare keeps 7 days on the free plan, 30 on the paid one):
@@ -66,7 +66,7 @@ Dashboard → **Phones** → **Send service alerts here** on your own phone. It 
 
 - the relay does not answer twice in a row (it is asked again 5 minutes after a failure), and when it is back;
 - the control API does not answer twice in a row, and when it is back;
-- a new abuse report comes in, someone fails to sign in to the dashboard five times in an hour, or the backend runs into an error (at most every 6 hours each).
+- a new abuse report comes in, someone reports a problem from the app, someone fails to sign in to the dashboard five times in an hour, or the backend runs into an error (at most every 6 hours each).
 
 These alerts are sent by Cloudflare through Google, so they can't tell you that Cloudflare itself, or the job that sends them, has stopped. For that, point any free
 outside monitor at `<control API address>/v1/health/jobs` every 5 minutes or more. It answers 503 when the job has not run for 20 minutes. Do not point one at the
