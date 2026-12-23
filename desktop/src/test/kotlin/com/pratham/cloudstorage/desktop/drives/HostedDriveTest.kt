@@ -80,6 +80,16 @@ class HostedDriveTest {
         drive.plugged = null; drive.check(); assertEquals(DriveState.ONLINE, state)
     }
 
+    /** Or Enablit's own reading would be what keeps the drive in use. */
+    @Test fun searchStopsReadingForAnEjectAndKeepsItsList() = runBlocking {
+        File(drive.mount, "a.txt").writeText("a"); drive.check(); drive.hosting.search.buildIndex()
+        File(drive.mount, "b.txt").writeText("b"); drive.ejectAnswer = EjectResult.IN_USE
+        fun found() = drive.hosting.search.recent(10) { true }.map { it.path }.toSet()
+        drive.whileEjecting = { runBlocking { drive.hosting.search.buildIndex() }; assertEquals(setOf("a.txt"), found()) }
+        assertEquals(EjectResult.IN_USE, drive.hosting.eject())
+        drive.hosting.search.buildIndex(); assertEquals(setOf("a.txt", "b.txt"), found())
+    }
+
     @Test fun aRefusedEjectKeepsTheDriveOnline() = runBlocking {
         drive.check(); drive.ejectAnswer = EjectResult.IN_USE
         assertEquals(EjectResult.IN_USE, drive.hosting.eject()); assertEquals(DriveState.ONLINE, state); assertTrue(drive.storage.available()); assertFalse(drive.mutex.isLocked)

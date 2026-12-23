@@ -71,14 +71,17 @@ class DriveHosting(
         val here = drive.place()?.drive?.takeIf { it.external } ?: return@withContext EjectResult.NOT_EJECTABLE
         if (!drive.beginEject()) return@withContext EjectResult.NOT_EJECTABLE
         var result = EjectResult.STILL_WORKING
+        var locked = false // Set inside: the time can run out just after the lock was taken.
         try {
-            withTimeoutOrNull(FINISH_WITHIN_MS) { fileMutex.lock(); true }?.let {
-                try {
-                    storage.closeFiles(CLOSE_WITHIN_MS)
-                    result = ejector.eject(here)
-                } finally { fileMutex.unlock() }
+            withTimeoutOrNull(FINISH_WITHIN_MS) { fileMutex.lock(); locked = true }
+            if (locked) {
+                storage.closeFiles(CLOSE_WITHIN_MS)
+                result = ejector.eject(here)
             }
-        } finally { drive.endEject(released = result == EjectResult.SAFE_TO_UNPLUG || result == EjectResult.RELEASED) }
+        } finally {
+            if (locked) fileMutex.unlock()
+            drive.endEject(released = result == EjectResult.SAFE_TO_UNPLUG || result == EjectResult.RELEASED)
+        }
         result
     }
 

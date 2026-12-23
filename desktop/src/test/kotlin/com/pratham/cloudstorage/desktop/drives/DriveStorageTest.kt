@@ -43,6 +43,7 @@ class DriveStorageTest {
     private fun move(from: File, to: File) {
         val until = System.currentTimeMillis() + 5_000
         while (!from.renameTo(to)) { assertTrue(System.currentTimeMillis() < until, "$from could not be moved"); Thread.sleep(20) }
+        drives.forEach { it.swaps++ }
     }
 
     @Test fun aLinkIsNeverFollowedListedOrServed() {

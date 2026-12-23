@@ -17,13 +17,16 @@ class TestDrive(work: File, fileSystem: String = "APFS", folder: String = "") {
     @Volatile var ejects = 0
     @Volatile var ejectAnswer = EjectResult.SAFE_TO_UNPLUG
     var whileEjecting: () -> Unit = {}
+    /** Counts folders put in the drive's place. They are all on one disk, which is all Windows tells volumes apart by. */
+    @Volatile var swaps = 0
+    private val stamps = VolumeStamp { root -> VolumeStamp.system.of(root) + if (DriveNames.onWindows) "#$swaps" else "" }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val mutex = Mutex()
     private val lister = object : DriveLister {
         override fun look(): DriveLook { looks++; return DriveLook(plugged ?: listOf(info), unanswered) }
         override fun fingerprint() = (plugged ?: listOf(info)).joinToString { it.id + it.mountPoint }
     }
-    val hosting = DriveHosting(DriveChoice("pen-1", folder, "Pen drive"), data, scope, mutex, lister, { ejects++; whileEjecting(); ejectAnswer })
+    val hosting = DriveHosting(DriveChoice("pen-1", folder, "Pen drive"), data, scope, mutex, lister, { ejects++; whileEjecting(); ejectAnswer }, stamps)
     val storage get() = hosting.storage
     fun check() = hosting.check()
 }
