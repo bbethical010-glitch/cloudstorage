@@ -36,7 +36,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.pratham.cloudstorage.desktop.drives.DriveInfo
 import com.pratham.cloudstorage.desktop.drives.Drives
 import com.pratham.cloudstorage.desktop.drives.diffDrives
-import com.pratham.cloudstorage.desktop.secrets.KeySpike
+import com.pratham.cloudstorage.desktop.secrets.KeyCheck
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -57,6 +57,9 @@ fun main(args: Array<String>) {
     // `Enablit --probe`: the headless DT0 check, run on the installed app's own runtime (CI and testers).
     val probeOut = args.firstOrNull { it.startsWith("--probe-out=") }?.removePrefix("--probe-out=")?.let { java.io.File(it) }
     if ("--probe" in args || probeOut != null) kotlin.system.exitProcess(runProbe(probeOut))
+    // The same check in two halves, with time in between to try the key from another computer account (CI only).
+    args.firstOrNull { it.startsWith("--key-keep=") }?.let { println(KeyCheck.keep(java.io.File(it.substringAfter('='))).take(6)); return }
+    args.firstOrNull { it.startsWith("--key-drop=") }?.let { KeyCheck.drop(java.io.File(it.substringAfter('='))); return }
     spikeApp()
 }
 
@@ -70,7 +73,7 @@ private fun spikeApp() = application {
 private fun SpikeScreen() {
     var drives by remember { mutableStateOf<List<DriveInfo>>(emptyList()) }
     val events = remember { mutableStateListOf<String>() }
-    var keyResult by remember { mutableStateOf<KeySpike.Result?>(null) }
+    var keyResult by remember { mutableStateOf<KeyCheck.Result?>(null) }
     var keyRunning by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val lister = remember { Drives.forThisOs() }
@@ -125,7 +128,7 @@ private fun SpikeScreen() {
                     onClick = {
                         keyRunning = true
                         scope.launch {
-                            keyResult = withContext(Dispatchers.IO) { KeySpike.run() }
+                            keyResult = withContext(Dispatchers.IO) { KeyCheck.run() }
                             keyRunning = false
                         }
                     },
@@ -134,7 +137,7 @@ private fun SpikeScreen() {
                 ) { Text(if (keyRunning) "Testing…" else "Test the key store") }
                 keyResult?.let { r ->
                     Text(
-                        (if (r.ok) "Works" else "Failed") + " · ${r.store} · ${r.millis} ms\n${r.detail}",
+                        (if (r.ok) "Works" else "Failed") + " · ${r.millis} ms\n${r.detail}",
                         color = if (r.ok) TextMain else Red, fontSize = 12.sp,
                     )
                 }

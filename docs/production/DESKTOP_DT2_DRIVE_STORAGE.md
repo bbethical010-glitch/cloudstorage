@@ -1,7 +1,7 @@
 # DT2: an external drive as the computer's host storage
 
-Plan: [DESKTOP_PLAN.md](DESKTOP_PLAN.md) §3–4. Branch `feature/desktop-dt2`, 2026-12-23. **Not done yet:** the acceptance asks for a pass on the
-Windows CI runner, which needs a push. The app's screens for all this are DT4.
+Plan: [DESKTOP_PLAN.md](DESKTOP_PLAN.md) §3–4. Branch `feature/desktop-dt2`, 2026-12-23. The acceptance is met: the same tests pass on the macOS and
+Windows CI runners (PR #47). Real hardware is deferred (see the ledger). The app's screens for all this are DT4.
 
 ## How it works
 
