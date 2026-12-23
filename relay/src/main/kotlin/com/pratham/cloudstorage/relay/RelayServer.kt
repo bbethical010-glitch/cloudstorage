@@ -163,6 +163,8 @@ internal fun Application.relayModule(
         maxFrameSize = 8 * 1024 * 1024L
     }
 
+    intercept(io.ktor.server.application.ApplicationCallPipeline.Plugins) { RelayWebSafety.apply(call) }
+
     val registry = SignalingRegistry(config, metrics)
     val control = controlLink ?: ControlPlaneLink(config.controlApi)
     control.start(this)
@@ -229,13 +231,12 @@ internal fun Application.relayModule(
         }
 
         // 2. STATIC ASSETS SECOND
-        // This ensures your CSS and JS load without hitting the catch-all
-        staticResources("/assets", "static/assets")
-        staticResources("/", "static") {
-            exclude { it.path.endsWith(".html") } // Don't let it serve the raw HTML yet
-            // "/" is still index.html from here. It names the current script, so a browser must ask for it every time.
-            cacheControl { if (it.path.endsWith(".html")) listOf(CacheControl.NoCache(null)) else emptyList() }
+        staticResources("/assets", "static/assets") {
+            // Their names carry a hash of their content, so a browser never has to ask for the same one twice.
+            cacheControl { listOf(ImmutableAsset) }
         }
+        get("/") { RelayWebSafety.respondConsole(call) }
+        get("/favicon.svg") { RelayWebSafety.respondIcon(call) }
 
         get("/nodes") {
             call.response.header(HttpHeaders.CacheControl, "no-store")
@@ -538,20 +539,14 @@ internal fun Application.relayModule(
             else call.respondRedirect("/")
         }
 
-        // ── 4. React SPA & Static Files (Lowest Priority) ───────────────────────
-        
-        get("{...}") {
-            val path = call.request.path()
-            if (path.startsWith("/api") || path.startsWith("/assets")) {
-                 call.respond(HttpStatusCode.NotFound)
-            } else {
-                 val content = registry.javaClass.classLoader.getResource("static/index.html")?.readBytes()
-                 // The page names the current script, so a browser must ask for it every time.
-                 if (content != null) { call.response.header(HttpHeaders.CacheControl, "no-cache"); call.respondBytes(content, ContentType.Text.Html) }
-                 else call.respond(HttpStatusCode.NotFound)
-            }
-        }
+        // ── 4. Everything else (Lowest Priority) ────────────────────────────────
+
+        get("{...}") { RelayWebSafety.respondNotFound(call) }
     }
+}
+
+private object ImmutableAsset : CacheControl(null) {
+    override fun toString() = "public, max-age=31536000, immutable"
 }
 
 private val SESSION_ROLES = setOf("VIEWER", "EDITOR", "MANAGER", "OWNER")
@@ -1287,10 +1282,13 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
         .filterNot { (key, _) ->
             key.equals(HttpHeaders.Host, ignoreCase = true) ||
                 key.equals("X-Node-Id", ignoreCase = true) ||
+                RelayWebSafety.isAddressHeader(key) ||
                 isHopByHopHeader(key)
         }
         .associate { (key, value) -> key to value }
-        .plus("X-Forwarded-For" to request.local.remoteHost)
+        .plus("X-Forwarded-For" to RelayWebSafety.callerAddress(
+            request.local.remoteHost, request.headers["CF-Connecting-IP"], onRender = config.onRender
+        ))
 
     val relayRequest = RelayEnvelope(
         type = "request",
@@ -1376,7 +1374,7 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondRelayRespo
     val status = relayResponse.status?.let(HttpStatusCode::fromValue) ?: HttpStatusCode.BadGateway
     relayResponse.headers.orEmpty()
         .filterNot { (key, _) ->
-            isHopByHopHeader(key) || key.equals(HttpHeaders.ContentLength, ignoreCase = true)
+            isHopByHopHeader(key) || RelayWebSafety.isOwnHeader(key) || key.equals(HttpHeaders.ContentLength, ignoreCase = true)
         }
         .forEach { (key, value) ->
             response.headers.append(key, value, safeOnly = false)

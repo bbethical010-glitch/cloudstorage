@@ -1,12 +1,17 @@
 import { Hono, type Context } from 'hono';
+import { routePath } from 'hono/route';
 import { readPublicConfig } from '../shared/config';
 import { hashIp, randomToken } from '../shared/crypto';
 import type { ApiEnv } from '../shared/env';
+import { recordServiceError } from '../shared/serviceErrors';
+import { HEARTBEAT_STALE_MS, lastBeat } from '../jobs/operatorAlerts';
 import { clientIp, consumeNonce, rateLimit } from '../shared/store';
 import { CLOCK_SKEW_MS, verifyNodeRequest, verifyRelayRequest } from './nodeAuth';
 
 type ApiApp = { Bindings: ApiEnv };
 const MAX_BODY = 16 * 1024;
+/** Must equal ControlCheckinProtocol.FORGET_BODY in the app. */
+export const FORGET_BODY = '{"forget":true}';
 
 export const app = new Hono<ApiApp>();
 
@@ -42,6 +47,13 @@ app.get('/v1/health', (c) =>
     version: null,
   }),
 );
+
+/** For an outside uptime monitor: 503 once the scheduled jobs (relay probe, alerts) have stopped running. */
+app.get('/v1/health/jobs', async (c) => {
+  const at = await lastBeat(c.env.CONTROL_DB);
+  const running = at !== null && Date.now() - at < HEARTBEAT_STALE_MS;
+  return c.json({ ok: running, lastRunAt: at }, running ? 200 : 503);
+});
 
 // ── Public: config for phones, the console and the website ─────────────────
 app.options('/v1/public/*', (c) => {
@@ -152,6 +164,31 @@ app.post('/v1/node/checkin', async (c) => {
   return c.json({ ok: true, blocked: Boolean(blocked), config: await readPublicConfig(c.env.CONTROL_DB), nextCheckinSeconds: 6 * 60 * 60 });
 });
 
+/**
+ * A phone asks to be forgotten. Signed like a check-in, over a body only this route takes, so nobody else can ask for it
+ * and a check-in can't be turned into it. An active block stays: it is the operator's record, not the phone's.
+ */
+app.post('/v1/node/forget', async (c) => {
+  const text = await readBody(c);
+  if (text === null) return err(c, 413, 'too_large');
+  const auth = await verifyNodeRequest(c.req.raw.headers, text);
+  if (!auth.ok) return err(c, 401, auth.error);
+  // Counted by address: the phone's own counters are deleted here.
+  const ipHash = await hashIp(clientIp(c.req.raw), c.env.IP_HASH_SALT);
+  if (!(await rateLimit(c.env.CONTROL_DB, `forget:${ipHash ?? 'unknown'}`, 10, 60 * 60 * 1000))) return err(c, 429, 'rate_limited');
+  if (text !== FORGET_BODY) return err(c, 400, 'invalid_body');
+  const db = c.env.CONTROL_DB;
+  if (!(await consumeNonce(db, `node:${auth.nonce}`, 2 * CLOCK_SKEW_MS))) return err(c, 401, 'replayed');
+  await db.batch([
+    ...['push_tokens', 'node_events', 'push_log', 'notification_deliveries', 'nodes'].map((table) =>
+      db.prepare(`DELETE FROM ${table} WHERE node_id = ?1`).bind(auth.nodeId),
+    ),
+    db.prepare("DELETE FROM rate_limits WHERE key IN ('checkin:' || ?1, 'test-push:' || ?1)").bind(auth.nodeId),
+    db.prepare("DELETE FROM config WHERE key = 'operator_alert_node' AND value = json_quote(?1)").bind(auth.nodeId),
+  ]);
+  return c.json({ ok: true });
+});
+
 // ── Relay: online/offline events and the blocklist (HMAC) ──────────────────
 app.post('/v1/relay/events', async (c) => {
   const text = await readBody(c);
@@ -175,7 +212,8 @@ app.post('/v1/relay/events', async (c) => {
     const at = intOrNull(e.at, now - 24 * 60 * 60 * 1000, now + 60_000) ?? now;
     if (!/^[A-F0-9]{64}$/.test(nodeId) || !type) continue;
     statements.push(
-      db.prepare('INSERT INTO node_events (node_id, at, type) VALUES (?1, ?2, ?3)').bind(nodeId, at, `relay_${type}`),
+      // Only for phones that check in: one that never did, or asked to be forgotten, leaves nothing here.
+      db.prepare('INSERT INTO node_events (node_id, at, type) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM nodes WHERE node_id = ?1)').bind(nodeId, at, `relay_${type}`),
       db
         .prepare('UPDATE nodes SET relay_online = ?1, relay_state_at = ?2 WHERE node_id = ?3 AND (relay_state_at IS NULL OR relay_state_at <= ?2)')
         .bind(type === 'online' ? 1 : 0, at, nodeId),
@@ -200,8 +238,8 @@ app.get('/v1/relay/blocklist', async (c) => {
 });
 
 app.notFound((c) => err(c, 404, 'not_found'));
-app.onError((error, c) => {
-  console.error('api error', error instanceof Error ? error.message : 'unknown');
+app.onError(async (error, c) => {
+  await recordServiceError(c.env.CONTROL_DB, 'api', `${c.req.method} ${routePath(c, -1)}`, error);
   return c.json({ error: 'internal_error' }, 500);
 });
 

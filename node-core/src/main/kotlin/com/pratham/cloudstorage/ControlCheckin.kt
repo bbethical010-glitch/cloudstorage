@@ -59,6 +59,9 @@ object ControlCheckinProtocol {
     /** The exact bytes that are hashed, signed and sent. Serialized once so nothing re-encodes them. */
     fun body(payload: CheckinPayload): ByteArray = gson.toJson(payload).toByteArray(Charsets.UTF_8)
 
+    /** Asks the service to delete what it keeps about this phone. Must equal FORGET_BODY in backend/src/api/index.ts. */
+    val FORGET_BODY: ByteArray = """{"forget":true}""".toByteArray(Charsets.UTF_8)
+
     fun sha256Hex(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(java.util.Locale.US, it) }
 

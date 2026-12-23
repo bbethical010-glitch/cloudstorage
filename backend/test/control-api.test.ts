@@ -15,14 +15,14 @@ async function makeNode() {
 }
 
 /** Mirrors what the Android app will do with its Keystore key (SHA256withECDSA → DER). */
-async function signedCheckin(node: Awaited<ReturnType<typeof makeNode>>, body: object, overrides: Partial<Record<string, string>> = {}, signedBody?: string) {
+async function signedCheckin(node: Awaited<ReturnType<typeof makeNode>>, body: object, overrides: Partial<Record<string, string>> = {}, signedBody?: string, path = '/v1/node/checkin') {
   const text = JSON.stringify(body);
   const timestamp = overrides.timestamp ?? String(Date.now());
   const nonce = overrides.nonce ?? randomToken(16);
   const canonical = nodeCanonical(overrides.nodeId ?? node.nodeId, timestamp, nonce, await sha256Hex(signedBody ?? text));
   const raw = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, node.keys.privateKey, new TextEncoder().encode(canonical)));
   return app.request(
-    '/v1/node/checkin',
+    path,
     {
       method: 'POST',
       headers: {
@@ -82,6 +82,50 @@ describe('signed phone check-in', () => {
     await env.CONTROL_DB.prepare("INSERT INTO blocklist (kind, value, reason, created_at, created_by) VALUES ('node', ?1, 'test', 1, 'test')").bind(node.nodeId).run();
     const json = (await (await signedCheckin(node, checkinBody)).json()) as { blocked: boolean };
     expect(json.blocked).toBe(true);
+  });
+});
+
+describe('a phone that asks to be forgotten', () => {
+  const forget = (node: Awaited<ReturnType<typeof makeNode>>, body: object = { forget: true }) => signedCheckin(node, body, {}, undefined, '/v1/node/forget');
+  const rows = async (table: string, nodeId: string) =>
+    (await env.CONTROL_DB.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE node_id = ?1`).bind(nodeId).first<{ n: number }>())!.n;
+
+  it('leaves nothing behind, and no other phone is touched', async () => {
+    const [node, other] = [await makeNode(), await makeNode()];
+    for (const n of [node, other]) {
+      expect((await signedCheckin(n, { ...checkinBody, notificationsEnabled: true, fcmToken: `token-${'x'.repeat(40)}` })).status).toBe(200);
+      await env.CONTROL_DB.batch([
+        env.CONTROL_DB.prepare("INSERT INTO push_log (node_id, kind, at, status) VALUES (?1, 'offline', 1, 'sent')").bind(n.nodeId),
+        env.CONTROL_DB.prepare("INSERT INTO notification_deliveries (campaign_id, node_id, status) VALUES ('c', ?1, 'sent')").bind(n.nodeId),
+      ]);
+    }
+    // Every table that names a phone must be covered here, so a new one can't be left out by accident.
+    const all = await env.CONTROL_DB.prepare("SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c ON c.name = 'node_id' WHERE m.type = 'table' ORDER BY m.name").all<{ name: string }>();
+    const tables = all.results.map((r) => r.name);
+    expect(tables).toEqual(['node_events', 'nodes', 'notification_deliveries', 'push_log', 'push_tokens']);
+    for (const t of tables) expect(await rows(t, node.nodeId), t).toBe(1);
+
+    await env.CONTROL_DB.prepare("INSERT INTO config (key, value, updated_at) VALUES ('operator_alert_node', ?1, 1)").bind(JSON.stringify(node.nodeId)).run();
+    expect((await forget(node)).status).toBe(200);
+    expect(await env.CONTROL_DB.prepare("SELECT 1 FROM config WHERE key = 'operator_alert_node'").first()).toBeNull();
+    for (const t of tables) {
+      expect(await rows(t, node.nodeId), t).toBe(0);
+      expect(await rows(t, other.nodeId), t).toBe(1);
+    }
+    const traces = await env.CONTROL_DB.prepare("SELECT COUNT(*) AS n FROM rate_limits WHERE instr(key, ?1)").bind(node.nodeId).first<{ n: number }>();
+    expect(traces?.n).toBe(0);
+
+    // The relay still sees the phone come and go; that must not start a new record.
+    await relayCall('POST', '/v1/relay/events', JSON.stringify({ events: [{ nodeId: node.nodeId, type: 'offline', at: Date.now() }] }));
+    expect(await rows('node_events', node.nodeId)).toBe(0);
+  });
+
+  it('needs the phone\'s own signature and the exact request', async () => {
+    const node = await makeNode();
+    await signedCheckin(node, checkinBody);
+    expect((await app.request('/v1/node/forget', { method: 'POST', body: '{"forget":true}' }, apiEnv())).status).toBe(401);
+    expect((await forget(node, checkinBody)).status).toBe(400);
+    expect(await rows('nodes', node.nodeId)).toBe(1);
   });
 });
 

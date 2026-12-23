@@ -170,13 +170,24 @@ export interface ApiHealth {
   version: string | null;
 }
 
+function fetchApiHealth(env: AdminEnv): Promise<Response> {
+  // Prefer the service binding: a Worker fetching another Worker's workers.dev URL gets a 404.
+  const signal = AbortSignal.timeout(8_000);
+  return env.CONTROL_API
+    ? env.CONTROL_API.fetch('https://control-api.internal/v1/health', { signal })
+    : fetch(`${env.API_BASE_URL.replace(/\/+$/, '')}/v1/health`, { signal });
+}
+
+/** Asked now, not from the cache. True as well when no control API is set up here, as in local development. */
+export async function controlApiAnswers(env: AdminEnv): Promise<boolean> {
+  if (!env.CONTROL_API && !env.API_BASE_URL) return true;
+  return (await fetchApiHealth(env)).ok;
+}
+
 export async function apiHealth(env: AdminEnv): Promise<Cached<ApiHealth>> {
   if (!env.CONTROL_API && !env.API_BASE_URL) return { data: null, fetchedAt: null, error: null, configured: false };
   return cached(env.CONTROL_DB, 'api-health', 60_000, async () => {
-    // Prefer the service binding: a Worker fetching another Worker's workers.dev URL gets a 404.
-    const res = env.CONTROL_API
-      ? await env.CONTROL_API.fetch('https://control-api.internal/v1/health', { signal: AbortSignal.timeout(8_000) })
-      : await fetch(`${env.API_BASE_URL.replace(/\/+$/, '')}/v1/health`, { signal: AbortSignal.timeout(8_000) });
+    const res = await fetchApiHealth(env);
     if (!res.ok) throw new Error(`control API ${res.status}`);
     return (await res.json()) as ApiHealth;
   });

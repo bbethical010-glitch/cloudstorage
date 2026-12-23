@@ -1,7 +1,8 @@
-import { createExecutionContext, createScheduledController, env, waitOnExecutionContext } from 'cloudflare:test';
+import { createScheduledController, env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/admin/index';
 import { runCampaigns } from '../src/admin/notifications';
+import { SEND_CRON } from '../src/jobs/pushAlerts';
 import { PLAY_CRON, readMeta, readReleases, RECHECK_MS, REQUIRE_AFTER_MS, runPlaySync, ANNOUNCE_AFTER_MS } from '../src/jobs/playSync';
 import { configValue, readPublicConfig } from '../src/shared/config';
 import { resetFcmTokenCache } from '../src/shared/fcm';
@@ -369,13 +370,12 @@ describe('requiring a version', () => {
 
 describe('the schedule', () => {
   const run = async (cron: string) => {
-    const ctx = createExecutionContext();
-    await worker.scheduled(createScheduledController({ cron, scheduledTime: START }), playEnv(), ctx);
-    await waitOnExecutionContext(ctx);
+    await worker.scheduled(createScheduledController({ cron, scheduledTime: START }), playEnv());
   };
 
   it('is the one in wrangler.admin.jsonc', () => {
     expect(wranglerConfig).toContain(`"${PLAY_CRON}"`);
+    expect(wranglerConfig).toContain(`"${SEND_CRON}"`);
   });
 
   it('keeps Google Play apart from the relay probe and alerts', async () => {

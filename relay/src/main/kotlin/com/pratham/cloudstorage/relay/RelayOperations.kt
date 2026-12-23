@@ -278,7 +278,9 @@ internal data class RelayConfig(
     /** Control backend link; null when CONTROL_API_BASE_URL / CONTROL_API_HMAC_SECRET are unset. */
     val controlApi: ControlApiConfig? = null,
     /** Self-hosted TURN with short-lived credentials; null when TURN_SHARED_SECRET / TURN_URLS are unset. */
-    val turnSecret: TurnSecretConfig? = null
+    val turnSecret: TurnSecretConfig? = null,
+    /** Render sets RENDER=true itself. Only there may CF-Connecting-IP be believed (see [RelayWebSafety.callerAddress]). */
+    val onRender: Boolean = false
 ) {
     val persistenceFile: File get() = File(dataDir, "nodes_registry.json")
     val staticTurnConfigured: Boolean
@@ -361,7 +363,8 @@ internal data class RelayConfig(
                 turnConfigured = turnConfigured,
                 iceServers = iceServers,
                 controlApi = controlApi,
-                turnSecret = turnSecret
+                turnSecret = turnSecret,
+                onRender = environment["RENDER"]?.trim() == "true"
             )
         }
 

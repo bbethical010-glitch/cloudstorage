@@ -6,12 +6,18 @@ import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.parametersOf
+import io.ktor.server.application.plugin
+import io.ktor.server.routing.HttpMethodRouteSelector
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.Routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.CoroutineScope
@@ -118,8 +124,36 @@ class NodeServerOnAComputerTest {
         override fun recent(limit: Int, pathAllowed: (String) -> Boolean) = throw SearchIndexUnavailableException()
     }
 
+    /** Every route the server has, as method and path pattern. */
+    private fun registeredRoutes(route: Route): List<Pair<HttpMethod, String>> =
+        listOfNotNull((route.selector as? HttpMethodRouteSelector)?.let { it.method to route.parent.toString() }) + route.children.flatMap(::registeredRoutes)
+
+    @Test fun `every route refuses a stranger, except the ones listed here`() = computer {
+        val open = setOf(
+            "GET /health", "GET /api/health", "GET /api/status", "GET /{...}", // The last one is the web console itself.
+            "GET /api/auth/status", "POST /api/auth/login", "POST /api/auth/signup", "POST /api/auth/verify", "POST /api/auth/redeem-invite", "POST /api/auth/logout",
+            "GET /api/auth/invite/{code}", // Invitation codes are 24 random bytes.
+            "GET /api/guest/files", // Only the Public folder, and only while its owner allows it.
+            // A link's own token and password are the permission.
+            "GET /api/share/{token}/files", "GET /api/share/{token}/download", "GET /api/share/{token}/download-archive",
+            "POST /api/share/{token}/upload", "POST /api/share/{token}/unlock",
+        )
+        val all = routes.filter { it.first != HttpMethod.Options }.map { (method, path) -> "${method.value} $path" }.toSet()
+        assertTrue(all.size > 50, "Only ${all.size} routes were found")
+        assertEquals(emptySet(), open - all, "Listed as open but no longer there")
+        val answered = (all - open).filter { route ->
+            val (method, path) = route.split(" ", limit = 2)
+            val url = path.replace("{id}", (if ("/uploads/" in path) "a".repeat(64) else "a".repeat(32))).replace(Regex("\\{\\w+}"), "x1")
+            val answer = client.request(url) { this.method = HttpMethod(method) }
+            // 404 with this code: the central list doesn't know the route, so nobody can use it at all.
+            !(answer.status == HttpStatusCode.Unauthorized || answer.status == HttpStatusCode.NotFound && "UNKNOWN_API_ROUTE" in answer.bodyAsText())
+        }
+        assertEquals(emptyList(), answered, "These answer without a sign-in")
+    }
+
     private val auth = MemoryStore()
     private lateinit var drive: File
+    private var routes = emptyList<Pair<HttpMethod, String>>()
     private lateinit var storage: Folder
     private val scope = CoroutineScope(SupervisorJob())
     private val fileChanges = java.util.concurrent.atomic.AtomicInteger()
@@ -138,7 +172,7 @@ class NodeServerOnAComputerTest {
             mediaTokens = ConcurrentHashMap(), fileMutex = Mutex(), filesChanged = { fileChanges.incrementAndGet() },
             binAnswerWithinMs = 400,
         )
-        application { nodeServer(host) }
+        application { nodeServer(host); routes = registeredRoutes(plugin(Routing)) }
         try {
             val signedIn = client.post("/api/auth/login") { setBody("""{"username":"owner","password":"synthetic owner password"}""") }
             test(signedIn.json()["token"].asString)

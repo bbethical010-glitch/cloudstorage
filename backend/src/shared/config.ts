@@ -110,6 +110,19 @@ export const CONFIG_DEFINITIONS = [
       return value;
     },
   } satisfies ConfigDefinition<boolean>,
+  {
+    key: 'operator_alert_node',
+    label: 'Phone for service alerts',
+    description: 'Your own phone, by node ID. It gets a notification when the relay or the control API goes down or comes back, on new abuse reports, failed dashboard sign-ins and backend errors. Choose it on the Phones page; empty turns the alerts off.',
+    defaultValue: '',
+    public: false,
+    sensitive: true,
+    consumedBy: 'control backend',
+    parse(value: unknown): string {
+      if (typeof value !== 'string' || !/^([A-F0-9]{64})?$/.test(value)) throw new ConfigError('must be a node ID, or empty');
+      return value;
+    },
+  } satisfies ConfigDefinition<string>,
 ] as const;
 
 export type ConfigKey = (typeof CONFIG_DEFINITIONS)[number]['key'];

@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -31,6 +33,9 @@ object ControlPlane {
     /** Android's own default names the phone's model, which is only shared with the owner's consent. */
     private const val USER_AGENT = "Enablit"
     private const val MAX_ANSWER_BYTES = 16 * 1024
+
+    /** Where the service is. Only tests change it. */
+    internal var serviceUrl: String = BuildConfig.CONTROL_API_BASE_URL.trimEnd('/')
 
     private val stateLock = Any()
     private val stateFlowInternal = MutableStateFlow<ControlState?>(null)
@@ -92,14 +97,17 @@ object ControlPlane {
      * never registered, and skipped if the last attempt was under [minIntervalMs] ago.
      */
     suspend fun checkIn(context: Context, reason: String, minIntervalMs: Long = 0L): ControlState = withContext(Dispatchers.IO) {
-        val app = context.applicationContext
+        requests.withLock { checkInNow(context.applicationContext, reason, minIntervalMs) }
+    }
+
+    private fun checkInNow(app: Context, reason: String, minIntervalMs: Long): ControlState {
         val now = System.currentTimeMillis()
         val current = state(app)
+        if (forgotten(app)) return current
         val nodePrefs = app.nodeAuthStore()
-        if (!runCatching { NodeSecurity.hasAccount(nodePrefs) }.getOrDefault(false)) return@withContext current
-        if (!ControlPolicy.shouldCheckIn(current, now, minIntervalMs)) return@withContext current
-        val baseUrl = BuildConfig.CONTROL_API_BASE_URL.trimEnd('/')
-        if (baseUrl.isBlank()) return@withContext current
+        if (!runCatching { NodeSecurity.hasAccount(nodePrefs) }.getOrDefault(false)) return current
+        if (!ControlPolicy.shouldCheckIn(current, now, minIntervalMs)) return current
+        if (serviceUrl.isBlank()) return current
 
         val share = shareDeviceDetails(app)
         val notificationsOn = NotificationManagerCompat.from(app).areNotificationsEnabled()
@@ -112,16 +120,53 @@ object ControlPlane {
             notificationsEnabled = notificationsOn,
             fcmToken = if (notificationsOn) pushToken(app) else null
         )
-        val body = ControlCheckinProtocol.body(payload)
+        val answer = signedPost(app, "/v1/node/checkin", ControlCheckinProtocol.body(payload))
+        val response = ControlCheckinProtocol.parse(answer.text)
+        // Applied to the state as it is now, not as it was before the request: the version check runs beside this one.
+        val next = change(app) { ControlPolicy.afterAttempt(it, answer.status, response, System.currentTimeMillis(), answer.error) }
+        DebugEventLogger.log(
+            "CONTROL_CHECKIN reason=$reason status=${answer.status ?: "none"} error=${next.lastError ?: "none"} " +
+                "remoteAccess=${next.remoteAccessEnabled} minVersion=${next.minAppVersionCode} blocked=${next.blocked}"
+        )
+        return next
+    }
+
+    /** One at a time: a check-in still on its way could otherwise bring back what [forget] just deleted. */
+    private val requests = Mutex()
+
+    /** True once the owner had this phone's record deleted. No check-ins until they turn them on again. */
+    fun forgotten(context: Context): Boolean = prefs(context).getBoolean("forgotten", false)
+
+    /**
+     * Deletes what the service keeps about this phone and stops the check-ins, which would only create it again.
+     * Remote access goes on: the operator's pause and blocks are also enforced by the relay, and the oldest supported
+     * version is asked for without naming the phone. Returns false, and changes nothing, if the service did not confirm.
+     */
+    suspend fun forget(context: Context): Boolean = withContext(Dispatchers.IO) {
+        val app = context.applicationContext
+        requests.withLock {
+            val answer = signedPost(app, "/v1/node/forget", ControlCheckinProtocol.FORGET_BODY)
+            val deleted = answer.status == 200 && ControlCheckinProtocol.parse(answer.text)?.ok == true
+            if (deleted) prefs(app).edit().putBoolean("forgotten", true).putBoolean("share_device_details", false).apply()
+            DebugEventLogger.log("CONTROL_FORGET status=${answer.status ?: "none"} error=${answer.error ?: "none"}")
+            deleted
+        }
+    }
+
+    suspend fun startCheckInsAgain(context: Context): ControlState {
+        prefs(context).edit().putBoolean("forgotten", false).apply()
+        return checkIn(context, reason = "turned_on")
+    }
+
+    private class Answer(val status: Int?, val text: String?, val error: String?)
+
+    /** Sends [body] signed with this phone's key. */
+    private fun signedPost(app: Context, path: String, body: ByteArray): Answer {
         val timestamp = System.currentTimeMillis()
         val nonce = ControlCheckinProtocol.newNonce()
-
-        var status: Int? = null
-        var response: CheckinResponse? = null
-        var error: String? = null
-        try {
+        return try {
             val signed = NodeIdentity.signControlCheckin(app, timestamp, nonce, ControlCheckinProtocol.sha256Hex(body))
-            val connection = (URL("$baseUrl/v1/node/checkin").openConnection() as HttpURLConnection).apply {
+            val connection = (URL("$serviceUrl$path").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
@@ -138,27 +183,18 @@ object ControlPlane {
             }
             try {
                 connection.outputStream.use { it.write(body) }
-                status = connection.responseCode
+                val status = connection.responseCode
                 val stream = if (status in 200..299) connection.inputStream else connection.errorStream
                 val text = stream?.use { input -> input.readBytes().take(16 * 1024).toByteArray().toString(Charsets.UTF_8) }
-                response = ControlCheckinProtocol.parse(text)
-                if (status !in 200..299) error = runCatching { Gson().fromJson(text, Map::class.java)?.get("error") as? String }.getOrNull()
+                Answer(status, text, if (status in 200..299) null else runCatching { Gson().fromJson(text, Map::class.java)?.get("error") as? String }.getOrNull())
             } finally {
                 connection.disconnect()
             }
         } catch (e: java.io.IOException) {
-            error = "unreachable"
+            Answer(null, null, "unreachable")
         } catch (e: java.security.GeneralSecurityException) {
-            error = "signing_failed"
+            Answer(null, null, "signing_failed")
         }
-
-        // Applied to the state as it is now, not as it was before the request: the version check runs beside this one.
-        val next = change(app) { ControlPolicy.afterAttempt(it, status, response, System.currentTimeMillis(), error) }
-        DebugEventLogger.log(
-            "CONTROL_CHECKIN reason=$reason status=${status ?: "none"} error=${next.lastError ?: "none"} " +
-                "remoteAccess=${next.remoteAccessEnabled} minVersion=${next.minAppVersionCode} blocked=${next.blocked}"
-        )
-        next
     }
 
     @Volatile private var versionAskedAt: Long? = null
@@ -173,14 +209,13 @@ object ControlPlane {
         val app = context.applicationContext
         val now = SystemClock.elapsedRealtime()
         if (!ControlPolicy.shouldCheckVersion(versionAskedAt, now, updateRequired(app))) return@withContext
-        val baseUrl = BuildConfig.CONTROL_API_BASE_URL.trimEnd('/')
-        if (baseUrl.isBlank()) return@withContext
+        if (serviceUrl.isBlank()) return@withContext
         versionAskedAt = now
 
         var status: Int? = null
         var config: PublicControlConfig? = null
         try {
-            val connection = (URL("$baseUrl/v1/public/config").openConnection() as HttpURLConnection).apply {
+            val connection = (URL("$serviceUrl/v1/public/config").openConnection() as HttpURLConnection).apply {
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
                 useCaches = false

@@ -151,6 +151,11 @@ export async function probeIsDue(db: D1Database, now = Date.now()): Promise<{ du
   const last = await db.prepare("SELECT MAX(at) AS at FROM relay_samples WHERE trigger = 'cron'").first<{ at: number | null }>();
   const lastAt = last?.at ?? null;
   // One minute of slack so a 5-minute cron doesn't drift past a 5-minute interval.
-  const due = lastAt === null || now - lastAt >= intervalMinutes * 60_000 - 60_000;
+  let due = lastAt === null || now - lastAt >= intervalMinutes * 60_000 - 60_000;
+  // After a failure it asks again on the next run, to tell an outage from one lost request and to notice the recovery.
+  if (!due && lastAt !== null && now - lastAt >= 4 * 60_000) {
+    const latest = await db.prepare('SELECT ok FROM relay_samples ORDER BY at DESC LIMIT 1').first<{ ok: number }>();
+    due = latest?.ok === 0;
+  }
   return { due, intervalMinutes, lastAt };
 }

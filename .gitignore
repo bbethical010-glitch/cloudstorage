@@ -60,3 +60,6 @@ implementation_plan.md
 __pycache__/
 *.py[cod]
 *$py.class
+
+# Database backups hold personal data
+backend/backups/

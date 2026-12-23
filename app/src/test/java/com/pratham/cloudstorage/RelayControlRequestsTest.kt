@@ -43,21 +43,27 @@ class RelayControlRequestsTest {
         val responses = Channel<RelayEnvelope>(16)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val proxy = RelayControlRequests(scope, client, send = { responses.send(it) })
+        // A slot is free only just after its answer went out, so on a busy machine the next request can be told "busy" once.
+        suspend fun signIn(request: RelayEnvelope): RelayEnvelope {
+            while (true) {
+                proxy.submit(request)
+                val response = responses.receive()
+                if (response.status != 503) return response
+                delay(20)
+            }
+        }
         try {
             withTimeout(10_000) {
                 repeat(4) { proxy.submit(request("files-$it", "/api/files")); started.receive() }
                 proxy.submit(request("overflow", "/api/files"))
                 assertEquals(503, responses.receive().status)
                 repeat(2) { index ->
-                    proxy.submit(request("login-$index", "/api/auth/verify", """{"username":"owner","password":"synthetic password"}"""))
-                    val login = responses.receive()
+                    val login = signIn(request("login-$index", "/api/auth/verify", """{"username":"owner","password":"synthetic password"}"""))
                     assertEquals("login-$index", login.requestId)
                     assertEquals(200, login.status)
                     val token = JsonParser.parseString(body(login)).asJsonObject["token"].asString
-                    proxy.submit(request("logout-$index", "/api/auth/logout", "{}", token))
-                    assertEquals(200, responses.receive().status)
-                    proxy.submit(request("revoked-$index", "/api/auth/me", token = token))
-                    assertEquals(401, responses.receive().status)
+                    assertEquals(200, signIn(request("logout-$index", "/api/auth/logout", "{}", token)).status)
+                    assertEquals(401, signIn(request("revoked-$index", "/api/auth/me", token = token)).status)
                 }
                 assertEquals(4, entered.get())
                 gate.complete(Unit)

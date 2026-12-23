@@ -1,5 +1,9 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -76,6 +81,14 @@ fun SettingsScreenV2(
     val c = GraphiteTheme.colors
     var addressInput by remember(relayBaseUrl) { mutableStateOf(relayBaseUrl) }
     var advancedOpen by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    fun openPage(page: String) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://enablit.pages.dev/$page/")))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, "No browser found. The page is enablit.pages.dev/$page", Toast.LENGTH_LONG).show()
+        }
+    }
 
     Column(
         modifier = modifier
@@ -145,9 +158,18 @@ fun SettingsScreenV2(
                 modifier = Modifier.padding(top = 8.dp))
         }
 
-        Section("Privacy") { ControlPrivacyCardV2() }
+        Section("Privacy") {
+            ControlPrivacyCardV2()
+            GDivider(Modifier.padding(top = 8.dp))
+            // Google Play asks for the policy inside the app as well as in the store.
+            NavRow(Lucide.ShieldCheck, "Privacy policy", "Opens in your browser") { openPage("privacy") }
+            GDivider()
+            NavRow(Lucide.FileText, "Terms of use", "Opens in your browser") { openPage("terms") }
+        }
 
         Section("Help") {
+            NavRow(Lucide.CircleHelp, "Get help", "Questions and answers, in your browser") { openPage("support") }
+            GDivider()
             NavRow(Lucide.Bug, "Report a problem", "Copy a report of what happened. Passwords and file names are never included.", onViewLogs)
             GDivider()
             Row(

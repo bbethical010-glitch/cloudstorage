@@ -65,7 +65,7 @@ const node = (i, extra = {}) => ({ node_id: `n_${(0x5a3f00 + i * 7919).toString(
 const fleet = { nodes: Array.from({ length: 9 }, (_, i) => node(i)),
   distributions: { appVersion: [{ label: '1.18', n: 49 }, { label: '1.17', n: 9 }, { label: '1.16', n: 3 }], androidSdk: [{ label: '35', n: 22 }, { label: '34', n: 19 }, { label: '36', n: 12 }, { label: '33', n: 8 }],
     manufacturer: [{ label: 'Samsung', n: 21 }, { label: 'OnePlus', n: 14 }, { label: 'vivo', n: 13 }, { label: 'Google', n: 9 }, { label: 'Other', n: 4 }] },
-  dailyActive: Array.from({ length: 30 }, (_, i) => ({ day: now - (30 - i) * D, n: 14 + Math.round(9 * Math.abs(Math.sin(i / 4))) })) };
+  dailyActive: Array.from({ length: 30 }, (_, i) => ({ day: now - (30 - i) * D, n: 14 + Math.round(9 * Math.abs(Math.sin(i / 4))) })), alertNode: node(1).node_id };
 const cached = (data, ago = 6 * 60_000) => ({ data, fetchedAt: now - ago, error: null, configured: true });
 const iso = (ms) => new Date(ms).toISOString();
 const project = { repo: 'bbethical010-glitch/cloudstorage',
@@ -96,6 +96,7 @@ const responses = {
   '/config': { items: [
     { key: 'remote_access_enabled', label: 'Remote access', description: 'Lets browsers reach phones through the relay.', public: true, sensitive: true, consumedBy: 'app 1.18+', defaultValue: true, value: true, updatedAt: now - 3 * D, updatedBy: 'MacBook passkey' },
     { key: 'maintenance_banner', label: 'Maintenance banner', description: 'Shown at the top of the web console when set.', public: true, sensitive: false, consumedBy: 'web console', defaultValue: '', value: '', updatedAt: null, updatedBy: null },
+    { key: 'operator_alert_node', label: 'Phone for service alerts', description: 'Your own phone. It gets a notification when the relay or the control API goes down or comes back.', public: false, sensitive: true, consumedBy: 'control backend', defaultValue: '', value: 'C0FFEE' + 'A1'.repeat(29), updatedAt: now - D, updatedBy: 'MacBook passkey' },
     { key: 'min_version_code', label: 'Minimum app version', description: 'Older apps are asked to update.', public: true, sensitive: false, consumedBy: 'app', defaultValue: 100, value: 118, updatedAt: now - 9 * D, updatedBy: 'MacBook passkey' }] },
   '/abuse': { reports: [
     { id: 'r1', created_at: now - 5 * H, link: 'https://easy-storage-relay.onrender.com/#/share/xxxx', category: 'phishing', details: 'Login page imitating a bank.', contact: null, status: 'open', resolved_at: null, resolved_by: null, resolution: null },

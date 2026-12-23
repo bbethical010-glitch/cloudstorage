@@ -19,7 +19,9 @@ export default defineConfig({
   ],
   build: {
     target: 'es2015',
-    sourcemap: true,
+    // The relay serves this folder to everyone, and the repository is private. To read an error from the live console,
+    // build the same commit with `npx vite build --sourcemap`.
+    sourcemap: false,
   },
   resolve: {
     alias: {
