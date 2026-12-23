@@ -132,6 +132,7 @@ button.hero{cursor:pointer}button.hero:active{transform:translate(4px,4px);box-s
 .seg3{display:flex;gap:8px;width:330px;margin-top:12px}.seg3 i{flex:1;height:14px;border:2px solid var(--outline);border-radius:7px;background:var(--surface);overflow:hidden;position:relative}.seg3 i::after{content:"";position:absolute;inset:0;background:var(--secondary);transform:scaleX(0);transform-origin:left}
 .seg3 .full::after{transform:none}.seg3 .run::after{animation:run 1s ease-out forwards}@keyframes run{to{transform:scaleX(.85)}}
 .led.blink{animation:led .8s ease-in-out infinite alternate}@keyframes led{to{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.stage{transition:none}.seg3 .run::after{animation:none;transform:scaleX(.85)}.led.blink{animation:none}}
 .arr .lk{opacity:.55;transform:translateY(8px) scale(.98)}.arr .low,.arr .dock{opacity:0}
 </style>
 </head>
@@ -268,6 +269,7 @@ const W={
  name:['Setup: name and password',()=>setup(2,usb(1),`<h2>Choose a name and password</h2><p class="s">You’ll type these on your phone or laptop to open your files.</p><div class="field">Your name<div class="in">maya</div></div><div class="field">Password<div class="in"><span class="sp">sunny-beach-42</span><span class="s x" style="text-decoration:underline">Hide</span></div><span class="x" style="font-family:Inter;font-weight:400;color:var(--success)">Good. At least 8 characters.</span></div>${big('Next','ready')}`)],
  ready:['Setup: turn it on',()=>stage('night','off','All set.','Turn on your cloud to open Samsung T7 from anywhere.',startb(),1,'surface-3','waking')],
  waking:['Start: waking up',()=>waking(1)],
+ slow:['Start: taking longer',()=>stage('dawn','starting','Still waking up…','This can take up to half a minute.',`<div class="seg3" role="img" aria-label="Step 2 of 3"><i class="full"></i><i class="run"></i><i></i></div>`+btn('Stop','off'),1,'secondary')],
  awake:['Start: it’s on',()=>stage('day','on','Your cloud is on!','Samsung T7 is online.','',1,'success')],
  arriving:['Start: everything arrives',()=>online.replace('class="body"','class="body arr"')],
  first:['Home on day one',()=>home(sun,{},drive('1.9 TB free of 2 TB',1),link(),steps4(1))],
@@ -276,7 +278,7 @@ const W={
  moving:['Home while files are moving',()=>home(sun.replace(wx('on'),wx('busy')).replace('Open your drive on any phone or computer.','2 files are on their way.'),{el:'busy'},drive(),link(),low('',1))],
  off:['Start: your cloud is resting',()=>stage('night','off','Your cloud is resting','Turn it on to open Samsung T7 from anywhere.',startb(),1,'surface-3','waking')],
  offmoving:['Turning it off while a file is moving',()=>dlg('A file is still moving','If you turn your cloud off now, Holiday film.mp4 stops at 64%.','',btn('Turn off anyway','off')+btn('Keep going','moving','p'),W.moving[1]())],
- offgone:['Start: the drive isn’t there',()=>stage('storm','nofolder','Can’t find your drive','Plug in Samsung T7 and you can turn on your cloud.',two2(btn('Use another drive','another'),report),0)],
+ offgone:['Start: the drive isn’t there',()=>stage('night','off','Your drive isn’t plugged in','Plug in Samsung T7 to turn on your cloud.',two2(btn('Use another drive','another'),report),0)],
  offnonet:['Start: no internet',()=>stage('fog','offline','Waiting for internet','Your cloud turns on by itself when your internet is back.',two2(btn('Stop waiting','off'),report))],
  startfail:['Start: it didn’t work',()=>stage('storm','needs','That didn’t work','Your cloud couldn’t turn on. Your files are fine.',two2(btn('Try again','waking','p big'),report))],
  startdenied:['Start: no permission',()=>stage('storm','needs','Needs your help','Your Mac isn’t letting Enablit use the drive. Allow “Removable Volumes”.',two2(btn('Open settings','waking','p big'),report))],
@@ -322,7 +324,7 @@ const win=(k,look='light')=>`<div class="win" data-k="${k}" data-look="${look}">
 const menu=(l,on)=>`<div class="menu" data-look="${l}"><div class="r" style="gap:9px"><span class="dot ${on?'':'no'}"></span><b class="g" style="font-weight:600">Your cloud is ${on?'on':'off'}</b></div><hr>${on?'<div>Copy link</div><div>Show code</div>':'<div>Turn on</div>'}<div>Safely remove</div><hr><div>Open Enablit</div>${on?'<div>Turn off</div>':'<div>Report a problem</div>'}<div>Quit</div></div>`;
 const sec=(t,p,ks)=>`<section><h2>${t}</h2><p>${p}</p><div class="grid">${ks.map((k,i)=>`<figure><figcaption>${W[k][0].replace(/^(Setup|Start|Invite|Getting started): (.)/,(_,a,b)=>b.toUpperCase())}</figcaption><div class="fit">${win(k,(i+(i>>1))%2?'dark':'light')}</div></figure>`).join('')}</div>${t==='Rarely seen'?`<figure style="margin-top:26px"><figcaption>The menu bar menu, on and off</figcaption><div class="desk">${menu('light',1)}${menu('dark',0)}</div></figure>`:''}</section>`;
 document.getElementById('rest').innerHTML=[
- sec('Starting your cloud','Until your cloud is on, the window holds one thing: turning it on. The sky goes from night to dawn to day. Then the weather moves to its place and the rest of the app arrives around it. Play it in the window above.',['off','waking','awake','arriving']),
+ sec('Starting your cloud','Until your cloud is on, the window holds one thing: turning it on. The sky goes from night to dawn to day. Then the weather moves to its place and the rest of the app arrives around it. Play it in the window above.',['off','waking','slow','awake','arriving']),
  sec('When it can’t start','The same calm screen says what is wrong and what to do.',['offgone','offnonet','startfail','startdenied','key','offmoving']),
  sec('Home','In the phone’s order: the weather, your link, your files and what happened. On day one, “Getting started” helps you try things.',['home','moving','first','quiet','code','joined']),
  sec('Files, Activity, Sharing and More','The same places as on the phone. Your link, the on/off switch and Safely remove stay in the corner of every page.',['files','activity','sharing','more','folder','bin','filesempty','filemenu','filesgone']),
@@ -335,14 +337,14 @@ const live=document.getElementById('live'),jp=document.getElementById('jump'),lk
 jp.innerHTML=Object.entries(W).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
 const fit=()=>{for(const w of document.querySelectorAll('.win'))w.style.zoom=Math.min(1,w.parentElement.clientWidth/1080)};
 // What the cloud is doing stays the same on every page until something really changes it.
-const STAGES=['off','ready','awake','offgone','offnonet','startfail','startdenied','key'];
+const STAGES=['off','ready','slow','awake','offgone','offnonet','startfail','startdenied','key'];
 const STATES=['home','first','quiet','moving','pulled','removed','nonet','denied','windows',...STAGES],GONE=['pulled','removed','denied','windows'];
 let now='off',run=0;
 const quietMotion=matchMedia('(prefers-reduced-motion:reduce)');
 const part=html=>{const t=document.createElement('div');t.innerHTML=html;return t.querySelector('.body')},dom=k=>part(win(k,lk.value));
 const wait=ms=>new Promise(d=>setTimeout(d,ms));
 const show=k=>{clearTimeout(timer);run++;
- if(k==='on'){if(STAGES.includes(now))return start();k='home'}
+ if(k==='on'){if(now==='offgone')k='off';else if(STAGES.includes(now))return start();else k='home'}
  if(k==='waking')return start();
  if(STATES.includes(k))now=k;else if(GONE.includes(now)&&['files','folder','filemenu','sharefile'].includes(k))k='filesgone';
  jp.value=k;live.innerHTML=win(k,lk.value);
@@ -353,7 +355,8 @@ const show=k=>{clearTimeout(timer);run++;
 
 // ---- Turning on: night, dawn, day; then the weather flies to its card and everything else arrives around it.
 const SOFT='cubic-bezier(.22,1,.36,1)',POP='cubic-bezier(.3,1.35,.5,1)';
-const swapStage=(st,next)=>{ // same place, new sky and new words
+const swapStage=(st,next)=>{if(quietMotion.matches){st.className=next.className;st.dataset.el=next.dataset.el;st.innerHTML=next.innerHTML;return}
+  // same place, new sky and new words
  st.className=st.className.replace(/night|dawn|day|storm|fog/,next.className.match(/night|dawn|day|storm|fog/)[0]);
  const a=st.querySelector('.wx'),b=next.querySelector('.wx svg');
  if(a.dataset.el!==next.dataset.el){const o=a.querySelector('svg');a.append(b);b.animate([{opacity:0,transform:'translateY(22px)'},{opacity:1,transform:'none'}],{duration:700,easing:SOFT});o.animate([{opacity:1},{opacity:0}],{duration:350,fill:'forwards'}).finished.then(()=>o.remove())}
@@ -385,8 +388,8 @@ function arrive(st,to){now=to;jp.value=to;const body=dom(to),w=live.querySelecto
  parts(body).forEach((g,i)=>g.forEach((el,n)=>el.animate(i===1?[{opacity:0,transform:'translateX(-60px)'},{opacity:1,transform:'none'}]:i===2?[{opacity:0,transform:'translateX(-14px)'},{opacity:1,transform:'none'}]:[{opacity:0,transform:'translateY(26px) scale(.94)'},{opacity:1,transform:'none'}],{duration:i===1?480:560,delay:at[i]+n*(i===6?60:40),easing:i===1||i===2?SOFT:POP,fill:'backwards'})));
  const id=run;setTimeout(()=>{if(id===run)st.remove()},905)}
 // Turning off is the same journey back, but quicker.
-function leave(){const id=++run,body=live.querySelector('.body'),w=live.querySelector('.win');live.querySelector('.veil')?.remove();now='off';jp.value='off';
- const spot=body.querySelector('.hero .wx'),st=dom('off');
+function leave(){const id=++run,to=['pulled','removed'].includes(now)?'offgone':now==='denied'?'startdenied':'off',body=live.querySelector('.body'),w=live.querySelector('.win');live.querySelector('.veil')?.remove();now=to;jp.value=to;
+ const spot=body.querySelector('.hero .wx'),st=dom(to);
  if(quietMotion.matches){body.replaceWith(st);return}
  st.classList.add('over');w.append(st);const moon=st.querySelector('.wx'),sky=getComputedStyle(st).backgroundColor;
  st.style.transition='none';st.animate([{backgroundColor:'transparent'},{backgroundColor:sky}],{duration:600,delay:120,fill:'backwards'});

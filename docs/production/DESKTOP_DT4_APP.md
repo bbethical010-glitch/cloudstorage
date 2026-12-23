@@ -36,6 +36,8 @@ The cloud behind the screens is built and tested. The screens are drawn and **wa
     - turning on goes night, dawn (three real steps), day. The weather then moves to its card and the menu, drive, link, files, activity and corner controls arrive in turn, in about two seconds;
     - turning off plays it back in under a second. If a file is moving, it asks first;
     - a problem before the start uses the same screen, with one action and "Report this problem". A problem after the start keeps Home;
+    - turning off while the drive is unplugged ends on "Your drive isn't plugged in", never on a working start button;
+    - the relay can take 10 to 30 seconds to wake, so a slow start says so and has a Stop button;
     - while off, Safely remove is in the menu bar menu;
     - with "reduce motion" on, it is a short fade. In the app, each step must follow what really happened, never a timer;
   - Left out of the phone's More page until the owner says otherwise: Connect another phone, guests seeing the Public folder, phone performance.
