@@ -1462,3 +1462,13 @@ the times in the entry above (needs a sign-in the owner agrees to):
 ### 2026-12-23 — Production checklist (branch `feat/production-checklist`): DEFERRED_TESTS
 
 Deleting a phone's record, the policy links, service alerts and the sign-in limit: listed in [PRODUCTION_CHECKLIST.md](PRODUCTION_CHECKLIST.md).
+
+### 2026-12-23 — Desktop DT2, an external drive as host storage: DEFERRED_TESTS
+
+Automated tests pull disk images; these need hardware and a person (macOS and Windows, a pen drive, an SD card and a USB SSD):
+
+- Pull the drive by hand during an upload and during a download, put it into another port, finish the upload, open a share link made before.
+- Eject from Enablit, also while a file is being sent and while another program has a file open; the system must not warn when the drive is taken out.
+- A second drive put into the same port or under the same letter is not served. An SD card taken out of a reader that stays plugged in.
+- A drive that has gone to sleep stays online. The computer sleeps and wakes with the drive in, and with the drive taken out meanwhile.
+- A file over 4 GB to a FAT32 drive is refused at once, with the reason, in the console.
