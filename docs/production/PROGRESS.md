@@ -4,10 +4,16 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
-- **2026-12-23 — Desktop DT4: the app, branch `feature/desktop-dt4` (owner request).** The only active desktop step. What runs, tests and what comes next: [DT4 notes](DESKTOP_DT4_APP.md).
+- **2026-12-24 — Desktop DT5: computers in the control service, dashboard and console, branch `feature/desktop-dt5` (owner request).** The only active desktop step. How it works, release order, limits: [DT5 notes](DESKTOP_DT5_NETWORK.md).
+  - **Now:** a computer checks in as a computer, follows a pause or a block, shows a note, and its record can be deleted; the dashboard has Phones and Computers; the console says "your cloud" and "your drive". Not pushed, nothing deployed.
+  - **Next:** the owner's go-ahead for a pull request. Then, each with approval: back up and migrate the live database (`0008`, and `0006`/`0007` if they are waiting), the API, the dashboard. In that order: the new API on the old database fails every phone's check-in.
+  - **Fixed on the way:** `main`'s control API didn't start in Cloudflare's runtime (an exported text in its main file). Don't deploy the API from a `main` without this branch.
+  - **Evidence:** on the final code: 115 desktop JVM tests on a Mac (one more runs on Windows only), 544 app, 39 node-core, 105 relay and 130 backend tests; relay-auth 402/402; `check:gradle` (release APK and bundle, both lints),
+    `check:artifacts`, `tokens:check`, `check_secrets.py`. Tried in the real window against the real Workers and relay on the same Mac. Not run: CI (GitHub starts no jobs), Windows, the live backend.
+- **2026-12-23 — Desktop DT4: the app, branch `feature/desktop-dt4` (owner request).** Merged in PR #52. What runs, tests and what comes next: [DT4 notes](DESKTOP_DT4_APP.md).
   - **Now:** the owner approved the final mock-up, and the app is built like it: setup, start screen, Home, Files, Bin, Activity, Sharing, More, menu bar menu and reports. It ran on a Mac against a relay on the
-    same computer. Pull request opened on 2026-12-23 at the owner's request, not merged.
-  - **Next:** the open parts of the acceptance: a real drive in the app, a Windows PC, VoiceOver, Narrator and keyboard only, the packaged app against the live relay ([ledger](DEVICE_TEST_LEDGER.md)). Merging waits for the owner.
+    same computer.
+  - **Next:** the open parts of the acceptance: a real drive in the app, a Windows PC, VoiceOver, Narrator and keyboard only, the packaged app against the live relay ([ledger](DEVICE_TEST_LEDGER.md)).
   - **Evidence:** 109 desktop JVM tests on a Mac (one more runs on Windows only), with the real relay as a program of its own; 543 app, 39 node-core and 105 relay JVM tests; `check:gradle` (release APK and bundle, lint).
     73 phone screen tests with `-PgraphiteShots`: apart from the report links of the last release, every picture is the same as before the theme files were split.
     Safeguards broken on purpose, each caught. `check_secrets.py`. relay-auth 400/400, `check:artifacts`. Not run: CI.

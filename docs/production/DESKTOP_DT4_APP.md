@@ -109,7 +109,6 @@ The owner approved the final mock-up on 2026-12-23 ("Yes, build it"). The app is
 ## Limits
 
 - VoiceOver and Narrator themselves have not read the app (ledger). Using it with the keyboard only has not been walked through either.
-- The operator's remote-access switch and the dashboard don't know computers yet (DT5). The console still says "your phone" in places (DT5).
 - The drive is offline while the computer sleeps, unless staying awake is on.
 - The check on the reduced runtime makes no TLS connection, as nothing answers it. The module for it is in the list; the first packaged app has to prove it.
 - "Not allowed" is tested by taking a folder's read permission away, not with macOS's own question (ledger).

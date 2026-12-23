@@ -46,4 +46,3 @@ One shared fix applies to both: an item put back from the Bin no longer stays li
 - Folders with more than 100,000 items can't be deleted or moved in one go (shared with the phone). Search covers 300,000 files.
 - A name with a colon made by another Mac program on an APFS drive isn't listed (path rules, as on the phone).
 - No small pictures on computers yet, and no folder sync (`NoFolderCopies`).
-- The console still says "your phone" in its general messages (DT5).
