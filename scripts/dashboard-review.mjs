@@ -97,6 +97,8 @@ const responses = {
   '/notification-templates': { templates: [{ id: 't1', name: 'Maintenance', title: 'Scheduled maintenance', body: 'The online service restarts briefly tonight.', channel: 'announcements' }] },
   '/notifications/recipients': { phones: fleet.nodes.slice(0, 5).map(({ node_id, app_version_name, android_sdk, manufacturer, model, last_seen_at }) => ({ node_id, app_version_name, android_sdk, manufacturer, model, last_seen_at })) },
   '/config': { items: [
+    ...[['latest_macos', 'Newest Mac app', '1.1.0'], ['min_macos', 'Oldest Mac app allowed', ''], ['latest_windows', 'Newest Windows app', ''], ['min_windows', 'Oldest Windows app allowed', '']].map(([key, label, value]) => (
+      { key: `desktop_${key}`, label, description: 'Three numbers, or empty.', public: true, sensitive: true, consumedBy: 'desktop app', defaultValue: '', value, updatedAt: null, updatedBy: null })),
     { key: 'remote_access_enabled', label: 'Remote access', description: 'Lets browsers reach phones and computers through the relay.', public: true, sensitive: true, consumedBy: 'app 1.18+', defaultValue: true, value: true, updatedAt: now - 3 * D, updatedBy: 'MacBook passkey' },
     { key: 'maintenance_banner', label: 'Maintenance banner', description: 'Shown at the top of the web console when set.', public: true, sensitive: false, consumedBy: 'web console', defaultValue: '', value: '', updatedAt: null, updatedBy: null },
     { key: 'operator_alert_node', label: 'Phone for service alerts', description: 'Your own phone. It gets a notification when the relay or the control API goes down or comes back.', public: false, sensitive: true, consumedBy: 'control backend', defaultValue: '', value: 'C0FFEE' + 'A1'.repeat(29), updatedAt: now - D, updatedBy: 'MacBook passkey' },
@@ -168,6 +170,7 @@ const AUDIT_FN = `(${String(function audit(label) {
 const { chromium } = createRequire(join(root, 'ui/package.json'))('playwright');
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
 const findings = [];
+const sent = []; // What the Remote config page sends when a computer version is typed in, and when it is emptied.
 const pages = [['signin', '/'], ['overview', '/'], ['relay', '/relay'], ['phones', '/fleet'], ['computers', '/fleet'], ['delivery', '/project'], ['notifications', '/notifications'],
   ['config', '/config'], ['abuse', '/abuse'], ['problems', '/problems'], ['credentials', '/credentials'], ['security', '/security'], ['audit', '/audit']];
 for (const theme of ['light', 'dark']) {
@@ -178,6 +181,7 @@ for (const theme of ['light', 'dark']) {
     await page.route('**/api/**', (route) => {
       const url = new URL(route.request().url());
       const p = url.pathname.replace(/^\/api/, '');
+      if (route.request().method() === 'PUT') { sent.push(`${p} ${route.request().postData()}`); return route.fulfill({ json: { ok: true } }); }
       if (p === '/auth/state') return route.fulfill({ json: auth(name !== 'signin') });
       if (p.startsWith('/relay')) return route.fulfill({ json: relaySeries(url.searchParams.get('range') || '24h') });
       const body = (p === '/fleet' && url.searchParams.get('kind') === 'computers' ? computers : responses[p]) ?? (p.startsWith('/notifications/c') ? { deliveries: [] } : null);
@@ -187,6 +191,10 @@ for (const theme of ['light', 'dark']) {
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(300);
     if (name === 'computers') { await page.getByRole('button', { name: /^Computers/ }).click(); await page.getByText('Windows 11').first().waitFor(); }
+    if (name === 'config' && theme === 'light') {
+      const newest = page.getByRole('textbox', { name: 'Newest Mac app' }); const save = newest.locator('..').getByRole('button', { name: 'Save' });
+      for (const typed of [' 1.2.0 ', '']) { await newest.fill(typed); await Promise.all([page.waitForResponse((r) => r.request().method() === 'PUT'), save.click()]); await page.waitForTimeout(100); }
+    }
     if (name === 'problems') {
       await page.getByRole('button', { name: 'Open', exact: true }).nth(1).click();
       await page.getByRole('button', { name: 'Show log' }).first().click();
@@ -199,5 +207,7 @@ for (const theme of ['light', 'dark']) {
 }
 await browser.close();
 server.close();
-console.log(findings.length ? `Dashboard contrast: ${findings.length} problem(s)\n- ${findings.join('\n- ')}` : `Dashboard contrast passed: ${pages.length} pages x 2 themes.`);
+const expected = ['1.2.0', ''].map((value) => `/config/desktop_latest_macos ${JSON.stringify({ value })}`);
+if (JSON.stringify(sent) !== JSON.stringify(expected)) findings.push(`Remote config sent ${JSON.stringify(sent)}`);
+console.log(findings.length ? `Dashboard: ${findings.length} problem(s)\n- ${findings.join('\n- ')}` : `Dashboard contrast passed: ${pages.length} pages x 2 themes.`);
 process.exit(findings.length ? 1 : 0);

@@ -55,8 +55,8 @@ class Updates(private val settings: KeyValueStore, private val serviceUrl: Strin
         if (!settings.edit().putString(LATER, version.toString()).commit()) throw IOException("commit")
     }
 
-    /** Whether it has ever heard from the service; before that, "you have the newest one" would be a guess. */
-    val heard: Boolean get() = mine != null && settings.getString(NEWEST, null) != null
+    /** Whether the service ever named a version; before that, "you have the newest one" would be a guess. */
+    val heard: Boolean get() = mine != null && newest() != null
 
     /** Called often. By the clock on the wall, like the check-ins, and sooner while someone waits to be let in again. */
     suspend fun lookIfDue() {
