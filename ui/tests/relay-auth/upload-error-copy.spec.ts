@@ -17,6 +17,12 @@ const cases: Array<[number, string | undefined, string, RegExp]> = [
   [401, undefined, 'authentication-expired', /session expired/i],
   [403, 'UPLOAD_AUTHORITY_CHANGED', 'permission-denied', /permission/],
   [404, 'UPLOAD_UNKNOWN', 'generic', /no longer has a record/],
+  // A computer hosting an external drive (DESKTOP_PLAN DT2).
+  [413, 'FILE_TOO_BIG_FOR_DRIVE', 'too-large', /FAT32.*under 4 GB/],
+  [507, 'DRIVE_FULL', 'too-large', /enough free space/],
+  [422, 'NAME_NOT_ALLOWED_ON_DRIVE', 'conflict', /Rename the file/],
+  [409, 'NAME_DIFFERS_ONLY_IN_CASE', 'conflict', /capital letters/],
+  [503, 'DRIVE_UNPLUGGED', 'storage-disconnected', /Plug it back in/],
   [400, 'INVALID_UPLOAD_REQUEST', 'generic', /invalid/],
 ];
 

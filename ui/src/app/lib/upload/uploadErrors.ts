@@ -3,6 +3,8 @@
  * Every message ends with "(HTTP <status> · <code>)" so classifyRequestFailure can pick the
  * right error screen and support can still see the exact failure.
  */
+import { driveProblem } from '../driveProblems';
+
 export type UploadStage = 'init' | 'chunk' | 'complete';
 
 const PHONE_GONE = new Set(['NODE_DISCONNECTED', 'NODE_UNREACHABLE', 'STREAM_REGISTRATION_LOST']);
@@ -33,6 +35,10 @@ export function describeUploadRejection(stage: UploadStage, status: number, rawC
   const code = normalise(rawCode);
   const detail = `(HTTP ${status}${code ? ` · ${code}` : ''})`;
   const when = stageLabel(stage, chunkIndex);
+
+  // The drive's own reasons share their HTTP statuses with others, so they come first.
+  const drive = driveProblem(code);
+  if (drive) return `${drive.message} ${detail}`;
 
   if ((code && PHONE_GONE.has(code)) || status === 502 || (status === 503 && code !== 'UPLOAD_STORAGE_UNAVAILABLE' && code !== 'RELAY_CAPACITY')) {
     return `Your phone went offline while ${when}. It may be asleep, out of signal, or the app was closed. Keep the app open or plug the phone in, then try again. ${detail}`;

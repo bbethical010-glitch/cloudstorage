@@ -1,3 +1,4 @@
+import { driveProblem } from '../../app/lib/driveProblems';
 import { canonicalPath } from '../../app/lib/offline/OfflineContext';
 import { BinError, fetchBin, type BinWork } from './binApi';
 
@@ -37,6 +38,8 @@ function parseOutcome(value: unknown, batch: readonly string[]): { stayed: { pat
 function refusal(status: number, error?: string): Error {
   if (status === 403) return new Error('You’re not allowed to move that there. Nothing was moved.');
   if (status === 404) return new Error('The folder you chose, or one of these items, isn’t there any more. Nothing was moved. Refresh and try again.');
+  const drive = driveProblem(error);
+  if (drive) return new Error(drive.message);
   if (error === 'STORAGE_NOT_ANSWERING') return new Error('Your phone’s storage isn’t answering. Try again in a moment.');
   if (status === 502 || status === 503) return new Error('Your phone isn’t answering right now. Check the folder before trying again.');
   return new Error(`Couldn’t move that (error ${status}). Check the folder before trying again.`);

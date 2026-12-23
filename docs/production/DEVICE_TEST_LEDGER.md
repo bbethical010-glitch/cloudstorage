@@ -1449,3 +1449,13 @@ the times in the entry above (needs a sign-in the owner agrees to):
   required screen and from the Home card; turning it down; losing the connection halfway and opening the app again; the cloud coming back on after the update.
 - **On any phone:** the update screen with the minimum raised (this blocks every phone below it, so use a separate backend, not the live one); Back leaves the app; the cloud keeps
   answering behind the screen; lowering the minimum lets the phone back in within about 15 s; offline before and after.
+
+### 2026-12-23 — Desktop DT2, an external drive as host storage: DEFERRED_TESTS
+
+Automated tests pull disk images; these need hardware and a person (macOS and Windows, a pen drive, an SD card and a USB SSD):
+
+- Pull the drive by hand during an upload and during a download, put it into another port, finish the upload, open a share link made before.
+- Eject from Enablit, also while a file is being sent and while another program has a file open; the system must not warn when the drive is taken out.
+- A second drive put into the same port or under the same letter is not served. An SD card taken out of a reader that stays plugged in.
+- A drive that has gone to sleep stays online. The computer sleeps and wakes with the drive in, and with the drive taken out meanwhile.
+- A file over 4 GB to a FAT32 drive is refused at once, with the reason, in the console.

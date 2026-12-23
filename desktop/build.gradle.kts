@@ -8,6 +8,8 @@ plugins {
 }
 
 dependencies {
+    // The node itself, the same code the phone runs.
+    implementation(project(":node-core"))
     implementation(compose.desktop.currentOs)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.7.3")
     // Win32 volume calls (drive letters, volume GUIDs, drive types).
@@ -16,6 +18,8 @@ dependencies {
     implementation("com.github.javakeyring:java-keyring:1.0.4")
 
     testImplementation(kotlin("test-junit"))
+    testImplementation(testFixtures(project(":node-core")))
+    testImplementation("io.ktor:ktor-server-test-host:2.2.4")
 }
 
 kotlin {

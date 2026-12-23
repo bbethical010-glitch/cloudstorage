@@ -44,7 +44,8 @@ import { useWebRTCStore } from '../../app/stores/useWebRTCStore';
 import { browserTransportController, type BrowserTransportMode } from '../../app/lib/p2p/TransportController';
 import { useConsoleSession } from '../lib/useConsoleSession';
 import { createShare, listShares, revokeShare, type CreateShareParams, type ShareRecord } from '../lib/shareApi';
-import { assertWholeZip, listConsoleFiles, readConsoleDownload, STORAGE_SILENT, STORAGE_SILENT_TITLE } from '../lib/consoleFiles';
+import { driveProblemOf } from '../../app/lib/driveProblems';
+import { assertWholeZip, listConsoleFiles, readConsoleDownload, storageTitle } from '../lib/consoleFiles';
 import { uploadManager, type SharedUploadContext } from '../../app/lib/upload/UploadManager';
 import { UploadAmbiguousError, UploadCancelledError } from '../../app/lib/upload/UploadManager';
 import { canonicalPath } from '../../app/lib/offline/OfflineContext';
@@ -401,6 +402,8 @@ export const WebConsoleV2: React.FC = () => {
     if (quiet !== true) setStorageRequest({ status: 'loading' });
     try {
       const response = await request('/api/storage');
+      const drive = await driveProblemOf(response);
+      if (drive) throw new Error(drive.message);
       if (!response.ok) throw new Error(`Storage information unavailable (HTTP ${response.status}).`);
       const value = await response.json();
       // Before the sizes are checked: a drive that can't say how full it is still has pictures.
@@ -1375,17 +1378,20 @@ export const WebConsoleV2: React.FC = () => {
               {!filesMoving && leavingWork.length === 0 && <Button size="sm" icon="refresh-cw" onClick={() => window.location.reload()}>Reload</Button>}
             </div>
           )}
-          {['error', 'offline', 'expired', 'disconnected'].includes(storageRequest.status) && (
+          {/* An unplugged drive is said once, by the file list where there is one. */}
+          {['error', 'offline', 'expired', 'disconnected'].includes(storageRequest.status) &&
+            !(isFileSurface && fileRequestFailed && storageTitle(storageRequest.message) && storageRequest.message === fileRequest.message) && (
             <ErrorStateV2
               compact
               kind={storageRequest.errorKind}
+              title={storageTitle(storageRequest.message)}
               message={storageRequest.message || "Couldn't read how much space your drive has. Your files still work."}
               onRetry={loadStorage}
             />
           )}
           {operationFailure && currentTab !== 'transfers-activity' && (
             <div className="rounded-gs-card border-2 border-gs-error">
-              <ErrorStateV2 compact kind={operationFailure.kind} message={operationFailure.message} onDismiss={() => setOperationError(null)} />
+              <ErrorStateV2 compact kind={operationFailure.kind} title={storageTitle(operationFailure.message)} message={operationFailure.message} onDismiss={() => setOperationError(null)} />
             </div>
           )}
           {leavingWork.map((work, index) => (
@@ -1398,7 +1404,7 @@ export const WebConsoleV2: React.FC = () => {
           <div key={currentTab === 'my-files' ? `my-files:${currentPath}` : currentTab} className="gs-screen-in flex flex-1 flex-col">
             {isFileSurface && fileRequestFailed ? (
               <ErrorStateV2 kind={fileRequest.errorKind} message={fileRequest.message} onRetry={retryConnection}
-                title={fileRequest.message === STORAGE_SILENT ? STORAGE_SILENT_TITLE : undefined} />
+                title={storageTitle(fileRequest.message)} />
             ) : isFileSurface && isLoadingFiles ? (
               <LoadingSkeletonV2 />
             ) : currentTab === 'dashboard' ? (
