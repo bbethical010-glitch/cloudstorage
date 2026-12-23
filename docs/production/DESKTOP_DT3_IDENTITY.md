@@ -1,7 +1,9 @@
 # DT3: the computer's key, accounts and settings
 
-Plan: [DESKTOP_PLAN.md](DESKTOP_PLAN.md) §3–4. Branch `feature/desktop-dt3`, 2026-12-23. Built and tested on a Mac. **Not done yet:** the Windows half
-and the check with a second computer account run only in CI, which needs a push. The app's screens for all this are DT4.
+Plan: [DESKTOP_PLAN.md](DESKTOP_PLAN.md) §3–4. Branch `feature/desktop-dt3`, 2026-12-23. Merged in PR #50.
+**Proven in CI (`7e946434`):** all tests and the installed app's key on macOS and Windows; on Windows a second account got a copy of the key and was refused.
+**Not done yet:** the same on a Mac. There the check asked in a window nobody could answer and was cut off, which proves nothing either way. It now asks without a window
+(`desktop/ci/keychain_read.c`) and has not run: since 2026-12-23 GitHub starts no jobs for this repository because of a payment or spending limit. The app's screens for all this are DT4.
 
 ## How it works
 

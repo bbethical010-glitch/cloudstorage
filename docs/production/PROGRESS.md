@@ -4,17 +4,21 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-23 — Desktop DT4: the app, branch `feature/desktop-dt4` (owner request).** The only active desktop step. What runs, tests and what comes next: [DT4 notes](DESKTOP_DT4_APP.md).
+  - **Now:** a computer can host: the phone's server and tunnel over the chosen drive, on a port of its own, online while the drive is pulled out. The screens are drawn, not built.
+  - **Next:** the owner approves the mock-up, then the screens.
+  - **Evidence:** 78 desktop JVM tests on a Mac (one more runs on Windows only), with the real relay as a program of its own; 542 app, 39 node-core and 105 relay JVM tests; two safeguards broken on purpose, each caught; `--probe` on a runtime with only the bundled Java modules; `check_secrets.py`. Not run: relay-auth, lint and the release build (no console change), CI.
+  - **Open from DT3:** a second account on a Mac can't read the key. The check is fixed, but GitHub starts no jobs until the owner settles a payment or spending limit; `main` is red for that reason since `f561d814`.
 - **2026-12-23 — Every error can be reported, branch `feat/report-problems` (owner request, now a core rule).** "Report this problem" on every error in the app, a question after a crash, reports with the
   recent log in the backend, a dashboard page to work through them. Rule, contents, limits and phone tests: [PROBLEM_REPORTS.md](PROBLEM_REPORTS.md). Not released.
   - **Also fixed:** an error about a link or a folder no longer disappears because the cloud turned on.
   - **Evidence:** 542 app, 39 node-core, 105 relay and 54 desktop JVM tests; 122 backend tests; 73 screen tests with `-PgraphiteShots`, incl. from an error in the real main screen to a saved report; relay-auth 400/400;
     accessibility audit and dashboard contrast without findings; both lints, release APK and bundle, `check:artifacts`. Not run on a phone or against the live backend.
 - **2026-12-23 — Production checklist, branch `feat/production-checklist` (owner request).** Sign-in limit that can't be dodged, page protection, alerts, backup with a tested restore, backend CI, route guard tests, deleting a phone's record. What was built, what doesn't apply, evidence and the owner's steps: [PRODUCTION_CHECKLIST.md](PRODUCTION_CHECKLIST.md). How to run it: [OPERATIONS.md](OPERATIONS.md). Not deployed.
-- **2026-12-23 — Desktop DT3: the computer's key, accounts and settings, branch `feature/desktop-dt3` (owner request).** The only active desktop step. How it works, decisions and limits: [DT3 notes](DESKTOP_DT3_IDENTITY.md).
+- **2026-12-23 — Desktop DT3: the computer's key, accounts and settings, branch `feature/desktop-dt3` (owner request).** Merged in PR #50. How it works, decisions and limits: [DT3 notes](DESKTOP_DT3_IDENTITY.md).
   - **Now:** the node's key lies in the macOS Keychain or in a file encrypted by Windows, and is never replaced on its own; accounts and settings in private files; a new address; forget this computer. Nothing outside `desktop/` changed.
   - **Evidence:** 70 desktop JVM tests on a Mac (one more runs on Windows only), with the real relay as a program of its own and this Mac's own Keychain; eight safeguards broken on purpose, each caught by a test. On the same `main`: relay-auth 400/400; 529 app, 39 node-core and 105 relay JVM tests; both lints; release APK and bundle; `check:artifacts`; `check_secrets.py`. In the first relay-auth run, beside two other builds, one sign-in test waited over 10 s for its page; it passed 10 of 10 repeats and the second full run.
-  - **Not done until:** CI passes on Windows, and on both systems a second computer account can't read the key.
-  - **Next:** DT4 (the app itself) when the owner starts it.
+  - **Not done until:** a second computer account on a Mac can't read the key either; on Windows this is proven.
 - **2026-12-23 — Desktop DT2: an external drive as the computer's host storage, branch `feature/desktop-dt2` (owner request).** Done, merged in PR #47. How it works, tests and limits: [DT2 notes](DESKTOP_DT2_DRIVE_STORAGE.md).
   - **Now:** a chosen drive is known by its volume identity, pauses when pulled out, resumes under any letter or path, and can be ejected. Uploads a drive can't take are refused before they are sent; the console says why. The phone's answers are unchanged (`HostRoutesContractTest` not recorded again).
   - **Evidence:** relay-auth 399/399; 526 app, 36 node-core, 99 relay and 54 desktop JVM tests, the desktop ones on real FAT32, exFAT and APFS disk images; typecheck and s19; both lints; release APK and bundle; `check:artifacts`.

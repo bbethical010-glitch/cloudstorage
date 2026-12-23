@@ -2,6 +2,7 @@ package com.pratham.cloudstorage.desktop
 
 import com.pratham.cloudstorage.desktop.drives.DriveInfo
 import com.pratham.cloudstorage.desktop.drives.Drives
+import com.pratham.cloudstorage.desktop.host.NodeCheck
 import com.pratham.cloudstorage.desktop.secrets.KeyCheck
 import kotlin.system.exitProcess
 
@@ -32,7 +33,9 @@ private fun probe(println: (String) -> Unit): Int {
     }.onFailure { println("drives=FAILED ${it.javaClass.simpleName}: ${it.message}") }
     val key = KeyCheck.run()
     println("keyStore ok=${key.ok} ms=${key.millis} nodeId=${key.nodeId?.let { "${it.take(6)}…(${it.length} hex)" }} detail=${key.detail}")
-    return if (drives.isSuccess && key.ok) 0 else 1
+    val node = runCatching { NodeCheck.run() }
+    println("node " + node.fold({ "ok=true $it" }, { "ok=false ${generateSequence(it) { e -> e.cause }.take(6).joinToString(" < ") { e -> "${e.javaClass.name}: ${e.message}" }}" }))
+    return if (drives.isSuccess && key.ok && node.isSuccess) 0 else 1
 }
 
 internal fun describe(d: DriveInfo): String =

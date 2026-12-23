@@ -27,6 +27,9 @@ kotlin {
 // The drive tests run on real volumes in CI; its log is all there is to see why one failed.
 tasks.withType<Test>().configureEach { testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }
 
+// The web console, from the one copy that `npm run build:embedded` makes for the phone.
+tasks.named<ProcessResources>("processResources") { from("../app/src/main/assets") { include("web/**") } }
+
 // The real relay for RealRelayTest, as a program of its own: it uses another Ktor version than the node.
 tasks.named<Test>("test") {
     val relay = project(":relay").layout.buildDirectory.dir("install/relay/lib")
@@ -47,10 +50,17 @@ compose.desktop {
             packageVersion = "1.0.0"
             description = "Keeps your drive online with Enablit"
             vendor = "Enablit"
-            // A jlinked runtime: EC keys need jdk.crypto.ec, the plist parser needs java.xml.
-            modules("java.xml", "jdk.crypto.ec", "java.naming", "jdk.unsupported", "java.instrument", "jdk.security.auth")
+            // A jlinked runtime: EC keys need jdk.crypto.ec, the plist parser needs java.xml, the web server's library mentions
+            // java.management. `Enablit --probe` starts the node on this runtime, so a missing one shows in CI.
+            modules("java.xml", "jdk.crypto.ec", "java.naming", "jdk.unsupported", "java.instrument", "java.management", "jdk.security.auth")
             macOS {
                 bundleID = "com.pratham.cloudstorage.desktop"
+                // What macOS shows when it asks for the owner's permission; without a text it may refuse without asking.
+                infoPlist {
+                    val why = "Enablit puts the drive or folder you choose online for the people you allow."
+                    extraKeysRawXml = listOf("RemovableVolumes", "NetworkVolumes", "DesktopFolder", "DocumentsFolder", "DownloadsFolder")
+                        .joinToString("\n") { "<key>NS${it}UsageDescription</key><string>$why</string>" }
+                }
             }
             windows {
                 menuGroup = "Enablit"

@@ -135,7 +135,7 @@ class DriveStorage(
 
     override val rootId: String get() = drive.choice.rootId
     override fun available(): Boolean = drive.accepting()
-    override val unavailableCode: String get() = if (drive.state.value == DriveState.FOLDER_MISSING) super<HostStorage>.unavailableCode else DRIVE_UNPLUGGED
+    override val unavailableCode: String get() = if (drive.state.value == DriveState.FOLDER_MISSING || drive.state.value == DriveState.NOT_ALLOWED) super<HostStorage>.unavailableCode else DRIVE_UNPLUGGED
     override fun root(): HostNode? = if (drive.accepting()) Node(emptyList()) else null
 
     /** Relative to the drive, so it stays true when the drive comes back elsewhere, and says nothing about this computer. */

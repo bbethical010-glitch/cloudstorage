@@ -1,6 +1,6 @@
 # Enablit for Mac and Windows: plan
 
-Status (2026-12-23): **DT0** done except an SD card, a hand-pulled drive and a real Windows PC ([spike notes](DESKTOP_DT0_SPIKES.md)). **DT1** started by the owner: built in two parts (shared module and ports, then every route and the server itself); merged and run on a phone on 2026-12-20 ([DT1 notes](DESKTOP_DT1_NODE_CORE.md)). **DT3** built, not done until it passes on the CI runners ([notes](DESKTOP_DT3_IDENTITY.md)). **DT2** done: passes on the macOS and Windows CI runners; hardware tests deferred ([DT2 notes](DESKTOP_DT2_DRIVE_STORAGE.md)).
+Status (2026-12-23): **DT0** done except an SD card, a hand-pulled drive and a real Windows PC ([spike notes](DESKTOP_DT0_SPIKES.md)). **DT1** started by the owner: built in two parts (shared module and ports, then every route and the server itself); merged and run on a phone on 2026-12-20 ([DT1 notes](DESKTOP_DT1_NODE_CORE.md)). **DT3** built and merged; one check is open, a second account on a Mac ([notes](DESKTOP_DT3_IDENTITY.md)). **DT4** started by the owner: the cloud behind the screens runs, the screens wait for approval ([notes](DESKTOP_DT4_APP.md)). **DT2** done: passes on the macOS and Windows CI runners; hardware tests deferred ([DT2 notes](DESKTOP_DT2_DRIVE_STORAGE.md)).
 
 ## 0. Core strategy
 

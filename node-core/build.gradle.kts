@@ -13,6 +13,7 @@ val ktorVersion = "2.2.4"
 
 dependencies {
     api("io.ktor:ktor-server-core:$ktorVersion")
+    api("io.ktor:ktor-server-netty:$ktorVersion")
     for (plugin in listOf("cors", "double-receive", "status-pages", "content-negotiation")) api("io.ktor:ktor-server-$plugin:$ktorVersion")
     api("io.ktor:ktor-serialization-gson:$ktorVersion")
     api("io.ktor:ktor-client-core:$ktorVersion")

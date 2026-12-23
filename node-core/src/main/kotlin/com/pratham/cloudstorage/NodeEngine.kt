@@ -9,7 +9,7 @@ import io.ktor.server.netty.Netty
 import io.ktor.server.netty.NettyApplicationCall
 
 /** The web server the node runs on. */
-internal fun nodeEngine(host: String, port: Int, module: Application.() -> Unit): ApplicationEngine =
+fun nodeEngine(host: String, port: Int, module: Application.() -> Unit): ApplicationEngine =
     embeddedServer(Netty, host = host, port = port, configure = {
         // Request read timeout — time to read the full request body
         // Set to -1 to disable timeout for large archive uploads
