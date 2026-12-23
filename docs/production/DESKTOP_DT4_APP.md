@@ -97,7 +97,7 @@ The owner approved the final mock-up on 2026-12-23 ("Yes, build it"). The app is
 - `AppModelTest`: what a person does, with the real relay: setup, on, sign in from its page, files, search, the Bin, a link, inviting and removing someone, pulling the drive, Safely remove, off and on;
   no internet, a relay that never answers, a refused key, a drive in use, Windows' "one more step", password, link, closing, forgetting, damaged settings, a report.
 - `ScreensTest` draws every screen in light and dark, and the way in and out, into `desktop/build/screens/`. It also reads each as a screen reader does and wants a name on every button.
-- `ErrorsCanBeReportedTest`, `ReportsTest`, `CloudViewTest`.
+- `ErrorsCanBeReportedTest`, `ReportsTest`, `CloudViewTest`, and `PlainWordsTest`: the phone's rule about everyday words.
 - **Run for real on 2026-12-23** (macOS, practice): setup, the start and leaving animations, every page, light and dark with the title bar, a sign-in from a browser that the app noticed, the drive away
   and back, Safely remove, a report, closing the window, quit. Not reached: the menu bar menu, and files added or dropped by hand (`AppModelTest` adds them). Found and fixed there:
   a screen reader stopped the app at any open question; a double-click on "Let's go" also chose the drive; the title bar stayed light in dark mode; after Safely remove, Files spoke of a problem.

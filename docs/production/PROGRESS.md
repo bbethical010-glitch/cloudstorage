@@ -8,8 +8,9 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
   - **Now:** the owner approved the final mock-up, and the app is built like it: setup, start screen, Home, Files, Bin, Activity, Sharing, More, menu bar menu and reports. It ran on a Mac against a relay on the
     same computer. Not merged, not pushed.
   - **Next:** the open parts of the acceptance: a real drive in the app, a Windows PC, VoiceOver, Narrator and keyboard only, the packaged app against the live relay ([ledger](DEVICE_TEST_LEDGER.md)). Then a pull request, once the owner agrees.
-  - **Evidence:** @COUNTS@
-    Safeguards broken on purpose, each caught. `check_secrets.py`. Not run since the phone's theme files were split: the phone's screen pictures, relay-auth, lint, the release build, CI.
+  - **Evidence:** 110 desktop JVM tests on a Mac (one more part runs on Windows only), with the real relay as a program of its own; 543 app, 39 node-core and 105 relay JVM tests; `check:gradle` (release APK and bundle, lint).
+    73 phone screen tests with `-PgraphiteShots`: apart from the report links of the last release, every picture is the same as before the theme files were split.
+    Safeguards broken on purpose, each caught. `check_secrets.py`. Not run: relay-auth (no console change), CI.
   - **Open from DT3:** a second account on a Mac can't read the key. The check is fixed, but GitHub starts no jobs until the owner settles a payment or spending limit; `main` is red for that reason since `f561d814`.
 - **2026-12-23 — Every error can be reported, branch `feat/report-problems` (owner request, now a core rule).** "Report this problem" on every error in the app, a question after a crash, reports with the
   recent log in the backend, a dashboard page to work through them. Rule, contents, limits and phone tests: [PROBLEM_REPORTS.md](PROBLEM_REPORTS.md). Not released.
