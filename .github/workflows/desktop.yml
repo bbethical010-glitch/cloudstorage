@@ -92,20 +92,22 @@ jobs:
         shell: bash
         run: |
           app=desktop/build/compose/binaries/main/app/Enablit.app/Contents/MacOS/Enablit
-          data="$RUNNER_TEMP/second-account"; copy=/Users/Shared/enablit-key; item=(-s Enablit -a second-account-check)
+          data="$RUNNER_TEMP/second-account"; copy=/Users/Shared/enablit-key
           soon() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           first=$(soon 60 "$app" --key-keep="$data"); again=$(soon 60 "$app" --key-keep="$data")
           [ -n "$first" ] && [ "$first" = "$again" ] || { echo "the owner can't read the key: '$first' '$again'"; exit 1; }
           sudo sysadminctl -addUser enablit-other -password "$(openssl rand -hex 16)" 2>/dev/null
           mkdir "$copy"; cp "$(security default-keychain | tr -d ' "')" "$copy/copy.keychain-db"; sudo chown -R enablit-other "$copy"
           other() { (cd / && soon 30 sudo -H -u enablit-other "$@"); }
-          other security find-generic-password "${item[@]}" "$copy/copy.keychain-db" >/dev/null || { echo "the copy doesn't hold the key"; exit 1; }
-          status=0; answer=$(other security find-generic-password "${item[@]}" -w "$copy/copy.keychain-db" 2>&1 >/dev/null) || status=$?
-          echo "the other account: status $status, $answer"
-          # 36: may not ask the person (errSecInteractionNotAllowed); 51: wrong password (errSecAuthFailed). Not found, a timeout or success is a failure.
-          case $status in 36|51) ;; *) echo "expected a refusal"; exit 1;; esac
+          # Asks without a window: `security` waits for one that nobody in CI can answer. The key has to be found, and refused
+          # because the Keychain is locked to this account (-25293) or would have to ask (-25308).
+          clang -Wno-deprecated-declarations -framework Security desktop/ci/keychain_read.c -o "$RUNNER_TEMP/keychain_read"
+          sudo cp "$RUNNER_TEMP/keychain_read" "$copy/read"; sudo chmod 755 "$copy/read"
+          answer=$(other "$copy/read" "$copy/copy.keychain-db" Enablit second-account-check) || true
+          echo "the other account: $answer"
+          case "$answer" in "status=0 unlocked=0 found=0 read=-25293 bytes=0"|"status=0 unlocked=0 found=0 read=-25308 bytes=0") ;; *) echo "expected a refusal"; exit 1;; esac
           soon 60 "$app" --key-drop="$data"
-          if security find-generic-password "${item[@]}" >/dev/null 2>&1; then echo "the key is still there after forgetting"; exit 1; fi
+          if security find-generic-password -s Enablit -a second-account-check >/dev/null 2>&1; then echo "the key is still there after forgetting"; exit 1; fi
 
       - name: A second computer account can't read the key (Windows)
         if: runner.os == 'Windows'
