@@ -5,9 +5,9 @@ name: Desktop (DT0)
 on:
   push:
     branches: [ "main" ]
-    paths: [ "desktop/**", ".github/workflows/desktop.yml", "settings.gradle.kts", "build.gradle.kts" ]
+    paths: [ "desktop/**", "node-core/**", ".github/workflows/desktop.yml", "settings.gradle.kts", "build.gradle.kts" ]
   pull_request:
-    paths: [ "desktop/**", ".github/workflows/desktop.yml", "settings.gradle.kts", "build.gradle.kts" ]
+    paths: [ "desktop/**", "node-core/**", ".github/workflows/desktop.yml", "settings.gradle.kts", "build.gradle.kts" ]
   workflow_dispatch:
 
 permissions:
@@ -37,9 +37,23 @@ jobs:
           java-version: '17'
           cache: gradle
 
+      # With the drive tests on real volumes: disk images on macOS, virtual disks on Windows (needs its administrator rights).
       - name: Unit tests
         shell: bash
+        env:
+          ENABLIT_VHD_TEST: '1'
         run: ./gradlew --no-daemon --console=plain :desktop:test
+
+      # A skipped volume test would look like a pass: only the Mac's own eject test may be left out on Windows.
+      - name: Test results
+        if: always()
+        shell: bash
+        run: |
+          grep -ho '<testsuite [^>]*' desktop/build/test-results/test/*.xml | sed -E 's/ (timestamp|hostname)="[^"]*"//g'
+          real=$(grep -ho '<testsuite [^>]*' desktop/build/test-results/test/*RealVolumeTest.xml)
+          allowed=0; if [ "$RUNNER_OS" = "Windows" ]; then allowed=1; fi
+          skipped=$(echo "$real" | sed -E 's/.* skipped="([0-9]+)".*/\1/')
+          if [ "$skipped" != "$allowed" ]; then echo "RealVolumeTest skipped $skipped, expected $allowed"; exit 1; fi
 
       - name: Package installer
         shell: bash

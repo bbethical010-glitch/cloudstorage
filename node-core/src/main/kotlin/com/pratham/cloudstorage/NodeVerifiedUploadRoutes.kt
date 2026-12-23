@@ -42,6 +42,7 @@ fun Route.nodeVerifiedUploadRoutes(prefs: KeyValueStore, store: VerifiedUploadSt
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: UploadMissing) { respond(HttpStatusCode.NotFound, mapOf("error" to "UPLOAD_UNKNOWN")) }
         catch (_: UploadConflict) { respond(HttpStatusCode.Conflict, mapOf("error" to "UPLOAD_CONFLICT")) }
+        catch (refused: UploadRefused) { respond(HttpStatusCode.fromValue(refused.reason.status), mapOf("error" to refused.reason.code)) }
         catch (_: StorageDeniedException) { respond(HttpStatusCode.Forbidden, mapOf("error" to "UPLOAD_AUTHORITY_CHANGED")) }
         catch (_: IllegalArgumentException) { respond(HttpStatusCode.BadRequest, mapOf("error" to "INVALID_UPLOAD_REQUEST")) }
         catch (_: IllegalStateException) { respond(HttpStatusCode.TooManyRequests, mapOf("error" to "UPLOAD_CAPACITY_REACHED")) }

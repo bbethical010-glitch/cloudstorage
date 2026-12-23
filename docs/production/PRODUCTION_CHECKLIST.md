@@ -48,7 +48,7 @@ Also: one test failed now and then on GitHub's slower machines (`RelayControlReq
 
 ## Evidence
 
-- Backend 115 tests; app 516; relay 105; node-core 37; lint; typechecks; release build and `check:artifacts`. Browser suite 392 of 393 with four at once; the other one passes 21 of 21 on its own.
+- On the code merged with `main` `bdbdf7cd`: backend 115 tests; app 529; relay 105; node-core 39; desktop 54; browser suite 400 of 400; both lints; typechecks; package audits; release build and `check:artifacts`.
 - In Chrome, against a local relay with the built console and the real phone server code behind the real tunnel: sign-in, picture, video, PDF and text previews, file and folder downloads,
   a shared link opened and downloaded by a guest, and the 404 page. Nothing was blocked by the new page rules. Upload parts arrived; saving them was not covered (the stand-in drive can't).
 - Backup: a local database with 3,009 rows was exported, restored and compared. Damaged copies (cut off, table missing, index missing) are refused. The live database: owner's step.

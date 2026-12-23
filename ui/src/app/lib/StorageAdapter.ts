@@ -1,3 +1,4 @@
+import { driveProblem } from './driveProblems';
 import { decryptFilename, encryptFilename, getVaultKey } from "./crypto";
 import { consoleFetch } from "../lib/apiUtils";
 
@@ -144,6 +145,8 @@ export const StorageAdapter = {
       if (res.status === 503) {
         const body = await res.json().catch(() => null);
         if (body?.error === "BIN_UNAVAILABLE") throw new Error("Your phone couldn’t move that to the Bin, so nothing was deleted. Try again.");
+        const drive = driveProblem(body?.error);
+        if (drive) throw new Error(`${drive.message} Nothing was deleted.`);
         if (body?.error === "STORAGE_NOT_ANSWERING") throw new Error("Your phone’s storage isn’t answering, so nothing was deleted. Try again in a moment.");
       }
       if (res.status === 403) throw new Error("You’re not allowed to delete that. Nothing was changed.");

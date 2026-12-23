@@ -4,7 +4,21 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** Why this storage can never take a file, whatever is sent. [code] goes to the browser, which says it in plain words. */
+enum class StorageRefusal(val status: Int) {
+    /** FAT32 holds files up to 4 GB. */
+    FILE_TOO_BIG_FOR_DRIVE(413),
+    DRIVE_FULL(507),
+    /** A name that this drive, or a Windows computer reading it, cannot hold. */
+    NAME_NOT_ALLOWED_ON_DRIVE(422),
+    /** The drive ignores upper and lower case, and holds this name in another spelling. */
+    NAME_DIFFERS_ONLY_IN_CASE(409);
+    val code: String get() = name
+}
+
 interface OfflineStorage : ShareStorage {
+    /** Asked before any bytes of a new file are sent, so that nobody uploads 5 GB to hear that it does not fit. */
+    fun refusal(path: CanonicalStoragePath, size: Long): StorageRefusal? = null
     /** Explicitly discard an unpublished stage only when the final destination is absent. */
     fun discardStaged(identity: String, target: CanonicalStoragePath): Boolean = false
     fun mkdir(path: CanonicalStoragePath): Boolean

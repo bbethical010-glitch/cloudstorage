@@ -11,6 +11,7 @@ import java.security.MessageDigest
 
 class UploadConflict : Exception()
 class UploadMissing : Exception()
+class UploadRefused(val reason: StorageRefusal) : Exception()
 
 data class UploadOwner(val sessionHash: String, val generation: String, val storageId: String)
 data class UploadSpec(val path: String, val size: Long, val chunkSize: Int, val sha256: String, val fingerprint: String) {
@@ -123,7 +124,9 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
         }
         // Taken only by an upload with no receipt yet, so makeRoom can never be waiting for this upload's own lock.
         synchronized(lock) { makeRoom() }
-        if (storage.entry(CanonicalStoragePath.parse(spec.path)) != null) throw UploadConflict()
+        val target = CanonicalStoragePath.parse(spec.path)
+        if (storage.entry(target) != null) throw UploadConflict()
+        storage.refusal(target, spec.size)?.let { throw UploadRefused(it) }
         val row = UploadRecord(id = id, owner = owner, spec = spec, createdAt = now())
         current(allowed, row); save(row)
         return row

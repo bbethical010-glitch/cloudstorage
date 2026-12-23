@@ -96,7 +96,8 @@ class BinStore(
         val restoredPath = parent.child(target)
         principal.requirePath(restoredPath.relative)
         if (!storage.restore(entry.id, entry.name, parent, target)) throw BinUnavailableException()
-        storage.erase(entry.id) // the now-empty item folder
+        // The item is back whatever happens to its now-empty folder: a drive pulled out here must not leave it listed.
+        try { storage.erase(entry.id) } catch (_: StorageNotAnsweringException) { }
         write(read().filterNot { it.id == id })
         restoredPath.relative
     }

@@ -1,6 +1,7 @@
 import type { FileNode } from '../../app/components/web/console/types';
 import { canonicalPath, childPath } from '../../app/lib/offline/OfflineContext';
 import { decryptFilename, getVaultKey } from '../../app/lib/crypto';
+import { driveProblemIn, driveProblemOf } from '../../app/lib/driveProblems';
 import { sha256 } from '@noble/hashes/sha2.js';
 
 type Request = (path: string, init?: RequestInit) => Promise<Response>;
@@ -12,6 +13,10 @@ export const LISTING_MAX_ITEMS = 200_000;
 /** The phone's storage gave no usable answer about a folder. Never shown as an empty folder. */
 export const STORAGE_SILENT_TITLE = "Can't show this folder right now";
 export const STORAGE_SILENT = "Your phone's storage isn't answering. That doesn't mean the folder is empty. Try again in a moment.";
+
+/** A clearer title than the usual one for what a message says about the storage. */
+export const storageTitle = (message?: string | null): string | undefined =>
+  message === STORAGE_SILENT ? STORAGE_SILENT_TITLE : driveProblemIn(message)?.title;
 
 /** Whether a reply is the phone's STORAGE_NOT_ANSWERING; leaves the reply readable for others. */
 export async function storageIsSilent(response: Response): Promise<boolean> {
@@ -37,6 +42,8 @@ export async function listConsoleFiles(path: string, request: Request,
     const query = new URLSearchParams({ path: path || '/', offset: String(items.length), limit: String(LISTING_PAGE_SIZE) });
     const response = await request(`/api/files?${query}`);
     if (await storageIsSilent(response)) throw new Error(STORAGE_SILENT);
+    const drive = await driveProblemOf(response);
+    if (drive) throw new Error(drive.message);
     if (!response.ok) throw new Error(`Could not load this folder (HTTP ${response.status}). Try again.`);
     const data = await response.json();
     const page = data?.items ?? data?.files;
