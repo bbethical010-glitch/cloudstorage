@@ -62,3 +62,9 @@ privacy page and Google Play's Data safety form have to say that people can send
 - A crash (test build): the question at the next start, once; the report names the place in the code.
 - Pull a USB drive out while a folder is open, and report it: the log says what the drive answered.
 - With TalkBack: the sheet, the tick box and the result are read out.
+
+## On a computer (DT4)
+
+The Mac and Windows app reports the same way (`desktop/.../app/Reports.kt`, [DT4 notes](DESKTOP_DT4_APP.md)): every error has the link, also above an open question; a report is written down first and
+waits up to a week for internet, ten at most. Paths on a computer are taken out like the phone's. What nothing caught gives a new window with the link, or "Report and quit" when no window can be drawn.
+The service has no field for a computer's version yet; it arrives as the device's name (DT5). `ErrorsCanBeReportedTest` and `ScreensTest` in `:desktop` check the rule. Started from source, reports stay on the computer.

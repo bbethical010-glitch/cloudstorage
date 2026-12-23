@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -88,8 +89,8 @@ private fun Said(view: View, acts: Acts, modifier: Modifier = Modifier) {
         Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Say(toast.text, 16f, Modifier.widthIn(max = 560.dp), c.bg, FontWeight.Medium)
         toast.problem?.let { problem ->
-            Say("Report this problem", 15.5f, Modifier.clickable { view.toast = null; acts.problem(problem) }, c.bg, FontWeight.Medium, underline = true)
-            androidx.compose.material3.Icon(Lucide.X, "Close", Modifier.clickable(remember { MutableInteractionSource() }, null) { view.toast = null }, c.bg)
+            Say("Report this problem", 15.5f, Modifier.clickable(role = Role.Button) { view.toast = null; acts.problem(problem) }, c.bg, FontWeight.Medium, underline = true)
+            androidx.compose.material3.Icon(Lucide.X, "Close", Modifier.clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { view.toast = null }, c.bg)
         }
     }
 }

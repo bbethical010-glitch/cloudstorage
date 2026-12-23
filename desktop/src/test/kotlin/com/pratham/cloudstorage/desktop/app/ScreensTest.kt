@@ -71,7 +71,7 @@ class ScreensTest {
         "home-empty" to view { homeFolders = Loaded.Here(emptyList()); happened = emptyList() }, "home-error" to view { homeFolders = Loaded.Failed(problem) },
         *Face.entries.filter { it != Face.ON && it != Face.MOVING }.map { "home-${it.name.lowercase()}" to face(it) }.toTypedArray(),
         "files" to view { page = Page.FILES }, "files-inside" to view { page = Page.FILES; folder = "Movies"; files = Loaded.Here(Listing(this@ScreensTest.files, 700)) }, "files-empty" to view { page = Page.FILES; files = Loaded.Here(Listing(emptyList(), 0)) },
-        "files-gone" to face(Face.DRIVE_AWAY).apply { page = Page.FILES }, "files-nothing" to view { page = Page.FILES; words = "zzz"; files = Loaded.Here(Listing(emptyList(), 0)) }, "files-error" to view { page = Page.FILES; files = Loaded.Failed(problem) },
+        "files-gone" to face(Face.DRIVE_AWAY).apply { page = Page.FILES }, "files-removed" to face(Face.REMOVED).apply { page = Page.FILES }, "files-nothing" to view { page = Page.FILES; words = "zzz"; files = Loaded.Here(Listing(emptyList(), 0)) }, "files-error" to view { page = Page.FILES; files = Loaded.Failed(problem) },
         "bin" to view { page = Page.BIN }, "activity" to view { page = Page.ACTIVITY; moving = this@ScreensTest.moving; notFinished = listOf(NotFinished("9", "Trip photos.zip", false)) }, "sharing" to view { page = Page.SHARING }, "more" to view { page = Page.MORE },
         "broken" to view(Phase.BROKEN) { broken = problem; brokenText = "Enablit can’t read its settings" to "Your files on the drive are fine. Restart your computer and try again." },
         "toast" to view { toast = Toast("The name didn’t change", problem) },

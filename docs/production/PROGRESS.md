@@ -5,9 +5,11 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 ## Resume pointer
 
 - **2026-12-23 — Desktop DT4: the app, branch `feature/desktop-dt4` (owner request).** The only active desktop step. What runs, tests and what comes next: [DT4 notes](DESKTOP_DT4_APP.md).
-  - **Now:** a computer can host: the phone's server and tunnel over the chosen drive, on a port of its own, online while the drive is pulled out. The screens are drawn, not built.
-  - **Next:** the owner approves the final mock-up (`desktop-final.html`, the same ideas as the Android app), then the screens are built.
-  - **Evidence:** 79 desktop JVM tests on a Mac (one more runs on Windows only), with the real relay as a program of its own; 542 app, 39 node-core and 105 relay JVM tests; two safeguards broken on purpose, each caught; `--probe` on a runtime with only the bundled Java modules; `check_secrets.py`. Not run: relay-auth, lint and the release build (no console change), CI.
+  - **Now:** the owner approved the final mock-up, and the app is built like it: setup, start screen, Home, Files, Bin, Activity, Sharing, More, menu bar menu and reports. It ran on a Mac against a relay on the
+    same computer. Not merged, not pushed.
+  - **Next:** the open parts of the acceptance: a real drive in the app, a Windows PC, VoiceOver, Narrator and keyboard only, the packaged app against the live relay ([ledger](DEVICE_TEST_LEDGER.md)). Then a pull request, once the owner agrees.
+  - **Evidence:** @COUNTS@
+    Safeguards broken on purpose, each caught. `check_secrets.py`. Not run since the phone's theme files were split: the phone's screen pictures, relay-auth, lint, the release build, CI.
   - **Open from DT3:** a second account on a Mac can't read the key. The check is fixed, but GitHub starts no jobs until the owner settles a payment or spending limit; `main` is red for that reason since `f561d814`.
 - **2026-12-23 — Every error can be reported, branch `feat/report-problems` (owner request, now a core rule).** "Report this problem" on every error in the app, a question after a crash, reports with the
   recent log in the backend, a dashboard page to work through them. Rule, contents, limits and phone tests: [PROBLEM_REPORTS.md](PROBLEM_REPORTS.md). Not released.
