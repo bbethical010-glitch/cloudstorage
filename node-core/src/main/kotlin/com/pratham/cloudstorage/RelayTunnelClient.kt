@@ -112,14 +112,7 @@ class RelayTunnelClient(
         }
         engine {
             config {
-                pingInterval(15, TimeUnit.SECONDS)
-                retryOnConnectionFailure(true)
-                // Render may need several seconds to wake from idle, especially on
-                // cellular networks. The previous OkHttp default expired while the
-                // relay was still completing the HTTP/WebSocket upgrade.
-                connectTimeout(RelayConnectionPolicy.NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                readTimeout(RelayConnectionPolicy.NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                writeTimeout(RelayConnectionPolicy.NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                RelayConnectionPolicy.configure(this)
                 eventListenerFactory { RelayNetworkDiagnostics(it) }
             }
         }
