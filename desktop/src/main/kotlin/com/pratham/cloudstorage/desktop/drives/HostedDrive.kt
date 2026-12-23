@@ -40,7 +40,8 @@ data class DriveChoice(val driveId: String, val folder: String, val name: String
         }
 
         private fun isSystemDrive(drive: DriveInfo): Boolean =
-            if (DriveNames.onWindows) drive.mountPoint.take(2).equals(System.getenv("SystemDrive") ?: "C:", ignoreCase = true) else drive.mountPoint == "/"
+            if (DriveNames.onWindows) drive.mountPoint.trimEnd('\\').equals(System.getenv("SystemDrive") ?: "C:", ignoreCase = true) // Not a drive mounted in a folder on it.
+            else drive.mountPoint == "/"
     }
 }
 

@@ -26,6 +26,9 @@ kotlin {
     jvmToolchain(17)
 }
 
+// The drive tests run on real volumes in CI; its log is all there is to see why one failed.
+tasks.withType<Test>().configureEach { testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }
+
 compose.desktop {
     application {
         mainClass = "com.pratham.cloudstorage.desktop.MainKt"
