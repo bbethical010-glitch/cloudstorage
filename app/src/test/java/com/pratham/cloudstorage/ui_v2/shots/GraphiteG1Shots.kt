@@ -108,11 +108,11 @@ class GraphiteG1Shots {
     }
 
     @Test fun feedback() = shot("feedback") {
-        GErrorCard(GErrorLevel.Quiet, "Reconnecting", "The connection dropped. Enablit is trying again.", selfFixing = true)
-        GErrorCard(GErrorLevel.Nudge, "Allow background activity", "Your phone may pause Enablit when the screen is off.", fixLabel = "Open battery settings", onFix = {})
-        GErrorCard(GErrorLevel.Stop, "Can't find your folder", "The folder was moved or the drive was unplugged.", fixLabel = "Choose folder", onFix = {}, supportDetails = "SAF_GRANT_REVOKED uri=content://…")
-        GToast(GToastKind.Success, "Upload complete", message = "trip-photos.zip is on your phone.")
-        GToast(GToastKind.Error, "Upload failed", message = "Your phone went offline.", actionLabel = "Retry", onAction = {})
+        GErrorCard(GErrorLevel.Quiet, "Reconnecting", "The connection dropped. Enablit is trying again.", null, selfFixing = true)
+        GErrorCard(GErrorLevel.Nudge, "Allow background activity", "Your phone may pause Enablit when the screen is off.", null, fixLabel = "Open battery settings", onFix = {})
+        GErrorCard(GErrorLevel.Stop, "Can't find your folder", "The folder was moved or the drive was unplugged.", com.pratham.cloudstorage.AppProblem("Can't find your folder", "TEST"), fixLabel = "Choose folder", onFix = {}, supportDetails = "SAF_GRANT_REVOKED uri=content://…")
+        GToast(GToastKind.Success, "Upload complete", null, message = "trip-photos.zip is on your phone.")
+        GToast(GToastKind.Error, "Upload failed", com.pratham.cloudstorage.AppProblem("Upload failed", "TEST"), message = "Your phone went offline.", actionLabel = "Retry", onAction = {})
         GCoachMark("Turn it on", "Tap the weather to start your cloud.", step = 1, total = 4, onNext = {}, onSkip = {})
         GNavBar(
             listOf(

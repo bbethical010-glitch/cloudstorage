@@ -251,7 +251,7 @@ dataRoutes.get('/overview', async (c) => {
   const samples24h = samples7d.filter((s) => s.at >= now - DAY);
   const minVersion = config.min_app_version_code.value as number;
 
-  const [nodesTotal, active24h, active7d, onlineNow, belowMin, sessions, failedLogins, openReports, activeBlocks, setupConsumed] = await Promise.all([
+  const [nodesTotal, active24h, active7d, onlineNow, belowMin, sessions, failedLogins, openReports, activeBlocks, setupConsumed, openProblems] = await Promise.all([
     count(db, 'SELECT COUNT(*) AS n FROM nodes'),
     count(db, 'SELECT COUNT(*) AS n FROM nodes WHERE last_seen_at >= ?1', now - DAY),
     count(db, 'SELECT COUNT(*) AS n FROM nodes WHERE last_seen_at >= ?1', now - 7 * DAY),
@@ -262,6 +262,7 @@ dataRoutes.get('/overview', async (c) => {
     count(db, "SELECT COUNT(*) AS n FROM abuse_reports WHERE status = 'open'"),
     count(db, 'SELECT COUNT(*) AS n FROM blocklist WHERE removed_at IS NULL'),
     count(db, "SELECT COUNT(*) AS n FROM admin_meta WHERE key = 'consumed_setup_token'"),
+    count(db, "SELECT COUNT(*) AS n FROM (SELECT 1 FROM problem_reports WHERE status = 'open' GROUP BY kind, title, code)"),
   ]);
   const devicePasskeys = await count(db, "SELECT COUNT(*) AS n FROM admin_credentials WHERE attachment = 'platform'");
   const [pushTokens, pushSent24h, pushFailed24h] = await Promise.all([
@@ -294,6 +295,8 @@ dataRoutes.get('/overview', async (c) => {
     attention.push({ severity: 'info', title: 'Add this computer’s fingerprint', detail: 'Sign in with Touch ID or Windows Hello instead of scanning a QR code with your phone.', href: '/security' });
   if (failedLogins >= 5) attention.push({ severity: 'warning', title: `${failedLogins} failed sign-in attempts in 24 h`, detail: 'Review the audit log.', href: '/audit' });
   if (openReports > 0) attention.push({ severity: 'warning', title: `${openReports} open abuse report${openReports === 1 ? '' : 's'}`, detail: 'Hosting rules expect timely action.', href: '/abuse' });
+  if (openProblems > 0)
+    attention.push({ severity: 'warning', title: `${openProblems} problem${openProblems === 1 ? '' : 's'} reported from the app`, detail: 'Each has the recent log from the phone.', href: '/problems' });
   const newestError = await db
     .prepare('SELECT source, route, message, count, last_at FROM service_errors WHERE last_at >= ?1 ORDER BY last_at DESC LIMIT 1')
     .bind(now - DAY)
@@ -328,7 +331,7 @@ dataRoutes.get('/overview', async (c) => {
     },
     fleet: { total: nodesTotal, active24h, active7d, onlineNow, belowMinVersion: belowMin, minVersion, wired: nodesTotal > 0 },
     push: { configured: fcmConfigured, tokens: pushTokens, sent24h: pushSent24h, failed24h: pushFailed24h },
-    security: { activeSessions: sessions, failedLogins24h: failedLogins, openAbuseReports: openReports, activeBlocks, accessEnforced },
+    security: { activeSessions: sessions, failedLogins24h: failedLogins, openAbuseReports: openReports, openProblems, activeBlocks, accessEnforced },
     config: { remoteAccessEnabled: config.remote_access_enabled.value, maintenanceBanner: config.maintenance_banner.value },
     controlApi: { reachable: Boolean(health.data?.ok), error: health.error, configured: health.configured },
     turn,
@@ -607,7 +610,7 @@ dataRoutes.get('/audit', async (c) => {
 // ── System ──────────────────────────────────────────────────────────────────
 dataRoutes.get('/system', async (c) => {
   const db = c.env.CONTROL_DB;
-  const tables = ['nodes', 'node_events', 'relay_samples', 'admin_audit', 'abuse_reports', 'blocklist', 'admin_sessions', 'admin_credentials'];
+  const tables = ['nodes', 'node_events', 'relay_samples', 'admin_audit', 'abuse_reports', 'problem_reports', 'blocklist', 'admin_sessions', 'admin_credentials'];
   const counts = await db.batch(tables.map((t) => db.prepare(`SELECT COUNT(*) AS n FROM ${t}`)));
   const sizeProbe = await db.prepare('SELECT 1').run();
   return c.json({

@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.ui_v2.components.ProblemText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -28,9 +30,9 @@ import java.util.Date
 
 /**
  * What the app shares with the Enablit service, and the one optional part of it (shown inside More → Privacy).
- * The disclosure is unchanged in substance: the phone code (node ID), app and Android version, whether
+ * The phone code (node ID), app and Android version, whether
  * notifications are on, a Firebase push token while notifications are allowed; never file names, contents or
- * passwords. Phone model only if the person turns it on.
+ * passwords. Phone model only if the person turns it on, and a problem report only if they send one.
  */
 @Composable
 fun ControlPrivacyCardV2() {
@@ -92,7 +94,9 @@ fun ControlPrivacyCardV2() {
                 "whether notifications are on, and gets notices back, such as “time for an update”. While " +
                 "notifications are allowed it also sends a push token (through Google Firebase) so you can be told " +
                 "when your cloud stops. Opening the app also asks whether your version is still supported, without saying " +
-                "anything about you or this phone. File names, contents and passwords are never sent.",
+                "anything about you or this phone. File names, contents and passwords are never sent.\n\nWhen something goes " +
+                "wrong you can send a report. It goes only when you tap Send, shows you everything in it first, doesn't say whose " +
+                "phone it is from, and is deleted after 90 days.",
             style = EnablitTypographyV2.bodySmall,
             color = c.text2
         )
@@ -118,7 +122,7 @@ fun ControlPrivacyCardV2() {
         )
         GButton("Delete this phone's record", { failed = false; asking = true }, style = GButtonStyle.QuietDestructive, modifier = Modifier.padding(top = 8.dp))
         if (failed) {
-            Text("It couldn't be deleted now. Check your internet and try again.", style = EnablitTypographyV2.bodySmall, color = c.text2)
+            ProblemText("It couldn't be deleted now. Check your internet and try again.", AppProblem("Couldn't delete this phone's record", "SERVICE_FORGET"))
         }
     }
 }

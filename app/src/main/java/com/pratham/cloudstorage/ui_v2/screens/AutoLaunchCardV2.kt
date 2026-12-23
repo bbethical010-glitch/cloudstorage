@@ -37,6 +37,7 @@ fun AutoLaunchCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier) {
     val copy = NoticeKind.AUTO_LAUNCH.problem()
     ProblemCard(
         copy = copy,
+        problem = null,
         modifier = modifier.fillMaxWidth(),
         why = "${copy.why} ${AutoLaunchGuidance.steps(family)}",
         secondaryLabel = "It's on",

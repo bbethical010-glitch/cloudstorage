@@ -51,6 +51,7 @@ fun ControlNoticeCardV2(modifier: Modifier = Modifier) {
     val copy = notice.kind.problem()
     ProblemCard(
         copy = copy,
+        problem = null, // Decisions of the service, not errors.
         modifier = modifier.fillMaxWidth(),
         why = notice.body ?: copy.why,
         details = notice.details,

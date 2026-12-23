@@ -1,5 +1,9 @@
 package com.pratham.cloudstorage.ui_v2.files
 
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.ui_v2.components.ProblemText
+import com.pratham.cloudstorage.ui_v2.components.ReportProblemLink
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
@@ -148,7 +152,7 @@ internal fun FileViewerV2(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 val uri = remember(folder, shown.document.id) { fileUri(folder, shown.document) }
                 val kind = previewKind(shown.document)
-                if (uri == null || kind == null) CantShow { onOpenElsewhere(shown) }
+                if (uri == null || kind == null) CantShow(kind) { onOpenElsewhere(shown) }
                 else when (kind) {
                     PreviewKind.IMAGE -> ImagePage(uri, shown.document, active, onZoomed = { if (active) zoomed = it }) { onOpenElsewhere(shown) }
                     PreviewKind.VIDEO, PreviewKind.AUDIO -> MediaPage(uri, shown.document, folder, kind == PreviewKind.AUDIO, active) { onOpenElsewhere(shown) }
@@ -182,8 +186,8 @@ private fun <T : Any> rememberLoaded(uri: Uri, document: NativeDocument, read: s
             try { read(context)?.let { Loaded.Ready(it) } ?: Loaded.Failed }
             catch (cancelled: CancellationException) { throw cancelled }
             // A drive pulled out, a damaged file, a picture too large for this phone: all end in the same plain message.
-            catch (_: Exception) { Loaded.Failed }
-            catch (_: OutOfMemoryError) { Loaded.Failed }
+            catch (error: Exception) { DebugEventLogger.failure("VIEWER_READ", error); Loaded.Failed }
+            catch (error: OutOfMemoryError) { DebugEventLogger.failure("VIEWER_READ", error); Loaded.Failed }
         }
     }.value
 }
@@ -192,19 +196,22 @@ private fun <T : Any> rememberLoaded(uri: Uri, document: NativeDocument, read: s
 private fun Working() = CircularProgressIndicator(Modifier.size(32.dp).semantics { contentDescription = "Opening" }, color = GraphiteTheme.colors.text)
 
 @Composable
-private fun CantShow(onOpenElsewhere: () -> Unit) = GEmptyState(
-    icon = Lucide.File,
-    title = "Can't show this one here",
-    message = "The file may be damaged, or your drive isn't answering. Another app may still open it.",
-    actionLabel = "Open in another app",
-    onAction = onOpenElsewhere
-)
+private fun CantShow(kind: PreviewKind?, onOpenElsewhere: () -> Unit) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    GEmptyState(
+        icon = Lucide.File,
+        title = "Can't show this one here",
+        message = "The file may be damaged, or your drive isn't answering. Another app may still open it.",
+        actionLabel = "Open in another app",
+        onAction = onOpenElsewhere
+    )
+    ReportProblemLink(AppProblem("Can't show this file", "VIEWER ${kind ?: "NO_FILE"}"))
+}
 
 @Composable
 private fun ImagePage(uri: Uri, document: NativeDocument, active: Boolean, onZoomed: (Boolean) -> Unit, onOpenElsewhere: () -> Unit) {
     when (val loaded = rememberLoaded(uri, document) { FileThumbnails.image(it, uri, MAX_IMAGE_PIXELS)?.asImageBitmap() }) {
         null -> Working()
-        Loaded.Failed -> CantShow(onOpenElsewhere)
+        Loaded.Failed -> CantShow(PreviewKind.IMAGE, onOpenElsewhere)
         is Loaded.Ready -> BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
             val width = constraints.maxWidth.toFloat()
             val height = constraints.maxHeight.toFloat()
@@ -247,7 +254,7 @@ private fun clock(ms: Int): String { val s = ms / 1000; return if (s >= 3600) "%
 private fun MediaPage(uri: Uri, document: NativeDocument, folder: Uri?, audio: Boolean, active: Boolean, onOpenElsewhere: () -> Unit) {
     val c = GraphiteTheme.colors
     var failed by remember(uri) { mutableStateOf(false) }
-    if (failed) { CantShow(onOpenElsewhere); return }
+    if (failed) { CantShow(if (audio) PreviewKind.AUDIO else PreviewKind.VIDEO, onOpenElsewhere); return }
     val cover = rememberFilePicture(folder, document, 640)
     var view by remember(uri) { mutableStateOf<VideoView?>(null) }
     var length by remember(uri) { mutableIntStateOf(0) }
@@ -265,7 +272,7 @@ private fun MediaPage(uri: Uri, document: NativeDocument, folder: Uri?, audio: B
                     VideoView(context).apply {
                         setOnPreparedListener { length = duration.coerceAtLeast(0) }
                         setOnCompletionListener { playing = false; position = 0; seekTo(0) }
-                        setOnErrorListener { _, _, _ -> failed = true; true }
+                        setOnErrorListener { _, what, extra -> DebugEventLogger.log("VIEWER_PLAY what=$what extra=$extra"); failed = true; true }
                         setVideoURI(uri)
                         view = this
                     }
@@ -315,18 +322,25 @@ private fun PdfPage(uri: Uri, document: NativeDocument, onOpenElsewhere: () -> U
     DisposableEffect(loaded) { onDispose { (loaded as? Loaded.Ready)?.value?.close() } }
     when (loaded) {
         null -> Working()
-        Loaded.Failed -> CantShow(onOpenElsewhere)
+        Loaded.Failed -> CantShow(PreviewKind.PDF, onOpenElsewhere)
         is Loaded.Ready -> BoxWithConstraints(Modifier.fillMaxSize()) {
             val pdf = loaded.value
             val pixels = (constraints.maxWidth / minOf(pdf.shape, 1f)).toInt().coerceIn(200, MAX_IMAGE_PIXELS)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(pdf.pages) { index ->
+                    var failed by remember(pdf, index) { mutableStateOf(false) }
                     val page by produceState<Bitmap?>(null, pdf, index) {
-                        value = withContext(Dispatchers.IO) { try { pdf.draw(index, pixels) } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null } }
+                        value = withContext(Dispatchers.IO) {
+                            try { pdf.draw(index, pixels) }
+                            catch (error: Exception) { DebugEventLogger.failure("VIEWER_PAGE", error); failed = true; null }
+                            catch (error: OutOfMemoryError) { DebugEventLogger.failure("VIEWER_PAGE", error); failed = true; null }
+                        }
                     }
                     val frame = Modifier.fillMaxWidth().border(GraphiteStroke.Emphasis, c.outline)
                     page?.let { Image(it.asImageBitmap(), "Page ${index + 1} of ${pdf.pages}", frame, contentScale = ContentScale.FillWidth) }
-                        ?: Box(frame.aspectRatio(pdf.shape.coerceIn(0.2f, 5f)).background(c.surface), contentAlignment = Alignment.Center) { Working() }
+                        ?: Box(frame.aspectRatio(pdf.shape.coerceIn(0.2f, 5f)).background(c.surface), contentAlignment = Alignment.Center) {
+                            if (failed) ProblemText("Page ${index + 1} can't be shown here.", AppProblem("Can't show a page", "VIEWER PDF_PAGE")) else Working()
+                        }
                 }
             }
         }
@@ -346,7 +360,7 @@ private fun TextPage(uri: Uri, document: NativeDocument, onOpenElsewhere: () -> 
     }
     when (loaded) {
         null -> Working()
-        Loaded.Failed -> CantShow(onOpenElsewhere)
+        Loaded.Failed -> CantShow(PreviewKind.TEXT, onOpenElsewhere)
         is Loaded.Ready -> SelectionContainer {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
                 items(loaded.value) { Text(it, style = EnablitTypographyV2.bodyMedium.copy(fontFamily = FontFamily.Monospace), color = c.text) }

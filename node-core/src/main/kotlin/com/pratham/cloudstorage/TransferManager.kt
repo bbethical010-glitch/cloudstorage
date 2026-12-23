@@ -202,6 +202,10 @@ open class TransferTracker(private val now: () -> Long = System::currentTimeMill
         }
         records[id] = item.copy(status = finalStatus, speedBps = 0, lastUpdateMs = now(), canCancel = false,
             bytesTransferred = observedBytes, actualSha256 = observedHash, responseStatus = responseStatus)
+        if (finalStatus != TransferStatus.COMPLETED && finalStatus != TransferStatus.CANCELLED) DebugEventLogger.log(
+            "TRANSFER_ENDED status=$finalStatus source=${item.source} direction=${if (item.isDownload) "download" else "upload"} " +
+                "bytes=$observedBytes/${item.totalBytes} http=${responseStatus ?: "none"} check=${validation ?: "none"}"
+        )
         cancellation.remove(id)
         publish(true)
     }

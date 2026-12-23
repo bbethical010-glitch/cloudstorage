@@ -1,5 +1,8 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.ui_v2.components.ProblemText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -76,7 +79,7 @@ fun UsersScreenV2(manager: ProfileManager, consoleUrl: String?, onBack: () -> Un
     var generation by remember { mutableStateOf<String?>(null) }
     var profiles by remember { mutableStateOf<List<SecurityProfile>>(emptyList()) }
     var busy by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<PeopleError?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var editorOpen by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<SecurityProfile?>(null) }
@@ -96,10 +99,12 @@ fun UsersScreenV2(manager: ProfileManager, consoleUrl: String?, onBack: () -> Un
             profiles = result.second
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            DebugEventLogger.failure("PEOPLE_LOAD", failure)
             generation = null
             profiles = emptyList()
-            error = "Couldn't load the people list. Finish setting up your own name and password, then try again."
+            error = PeopleError("Couldn't load the people list. Finish setting up your own name and password, then try again.",
+                AppProblem("Couldn't load the people list", "PEOPLE_LOAD ${failure.javaClass.simpleName}"))
         } finally { busy = false }
     }
 
@@ -120,10 +125,12 @@ fun UsersScreenV2(manager: ProfileManager, consoleUrl: String?, onBack: () -> Un
                 message = "Saved. Anyone you changed or removed has to sign in again."
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (failure: IllegalArgumentException) {
-                error = failure.message ?: "Check the username, password and role."
-            } catch (_: Exception) {
-                error = "Couldn't save. Leave this screen and come back to load the latest list, then try again."
+            } catch (failure: Exception) {
+                DebugEventLogger.failure("PEOPLE_SAVE", failure)
+                error = PeopleError(
+                    if (failure is IllegalArgumentException) failure.message ?: "Check the username, password and role."
+                    else "Couldn't save. Leave this screen and come back to load the latest list, then try again.",
+                    AppProblem("Couldn't save the people list", "PEOPLE_SAVE ${failure.javaClass.simpleName}"))
             } finally { busy = false }
         }
     }
@@ -166,7 +173,8 @@ fun UsersScreenV2(manager: ProfileManager, consoleUrl: String?, onBack: () -> Un
             GErrorCard(
                 level = GErrorLevel.Nudge,
                 title = "That didn't work",
-                why = it,
+                why = it.text,
+                problem = it.problem,
                 fixLabel = if (generation == null && !busy) "Try again" else null,
                 onFix = if (generation == null && !busy) ({ reload++ }) else null
             )
@@ -228,10 +236,12 @@ fun UsersScreenV2(manager: ProfileManager, consoleUrl: String?, onBack: () -> Un
             icon = Lucide.Trash2,
             confirmLoading = busy,
         ) {
-            error?.let { Text(it, style = EnablitTypographyV2.bodySmall, color = GraphiteTheme.colors.error) }
+            error?.let { ProblemText(it.text, it.problem) }
         }
     }
 }
+
+private class PeopleError(val text: String, val problem: AppProblem)
 
 /** Same rules as before: username 1–64 characters, no control characters; password 8–1024 (optional when editing). */
 internal fun userEditorValid(username: String, password: String, needsPassword: Boolean): Boolean =
@@ -240,7 +250,7 @@ internal fun userEditorValid(username: String, password: String, needsPassword: 
 
 @Composable
 private fun UserEditorV2(
-    profile: SecurityProfile?, busy: Boolean, error: String?, onDismiss: () -> Unit,
+    profile: SecurityProfile?, busy: Boolean, error: PeopleError?, onDismiss: () -> Unit,
     onSave: (String, String, String) -> Unit
 ) {
     var username by remember { mutableStateOf(profile?.displayName.orEmpty()) }
@@ -271,6 +281,6 @@ private fun UserEditorV2(
         Text("What can they do?", style = EnablitTypographyV2.labelLarge, color = GraphiteTheme.colors.text, modifier = Modifier.padding(top = 4.dp))
         GSegmented(assignableRoles.map { it.roleName to it.displayName }, role, { if (!busy) role = it })
         Text(VaultRole.fromName(role).plainDescription(), style = EnablitTypographyV2.bodySmall, color = GraphiteTheme.colors.text2)
-        error?.let { Text(it, style = EnablitTypographyV2.bodySmall, color = GraphiteTheme.colors.error) }
+        error?.let { ProblemText(it.text, it.problem) }
     }
 }

@@ -11,6 +11,7 @@ Then inspect `git status --short --branch`, the current diff and relevant source
 
 ## User's standing direction
 
+- Core strategy (2026-12-23): any error on any screen of the app can be reported from that screen, and the report reaches the backend with the recent log. See [`docs/production/PROBLEM_REPORTS.md`](docs/production/PROBLEM_REPORTS.md).
 - The one-month deadline is withdrawn. Work is for production readiness.
 - Fix categories in order: **critical security/data/core failures → production functionality/reliability → ornamental polish**.
 - Follow the master execution table in order. Work on one step at a time.

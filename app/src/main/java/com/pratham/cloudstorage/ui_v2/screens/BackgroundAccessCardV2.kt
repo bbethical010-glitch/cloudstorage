@@ -45,5 +45,5 @@ fun BackgroundAccessCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier
     }
     if (!isNodeRunning || exempt.value) return
 
-    ProblemCard(copy = NoticeKind.BATTERY.problem(), modifier = modifier.fillMaxWidth())
+    ProblemCard(copy = NoticeKind.BATTERY.problem(), problem = null, modifier = modifier.fillMaxWidth())
 }

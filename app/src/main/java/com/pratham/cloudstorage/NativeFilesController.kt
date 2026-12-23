@@ -25,8 +25,8 @@ data class NativeFilesState(
     val notice: FilesNotice? = null
 )
 
-/** How the last action ended, for a short message on screen. [id] tells two that read the same apart. */
-data class FilesNotice(val id: Long, val done: Boolean, val title: String, val detail: String? = null)
+/** How the last action ended, for a short message on screen. [id] tells two that read the same apart; [code] is for a report. */
+data class FilesNotice(val id: Long, val done: Boolean, val title: String, val detail: String? = null, val code: String? = null)
 
 /** UI state is replaced only by the latest root/navigation request; mutation work is never replayed. */
 class NativeFilesController(
@@ -54,18 +54,25 @@ class NativeFilesController(
         while (visited.size > 1 && visited.values.sumOf { it.entries.size } > MAX_REMEMBERED) visited.remove(visited.keys.first())
     }
 
-    private data class Failure(val message: String, val kind: NativeFilesErrorKind)
+    private data class Failure(val message: String, val kind: NativeFilesErrorKind, val code: String)
 
-    private fun error(error: Exception) = when (error) {
-        is NativeFileProblem -> Failure(
+    /** What to say about [error] that ended [action], which also goes in the log: without its message, which can name files. */
+    private fun error(action: String, error: Exception): Failure {
+        val (message, kind) = describe(error)
+        DebugEventLogger.failure("FILES_$action kind=$kind", error)
+        return Failure(message, kind, "FILES_$action $kind")
+    }
+
+    private fun describe(error: Exception): Pair<String, NativeFilesErrorKind> = when (error) {
+        is NativeFileProblem -> Pair(
             error.message ?: "Storage operation failed. Refresh and retry.",
             error.kind
         )
-        is SecurityException -> Failure(
+        is SecurityException -> Pair(
             "Storage access was denied or revoked. Choose the folder again.",
             NativeFilesErrorKind.ACCESS_REVOKED
         )
-        else -> Failure(
+        else -> Pair(
             "Storage provider unavailable or operation unconfirmed. Refresh before retrying.",
             NativeFilesErrorKind.PROVIDER_UNAVAILABLE
         )
@@ -80,7 +87,7 @@ class NativeFilesController(
         visited.clear()
         val message = if (wasWorking)
             "Storage or owner changed. A provider operation already sent may have taken effect in the previous folder." else null
-        _state.value = NativeFilesState(message = message, notice = message?.let { FilesNotice(++notices, false, "Check the previous folder", it) })
+        _state.value = NativeFilesState(message = message, notice = message?.let { FilesNotice(++notices, false, "Check the previous folder", it, "FILES_ROOT_CHANGED") })
         refresh()
     }
 
@@ -118,7 +125,7 @@ class NativeFilesController(
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (failure: Exception) {
                 if (request == revision) {
-                    val mapped = error(failure)
+                    val mapped = error("LIST", failure)
                     _state.value = _state.value.copy(
                         loading = false,
                         folder = null,
@@ -167,7 +174,7 @@ class NativeFilesController(
                     errorKind = if (notice) now.errorKind else null
                 )
             }.onFailure {
-                val mapped = error(it as Exception)
+                val mapped = error("LIST", it as Exception)
                 currentRepository = null
                 _state.value = state.value.copy(folder = null, selected = emptySet(), error = mapped.message, errorKind = mapped.kind)
             }
@@ -226,30 +233,30 @@ class NativeFilesController(
     }
 
     /** A short message about something that happened outside a file action (no app opens this kind of file, say). */
-    fun tell(done: Boolean, title: String, detail: String? = null) {
-        _state.value = state.value.copy(notice = FilesNotice(++notices, done, title, detail))
+    fun tell(done: Boolean, title: String, detail: String? = null, code: String? = null) {
+        _state.value = state.value.copy(notice = FilesNotice(++notices, done, title, detail, code))
     }
 
     /** [gone] leaves the list as soon as the action worked; the folder is then read again behind the list. */
-    private fun action(success: String, detail: String, failed: String, gone: Set<String> = emptySet(), operation: (NativeFileRepository) -> Unit) {
+    private fun action(code: String, success: String, detail: String, failed: String, gone: Set<String> = emptySet(), operation: (NativeFileRepository) -> Unit) {
         val repo = currentRepository ?: return
         if (state.value.loading || state.value.working) return
         val request = revision
         _state.value = state.value.copy(working = true, error = null, message = null)
         scope.launch {
-            var problem: String? = "Operation interrupted. Refresh the original folder before retrying."
+            var problem: Failure? = Failure("Operation interrupted. Refresh the original folder before retrying.", NativeFilesErrorKind.OPERATION_FAILED, "FILES_$code INTERRUPTED")
             try { withContext(io) { operation(repo) }; problem = null }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) { problem = error(failure).message }
+            catch (failure: Exception) { problem = error(code, failure) }
             finally {
                 if (request == revision) {
                     val now = state.value
                     _state.value = now.copy(
-                        working = false, message = problem ?: success, selected = emptySet(),
+                        working = false, message = problem?.message ?: success, selected = emptySet(),
                         folder = if (problem == null && gone.isNotEmpty()) now.folder?.let { folder ->
                             folder.copy(entries = folder.entries.filterNot { it.path.relative in gone })
                         } else now.folder,
-                        notice = if (problem == null) FilesNotice(++notices, true, success, detail) else FilesNotice(++notices, false, failed, problem)
+                        notice = if (problem == null) FilesNotice(++notices, true, success, detail) else FilesNotice(++notices, false, failed, problem.message, problem.code)
                     )
                     refreshQuietly()
                 }
@@ -260,11 +267,11 @@ class NativeFilesController(
     fun create(name: String) {
         val path = state.value.path
         if (VaultPathPolicy.isInVault(path)) { reportFailure(VaultPathPolicy.NATIVE_WRITE_MESSAGE); return }
-        action("Folder created", "“$name”", "Couldn't create the folder") { it.createFolder(path, name) }
+        action("CREATE", "Folder created", "“$name”", "Couldn't create the folder") { it.createFolder(path, name) }
     }
     fun rename(entry: NativeFileEntry, name: String) {
         if (VaultPathPolicy.isInVault(entry.path)) { reportFailure(VaultPathPolicy.NATIVE_WRITE_MESSAGE); return }
-        if (entry in state.value.folder?.entries.orEmpty()) action("Renamed", "“${entry.document.name}” is now “$name”.", "Couldn't rename it") { it.rename(entry, name) }
+        if (entry in state.value.folder?.entries.orEmpty()) action("RENAME", "Renamed", "“${entry.document.name}” is now “$name”.", "Couldn't rename it") { it.rename(entry, name) }
     }
     fun rename(document: NativeDocument, name: String) {
         val entry = state.value.folder?.entries.orEmpty().firstOrNull { it.document.id == document.id } ?: return
@@ -272,11 +279,11 @@ class NativeFilesController(
     }
     fun delete(document: NativeDocument) {
         val entry = state.value.folder?.entries.orEmpty().firstOrNull { it.document.id == document.id } ?: return
-        action("Moved to the Bin", "“${entry.document.name}”, kept there for 30 days.", "Couldn't delete it", setOf(entry.path.relative)) { it.delete(listOf(entry)) }
+        action("DELETE", "Moved to the Bin", "“${entry.document.name}”, kept there for 30 days.", "Couldn't delete it", setOf(entry.path.relative)) { it.delete(listOf(entry)) }
     }
     fun deleteSelected() {
         val entries = state.value.folder?.entries.orEmpty().filter { it.path.relative in state.value.selected }
-        if (entries.isNotEmpty()) action("Moved to the Bin", "${entries.size} items, kept there for 30 days.", "Couldn't delete them all", entries.mapTo(HashSet()) { it.path.relative }) { it.delete(entries) }
+        if (entries.isNotEmpty()) action("DELETE", "Moved to the Bin", "${entries.size} items, kept there for 30 days.", "Couldn't delete them all", entries.mapTo(HashSet()) { it.path.relative }) { it.delete(entries) }
     }
     fun open(entry: NativeFileEntry, launch: (String, String) -> Unit) {
         if (VaultPathPolicy.isEncryptedItem(entry.path, entry.document.name)) { reportFailure(VaultPathPolicy.NATIVE_OPEN_MESSAGE); return }
@@ -288,7 +295,7 @@ class NativeFilesController(
                 val uri = withContext(io) { repo.open(entry) }
                 if (request == revision) { repo.checkCurrent(); launch(uri, entry.document.mimeType) }
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) { if (request == revision) tell(false, "Can't open this file", error(failure).message) }
+            catch (failure: Exception) { if (request == revision) error("OPEN", failure).let { tell(false, "Can't open this file", it.message, it.code) } }
         }
     }
 

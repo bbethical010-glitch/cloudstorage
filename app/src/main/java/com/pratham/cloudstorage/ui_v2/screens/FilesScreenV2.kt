@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.AppProblem
 import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -174,7 +175,7 @@ internal fun filesProblem(kind: NativeFilesErrorKind?): FilesProblem = when (kin
     NativeFilesErrorKind.ACCESS_REVOKED -> AndroidErrorKind.STORAGE_ACCESS_LOST.problem().let { FilesProblem(it.title, it.why, "Choose folder again") }
     NativeFilesErrorKind.PROVIDER_UNAVAILABLE -> FilesProblem("Can't open your folder right now", "Your storage isn't answering. That doesn't mean the folder is empty. A USB drive may be busy or unplugged. Try again in a moment.", "Try again")
     NativeFilesErrorKind.STALE_CONTEXT -> FilesProblem("This folder changed", "Something moved while you were looking. Refresh to see the latest.", "Refresh")
-    NativeFilesErrorKind.OPERATION_FAILED, null -> FilesProblem("That didn't work", "Try again. If it keeps happening, copy the details for support.", "Try again")
+    NativeFilesErrorKind.OPERATION_FAILED, null -> FilesProblem("That didn't work", "Try again. If it keeps happening, report it to us.", "Try again")
 }
 
 /**
@@ -304,6 +305,7 @@ fun FilesScreenV2(
                             level = GErrorLevel.Nudge,
                             title = if (vault) "SecureVault opens in your browser" else problem.title,
                             why = if (vault) view.error ?: problem.why else problem.why,
+                            problem = AppProblem(problem.title, "FILES ${view.errorKind ?: "OTHER"}").takeIf { !vault },
                             fixLabel = problem.fix?.takeIf { fixAction != null },
                             onFix = fixAction,
                             supportDetails = view.error.takeIf { !vault }

@@ -1462,3 +1462,7 @@ the times in the entry above (needs a sign-in the owner agrees to):
 ### 2026-12-23 — Production checklist (branch `feat/production-checklist`): DEFERRED_TESTS
 
 Deleting a phone's record, the policy links, service alerts and the sign-in limit: listed in [PRODUCTION_CHECKLIST.md](PRODUCTION_CHECKLIST.md).
+
+### 2026-12-23 — Problem reports (branch `feat/report-problems`): DEFERRED_TESTS
+
+Reporting from each screen, without internet, after a crash and after pulling a drive: listed in [PROBLEM_REPORTS.md](PROBLEM_REPORTS.md).

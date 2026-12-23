@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.components.graphite
 
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.ui_v2.components.ReportProblemLink
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalDensity
@@ -170,6 +172,8 @@ enum class GToastKind { Success, Error, Info }
 fun GToast(
     kind: GToastKind,
     title: String,
+    /** What to report; null only when nothing went wrong, or when [onAction] leads to where it can be reported. */
+    problem: AppProblem?,
     modifier: Modifier = Modifier,
     message: String? = null,
     actionLabel: String? = null,
@@ -201,6 +205,7 @@ fun GToast(
             Column(Modifier.weight(1f)) {
                 Text(title, style = EnablitTypographyV2.titleSmall, color = c.text)
                 if (message != null) Text(message, style = EnablitTypographyV2.bodySmall, color = c.text2)
+                if (problem != null) ReportProblemLink(problem)
             }
             if (actionLabel != null && onAction != null) GButton(actionLabel, onAction, style = GButtonStyle.Tertiary, size = GButtonSize.Small)
         }

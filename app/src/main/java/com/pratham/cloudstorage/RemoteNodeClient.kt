@@ -178,6 +178,7 @@ class RemoteNodeClient(
                 if (!closed) failConnection("Remote signaling disconnected")
             } catch (e: Exception) {
                 if (e !is CancellationException) {
+                    DebugEventLogger.failure("REMOTE_SIGNALING", e)
                     failConnection("Remote signaling failed (${e.javaClass.simpleName})")
                 }
             }
@@ -406,7 +407,7 @@ class RemoteNodeClient(
                 connectTimeout?.cancel()
                 _connectionStatus.value = RemoteConnectionStatus.CONNECTED
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { failConnection(error.message ?: "Remote authentication failed") }
+            catch (error: Exception) { DebugEventLogger.failure("REMOTE_SIGN_IN", error); failConnection(error.message ?: "Remote authentication failed") }
         }
     }
 
@@ -712,6 +713,7 @@ class RemoteNodeClient(
             return mapped
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) {
+            DebugEventLogger.failure("REMOTE_LISTING", error)
             _error.value = error.message ?: "Remote listing failed"
             throw error
         } finally {
@@ -806,6 +808,7 @@ class RemoteNodeClient(
 
     private fun failConnection(message: String) {
         if (closed) return
+        DebugEventLogger.log("REMOTE_CONNECTION_FAILED was=${_connectionStatus.value}")
         disconnect()
         _error.value = message
         _connectionStatus.value = RemoteConnectionStatus.ERROR

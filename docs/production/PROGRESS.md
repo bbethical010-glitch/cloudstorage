@@ -4,6 +4,11 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-23 — Every error can be reported, branch `feat/report-problems` (owner request, now a core rule).** "Report this problem" on every error in the app, a question after a crash, reports with the
+  recent log in the backend, a dashboard page to work through them. Rule, contents, limits and phone tests: [PROBLEM_REPORTS.md](PROBLEM_REPORTS.md). Not released.
+  - **Also fixed:** an error about a link or a folder no longer disappears because the cloud turned on.
+  - **Evidence:** 542 app, 39 node-core, 105 relay and 54 desktop JVM tests; 122 backend tests; 73 screen tests with `-PgraphiteShots`, incl. from an error in the real main screen to a saved report; relay-auth 400/400;
+    accessibility audit and dashboard contrast without findings; both lints, release APK and bundle, `check:artifacts`. Not run on a phone or against the live backend.
 - **2026-12-23 — Production checklist, branch `feat/production-checklist` (owner request).** Sign-in limit that can't be dodged, page protection, alerts, backup with a tested restore, backend CI, route guard tests, deleting a phone's record. What was built, what doesn't apply, evidence and the owner's steps: [PRODUCTION_CHECKLIST.md](PRODUCTION_CHECKLIST.md). How to run it: [OPERATIONS.md](OPERATIONS.md). Not deployed.
 - **2026-12-23 — Desktop DT2: an external drive as the computer's host storage, branch `feature/desktop-dt2` (owner request).** The only active desktop step. How it works, tests and limits: [DT2 notes](DESKTOP_DT2_DRIVE_STORAGE.md).
   - **Now:** a chosen drive is known by its volume identity, pauses when pulled out, resumes under any letter or path, and can be ejected. Uploads a drive can't take are refused before they are sent; the console says why. The phone's answers are unchanged (`HostRoutesContractTest` not recorded again).

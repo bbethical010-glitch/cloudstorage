@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.components
 
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.DebugEventLogger
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -53,6 +55,7 @@ private fun Context.openSetting(intent: Intent) {
     try { startActivity(launch) } catch (_: ActivityNotFoundException) {
         // Some phones lack a specific screen; the app's own settings page always exists.
         runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { DebugEventLogger.failure("OPEN_SETTINGS", it) }
     }
 }
 
@@ -69,6 +72,8 @@ fun CopyLevel.toCardLevel(): GErrorLevel = when (this) {
 @Composable
 fun ProblemCard(
     copy: ProblemCopy,
+    /** What to report; null only for a tip or a notice, where nothing went wrong. */
+    problem: AppProblem?,
     modifier: Modifier = Modifier,
     title: String = copy.title,
     why: String = copy.why,
@@ -85,6 +90,7 @@ fun ProblemCard(
         level = copy.level.toCardLevel(),
         title = title,
         why = why,
+        problem = problem,
         modifier = modifier,
         fixLabel = if (fixHandler != null) copy.fix.label else null,
         onFix = fixHandler,

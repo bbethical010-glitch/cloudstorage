@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.ui_v2.copy.problem
 import com.pratham.cloudstorage.ui_v2.copy.NoticeKind
 import com.pratham.cloudstorage.ui_v2.components.FixCallbacks
@@ -52,6 +53,7 @@ fun RelayIssueCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier, onOp
 
     ProblemCard(
         copy = issue.problem(),
+        problem = AppProblem(issue.problem().title, "CONNECTION $issue ${diagnostics.lastExceptionMessage}".trim()),
         modifier = modifier.fillMaxWidth(),
         details = listOf(status.name, diagnostics.lastExceptionMessage, diagnostics.dnsError).filter { it.isNotBlank() }.joinToString(" · "),
         callbacks = FixCallbacks(onOpenAdvancedSettings = onOpenSettings),

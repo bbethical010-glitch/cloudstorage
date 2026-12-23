@@ -38,7 +38,7 @@ const overview = {
     probeIntervalMinutes: 5, lastCronProbeAt: now - 4 * 60_000, day: stats(1), week: stats(7) },
   fleet: { total: 61, active24h: 23, active7d: 47, onlineNow: 14, belowMinVersion: 3, minVersion: 118, wired: true },
   push: { configured: true, tokens: 52, sent24h: 37, failed24h: 2 },
-  security: { activeSessions: 2, failedLogins24h: 1, openAbuseReports: 2, activeBlocks: 4, accessEnforced: true },
+  security: { activeSessions: 2, failedLogins24h: 1, openAbuseReports: 2, openProblems: 3, activeBlocks: 4, accessEnforced: true },
   config: { remoteAccessEnabled: true, maintenanceBanner: '' },
   controlApi: { reachable: true, error: null, configured: true },
   turn: { configured: false, sampledAt: now - 4 * 60_000 },
@@ -101,6 +101,14 @@ const responses = {
   '/abuse': { reports: [
     { id: 'r1', created_at: now - 5 * H, link: 'https://easy-storage-relay.onrender.com/#/share/xxxx', category: 'phishing', details: 'Login page imitating a bank.', contact: null, status: 'open', resolved_at: null, resolved_by: null, resolution: null },
     { id: 'r2', created_at: now - 20 * H, link: 'https://easy-storage-relay.onrender.com/#/share/yyyy', category: 'copyright', details: null, contact: 'rights@example.com', status: 'open', resolved_at: null, resolved_by: null, resolution: null }] },
+  '/problems': { problems: [
+    { kind: 'crash', title: 'Enablit closed unexpectedly', code: 'java.lang.IllegalStateException at com.pratham.cloudstorage.TransferManager.save', count: 4, notes: 1, first_at: now - 3 * D, last_at: now - 2 * H, versions: '1.18,1.17', screens: 'Activity' },
+    { kind: 'error', title: "Couldn't move your files", code: 'FILES_MOVE NativeFileProblem', count: 11, notes: 2, first_at: now - 2 * D, last_at: now - 30 * 60_000, versions: '1.18', screens: 'Files' },
+    { kind: 'manual', title: 'Written by hand', code: 'MANUAL', count: 1, notes: 1, first_at: now - D, last_at: now - D, versions: '1.18', screens: 'More' }] },
+  '/problems/reports': { reports: [
+    { id: '1a2b3c4d'.repeat(4), received_at: now - 2 * H, happened_at: now - 2 * H, screen: 'Activity', note: 'It closed while I was sending holiday photos.', app_version_name: '1.18', app_version_code: 18, android_sdk: 35, device: 'vivo V2238', resolved_at: null, resolved_by: null },
+    { id: '5e6f7a8b'.repeat(4), received_at: now - 5 * H, happened_at: now - 6 * H, screen: 'Activity', note: null, app_version_name: '1.17', app_version_code: 17, android_sdk: 34, device: null, resolved_at: null, resolved_by: null }] },
+  ['/problems/reports/' + '1a2b3c4d'.repeat(4)]: { report: { id: '1a2b3c4d'.repeat(4), kind: 'crash', title: 'Enablit closed unexpectedly', code: 'java.lang.IllegalStateException', screen: 'Activity', status: 'open', received_at: now - 2 * H, happened_at: now - 2 * H, note: 'It closed while I was sending holiday photos.', app_version_name: '1.18', app_version_code: 18, android_sdk: 35, device: 'vivo V2238', logs: '09:14:02 APP_START\n09:14:05 TUNNEL_STATUS Connected\n09:15:40 SCREEN Activity\n09:15:41 CRASH java.lang.IllegalStateException' } },
   '/blocklist': { entries: [{ id: 1, kind: 'share', value: 'zz-share-token', reason: 'Phishing (report r0)', created_at: now - 3 * D, created_by: 'MacBook passkey', removed_at: null, removed_by: null },
     { id: 2, kind: 'node', value: 'n_badbad', reason: 'Malware distribution', created_at: now - 12 * D, created_by: 'MacBook passkey', removed_at: null, removed_by: null }] },
   '/credentials': { controlApi: { error: null }, items: [
@@ -158,7 +166,7 @@ const { chromium } = createRequire(join(root, 'ui/package.json'))('playwright');
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
 const findings = [];
 const pages = [['signin', '/'], ['overview', '/'], ['relay', '/relay'], ['phones', '/fleet'], ['delivery', '/project'], ['notifications', '/notifications'],
-  ['config', '/config'], ['abuse', '/abuse'], ['credentials', '/credentials'], ['security', '/security'], ['audit', '/audit']];
+  ['config', '/config'], ['abuse', '/abuse'], ['problems', '/problems'], ['credentials', '/credentials'], ['security', '/security'], ['audit', '/audit']];
 for (const theme of ['light', 'dark']) {
   for (const [name, path] of pages) {
     const context = await browser.newContext({ viewport: { width: 1360, height: 900 } });
@@ -175,6 +183,11 @@ for (const theme of ['light', 'dark']) {
     await page.goto(base + path);
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(300);
+    if (name === 'problems') {
+      await page.getByRole('button', { name: 'Open', exact: true }).nth(1).click();
+      await page.getByRole('button', { name: 'Show log' }).first().click();
+      await page.waitForTimeout(200);
+    }
     if (shots) await page.screenshot({ path: join(shots, `${name}-${theme}.png`), fullPage: true });
     findings.push(...await page.evaluate(`${AUDIT_FN}(${JSON.stringify(`${name} ${theme}`)})`));
     await context.close();

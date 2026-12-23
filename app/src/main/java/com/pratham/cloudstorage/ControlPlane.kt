@@ -28,10 +28,10 @@ import java.util.concurrent.TimeUnit
 object ControlPlane {
     private const val PREFS = "control_plane"
     private const val WORK_NAME = "control_plane_checkin"
-    private const val TIMEOUT_MS = 15_000
+    internal const val TIMEOUT_MS = 15_000
 
     /** Android's own default names the phone's model, which is only shared with the owner's consent. */
-    private const val USER_AGENT = "Enablit"
+    internal const val USER_AGENT = "Enablit"
     private const val MAX_ANSWER_BYTES = 16 * 1024
 
     /** Where the service is. Only tests change it. */

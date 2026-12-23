@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.ui_v2.components.ReportProblemLink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -84,10 +86,13 @@ fun UpdateRequiredScreenV2(
             Text("The update didn't start. Try again, or update from Google Play.", style = EnablitTypographyV2.bodyMedium, color = c.text,
                 textAlign = TextAlign.Center, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             GButton("Open Google Play", onOpenStore, style = GButtonStyle.Secondary, icon = Lucide.ExternalLink, fullWidth = true)
+            ReportProblemLink(UPDATE_PROBLEM)
         }
         Text("You have version $versionName", style = EnablitTypographyV2.bodySmall, color = c.text2, textAlign = TextAlign.Center)
     }
 }
+
+private val UPDATE_PROBLEM = AppProblem("The update didn't start", "UPDATE_START")
 
 /** A newer version that nobody has to take: what the Home card needs. */
 class UpdateOfferV2(val opening: Boolean, val failed: Boolean, val onUpdate: () -> Unit, val onLater: () -> Unit)
@@ -97,6 +102,7 @@ fun UpdateAvailableCardV2(offer: UpdateOfferV2, modifier: Modifier = Modifier) {
     val copy = NoticeKind.UPDATE_AVAILABLE.problem()
     ProblemCard(
         copy = copy,
+        problem = UPDATE_PROBLEM.takeIf { offer.failed },
         modifier = modifier.fillMaxWidth(),
         why = if (offer.failed) "The update didn't start. Try again in a moment." else copy.why,
         callbacks = FixCallbacks(onUpdateApp = { if (!offer.opening) offer.onUpdate() }),

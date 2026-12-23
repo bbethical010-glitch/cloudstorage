@@ -149,6 +149,18 @@ fun MainAppContainerV2(
     var viewingPath by rememberSaveable { mutableStateOf<String?>(null) }
     var viewingIn by rememberSaveable { mutableStateOf<String?>(null) }
 
+    // Named in reports, so it is known where a problem was met.
+    val inSetup = setupActive || selectedUri == null || !hasOwnerAccount
+    val screenName = when {
+        inSetup -> "Setup"
+        viewingPath != null -> "File viewer"
+        showQrScannerModal -> "Scan a code"
+        currentTab == AppTabV2.Settings && showLogs -> "Report a problem"
+        currentTab == AppTabV2.Settings && showUsers -> "People"
+        else -> currentTab.label
+    }
+    LaunchedEffect(screenName) { com.pratham.cloudstorage.ProblemReporter.onScreen(screenName) }
+
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = showQrScannerModal,
@@ -327,11 +339,6 @@ fun MainAppContainerV2(
             else if (!filesState.loading && (filesState.folder != null || filesState.error != null)) LaunchedEffect(path) { close() }
         }
 
-        com.pratham.cloudstorage.ui_v2.components.NoticesV2(
-            files = filesState.notice, transfers = transferSnapshot, onOpenTransfers = { viewing = null; viewingPath = null; currentTab = AppTabV2.Transfers },
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 72.dp)
-        )
-
         // Setup (G3d). New installs get the whole flow once; if the folder or the account goes missing later,
         // only those steps come back. Installs that already have both never see it.
         val needsBasics = selectedUri == null || !hasOwnerAccount
@@ -360,6 +367,12 @@ fun MainAppContainerV2(
             )
         }
 
+        // Over setup too, which can also have something to say.
+        com.pratham.cloudstorage.ui_v2.components.NoticesV2(
+            files = filesState.notice, transfers = transferSnapshot, onOpenTransfers = { viewing = null; viewingPath = null; currentTab = AppTabV2.Transfers },
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 72.dp)
+        )
+
         uiState.operationError?.let { error ->
             OperationErrorCardV2(
                 error = error,
@@ -367,7 +380,8 @@ fun MainAppContainerV2(
                 onDismiss = onDismissOperation,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(12.dp)
+                    .padding(12.dp),
+                onChooseFolder = onSelectFolder
             )
         }
 

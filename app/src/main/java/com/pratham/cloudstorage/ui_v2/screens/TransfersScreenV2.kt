@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.ui_v2.components.ReportProblemLink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -143,6 +145,16 @@ fun TransfersScreenV2(
                         GTextLink("Clear list", { confirmClear = true })
                     }
                 }
+                snapshot.history.firstOrNull { it.status.isProblem }?.let { latest ->
+                    item {
+                        Column {
+                            Text("Something didn't finish. If it keeps happening, tell us about it.", style = EnablitTypographyV2.bodySmall, color = c.text2)
+                            // The newest one; the log has them all.
+                            ReportProblemLink(AppProblem("Files didn't finish",
+                                "TRANSFER ${latest.status} ${if (latest.isDownload) "DOWNLOAD" else "UPLOAD"} ${latest.source} http=${latest.responseStatus ?: "none"}"))
+                        }
+                    }
+                }
                 item {
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface)
@@ -221,6 +233,9 @@ private fun ActiveRow(item: TransferItem, now: Long, reduceMotion: Boolean, onSt
         }
     }
 }
+
+/** Ended by itself without arriving. Stopping one by hand is not a problem, and a paused one goes on later. */
+private val TransferStatus.isProblem get() = this == TransferStatus.FAILED || this == TransferStatus.INTERRUPTED || this == TransferStatus.NEEDS_REVIEW
 
 @Composable
 private fun FinishedRow(item: TransferItem) {

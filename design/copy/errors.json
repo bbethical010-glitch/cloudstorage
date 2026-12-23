@@ -105,7 +105,7 @@
     "UNKNOWN": {
       "level": "nudge",
       "title": "That didn't work",
-      "why": "Try again. If it keeps happening, copy the details for support.",
+      "why": "Try again. If it keeps happening, report it to us.",
       "fix": "TRY_AGAIN",
       "weather": "Needs"
     }
@@ -121,7 +121,8 @@
     "REMOTE_CONNECTION": "Couldn't reach that phone",
     "RELAY_ENDPOINT": "Couldn't save that address",
     "PASSWORD_RESET": "Couldn't change your password",
-    "INVITE": "Couldn't make the invite"
+    "INVITE": "Couldn't make the invite",
+    "STORAGE_CHOICE": "Couldn't use that folder"
   },
   "notices": {
     "BLOCKED": {

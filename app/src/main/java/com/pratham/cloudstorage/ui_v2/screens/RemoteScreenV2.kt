@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.AppProblem
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -122,6 +123,7 @@ fun RemoteScreenV2(
                                 level = GErrorLevel.Nudge,
                                 title = "Couldn't connect",
                                 why = "Check the code, username and password, and that their phone's cloud is on.",
+                                problem = AppProblem("Couldn't connect", "REMOTE_CONNECTION"),
                                 supportDetails = message
                             )
                         }
