@@ -1,6 +1,7 @@
 # Google Play sync: setup
 
-Updated: 2026-12-23. **Status:** built and tested against sample answers. Off until the owner finishes the steps below.
+Updated: 2026-12-23. **Status:** built and tested against sample answers. Step 4 was done on
+2026-12-23. Off until the owner finishes the others.
 
 **What it does.** Every 15 minutes the admin Worker reads the app's production releases from Google Play (Play sends no
 signal of its own). Once a version is rolled out to everyone:
@@ -29,14 +30,14 @@ The app must exist in Play Console with at least one uploaded build.
    - Not verified yet: whether Google lets a read-only account read the rollout share. If the dashboard says Google
      answered 403 "while opening a temporary edit", more access is needed. Release permission would also let this key
      publish, so decide on that deliberately.
-4. **Deploy**, from `backend/`, in this order (the new code needs the new table):
+4. **Deploy**, from the project's main folder, in this order (the new code needs the new table):
    ```bash
-   npm run db:migrate:remote
+   npm --prefix backend run db:migrate:remote
    ```
    ```bash
-   npm run deploy:admin
+   npm --prefix backend run deploy:admin
    ```
-5. **Add the key** (pipe the file; pasting keeps only its first line), then delete the file:
+5. **Add the key**, from `backend/` (pipe the file; pasting keeps only its first line), then delete the file:
    ```bash
    cat ~/Downloads/<key-file>.json | npx wrangler secret put PLAY_SERVICE_ACCOUNT -c wrangler.admin.jsonc
    ```

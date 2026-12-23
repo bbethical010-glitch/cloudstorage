@@ -1447,15 +1447,14 @@ the times in the entry above (needs a sign-in the owner agrees to):
 
 - **Needs Google Play** (Play Console account, internal app sharing, two builds with the same signing key and a higher `versionCode`): Play's update screen from the
   required screen and from the Home card; turning it down; losing the connection halfway and opening the app again; the cloud coming back on after the update.
-- **On any phone:** the update screen with the minimum raised (this blocks every phone below it, so use a separate backend, not the live one); Back leaves the app; the cloud keeps
-  answering behind the screen; lowering the minimum lets the phone back in within about 15 s; offline before and after.
-
-### 2026-12-23 — Desktop DT2, an external drive as host storage: DEFERRED_TESTS
-
-Automated tests pull disk images; these need hardware and a person (macOS and Windows, a pen drive, an SD card and a USB SSD):
-
-- Pull the drive by hand during an upload and during a download, put it into another port, finish the upload, open a share link made before.
-- Eject from Enablit, also while a file is being sent and while another program has a file open; the system must not warn when the drive is taken out.
-- A second drive put into the same port or under the same letter is not served. An SD card taken out of a reader that stays plugged in.
-- A drive that has gone to sleep stays online. The computer sleeps and wakes with the drive in, and with the drive taken out meanwhile.
-- A file over 4 GB to a FAT32 drive is refused at once, with the reason, in the console.
+- **On any phone: PASS on the vivo I2221 (Android 16), 2026-12-23.** Run with a temporary build that differs from the APK (`ff6bdfac`) only in its backend address, answered by a stand-in on the Mac:
+  - Backend away: the app opens normally, the cloud comes on. Minimum 19: only the update screen, 2.4 s after coming to the front; port 8080 still answers.
+  - Back leaves the app. Still blocked with the backend away, also after a force-stop; the cloud comes on by itself behind the screen (0.7 s).
+  - Update opens Google Play (the app isn't on it yet); coming back shows the update screen again. Minimum 0 with the app left open: back in after 16.0 s.
+- **The APK itself, same phone: PASS.** Installed over the older build: setup kept, no update screen, local server 200 in 2 s with no tap. Files 21/21 in an own folder over the cable: upload with
+  SHA-256, order, pages, same bytes back, byte range, small pictures of a JPG and a PDF (0.13 s, 0.70 s), a damaged picture, moving files and folders, a taken name, a folder into itself, rename,
+  Bin and put back. No crash or ANR. Cleanup: folder erased, main count 3 323 before and after, signed out, port entries removed, the real APK back (hash checked).
+- **Found, fixed on `fix/relay-connect-wait`, re-checked on this phone:** after the install the phone took 100 s to reach the relay. Its connections to Render hung, and Android gave each up only
+  after 31 s (the app's own limit was 45 s, shared with the wait for a waking relay). This Wi-Fi loses new connections (17 of 80 from the Mac; 13 of those 17 worked on the next try).
+  Reaching the address now has its own limit of 8 s; answers keep 45 s. APK `9d63a635`: four starts got online in 6, 12, 13 and 24 s; the slowest lost two connections, 8.0 s each in the app's log.
+- **DEFERRED_TESTS:** the in-app viewer, folder path, sorting and success messages in the Files tab (its first page is the owner's camera roll), the console by hand, any USB drive.
