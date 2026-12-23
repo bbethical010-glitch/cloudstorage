@@ -6,7 +6,7 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 - **2026-12-23 — Desktop DT4: the app, branch `feature/desktop-dt4` (owner request).** The only active desktop step. What runs, tests and what comes next: [DT4 notes](DESKTOP_DT4_APP.md).
   - **Now:** a computer can host: the phone's server and tunnel over the chosen drive, on a port of its own, online while the drive is pulled out. The screens are drawn, not built.
-  - **Next:** the owner picks one of three versions of Home (asked for more detail and another layout), then the other screens are drawn in it, then built.
+  - **Next:** the owner approves the simple version (very simple, for a general audience), then the screens are built.
   - **Evidence:** 79 desktop JVM tests on a Mac (one more runs on Windows only), with the real relay as a program of its own; 542 app, 39 node-core and 105 relay JVM tests; two safeguards broken on purpose, each caught; `--probe` on a runtime with only the bundled Java modules; `check_secrets.py`. Not run: relay-auth, lint and the release build (no console change), CI.
   - **Open from DT3:** a second account on a Mac can't read the key. The check is fixed, but GitHub starts no jobs until the owner settles a payment or spending limit; `main` is red for that reason since `f561d814`.
 - **2026-12-23 — Every error can be reported, branch `feat/report-problems` (owner request, now a core rule).** "Report this problem" on every error in the app, a question after a crash, reports with the

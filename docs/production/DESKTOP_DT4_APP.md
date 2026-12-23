@@ -6,7 +6,14 @@ The cloud behind the screens is built and tested. The screens are drawn and **wa
 - **The owner's answer (2026-12-23): changes to the overall look, with more detail and a different layout.** Three versions of Home to choose from:
   `docs/design/redesign/v2/desktop-versions.html`, https://claude.ai/artifact/ERgG6C5vzxTfaAbREy7NV9. A: panels on a board. B: the plugged-in drives lead. C: one table of everything.
   The other screens are drawn again in the chosen version and approved before any are built.
-- New in them, small work in the node first: speed over the last minutes, totals per day, whose file is moving, sizes in the activity list, sizes by type and folder from the search index.
+- **The owner's answer to those: too much information, intimidating for a new person (2026-12-23). The app is for a general audience and must be very simple to use, setup included.**
+  Redrawn whole, clickable: `docs/design/redesign/v2/desktop-simple.html`, https://claude.ai/artifact/2r7HkzGHiPpi7Y5KodPnSR. Waits for approval. Its rules:
+  - one thing and one main button per screen; Home says only whether the drive is online, with "Open on my phone" and "Share with someone";
+  - setup is three steps: plug in, name and password, scan with the phone;
+  - three menu items (Home, People, More). Activity, Bin, settings and the log are behind More;
+  - everyday words: "Safely remove", "Deleted files", "What happened"; no format, speed, ping or role names. A limit shows only where it matters (files under 4 GB);
+  - an error is the same screen with what happened, one thing to do and "Report this problem".
+  - Not drawn, same pattern: a lost key, damaged settings, opened twice, quitting while a file moves, changing the password.
 - Asked with it: opening at sign-in and staying awake are both **off** until the person switches them on.
 
 ## The running cloud (`desktop/.../host/ComputerNode.kt`)
