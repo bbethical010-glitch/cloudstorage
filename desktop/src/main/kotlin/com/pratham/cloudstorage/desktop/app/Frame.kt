@@ -1,0 +1,208 @@
+package com.pratham.cloudstorage.desktop.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.ui_v2.components.weather.WeatherState
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.theme.FileTypeClass
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
+import com.pratham.cloudstorage.ui_v2.theme.fileTypeClassOf
+
+/** What each face says in the corner and which weather goes with it. */
+class FaceLook(val weather: WeatherState, val corner: String, val dot: Int, val away: String? = null)
+fun lookOf(face: Face): FaceLook = when (face) {
+    Face.ON -> FaceLook(WeatherState.On, "Cloud is on", 0)
+    Face.MOVING -> FaceLook(WeatherState.Busy, "Cloud is on", 0)
+    Face.RECONNECTING -> FaceLook(WeatherState.Starting, "Reconnecting", 1)
+    Face.NO_INTERNET -> FaceLook(WeatherState.Offline, "No internet", 2)
+    Face.DRIVE_AWAY -> FaceLook(WeatherState.NoFolder, "Unplugged", 2, "Not plugged in")
+    Face.FOLDER_GONE -> FaceLook(WeatherState.NoFolder, "Not found", 2, "Not found")
+    Face.REMOVED -> FaceLook(WeatherState.Waiting, "Removed", 1, "Removed")
+    Face.ALMOST_REMOVED -> FaceLook(WeatherState.Waiting, "Almost done", 1, "Removed")
+    Face.NOT_ALLOWED -> FaceLook(WeatherState.Needs, "Needs help", 2)
+}
+
+/** The phone's five places, and under them the things people need at any moment. */
+@Composable
+fun Frame(view: View, acts: Acts, page: @Composable () -> Unit) {
+    val c = GraphiteTheme.colors
+    val look = lookOf(view.face)
+    Row(Modifier.fillMaxSize()) {
+        Row(Modifier.width(218.dp).fillMaxHeight().part(Part.SIDE).background(c.surface)) {
+            Column(Modifier.weight(1f).padding(14.dp, 20.dp, 14.dp, 12.dp), Arrangement.spacedBy(5.dp)) {
+                Row(Modifier.padding(8.dp, 0.dp, 8.dp, 14.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { Weather(look.weather, 34.dp, still = true); Head("Enablit", 23f, weight = FontWeight.Bold) }
+                val places = listOf(Triple(Page.HOME, "Home", Lucide.House), Triple(Page.FILES, "Files", Lucide.Folder), Triple(Page.ACTIVITY, "Activity", Lucide.ArrowUpDown),
+                    Triple(Page.SHARING, "Sharing", Lucide.Link), Triple(Page.MORE, "More", Lucide.Ellipsis))
+                places.forEachIndexed { n, (place, name, icon) -> Place(name, icon, place == view.page || place == Page.FILES && view.page == Page.BIN, Modifier.part(Part.SIDE_BUTTON, n)) { acts.go(place) } }
+                Box(Modifier.weight(1f))
+                Dock(view, acts, look, Modifier.part(Part.DOCK))
+            }
+            Box(Modifier.width(Line).fillMaxHeight().background(c.outline))
+        }
+        Box(Modifier.weight(1f).fillMaxHeight()) { page() }
+    }
+}
+
+@Composable
+private fun Place(name: String, icon: ImageVector, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val c = GraphiteTheme.colors
+    val source = remember { MutableInteractionSource() }; val hover by source.collectIsHoveredAsState()
+    val shape = RoundedCornerShape(6.dp); val color = if (on) c.onSecondary else c.text
+    Row(modifier.fillMaxWidth().focusLine(source, 6.dp).clip(shape).background(if (on) c.secondary else if (hover) c.surface2 else Color.Transparent)
+        .border(Line, if (on) c.outline else Color.Transparent, shape).press(source, role = Role.Tab, onClick = onClick).semantics { selected = on }.padding(14.dp, 11.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Ic(icon, 20.dp, color); Head(name, 16.5f, color = color, line = 1.45f) }
+}
+
+@Composable
+private fun Dock(view: View, acts: Acts, look: FaceLook, modifier: Modifier) {
+    val c = GraphiteTheme.colors
+    val shape = RoundedCornerShape(8.dp); val small = PaddingValues(12.dp, 8.dp)
+    Column(modifier.fillMaxWidth().clip(shape).background(c.surface2).border(outlined(), shape).padding(12.dp), Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Dot(when (look.dot) { 0 -> c.success; 1 -> c.text3; else -> c.errorFill })
+            Head(look.corner, 14.5f, Modifier.weight(1f), maxLines = 1)
+            val source = remember { MutableInteractionSource() }
+            Box(Modifier.focusLine(source, 12.dp).press(source, role = Role.Switch) { acts.turnOff() }.semantics { contentDescription = "Your cloud"; stateDescription = "On" }) { SwitchArt(true, small = true) }
+        }
+        Btn("Copy link", acts::copyLink, Modifier.fillMaxWidth(), icon = Lucide.Copy, size = 15f, pad = small, wide = true)
+        if (view.drive.canRemove) Btn(if (view.ejecting) "Removing…" else look.away ?: "Safely remove", acts::removeDrive, Modifier.fillMaxWidth(), icon = ComputerIcons.Eject, size = 15f, pad = small, wide = true, enabled = look.away == null && !view.ejecting)
+    }
+}
+
+/** A page: its name, one sentence, what can be done, then the rest. */
+@Composable
+fun PageBody(least: Dp = 0.dp, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    if (!scroll) { Column(Modifier.fillMaxSize().padding(28.dp, 24.dp), Arrangement.spacedBy(18.dp), content = content); return }
+    // As high as the window, or higher: then it scrolls.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val high = maxHeight
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxWidth().then(if (least > 0.dp) Modifier.heightIn(maxOf(high, least), maxOf(high, least)) else Modifier.heightIn(min = high)).padding(28.dp, 24.dp), Arrangement.spacedBy(18.dp), content = content)
+        }
+    }
+}
+
+@Composable
+fun PageHead(title: String, line: String, back: (() -> Unit)? = null, acts: @Composable RowScope.() -> Unit = {}) =
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        if (back != null) IconBtn(Lucide.ArrowLeft, "Back", back)
+        Column(Modifier.weight(1f)) { Head(title, 31f, weight = FontWeight.Bold, line = 1.12f, maxLines = 1); Say(line, 16f, Modifier.padding(top = 3.dp), maxLines = 2) }
+        acts()
+    }
+
+/** A heading over a list, with something small at its end. */
+@Composable
+fun PartHead(title: String, modifier: Modifier = Modifier, end: @Composable RowScope.() -> Unit = {}) =
+    Row(modifier.fillMaxWidth().heightIn(min = 43.dp).padding(bottom = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Head(title, 19f, Modifier.weight(1f), maxLines = 1); end() }
+
+@Composable
+fun LinkBox(text: String, modifier: Modifier = Modifier, dim: Boolean = false) {
+    val c = GraphiteTheme.colors; val shape = RoundedCornerShape(6.dp)
+    Row(modifier.heightIn(min = 45.dp).alpha(if (dim) .45f else 1f).clip(shape).background(c.surface2).border(outlined(), shape).padding(14.dp, 10.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
+        Ic(Lucide.Link, 17.dp); Say(text, 15.5f, color = c.text, maxLines = 1)
+    }
+}
+fun shown(link: String?): String = link.orEmpty().removePrefix("https://").removePrefix("http://")
+
+/** Your link, on Home and on Sharing: copy it, show it as a code, or invite someone. */
+@Composable
+fun LinkCard(view: View, acts: Acts, modifier: Modifier = Modifier) {
+    val works = view.face.linkWorks
+    val says = when { works -> "Works in any browser"; view.face == Face.NO_INTERNET || view.face == Face.RECONNECTING -> "Works once you’re back online"; else -> "Works again once your drive is back" }
+    Card(modifier.fillMaxWidth(), pad = PaddingValues(20.dp, 14.dp, 20.dp, 18.dp), gap = 8.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) { Head("Your link", 19f, Modifier.weight(1f)); Say(says, 14.5f) }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            LinkBox(shown(view.link), Modifier.weight(1f), !works)
+            Btn("Copy link", acts::copyLink, kind = BtnKind.PRIMARY, icon = Lucide.Copy)
+            Btn("Show code", { acts.ask(Ask.Code) }, icon = Lucide.QrCode)
+            Btn("Invite someone", { acts.ask(Ask.Invite) }, icon = Lucide.Users)
+        }
+    }
+}
+
+@Composable
+fun ReportLink(acts: Acts, problem: AppProblem, modifier: Modifier = Modifier) = Btn("Report this problem", { acts.problem(problem) }, modifier, BtnKind.LINK, pad = PaddingValues(4.dp, 8.dp))
+
+/** Something that should be here didn't come: say so, offer to try again, and to report it. */
+@Composable
+fun CouldNotShow(text: String, problem: AppProblem, acts: Acts, again: () -> Unit) = Dashed(Modifier.fillMaxWidth()) {
+    Row(Modifier.padding(22.dp, 18.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        Tile(Lucide.TriangleAlert, GraphiteTheme.colors.tintRed); Head(text, 17f, Modifier.weight(1f)); ReportLink(acts, problem); Btn("Try again", again)
+    }
+}
+
+/** The tile and colour of a file by its kind; folders are mustard. */
+@Composable
+fun FileTile(name: String, folder: Boolean, size: Dp = 42.dp) {
+    val c = GraphiteTheme.colors
+    val (icon, fill) = when (fileTypeClassOf(folder, null, name)) {
+        FileTypeClass.FOLDER -> Lucide.Folder to c.tintMustard
+        FileTypeClass.IMAGE -> Lucide.Image to c.tintGreen
+        FileTypeClass.VIDEO -> Lucide.Film to c.tintViolet
+        FileTypeClass.AUDIO -> Lucide.Music to c.tintRed
+        FileTypeClass.ARCHIVE -> Lucide.FolderArchive to c.tintMustard
+        FileTypeClass.CODE -> Lucide.FileCode to c.tintBlue
+        FileTypeClass.PDF, FileTypeClass.DOCUMENT -> Lucide.FileText to c.tintBlue
+        FileTypeClass.OTHER -> Lucide.File to c.surface2
+    }
+    Tile(icon, fill, size)
+}
+
+@Composable
+fun EventRow(event: Happened) {
+    val c = GraphiteTheme.colors
+    ListRow(46.dp, 14.dp, 11.dp) { Tile(event.icon, c.tint(event.tint), 31.dp); Say(event.text, 16f, Modifier.weight(1f), c.text, maxLines = 1); Say(Words.time(event.at), 14.5f) }
+}
+
+@Composable
+fun MovingRow(item: Moving, onStop: (() -> Unit)?) {
+    val c = GraphiteTheme.colors
+    ListRow {
+        FileTile(item.name, false)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Head(item.name, 17f, Modifier.weight(1f), maxLines = 1)
+                Say(listOf(if (onStop == null) "" else if (item.leaving) "Leaving" else "Arriving", item.left).filter { it.isNotEmpty() }.joinToString(" · "), 14.5f)
+            }
+            Fill((item.percent ?: 0) / 100f, color = if (item.leaving) c.info else c.primary)
+        }
+        if (onStop != null && item.canStop) IconBtn(Lucide.X, "Stop ${item.name}", onStop)
+    }
+}

@@ -62,6 +62,8 @@ class NodeHost(
     val fileMutex: Mutex,
     /** Files may have changed through this node (an upload finished, a rename, a delete); called after each such request. */
     val filesChanged: () -> Unit = {},
+    /** Somebody's upload has arrived completely. */
+    val onUploaded: (path: String, actor: String) -> Unit = { _, _ -> },
     /** How long a request waits for a move into or out of the Bin before it is answered "still working". */
     binAnswerWithinMs: Long = 5_000,
 ) {

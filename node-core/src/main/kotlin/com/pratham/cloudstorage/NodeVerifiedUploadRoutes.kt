@@ -21,7 +21,8 @@ import java.io.IOException
  * and must not wait while a large folder moves to the Bin.
  */
 fun Route.nodeVerifiedUploadRoutes(prefs: KeyValueStore, store: VerifiedUploadStore, nodeId: () -> String,
-    storageId: () -> String, rootAvailable: () -> Boolean, fileMutex: Mutex) {
+    storageId: () -> String, rootAvailable: () -> Boolean, fileMutex: Mutex,
+    onUploaded: (path: String, actor: String) -> Unit = { _, _ -> }) {
     fun ApplicationCall.owner(): UploadOwner {
         val principal = storagePrincipal()
         if (!rootAvailable() || !principal.active(prefs)) throw StorageDeniedException()
@@ -48,6 +49,8 @@ fun Route.nodeVerifiedUploadRoutes(prefs: KeyValueStore, store: VerifiedUploadSt
         catch (_: IllegalStateException) { respond(HttpStatusCode.TooManyRequests, mapOf("error" to "UPLOAD_CAPACITY_REACHED")) }
         catch (_: IOException) { respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "UPLOAD_STORAGE_UNAVAILABLE")) }
     }
+    // A browser that lost the answer asks again; the file still arrived only once.
+    val announced = java.util.Collections.synchronizedSet(HashSet<String>())
     route("/uploads/v1") {
         get("/context") { call.guard {
             val principal = call.storagePrincipal(); val owner = call.owner()
@@ -95,7 +98,9 @@ fun Route.nodeVerifiedUploadRoutes(prefs: KeyValueStore, store: VerifiedUploadSt
         } }
         post("/{id}/complete") { call.guard {
             val owner = call.owner(); val id = call.id(); val allowed = call.allowed(owner)
+            val actor = call.storagePrincipal().session.displayName
             val row = withContext(Dispatchers.IO) { fileMutex.withLock { store.complete(owner, id, allowed) } }
+            if (row.state == "COMPLETED" && announced.add(id)) onUploaded(row.spec.path, actor)
             call.respond(row.payload())
         } }
         delete("/{id}") { call.guard {

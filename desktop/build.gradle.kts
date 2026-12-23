@@ -1,7 +1,6 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
-// DT0 spike (docs/production/DESKTOP_PLAN.md): proves the Mac and Windows host app can be built, packaged as
-// .dmg and .msi, keep a node key in the OS's secure store, and see the external drives people plug in.
+// The Mac and Windows host app (docs/production/DESKTOP_PLAN.md): puts the drive plugged into this computer online.
 plugins {
     id("org.jetbrains.kotlin.jvm")
     id("org.jetbrains.compose")
@@ -11,6 +10,9 @@ dependencies {
     // The node itself, the same code the phone runs.
     implementation(project(":node-core"))
     implementation(compose.desktop.currentOs)
+    implementation(compose.material3)
+    // The code behind "Show code"; the same version the phone's scanner library brings.
+    implementation("com.google.zxing:core:3.4.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.7.3")
     // Win32 volume calls (drive letters, volume GUIDs, drive types), DPAPI and the macOS Keychain.
     implementation("net.java.dev.jna:jna-platform:5.14.0")
@@ -27,8 +29,35 @@ kotlin {
 // The drive tests run on real volumes in CI; its log is all there is to see why one failed.
 tasks.withType<Test>().configureEach { testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }
 
+// The look of the phone app: its colours, type, icons and the weather. One copy, in :app; these files use no Android.
+// What needs the system (font files, "reduce motion") is written twice, under the same names.
+val sharedLook = tasks.register<Sync>("sharedLook") {
+    from("../app/src/main/java") {
+        val look = "com/pratham/cloudstorage/ui_v2"
+        include("$look/theme/GraphiteTokens.kt", "$look/theme/GraphiteTheme.kt", "$look/theme/TypeV2.kt", "$look/theme/FileTypeColors.kt",
+            "$look/icons/LucideIcons.kt", "$look/components/weather/WeatherState.kt", "$look/components/weather/WeatherElement.kt")
+    }
+    into(layout.buildDirectory.dir("generated/sharedLook"))
+}
+kotlin.sourceSets["main"].kotlin.srcDir(sharedLook)
+
 // The web console, from the one copy that `npm run build:embedded` makes for the phone.
-tasks.named<ProcessResources>("processResources") { from("../app/src/main/assets") { include("web/**") } }
+tasks.named<ProcessResources>("processResources") {
+    from("../app/src/main/assets") { include("web/**") }
+    from("../app/src/main/res/font") { include("inter_*.ttf", "space_grotesk_*.ttf", "ibm_plex_mono_*.ttf"); into("font") }
+}
+
+// A relay on this computer only, for `:desktop:run`: running from source never uses the live one (see app/AppMode.kt).
+tasks.register<JavaExec>("practiceRelay") {
+    group = "application"
+    description = "Starts the relay on this computer for trying the app from source."
+    dependsOn(":relay:installDist")
+    classpath = fileTree(project(":relay").layout.buildDirectory.dir("install/relay/lib"))
+    mainClass.set("com.pratham.cloudstorage.relay.RelayServerKt")
+    val data = layout.buildDirectory.dir("practice/relay").get().asFile
+    doFirst { data.mkdirs() }
+    environment("PORT", "8787"); environment("RELAY_DATA_DIR", data.path)
+}
 
 // The real relay for RealRelayTest, as a program of its own: it uses another Ktor version than the node.
 tasks.named<Test>("test") {

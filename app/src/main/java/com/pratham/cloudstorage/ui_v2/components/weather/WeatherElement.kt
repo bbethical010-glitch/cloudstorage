@@ -1,6 +1,5 @@
 package com.pratham.cloudstorage.ui_v2.components.weather
 
-import android.provider.Settings
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
@@ -13,7 +12,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -28,8 +26,6 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -57,16 +53,6 @@ private val BOLT = parse("M108 108l-18 38h28l-16 44")
 private val WIND = listOf("M24 138h104a16 16 0 0 0 0-32", "M24 162h128a12 12 0 0 1 0 24", "M40 186h72").map(::parse)
 
 private fun parse(d: String): Path = PathParser().parsePathString(d).toPath()
-
-/** True when the system asks for no animation (Settings → Accessibility → Remove animations). */
-@Composable
-fun rememberReduceMotion(): Boolean {
-    if (LocalInspectionMode.current) return false
-    val resolver = LocalContext.current.contentResolver
-    return remember(resolver) {
-        runCatching { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
-    }
-}
 
 /**
  * Draws the weather for [state]. TalkBack reads "Status: <title>. <line>". With [still] (or the system's

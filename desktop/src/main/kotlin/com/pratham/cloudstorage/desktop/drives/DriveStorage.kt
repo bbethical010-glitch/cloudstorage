@@ -379,6 +379,9 @@ class DriveStorage(
         }
     }
 
+    /** The file itself, for opening it on this computer or showing it in its folder. Null when it isn't there. */
+    fun onThisComputer(path: CanonicalStoragePath): Path? = locate(path.segments)
+
     override fun mkdir(path: CanonicalStoragePath): Boolean = mkdir(path) {}
     override fun mkdir(path: CanonicalStoragePath, beforeMutation: () -> Unit): Boolean {
         beforeMutation()

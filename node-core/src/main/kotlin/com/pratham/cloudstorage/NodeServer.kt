@@ -204,7 +204,7 @@ private fun Route.nodeSharedRoutes(host: NodeHost) = with(host) {
         verifiedUploads,
         nodeId = nodeId,
         storageId = { offlineHash("${nodeId()}\n${owner()}\n${storage.rootId}".toByteArray()) },
-        rootAvailable = storage::available, fileMutex = fileMutex)
+        rootAvailable = storage::available, fileMutex = fileMutex, onUploaded = onUploaded)
     nodeOfflineRoutes(authStore, offlineStorage,
         nodeId = nodeId,
         rootAvailable = storage::available, fileMutex = fileMutex)

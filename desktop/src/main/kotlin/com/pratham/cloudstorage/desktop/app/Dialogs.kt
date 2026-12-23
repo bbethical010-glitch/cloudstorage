@@ -1,0 +1,206 @@
+package com.pratham.cloudstorage.desktop.app
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.ProblemKind
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
+import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
+
+private val RIGHTS = listOf("Look and download", "Add files too", "Change and delete too")
+
+/** Over everything, in the window: it takes the keyboard until it is answered, and Escape is "no". */
+@Composable
+private fun Question(title: String, line: String? = null, acts: Acts, close: () -> Unit = { acts.ask(null) }, problem: String? = null, wide: Boolean = false,
+                     end: @Composable RowScope.() -> Unit, content: (@Composable ColumnScope.() -> Unit)? = null) {
+    val c = GraphiteTheme.colors
+    Popup(Alignment.TopStart, onDismissRequest = close, properties = PopupProperties(focusable = true, dismissOnClickOutside = false, clippingEnabled = false)) {
+        Box(Modifier.fillMaxSize().background(c.overlay).clickable(remember { MutableInteractionSource() }, null, enabled = false) {}, Alignment.Center) {
+            val shape = RoundedCornerShape(8.dp)
+            Column(Modifier.padding(24.dp).rises(title, 10f, 220).width(if (wide) 700.dp else 484.dp).lifted(5.dp, 8.dp).clip(shape).background(c.surfaceRaised).border(outlined(), shape)
+                .verticalScroll(rememberScrollState()).padding(28.dp, 26.dp).semantics { paneTitle = title }, Arrangement.spacedBy(14.dp)) {
+                Head(title, 25f, weight = FontWeight.Bold, line = 1.12f)
+                if (line != null) Say(line)
+                content?.invoke(this)
+                if (problem != null) Say(problem, 14.5f, color = c.error, weight = FontWeight.Medium)
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(12.dp, Alignment.End), Alignment.CenterVertically, end)
+            }
+        }
+    }
+}
+
+@Composable private fun RowScope.Gap() = Box(Modifier.weight(1f))
+@Composable private fun Yes(text: String, enabled: Boolean = true, onClick: () -> Unit) = Btn(text, onClick, kind = BtnKind.PRIMARY, enabled = enabled)
+
+@Composable
+private fun Pick(names: List<String>, chosen: Int, onPick: (Int) -> Unit) = Rows(names.mapIndexed { n, name -> { ListRow(selected = n == chosen, role = Role.RadioButton, onClick = { onPick(n) }) { Radio(n == chosen); TwoLines(name) } } })
+
+/** Where typing starts when the question opens. */
+@Composable
+private fun first(): Modifier { val focus = remember { FocusRequester() }; LaunchedEffect(Unit) { focus.requestFocus() }; return Modifier.fillMaxWidth().focusRequester(focus) }
+
+@Composable
+fun Asked(view: View, acts: Acts) {
+    val ask = view.ask ?: return
+    val c = GraphiteTheme.colors
+    val no = { acts.ask(null) }; val busy = view.working; val drive = view.drive.name
+    key(ask) { when (ask) {
+        Ask.How -> Question("How Enablit works", acts = acts, end = { Yes("Got it", onClick = no) }) { Rows(listOf(
+            { ListRow { Tile(Lucide.HardDrive); TwoLines("Your files stay on your drive", "Enablit doesn’t keep a copy anywhere else.") } },
+            { ListRow { Tile(Lucide.Link, c.tintBlue); TwoLines("You get a private link", "Only people with a name and password can open it.") } },
+            { ListRow { Tile(Lucide.ExternalLink, c.tintGreen); TwoLines("Open it anywhere", "While this computer is on, online and has the drive plugged in.") } })) }
+
+        Ask.TurnOffMoving -> Question("A file is still moving", "If you turn your cloud off now, ${stops(view)}.", acts, end = { Btn("Turn off anyway", { acts.turnOff(true) }); Yes("Keep going", onClick = no) })
+        Ask.QuitMoving -> Question("A file is still moving", "If you quit now, ${stops(view)} and your drive goes offline.", acts, end = { Btn("Quit anyway", { acts.quit(true) }); Yes("Keep going", onClick = no) })
+        Ask.FirstClose -> Question("Your cloud stays on", if (view.mac) "Enablit keeps running in the menu bar at the top of your screen." else "Enablit keeps running. You find it next to the clock.", acts,
+            end = { Btn("Quit instead", { acts.quit() }); Yes("OK") { acts.closeWindow() } })
+
+        Ask.Code, Ask.FirstCode -> Question(if (ask == Ask.Code) "Open it on your phone" else "This is your link",
+            if (ask == Ask.Code) "Point your phone’s camera at the code, tap the link and sign in as ${view.owner}." else "Open it on your laptop, or point your phone’s camera at the code. We’ll wait right here.", acts,
+            end = { Btn("Copy link", acts::copyLink, icon = Lucide.Copy); Yes("Done", onClick = no) }) { Code(view.link) }
+        Ask.SendHelp -> Question("Send yourself a file", "Open your link on your phone or laptop and add any file. It lands here, on your drive.", acts, end = { Btn("Copy link", acts::copyLink, icon = Lucide.Copy); Yes("Got it", onClick = no) })
+        Ask.PhoneIsIn -> Question("Your phone is in!", "Someone just signed in as ${view.owner} from a browser. Anything you add there goes straight to your drive.", acts,
+            end = { Btn("Wasn’t you?", { acts.ask(Ask.Password) }, kind = BtnKind.LINK); Gap(); Yes("Nice", onClick = no) })
+
+        is Ask.FileMenu -> { val file = ask.file
+            Question(file.name, if (file.isFolder) null else "${Words.size(file.size)} · ${Words.day(file.changedAt)}", acts, end = { Btn("Close", no) }) {
+                val rows = listOf<Triple<ImageVector, String, () -> Unit>>(Triple(Lucide.ExternalLink, "Open") { if (file.isFolder) { no(); acts.openFolder(file.path) } else acts.openFile(file) },
+                    Triple(Lucide.Link, "Share a link") { acts.ask(Ask.ShareFile(file)) }, Triple(Lucide.Pencil, "Rename") { acts.ask(Ask.Rename(file)) },
+                    Triple(Lucide.Folder, if (view.mac) "Show in Finder" else "Show in File Explorer") { acts.showInFolder(file) }, Triple(Lucide.Trash2, "Move to Bin") { acts.toBin(file) })
+                Rows(rows.map { (icon, name, go) -> { ListRow(48.dp, 14.dp, 12.dp, onClick = { if (!busy) go() }) { Ic(icon, 19.dp); Head(name, 17f, Modifier.weight(1f)) } } })
+            } }
+        is Ask.Rename -> Typing("Rename", "New name", ask.file.name, "Rename", view, acts) { acts.rename(ask.file, it) }
+        Ask.NewFolder -> Typing("New folder", "Its name", "", "Make it", view, acts, acts::makeFolder)
+        is Ask.ShareFile -> { var long by remember { mutableStateOf(1) }
+            Question("Share ${ask.file.name}", "Anyone with the link can open this ${if (ask.file.isFolder) "folder" else "file"}, and nothing else.", acts,
+                end = { Btn("Cancel", no); Yes("Make a link", !busy) { acts.share(ask.file, listOf(1, 24, 168)[long]) } }) {
+                Head("How long does the link work?", 16f); Segments(listOf("1 hour", "1 day", "7 days"), long, Modifier.fillMaxWidth(), even = true) { long = it } } }
+        is Ask.StopFile -> Question("Stop sending “${ask.item.name}”?", if (ask.item.leaving) "The part that already left can’t be used. It can be downloaded again later." else "The part that already arrived is thrown away. You can send it again later.", acts,
+            end = { Btn("Stop", { acts.stopMoving(ask.item.id) }); Yes("Keep going", onClick = no) })
+
+        Ask.Invite -> { var name by remember { mutableStateOf("") }; var right by remember { mutableStateOf(0) }; val next = { if (!busy) acts.invite(name, right) }
+            Question("Invite someone", acts = acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes("Next", !busy && name.isNotBlank(), next) }) {
+                Field("Their name", name, { name = it }, first(), limit = 64, onEnter = next); Head("What can they do?", 16f); Pick(RIGHTS, right) { right = it } } }
+        is Ask.Invited -> Question("Send this to ${ask.name}", "${ask.name} opens your link and signs in with this name and password.", acts,
+            end = { Btn("Show code", { acts.ask(Ask.InviteCode(ask.name, ask.password)) }, kind = BtnKind.LINK); Gap(); Btn("Done", { acts.go(Page.SHARING) })
+                Btn("Copy link", acts::copyLink, kind = BtnKind.PRIMARY, icon = Lucide.Copy) }) {
+            SelectionContainer { Rows(listOf("Link" to shown(view.link), "Name" to ask.name, "Password" to ask.password).map { (what, it) -> { ListRow(48.dp, 14.dp, 11.dp) { Say(what, 16f, Modifier.width(84.dp)); Head(it, 16f, Modifier.weight(1f), maxLines = 1) } } }) }
+            Say("Tell ${ask.name} the password separately, for example in a call. You see it only now. Your own password stays private.", 14.5f)
+        }
+        is Ask.InviteCode -> Question("Let ${ask.name} scan this", "Then sign in as ${ask.name} with the password ${ask.password}.", acts, end = { Btn("Back", { acts.ask(Ask.Invited(ask.name, ask.password)) }); Yes("Done") { acts.go(Page.SHARING) } }) { Code(view.link) }
+        is Ask.ChangePerson -> { var right by remember { mutableStateOf(ask.person.right) }
+            Question("What can ${ask.person.name} do?", acts = acts, end = { Btn("Remove ${ask.person.name.take(18)}", { acts.ask(Ask.RemovePerson(ask.person)) }, kind = BtnKind.LINK); Gap(); Btn("Cancel", no); Yes("Save", !busy) { acts.changeRight(ask.person, right) } }) { Pick(RIGHTS, right) { right = it } } }
+        is Ask.RemovePerson -> Question("Remove ${ask.person.name}?", "${ask.person.name}’s password stops working right away. Files ${ask.person.name} added stay where they are.", acts,
+            end = { Btn("Cancel", no); Yes("Remove", !busy) { acts.removePerson(ask.person) } })
+
+        is Ask.DriveBusy -> Question("Your drive is still in use", if (ask.ours) "Enablit is still finishing with a file. Wait a moment, then try again." else "Another program has a file open on it. Close that program, then try again.", acts,
+            end = { Btn("Report this problem", { acts.problem(com.pratham.cloudstorage.AppProblem("The drive can't be removed", if (ask.ours) "EJECT_STILL_WORKING" else "EJECT_IN_USE")) }, kind = BtnKind.LINK); Gap(); Btn("Not now", no); Yes("Try again") { acts.removeDrive() } })
+        Ask.AnotherDrive -> Question("Use another drive?", "Links to files on $drive will stop working, even if you come back to it. Your files stay on it.", acts, end = { Btn("Keep this one", no); Yes("Use another") { acts.ask(Ask.PickDrive) } })
+        Ask.PickDrive -> Question("Which drive?", if (view.found.isEmpty()) "Plug in another drive and it shows up here." else "It goes online instead of $drive.", acts, problem = view.setupProblem,
+            end = { Btn("Pick a folder", acts::pickFolder, kind = BtnKind.LINK); Gap(); Btn("Cancel", no); Yes("Use this drive", !busy && view.found.isNotEmpty(), acts::useDrive) }) {
+            if (view.found.isEmpty()) Nothing(ComputerIcons.Usb, "Waiting for a drive…", "A USB stick, hard drive or memory card.") else DrivePicker(view, acts) }
+        is Ask.EmptyBin -> Question("Empty the Bin?", "${if (ask.count == 1) "1 item" else "${ask.count} items"} will be gone for good. You can’t get ${if (ask.count == 1) "it" else "them"} back.", acts,
+            end = { Btn("Keep ${if (ask.count == 1) "it" else "them"}", no); Yes("Empty the Bin", !busy, acts::emptyBin) })
+
+        Ask.Password -> { var now by remember { mutableStateOf("") }; var next by remember { mutableStateOf("") }; val go = { if (!busy && now.isNotEmpty() && next.isNotEmpty()) acts.changePassword(now, next) }
+            Question("Change your password", "Your phone and other browsers will ask for the new one.", acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes(if (busy) "Changing…" else "Change it", !busy && now.isNotEmpty() && next.isNotEmpty(), go) }) {
+                Field("Password now", now, { now = it }, first(), hidden = true, limit = 1024); Field("New password", next, { next = it }, Modifier.fillMaxWidth(), hidden = true, limit = 1024, onEnter = go); Say("At least 8 characters.", 14.5f) } }
+        Ask.Look -> Question("Light or dark", acts = acts, end = { Yes("Done", onClick = no) }) { val modes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
+            Pick(listOf("Same as my computer", "Always light", "Always dark"), modes.indexOf(view.look)) { acts.chooseLook(modes[it]) } }
+        Ask.Advanced -> Question("Advanced", acts = acts, end = { Btn("Close", no) }) { Rows(listOf(
+            Triple("Get a new link", "The old one stops working") { acts.ask(Ask.NewLink) }, Triple("Technical log", "For our support team") { acts.ask(Ask.Log) },
+            Triple("Privacy and terms", "Opens in your browser") { acts.privacy() }, Triple("Remove Enablit’s data", "Your files stay on the drive") { acts.ask(Ask.RemoveData) },
+        ).map { (title, line, go) -> { ListRow(onClick = go) { TwoLines(title, line); Ic(Lucide.ChevronRight, 20.dp, quiet) } } }) }
+        Ask.NewLink -> Question("Get a new link?", "Your link so far stops working, and so do links to files. Phones and browsers need the new one. Names and passwords stay the same.", acts, end = { Btn("Cancel", no); Yes(if (busy) "Just a moment…" else "Get a new link", !busy, acts::newLink) })
+        Ask.RemoveData -> Question("Remove Enablit’s data?", "Your name, password, link and the people you invited are forgotten on this computer. You can’t get them back. Your files stay on the drive.", acts, end = { Btn("Cancel", no); Yes(if (busy) "Removing…" else "Remove", !busy, acts::removeData) })
+        Ask.Log -> { val text = remember { DebugEventLogger.events.value.joinToString("\n") }
+            Question("Technical log", "What Enablit did since it started. It never has your file names, passwords or links.", acts, wide = true, end = { Btn("Copy", { acts.copy(text, "Log copied") }, icon = Lucide.Copy); Yes("Close", onClick = no) }) { LogText(text) } }
+
+        is Ask.Report -> { var note by remember { mutableStateOf("") }; var with by remember { mutableStateOf(true) }
+            Question(if (ask.problem.kind == ProblemKind.MANUAL) "What went wrong?" else "Report this problem", acts = acts, end = { Btn("Cancel", no); Yes(if (busy) "Sending…" else "Send", !busy) { acts.sendReport(ask.problem, note, with) } }) {
+                Field(null, note, { note = it }, first(), hint = "Tell us in your own words, or leave it empty", lines = 4, limit = Reports.NOTE_LIMIT, size = 16f)
+                Rows(listOf { ListRow(48.dp, role = Role.Switch, onClick = { with = !with }) { Say("Say which kind of computer this is", 15f, Modifier.weight(1f), c.text); SwitchArt(with, small = true) } })
+                Say("We also get a technical log. It never has your file names, passwords or links.", 14.5f)
+                Btn("See what’s sent", { acts.previewReport(ask.problem, note, with) }, kind = BtnKind.LINK, size = 14.5f, pad = androidx.compose.foundation.layout.PaddingValues(0.dp, 0.dp))
+            } }
+        is Ask.ReportText -> Question("What’s sent", acts = acts, close = { acts.ask(Ask.Report(ask.problem)) }, wide = true, end = { Btn("Copy", { acts.copy(ask.text, "Report copied") }, icon = Lucide.Copy); Yes("Back") { acts.ask(Ask.Report(ask.problem)) } }) { LogText(ask.text) }
+        is Ask.ReportDone -> Question(if (ask.outcome == Reports.Outcome.FAILED) "Your report wasn’t sent" else "Thank you!", when (ask.outcome) {
+            Reports.Outcome.SENT -> "We got your report. Its number is ${ask.reference}."
+            Reports.Outcome.SAVED -> "Your report is saved and goes out by itself when we can be reached. Its number is ${ask.reference}."
+            Reports.Outcome.FAILED -> "Please try again later." }, acts, end = { Yes("Done", onClick = no) })
+    } }
+}
+
+private fun stops(view: View): String = when (view.moving.size) { 1 -> view.moving[0].let { "${it.name} stops" + (it.percent?.let { p -> " at $p%" } ?: "") }; else -> "${view.moving.size} files stop" }
+
+@Composable
+private fun Typing(title: String, label: String, start: String, yes: String, view: View, acts: Acts, done: (String) -> Unit) {
+    var name by remember { mutableStateOf(start) }; val go = { if (!view.working && name.isNotBlank()) done(name) }
+    Question(title, acts = acts, problem = view.askProblem, end = { Btn("Cancel", { acts.ask(null) }); Yes(yes, !view.working && name.isNotBlank(), go) }) { Field(label, name, { name = it }, first(), onEnter = go) }
+}
+
+@Composable
+private fun LogText(text: String) {
+    val c = GraphiteTheme.colors; val shape = RoundedCornerShape(6.dp)
+    Box(Modifier.fillMaxWidth().heightIn(max = 320.dp).clip(shape).background(c.surface2).border(outlined(), shape).verticalScroll(rememberScrollState()).padding(14.dp)) { SelectionContainer { Say(text.ifEmpty { "Nothing yet." }, 13f, color = c.text) } }
+}
+
+/** Always dark on white, with the empty edge that cameras need. */
+@Composable
+private fun ColumnScope.Code(link: String?) {
+    val dots = remember(link) { link?.let { QRCodeWriter().encode(it, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 4, EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M)) } } ?: return
+    val shape = RoundedCornerShape(6.dp)
+    Canvas(Modifier.align(Alignment.CenterHorizontally).size(236.dp).clip(shape).background(Color.White).border(outlined(), shape).semantics { contentDescription = "QR code of your link" }) {
+        // Whole pixels, or thin light lines would run through the code.
+        val dot = kotlin.math.floor(size.width / dots.width); val from = (size.width - dot * dots.width) / 2
+        for (x in 0 until dots.width) for (y in 0 until dots.height) if (dots[x, y]) drawRect(Color(0xFF222629), Offset(from + x * dot, from + y * dot), Size(dot, dot))
+    }
+}

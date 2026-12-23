@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.desktop.host
 
+import com.pratham.cloudstorage.CanonicalStoragePath
 import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.FileTransferJournal
 import com.pratham.cloudstorage.LOCAL_BIND_HOST
@@ -11,9 +12,12 @@ import com.pratham.cloudstorage.NodeUrlBuilder
 import com.pratham.cloudstorage.RelayTunnelClient
 import com.pratham.cloudstorage.RelayTunnelHost
 import com.pratham.cloudstorage.SignInLimiter
+import com.pratham.cloudstorage.StorageNotAnsweringException
 import com.pratham.cloudstorage.TransferManager
 import com.pratham.cloudstorage.TransferSource
+import com.pratham.cloudstorage.TransferStatus
 import com.pratham.cloudstorage.TunnelStatus
+import com.pratham.cloudstorage.UploadRefused
 import com.pratham.cloudstorage.desktop.drives.DriveChoice
 import com.pratham.cloudstorage.desktop.drives.DriveHosting
 import com.pratham.cloudstorage.desktop.drives.NoFolderCopies
@@ -30,6 +34,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +48,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 /** Whether this computer's cloud is on, and what the app has to show about it. */
@@ -130,6 +138,74 @@ class ComputerNode(
         drives.value = hosting
     }
 
+    /**
+     * Signs everyone out and ends every invitation, so the cloud is off meanwhile. False when [now] isn't the password;
+     * then nothing has changed and the cloud was never off.
+     */
+    suspend fun changePassword(now: String, next: String): Boolean = turns.withLock {
+        withContext(Dispatchers.IO) {
+            val name = NodeSecurity.getStoredUsername(data.accounts) ?: throw SetupUnfinished()
+            if (!NodeSecurity.verifyPasswordAndUpgradeIfNeeded(data.accounts, name, now)) return@withContext false
+            whileOff { NodeSecurity.replaceLocalPassword(data.accounts, now, next) }
+            true
+        }
+    }
+
+    /** A new address. The link so far, and every link to a file, stop working. */
+    suspend fun changeLink() = turns.withLock { withContext(Dispatchers.IO) { whileOff { data.newAddress { } } } }
+
+    private suspend fun whileOff(change: () -> Unit) {
+        val wasOn = run != null
+        stopNow()
+        try { change() } finally { if (wasOn) startNow() }
+    }
+
+    /**
+     * Copies a file of this computer to the drive, as an upload from outside would arrive: under a hidden name until all
+     * of it is there, never over another file. Ends with the cloud. Throws [UploadRefused] when the drive can't hold it.
+     */
+    suspend fun add(source: Path, folder: CanonicalStoragePath): String {
+        val cloud = run ?: throw StorageNotAnsweringException()
+        val storage = drives.value?.storage ?: throw StorageNotAnsweringException()
+        return withContext(cloud.scope.coroutineContext[Job]!! + Dispatchers.IO) {
+            val size = Files.size(source)
+            val name = freeName(source.fileName.toString()) { storage.entry(folder.child(it)) != null }
+            storage.refusal(folder.child(name), size)?.let { throw UploadRefused(it) }
+            val id = "added:${UUID.randomUUID()}"
+            val work = coroutineContext[Job]!!
+            TransferManager.startTransfer(id, name, size, isDownload = false, source = TransferSource.LOCAL, cancel = { work.cancel() })
+            val staged = try { storage.stage(folder, name) ?: throw IOException("No place for the file") }
+                catch (failure: Throwable) { TransferManager.finish(id, TransferStatus.FAILED); throw failure }
+            var arrived = false
+            try {
+                Files.newInputStream(source).use { input -> staged.output.use { output ->
+                    val buffer = ByteArray(256 * 1024); var copied = 0L
+                    while (true) {
+                        ensureActive()
+                        if (!storage.available()) throw StorageNotAnsweringException()
+                        val read = input.read(buffer); if (read < 0) break
+                        output.write(buffer, 0, read); copied += read
+                        TransferManager.updateProgress(id, copied)
+                    }
+                    output.flush()
+                } }
+                TransferManager.phase(id, TransferStatus.VERIFYING)
+                arrived = changing(cloud) { staged.commit { storage.available() } }
+                if (!arrived) throw IOException("The file could not be put in its place")
+            } finally {
+                if (!arrived) runCatching { staged.abort() }
+                TransferManager.finish(id, when { arrived -> TransferStatus.COMPLETED; !work.isActive -> TransferStatus.CANCELLED; else -> TransferStatus.FAILED })
+            }
+            name
+        }
+    }
+
+    /** One change to the files at a time, and no old folder listing afterwards. */
+    private suspend fun <T> changing(cloud: Run, change: () -> T): T = fileMutex.withLock {
+        cloud.host.folderListings.changeStarted()
+        try { change() } finally { cloud.host.folderListings.changeFinished(); changes.update { it + 1 } }
+    }
+
     /** On, or [NodeState.failure] says why not. */
     suspend fun start() = turns.withLock { startNow() }
     suspend fun stop() = turns.withLock { stopNow() }
@@ -190,6 +266,7 @@ class ComputerNode(
             publicAccessChanged = { run?.let { now -> now.scope.launch { tellRelay(now) } } },
             peers = MutableStateFlow(emptyList()), activity = activity, signInLimiter = signIns,
             mediaTokens = ConcurrentHashMap(), fileMutex = fileMutex, filesChanged = { changes.update { it + 1 } },
+            onUploaded = { path, actor -> activity.emit("upload", path.substringAfterLast('/'), actor, authorizationPaths = listOf(path)) },
         )
     }
 
@@ -246,6 +323,7 @@ class ComputerNode(
         // First the way in from the internet, then the work, then the server with what is still being answered.
         ending.tunnel?.stop()
         TransferManager.interrupt(TransferSource.HOST_API)
+        TransferManager.interrupt(TransferSource.LOCAL)
         ending.host.mediaTokens.clear()
         ending.scope.cancel()
         runCatching { ending.engine.stop(1_000, 2_000) }.onFailure { DebugEventLogger.failure("COMPUTER_NODE_STOP", it) }
@@ -258,5 +336,12 @@ class ComputerNode(
         const val LIVE_RELAY = "https://easy-storage-relay.onrender.com"
         internal const val PORT = "local_port"
         private const val HEARTBEAT_MS = 15_000L
+
+        /** "Film.mp4", or "Film (2).mp4" when there already is one. */
+        internal fun freeName(wanted: String, taken: (String) -> Boolean): String {
+            if (!taken(wanted)) return wanted
+            val dot = wanted.lastIndexOf('.').takeIf { it > 0 } ?: wanted.length
+            return generateSequence(2) { it + 1 }.map { wanted.take(dot) + " ($it)" + wanted.drop(dot) }.first { !taken(it) }
+        }
     }
 }

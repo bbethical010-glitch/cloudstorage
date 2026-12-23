@@ -1,0 +1,68 @@
+package com.pratham.cloudstorage.desktop.app
+
+import com.pratham.cloudstorage.desktop.drives.DriveEjector
+import com.pratham.cloudstorage.desktop.drives.DriveInfo
+import com.pratham.cloudstorage.desktop.drives.DriveLister
+import com.pratham.cloudstorage.desktop.drives.DriveLook
+import com.pratham.cloudstorage.desktop.drives.Drives
+import com.pratham.cloudstorage.desktop.drives.EjectResult
+import com.pratham.cloudstorage.desktop.host.ComputerNode
+import com.pratham.cloudstorage.desktop.secrets.ComputerData
+import com.pratham.cloudstorage.desktop.secrets.PrivateFiles
+import com.pratham.cloudstorage.desktop.secrets.SecretSlot
+import com.pratham.cloudstorage.desktop.secrets.systemSecret
+import java.io.File
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * What this run of the app may touch. Only the installed app uses the owner's data folder, their Keychain, the live
+ * relay, real drives and the reports service. Started any other way (Gradle, an editor), it is for practice: a folder
+ * under `build/`, a key in a file there, a relay on this computer, and folders that stand in for drives.
+ */
+class AppMode(
+    val practice: Boolean,
+    val folder: Path,
+    val key: (Path) -> SecretSlot,
+    val relay: String,
+    val drives: DriveLister,
+    val ejector: DriveEjector,
+    /** Where reports go; null: they are only written down here. */
+    val reportsTo: String?,
+) {
+    companion object {
+        private const val REPORTS = "https://easy-storage-control-api.pratham07work.workers.dev"
+
+        fun current(): AppMode = if (installed()) live() else practice(File(System.getProperty("enablit.practice") ?: "build/practice").absoluteFile)
+
+        /** jpackage's own launcher sets this; nothing else does. */
+        private fun installed() = System.getProperty("jpackage.app-path") != null
+
+        private fun live() = AppMode(false, ComputerData.defaultFolder(), { systemSecret("node-key", it) },
+            ComputerNode.LIVE_RELAY, Drives.forThisOs(), DriveEjector.forThisOs(), REPORTS)
+
+        fun practice(base: File, relay: String = System.getenv("ENABLIT_PRACTICE_RELAY") ?: "http://127.0.0.1:8787"): AppMode {
+            require(URI(relay).host in setOf("127.0.0.1", "localhost")) { "Practising uses a relay on this computer" }
+            val drives = File(base, "drives").apply { mkdirs() }
+            return AppMode(true, base.toPath().resolve("data"), { FileSecret(it.resolve("practice-key")) }, relay,
+                FolderDrives(drives), { EjectResult.SAFE_TO_UNPLUG }, reportsTo = null)
+        }
+    }
+}
+
+/** Every folder in [parent] is a drive that is plugged in. Moving one out of it takes that drive out. */
+class FolderDrives(private val parent: File) : DriveLister {
+    override fun look() = DriveLook(folders().map {
+        DriveInfo("practice-${it.name}", it.name, it.path, "exFAT", 2_000_000_000_000, 1_200_000_000_000, true, "USB")
+    })
+    override fun fingerprint() = folders().joinToString("\n") { it.name }
+    private fun folders() = parent.canonicalFile.listFiles { file -> file.isDirectory && !file.name.startsWith(".") }.orEmpty().sortedBy { it.name }
+}
+
+/** For practice only: a key anyone who can read the folder can read. */
+private class FileSecret(private val file: Path) : SecretSlot {
+    override fun read(): ByteArray? = if (Files.exists(file)) Files.readAllBytes(file) else null
+    override fun create(secret: ByteArray) = PrivateFiles.write(file, secret, replace = false)
+    override fun delete() { Files.deleteIfExists(file) }
+}

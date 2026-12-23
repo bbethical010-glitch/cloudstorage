@@ -1,0 +1,101 @@
+package com.pratham.cloudstorage.desktop.app
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.unit.Density
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.desktop.drives.DriveInfo
+import com.pratham.cloudstorage.ui_v2.components.weather.LocalReduceMotion
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
+import org.jetbrains.skia.EncodedImageFormat
+import org.junit.Test
+import java.io.File
+import kotlin.test.assertTrue
+
+/**
+ * Draws every screen without a window, with sample content, and leaves the pictures in `desktop/build/screens` to compare
+ * with docs/design/redesign/v2/desktop-final.html. Fails when one can't be drawn or comes out empty.
+ */
+class ScreensTest {
+    private val folder = File("build/screens").apply { mkdirs() }
+    private val now = System.currentTimeMillis(); private val day = 86_400_000L
+    private val drive = DriveInfo("a", "Samsung T7", "/x", "exFAT", 2_000_000_000_000, 1_200_000_000_000, true, "USB")
+    private val folders = listOf("Movies" to 312, "Photos" to 4120, "Work" to 831, "Music" to 618, "Backups" to 14, "School" to 96, "Recipes" to 43, "Trips" to 207)
+    private val files = listOf(Triple("Beach 014.jpg", 8_100_000L, 0), Triple("Tax 2025.pdf", 1_200_000L, 0), Triple("Holiday film.mp4", 1_900_000_000L, 1), Triple("Budget.xlsx", 212_000L, 1))
+        .map { (name, size, ago) -> CloudFile(name, name, false, size, now - ago * day) }
+    private val problem = AppProblem("Couldn't show", "LOAD")
+
+    private fun view(phase: Phase = Phase.ON, change: View.() -> Unit = {}) = View().apply {
+        this.phase = phase; owner = "maya"; link = "https://easy-storage-relay.onrender.com/node/5f1c0a77b2d94e6c8a135f1c0a77b2d9"; driveHere = true
+        drive = DriveCard("Samsung T7", 1_200_000_000_000, 2_000_000_000_000, canRemove = true)
+        found = listOf(this@ScreensTest.drive); pickedDrive = "a"; counts = { folders.toMap()[it] }
+        homeFolders = Loaded.Here(folders.map { HomeFolder(it.first, it.second) })
+        this.files = Loaded.Here(Listing(folders.map { CloudFile(it.first, it.first, true, 0, now) } + this@ScreensTest.files, 12))
+        happened = listOf(Happened(Lucide.ArrowUp, 2, "Asha added Beach 014.jpg", now), Happened(Lucide.ArrowDown, 1, "You downloaded Tax 2025.pdf", now), Happened(Lucide.User, 3, "Dev signed in", now),
+            Happened(Lucide.Trash2, 0, "You deleted Old notes.txt", now), Happened(Lucide.Folder, 4, "You made the folder Recipes", now - day), Happened(Lucide.ArrowUp, 2, "You added Budget.xlsx", now - 5 * day))
+        people = listOf(Person("1", "Maya", 0, true, true), Person("2", "Asha", 1, false, true), Person("3", "Dev", 0, false, true), Person("4", "Priya", 0, false, false))
+        shared = Loaded.Here(listOf(SharedFile("t", "Movies/Holiday film.mp4", false, now + 6 * day, "")))
+        bin = Loaded.Here(listOf(BinnedFile("1", "Old notes.txt", "Work", false, now + 30 * day), BinnedFile("2", "Drafts", "School", true, now + 24 * day)))
+        change()
+    }
+    private val moving = listOf(Moving("1", "Holiday film.mp4", 64, false, "2 minutes left", true), Moving("2", "Tax 2025.pdf", 38, true, "a few seconds left", true))
+    private fun off(stage: Stage, change: View.() -> Unit = {}) = view(Phase.OFF) { this.stage = stage; change() }
+    private fun setup(step: SetupStep, change: View.() -> Unit = {}) = view(Phase.SETUP) { this.step = step; change() }
+    private fun face(face: Face) = view { this.face = face; driveHere = face.driveHere }
+    private fun asked(ask: Ask, page: Page = Page.HOME) = view { this.page = page; this.ask = ask }
+
+    private val screens: Map<String, View> get() = linkedMapOf(
+        "setup-welcome" to setup(SetupStep.WELCOME), "setup-plug" to setup(SetupStep.DRIVE) { found = emptyList() }, "setup-found" to setup(SetupStep.DRIVE),
+        "setup-several" to setup(SetupStep.DRIVE) { found = listOf(drive0(), DriveInfo("b", "SANDISK", "/y", "FAT32", 64_000_000_000, 41_000_000_000, true, "USB")) },
+        "setup-folder" to setup(SetupStep.FOLDER) { setupProblem = "That’s your whole computer. Pick one folder in it." }, "setup-name" to setup(SetupStep.ACCOUNT),
+        "off" to off(Stage.Resting), "off-ready" to off(Stage.Ready), "off-gone" to off(Stage.DriveAway), "off-removed" to off(Stage.DriveRemoved), "off-almost" to off(Stage.AlmostRemoved), "off-folder" to off(Stage.FolderGone),
+        "off-nonet" to off(Stage.NoInternet), "off-failed" to off(Stage.DidNotWork), "off-denied" to off(Stage.NotAllowed), "off-key" to off(Stage.NeedsKey(false)), "off-keygone" to off(Stage.NeedsKey(true)),
+        "waking" to off(Stage.Waking(1)), "waking-slow" to off(Stage.Waking(1, true)), "awake" to off(Stage.Awake),
+        "off-settings" to off(Stage.Resting) { restSettings = true }, "off-settings-gone" to off(Stage.DriveAway) { restSettings = true; driveHere = false },
+        "home" to view(), "home-first" to view { showMissions = true; happened = emptyList() }, "home-quiet" to view { happened = emptyList() }, "home-moving" to view { face = Face.MOVING; moving = this@ScreensTest.moving },
+        "home-empty" to view { homeFolders = Loaded.Here(emptyList()); happened = emptyList() }, "home-error" to view { homeFolders = Loaded.Failed(problem) },
+        *Face.entries.filter { it != Face.ON && it != Face.MOVING }.map { "home-${it.name.lowercase()}" to face(it) }.toTypedArray(),
+        "files" to view { page = Page.FILES }, "files-inside" to view { page = Page.FILES; folder = "Movies"; files = Loaded.Here(Listing(this@ScreensTest.files, 700)) }, "files-empty" to view { page = Page.FILES; files = Loaded.Here(Listing(emptyList(), 0)) },
+        "files-gone" to face(Face.DRIVE_AWAY).apply { page = Page.FILES }, "files-nothing" to view { page = Page.FILES; words = "zzz"; files = Loaded.Here(Listing(emptyList(), 0)) }, "files-error" to view { page = Page.FILES; files = Loaded.Failed(problem) },
+        "bin" to view { page = Page.BIN }, "activity" to view { page = Page.ACTIVITY; moving = this@ScreensTest.moving; notFinished = listOf(NotFinished("9", "Trip photos.zip", false)) }, "sharing" to view { page = Page.SHARING }, "more" to view { page = Page.MORE },
+        "broken" to view(Phase.BROKEN) { broken = problem; brokenText = "Enablit can’t read its settings" to "Your files on the drive are fine. Restart your computer and try again." },
+        "toast" to view { toast = Toast("The name didn’t change", problem) },
+        "ask-how" to asked(Ask.How), "ask-code" to asked(Ask.Code), "ask-joined" to asked(Ask.PhoneIsIn), "ask-file" to asked(Ask.FileMenu(files[0]), Page.FILES), "ask-share" to asked(Ask.ShareFile(files[0]), Page.FILES), "ask-invite" to asked(Ask.Invite),
+        "ask-invited" to asked(Ask.Invited("Priya", "blue-river-lamp-581")), "ask-person" to asked(Ask.ChangePerson(Person("2", "Asha", 1, false, true)), Page.SHARING), "ask-busy" to asked(Ask.DriveBusy(false)), "ask-pick" to asked(Ask.PickDrive),
+        "ask-password" to asked(Ask.Password, Page.MORE).apply { askProblem = "The password now isn’t right." }, "ask-look" to asked(Ask.Look, Page.MORE), "ask-advanced" to asked(Ask.Advanced, Page.MORE), "ask-report" to asked(Ask.Report(problem)),
+        "ask-log" to asked(Ask.Log), "ask-off" to asked(Ask.TurnOffMoving).apply { moving = this@ScreensTest.moving }, "ask-close" to asked(Ask.FirstClose), "ask-rename" to asked(Ask.Rename(files[0])), "ask-empty" to asked(Ask.EmptyBin(7), Page.BIN),
+        "ask-data" to asked(Ask.RemoveData), "ask-sent" to asked(Ask.ReportDone(Reports.Outcome.SENT, "1a2b3c4d")),
+    )
+    private fun drive0() = drive
+
+    private fun draw(name: String, view: View, journey: Journey? = null, width: Int = 1080, height: Int = 666) = onWindowThread {
+        val scene = ImageComposeScene(width, height, Density(1f)) { CompositionLocalProvider(LocalReduceMotion provides true) { EnablitApp(view, NoActs, journey) } }
+        try {
+            // Some of it settles over a few frames: places are measured first, then drawn from.
+            var image = scene.render(0); for (frame in 1..12) image = scene.render(frame * 100_000_000L)
+            val bytes = image.encodeToData(EncodedImageFormat.PNG)!!.bytes
+            File(folder, "$name.png").writeBytes(bytes)
+            assertTrue(bytes.size > 6_000, "$name came out empty")
+        } finally { scene.close() }
+    }
+
+    /** As in the app. Drawn from another thread, Compose's own work on the window's thread can lock both up. */
+    private fun onWindowThread(work: () -> Unit) {
+        var failure: Throwable? = null
+        javax.swing.SwingUtilities.invokeAndWait { try { work() } catch (failed: Throwable) { failure = failed } }
+        failure?.let { throw it }
+    }
+
+    @Test fun `every screen can be drawn, light and dark`() {
+        val only = System.getProperty("enablit.screens")?.split(",")
+        for ((name, view) in screens) if (only == null || only.any { name.startsWith(it) }) for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) { view.look = mode; draw("$name-${mode.name.lowercase()}", view) }
+        draw("home-small-light", view { look = ThemeMode.LIGHT }, width = 1000, height = 610)
+    }
+
+    @Test fun `the way in and out at fixed moments`() {
+        fun moment(name: String, way: Way, ms: Float, view: View) = draw("$name-${ms.toInt()}", view.apply { look = ThemeMode.LIGHT }, Journey().apply { this.way = way; this.ms = ms })
+        for (ms in listOf(0f, 250f, 550f, 850f, 1100f, 1500f, 2300f)) moment("in", Way.ARRIVING, ms, view { stage = Stage.Awake })
+        for (ms in listOf(0f, 200f, 450f, 800f, 1150f)) moment("out", Way.LEAVING, ms, off(Stage.Resting))
+    }
+}
