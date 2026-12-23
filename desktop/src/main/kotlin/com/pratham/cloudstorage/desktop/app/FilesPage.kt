@@ -89,7 +89,7 @@ fun FilesPage(view: View, acts: Acts) = PageBody(scroll = false) {
     }
     val shown = view.files
     if (shown is Loaded.Failed) { CouldNotShow("Your files didn’t come up", shown.problem, acts, acts::reload); return@PageBody }
-    if (listing == null) { Say("Just a moment…", 16f); return@PageBody }
+    if (listing == null) { AMoment(); return@PageBody }
     if (listing.files.isEmpty()) { Nothing(Lucide.Search, "Nothing found", if (view.words.isBlank()) "There are none on your drive." else "Try fewer letters, or another word."); return@PageBody }
     val (folders, files) = listing.files.partition { it.isFolder }
     // Back to the top in another folder.
@@ -161,7 +161,7 @@ fun BinPage(view: View, acts: Acts) = PageBody {
     when {
         !here -> Gone(view, acts)
         bin is Loaded.Failed -> CouldNotShow("The Bin didn’t come up", bin.problem, acts) { acts.go(Page.BIN) }
-        bin is Loaded.Loading -> Say("Just a moment…", 16f)
+        bin is Loaded.Loading -> AMoment()
         items.isEmpty() -> Nothing(Lucide.Trash2, "Nothing in the Bin", "Files you delete show up here, so you can put them back.")
         else -> Rows(items.map { item -> { ListRow {
             FileTile(item.name, item.isFolder); TwoLines(item.name, "From ${item.from.ifEmpty { "Files" }} · ${Words.until(item.expiresAt)}"); Btn("Put back", { acts.putBack(item) })

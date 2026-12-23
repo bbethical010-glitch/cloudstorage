@@ -1,5 +1,16 @@
 package com.pratham.cloudstorage.desktop.app
 
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
@@ -91,6 +102,31 @@ class ScreensTest {
         val only = System.getProperty("enablit.screens")?.split(",")
         for ((name, view) in screens) if (only == null || only.any { name.startsWith(it) }) for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) { view.look = mode; draw("$name-${mode.name.lowercase()}", view) }
         draw("home-small-light", view { look = ThemeMode.LIGHT }, width = 1000, height = 610)
+    }
+
+    /** A screen reader asks for all of this; a mistake in it stops the window. Every button must say what it is, by itself. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `a screen reader can read every screen and name every button`() = runDesktopComposeUiTest(1080, 666) {
+        val all = screens; var shown by mutableStateOf(all.keys.first()); val unnamed = mutableListOf<String>()
+        setContent { CompositionLocalProvider(LocalReduceMotion provides true) { key(shown) { EnablitApp(all.getValue(shown), NoActs) } } }
+        for (name in all.keys) {
+            shown = name; waitForIdle()
+            val roots = onAllNodes(isRoot()).fetchSemanticsNodes(); var buttons = 0
+            fun read(node: SemanticsNode) {
+                val says = node.config
+                if (SemanticsActions.OnClick in says && SemanticsProperties.Disabled !in says) {
+                    buttons++
+                    val text = says.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text } + says.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString(" ")
+                    if (text.isBlank() && SemanticsActions.SetText !in says) unnamed += "$name at ${node.boundsInRoot}"
+                    if (text.length > 160) unnamed += "$name reads too much as one button: ${text.take(80)}"
+                }
+                node.children.forEach(::read)
+            }
+            roots.forEach(::read)
+            if (all.getValue(name).stage !is Stage.Waking && all.getValue(name).stage != Stage.Awake) assertTrue(buttons > 0, "$name has nothing to click")
+            if (all.getValue(name).ask != null) assertTrue(roots.size > 1, "$name shows no question")
+        }
+        assertTrue(unnamed.isEmpty(), unnamed.joinToString("\n"))
     }
 
     @Test fun `the way in and out at fixed moments`() {

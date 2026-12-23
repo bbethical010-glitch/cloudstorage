@@ -99,14 +99,14 @@ private fun ColumnScope.DriveStep(view: View, acts: Acts) {
             Title("Found your drive")
             Rows(listOf { ListRow(selected = true) { Tile(Lucide.HardDrive); TwoLines(view.found[0].name, freeWords(view.found[0])); Ic(Lucide.Check, 24.dp) } })
             Lead("Your files stay on the drive. Only this drive goes online, nothing else on your computer.")
-            Btn("Use this drive", acts::useDrive, kind = BtnKind.PRIMARY, big = true, enabled = !view.working)
+            Btn("Use this drive", notAtOnce(acts::useDrive), kind = BtnKind.PRIMARY, big = true, enabled = !view.working)
             Say("Your computer may ask for permission. Choose Allow.", 14.5f)
         }
         else -> {
             Title("Which drive?")
             Lead("This one goes online. You can change it later.")
             DrivePicker(view, acts)
-            Btn("Use this drive", acts::useDrive, kind = BtnKind.PRIMARY, big = true, enabled = !view.working)
+            Btn("Use this drive", notAtOnce(acts::useDrive), kind = BtnKind.PRIMARY, big = true, enabled = !view.working)
         }
     }
 }

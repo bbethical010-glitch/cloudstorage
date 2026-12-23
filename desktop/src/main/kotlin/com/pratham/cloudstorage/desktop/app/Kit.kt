@@ -53,6 +53,7 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -102,6 +103,13 @@ fun Modifier.focusLine(source: MutableInteractionSource, radius: Dp): Modifier {
 @Composable
 fun Modifier.press(source: MutableInteractionSource, enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit): Modifier =
     pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default).hoverable(source, enabled).clickable(source, null, enabled, role = role, onClick = onClick)
+
+/** Clicks stop here instead of reaching what lies underneath. Not a `clickable`, which a screen reader would read as one big button. */
+fun Modifier.stopsClicks(): Modifier = pointerInput(Unit) {}
+
+/** For a button that comes where another one was just clicked: a double-click must not answer it unseen. */
+@Composable
+fun notAtOnce(onClick: () -> Unit): () -> Unit { val since = remember { System.nanoTime() }; return { if (System.nanoTime() - since > 500_000_000) onClick() } }
 
 enum class BtnKind { PLAIN, PRIMARY, LINK }
 

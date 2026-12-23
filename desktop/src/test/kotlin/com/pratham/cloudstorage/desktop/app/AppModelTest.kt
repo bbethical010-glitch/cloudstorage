@@ -14,8 +14,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.Executors
@@ -67,13 +69,13 @@ class AppModelTest {
     }
     private fun AppModel.goOn() { on { turnOn(); assertEquals(Stage.Waking(0), view.stage) }; waitFor("the cloud") { phase == Phase.ON } }
 
+    /** As the page at the relay does it, saying where it comes from. */
     private fun signIn(link: String, name: String, password: String): Int {
         val base = link.substringBefore("/node/")
-        return (URL("$base/api/auth/login").openConnection() as HttpURLConnection).run {
-            requestMethod = "POST"; doOutput = true; setRequestProperty("X-Node-Id", link.substringAfter("/node/")); setRequestProperty("Content-Type", "application/json")
-            outputStream.use { it.write("""{"username":"$name","password":"$password"}""".toByteArray()) }; responseCode
-        }
+        return http.send(HttpRequest.newBuilder(URI("$base/api/auth/login")).header("Origin", base).header("X-Node-Id", link.substringAfter("/node/")).header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString("""{"username":"$name","password":"$password"}""")).build(), HttpResponse.BodyHandlers.ofString()).statusCode()
     }
+    private val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
 
     @Test fun `from plugging in to sharing, unplugging and off again`() {
         val app = model(relay()); app.setUp()
@@ -97,7 +99,8 @@ class AppModelTest {
         app.on { addFiles(listOf(film.toPath(), trip.toPath())) }
         app.waitFor("the added files") { files.orNull?.files.orEmpty().map { it.name }.containsAll(listOf("Film.mp4", "Trip")) && Mission.SEND in missions }
         assertTrue(film.readBytes().contentEquals(File(stick, "Film.mp4").readBytes())); assertEquals("a", File(stick, "Trip/Day 1/a.txt").readText())
-        assertTrue(app.view.happened.any { it.text == "You added Film.mp4" })
+        assertEquals(1, app.view.happened.count { it.text == "You added Film.mp4" }) // Said once.
+        app.on { addFiles(listOf(film.toPath())) }; app.waitFor("both") { files.orNull?.files.orEmpty().any { it.name == "Film (2).mp4" } }; assertEquals(300_000, File(stick, "Film.mp4").length())
         app.waitFor("the search") { counts("Trip") == 1 }
         app.on { search("bea") }; app.waitFor("what was looked for") { files.orNull?.files?.map { it.path } == listOf("Photos/beach.jpg") }
         app.on { filter(Kind.PHOTOS); search("") }; app.waitFor("the photos") { files.orNull?.files?.map { it.name } == listOf("beach.jpg") }

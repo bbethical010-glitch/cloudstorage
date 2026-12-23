@@ -10,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -153,7 +152,7 @@ fun StartScreen(view: View, acts: Acts) {
         tween(if (still) 0 else 900, easing = FastOutSlowInEasing), label = "sky")
     // The app is under it while one goes and the other comes: only the sky itself is see-through.
     val clear = when (journey.way) { Way.NONE -> 1f; Way.ARRIVING -> 1 - journey.piece(0, 700, FastOutSlowInEasing); Way.LEAVING -> journey.piece(120, 600, FastOutSlowInEasing) }
-    Box(Modifier.fillMaxSize().background(sky.copy(alpha = clear)).then(if (journey.way == Way.ARRIVING) Modifier else Modifier.clickable(remember { MutableInteractionSource() }, null, enabled = journey.way == Way.LEAVING) {})) {
+    Box(Modifier.fillMaxSize().background(sky.copy(alpha = clear)).then(if (journey.way == Way.ARRIVING) Modifier else Modifier.stopsClicks())) {
         Ground(look.plugged, look.led, Modifier.align(Alignment.BottomCenter).graphicsLayer {
             translationY = 140.dp.toPx() * when (journey.way) { Way.NONE -> 0f; Way.ARRIVING -> journey.piece(0, 560, DROP); Way.LEAVING -> 1 - journey.piece(260, 560, SOFT) }
         })

@@ -1,6 +1,6 @@
 # Desktop DT4: the app (2026-12-23, branch `feature/desktop-dt4`)
 
-The cloud behind the screens is built and tested. The screens are drawn and **wait for the owner's approval**; none is written in Compose yet.
+The owner approved the final mock-up on 2026-12-23 ("Yes, build it"). The app is built like it and has run on a Mac against a relay on the same computer. Not yet: a packaged app, Windows, a real drive in it.
 
 - Mock-up: `docs/design/redesign/v2/desktop.html` (launch config `design-mockups`), shared privately as https://claude.ai/artifact/QpAxH6oJVDdpkdSij3Noao
 - **The owner's answer (2026-12-23): changes to the overall look, with more detail and a different layout.** Three versions of Home to choose from:
@@ -22,7 +22,7 @@ The cloud behind the screens is built and tested. The screens are drawn and **wa
   - Needs small work in the node first: number of files per folder from the search index, and whether a person has signed in yet.
   - Not drawn, same pattern: damaged settings, opened twice.
 - **The owner's answer to that: no code on screen all the time, the essentials always at hand, and the same theory as the Android app (2026-12-23).**
-  **Final mock-up**, clickable: `docs/design/redesign/v2/desktop-final.html`, https://claude.ai/artifact/TQqkJi25niCgjfT7a4vmrR. Waits for approval. What it changes:
+  **Final mock-up**, clickable: `docs/design/redesign/v2/desktop-final.html`, https://claude.ai/artifact/TQqkJi25niCgjfT7a4vmrR. **Approved.** What it changes:
   - the phone's five places and words: Home, Files, Activity, Sharing, More; "Your cloud is on", "Your cloud is resting". The Bin opens from Files and More;
   - the weather card is the on/off switch, as on the phone; a problem shows in the same card and nothing else moves;
   - the QR code opens only from "Show code" (and "Show me" in Getting started);
@@ -57,7 +57,7 @@ The cloud behind the screens is built and tested. The screens are drawn and **wa
 - **Nothing starts without an owner** and a chosen drive (`SetupUnfinished`). `NodeState.failure` holds why it didn't start, for the screen and its report.
 - **"Not allowed" is not "unplugged":** where the system keeps a drive's content back (on a Mac, "Don't Allow"), the state is `DriveState.NOT_ALLOWED`. The app's `Info.plist` has the texts macOS shows when it asks.
 - **Changing the drive ends its share links for good**, also after coming back to it (the phone has the same rule: links belong to one storage). The app asks first.
-- **Nothing trusts port 8080 on a computer:** `NodeHost.localPages` is empty there, so pages of another program get no answer.
+- **Nothing trusts port 8080 on a computer:** `NodeHost.localPages` is empty there, so pages of another program get no answer. Only with a practice relay on this computer does it hold that relay's own pages.
 - **Notes about each drive** (the Bin's index, unfinished files) lie in a folder of their own per drive. Forgetting removes them after tidying up the drive.
 - **The web console** is built in from the phone's copy (`app/src/main/assets/web`); there is no third one to keep in step.
 
@@ -74,22 +74,38 @@ The cloud behind the screens is built and tested. The screens are drawn and **wa
   runtime built with the module list in `desktop/build.gradle.kts`. CI runs it on the installed app on both systems.
 - No test reaches the live relay or uses the owner's key.
 
-## After the approval
+## The app (`desktop/.../app/`)
 
-- Screens from the phone's kit: compile the files that hold it into `:desktop`, with a list in Gradle. Wording stays separate: the phone's says "tap", "Wi-Fi" and "phone".
-- **Every error can be reported there** (owner's rule, [PROBLEM_REPORTS.md](PROBLEM_REPORTS.md)). Check first what the backend takes from a computer.
-- A new password signs everyone out and ends invite links, and a new link needs a new key: both stop the cloud first and start it again after. They need methods on `ComputerNode` that
-  wait their turn like the others; the screens must not call `data.newAddress()` themselves.
-- **`ComputerNode` uses the live relay unless told otherwise.** Before `Main.kt` uses it, running from the source needs a local relay, a data folder and a key of its own.
-- Damaged settings can already fail in the constructor (`DriveChoice.load`), before there is a `NodeState`: open both in one place that shows the problem screen.
-- An ejected drive comes back only after it was taken out, so there is no "use it again". On Windows `EjectResult.RELEASED` must not say "safe".
-- Closing the window keeps the drive online only where there is a menu bar or tray icon. Quit, Cmd+Q and logging out stop it cleanly.
-- Staying awake on Windows belongs to the thread that asked, so it gets one of its own.
-- See what Compose 1.6 gives Narrator before promising that part of the acceptance.
-- Render the screens off-screen for review, in both themes.
+| File | What |
+|---|---|
+| `Main.kt`, `Window.kt` | Start; the window, the menu bar or tray menu, quitting, picking files, and what nothing else caught (`LastCatch`) |
+| `AppMode.kt` | Installed: this person's data, the live relay, real drives. Anything else is **practice** (below) |
+| `AppModel.kt`, `View.kt` | Everything a click does, and everything the screens show. The screens only read `View` and call `Acts` |
+| `CloudView.kt` | One place that turns the state of drive, relay and network into what is said about it |
+| `LocalCloud.kt` | Files, the Bin and sharing go through the cloud's own web address, with the owner's session kept in memory. The app has no second way to the files |
+| `EnablitApp.kt`, `StartScreen.kt`, `SetupScreen.kt`, `HomePage.kt`, `FilesPage.kt`, `OtherPages.kt`, `Dialogs.kt`, `Frame.kt`, `Journey.kt`, `Kit.kt`, `Look.kt` | The screens. Colours, type, icons and weather are the phone's own files, compiled in (`sharedLook` in Gradle); the wording is the computer's |
+| `Reports.kt` | "Report this problem": written down first, sent, kept up to a week without internet. Paths of a computer are taken out (`DiagnosticRedactor`) |
+
+- **Practice:** started from the source, the app never touches the live relay, the owner's key, real drives or the reports service. `./gradlew :desktop:practiceRelay`, then `./gradlew :desktop:run`;
+  folders in `desktop/build/practice/drives/` stand in for drives. Move one away to "pull" it.
+- **A new password or link** restarts the cloud, through `ComputerNode.changePassword` and `changeLink`, which wait their turn like the rest.
+- **Something nothing caught** makes a new window with "Something went wrong" and the report link; when that fails too, a plain box offers "Report and quit". Compose's own answer blocked the window.
+- **Closing the window** leaves the cloud on only where there is a menu bar or tray; elsewhere it quits. Quit, Cmd+Q and logging out stop it cleanly.
+
+### Tests
+
+- `AppModelTest`: what a person does, with the real relay: setup, on, sign in from its page, files, search, the Bin, a link, inviting and removing someone, pulling the drive, Safely remove, off and on;
+  no internet, a relay that never answers, a refused key, a drive in use, Windows' "one more step", password, link, closing, forgetting, damaged settings, a report.
+- `ScreensTest` draws every screen in light and dark, and the way in and out, into `desktop/build/screens/`. It also reads each as a screen reader does and wants a name on every button.
+- `ErrorsCanBeReportedTest`, `ReportsTest`, `CloudViewTest`.
+- **Run for real on 2026-12-23** (macOS, practice): setup, the start animation, every page, a sign-in from a browser that the app noticed, the drive away and back, quit. Found and fixed there:
+  a screen reader stopped the app at any open question; a double-click on "Let's go" also chose the drive; the title bar stayed light in dark mode.
+- **Seen once, not explained:** three sign-in calls through the relay got `LOCAL_NODE_TIMEOUT` (20 s each), then all was well. Not seen again in 74,000 paired requests to the server, 465 through the relay
+  and a repeat of the same steps from a fresh start. It wasn't logged then; now it is, so a report will show it.
 
 ## Limits
 
+- VoiceOver and Narrator themselves have not read the app (ledger). Using it with the keyboard only has not been walked through either.
 - The operator's remote-access switch and the dashboard don't know computers yet (DT5). The console still says "your phone" in places (DT5).
 - The drive is offline while the computer sleeps, unless staying awake is on.
 - The check on the reduced runtime makes no TLS connection, as nothing answers it. The module for it is in the list; the first packaged app has to prove it.

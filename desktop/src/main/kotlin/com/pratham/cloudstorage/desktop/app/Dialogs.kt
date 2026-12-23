@@ -3,8 +3,6 @@ package com.pratham.cloudstorage.desktop.app
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,7 +37,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -63,10 +60,10 @@ private fun Question(title: String, line: String? = null, acts: Acts, close: () 
                      end: @Composable RowScope.() -> Unit, content: (@Composable ColumnScope.() -> Unit)? = null) {
     val c = GraphiteTheme.colors
     Popup(Alignment.TopStart, onDismissRequest = close, properties = PopupProperties(focusable = true, dismissOnClickOutside = false, clippingEnabled = false)) {
-        Box(Modifier.fillMaxSize().background(c.overlay).clickable(remember { MutableInteractionSource() }, null, enabled = false) {}, Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(c.overlay).stopsClicks(), Alignment.Center) {
             val shape = RoundedCornerShape(8.dp)
             Column(Modifier.padding(24.dp).rises(title, 10f, 220).width(if (wide) 700.dp else 484.dp).lifted(5.dp, 8.dp).clip(shape).background(c.surfaceRaised).border(outlined(), shape)
-                .verticalScroll(rememberScrollState()).padding(28.dp, 26.dp).semantics { paneTitle = title }, Arrangement.spacedBy(14.dp)) {
+                .verticalScroll(rememberScrollState()).padding(28.dp, 26.dp), Arrangement.spacedBy(14.dp)) {
                 Head(title, 25f, weight = FontWeight.Bold, line = 1.12f)
                 if (line != null) Say(line)
                 content?.invoke(this)

@@ -757,6 +757,8 @@ class AppModel(
         view.toast = Toast(text, problem(text.replace("’", "'").replace(Regex("^.* wasn't (invited|removed)$"), "A person wasn't $1"), "$code ${reason(failure)}"))
     }
     override fun previewReport(problem: AppProblem, note: String, withComputer: Boolean) { view.ask = Ask.ReportText(problem, reports.compose(problem, note, withComputer, page()).readable()) }
+    /** When the window can't be drawn. Not on the window's thread. */
+    fun reportNow(problem: AppProblem) { runCatching { reports.send(reports.compose(problem, "", true, page())) }.onFailure { DebugEventLogger.failure("REPORT", it) } }
     override fun sendReport(problem: AppProblem, note: String, withComputer: Boolean) {
         if (view.working) return
         view.working = true

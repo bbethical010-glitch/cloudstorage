@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -24,7 +25,10 @@ import androidx.compose.ui.onExternalDrag
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Tray
+import androidx.compose.ui.window.LocalWindowExceptionHandlerFactory
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowExceptionHandler
+import androidx.compose.ui.window.WindowExceptionHandlerFactory
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberWindowState
@@ -44,6 +48,7 @@ import java.net.URI
 import java.nio.file.Path
 import java.nio.file.Paths
 import javax.swing.JFileChooser
+import javax.swing.JOptionPane
 import javax.swing.SwingUtilities
 import kotlin.concurrent.thread
 
@@ -94,10 +99,8 @@ fun runEnablit(atLogin: Boolean) {
     window.model = model
     window.open = !(atLogin && isTraySupported)
     val lessMotion = mutableStateOf(false)
-    Thread.setDefaultUncaughtExceptionHandler { _, failure ->
-        DebugEventLogger.failure("APP_CRASH", failure)
-        SwingUtilities.invokeLater { model.view.toast = Toast("Something went wrong", AppProblem("Something went wrong", "CRASH ${failure::class.simpleName}", ProblemKind.CRASH, System.currentTimeMillis())) }
-    }
+    val trouble = LastCatch(window, model)
+    Thread.setDefaultUncaughtExceptionHandler { _, failure -> trouble.happened(failure) }
     // Logging out or a "kill" gives no other sign. It is quick when the cloud is off already.
     Runtime.getRuntime().addShutdownHook(thread(start = false) { model.shutDown() })
     listenToSystem(window, model)
@@ -124,9 +127,11 @@ fun runEnablit(atLogin: Boolean) {
             Item("Report a problem", onClick = { window.show(); model.problem(AppProblem("Reported by the owner", "MANUAL", ProblemKind.MANUAL)) })
             Item("Quit", onClick = { if (view.moving.isNotEmpty()) window.show(); model.quit() })
         }
-        Window(onCloseRequest = model::closeWindow, visible = window.open, title = "Enablit", state = rememberWindowState(size = DpSize(1080.dp, 700.dp)), icon = remember { SmallCloud(color = true) }) {
+        CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides trouble) { key(trouble.window) { Window(onCloseRequest = model::closeWindow, visible = window.open, title = "Enablit", state = rememberWindowState(size = DpSize(1080.dp, 700.dp)), icon = remember { SmallCloud(color = true) }) {
             window.frame = this.window
             LaunchedEffect(Unit) { this@Window.window.minimumSize = Dimension(1000, 640) }
+            val dark = isDark(view.look)
+            LaunchedEffect(dark) { ThisComputer.dress(dark) }
             var over by remember { mutableStateOf(false) }
             CompositionLocalProvider(LocalReduceMotion provides lessMotion.value) {
                 Box(Modifier.fillMaxSize().onExternalDrag(enabled = view.phase == Phase.ON && view.driveHere && view.ask == null, onDragStart = { over = true }, onDragExit = { over = false }, onDrop = { drop ->
@@ -137,7 +142,38 @@ fun runEnablit(atLogin: Boolean) {
                     if (over) EnablitDesktopTheme(view.look) { Box(Modifier.fillMaxSize().border(6.dp, GraphiteTheme.colors.secondary)) }
                 }
             }
+        } } }
+    }
+}
+
+/**
+ * What nothing else caught. Compose's own answer is a box with the technical text that blocks the window. Here the person
+ * can report it: in a new window, since the old one may no longer draw, or, when that fails too, in a plain box.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+private class LastCatch(private val side: TheWindow, private val model: AppModel) : WindowExceptionHandlerFactory {
+    /** Changes when the window has to be made again. */
+    var window by mutableStateOf(0); private set
+    private var last = 0L; private var close = 0; private var asked = false
+
+    override fun exceptionHandler(window: java.awt.Window) = WindowExceptionHandler { failure -> happened(failure, inWindow = true) }
+
+    fun happened(failure: Throwable, inWindow: Boolean = false) {
+        DebugEventLogger.failure("APP_CRASH", failure)
+        SwingUtilities.invokeLater {
+            val now = System.nanoTime(); close = if (now - last < 10_000_000_000) close + 1 else 1; last = now
+            val problem = AppProblem("Something went wrong", "CRASH ${failure::class.simpleName}", ProblemKind.CRASH, System.currentTimeMillis())
+            if (inWindow && close > 3) lastWord(problem)
+            else { model.view.toast = Toast(problem.title, problem); if (inWindow) { model.view.ask = null; window++ } }
         }
+    }
+
+    private fun lastWord(problem: AppProblem) {
+        if (asked) return
+        asked = true
+        val report = "Report and quit"
+        val answer = JOptionPane.showOptionDialog(null, "Enablit can’t show its window. Your files are fine.", "Enablit", JOptionPane.DEFAULT_OPTION, JOptionPane.ERROR_MESSAGE, null, arrayOf(report, "Quit"), report)
+        if (answer == 0) thread(name = "report") { model.reportNow(problem); SwingUtilities.invokeLater(side::end) } else side.end()
     }
 }
 

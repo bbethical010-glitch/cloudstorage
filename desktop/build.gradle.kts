@@ -18,6 +18,8 @@ dependencies {
     implementation("net.java.dev.jna:jna-platform:5.14.0")
 
     testImplementation(kotlin("test-junit"))
+    // What a screen reader is told about each screen (ScreensTest).
+    @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class) testImplementation(compose.desktop.uiTestJUnit4)
     testImplementation(testFixtures(project(":node-core")))
     testImplementation("io.ktor:ktor-server-test-host:2.2.4")
 }
@@ -27,6 +29,8 @@ kotlin {
 }
 
 // The drive tests run on real volumes in CI; its log is all there is to see why one failed.
+// Classes side by side, each in a process of its own. Not in CI, where the drive tests share real volumes.
+tasks.withType<Test>().configureEach { if (System.getenv("CI") == null) maxParallelForks = 3 }
 tasks.withType<Test>().configureEach { testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }
 
 // The look of the phone app: its colours, type, icons and the weather. One copy, in :app; these files use no Android.

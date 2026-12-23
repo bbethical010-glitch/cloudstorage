@@ -41,8 +41,11 @@ import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
 import com.pratham.cloudstorage.ui_v2.theme.graphiteColorScheme
 
 @Composable
+fun isDark(mode: ThemeMode) = when (mode) { ThemeMode.SYSTEM -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
+
+@Composable
 fun EnablitDesktopTheme(mode: ThemeMode, content: @Composable () -> Unit) {
-    val dark = when (mode) { ThemeMode.SYSTEM -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
+    val dark = isDark(mode)
     val colors = if (dark) GraphiteDarkColors else GraphiteLightColors
     CompositionLocalProvider(LocalGraphiteColors provides colors) {
         MaterialTheme(graphiteColorScheme(colors), GraphiteShapes, EnablitTypographyV2) {

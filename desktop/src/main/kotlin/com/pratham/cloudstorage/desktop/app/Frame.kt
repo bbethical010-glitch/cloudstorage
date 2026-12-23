@@ -22,8 +22,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -38,6 +41,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.ui_v2.components.weather.WeatherState
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
@@ -118,6 +122,10 @@ fun PageBody(least: Dp = 0.dp, scroll: Boolean = true, content: @Composable Colu
         }
     }
 }
+
+/** Said only when it takes long enough to wonder. */
+@Composable
+fun AMoment() { var long by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { delay(400); long = true }; if (long) Say("Just a moment…", 16f) }
 
 @Composable
 fun PageHead(title: String, line: String, back: (() -> Unit)? = null, acts: @Composable RowScope.() -> Unit = {}) =

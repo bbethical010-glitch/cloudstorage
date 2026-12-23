@@ -262,7 +262,8 @@ class ComputerNode(
             uploadJournal = data.uploads.toFile(), nodeId = { id }, relayBaseUrl = { relayBaseUrl },
             running = { states.value.power == NodeState.Power.ON },
             consoleAsset = { path -> ComputerNode::class.java.getResourceAsStream("/$path") ?: throw FileNotFoundException(path) },
-            localPages = emptyList(), // Port 8080 is another program's here.
+            // Not the phone's list: port 8080 is another program's here. A practice relay on this computer has its own pages.
+            localPages = listOfNotNull(java.net.URI(relayBaseUrl).takeIf { it.scheme == "http" && it.host == "127.0.0.1" }?.authority),
             publicAccessChanged = { run?.let { now -> now.scope.launch { tellRelay(now) } } },
             peers = MutableStateFlow(emptyList()), activity = activity, signInLimiter = signIns,
             mediaTokens = ConcurrentHashMap(), fileMutex = fileMutex, filesChanged = { changes.update { it + 1 } },

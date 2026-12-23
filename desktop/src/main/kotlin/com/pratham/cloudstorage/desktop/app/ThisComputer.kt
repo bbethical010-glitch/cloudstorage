@@ -3,6 +3,7 @@ package com.pratham.cloudstorage.desktop.app
 import com.pratham.cloudstorage.DebugEventLogger
 import com.sun.jna.Library
 import com.sun.jna.Native
+import com.sun.jna.NativeLibrary
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg
 import com.sun.jna.ptr.IntByReference
@@ -102,6 +103,21 @@ object ThisComputer {
     private const val SPI_GETCLIENTAREAANIMATION = 0x1042
     private const val ES_CONTINUOUS = 0x80000000.toInt()
     private const val ES_SYSTEM_REQUIRED = 0x00000001
+
+    /** The Mac's title bar and menus, light or dark with the app. Windows does its own. */
+    fun dress(dark: Boolean) {
+        if (!mac) return
+        try {
+            val objc = NativeLibrary.getInstance("objc"); val send = objc.getFunction("objc_msgSend")
+            fun kind(name: String) = objc.getFunction("objc_getClass").invokePointer(arrayOf(name))
+            fun say(name: String) = objc.getFunction("sel_registerName").invokePointer(arrayOf(name))
+            val name = send.invokePointer(arrayOf(kind("NSString"), say("stringWithUTF8String:"), if (dark) "NSAppearanceNameDarkAqua" else "NSAppearanceNameAqua"))
+            val look = send.invokePointer(arrayOf(kind("NSAppearance"), say("appearanceNamed:"), name))
+            val app = send.invokePointer(arrayOf(kind("NSApplication"), say("sharedApplication")))
+            // Only the Mac's own first thread may change it.
+            send.invokeVoid(arrayOf(app, say("performSelectorOnMainThread:withObject:waitUntilDone:"), say("setAppearance:"), look, 0.toByte()))
+        } catch (failure: LinkageError) { DebugEventLogger.failure("TITLE_BAR", failure) }
+    }
 
     @Suppress("FunctionName")
     private interface User32 : Library {
