@@ -38,7 +38,8 @@ fun ControlPrivacyCardV2() {
             "Every few hours this phone sends the Enablit service its phone code, app version, Android version and " +
                 "whether notifications are on, and gets notices back, such as “time for an update”. While " +
                 "notifications are allowed it also sends a push token (through Google Firebase) so you can be told " +
-                "when your cloud stops. File names, contents and passwords are never sent.",
+                "when your cloud stops. Opening the app also asks whether your version is still supported, without saying " +
+                "anything about you or this phone. File names, contents and passwords are never sent.",
             style = EnablitTypographyV2.bodySmall,
             color = c.text2
         )

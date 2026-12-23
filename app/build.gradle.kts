@@ -141,6 +141,9 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
 
+    // Google Play's own update screen (AppUpdater).
+    implementation("com.google.android.play:app-update:2.1.0")
+
     // Ktor for embedded web server
     implementation("io.ktor:ktor-server-core:2.2.4")
     implementation("io.ktor:ktor-server-netty:2.2.4")

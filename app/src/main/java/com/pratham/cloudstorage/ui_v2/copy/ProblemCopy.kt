@@ -23,7 +23,8 @@ enum class FixAction(val label: String) {
     OPEN_BATTERY("Open battery settings"),
     SHOW_AUTOLAUNCH("Show me how"),
     ALLOW_NOTIFICATIONS("Allow notifications"),
-    PICK_ANOTHER_NAME("Pick another name");
+    PICK_ANOTHER_NAME("Pick another name"),
+    UPDATE_APP("Update Enablit");
 }
 
 data class ProblemCopy(val level: CopyLevel, val title: String, val why: String, val fix: FixAction?, val weather: WeatherState?)
@@ -61,12 +62,13 @@ fun AndroidOperationV2.failureTitle(): String = when (this) {
 }
 
 /** Notices from the control plane and setup gaps. */
-enum class NoticeKind { BLOCKED, REMOTE_PAUSED, UPDATE_REQUIRED, MAINTENANCE, LOCAL_ONLY, BATTERY, AUTO_LAUNCH, NOTIFICATIONS }
+enum class NoticeKind { BLOCKED, REMOTE_PAUSED, UPDATE_REQUIRED, UPDATE_AVAILABLE, MAINTENANCE, LOCAL_ONLY, BATTERY, AUTO_LAUNCH, NOTIFICATIONS }
 
 fun NoticeKind.problem(): ProblemCopy = when (this) {
     NoticeKind.BLOCKED -> ProblemCopy(CopyLevel.Stop, "This phone can't use Enablit online", "Your files stay safe on your drive. If you think this is a mistake, copy the details and tell us.", FixAction.COPY_DETAILS, WeatherState.Needs)
     NoticeKind.REMOTE_PAUSED -> ProblemCopy(CopyLevel.Quiet, "Enablit online is taking a short break", "We're fixing something. Your files still work on your home Wi-Fi. It comes back by itself.", null, WeatherState.Local)
-    NoticeKind.UPDATE_REQUIRED -> ProblemCopy(CopyLevel.Stop, "Time for a quick update", "This version is too old to connect. Updating takes a minute.", null, WeatherState.Needs)
+    NoticeKind.UPDATE_REQUIRED -> ProblemCopy(CopyLevel.Stop, "Time for a quick update", "This version of Enablit is too old to keep using. Your files stay where they are. Your cloud switches off for a moment while Enablit updates.", FixAction.UPDATE_APP, WeatherState.Needs)
+    NoticeKind.UPDATE_AVAILABLE -> ProblemCopy(CopyLevel.Nudge, "A new version is ready", "Your cloud switches off for a moment while Enablit updates.", FixAction.UPDATE_APP, null)
     NoticeKind.MAINTENANCE -> ProblemCopy(CopyLevel.Quiet, "A note from Enablit", "", null, null)
     NoticeKind.LOCAL_ONLY -> ProblemCopy(CopyLevel.Quiet, "Only on your Wi-Fi", "Your cloud is on but can't be reached from outside right now. It reconnects by itself.", null, WeatherState.Local)
     NoticeKind.BATTERY -> ProblemCopy(CopyLevel.Nudge, "Your phone may pause Enablit", "Some phones stop apps when the screen is off. Set battery use to Unrestricted to keep your link working.", FixAction.OPEN_BATTERY, WeatherState.On)

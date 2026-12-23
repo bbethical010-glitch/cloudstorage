@@ -6,6 +6,7 @@ import { actorOf, apiError, readJson, requireSession, requireStepUp, type AdminA
 import { apiHealth, githubSummary, renderSummary } from './integrations';
 import { parseServiceAccount, serviceAccountProblem } from '../shared/fcm';
 import { sendToNode, TEST_MESSAGE } from '../jobs/pushAlerts';
+import { newestLive, readMeta, readReleases } from '../jobs/playSync';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -210,6 +211,18 @@ function credentialsReport(
       rotateDays: 365,
     },
     {
+      name: 'PLAY_SERVICE_ACCOUNT',
+      purpose: 'Reads releases from Google Play (separate account, never used to publish)',
+      location: 'Worker secret (admin)',
+      status: env.PLAY_SERVICE_ACCOUNT ? (parseServiceAccount(env.PLAY_SERVICE_ACCOUNT) ? 'configured' : 'action') : 'optional_missing',
+      detail: env.PLAY_SERVICE_ACCOUNT
+        ? parseServiceAccount(env.PLAY_SERVICE_ACCOUNT)
+          ? `Project ${parseServiceAccount(env.PLAY_SERVICE_ACCOUNT)!.project_id}.`
+          : `Set, but unusable: ${serviceAccountProblem(env.PLAY_SERVICE_ACCOUNT, 'PLAY_SERVICE_ACCOUNT')}`
+        : 'Needed to announce and require new versions by itself. See docs/production/PLAY_SYNC_SETUP.md.',
+      rotateDays: 365,
+    },
+    {
       name: 'Play upload key',
       purpose: 'Signs release builds',
       location: 'Your machine only',
@@ -281,6 +294,18 @@ dataRoutes.get('/overview', async (c) => {
     attention.push({ severity: 'info', title: 'Add this computer’s fingerprint', detail: 'Sign in with Touch ID or Windows Hello instead of scanning a QR code with your phone.', href: '/security' });
   if (failedLogins >= 5) attention.push({ severity: 'warning', title: `${failedLogins} failed sign-in attempts in 24 h`, detail: 'Review the audit log.', href: '/audit' });
   if (openReports > 0) attention.push({ severity: 'warning', title: `${openReports} open abuse report${openReports === 1 ? '' : 's'}`, detail: 'Hosting rules expect timely action.', href: '/abuse' });
+  const [playMeta, playReleases] = await Promise.all([readMeta(db), readReleases(db)]);
+  const everyoneCanGet = newestLive(playReleases)?.version_code ?? null;
+  // A halted release, or a mistyped minimum: those phones are locked out with nothing to update to.
+  if (minVersion > 0 && playReleases.length > 0 && (everyoneCanGet ?? 0) < minVersion)
+    attention.push({
+      severity: 'critical',
+      title: 'Phones are asked for a version not everyone can get',
+      detail: `The minimum is ${minVersion}, but ${everyoneCanGet === null ? 'no version is' : `only ${everyoneCanGet} is`} rolled out to everyone on Google Play. Lower the minimum or finish the rollout.`,
+      href: '/config',
+    });
+  if (c.env.PLAY_SERVICE_ACCOUNT && playMeta.error)
+    attention.push({ severity: 'warning', title: 'Google Play could not be checked', detail: playMeta.error, href: '/config' });
   if (belowMin > 0) attention.push({ severity: 'info', title: `${belowMin} active phone${belowMin === 1 ? '' : 's'} below the minimum version`, detail: `Minimum versionCode is ${minVersion}.`, href: '/fleet' });
 
   return c.json({

@@ -32,7 +32,7 @@ export const CONFIG_DEFINITIONS = [
   {
     key: 'min_app_version_code',
     label: 'Minimum app version code',
-    description: 'Phones below this versionCode are told to update. 0 turns the check off.',
+    description: 'Phones below this versionCode cannot use the app until they update. Raise it only once the new version is out to everyone on Google Play. 0 turns the check off.',
     defaultValue: 0,
     public: true,
     sensitive: true,
@@ -88,6 +88,19 @@ export const CONFIG_DEFINITIONS = [
     key: 'offline_alerts_enabled',
     label: 'Offline push alerts',
     description: 'Send "Your cloud is offline" to a phone the relay has seen offline for 10 minutes (at most once per outage and per 6 hours).',
+    defaultValue: true,
+    public: false,
+    sensitive: false,
+    consumedBy: 'control backend',
+    parse(value: unknown): boolean {
+      if (typeof value !== 'boolean') throw new ConfigError('must be true or false');
+      return value;
+    },
+  } satisfies ConfigDefinition<boolean>,
+  {
+    key: 'play_announcements_enabled',
+    label: 'Announce new versions',
+    description: 'Three hours after a new version is rolled out to everyone on Google Play, notify phones on older versions once. Needs the Google Play sync.',
     defaultValue: true,
     public: false,
     sensitive: false,

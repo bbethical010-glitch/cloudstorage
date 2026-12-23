@@ -2,6 +2,7 @@ package com.pratham.cloudstorage
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -27,6 +28,11 @@ object ControlPlane {
     private const val WORK_NAME = "control_plane_checkin"
     private const val TIMEOUT_MS = 15_000
 
+    /** Android's own default names the phone's model, which is only shared with the owner's consent. */
+    private const val USER_AGENT = "Enablit"
+    private const val MAX_ANSWER_BYTES = 16 * 1024
+
+    private val stateLock = Any()
     private val stateFlowInternal = MutableStateFlow<ControlState?>(null)
 
     fun stateFlow(context: Context): StateFlow<ControlState?> {
@@ -121,6 +127,7 @@ object ControlPlane {
                 readTimeout = TIMEOUT_MS
                 doOutput = true
                 useCaches = false
+                setRequestProperty("User-Agent", USER_AGENT)
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("X-Node-Id", signed.nodeId)
                 setRequestProperty("X-Node-Public-Key", signed.publicKey)
@@ -145,13 +152,66 @@ object ControlPlane {
             error = "signing_failed"
         }
 
-        val next = ControlPolicy.afterAttempt(current, status, response, System.currentTimeMillis(), error)
-        save(app, next)
+        // Applied to the state as it is now, not as it was before the request: the version check runs beside this one.
+        val next = change(app) { ControlPolicy.afterAttempt(it, status, response, System.currentTimeMillis(), error) }
         DebugEventLogger.log(
             "CONTROL_CHECKIN reason=$reason status=${status ?: "none"} error=${next.lastError ?: "none"} " +
                 "remoteAccess=${next.remoteAccessEnabled} minVersion=${next.minAppVersionCode} blocked=${next.blocked}"
         )
         next
+    }
+
+    @Volatile private var versionAskedAt: Long? = null
+
+    fun updateRequired(context: Context): Boolean = ControlPolicy.updateRequired(state(context), BuildConfig.VERSION_CODE.toLong())
+
+    /**
+     * Asks for the oldest supported version whenever the app is opened, also before an owner account exists.
+     * The request carries nothing about this phone. Without an answer the last known minimum stays.
+     */
+    suspend fun checkVersion(context: Context): Unit = withContext(Dispatchers.IO) {
+        val app = context.applicationContext
+        val now = SystemClock.elapsedRealtime()
+        if (!ControlPolicy.shouldCheckVersion(versionAskedAt, now, updateRequired(app))) return@withContext
+        val baseUrl = BuildConfig.CONTROL_API_BASE_URL.trimEnd('/')
+        if (baseUrl.isBlank()) return@withContext
+        versionAskedAt = now
+
+        var status: Int? = null
+        var config: PublicControlConfig? = null
+        try {
+            val connection = (URL("$baseUrl/v1/public/config").openConnection() as HttpURLConnection).apply {
+                connectTimeout = TIMEOUT_MS
+                readTimeout = TIMEOUT_MS
+                useCaches = false
+                setRequestProperty("User-Agent", USER_AGENT)
+            }
+            try {
+                status = connection.responseCode
+                if (status in 200..299) {
+                    config = ControlCheckinProtocol.parsePublicConfig(connection.inputStream.use { it.readUpTo(MAX_ANSWER_BYTES) })
+                }
+            } finally {
+                connection.disconnect()
+            }
+        } catch (_: java.io.IOException) {
+            // Offline or the backend is away: keep what we knew.
+        }
+        val next = change(app) { ControlPolicy.afterPublicConfig(it, status, config) }
+        // Without an answer, the next time the app comes to the front may ask again at once.
+        if (config == null) versionAskedAt = null
+        DebugEventLogger.log("CONTROL_VERSION_CHECK status=${status ?: "none"} minVersion=${next.minAppVersionCode}")
+    }
+
+    private fun java.io.InputStream.readUpTo(limit: Int): String {
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(4096)
+        while (out.size() < limit) {
+            val read = read(buffer, 0, minOf(buffer.size, limit - out.size()))
+            if (read < 0) break
+            out.write(buffer, 0, read)
+        }
+        return out.toString("UTF-8")
     }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -167,6 +227,12 @@ object ControlPlane {
             maintenanceBanner = p.getString("maintenance_banner", "") ?: "",
             blocked = p.getBoolean("blocked", false)
         )
+    }
+
+    /** Every change to the state goes through here, one at a time, so two requests can't undo each other. */
+    private fun change(context: Context, update: (ControlState) -> ControlState): ControlState = synchronized(stateLock) {
+        val before = state(context)
+        update(before).also { if (it != before) save(context, it) }
     }
 
     private fun save(context: Context, state: ControlState) {

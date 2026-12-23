@@ -1442,3 +1442,10 @@ the times in the entry above (needs a sign-in the owner agrees to):
   - App: the folder path, sorting, list and pictures, the place kept in a long folder, the drag handle; the viewer with photo, video, sound, PDF, text and a damaged file,
     turning the phone with a file open, "open in another app"; the messages after delete, rename, new folder and transfers; all of it on a USB drive and after unplugging it.
   Still open from the V2238: its leftover test folder and temporary account, the empty-folder fix on that phone and with a USB drive.
+
+### 2026-12-23 — Required app updates (branch `feat/required-app-update`): DEFERRED_TESTS
+
+- **Needs Google Play** (Play Console account, internal app sharing, two builds with the same signing key and a higher `versionCode`): Play's update screen from the
+  required screen and from the Home card; turning it down; losing the connection halfway and opening the app again; the cloud coming back on after the update.
+- **On any phone:** the update screen with the minimum raised (this blocks every phone below it, so use a separate backend, not the live one); Back leaves the app; the cloud keeps
+  answering behind the screen; lowering the minimum lets the phone back in within about 15 s; offline before and after.

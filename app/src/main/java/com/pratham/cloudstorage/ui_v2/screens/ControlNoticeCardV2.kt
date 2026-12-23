@@ -33,10 +33,10 @@ import com.pratham.cloudstorage.ControlState
 /** The single most important notice from the operator's remote config, if any, with any extra text to show. */
 internal data class ControlNotice(val kind: NoticeKind, val body: String? = null, val details: String? = null)
 
-internal fun controlNoticeFor(state: ControlState, versionCode: Long, versionName: String, now: Long): ControlNotice? = when {
+/** A required update is not a notice: it replaces the whole app, see `UpdateGateV2`. */
+internal fun controlNoticeFor(state: ControlState, versionName: String, now: Long): ControlNotice? = when {
     state.blocked -> ControlNotice(NoticeKind.BLOCKED, details = "Blocked by the operator · version $versionName")
     !ControlPolicy.remoteAccessAllowed(state, now) -> ControlNotice(NoticeKind.REMOTE_PAUSED)
-    ControlPolicy.updateRequired(state, versionCode) -> ControlNotice(NoticeKind.UPDATE_REQUIRED, details = "Version $versionName is older than the oldest supported version.")
     state.maintenanceBanner.isNotBlank() -> ControlNotice(NoticeKind.MAINTENANCE, body = state.maintenanceBanner)
     else -> null
 }
@@ -46,7 +46,7 @@ fun ControlNoticeCardV2(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val flow = remember { ControlPlane.stateFlow(context) }
     val state by flow.collectAsState()
-    val notice = state?.let { controlNoticeFor(it, BuildConfig.VERSION_CODE.toLong(), BuildConfig.VERSION_NAME, System.currentTimeMillis()) } ?: return
+    val notice = state?.let { controlNoticeFor(it, BuildConfig.VERSION_NAME, System.currentTimeMillis()) } ?: return
 
     val copy = notice.kind.problem()
     ProblemCard(

@@ -154,17 +154,49 @@ class ControlPolicyTest {
     }
 
     @Test fun homeShowsTheMostImportantNoticeFirst() {
-        assertNull(controlNoticeFor(ControlState(), 18, "1.18", now))
-        assertEquals(NoticeKind.MAINTENANCE, controlNoticeFor(ControlState(maintenanceBanner = "Hi"), 18, "1.18", now)?.kind)
-        assertEquals("Hi", controlNoticeFor(ControlState(maintenanceBanner = "Hi"), 18, "1.18", now)?.body)
-        assertEquals(NoticeKind.UPDATE_REQUIRED, controlNoticeFor(ControlState(minAppVersionCode = 19, maintenanceBanner = "Hi"), 18, "1.18", now)?.kind)
-        assertEquals(
-            NoticeKind.REMOTE_PAUSED,
-            controlNoticeFor(ControlState(remoteAccessEnabled = false, lastCheckinAt = now, minAppVersionCode = 19), 18, "1.18", now)?.kind
-        )
+        assertNull(controlNoticeFor(ControlState(), "1.18", now))
+        assertEquals(NoticeKind.MAINTENANCE, controlNoticeFor(ControlState(maintenanceBanner = "Hi"), "1.18", now)?.kind)
+        assertEquals("Hi", controlNoticeFor(ControlState(maintenanceBanner = "Hi"), "1.18", now)?.body)
+        assertEquals(NoticeKind.REMOTE_PAUSED, controlNoticeFor(ControlState(remoteAccessEnabled = false, lastCheckinAt = now), "1.18", now)?.kind)
         assertEquals(
             NoticeKind.BLOCKED,
-            controlNoticeFor(ControlState(blocked = true, remoteAccessEnabled = false, lastCheckinAt = now), 18, "1.18", now)?.kind
+            controlNoticeFor(ControlState(blocked = true, remoteAccessEnabled = false, lastCheckinAt = now), "1.18", now)?.kind
         )
+    }
+
+    // ── The version check when the app opens ──
+
+    @Test fun theVersionCheckReadsTheBackendsPlainSettings() {
+        val config = ControlCheckinProtocol.parsePublicConfig("""{"min_app_version_code":21,"remote_access_enabled":false,"maintenance_banner":"x"}""")
+        assertEquals(21L, config?.min_app_version_code)
+        assertNull(ControlCheckinProtocol.parsePublicConfig("<html>sign in to this Wi-Fi</html>"))
+        assertNull(ControlCheckinProtocol.parsePublicConfig(""))
+    }
+
+    @Test fun theVersionCheckChangesOnlyTheMinimum() {
+        val before = ControlState(lastCheckinAt = 5, lastAttemptAt = 6, lastError = "e", remoteAccessEnabled = true, maintenanceBanner = "b")
+        val after = ControlPolicy.afterPublicConfig(before, 200, PublicControlConfig(21, false, "other"))
+        assertEquals(before.copy(minAppVersionCode = 21), after)
+        assertEquals("lowering it lets people back in", 0L, ControlPolicy.afterPublicConfig(after, 200, PublicControlConfig(0)).minAppVersionCode)
+    }
+
+    @Test fun withoutAnAnswerTheLastKnownMinimumStays() {
+        val blocked = ControlState(minAppVersionCode = 21)
+        assertEquals(blocked, ControlPolicy.afterPublicConfig(blocked, null, null))
+        assertEquals(blocked, ControlPolicy.afterPublicConfig(blocked, 503, PublicControlConfig(0)))
+        assertEquals(blocked, ControlPolicy.afterPublicConfig(blocked, 200, PublicControlConfig()))
+        assertEquals("never locks anyone out by itself", ControlState(), ControlPolicy.afterPublicConfig(ControlState(), null, null))
+    }
+
+    @Test fun aFailedCheckInDoesNotUndoAFreshMinimum() {
+        val fresh = ControlPolicy.afterPublicConfig(ControlState(), 200, PublicControlConfig(21))
+        assertEquals(21L, ControlPolicy.afterAttempt(fresh, null, null, now, "unreachable").minAppVersionCode)
+    }
+
+    @Test fun theVersionIsAskedForOncePerMinuteAndSoonerWhileBlocked() {
+        assertTrue(ControlPolicy.shouldCheckVersion(null, 5, updateRequired = false))
+        assertFalse(ControlPolicy.shouldCheckVersion(1_000, 31_000, updateRequired = false))
+        assertTrue(ControlPolicy.shouldCheckVersion(1_000, 61_000, updateRequired = false))
+        assertTrue(ControlPolicy.shouldCheckVersion(1_000, 31_000, updateRequired = true))
     }
 }

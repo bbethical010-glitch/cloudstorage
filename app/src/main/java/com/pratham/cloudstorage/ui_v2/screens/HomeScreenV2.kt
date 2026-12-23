@@ -113,6 +113,8 @@ fun HomeScreenV2(
     tour: MissionTourController? = null,
     onConnectPhone: (() -> Unit)? = null,
     onResetPassword: (() -> Unit)? = null,
+    /** A newer version on Google Play, or null. */
+    updateOffer: UpdateOfferV2? = null,
 ) {
     val c = GraphiteTheme.colors
     // S09: "works in any browser" only when the cloud is really reachable online.
@@ -157,6 +159,7 @@ fun HomeScreenV2(
 
         // Problems right under the weather ("One quick fix below"); each hides itself when not needed.
         ControlNoticeCardV2()
+        updateOffer?.let { UpdateAvailableCardV2(it) }
         RelayIssueCardV2(isNodeRunning = isNodeRunning, onOpenSettings = onOpenSettings)
         BackgroundAccessCardV2(isNodeRunning = isNodeRunning)
         AutoLaunchCardV2(isNodeRunning = isNodeRunning)

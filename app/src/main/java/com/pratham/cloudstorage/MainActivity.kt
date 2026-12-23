@@ -21,7 +21,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.pratham.cloudstorage.ui_v2.screens.MainAppContainerV2
+import com.pratham.cloudstorage.ui_v2.screens.UpdateGateV2
+import com.pratham.cloudstorage.ui_v2.screens.UpdateOfferV2
+import com.pratham.cloudstorage.ui_v2.screens.UpdateRequiredScreenV2
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -183,6 +187,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val appUpdater by lazy { AppUpdater(this, AppUpdateManagerFactory.create(applicationContext)) }
+    private val updateLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        appUpdater.onResult(result.resultCode)
+    }
+
     private val scanQrLauncher = registerForActivityResult(ScanContract()) { result ->
         val contents = result.contents ?: return@registerForActivityResult
         val target = JoinLinkContract.parseQr(contents, appLinkHost())
@@ -289,102 +298,130 @@ class MainActivity : ComponentActivity() {
                     operationError = operationErrorState.value
                 )
 
-                MainAppContainerV2(
-                    profileManager = remember(authPrefs) { ProfileManager(authPrefs) },
-                    uiState = uiState,
-                    isNodeRunning = isNodeRunningState.value,
-                    isNodeStarting = isNodeStartingState.value,
-                    tunnelStatus = tunnelStatusState.value,
-                    selectedUri = selectedUriState.value,
-                    shareCode = shareCodeState.value,
-                    relayBaseUrl = relayBaseUrlState.value,
-                    cpu = healthCpuState.value,
-                    memory = healthMemState.value,
-                    speed = healthIoState.value,
-                    recentEvents = recentEventsState.toList(),
-                    guestAccessEnabled = guestAccessEnabledState.value,
-                    memoryMode = memoryModeState.value,
-                    remoteSnapshot = remoteSnapshotState.value,
-                    filesState = filesState,
-                    transferSnapshot = transferSnapshot,
-                    hasOwnerAccount = hasAccount,
-                    hasSeenTutorial = hasSeenTutorial,
-                    onFinishTutorial = {
-                        appPrefs.edit().putBoolean("tutorial_completed_v3", true).apply()
-                        hasSeenTutorial = true
-                    },
-                    onToggleNode = { toggleNode() },
-                    onSelectFolder = { selectFolder() },
-                    onCopyCode = {
-                        // S17: copy the console link the browser accepts, not a bare id.
-                        val link = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrlState.value, shareCodeState.value)
-                        if (link != null) copyToClipboard(link, "Console link copied")
-                        else Toast.makeText(this, "Start the node and set a relay address first.", Toast.LENGTH_SHORT).show()
-                    },
-                    onShareInvite = { role, hours -> shareInviteForRole(role, hours) },
-                    onScanQr = { scanQRCode() },
-                    pendingJoinNodeId = pendingJoinNodeState.value,
-                    onJoinHandled = {
-                        pendingJoinNodeState.value = null
-                        pendingJoinSourceState.value = null
-                    },
-                    onUploadFile = {
-                        if (VaultPathPolicy.isInVault(filesViewModel.controller.state.value.path)) {
-                            filesViewModel.controller.reportFailure(VaultPathPolicy.NATIVE_WRITE_MESSAGE)
-                        } else scanDocument()
-                    },
-                    onNavigateFiles = { path -> filesViewModel.controller.refresh(path) },
-                    onRefreshFiles = { filesViewModel.controller.refresh() },
-                    onCreateFolder = { name -> filesViewModel.controller.create(name) },
-                    onRenameFile = { doc, newName -> filesViewModel.controller.rename(doc, newName) },
-                    onDeleteFile = { doc -> filesViewModel.controller.delete(doc) },
-                    onOpenFile = { entry -> openNativeFile(entry) },
-                    onCancelTransfer = { id -> TransferManager.requestCancellation(id) },
-                    onClearTransferHistory = { TransferManager.clearHistory() },
-                    onConnectRemote = { nodeId, relayUrl, username, pass -> connectRemoteClient(nodeId, relayUrl, username, pass) },
-                    onDisconnectRemote = { disconnectRemoteClient() },
-                    onRefreshRemoteFiles = { refreshRemoteFiles() },
-                    onToggleGuestAccess = { toggleGuestAccess(it) },
-                    onSetMemoryMode = { setMemoryMode(it) },
-                    themeMode = themeModeState.value,
-                    onSetThemeMode = { mode ->
-                        ThemePreferences.write(this@MainActivity, mode)
-                        themeModeState.value = mode
-                    },
-                    onUpdateRelayBaseUrl = { updateRelayBaseUrl(it) },
-                    onResetPassword = { resetNodePassword() },
-                    onOpenBatterySettings = { openBatterySettings() },
-                    onOpenNotificationSettings = { openNotificationSettings() },
-                    onSetOwnerPassword = { username, pass ->
-                        runCatching { NodeSecurity.establishLocalOwner(authPrefs, username, pass) }
-                            .onSuccess {
-                                hasAccount = true
-                                ownerSetupRequiredState.value = false
-                                operationErrorState.value = null
-                                Toast.makeText(this@MainActivity, "Password set successfully", Toast.LENGTH_SHORT).show()
+                val control by remember { ControlPlane.stateFlow(this) }.collectAsState()
+                val update by appUpdater.state.collectAsState()
+                UpdateGateV2(
+                    required = control?.let { ControlPolicy.updateRequired(it, BuildConfig.VERSION_CODE.toLong()) } == true,
+                    updateScreen = {
+                        UpdateRequiredScreenV2(
+                            versionName = BuildConfig.VERSION_NAME,
+                            opening = update.opening,
+                            failed = update.failed,
+                            filesMoving = transferSnapshot.active.size,
+                            onUpdate = { appUpdater.update(updateLauncher) },
+                            onOpenStore = { appUpdater.openStorePage() },
+                        )
+                        // Lets people back in soon after the oldest supported version is lowered again.
+                        LaunchedEffect(Unit) {
+                            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                                while (true) {
+                                    delay(ControlPolicy.VERSION_CHECK_BLOCKED_INTERVAL_MS)
+                                    ControlPlane.checkVersion(this@MainActivity)
+                                }
                             }
-                            .onFailure {
-                                reportOperationFailure(AndroidOperationV2.OWNER_SETUP, it.message ?: "Could not set the local owner")
-                                Toast.makeText(this@MainActivity, it.message ?: "Could not set password", Toast.LENGTH_LONG).show()
-                            }
+                        }
                     },
-                    onRetryOperation = { retryOperation() },
-                    onDismissOperation = { operationErrorState.value = null }
-                )
-                // The reset confirmation was lost in an earlier rebuild, so "Reset your password" did nothing.
-                // Same behaviour and warning as the original dialog; the reset itself is unchanged.
-                if (ownerResetConfirmationState.value) {
-                    GDialog(
-                        title = "Reset your password?",
-                        message = "This turns your cloud off, signs everyone out and cancels every invite. Then you set a " +
-                            "new name and password on this phone. Your files, your folder and your link stay as they are. " +
-                            "A password can't be reset from a browser.",
-                        confirmLabel = "Reset and sign everyone out",
-                        onConfirm = { confirmOwnerReset() },
-                        onDismiss = { ownerResetConfirmationState.value = false },
-                        destructive = true,
-                        icon = Lucide.RotateCcwKey,
+                ) {
+                    MainAppContainerV2(
+                        profileManager = remember(authPrefs) { ProfileManager(authPrefs) },
+                        uiState = uiState,
+                        isNodeRunning = isNodeRunningState.value,
+                        isNodeStarting = isNodeStartingState.value,
+                        tunnelStatus = tunnelStatusState.value,
+                        selectedUri = selectedUriState.value,
+                        shareCode = shareCodeState.value,
+                        relayBaseUrl = relayBaseUrlState.value,
+                        cpu = healthCpuState.value,
+                        memory = healthMemState.value,
+                        speed = healthIoState.value,
+                        recentEvents = recentEventsState.toList(),
+                        guestAccessEnabled = guestAccessEnabledState.value,
+                        memoryMode = memoryModeState.value,
+                        remoteSnapshot = remoteSnapshotState.value,
+                        filesState = filesState,
+                        transferSnapshot = transferSnapshot,
+                        hasOwnerAccount = hasAccount,
+                        hasSeenTutorial = hasSeenTutorial,
+                        onFinishTutorial = {
+                            appPrefs.edit().putBoolean("tutorial_completed_v3", true).apply()
+                            hasSeenTutorial = true
+                        },
+                        onToggleNode = { toggleNode() },
+                        onSelectFolder = { selectFolder() },
+                        onCopyCode = {
+                            // S17: copy the console link the browser accepts, not a bare id.
+                            val link = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrlState.value, shareCodeState.value)
+                            if (link != null) copyToClipboard(link, "Console link copied")
+                            else Toast.makeText(this, "Start the node and set a relay address first.", Toast.LENGTH_SHORT).show()
+                        },
+                        onShareInvite = { role, hours -> shareInviteForRole(role, hours) },
+                        onScanQr = { scanQRCode() },
+                        pendingJoinNodeId = pendingJoinNodeState.value,
+                        onJoinHandled = {
+                            pendingJoinNodeState.value = null
+                            pendingJoinSourceState.value = null
+                        },
+                        onUploadFile = {
+                            if (VaultPathPolicy.isInVault(filesViewModel.controller.state.value.path)) {
+                                filesViewModel.controller.reportFailure(VaultPathPolicy.NATIVE_WRITE_MESSAGE)
+                            } else scanDocument()
+                        },
+                        onNavigateFiles = { path -> filesViewModel.controller.refresh(path) },
+                        onRefreshFiles = { filesViewModel.controller.refresh() },
+                        onCreateFolder = { name -> filesViewModel.controller.create(name) },
+                        onRenameFile = { doc, newName -> filesViewModel.controller.rename(doc, newName) },
+                        onDeleteFile = { doc -> filesViewModel.controller.delete(doc) },
+                        onOpenFile = { entry -> openNativeFile(entry) },
+                        onCancelTransfer = { id -> TransferManager.requestCancellation(id) },
+                        onClearTransferHistory = { TransferManager.clearHistory() },
+                        onConnectRemote = { nodeId, relayUrl, username, pass -> connectRemoteClient(nodeId, relayUrl, username, pass) },
+                        onDisconnectRemote = { disconnectRemoteClient() },
+                        onRefreshRemoteFiles = { refreshRemoteFiles() },
+                        onToggleGuestAccess = { toggleGuestAccess(it) },
+                        onSetMemoryMode = { setMemoryMode(it) },
+                        themeMode = themeModeState.value,
+                        onSetThemeMode = { mode ->
+                            ThemePreferences.write(this@MainActivity, mode)
+                            themeModeState.value = mode
+                        },
+                        onUpdateRelayBaseUrl = { updateRelayBaseUrl(it) },
+                        onResetPassword = { resetNodePassword() },
+                        onOpenBatterySettings = { openBatterySettings() },
+                        onOpenNotificationSettings = { openNotificationSettings() },
+                        onSetOwnerPassword = { username, pass ->
+                            runCatching { NodeSecurity.establishLocalOwner(authPrefs, username, pass) }
+                                .onSuccess {
+                                    hasAccount = true
+                                    ownerSetupRequiredState.value = false
+                                    operationErrorState.value = null
+                                    Toast.makeText(this@MainActivity, "Password set successfully", Toast.LENGTH_SHORT).show()
+                                }
+                                .onFailure {
+                                    reportOperationFailure(AndroidOperationV2.OWNER_SETUP, it.message ?: "Could not set the local owner")
+                                    Toast.makeText(this@MainActivity, it.message ?: "Could not set password", Toast.LENGTH_LONG).show()
+                                }
+                        },
+                        onRetryOperation = { retryOperation() },
+                        onDismissOperation = { operationErrorState.value = null },
+                        updateOffer = update.offeredVersion?.let {
+                            UpdateOfferV2(update.opening, update.failed, onUpdate = { appUpdater.update(updateLauncher) }, onLater = { appUpdater.later() })
+                        }
                     )
+                    // The reset confirmation was lost in an earlier rebuild, so "Reset your password" did nothing.
+                    // Same behaviour and warning as the original dialog; the reset itself is unchanged.
+                    if (ownerResetConfirmationState.value) {
+                        GDialog(
+                            title = "Reset your password?",
+                            message = "This turns your cloud off, signs everyone out and cancels every invite. Then you set a " +
+                                "new name and password on this phone. Your files, your folder and your link stay as they are. " +
+                                "A password can't be reset from a browser.",
+                            confirmLabel = "Reset and sign everyone out",
+                            onConfirm = { confirmOwnerReset() },
+                            onDismiss = { ownerResetConfirmationState.value = false },
+                            destructive = true,
+                            icon = Lucide.RotateCcwKey,
+                        )
+                    }
                 }
             }
         }
@@ -496,6 +533,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Neither holds the screen up: the app shows at once with what it last knew.
+        lifecycleScope.launch { ControlPlane.checkVersion(this@MainActivity) }
+        appUpdater.onAppInFront(ControlPlane.updateRequired(this), updateLauncher)
         // In front of the user, so Android allows starting the service. No-op while it runs or after a stop by hand.
         NodeAutoStart.startIfWanted(this, "app_opened")
         val selected = selectedUriState.value
@@ -521,6 +561,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        appUpdater.close()
         runCatching { unbindService(remoteServiceConnection) }
         remoteClientService = null
         super.onDestroy()
