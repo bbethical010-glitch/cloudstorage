@@ -1,7 +1,8 @@
-name: Desktop (DT0)
+name: Desktop
 
-# Builds the Mac and Windows host app (docs/production/DESKTOP_PLAN.md, DT0): unit tests, the installer, and a
-# probe run on the packaged app's own runtime (drives + secure key store). Installers are unsigned (beta).
+# Builds the Mac and Windows app: unit tests, the installer with its checksum, and a check of the packaged app on its own
+# runtime (drives, secure key store, the node, a secure connection). Installers are unsigned (beta). Nothing is published
+# here: that is a step of its own (docs/production/DESKTOP_DT6_DOWNLOADS.md).
 on:
   push:
     branches: [ "main" ]
@@ -20,11 +21,9 @@ jobs:
       matrix:
         include:
           - os: macos-latest   # Apple silicon
-            task: packageDmg
-            installer: desktop/build/compose/binaries/main/dmg/*.dmg
+            installer: mac-arm64.dmg
           - os: windows-latest # x64
-            task: packageMsi
-            installer: desktop/build/compose/binaries/main/msi/*.msi
+            installer: windows-x64.msi
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -55,9 +54,13 @@ jobs:
           skipped=$(echo "$real" | sed -E 's/.* skipped="([0-9]+)".*/\1/')
           if [ "$skipped" != "$allowed" ]; then echo "RealVolumeTest skipped $skipped, expected $allowed"; exit 1; fi
 
+      # Its name says which computers it is for, so a runner of another kind fails here instead of being offered to people.
       - name: Package installer
         shell: bash
-        run: ./gradlew --no-daemon --console=plain :desktop:${{ matrix.task }}
+        run: |
+          ./gradlew --no-daemon --console=plain :desktop:release
+          cd desktop/build/release && ls -l && ls Enablit-*-${{ matrix.installer }}
+          if command -v sha256sum >/dev/null; then sha256sum -c ./*.sha256; else shasum -a 256 -c ./*.sha256; fi
 
       - name: Probe the packaged app (macOS)
         if: runner.os == 'macOS'
@@ -146,19 +149,11 @@ jobs:
           Enablit "--key-drop=$data"
           if (Test-Path "$data\second-account-check.protected") { throw 'the key is still there after forgetting' }
 
-      - name: Installer size and checksum
-        shell: bash
-        run: |
-          for f in ${{ matrix.installer }}; do
-            ls -l "$f"
-            if command -v sha256sum >/dev/null; then sha256sum "$f"; else shasum -a 256 "$f"; fi
-          done
-
       - name: Upload installer and probe report
         uses: actions/upload-artifact@v4
         with:
           name: enablit-desktop-${{ runner.os }}
           path: |
-            ${{ matrix.installer }}
+            desktop/build/release/*
             ${{ runner.temp }}/probe.txt
           retention-days: 14

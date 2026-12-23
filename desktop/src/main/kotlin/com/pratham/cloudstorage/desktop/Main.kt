@@ -11,5 +11,7 @@ fun main(args: Array<String>) {
     // The same check in two halves, with time in between to try the key from another computer account (CI only).
     args.firstOrNull { it.startsWith("--key-keep=") }?.let { println(KeyCheck.keep(java.io.File(it.substringAfter('='))).take(6)); return }
     args.firstOrNull { it.startsWith("--key-drop=") }?.let { KeyCheck.drop(java.io.File(it.substringAfter('='))); return }
+    // Trying the packaged app without touching this computer's Enablit: see AppMode.
+    args.firstOrNull { it.startsWith("--practice=") }?.let { System.setProperty("enablit.practice", it.substringAfter('=')) }
     runEnablit(atLogin = ThisComputer.AT_LOGIN in args)
 }

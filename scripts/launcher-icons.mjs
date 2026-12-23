@@ -47,11 +47,55 @@ for (const [rel, content] of Object.entries(files)) {
 }
 // The vector layers must use the same placement as the SVG and PNGs.
 const placement = `android:scaleX="${SCALE}" android:scaleY="${SCALE}" android:translateX="${TX}" android:translateY="${TY}"`;
+for (const icon of ['icns', 'ico']) if (check && !existsSync(join(root, `desktop/icons/enablit.${icon}`))) problems.push(`desktop/icons/enablit.${icon} is missing: run npm run icons:launcher`);
 for (const layer of ['foreground', 'monochrome']) {
   const rel = `app/src/main/res/drawable/ic_launcher_${layer}.xml`;
   if (!readFileSync(join(root, rel), 'utf8').includes(placement)) problems.push(`${rel} must use ${placement}`);
 }
 if (problems.length) { console.error(`Launcher icon: ${problems.join('; ')}`); process.exit(1); }
+
+// The computer app's icons (desktop/icons/, used by desktop/build.gradle.kts). A Mac icon leaves the margin every Mac
+// icon has around its rounded square; the Windows one fills its square.
+async function desktopIcons(page) {
+  const art = square('18 18 72 72', 0).replace('<rect x="0" y="0" width="108" height="108" ', '<rect x="18" y="18" width="72" height="72" rx="16" ');
+  const draw = (size, inset) => page.evaluate(async ({ svg, size, inset }) => {
+    const image = new Image(); image.src = 'data:image/svg+xml;base64,' + btoa(svg); await image.decode();
+    const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
+    const context = canvas.getContext('2d'); const edge = size * inset;
+    context.imageSmoothingQuality = 'high'; context.drawImage(image, edge, edge, size - 2 * edge, size - 2 * edge);
+    return { png: canvas.toDataURL('image/png').split(',')[1], rgba: Array.from(size <= 64 ? context.getImageData(0, 0, size, size).data : []) };
+  }, { svg: art.replace('<svg ', '<svg width="1024" height="1024" '), size, inset });
+  mkdirSync(join(root, 'desktop/icons'), { recursive: true });
+
+  const parts = [];
+  for (const [type, size] of [['ic11', 32], ['ic12', 64], ['ic07', 128], ['ic13', 256], ['ic08', 256], ['ic14', 512], ['ic09', 512], ['ic10', 1024]]) {
+    const png = Buffer.from((await draw(size, 100 / 1024)).png, 'base64');
+    const head = Buffer.alloc(8); head.write(type, 0, 'ascii'); head.writeUInt32BE(png.length + 8, 4); parts.push(head, png);
+  }
+  const body = Buffer.concat(parts); const top = Buffer.alloc(8); top.write('icns', 0, 'ascii'); top.writeUInt32BE(body.length + 8, 4);
+  writeFileSync(join(root, 'desktop/icons/enablit.icns'), Buffer.concat([top, body]));
+
+  // Small sizes as bitmaps: not every part of Windows reads a PNG inside an .ico.
+  const images = [];
+  for (const size of [16, 24, 32, 48, 64, 256]) {
+    const { png, rgba } = await draw(size, 0);
+    if (size === 256) { images.push([size, Buffer.from(png, 'base64')]); continue; }
+    const mask = Math.ceil(size / 32) * 4 * size; const bitmap = Buffer.alloc(40 + size * size * 4 + mask);
+    bitmap.writeUInt32LE(40, 0); bitmap.writeInt32LE(size, 4); bitmap.writeInt32LE(size * 2, 8); bitmap.writeUInt16LE(1, 12); bitmap.writeUInt16LE(32, 14); bitmap.writeUInt32LE(size * size * 4 + mask, 20);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const from = (y * size + x) * 4; const to = 40 + ((size - 1 - y) * size + x) * 4;
+      bitmap[to] = rgba[from + 2]; bitmap[to + 1] = rgba[from + 1]; bitmap[to + 2] = rgba[from]; bitmap[to + 3] = rgba[from + 3];
+    }
+    images.push([size, bitmap]);
+  }
+  const list = Buffer.alloc(6 + images.length * 16); list.writeUInt16LE(1, 2); list.writeUInt16LE(images.length, 4);
+  let at = list.length;
+  images.forEach(([size, data], i) => {
+    const o = 6 + i * 16; list[o] = size % 256; list[o + 1] = size % 256; list.writeUInt16LE(1, o + 4); list.writeUInt16LE(32, o + 6);
+    list.writeUInt32LE(data.length, o + 8); list.writeUInt32LE(at, o + 12); at += data.length;
+  });
+  writeFileSync(join(root, 'desktop/icons/enablit.ico'), Buffer.concat([list, ...images.map(([, data]) => data)]));
+}
 
 if (process.argv.includes('--png')) {
   const { chromium } = createRequire(join(root, 'ui/package.json'))('playwright');
@@ -73,6 +117,7 @@ if (process.argv.includes('--png')) {
   }
   // Play Console listing icon: full square, Play applies its own mask.
   await render('design/icons/launcher/play-store-512.png', 512, 'full');
+  await desktopIcons(page);
   await browser.close();
 }
 console.log(`Launcher icon ${check ? 'check passed' : 'generated'}${process.argv.includes('--png') ? ' (with PNGs)' : ''}.`);

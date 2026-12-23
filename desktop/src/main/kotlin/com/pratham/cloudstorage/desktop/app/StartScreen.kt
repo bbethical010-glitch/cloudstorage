@@ -183,6 +183,9 @@ fun StartScreen(view: View, acts: Acts) {
                 Column(Modifier.rises(look.title), horizontalAlignment = Alignment.CenterHorizontally) { look.act(acts) }
             }
         }
+        if (look.settings && view.update != null) Btn("A new version is ready", acts::getUpdate, Modifier.align(Alignment.TopStart).padding(top = 16.dp, start = 20.dp).graphicsLayer {
+            if (journey.way == Way.LEAVING) alpha = journey.piece(760, 400, FastOutSlowInEasing)
+        }, BtnKind.LINK, size = 15f)
         if (look.settings) Btn("Settings", { acts.openSettings(true) }, Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 20.dp).graphicsLayer {
             if (journey.way == Way.LEAVING) alpha = journey.piece(760, 400, FastOutSlowInEasing)
         }, BtnKind.LINK, size = 15f)

@@ -21,6 +21,7 @@ import com.pratham.cloudstorage.desktop.host.CheckIns
 import com.pratham.cloudstorage.desktop.host.ComputerNode
 import com.pratham.cloudstorage.desktop.host.NodeState
 import com.pratham.cloudstorage.desktop.host.Service
+import com.pratham.cloudstorage.desktop.host.Updates
 import com.pratham.cloudstorage.desktop.secrets.AlreadyRunning
 import com.pratham.cloudstorage.desktop.secrets.ComputerData
 import com.pratham.cloudstorage.desktop.secrets.KeyUnavailable
@@ -80,7 +81,7 @@ class AppModel(
     /** The least time each step of waking up stays readable, and "Your cloud is on!" before Home arrives. */
     private val readMs: Long = 450, private val awakeMs: Long = 1_150, private val giveUpMs: Long = 90_000,
     /** How often it looks whether a check-in is due, and by which clock. */
-    private val checkMs: Long = 60_000, private val clock: () -> Long = System::currentTimeMillis,
+    private val checkMs: Long = 60_000, private val version: String = Reports.VERSION, private val clock: () -> Long = System::currentTimeMillis,
 ) : Acts {
     val view = View().apply { mac = ThisComputer.mac }
     private val scope = CoroutineScope(SupervisorJob() + ui)
@@ -90,6 +91,7 @@ class AppModel(
     private var node: ComputerNode? = null
     private var cloud: LocalCloud? = null
     private var checkIns: CheckIns? = null
+    private var updates: Updates? = null
     private val service = MutableStateFlow(Service.OPEN)
     private val settings: KeyValueStore? get() = data?.settings
 
@@ -118,7 +120,8 @@ class AppModel(
                         DriveHosting(choice, folder, drives, files, mode.drives, mode.ejector)
                     }.also { this@AppModel.node = it }
                     if (cloud == null) cloud = LocalCloud(data, node)
-                    if (checkIns == null) checkIns = CheckIns(data, mode.control, Reports.VERSION, clock = clock) { node.state.value.power == NodeState.Power.ON }
+                    if (checkIns == null) checkIns = CheckIns(data, mode.control, version, clock = clock) { node.state.value.power == NodeState.Power.ON }
+                    if (updates == null) updates = Updates(data.settings, mode.control, version, clock = clock)
                     // What was known last time, before the cloud can go on.
                     service.value = checkIns!!.service(); node.allowInternet(service.value != Service.PAUSED)
                     Triple(NodeSecurity.canServe(data.accounts), node.drive.value != null, NodeSecurity.getStoredUsername(data.accounts))
@@ -128,6 +131,7 @@ class AppModel(
                 view.stayAwake = settings!!.getBoolean(AWAKE, false)
                 view.owner = opened.third.orEmpty()
                 view.forgotten = checkIns!!.forgotten
+                showUpdate()
                 watch()
                 if (opened.first && opened.second) {
                     view.phase = Phase.OFF
@@ -181,6 +185,10 @@ class AppModel(
                 service.value = checkIns!!.service(); view.note = checkIns!!.note() // What nobody confirms any more lapses.
                 if (view.phase == Phase.ON && connected.value) checkingIn { checkInIfDue() }
             } }
+            launch { while (isActive) {
+                try { updates!!.lookIfDue(); showUpdate() } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { DebugEventLogger.failure("UPDATE_LOOK", failure) }
+                delay(checkMs)
+            } }
             launch { TransferManager.snapshot.sample(300).collect { show(it.items) } }
             launch { node.activity.events.collect { happened(it) } }
             launch { node.filesChanged.sample(400).collect { if (view.phase == Phase.ON) refreshFiles() } }
@@ -198,6 +206,27 @@ class AppModel(
             // Something the owner did in Finder: the pages look again now and then while they are open.
             launch { while (isActive) { delay(LOOK_AGAIN_MS); if (view.phase == Phase.ON && view.driveHere) refreshFiles(quietly = true) } }
             launch(Dispatchers.IO) { while (isActive) { runCatching { reports.sendWaiting() }.onFailure { DebugEventLogger.failure("REPORT_WAITING", it) }; delay(15 * 60_000L) } }
+        }
+    }
+
+    private fun showUpdate() {
+        val updates = updates!!; val ready = updates.ready()
+        view.update = updates.toSay()
+        view.about = About(version, ready, if (ready != null) false else if (updates.heard) true else null)
+        // The screen that asks for it has its own way there; a question from before would lie over it.
+        if (view.update?.needed == true && view.ask is Ask.About) view.ask = null
+    }
+    override fun getUpdate() {
+        val asked = view.ask
+        scope.launch {
+            try { withContext(Dispatchers.IO) { ThisComputer.browse(DOWNLOAD) }; if (view.ask === asked) view.ask = Ask.Updating }
+            catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say("The download page didn’t open. It is enablit.pages.dev/download", "DOWNLOAD_PAGE", failure) }
+        }
+    }
+    override fun laterUpdate() {
+        scope.launch {
+            try { updates!!.later(); showUpdate() }
+            catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say("This couldn’t be saved", "UPDATE_LATER", failure) }
         }
     }
 
@@ -831,6 +860,8 @@ class AppModel(
         private const val FIRST_LOOK_MS = 8_000L; private const val SLOW_MS = 9_000L
         private const val PAGE = 200; private const val MOST = 500
         const val HELP = "https://enablit.pages.dev/support/"
+        /** Fixed here on purpose: see [Updates]. */
+        const val DOWNLOAD = "https://enablit.pages.dev/download/"
         const val PRIVACY = "https://enablit.pages.dev/privacy/"
 
         private val ENDINGS: Map<Kind, List<String>> = run {

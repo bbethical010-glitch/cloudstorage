@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.security.MessageDigest
 
 // The Mac and Windows host app (docs/production/DESKTOP_PLAN.md): puts the drive plugged into this computer online.
 plugins {
@@ -27,6 +28,10 @@ dependencies {
 kotlin {
     jvmToolchain(17)
 }
+
+// The one place that says which version this is: desktop/gradle.properties. Three plain numbers, as Windows and macOS need them.
+val desktopVersion = property("enablit.desktop.version").toString()
+require(Regex("[1-9]\\d{0,2}\\.\\d{1,3}\\.\\d{1,5}").matches(desktopVersion)) { "enablit.desktop.version must be three numbers like 1.2.3, not $desktopVersion" }
 
 // The drive tests run on real volumes in CI; its log is all there is to see why one failed.
 // Classes side by side, each in a process of its own. Not in CI, where the drive tests share real volumes.
@@ -69,6 +74,10 @@ tasks.named<Test>("test") {
     dependsOn(":relay:installDist")
     inputs.dir(relay)
     systemProperty("enablit.relay.lib", relay.get().asFile.path)
+    // What the installer holds, for the check that its licences are listed (LicencesTest).
+    val bundled = configurations.named("runtimeClasspath")
+    inputs.files(bundled)
+    doFirst { systemProperty("enablit.bundled", bundled.get().files.joinToString(",") { it.name }) }
 }
 
 compose.desktop {
@@ -79,14 +88,14 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi)
             packageName = "Enablit"
-            // jpackage needs MAJOR > 0 for a .dmg; the spike is not a release.
-            packageVersion = "1.0.0"
+            packageVersion = desktopVersion
             description = "Keeps your drive online with Enablit"
             vendor = "Enablit"
             // A jlinked runtime: EC keys need jdk.crypto.ec, the plist parser needs java.xml, the web server's library mentions
             // java.management. `Enablit --probe` starts the node on this runtime, so a missing one shows in CI.
             modules("java.xml", "jdk.crypto.ec", "java.naming", "jdk.unsupported", "java.instrument", "java.management", "jdk.security.auth")
             macOS {
+                iconFile.set(project.file("icons/enablit.icns"))
                 bundleID = "com.pratham.cloudstorage.desktop"
                 // What macOS shows when it asks for the owner's permission; without a text it may refuse without asking.
                 infoPlist {
@@ -96,11 +105,41 @@ compose.desktop {
                 }
             }
             windows {
+                iconFile.set(project.file("icons/enablit.ico"))
                 menuGroup = "Enablit"
+                shortcut = true
                 // Fixed forever: Windows uses it to upgrade an installed Enablit in place.
                 upgradeUuid = "d156d537-a0c8-41bd-ade0-4eb7feb1470d"
             }
         }
+    }
+}
+
+/**
+ * What gets published: the installer under the name people download, a `.sha256` file beside it, and `release-<platform>.json`,
+ * from which `backend/scripts/publish-desktop.mjs` and the website take the version, size and checksum.
+ */
+val mac = org.gradle.internal.os.OperatingSystem.current().isMacOsX
+tasks.register("release") {
+    group = "distribution"
+    description = "Builds this computer's installer with its checksum into desktop/build/release."
+    dependsOn(if (mac) "packageDmg" else "packageMsi")
+    val from = layout.buildDirectory.file(if (mac) "compose/binaries/main/dmg/Enablit-$desktopVersion.dmg" else "compose/binaries/main/msi/Enablit-$desktopVersion.msi")
+    val into = layout.buildDirectory.dir("release")
+    val platform = if (mac) "macos" else "windows"
+    // Built on the machine that will run it, so the name says what this one is.
+    val arch = when (System.getProperty("os.arch")) { "aarch64", "arm64" -> "arm64"; else -> "x64" }
+    val name = "Enablit-$desktopVersion-${if (mac) "mac" else "windows"}-$arch.${if (mac) "dmg" else "msi"}"
+    inputs.file(from); inputs.property("name", name); outputs.dir(into)
+    doLast {
+        val folder = into.get().asFile; folder.deleteRecursively(); folder.mkdirs()
+        val file = from.get().asFile.copyTo(File(folder, name))
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input -> val part = ByteArray(1 shl 16); while (true) { val n = input.read(part); if (n < 0) break; digest.update(part, 0, n) } }
+        val sha256 = digest.digest().joinToString("") { "%02x".format(it) }
+        File(folder, "$name.sha256").writeText("$sha256  $name\n")
+        File(folder, "release-$platform.json").writeText("{\"platform\":\"$platform\",\"arch\":\"$arch\",\"version\":\"$desktopVersion\",\"file\":\"$name\",\"bytes\":${file.length()},\"sha256\":\"$sha256\"}\n")
+        println("$name ${file.length()} bytes, sha256 $sha256")
     }
 }
 
