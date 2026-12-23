@@ -4,7 +4,7 @@ import { sendToNode } from './pushAlerts';
 
 /**
  * Tells the operator, on their own phone, when something needs them. One notification per problem, and one when a service
- * is back. The phone is chosen on the Phones page; without one nothing is sent.
+ * is back. The phone is chosen on the Devices page; without one nothing is sent.
  *
  * These come from Cloudflare through Google, so they can't report that Cloudflare or this job itself has stopped. An outside
  * monitor on `GET /v1/health/jobs` covers that.
@@ -98,7 +98,7 @@ export async function runOperatorAlerts(
     probes.length === 2 && probes.every((p) => !p.ok),
     probes[0]?.ok === 1,
     { title: 'The relay is down', body: `Nobody can reach their files from a browser. Last answer: ${probes[0]?.error ?? 'none'}.` },
-    { title: 'The relay is back', body: 'Browsers can reach phones again.' },
+    { title: 'The relay is back', body: 'Browsers can reach phones and computers again.' },
   );
   service(
     'control_api',

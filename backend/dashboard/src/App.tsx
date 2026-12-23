@@ -43,7 +43,7 @@ interface Route {
 const ROUTES: Route[] = [
   { path: '/', label: 'Overview', icon: IconOverview, page: Overview, group: 'Monitor' },
   { path: '/relay', label: 'Relay', icon: IconRelay, page: Relay, group: 'Monitor' },
-  { path: '/fleet', label: 'Phones', icon: IconPhone, page: Fleet, group: 'Monitor' },
+  { path: '/fleet', label: 'Devices', icon: IconPhone, page: Fleet, group: 'Monitor' },
   { path: '/project', label: 'Delivery', icon: IconBranch, page: Project, group: 'Monitor' },
   { path: '/problems', label: 'Problem reports', icon: IconBug, page: Problems, group: 'Operate' },
   { path: '/notifications', label: 'Notifications', icon: IconBell, page: Notifications, group: 'Operate' },

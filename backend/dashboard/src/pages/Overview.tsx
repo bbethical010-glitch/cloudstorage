@@ -27,7 +27,7 @@ function SystemStrip({ o }: { o: OverviewData }) {
     <section className="topology" aria-label="System path">
       <div className="hop">
         <div className="hop-name">
-          <IconPhone size={14} /> Phones
+          <IconPhone size={14} /> Phones and computers
         </div>
         {o.fleet.wired ? (
           <>
@@ -41,7 +41,7 @@ function SystemStrip({ o }: { o: OverviewData }) {
             <div className="hop-value num">
               {fmtInt(latest?.connectedNodes)} <span className="muted" style={{ fontWeight: 400 }}>on relay</span>
             </div>
-            <div className="hop-detail">No phone has checked in yet</div>
+            <div className="hop-detail">Nothing has checked in yet</div>
           </>
         )}
       </div>
@@ -296,13 +296,15 @@ export function Overview() {
 
       {o && (
         <div className="grid-3">
-          <Panel title="Fleet" flush actions={<Link to="/fleet" className="btn small">Phones</Link>}>
+          <Panel title="Fleet" flush actions={<Link to="/fleet" className="btn small">Devices</Link>}>
             <dl className="kv">
-              <dt>Registered</dt>
-              <dd className="num">{fmtInt(o.fleet.total)}</dd>
+              <dt>Phones</dt>
+              <dd className="num">{fmtInt(o.fleet.total - o.fleet.computers)}</dd>
+              <dt>Computers</dt>
+              <dd className="num">{fmtInt(o.fleet.computers)}</dd>
               <dt>Active · 7 d</dt>
               <dd className="num">{fmtInt(o.fleet.active7d)}</dd>
-              <dt>Below minimum version</dt>
+              <dt>Phones below minimum</dt>
               <dd className="num">{fmtInt(o.fleet.belowMinVersion)}</dd>
               <dt>Minimum versionCode</dt>
               <dd className="num">{o.fleet.minVersion || 'off'}</dd>

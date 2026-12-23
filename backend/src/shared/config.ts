@@ -32,7 +32,7 @@ export const CONFIG_DEFINITIONS = [
   {
     key: 'min_app_version_code',
     label: 'Minimum app version code',
-    description: 'Phones below this versionCode cannot use the app until they update. Raise it only once the new version is out to everyone on Google Play. 0 turns the check off.',
+    description: 'Phones below this versionCode cannot use the app until they update. Raise it only once the new version is out to everyone on Google Play. 0 turns the check off. Computers have their own version numbers and ignore it.',
     defaultValue: 0,
     public: true,
     sensitive: true,
@@ -42,11 +42,11 @@ export const CONFIG_DEFINITIONS = [
   {
     key: 'remote_access_enabled',
     label: 'Remote access (kill switch)',
-    description: 'When off, clients are told remote access is paused. Use only for incidents.',
+    description: 'When off, phones and computers are told remote access is paused. Use only for incidents.',
     defaultValue: true,
     public: true,
     sensitive: true,
-    consumedBy: 'Android app',
+    consumedBy: 'Android app, computer app (not released)',
     parse(value: unknown): boolean {
       if (typeof value !== 'boolean') throw new ConfigError('must be true or false');
       return value;
@@ -59,7 +59,7 @@ export const CONFIG_DEFINITIONS = [
     defaultValue: '',
     public: true,
     sensitive: false,
-    consumedBy: 'Android app',
+    consumedBy: 'Android app, computer app (not released)',
     parse(value: unknown): string {
       if (typeof value !== 'string') throw new ConfigError('must be text');
       const trimmed = value.trim();
@@ -113,7 +113,7 @@ export const CONFIG_DEFINITIONS = [
   {
     key: 'operator_alert_node',
     label: 'Phone for service alerts',
-    description: 'Your own phone, by node ID. It gets a notification when the relay or the control API goes down or comes back, on new abuse reports, failed dashboard sign-ins and backend errors. Choose it on the Phones page; empty turns the alerts off.',
+    description: 'Your own phone, by node ID. It gets a notification when the relay or the control API goes down or comes back, on new abuse reports, failed dashboard sign-ins and backend errors. Choose it on the Devices page; empty turns the alerts off.',
     defaultValue: '',
     public: false,
     sensitive: true,

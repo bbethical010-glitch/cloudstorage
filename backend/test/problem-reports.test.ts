@@ -32,7 +32,7 @@ describe('reports from the app', () => {
     expect(row).toEqual({
       id: '0123456789abcdef0123456789abcdef', kind: 'crash', title: 'Enablit closed unexpectedly', code: 'java.lang.IllegalStateException at com.pratham.cloudstorage.X.y',
       screen: 'Files', note: 'a=b "c"', app_version_name: '1.18', app_version_code: 18, android_sdk: 35, device: 'vivo V2238', logs: 'line 1\nline 2',
-      status: 'open', resolved_at: null, resolved_by: null,
+      status: 'open', resolved_at: null, resolved_by: null, platform: 'android',
     });
     expect([typeof received_at, typeof happened_at]).toEqual(['number', 'number']);
   });

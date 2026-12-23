@@ -181,7 +181,7 @@ export function Config() {
   const config = useApi<{ items: ConfigItem[] }>('/config');
   return (
     <div className="page">
-      <PageHead title="Remote config" description="Settings served to phones, the web console and the website from the control API. Every change is audited." />
+      <PageHead title="Remote config" description="Settings served to phones, computers, the web console and the website from the control API. Every change is audited." />
       <ErrorNotice error={config.error} onRetry={config.reload} />
       <PlayReleases onMinimumChanged={config.reload} />
       <Panel title="Settings" flush>{config.data ? config.data.items.map((item) => <Row key={item.key} item={item} onSaved={config.reload} />) : <LoadingRows />}</Panel>

@@ -1,3 +1,5 @@
+import { parsePlatform } from '../shared/platform';
+
 /**
  * Reports from the app's "Report this problem". Open on purpose: something may be wrong with the very key or clock a
  * signature needs, and a report should not say whose phone it came from. Size, rate and number are limited instead.
@@ -29,8 +31,8 @@ export function problemReportStatement(db: D1Database, body: Record<string, unkn
   if (!id || !kind || !title) return null;
   return db
     .prepare(
-      `INSERT INTO problem_reports (id, received_at, happened_at, kind, title, code, screen, note, app_version_name, app_version_code, android_sdk, device, logs)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13) ON CONFLICT(id) DO NOTHING`,
+      `INSERT INTO problem_reports (id, received_at, happened_at, kind, title, code, screen, note, app_version_name, app_version_code, android_sdk, device, logs, platform)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14) ON CONFLICT(id) DO NOTHING`,
     )
     .bind(
       id,
@@ -46,5 +48,7 @@ export function problemReportStatement(db: D1Database, body: Record<string, unkn
       int(body.androidSdk, 1, 100),
       text(body.device, 100) || null,
       text(body.logs, 64 * 1024),
+      // Never a reason to lose a report: what isn't known is kept as unknown.
+      parsePlatform(body.platform),
     );
 }

@@ -13,6 +13,8 @@ interface Problem {
   last_at: number;
   versions: string | null;
   screens: string | null;
+  /** android, macos, windows, comma separated. */
+  platforms: string | null;
 }
 
 interface Report {
@@ -24,6 +26,7 @@ interface Report {
   app_version_name: string | null;
   app_version_code: number | null;
   android_sdk: number | null;
+  platform: string | null;
   device: string | null;
   resolved_at: number | null;
   resolved_by: string | null;
@@ -35,13 +38,17 @@ type Filter = 'open' | 'resolved';
 const keyOf = (p: Problem) => `${p.kind} ${p.title} ${p.code}`;
 const KIND = { error: 'Error', crash: 'Crash', manual: 'Written by a person' };
 
-/** What went wrong and the phone's log, ready to paste where the fix is made. */
+/** The system it came from. Reports from before computers have no platform and are all from phones. */
+const systemOf = (r: Report) => (r.platform === 'macos' ? 'Mac' : r.platform === 'windows' ? 'Windows PC' : `Android API ${r.android_sdk ?? '?'}`);
+const PLATFORM: Record<string, string> = { android: 'Phones', macos: 'Macs', windows: 'Windows PCs' };
+
+/** What went wrong and the log, ready to paste where the fix is made. */
 const asText = (r: FullReport) =>
   [
     `${KIND[r.kind]}: ${r.title}`,
     `Code: ${r.code}`,
     `Screen: ${r.screen}`,
-    `App: ${r.app_version_name ?? '?'} (${r.app_version_code ?? '?'}), Android API ${r.android_sdk ?? '?'}${r.device ? `, ${r.device}` : ''}`,
+    `App: ${r.app_version_name ?? '?'}${r.app_version_code === null ? '' : ` (${r.app_version_code})`}, ${systemOf(r)}${r.device ? `, ${r.device}` : ''}`,
     `Happened: ${new Date(r.happened_at).toISOString()}`,
     ...(r.note ? [`Note: ${r.note}`] : []),
     '',
@@ -56,7 +63,7 @@ function Log({ id }: { id: string }) {
   const report = full.data.report;
   return (
     <div className="stack">
-      <pre className="report-log mono" tabIndex={0} aria-label="Log from the phone">
+      <pre className="report-log mono" tabIndex={0} aria-label="Log sent with the report">
         {report.logs || 'No log was sent.'}
       </pre>
       <div className="inline">
@@ -83,7 +90,7 @@ function Reports({ problem, filter }: { problem: Problem; filter: Filter }) {
             <span>
               <span className="mono">{r.id.slice(0, 8)}</span> · <span title={fmtDayTime(r.happened_at)}>{fmtAgo(r.happened_at)}</span>
               <span className="sub">
-                {r.screen} · {r.app_version_name ?? 'unknown version'} · Android API {r.android_sdk ?? '?'}
+                {r.screen} · {r.app_version_name ?? 'unknown version'} · {systemOf(r)}
                 {r.device ? ` · ${r.device}` : ''}
               </span>
             </span>
@@ -147,7 +154,7 @@ export function Problems() {
 
   return (
     <div className="page">
-      <PageHead title="Problem reports" description="Sent by people from an error in the app, with the phone’s recent log. Not linked to a phone or a name. Kept for 90 days." />
+      <PageHead title="Problem reports" description="Sent by people from an error in the app, with its recent log. Not linked to a device or a name. Kept for 90 days." />
       <Panel
         title="Problems"
         description="The same error from several people is one line."
@@ -206,7 +213,10 @@ export function Problems() {
                         {fmtInt(p.count)}
                         {p.notes > 0 && <span className="sub">{p.notes} with a note</span>}
                       </td>
-                      <td>{(p.versions ?? '–').split(',').join(', ')}</td>
+                      <td>
+                        {(p.versions ?? '–').split(',').join(', ')}
+                        <span className="sub">{(p.platforms ?? 'android').split(',').map((s) => PLATFORM[s] ?? s).join(', ')}</span>
+                      </td>
                       <td className="num" title={fmtDayTime(p.last_at)}>{fmtAgo(p.last_at)}</td>
                       <td>
                         <div className="inline">

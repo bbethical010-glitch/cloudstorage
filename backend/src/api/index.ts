@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono';
 import { routePath } from 'hono/route';
 import { readPublicConfig } from '../shared/config';
 import { hashIp, randomToken } from '../shared/crypto';
+import { parsePlatform } from '../shared/platform';
 import type { ApiEnv } from '../shared/env';
 import { recordServiceError } from '../shared/serviceErrors';
 import { HEARTBEAT_STALE_MS, lastBeat } from '../jobs/operatorAlerts';
@@ -123,7 +124,7 @@ app.post('/v1/public/problem-reports', async (c) => {
   return c.json({ ok: true }, 201);
 });
 
-// ── Phones: signed check-in ────────────────────────────────────────────────
+// ── Phones and computers: signed check-in ────────────────────────────────────────────────
 function str(value: unknown, max: number): string | null {
   return typeof value === 'string' && value.length > 0 ? value.slice(0, max) : null;
 }
@@ -160,13 +161,18 @@ app.post('/v1/node/checkin', async (c) => {
   } catch {
     return err(c, 400, 'invalid_json');
   }
+  const platform = parsePlatform(body.platform);
+  if (!platform) return err(c, 400, 'invalid_platform');
+  const phone = platform === 'android';
+  // A computer has no version code, whatever it says: the number is compared with Android's minimum and releases. Nor push.
+  if (!phone) body = { ...body, appVersionCode: null, androidSdk: null, manufacturer: null, model: null, notificationsEnabled: false };
   const now = Date.now();
   await c.env.CONTROL_DB.batch([
     c.env.CONTROL_DB.prepare(
-      `INSERT INTO nodes (node_id, public_key, first_seen_at, last_seen_at, app_version_name, app_version_code, android_sdk, manufacturer, model, notifications_enabled)
-       VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+      `INSERT INTO nodes (node_id, public_key, first_seen_at, last_seen_at, app_version_name, app_version_code, android_sdk, manufacturer, model, notifications_enabled, platform, os_name, os_version)
+       VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
        ON CONFLICT(node_id) DO UPDATE SET last_seen_at = ?3, app_version_name = ?4, app_version_code = ?5, android_sdk = ?6,
-         manufacturer = ?7, model = ?8, notifications_enabled = ?9`,
+         manufacturer = ?7, model = ?8, notifications_enabled = ?9, platform = ?10, os_name = ?11, os_version = ?12`,
     ).bind(
       auth.nodeId,
       auth.publicKey,
@@ -177,6 +183,9 @@ app.post('/v1/node/checkin', async (c) => {
       str(body.manufacturer, 40),
       str(body.model, 60),
       body.notificationsEnabled === true ? 1 : 0,
+      platform,
+      phone ? null : str(body.osName, 40),
+      phone ? null : str(body.osVersion, 40),
     ),
     c.env.CONTROL_DB.prepare("INSERT INTO node_events (node_id, at, type) VALUES (?1, ?2, 'checkin')").bind(auth.nodeId, now),
     pushTokenStatement(c.env.CONTROL_DB, auth.nodeId, body, now),
@@ -186,7 +195,7 @@ app.post('/v1/node/checkin', async (c) => {
 });
 
 /**
- * A phone asks to be forgotten. Signed like a check-in, over a body only this route takes, so nobody else can ask for it
+ * A phone or computer asks to be forgotten. Signed like a check-in, over a body only this route takes, so nobody else can ask for it
  * and a check-in can't be turned into it. An active block stays: it is the operator's record, not the phone's.
  */
 app.post('/v1/node/forget', async (c) => {
