@@ -170,6 +170,10 @@ class ComputerNodeTest {
         // As a page from there asks, and not one from anywhere else.
         http.send(HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/files?path=")).header("Origin", "http://127.0.0.1:$port").header("X-Session-Token", near.token).build(), HttpResponse.BodyHandlers.ofString()).let { assertEquals(200, it.statusCode()) }
         http.send(HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/files?path=")).header("Origin", "https://evil.example").header("X-Session-Token", near.token).build(), HttpResponse.BodyHandlers.ofString()).let { assertEquals(403, it.statusCode()) }
+        // Nor a page of whatever program has the phone's port on this computer.
+        for (page in listOf("http://localhost:8080", "http://127.0.0.1:8080", "http://127.0.0.1")) {
+            http.send(HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/files?path=")).header("Origin", page).header("X-Session-Token", near.token).build(), HttpResponse.BodyHandlers.ofString()).let { assertEquals(403, it.statusCode(), page) }
+        }
         // Only on this computer: not at its address on the network.
         java.net.NetworkInterface.getNetworkInterfaces().asSequence().filter { it.isUp && !it.isLoopback }.flatMap { it.inetAddresses.asSequence() }.filterIsInstance<java.net.Inet4Address>().firstOrNull()?.let { outside ->
             assertFalse(runCatching { java.net.Socket().use { it.connect(java.net.InetSocketAddress(outside, port), 500) } }.isSuccess)
@@ -215,6 +219,24 @@ class ComputerNodeTest {
         waitFor("the folder") { node.drive.value?.state?.value == DriveState.ONLINE }
         val near = Browser("http://127.0.0.1:${node.state.value.localPort}"); assertEquals(200, near.signIn())
         assertEquals(setOf("plan.txt"), near.names())
+    }
+
+    /** A link is to a folder on one drive, never to whatever has the same name on the next one. */
+    @Test fun aLinkNeverOpensAnotherDrive() {
+        val (_, node) = ready(); File(pen, "Work/Photos").mkdirs(); File(pen, "Work/Photos/secret.txt").writeText("secret")
+        fun near() = Browser("http://127.0.0.1:${node.state.value.localPort}")
+        runBlocking { node.start() }
+        val owner = near(); assertEquals(200, owner.signIn())
+        val share = owner.json(owner.send("POST", "/api/shares", """{"path":"Photos"}""".toByteArray(), "Content-Type" to "application/json"))["token"].asString
+        assertEquals(200, near().get("/api/share/$share/files").statusCode())
+        runBlocking { node.choose(DriveChoice("pen-1", "Work", "Work")) }
+        waitFor("the other place") { node.drive.value?.state?.value == DriveState.ONLINE }
+        assertEquals(410, near().get("/api/share/$share/files").statusCode())
+        assertEquals(410, near().get("/api/share/$share/download?file=secret.txt").statusCode())
+        runBlocking { node.choose(DriveChoice("pen-1", "", "Pen drive")) }
+        waitFor("the first place") { node.drive.value?.state?.value == DriveState.ONLINE }
+        // For good, as on the phone: the app says so before the drive is changed.
+        assertEquals(410, near().get("/api/share/$share/files").statusCode())
     }
 
     @Test fun forgettingTurnsItOffAndLeavesTheDrive() {

@@ -43,7 +43,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
-import java.net.BindException
 import java.util.concurrent.ConcurrentHashMap
 
 /** Whether this computer's cloud is on, and what the app has to show about it. */
@@ -98,6 +97,8 @@ class ComputerNode(
 
     private class Run(val scope: CoroutineScope, val engine: ApplicationEngine, val host: NodeHost) {
         @Volatile var tunnel: RelayTunnelClient? = null
+        /** Used and all of the drive's space, as last seen. */
+        @Volatile var space = 0L to 0L
     }
 
     init {
@@ -110,9 +111,10 @@ class ComputerNode(
 
     /** Puts another drive or folder online. Running transfers end; the cloud goes on if it was on. */
     suspend fun choose(choice: DriveChoice) = turns.withLock {
+        // Saved first: if that fails, the drive that is online stays so.
+        if (!choice.save(data.settings)) throw IOException("The choice could not be saved")
         val wasOn = run != null
         stopNow()
-        if (!choice.save(data.settings)) throw IOException("The choice could not be saved")
         opened?.work?.cancel()
         open(choice)
         if (wasOn) startNow()
@@ -184,6 +186,7 @@ class ComputerNode(
             uploadJournal = data.uploads.toFile(), nodeId = { id }, relayBaseUrl = { relayBaseUrl },
             running = { states.value.power == NodeState.Power.ON },
             consoleAsset = { path -> ComputerNode::class.java.getResourceAsStream("/$path") ?: throw FileNotFoundException(path) },
+            localPages = emptyList(), // Port 8080 is another program's here.
             publicAccessChanged = { run?.let { now -> now.scope.launch { tellRelay(now) } } },
             peers = MutableStateFlow(emptyList()), activity = activity, signInLimiter = signIns,
             mediaTokens = ConcurrentHashMap(), fileMutex = fileMutex, filesChanged = { changes.update { it + 1 } },
@@ -200,10 +203,8 @@ class ComputerNode(
             try { engine.start(wait = false) } catch (failure: Throwable) { runCatching { engine.stop(0, 0) }; throw failure }
         }
         val last = settings.getInt(PORT, 0)
-        val engine = try { open(last) } catch (taken: Exception) {
-            if (last == 0 || !taken.causedBy<BindException>()) throw taken
-            open(0)
-        }
+        // Any failure: Windows refuses a port that it has set aside since then with "Permission denied", not "in use".
+        val engine = try { open(last) } catch (taken: Exception) { if (last == 0) throw taken else open(0) }
         val port = runBlocking { engine.resolvedConnectors().first().port }
         if (port != last) settings.edit().putInt(PORT, port).apply()
         return engine
@@ -230,9 +231,9 @@ class ComputerNode(
     /** Space on the drive and whether the cloud is listed, as the phone reports them. */
     private suspend fun tellRelay(run: Run) {
         try {
-            val total = run.host.storage.totalBytes() ?: 0L
-            val free = run.host.storage.availableBytes()
-            run.tunnel?.sendHeartbeatStats(if (free != null && total > 0) total - free else 0L, total, run.host.authStore.getBoolean("node_is_public", true))
+            val total = run.host.storage.totalBytes(); val free = run.host.storage.availableBytes()
+            if (total != null && free != null) run.space = total - free to total // Else the drive is out: what it was before.
+            run.tunnel?.sendHeartbeatStats(run.space.first, run.space.second, run.host.authStore.getBoolean("node_is_public", true))
         } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) {
             NodeLog.w("ComputerNode", "The relay could not be told about the drive (${failure::class.simpleName})")
         }
@@ -259,5 +260,3 @@ class ComputerNode(
         private const val HEARTBEAT_MS = 15_000L
     }
 }
-
-private inline fun <reified T : Throwable> Throwable.causedBy(): Boolean = generateSequence(this) { it.cause }.take(8).any { it is T }

@@ -1473,6 +1473,15 @@ Automated tests pull disk images; these need hardware and a person (macOS and Wi
 - A drive that has gone to sleep stays online. The computer sleeps and wakes with the drive in, and with the drive taken out meanwhile.
 - A file over 4 GB to a FAT32 drive is refused at once, with the reason, in the console.
 
+### 2026-12-23 — Desktop DT4, the app: DEFERRED_TESTS
+
+These need the packaged app, a real drive and a person:
+
+- macOS: answer "Don't Allow" when it asks about the drive. Enablit says it isn't allowed, not that the drive is unplugged; allowed later in System Settings, it goes online without a restart of the computer.
+- Close the lid for some minutes while hosting, open it: online again by itself, with the same link. Also with a file on its way.
+- A real Windows PC: host a pen drive, eject it from Enablit, take it out, put it back in.
+- The packaged app reaches the relay over https on both systems.
+
 ### 2026-12-23 — Desktop DT3, the computer's key and accounts: DEFERRED_TESTS
 
 These need the packaged app and a person (macOS and Windows):

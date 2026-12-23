@@ -14,6 +14,8 @@ The cloud behind the screens is built and tested. The screens are drawn and **wa
   program. `RelayTunnelHost.localPort` says where to (default 8080, so the phone is unchanged). The computer takes a free port, only on 127.0.0.1, and the same one next time if it can.
 - **Nothing starts without an owner** and a chosen drive (`SetupUnfinished`). `NodeState.failure` holds why it didn't start, for the screen and its report.
 - **"Not allowed" is not "unplugged":** where the system keeps a drive's content back (on a Mac, "Don't Allow"), the state is `DriveState.NOT_ALLOWED`. The app's `Info.plist` has the texts macOS shows when it asks.
+- **Changing the drive ends its share links for good**, also after coming back to it (the phone has the same rule: links belong to one storage). The app asks first.
+- **Nothing trusts port 8080 on a computer:** `NodeHost.localPages` is empty there, so pages of another program get no answer.
 - **Notes about each drive** (the Bin's index, unfinished files) lie in a folder of their own per drive. Forgetting removes them after tidying up the drive.
 - **The web console** is built in from the phone's copy (`app/src/main/assets/web`); there is no third one to keep in step.
 
@@ -23,6 +25,7 @@ The cloud behind the screens is built and tested. The screens are drawn and **wa
   - from "far away": sign in, upload, list, download, a share link; pull the drive and put it back; off and on again with the same address, sign-in and link;
   - another program on port 8080 gets nothing;
   - the console on this computer without internet, refused for pages from elsewhere and for the network;
+  - a share link never opens the folder of that name on another drive;
   - unfinished setup, a refused key, many clicks at once, another folder, forgetting.
 - Broken on purpose, each caught: the tunnel sent to 8080; a denied drive taken for an unplugged one.
 - **The installed app's runtime** has fewer Java modules than the tests. `Enablit --probe` now also turns a throwaway cloud on, opens the console and signs in (`NodeCheck`). It passes on a
@@ -33,7 +36,11 @@ The cloud behind the screens is built and tested. The screens are drawn and **wa
 
 - Screens from the phone's kit: compile the files that hold it into `:desktop`, with a list in Gradle. Wording stays separate: the phone's says "tap", "Wi-Fi" and "phone".
 - **Every error can be reported there** (owner's rule, [PROBLEM_REPORTS.md](PROBLEM_REPORTS.md)). Check first what the backend takes from a computer.
-- A new password signs everyone out and ends invite links, and a new link needs a new key: both stop the cloud first and start it again after.
+- A new password signs everyone out and ends invite links, and a new link needs a new key: both stop the cloud first and start it again after. They need methods on `ComputerNode` that
+  wait their turn like the others; the screens must not call `data.newAddress()` themselves.
+- **`ComputerNode` uses the live relay unless told otherwise.** Before `Main.kt` uses it, running from the source needs a local relay, a data folder and a key of its own.
+- Damaged settings can already fail in the constructor (`DriveChoice.load`), before there is a `NodeState`: open both in one place that shows the problem screen.
+- An ejected drive comes back only after it was taken out, so there is no "use it again". On Windows `EjectResult.RELEASED` must not say "safe".
 - Closing the window keeps the drive online only where there is a menu bar or tray icon. Quit, Cmd+Q and logging out stop it cleanly.
 - Staying awake on Windows belongs to the thread that asked, so it gets one of its own.
 - See what Compose 1.6 gives Narrator before promising that part of the acceptance.
@@ -43,3 +50,5 @@ The cloud behind the screens is built and tested. The screens are drawn and **wa
 
 - The operator's remote-access switch and the dashboard don't know computers yet (DT5). The console still says "your phone" in places (DT5).
 - The drive is offline while the computer sleeps, unless staying awake is on.
+- The check on the reduced runtime makes no TLS connection, as nothing answers it. The module for it is in the list; the first packaged app has to prove it.
+- "Not allowed" is tested by taking a folder's read permission away, not with macOS's own question (ledger).

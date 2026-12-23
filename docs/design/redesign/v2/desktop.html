@@ -83,6 +83,7 @@ figcaption b{font:600 17px "Space Grotesk";color:var(--text);display:block}
 .list{border:2px solid var(--outline);border-radius:6px;background:var(--surface)}
 .list>div{display:flex;gap:12px;align-items:center;padding:10px 14px}
 .list>div+div{border-top:1px solid var(--divider)}
+.tight>div{padding-block:8px}
 .pick>div{cursor:pointer}
 .pick .sel{background:var(--tint-mustard)}
 .radio{width:18px;height:18px;border-radius:50%;border:2px solid var(--control-border);flex:none;background:var(--surface)}
@@ -168,15 +169,16 @@ const STATES={
  starting:{n:'Starting',el:'starting',dot:'y',t:'Waking up…',s:'This takes a few seconds.',b:'Cancel',mini:'Starting'},
  off:{n:'Off',el:'off',dot:'',t:'Your cloud is off',s:'Turn it on to open your drive from anywhere.',b:'Turn on',p:1,mini:'Off'},
  unplugged:{n:'Drive pulled out',el:'nofolder',dot:'r',t:'Samsung T7 is unplugged',s:'Plug it back in. It comes online by itself.',b:'Turn off',mini:'Drive unplugged',r:1},
- ejected:{n:'Drive ejected',el:'off',dot:'y',t:'Safe to unplug',s:'You can take Samsung T7 out now.',b:'Turn off',mini:'Drive ejected'},
+ ejected:{n:'Drive ejected',el:'waiting',dot:'y',t:'Safe to unplug',s:'You can take Samsung T7 out now.',b:'Turn off',mini:'Drive ejected'},
+ released:{n:'Drive ejected, Windows',el:'waiting',dot:'y',t:'One more step',s:'Everything is saved. Now choose “Safely Remove Hardware” next to the clock, then take Samsung T7 out.',b:'Turn off',mini:'Drive ejected'},
  denied:{n:'Drive not allowed',el:'needs',dot:'r',t:"Enablit can't open the drive",s:"Your Mac doesn't let Enablit use drives you plug in.",b:'Turn off',mini:'Needs you',r:1},
  folder:{n:'Folder missing',el:'nofolder',dot:'r',t:"Can't find your folder",s:'“Enablit” is no longer on Samsung T7. Put it back, or pick another one.',b:'Turn off',mini:'Folder missing',r:1},
  offline:{n:'No internet',el:'offline',dot:'y',t:'No internet',s:'Waiting for your internet to come back.',b:'Turn off',mini:'No internet',r:1},
  waiting:{n:'Reconnecting',el:'waiting',dot:'y',t:'Getting back online…',s:"Can't reach Enablit online. Trying again.",b:'Turn off',mini:'Reconnecting',r:1}};
 
 const drive=(k)=>{
- const gone={unplugged:'Not plugged in',ejected:'Ejected',denied:'Plugged in, not allowed'}[k];
- const btn={unplugged:'<button class="b">Use another drive</button>',ejected:'<button class="b">Use it again</button>',denied:'<button class="b p">Open System Settings</button>',folder:'<button class="b p">Pick a folder</button>'}[k]||`<button class="b">${I(ic.eject,17)}Eject</button>`;
+ const gone={unplugged:'Not plugged in',ejected:'Ejected',released:'Enablit has let go of it',denied:'Plugged in, not allowed'}[k];
+ const btn={unplugged:'<button class="b">Use another drive</button>',ejected:'<span class="sub sm">Plug it in again to use it</span>',released:'<span class="sub sm">Plug it in again to use it</span>',denied:'<button class="b p">Open System Settings</button>',folder:'<button class="b p">Pick a folder</button>'}[k]||`<button class="b">${I(ic.eject,17)}Eject</button>`;
  return `<div class="card"><div class="row"><div class="tile" ${gone?'style="background:var(--surface-3)"':''}>${I(ic.drive,22)}</div><div class="sp"><h4>Samsung T7</h4><div class="sub sm">${gone||'External drive · exFAT · whole drive'}</div></div>${btn}</div>
  ${gone?'':`<div class="meter" style="margin:14px 0 7px"><span style="width:39%"></span></div><div class="row sm sub"><span>1.22 TB free of 2 TB</span><span class="sp"></span><span class="lnk">Use another drive</span></div>`}</div>`};
 const link=(k)=>{const off=k==='off'||k==='starting';return `<div class="card"><div class="row" style="align-items:flex-start;gap:16px">${off?'':qr(116)}<div class="sp" style="display:flex;flex-direction:column;gap:9px"><h4>Your link</h4>${off?'<div class="sub">Your link works while your cloud is on. It stays the same.</div>':`<div class="in mono" style="padding:7px 10px;font-size:12.5px;overflow:hidden;white-space:nowrap">${LINK}</div><div class="row" style="gap:9px"><button class="b p">${I(ic.copy,17)}Copy link</button><button class="b">${I(ic.open,17)}Open</button></div><div class="sub sm">You still need your name and password to get in.</div>`}</div></div></div>`};
@@ -198,12 +200,12 @@ const activity=`<div class="row"><h3 class="sp">Activity</h3><div class="seg"><s
 const bin=`<div class="row"><h3 class="sp">Bin</h3><button class="b">Empty the Bin…</button></div><p class="sub">Deleted files stay on the drive for 30 days, then they're gone for good.</p>
 <div class="list">${[['doc','t-b','Old notes.txt','Documents · 4 KB','30 days left'],['pic','t-g','Blurry.jpg','Photos · 3.1 MB','28 days left'],['folder','','Drafts','12 files','9 days left'],['film','t-v','Test clip.mov','Videos · 1.4 GB','2 days left']].map(([i,c,t,w,h])=>`<div><div class="tile ${c}">${I(ic[i])}</div><div class="sp"><b class="gro">${t}</b><div class="sub sm">${w}</div></div><span class="sub sm">${h}</span><button class="b">Put back</button></div>`).join('')}</div>`;
 const opt=(t,d,c)=>`<div><div class="sp"><b class="gro">${t}</b><div class="sub sm">${d}</div></div>${c}</div>`;
-const settings=`<h3>Settings</h3><div class="row" style="align-items:flex-start;gap:18px"><div class="sp" style="display:flex;flex-direction:column;gap:10px">
-<h4>Keep it online</h4><div class="list">${opt('Open Enablit when I sign in','Your drive comes online after a restart.','<span class="sw"></span>')}${opt('Keep this computer awake','Only while your cloud is on. The screen can still turn off.','<span class="sw"></span>')}</div>
-<h4>Sharing</h4><div class="list">${opt('Let guests see your Public folder','Off. Everyone has to sign in.','<span class="sw"></span>')}</div>
-<h4>Look</h4><div class="list">${opt('Appearance','','<div class="seg"><span class="on">System</span><span>Light</span><span>Dark</span></div>')}</div></div>
-<div class="sp" style="display:flex;flex-direction:column;gap:10px"><h4>You and this computer</h4><div class="list">${opt('Your password','A new one signs everyone out and ends invite links.','<button class="b">Change</button>')}${opt('Get a new link','The old link and all invites stop working.','<button class="b">New link…</button>')}${opt('Forget this computer','Removes your sign-in and settings. Files stay on the drive.','<button class="b">Forget…</button>')}</div>
-<h4>Help</h4><div class="list">${opt('Report a problem','Tell us what went wrong. File names are never included.','<button class="b">Report</button>')}${opt('Support log','What Enablit did, for when something goes wrong.','<button class="b">Open</button>')}</div><span class="sub sm">Enablit 1.0 beta · Privacy · Terms</span></div></div>`;
+const settings=`<h3>Settings</h3><div class="row" style="align-items:flex-start;gap:18px"><div class="sp" style="display:flex;flex-direction:column;gap:6px">
+<h4>Keep it online</h4><div class="list tight">${opt('Open Enablit when I sign in','Your drive comes online after a restart.','<span class="sw"></span>')}${opt('Keep this computer awake','Only while your cloud is on. The screen can still turn off.','<span class="sw"></span>')}</div>
+<h4>Sharing</h4><div class="list tight">${opt('Let guests see your Public folder','Off. Everyone has to sign in.','<span class="sw"></span>')}</div>
+<h4>Look</h4><div class="list tight">${opt('Appearance','','<div class="seg"><span class="on">System</span><span>Light</span><span>Dark</span></div>')}</div></div>
+<div class="sp" style="display:flex;flex-direction:column;gap:6px"><h4>You and this computer</h4><div class="list tight">${opt('Your password','A new one signs everyone out and ends invite links.','<button class="b">Change</button>')}${opt('Get a new link','The old link and all invites stop working.','<button class="b">New link…</button>')}${opt('Forget this computer','Removes your sign-in and settings. Files stay on the drive.','<button class="b">Forget…</button>')}</div>
+<h4>Help</h4><div class="list tight">${opt('Report a problem','Tell us what went wrong. File names are never included.','<button class="b">Report</button>')}${opt('Support log','What Enablit did, for when something goes wrong.','<button class="b">Open</button>')}</div><span class="sub sm">Enablit 1.0 beta · Privacy · Terms</span></div></div>`;
 const logs=`<div class="row"><button class="b q">← Settings</button><h3 class="sp">Support log</h3><button class="b">Copy</button><button class="b p">Send a report</button></div><p class="sub">No file names, passwords or links are written here.</p><div class="log mono">12:37:58.114  COMPUTER_NODE_ON
 12:37:58.620  RELAY_CONNECT_START attempt=1
 12:37:59.402  WEBSOCKET_OPEN
@@ -243,7 +245,9 @@ document.getElementById('rest').innerHTML=[
   F('Online','Light, on a Mac.',win({})),F('Online','Dark, on Windows.',win({theme:'dark',pc:true})),
   F('A file is arriving','',win({state:'busy'})),F('Off','',win({state:'off',theme:'dark'})),
   F('Pulled out','Everything stays on and waits for the drive.',win({state:'unplugged'})),F('Ejected','Said only once the system has let go of it.',win({state:'ejected',theme:'dark'})),
+  F('Ejected, when Windows still holds it','It never says “safe” before it is.',win({state:'released',pc:true})),
   F('Ejecting while something uses it','',win({over:dlg("Samsung T7 is still in use",'Another program has a file open on it. Close it, then try again.',report,'<button class="b">Not now</button><button class="b p">Try again</button>')})),
+  F('Using another drive','Asked before anything changes.',win({over:dlg('Use another drive?','Share links to Samsung T7 stop working for good, also if you come back to it. Your own link, your people and the files on the drive stay.','','<button class="b">Keep this one</button><button class="b p">Pick another drive</button>')})),
   F('The Mac said no','Opens the right page of System Settings.',win({state:'denied',theme:'dark'}))]),
  S('people','People','Add someone with a name and password, or send a link that gives them access for a while.',[
   F('Who can get in','',win({tab:'people'})),F('Invite','',win({tab:'people',theme:'dark',over:invite}))]),
@@ -269,7 +273,7 @@ const fit=()=>{for(const f of document.querySelectorAll('.fit'))for(const w of f
 const draw=()=>{live.innerHTML=win({theme:th.value,tab,state:st.value});fit()};
 const go=(e)=>{const a=e.target.closest('[data-tab]');if(a){tab=a.dataset.tab;draw();live.querySelector(`[data-tab=${tab}]`).focus();return}
  const b=e.target.closest('button');if(!b)return;const w=b.textContent.trim();
- if(w==='Turn off')st.value='off';else if(w==='Turn on')st.value='on';else if(w==='Eject')st.value='ejected';else if(w==='Use it again')st.value='on';else if(w==='Open'&&tab==='settings')tab='logs';else if(w==='← Settings')tab='settings';else return;draw()};
+ if(w==='Turn off')st.value='off';else if(w==='Turn on')st.value='on';else if(w==='Eject')st.value='ejected';else if(w==='Open'&&tab==='settings')tab='logs';else if(w==='← Settings')tab='settings';else return;draw()};
 live.addEventListener('click',go);live.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.tab)go(e)});
 st.addEventListener('change',()=>{tab='home';draw()});th.addEventListener('change',draw);
 const seen=new ResizeObserver(fit);seen.observe(document.querySelector('.page'));draw();

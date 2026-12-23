@@ -50,6 +50,8 @@ class NodeHost(
     val running: () -> Boolean,
     /** Opens a file of the built-in web console; throws when there is none by that name. */
     val consoleAsset: (path: String) -> InputStream,
+    /** Pages of this device itself that may call from another address than the server's own. Its own always may. */
+    val localPages: List<String> = listOf("127.0.0.1:8080", "localhost:8080", "127.0.0.1"),
     /** The owner changed whether the cloud is listed as public; tell the relay. */
     val publicAccessChanged: (Boolean) -> Unit,
     val peers: MutableStateFlow<List<PeerInfo>>,
