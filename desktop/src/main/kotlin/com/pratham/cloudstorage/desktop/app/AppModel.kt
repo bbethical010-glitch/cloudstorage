@@ -76,7 +76,7 @@ class AppModel(
     ui: CoroutineDispatcher = Dispatchers.Main,
     private val network: () -> Boolean = ThisComputer::hasNetwork,
     /** The least time each step of waking up stays readable, and "Your cloud is on!" before Home arrives. */
-    private val readMs: Long = 450, private val awakeMs: Long = 1_150,
+    private val readMs: Long = 450, private val awakeMs: Long = 1_150, private val giveUpMs: Long = 90_000,
 ) : Acts {
     val view = View().apply { mac = ThisComputer.mac }
     private val scope = CoroutineScope(SupervisorJob() + ui)
@@ -167,6 +167,16 @@ class AppModel(
             launch { TransferManager.snapshot.sample(300).collect { show(it.items) } }
             launch { node.activity.events.collect { happened(it) } }
             launch { node.filesChanged.sample(400).collect { if (view.phase == Phase.ON) refreshFiles() } }
+            launch {
+                // Search and the numbers of files follow soon after a change, but reading a large drive again takes a
+                // small part of the time at most.
+                var took = 0L
+                node.filesChanged.collectLatest { change ->
+                    if (change == 0L) return@collectLatest
+                    delay((took * 10).coerceIn(2_000, 5 * 60_000L))
+                    val from = now(); node.drive.value?.search?.buildIndex(); took = now() - from
+                }
+            }
             launch { node.drive.flatMapLatest { it?.search?.builtAt ?: flowOf(0L) }.collect { countsChanged() } }
             // Something the owner did in Finder: the pages look again now and then while they are open.
             launch { while (isActive) { delay(LOOK_AGAIN_MS); if (view.phase == Phase.ON && view.driveHere) refreshFiles(quietly = true) } }
@@ -229,6 +239,8 @@ class AppModel(
         // Only right after the start of the app: it has not looked for the drive yet.
         withTimeoutOrNull(FIRST_LOOK_MS) { hosting.looked.first { it > 0 } }
         if (hosting.state.value != DriveState.ONLINE) { waking = null; rest(); return }
+        connected.value = withContext(Dispatchers.IO) { network() }
+        if (!connected.value) { waking = null; waitingForInternet = true; return rest() }
         node.start()
         val state = node.state.value
         if (state.power != NodeState.Power.ON) {
@@ -243,7 +255,7 @@ class AppModel(
         val connecting = now()
         val slow = scope.launch { delay(SLOW_MS); (view.stage as? Stage.Waking)?.let { view.stage = it.copy(slow = true) } }
         try {
-            val answer = withTimeoutOrNull(GIVE_UP_MS) {
+            val answer = withTimeoutOrNull(giveUpMs) {
                 combine(node.state, connected, hosting.state) { now, net, drive ->
                     when { drive != DriveState.ONLINE -> "drive"; now.tunnel == TunnelStatus.Connected -> "on"; !net -> "network"; else -> null }
                 }.first { it != null }
@@ -787,7 +799,7 @@ class AppModel(
         private const val LOOK = "desktop_look"; private const val LOGIN = "desktop_at_login"; private const val AWAKE = "desktop_stay_awake"
         private const val MISSIONS = "desktop_missions"; private const val DONE = "desktop_missions_done"; private const val SEEN = "desktop_seen_people"; private const val CLOSED = "desktop_closed_once"
         private const val NETWORK_MS = 3_000L; private const val LOOK_AGAIN_MS = 10_000L
-        private const val FIRST_LOOK_MS = 8_000L; private const val SLOW_MS = 9_000L; private const val GIVE_UP_MS = 90_000L
+        private const val FIRST_LOOK_MS = 8_000L; private const val SLOW_MS = 9_000L
         private const val PAGE = 200; private const val MOST = 500
         const val HELP = "https://enablit.pages.dev/support/"
         const val PRIVACY = "https://enablit.pages.dev/privacy/"
