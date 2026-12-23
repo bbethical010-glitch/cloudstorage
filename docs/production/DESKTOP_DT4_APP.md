@@ -9,7 +9,8 @@ The cloud behind the screens is built and tested. The screens are drawn and **wa
 - **The owner's answer to those: too much information, intimidating for a new person (2026-12-23). The app is for a general audience and must be very simple to use, setup included.**
   First redrawn very sparsely: `docs/design/redesign/v2/desktop-simple.html`.
 - **The owner's answer to that: now too empty. The balance to aim for is the web console's, as inspiration and not a copy (2026-12-23).**
-  Redrawn whole, clickable: `docs/design/redesign/v2/desktop-balanced.html`, https://claude.ai/artifact/MewKx3DTaHfGyofq7r7YnY. Waits for approval. Its rules:
+  Redrawn whole, clickable: `docs/design/redesign/v2/desktop-balanced.html`, https://claude.ai/artifact/MewKx3DTaHfGyofq7r7YnY. "Better", with three changes, below.
+  Its rules, where the final one doesn't change them:
   - a sidebar with five pages (Home, People, Activity, Bin, Settings; the same words as the console) and whether the drive is online;
   - Home has three parts: the drive with its space, "Open it on your phone" (code always visible) beside "Share it", and the drive's folders. Files that are moving take the folders' place.
     An empty drive on day one shows where to drop files; Home never relies on activity or people to look right;
@@ -20,6 +21,15 @@ The cloud behind the screens is built and tested. The screens are drawn and **wa
   - **Sharing gives each person their own name and password** (`NodeSecurity.createProfile`, already there). An invite link asks the guest for the *owner's* name and password (`redeemInvite`), so the computer app doesn't offer it.
   - Needs small work in the node first: number of files per folder from the search index, and whether a person has signed in yet.
   - Not drawn, same pattern: damaged settings, opened twice.
+- **The owner's answer to that: no code on screen all the time, the essentials always at hand, and the same theory as the Android app (2026-12-23).**
+  **Final mock-up**, clickable: `docs/design/redesign/v2/desktop-final.html`, https://claude.ai/artifact/TQqkJi25niCgjfT7a4vmrR. Waits for approval. What it changes:
+  - the phone's five places and words: Home, Files, Activity, Sharing, More; "Your cloud is on", "Your cloud is resting". The Bin opens from Files and More;
+  - the weather card is the on/off switch, as on the phone; a problem shows in the same card and nothing else moves;
+  - the QR code opens only from "Show code" (and "Show me" in Getting started);
+  - on/off, Copy link and Safely remove are in the corner of every page;
+  - Home: weather, drive, your link (Copy link, Show code, Invite someone), your files, recent activity. "Getting started" takes the lower part on day one;
+  - setup as on the phone: welcome, drive, name and password, turn it on, "Waking up…", your link.
+  - More work than the version before: a Files page in the app itself (folders, search, add, rename, share, Bin), Getting started, and stopping a file that is moving.
 - Asked with it: opening at sign-in and staying awake are both **off** until the person switches them on.
 
 ## The running cloud (`desktop/.../host/ComputerNode.kt`)
