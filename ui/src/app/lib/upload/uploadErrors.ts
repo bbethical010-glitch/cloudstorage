@@ -7,7 +7,14 @@ import { driveProblem } from '../driveProblems';
 
 export type UploadStage = 'init' | 'chunk' | 'complete';
 
-const PHONE_GONE = new Set(['NODE_DISCONNECTED', 'NODE_UNREACHABLE', 'STREAM_REGISTRATION_LOST']);
+/**
+ * The relay's answer while it doesn't know this cloud. That is also what every cloud gets for one to two minutes after a
+ * new relay goes live: Render sends visitors to the new one at once, but stops the old one, where the cloud is still
+ * connected, only 60 to 90 seconds later (seen 2026-12-24). The request never reached the cloud.
+ */
+export const NODE_NOT_FOUND = 'NODE_NOT_FOUND';
+
+const PHONE_GONE = new Set([NODE_NOT_FOUND, 'NODE_DISCONNECTED', 'NODE_UNREACHABLE', 'STREAM_REGISTRATION_LOST']);
 
 /** Reads the `error` code from a JSON error body without consuming the caller's response. */
 export async function readUploadErrorCode(response: Response): Promise<string | undefined> {

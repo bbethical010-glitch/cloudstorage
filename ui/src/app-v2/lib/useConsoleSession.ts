@@ -3,6 +3,7 @@ import { consoleFetch } from '../../app/lib/apiUtils';
 import { lockVault } from '../../app/lib/crypto';
 import { isValidNodeId } from '../../app/lib/endpointContract';
 import { notifyRoleChanged } from '../../app/hooks/usePermissions';
+import { NODE_NOT_FOUND, readUploadErrorCode } from '../../app/lib/upload/uploadErrors';
 import { AuthFailure, authFetch, authFailure } from '../../app/lib/authFailure';
 
 interface Session {
@@ -195,6 +196,11 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
       clear();
       setError('Your sign-in ended. Please sign in again.');
       throw new Error('Your sign-in ended. Please sign in again.');
+    }
+    // The relay doesn't know this cloud right now, so the cloud never saw the request. As a 404, pages would read it as the
+    // cloud's own answer: "update the app", "that item is gone", "that link was already stopped".
+    if (response.status === 404 && await readUploadErrorCode(response) === NODE_NOT_FOUND) {
+      return new Response(response.body, { status: 503, headers: response.headers });
     }
     return response;
   }, [session, clear]);

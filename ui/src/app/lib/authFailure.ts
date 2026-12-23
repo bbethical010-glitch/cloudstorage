@@ -1,3 +1,5 @@
+import { NODE_NOT_FOUND } from './upload/uploadErrors';
+
 export class AuthFailure extends Error {
   constructor(message: string, readonly retryable = false) { super(message); }
 }
@@ -22,6 +24,8 @@ export async function authFailure(response: Response): Promise<AuthFailure> {
   if (response.status === 429) return new AuthFailure('Too many tries. Wait a minute, then try again.', true);
   let code = '';
   try { code = (await response.json()).error; } catch { /* No trusted error code. */ }
+  // The relay doesn't know this cloud, for now or because it is off. The sign-in itself was never judged, so it is kept.
+  if (code === NODE_NOT_FOUND) return new AuthFailure(UNREACHABLE, true);
   if (['INVITE_ALREADY_USED', 'INVITE_EXPIRED', 'INVITE_NOT_FOUND', 'INVITE_INVALID_OR_USED'].includes(code)) {
     return new AuthFailure("This invite was already used or has run out. Ask for a new one, or sign in with a name and password you already have. Your password hasn't changed.");
   }

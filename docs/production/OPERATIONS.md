@@ -24,6 +24,10 @@ Neither is a reason to go back.
 The database goes first: new code reads new tables, and old code ignores them. The API goes before any app version that uses something new in it.
 The relay deploys by itself when `main` changes.
 
+**Every relay deploy takes all clouds offline for one to two minutes.** Render sends visitors to the new relay at once, but stops the old one, where the phones and computers are still
+connected, only 60 to 90 seconds later (Render's documentation; what the owner saw on 2026-12-24 fits, but it is not measured on the free plan). Until then the new relay answers `404 NODE_NOT_FOUND`. Uploads that
+start then wait in the browser and go on by themselves; other pages say the cloud can't be reached, and transfers already running stop. So merge when few people are busy.
+
 ## Going back
 
 | What broke | How to go back | Know this |

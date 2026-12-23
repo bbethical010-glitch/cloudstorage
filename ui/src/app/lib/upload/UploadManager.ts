@@ -3,7 +3,7 @@ import { consoleFetch } from "../../lib/apiUtils";
 import { canonicalPath, sha256, tokenDigest } from '../offline/OfflineContext';
 import { hashSource } from '../offline/SourceHash';
 import { RELAY_SAFE_UPLOAD_CHUNK_BYTES } from './uploadContract';
-import { describeUploadRejection, readUploadErrorCode } from './uploadErrors';
+import { describeUploadRejection, NODE_NOT_FOUND, readUploadErrorCode } from './uploadErrors';
 
 export type UploadStatus = 'idle' | 'uploading' | 'finalizing' | 'extracting' | 'success' | 'error' | 'partial' | 'cancelled' | 'paused' | 'ambiguous';
 
@@ -23,7 +23,11 @@ export interface UploadBatch {
 }
 
 /** Files sent together ask the phone for its upload context once. Pass the same empty object for each of them. */
-export interface SharedUploadContext { context?: Promise<{ headers: Record<string, string>; context: UploadContext }> }
+export interface SharedUploadContext {
+  context?: Promise<{ headers: Record<string, string>; context: UploadContext }>;
+  /** Until when these files wait for a cloud that is connecting again: once for all of them, not once each. */
+  reconnectBy?: number;
+}
 
 interface UploadContext {
   version: 1;
@@ -77,6 +81,8 @@ export interface UploadCallbacks {
   onProgress?: ProgressCallback;
   onComplete?: (result: UploadResult) => void;
   onError?: (error: Error) => void;
+  /** The cloud isn't connected right now; the upload waits for it and starts by itself. */
+  onWaiting?: () => void;
 }
 
 class UploadManager {
@@ -91,6 +97,9 @@ class UploadManager {
   // so the console asks /status for the real outcome instead of reporting a false failure.
   private readonly completionWaitMs = 10 * 60_000;
   private readonly completionPollMs = 3_000;
+  // A new relay doesn't know a cloud until the old one has stopped: 60 s, and up to 30 s more (see NODE_NOT_FOUND).
+  private readonly reconnectWaitMs = 2 * 60_000;
+  private readonly reconnectPollMs = 3_000;
   // Small files (one chunk each) go three at a time: each one waits mostly on round trips and on the phone's saving, so
   // one after another took about 2 s a file (device run 2026-12-22). A larger file already has two chunks in flight and
   // goes alone. The phone takes four relayed requests at once (RelayControlRequests), which leaves one for the page;
@@ -226,13 +235,17 @@ class UploadManager {
     const base = batch.relayBaseUrl.replace(/\/+$/, '');
     const headers: Record<string, string> = { ...batch.headers };
     if (batch.sessionToken) headers.Authorization = headers.Authorization || `Bearer ${batch.sessionToken}`;
-    const contextResponse = await (batch.request ?? consoleFetch)(`${base}/api/uploads/v1/context`, { headers });
+    const contextResponse = await this.askForContext(batch, `${base}/api/uploads/v1/context`, headers);
     if (!contextResponse.ok) {
-      // 404/406/410 come from a phone app older than this page (seen with an 11 Dec build: HTTP 406).
-      throw new Error([404, 406, 410].includes(contextResponse.status)
-        ? `The Enablit app your cloud runs on is older than this page, so it can’t take uploads from it. Update the app, then try again. (Error ${contextResponse.status})`
-        : `Your cloud couldn’t get ready for this upload (error ${contextResponse.status}). Try again.`);
+      const { status } = contextResponse;
+      const code = await readUploadErrorCode(contextResponse);
+      if (code === NODE_NOT_FOUND || status === 410) throw new Error(describeUploadRejection('init', status, code));
+      // The app itself says 404 or 406 when it is older than this page (seen with an 11 Dec build: HTTP 406).
+      throw new Error(status === 404 || status === 406
+        ? `The Enablit app your cloud runs on is older than this page, so it can’t take uploads from it. Update the app, then try again. (Error ${status})`
+        : `Your cloud couldn’t get ready for this upload (error ${status}). Try again.`);
     }
+    if (batch.shared) batch.shared.reconnectBy = undefined;
     const context = await contextResponse.json() as UploadContext;
     const nodeId = headers['X-Node-Id'] || headers['x-node-id'];
     if (context.version !== 1 || typeof nodeId !== 'string' || context.nodeId !== nodeId ||
@@ -246,6 +259,27 @@ class UploadManager {
       headers: { ...headers, Authorization: headers.Authorization || `Bearer ${batch.sessionToken}`, 'X-Storage-Context': context.storageId },
       context,
     };
+  }
+
+  /** Asks for the upload context, and again while the relay doesn't know the cloud. Only this question, which changes nothing. */
+  private async askForContext(batch: UploadBatch, url: string, headers: Record<string, string>): Promise<Response> {
+    const { signal, onWaiting } = batch.callbacks;
+    const waiting: SharedUploadContext = batch.shared ?? {};
+    for (;;) {
+      if (signal?.aborted) throw new UploadCancelledError('Upload cancelled before anything was sent.');
+      const response = await (batch.request ?? consoleFetch)(url, { headers });
+      if (response.ok || await readUploadErrorCode(response) !== NODE_NOT_FOUND) return response;
+      if (waiting.reconnectBy === undefined) {
+        waiting.reconnectBy = Date.now() + this.reconnectWaitMs;
+        onWaiting?.();
+      }
+      if (Date.now() + this.reconnectPollMs > waiting.reconnectBy) return response;
+      await new Promise<void>(resolve => {
+        const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve(); };
+        const timer = setTimeout(done, this.reconnectPollMs);
+        signal?.addEventListener('abort', done, { once: true });
+      });
+    }
   }
 
   /** Waits for a publication whose /complete request outlived the relay deadline. Returns the final record. */
@@ -267,7 +301,7 @@ class UploadManager {
         if (row.state !== 'VERIFYING' && row.state !== 'PUBLISHING') {
           throw new UploadAmbiguousError(`Your cloud did not confirm the saved file (${row.state}${row.error ? ` · ${row.error}` : ''}). Inspect the destination before retrying.`);
         }
-      } else if (response.status !== 504) {
+      } else if (response.status !== 504 && await readUploadErrorCode(response) !== NODE_NOT_FOUND) {
         throw new UploadAmbiguousError(`The save status could not be read (HTTP ${response.status}). Inspect the destination before retrying.`);
       }
       await new Promise<void>(resolve => setTimeout(resolve, this.completionPollMs));
