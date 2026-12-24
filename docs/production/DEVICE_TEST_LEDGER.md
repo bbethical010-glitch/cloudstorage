@@ -1600,7 +1600,7 @@ How it works: [OTHER_DEVICES](OTHER_DEVICES.md). Needs a phone and a computer (a
 
 ## Direct first, branch `feat/direct-first`
 
-### 2026-12-24 (21:45-22:50): vivo V2238 (Android 14), USB
+### 2026-12-24 (21:47-22:26): vivo V2238 (Android 14), USB
 
 - **Setup:** debug APK `9869ca31…` from the branch merged with `main`, installed over the old one, data kept. The new relay and console ran on the Mac and the
   phone reached them over the cable, so the live service was not touched. Real console in headless Chrome on the Mac, signed in as a temporary Viewer.
@@ -1617,6 +1617,8 @@ How it works: [OTHER_DEVICES](OTHER_DEVICES.md). Needs a phone and a computer (a
   only waited its turn was taken for a dead link after 8 s.
 - **Open: slow on this Wi-Fi.** 100-700 KB/s direct, where a plain copy got 800-1 500 KB/s (2.4 GHz, 100 ms ping to a phone in the same room). A Wi-Fi lock on the
   phone was tried and gave no clear gain (446 against 570 KB/s, ping unchanged), so it was left out. Measure on a good network before changing anything.
+- **Left on the phone:** 23 unfinished entries in Activity (counted by another session). Many test downloads were broken off on purpose; whether a finished one can
+  also leave such an entry after a change of route was not checked.
 - **Cleanup:** person and files removed, live relay address and settings restored, cloud off as before.
 
 ### Still DEFERRED_TESTS
