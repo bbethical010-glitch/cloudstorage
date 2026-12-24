@@ -1574,7 +1574,10 @@ Needs the published download, a person who hasn't seen Enablit before and, for h
 ## Other devices in the app, branch `feat/other-devices` (2026-12-24): DEFERRED_TESTS
 
 **PASS on the V2238 (Android 14), 2026-12-24, APK `10847acf…` (hash checked on the phone):** installed over the 22 December app, opens without a crash; More, Your other devices shows its page as drawn, in the dark theme.
-Nothing below has been tried yet. How it works: [OTHER_DEVICES](OTHER_DEVICES.md). Needs a phone and a computer (and once a second phone), both with Enablit, over the live online service.
+**PASS, tried by the owner on 2026-12-24, same phone and APK:** the laptop's files open in the app, over the live online service. The owner confirmed this much; the steps below were not confirmed one by one, so they stay open.
+**DEFECT, found by GitHub's Android tests after PR #59 was merged; FIXED in code, branch `fix/file-picture-crash`:** a folder address that can't be used ended the app while Files drew its pictures (`PhoneFolder.address`; the code before #59 showed no picture).
+Android's own folder picker gives usable addresses, so phones were unlikely to meet it. `FilesPlaceTest` keeps it. The failing device test was reproduced and passes in the simulated Android; it still has to pass on GitHub.
+How it works: [OTHER_DEVICES](OTHER_DEVICES.md). Needs a phone and a computer (and once a second phone), both with Enablit, over the live online service.
 
 - [ ] Scan the computer's code: the sign-in page opens in the app, a wrong password is refused, the right one opens its files. The same with a pasted link, and with another phone's code.
 - [ ] Look at a photo, a PDF, a text, a song and a video through the online service, and jump forward in the video.

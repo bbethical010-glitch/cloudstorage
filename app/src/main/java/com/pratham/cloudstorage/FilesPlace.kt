@@ -35,18 +35,22 @@ interface FilesPlace {
 data class PhoneFolder(val tree: Uri) : FilesPlace {
     override val key get() = tree.toString()
     override val device: String? get() = null
-    private fun address(document: NativeDocument): Uri = DocumentsContract.buildDocumentUriUsingTree(tree, document.id)
-    override suspend fun picture(context: Context, document: NativeDocument, pixels: Int): ByteArray? =
-        FileThumbnails.jpeg(context, address(document), document.name, document.mimeType, document.modified ?: 0, document.size ?: 0, pixels)
-    override suspend fun file(context: Context, document: NativeDocument) = address(document)
+    /** Null when the folder's address or the file's can't be used: what is on screen then goes without, and never ends the app. */
+    private fun address(document: NativeDocument): Uri? = try { DocumentsContract.buildDocumentUriUsingTree(tree, document.id) }
+        catch (error: IllegalArgumentException) { DebugEventLogger.failure("FILE_ADDRESS", error); null }
+    override suspend fun picture(context: Context, document: NativeDocument, pixels: Int): ByteArray? = address(document)?.let {
+        FileThumbnails.jpeg(context, it, document.name, document.mimeType, document.modified ?: 0, document.size ?: 0, pixels)
+    }
+    override suspend fun file(context: Context, document: NativeDocument) = address(document) ?: throw IOException("No address")
     override suspend fun beginning(context: Context, document: NativeDocument, bytes: Int): ByteArray =
-        (context.contentResolver.openInputStream(address(document)) ?: throw IOException("Not readable")).use { input ->
+        (context.contentResolver.openInputStream(file(context, document)) ?: throw IOException("Not readable")).use { input ->
             val read = ByteArray(bytes)
             var count = 0
             while (count < bytes) { val more = input.read(read, count, bytes - count); if (more < 0) break; count += more }
             read.copyOf(count)
         }
-    override fun media(document: NativeDocument) = address(document) to emptyMap<String, String>()
+    // The player says that it can't play an empty address.
+    override fun media(document: NativeDocument) = (address(document) ?: Uri.EMPTY) to emptyMap<String, String>()
 }
 
 /** Too large to fetch only to look at it. */
