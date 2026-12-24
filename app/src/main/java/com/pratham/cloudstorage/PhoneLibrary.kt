@@ -243,6 +243,7 @@ class PhoneLibrary(
     fun emptyBin() = fromBin(PhoneLibraryState.EMPTYING, "Couldn't empty the Bin") { store, owner ->
         val erased = store.empty(owner)
         val left = store.entries().size
+        if (erased > 0 && left == 0) AuditLogger.done(AuditAction.BIN_EMPTY, "", owner.session.displayName)
         if (left > 0) throw NativeFileProblem("$erased erased, $left still there. Try again in a moment.")
         "The Bin is empty" to (if (erased == 1) "1 item erased." else "$erased items erased.")
     }

@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.files
 
+import androidx.compose.ui.text.TextRange
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -148,7 +149,9 @@ internal fun RenameDialog(target: NativeDocument, onRename: (String) -> Unit, on
         onDismiss = onDismiss,
         icon = Lucide.Pencil,
     ) {
-        GTextField(value = name, onValueChange = { name = it }, label = "New name")
+        GTextField(value = name, onValueChange = { name = it }, label = "New name",
+            // Everything but the ending, which most people want to keep.
+            typeAtOnce = TextRange(0, if (target.directory) target.name.length else target.name.lastIndexOf('.').takeIf { it > 0 } ?: target.name.length))
     }
 }
 

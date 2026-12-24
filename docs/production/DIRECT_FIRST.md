@@ -51,7 +51,16 @@ over the relay. So one bad connection can still send a large rest through Render
 - **Thumbnails** and **videos played in the page** still go through the relay: the browser loads them by address.
 - **When the phone's tunnel to the relay drops, the phone closes its direct links too** (`RelayTunnelClient`). A restart of Render
   therefore interrupts direct downloads. They go on when the relay is back, within the two minutes. Worth changing in step 3.
-- A download that changes route can show as more than one entry in Activity on the phone.
+
+## One entry in Activity
+
+A download that changes its route comes to the phone as several requests, and some overlap. `TransferTracker` keeps them as one entry:
+the same person, file and version, asked from a place the entry has already reached (`FilePart`, `startPart`). The phone's own request for
+the direct link carries `X-Enablit-Direct`, which is taken out of every request that is passed on from the relay or a direct link; `/api/file-content` uses it to say which file it is about.
+If the last request breaks, the entry goes on reading "Downloading" for 15 s, and says "Didn't finish" only if nobody asked for the rest. Someone who asks
+within two and a half minutes brings the same entry back. The file is in the history once. After a restart of the app a rest is a new entry.
+A download that began over the relay is listed from where the direct link takes over. If that ends early, the entry goes away without a word: the phone can't know how the file ended.
+Not solved: **Stop** on the phone ends the direct request only, and the browser then takes the rest over the relay.
 
 ## Counting (step 1)
 

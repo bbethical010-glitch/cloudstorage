@@ -1,5 +1,16 @@
 package com.pratham.cloudstorage.ui_v2.components.graphite
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -88,8 +99,17 @@ fun GTextField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    /** Set in a dialog that asks for just this: typing can begin at once, with this part of [value] selected. */
+    typeAtOnce: TextRange? = null,
 ) {
     val c = GraphiteTheme.colors
+    var typed by remember { mutableStateOf(TextFieldValue(value, typeAtOnce ?: TextRange.Zero)) }
+    val focus = remember { FocusRequester() }
+    if (typeAtOnce != null) {
+        val window = LocalWindowInfo.current
+        // The keyboard only comes to a window that is in front, and a dialog isn't yet when it is first drawn.
+        LaunchedEffect(Unit) { withTimeoutOrNull(1_000) { snapshotFlow { window.isWindowFocused }.first { it } }; focus.requestFocus() }
+    }
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(GraphiteRadius.Input)
@@ -98,8 +118,8 @@ fun GTextField(
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (showLabel) Text(label, style = EnablitTypographyV2.labelMedium, color = if (enabled) c.text else c.textDisabled)
         BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
+            value = if (typed.text == value) typed else typed.copy(text = value),
+            onValueChange = { typed = it; if (it.text != value) onValueChange(it.text) },
             enabled = enabled,
             singleLine = singleLine,
             textStyle = EnablitTypographyV2.bodyMedium.copy(color = if (enabled) c.text else c.textDisabled),
@@ -110,6 +130,7 @@ fun GTextField(
             interactionSource = interaction,
             modifier = Modifier
                 .fillMaxWidth()
+                .focusRequester(focus)
                 .semantics {
                     contentDescription = label
                     if (error != null) error(error)

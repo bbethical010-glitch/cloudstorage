@@ -35,6 +35,8 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
     /** Builds run here, not in a request: a request that stops waiting never cancels a build others need. */
     private val buildScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var currentBuild: Job? = null
+    private val saved = SavedIndex(context, rootUri.toString())
+    private var savedAsked = false
 
     /** Starts a build unless one is already running, and returns it. */
     private fun startBuild(): Job = synchronized(this) {
@@ -101,6 +103,8 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
                     invalidateIndex()
                     return@withContext
                 }
+                // The drive is there. Until it is read, what was on it last time is better than nothing; it stays "old", so everyone who wants to be current still waits.
+                if (!savedAsked) { savedAsked = true; if (!indexReady) saved.load()?.let { updateIndex(it.files, it.folders, it.ids, readAt = 0L) } }
                 val job = coroutineContext[Job]
                 val root = SafRow(rootId, "", DocumentsContract.Document.MIME_TYPE_DIR, 0L, 0L)
                 val found = AuthorizedStorageTree.visible(root, CanonicalStoragePath.parse(""), { children(it, job) }, { it.name }, { it.isDirectory }, { true })
@@ -110,7 +114,10 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
                     IndexEntry(name, path.relative, row.mimeType, row.size, row.modifiedAt, name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT))
                 }
                 val entries = entries(false)
-                updateIndex(entries, entries(true), found.associate { (row, path) -> path.relative to row.documentId })
+                val directories = entries(true)
+                val ids = found.associate { (row, path) -> path.relative to row.documentId }
+                updateIndex(entries, directories, ids, System.currentTimeMillis())
+                buildScope.launch { saved.save(SavedIndex.Content(entries, directories, ids)) } // Nobody waits for it.
                 Log.i("SearchIndex", "Index built: ${entries.size} files in ${System.currentTimeMillis() - started} ms")
             } catch (cancelled: CancellationException) { throw cancelled }
               catch (e: Exception) {
@@ -120,7 +127,7 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
         }
     }
 
-    private fun updateIndex(entries: List<IndexEntry>, directories: List<IndexEntry>, documents: Map<String, String>) {
+    private fun updateIndex(entries: List<IndexEntry>, directories: List<IndexEntry>, documents: Map<String, String>, readAt: Long) {
         val lock = mutex.writeLock()
         try {
             lock.lock()
@@ -131,8 +138,7 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
             ids.clear()
             ids.putAll(documents)
             indexReady = true
-            builtAt = System.currentTimeMillis()
-
+            builtAt = readAt
         } finally {
             lock.unlock()
         }

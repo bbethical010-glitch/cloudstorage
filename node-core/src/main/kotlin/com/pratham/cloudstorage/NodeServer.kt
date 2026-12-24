@@ -233,6 +233,7 @@ private fun Route.nodeSharedRoutes(host: NodeHost) = with(host) {
         activity.emit("bin_$action", if (action == "restore") detail.substringAfterLast('/') else detail, actor,
             authorizationPaths = if (action == "restore") listOf(detail) else emptyList())
         if (action == "restore") AuditLogger.done(AuditAction.FILE_RESTORE, detail, actor)
+        if (action == "empty" && detail != "0") AuditLogger.done(AuditAction.BIN_EMPTY, "", actor)
     }
 
     // Favorites (per person, kept on the host) and Recent (newest files from the search index).

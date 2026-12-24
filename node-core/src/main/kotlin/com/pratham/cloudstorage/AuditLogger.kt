@@ -25,7 +25,9 @@ enum class AuditAction {
     SHARE_CREATED,
     SHARE_REVOKED,
     FILE_MOVE,
-    FILE_RESTORE
+    FILE_RESTORE,
+    /** Everything in the Bin was erased; it is about no single file, so its path is empty. */
+    BIN_EMPTY
 }
 
 enum class AuditStatus {

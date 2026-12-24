@@ -72,6 +72,7 @@ private fun List<AuditEvent>.row(owner: String?): HistoryRow {
         AuditAction.FOLDER_DELETE -> Lucide.FolderX to if (many) "deleted ${paths.size} folders" else "deleted the folder $name"
         AuditAction.FILE_MOVE -> Lucide.FolderInput to things("moved")
         AuditAction.FILE_RESTORE -> Lucide.RotateCcw to things("put back")
+        AuditAction.BIN_EMPTY -> Lucide.Trash2 to "emptied the Bin"
         AuditAction.LOGIN_SUCCESS -> Lucide.User to "signed in"
         AuditAction.LOGIN_FAILURE -> Lucide.Lock to "tried to sign in"
         // Someone was invited when there is no file it is about.

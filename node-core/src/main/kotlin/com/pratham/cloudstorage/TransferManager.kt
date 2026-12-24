@@ -7,6 +7,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 enum class TransferSource {
     LOCAL, WEBRTC, RELAY, HOST_API, HOST_WEBRTC,
@@ -103,10 +105,33 @@ class FileTransferJournal(private val directory: File) : TransferJournal {
     }
 }
 
+/**
+ * The rest of one file for one person, from byte [from] to its end. [file] stands for the person, the file and its
+ * version; it is only compared, and only kept in memory.
+ */
+data class FilePart(val file: String, val from: Long, val total: Long)
+
+private val settling by lazy { Executors.newSingleThreadScheduledExecutor { work -> Thread(work, "transfers").apply { isDaemon = true } } }
+
 /** One synchronized state machine for producers, native UI and notification projections. */
-open class TransferTracker(private val now: () -> Long = System::currentTimeMillis) {
+open class TransferTracker(
+    private val later: (delayMs: Long, work: () -> Unit) -> Unit = { delayMs, work -> settling.schedule(work, delayMs, TimeUnit.MILLISECONDS) },
+    private val now: () -> Long = System::currentTimeMillis
+) {
     private val records = linkedMapOf<String, TransferItem>()
     private val cancellation = mutableMapOf<String, () -> Unit>()
+    /**
+     * A browser that changes the route of a download asks for the rest of the file in a new request, sometimes before
+     * the old one ended. All of them are one entry here, under the id of the first: [parts] are the requests under way,
+     * [files] says which file an entry is about.
+     */
+    private class Part(val entry: String, val from: Long, val cancel: (() -> Unit)?)
+    private val parts = HashMap<String, Part>()
+    private val files = HashMap<String, FilePart>()
+    /** Announced by the server's route, and taken when whoever sends the answer starts the transfer under the same id. */
+    private val announced = object : LinkedHashMap<String, FilePart>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, FilePart>?) = size > 128
+    }
     private var journal: TransferJournal? = null
     private var lastPersisted = 0L
     private var warning: String? = null
@@ -137,6 +162,8 @@ open class TransferTracker(private val now: () -> Long = System::currentTimeMill
         require(id.length in 1..200 && totalBytes >= -1)
         require(!initialStatus.terminal && initialStatus != TransferStatus.CANCEL_REQUESTED)
         require(TransferIntegrity.normalizeHash(expectedSha256) == expectedSha256?.lowercase() || expectedSha256 == null)
+        val part = announced.remove(id)
+        if (part != null && totalBytes == part.total - part.from) { startPart(id, part, filename, source, cancel); return }
         if (id in records && (records[id]?.status?.terminal == false || !restart)) return
         if (records.values.count { !it.status.terminal } >= 128) {
             warning = "Transfer display limit reached. Additional operations may be running; check their originating client."
@@ -149,7 +176,68 @@ open class TransferTracker(private val now: () -> Long = System::currentTimeMill
         publish(true)
     }
 
+    /** The request [id] is about to be answered with [part]. */
+    @Synchronized fun announce(id: String, part: FilePart) { announced[id] = part }
+
+    /** The entry [part] is the rest of. Someone who stopped a download, or asks much later, begins a new one. */
+    private fun entryOf(part: FilePart): TransferItem? = if (part.from <= 0) null else records.values.filter { item ->
+        files[item.id]?.let { it.file == part.file && it.total == part.total } == true && part.from <= item.bytesTransferred + AHEAD_BYTES &&
+            (parts.values.any { it.entry == item.id } || now() - item.lastUpdateMs <= RESUME_MS) &&
+            item.status !in setOf(TransferStatus.COMPLETED, TransferStatus.CANCELLED, TransferStatus.CANCEL_REQUESTED)
+    }.maxByOrNull { it.lastUpdateMs }
+
+    @Synchronized fun continues(part: FilePart): Boolean = entryOf(part) != null
+
+    /** [cancel] stops this one request. */
+    @Synchronized fun startPart(id: String, part: FilePart, filename: String, source: TransferSource, cancel: (() -> Unit)?) {
+        if (id in parts || id in records) return
+        val known = entryOf(part)
+        val entry = known?.id ?: id
+        if (known == null) {
+            startTransfer(id, filename, part.total, true, source)
+            val item = records[id] ?: return // The list is full.
+            records[id] = item.copy(bytesTransferred = part.from)
+            files[id] = part
+        } else records[entry] = known.copy(status = TransferStatus.ACTIVE, speedBps = 0, lastUpdateMs = now(), responseStatus = null)
+        parts[id] = Part(entry, part.from, cancel)
+        cancellation[entry] = { synchronized(this) { parts.values.filter { it.entry == entry } }.forEach { it.cancel?.invoke() } }
+        records[entry] = records.getValue(entry).copy(canCancel = true)
+        publish(true)
+    }
+
+    /** The announced answer [id] was so small that it was sent at once. It counts only as the rest of a download. */
+    @Synchronized fun finishRest(id: String, bytes: Long) {
+        val part = announced.remove(id) ?: return
+        val entry = entryOf(part) ?: return
+        startPart(id, part, entry.filename, entry.source, null)
+        completeTransferVerified(id, 206, bytes, null)
+    }
+
+    /** True when [id] was one of several requests for a file and its end is not the end of the entry. */
+    private fun partEnded(id: String, part: Part, status: TransferStatus): Boolean {
+        parts.remove(id)
+        val item = records[part.entry]?.takeUnless { it.status.terminal } ?: return true
+        if (item.status == TransferStatus.CANCEL_REQUESTED) return parts.values.any { it.entry == item.id }
+        if (status != TransferStatus.FAILED && status != TransferStatus.INTERRUPTED) return false
+        if (parts.values.any { it.entry == item.id }) return true
+        // The browser usually asks for the rest within seconds. Until then this is a pause, not the end.
+        val pause = item.copy(status = TransferStatus.WAITING, speedBps = 0, lastUpdateMs = now())
+        records[item.id] = pause
+        cancellation[item.id] = { finish(item.id, TransferStatus.CANCELLED) }
+        publish(true)
+        later(SETTLE_MS) {
+            synchronized(this) { if (records[item.id] === pause) finish(item.id, status) } // Not if it went on, or paused again since.
+        }
+        return true
+    }
+
     @Synchronized fun updateProgress(id: String, bytesTransferred: Long) {
+        val part = parts[id]
+        // A request that has ended may still report once more; its entry is paused by then, or another request's.
+        if (part != null) progress(part.entry, part.from + bytesTransferred) else if (id !in files) progress(id, bytesTransferred)
+    }
+
+    private fun progress(id: String, bytesTransferred: Long) {
         val item = records[id]?.takeUnless { it.status.terminal } ?: return
         if (bytesTransferred < item.bytesTransferred || bytesTransferred < 0) return
         val bytes = if (item.totalBytes >= 0) bytesTransferred.coerceAtMost(item.totalBytes) else bytesTransferred
@@ -189,6 +277,16 @@ open class TransferTracker(private val now: () -> Long = System::currentTimeMill
         validateCompletion: Boolean = true
     ) {
         require(status.terminal)
+        val part = parts[id]
+        if (part != null) {
+            if (partEnded(id, part, status)) return
+            // A part's own hash says nothing about the whole file.
+            val stopped = records[part.entry]?.status == TransferStatus.CANCEL_REQUESTED && status != TransferStatus.COMPLETED
+            end(part.entry, if (stopped) TransferStatus.CANCELLED else status, responseStatus, actualBytes?.plus(part.from), actualSha256.takeIf { part.from == 0L }, validateCompletion)
+        } else end(id, status, responseStatus, actualBytes, actualSha256, validateCompletion)
+    }
+
+    private fun end(id: String, status: TransferStatus, responseStatus: Int?, actualBytes: Long?, actualSha256: String?, validateCompletion: Boolean) {
         val item = records[id]?.takeUnless { it.status.terminal } ?: return
         val observedBytes = actualBytes ?: item.bytesTransferred
         val observedHash = actualSha256?.lowercase() ?: item.actualSha256
@@ -210,7 +308,10 @@ open class TransferTracker(private val now: () -> Long = System::currentTimeMill
             "TRANSFER_ENDED status=$finalStatus source=${item.source} direction=${if (item.isDownload) "download" else "upload"} " +
                 "bytes=$observedBytes/${item.totalBytes} http=${responseStatus ?: "none"} check=${validation ?: "none"}"
         )
+        // Known here only from its middle on, so it began over the relay and may well be finished there: nothing to claim.
+        if ((files[id]?.from ?: 0) > 0 && (finalStatus == TransferStatus.INTERRUPTED || finalStatus == TransferStatus.FAILED)) records.remove(id)
         cancellation.remove(id)
+        parts.values.removeAll { it.entry == id }
         publish(true)
     }
     fun completeTransfer(transferId: String, isSuccess: Boolean = true) =
@@ -231,9 +332,10 @@ open class TransferTracker(private val now: () -> Long = System::currentTimeMill
         expectedSha256: String? = null
     ) {
         synchronized(this) {
-            val item = records[transferId]?.takeUnless { it.status.terminal } ?: return
+            val entry = parts[transferId]?.entry ?: transferId
+            val item = records[entry]?.takeUnless { it.status.terminal } ?: return
             if (expectedSha256 != null && item.expectedSha256 == null) {
-                records[transferId] = item.copy(expectedSha256 = expectedSha256.lowercase())
+                records[entry] = item.copy(expectedSha256 = expectedSha256.lowercase())
             }
         }
         finish(transferId, if (responseStatus in 200..299) TransferStatus.COMPLETED else TransferStatus.FAILED,
@@ -260,15 +362,16 @@ open class TransferTracker(private val now: () -> Long = System::currentTimeMill
     }
     @Synchronized fun interrupt(source: TransferSource? = null) {
         records.values.filter { !it.status.terminal && (source == null || it.source == source) }.toList()
-            .forEach { finish(it.id, TransferStatus.INTERRUPTED) }
+            .forEach { end(it.id, TransferStatus.INTERRUPTED, null, null, null, true) }
     }
     @Synchronized fun getActiveTransfers() = records.values.filter { !it.status.terminal }
     @Synchronized fun clearHistory() { records.entries.removeAll { it.value.status.terminal }; publish(true) }
     /** Only reset test/session metadata after producers have stopped. Never a user cancellation action. */
-    @Synchronized fun clear() { records.clear(); cancellation.clear(); publish(true) }
+    @Synchronized fun clear() { records.clear(); cancellation.clear(); parts.clear(); announced.clear(); publish(true) }
 
     private fun publish(forceSave: Boolean) {
         records.values.filter { it.status.terminal }.sortedByDescending { it.lastUpdateMs }.drop(100).forEach { records.remove(it.id) }
+        files.keys.retainAll(records.keys)
         val items = records.values.sortedByDescending { it.lastUpdateMs }
         if (forceSave || now() - lastPersisted >= 1000) {
             lastPersisted = now()
@@ -282,6 +385,15 @@ open class TransferTracker(private val now: () -> Long = System::currentTimeMill
             items.count { it.status == TransferStatus.COMPLETED }, items.sumOf { it.bytesTransferred },
             if (items.any { it.totalBytes < 0 }) -1 else items.sumOf { it.totalBytes }, active.sumOf { it.recentSpeed(now()) },
             active.firstOrNull()?.filename.orEmpty(), active.any { it.isDownload }, items.all { it.status == TransferStatus.COMPLETED })
+    }
+
+    companion object {
+        /** How long an interrupted download still counts as under way: a browser asks for the rest after 8 s of silence at the latest. */
+        const val SETTLE_MS = 15_000L
+        /** How long after its last sign a download can still go on. The browser gives up after two minutes (`fileDownload.ts`). */
+        const val RESUME_MS = 150_000L
+        /** The browser asks the direct link for a part 2 MiB ahead of what it has; a little more for what is on its way. */
+        const val AHEAD_BYTES = 4L * 1024 * 1024
     }
 }
 

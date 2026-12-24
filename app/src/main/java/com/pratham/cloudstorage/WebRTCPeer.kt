@@ -818,6 +818,7 @@ class WebRTCPeer(
             localClient.prepareRequest(url) {
                 this.method = HttpMethod.parse(method)
                 LocalForwardingPolicy.headers(headers).forEach { (k, v) -> header(k, v) }
+                header(LocalForwardingPolicy.DIRECT_REQUEST, reqId)
                 // If there's a body in the request (for POST/PUT), decode and set it
                 val bodyB64 = request["body"] as? String
                 if (!bodyB64.isNullOrBlank()) {
@@ -946,6 +947,8 @@ class WebRTCPeer(
                     ))
                     sendText(dc, resMsg)
                     count(browserId, resMsg.length.toLong())
+                    // The last few kilobytes of a download that changed its route; any other reply this small isn't listed.
+                    if (statement.status.value == 206) TransferManager.finishRest(reqId, bodyBytes.size.toLong())
                 }
             }
         } catch (cancelled: CancellationException) {

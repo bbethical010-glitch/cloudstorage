@@ -1629,14 +1629,37 @@ How it works: [OTHER_DEVICES](OTHER_DEVICES.md). Needs a phone and a computer (a
 - [ ] A folder with the connection cut halfway; a vault file; photo and PDF previews; an older app with the new console.
 - [ ] 20 downloads over at least four networks: how many were direct, TURN, relay. Compare with the dashboard after the next check-in.
 
-## New layout of the phone app (2026-12-24): DEFERRED_TESTS
+## New layout of the phone app (2026-12-24): partly tested, the rest DEFERRED_TESTS
 
 How it works: [PHONE_LAYOUT](PHONE_LAYOUT.md). Test files only in an own subfolder.
 
-- [ ] Install over the current app: the folder, sign-in and favorites made in a browser are still there.
+### 2026-12-24 (22:37-23:00): vivo V2238 (Android 14), USB
+
+- **Setup:** debug APK `1a2af08f…` built from `main` (`cd7af10a`: new layout and Android 16 target), installed over the app that was there, which was the
+  test build of `feat/direct-first` (`9869ca31…`; its tests were over). About 8,900 files in 138 folders on the phone's own storage. Own test files only, erased afterwards.
+- **PASS**
+  - Install over: account, folder, link and settings unchanged (compared by hash); the cloud came back on when the app was opened.
+  - Recent: star, rename, move, delete, open a picture. Search over the whole drive: found, moved and deleted from the results. A favorite follows a rename and comes back with Put back.
+    A favorite whose file is gone reads "Not on your drive now", with Remove. Put back and Empty the Bin work; the Bin was empty before.
+  - Activity names each change made in the app. After a full stop and a cold start the history is still there.
+  - Back closes the sort menu, a file's menu, an opened picture, the keyboard and then the search, and each folder, one at a time. From Recent it goes to All, then out of the app.
+  - Smoothness (debug build): Home scrolled while the drive was read, 2 of 178 frames late; Files 14 of 116. No crash, no ANR.
+- **Measured:** the newest files show up 35-50 s after a cold start, because the index is only in memory; files copied in from outside 25 s after coming back to the app. Cold start 4.6 s (debug).
+- **Found, and fixed on `fix/phone-test-findings` (not tried on a phone yet)**
+  - **Activity said "Didn't finish" about files that did arrive.** When a download changes its route, the browser asks for the rest in a new request; the phone kept the first one as failed.
+    Seen in what the direct-first tests left behind: four 8 MB downloads marked interrupted, where the bytes sent, one 2 MB relay piece and a later finished 206 request make exactly the whole file.
+    Now they are one entry ([DIRECT_FIRST](DIRECT_FIRST.md)). The other old rows can't be told apart from what the phone kept, so they stay until the list is cleared.
+  - **"Didn't finish" had no limit.** 23 such downloads and one upload cancelled on 12-22 filled more than two screens before the history began. Now three and "Show all".
+  - **No newest files for 35-50 s after a start.** The last list is kept now, and shown while the drive is read.
+  - The name field in Rename and New folder had no focus. Emptying the Bin was not in the history.
+- **Found, open:** Stop on the phone ends only the direct request; the browser then takes the rest over the relay (read in the code, not tried).
+
+### Still open
+
+- [ ] The fixes above: a download with Wi-Fi switched off halfway is one entry that ends in the history; the time to the newest files after a full stop, from the second start on; Rename opens with the keyboard and the name selected.
 - [ ] Home with a real pen drive: its name and room are right. Pull it out: "Can't find your drive"; plug it in and tap Look again.
-- [ ] Recent, search and Favorites on a drive with thousands of files: how long the first reading takes, and that Home stays smooth meanwhile.
-- [ ] Rename, move, star and delete from Recent and from a search; Put back; Empty the Bin. A browser shows each.
-- [ ] A browser adds, opens and deletes files: each is in Activity with the right name. Close the app fully: the history is still there.
+- [ ] Recent, search and Favorites on a pen drive with thousands of files: how long the first reading takes there.
+- [ ] Install over the current app: favorites made in a browser are still there. This phone had none.
+- [ ] A browser shows what was changed in the app. A browser adds, opens and deletes files: each is in Activity with the right name. Needs the owner's sign-in.
 - [ ] Scan a page into an open folder, and once with the drive pulled out: an error with a report link, and no picture left in the gallery.
-- [ ] Largest text, TalkBack and turning the phone on Home, Files, its search, and the sheets.
+- [ ] Largest text, TalkBack and turning the phone on Home, Files, its search, and the sheets. Changes phone settings, so ask first.

@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextAlign
 import com.pratham.cloudstorage.AuditEvent
 import com.pratham.cloudstorage.ui_v2.components.graphite.GIconTile
@@ -127,6 +128,7 @@ fun TransfersScreenV2(
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var cancelTargetId by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
+    var allUnfinished by rememberSaveable { mutableStateOf(false) }
     val reduceMotion = rememberReduceMotion()
     LaunchedEffect(Unit) {
         while (true) {
@@ -170,9 +172,17 @@ fun TransfersScreenV2(
             if (unfinished.isNotEmpty()) {
                 item(key = "unfinished") { GSectionHeader("Didn't finish", Modifier.padding(bottom = 6.dp), trailing = { GTextLink("Clear list", { confirmClear = true }) }) }
                 val newest = unfinished.firstOrNull { it.status.isProblem }
-                itemsIndexed(unfinished, key = { _, item -> "unfinished:" + item.id }) { i, item ->
-                    GListRow(item.filename, item.plainLabel, Modifier.listCardSegment(c, i == 0, i == unfinished.lastIndex && newest == null),
+                // A long list would push the history out of sight. One more than the limit isn't worth a tap.
+                val folded = unfinished.size > UNFINISHED_SHOWN + 1
+                val shown = if (folded && !allUnfinished) unfinished.take(UNFINISHED_SHOWN) else unfinished
+                itemsIndexed(shown, key = { _, item -> "unfinished:" + item.id }) { i, item ->
+                    GListRow(item.filename, item.plainLabel, Modifier.listCardSegment(c, i == 0, i == shown.lastIndex && newest == null && !folded),
                         leading = { GIconTile(if (item.status.isProblem) Lucide.TriangleAlert else Lucide.CirclePause, if (item.status.isProblem) c.tintRed else c.tintMustard) })
+                }
+                if (folded) item(key = "all-unfinished") {
+                    Box(Modifier.fillMaxWidth().listCardSegment(c, first = false, last = newest == null), contentAlignment = Alignment.Center) {
+                        GTextLink(if (allUnfinished) "Show fewer" else "Show all ${unfinished.size}", { allUnfinished = !allUnfinished })
+                    }
                 }
                 if (newest != null) item(key = "report") {
                     // The newest one; the log has them all.
@@ -222,6 +232,8 @@ fun TransfersScreenV2(
         )
     }
 }
+
+private const val UNFINISHED_SHOWN = 3
 
 @Composable
 private fun ActiveRow(item: TransferItem, now: Long, reduceMotion: Boolean, modifier: Modifier, onStop: () -> Unit) {

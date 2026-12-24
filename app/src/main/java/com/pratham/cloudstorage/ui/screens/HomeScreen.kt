@@ -337,6 +337,7 @@ fun HomeScreen(
                             com.pratham.cloudstorage.AuditAction.SHARE_REVOKED -> "Revoked a share link"
                             com.pratham.cloudstorage.AuditAction.FILE_MOVE -> "Moved ${event.path.substringAfterLast('/')}"
                             com.pratham.cloudstorage.AuditAction.FILE_RESTORE -> "Put back ${event.path.substringAfterLast('/')}"
+                            com.pratham.cloudstorage.AuditAction.BIN_EMPTY -> "Emptied the Bin"
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(

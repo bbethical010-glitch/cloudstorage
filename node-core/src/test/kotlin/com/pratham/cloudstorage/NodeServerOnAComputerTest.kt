@@ -370,6 +370,24 @@ class NodeServerOnAComputerTest {
         assertNotEquals(first, version("bytes=4-"))
     }
 
+    /** The direct link breaks after four bytes and the relay sends the rest: one download, once in the history. */
+    @Test fun aDownloadThatChangesItsRouteIsOneDownload() = computer { token ->
+        TransferManager.clear(); AuditLogger.forget()
+        try {
+            val path = "/api/file-content?path=Photos/beach.txt"
+            suspend fun rest(range: String) = client.get(path) { header("X-Session-Token", token); header(HttpHeaders.Range, range) }.bodyAsText()
+            assertEquals("and sea", rest("bytes=4-")); assertEquals(0, TransferManager.snapshot.value.items.size, "a player's request is no download")
+            client.get(path) { header("X-Session-Token", token); header(LocalForwardingPolicy.DIRECT_REQUEST, "direct-1") }.bodyAsText()
+            AuditLogger.forget()
+            TransferManager.startTransfer("direct-1", "beach.txt", 11, true, TransferSource.HOST_WEBRTC)
+            TransferManager.updateProgress("direct-1", 5); TransferManager.finish("direct-1", TransferStatus.FAILED)
+            assertEquals("and sea", rest("bytes=4-"))
+            val item = TransferManager.snapshot.value.items.single()
+            assertEquals(TransferStatus.COMPLETED, item.status); assertEquals(11L, item.bytesTransferred); assertEquals(11L, item.totalBytes)
+            assertEquals(listOf(AuditAction.FILE_DOWNLOAD to "Photos/beach.txt"), AuditLogger.history.value.map { it.action to it.path })
+        } finally { TransferManager.clear(); AuditLogger.forget() }
+    }
+
     @Test fun nothingIsServedWithoutSigningInOrOutsideTheDrive() = computer { token ->
         assertEquals(HttpStatusCode.Unauthorized, client.get("/api/files").status)
         File(drive.parentFile, "outside.txt").writeText("not on the drive")
